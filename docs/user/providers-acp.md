@@ -130,9 +130,11 @@ Checkpoint rollback restores your files as usual. ACP agents cannot rewind their
 so the next turn after a rollback starts a fresh agent session and Supaterm sends it the kept
 conversation, without the turns you rolled back.
 
-Registry instances are not used for Supaterm's app-owned text generation, such as thread titles, commit
-messages, branch names, or pull request descriptions. Configure a text-generation-capable provider
-for those actions.
+Select an ACP model in **Settings → Threads → Text generation model** to use it for generated text,
+such as thread titles, commit messages, and pull request descriptions. Branch names use this model
+unless a source-control writer model is configured. Each request opens a separate session outside
+the project checkout. Supaterm requests session deletion when the agent supports it. The agent controls
+whether it retains session history.
 
 ## Advanced configuration
 
