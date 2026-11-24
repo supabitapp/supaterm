@@ -36,6 +36,7 @@ import {
   ShieldCheckIcon,
 } from "@supaterm/icons";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -321,6 +322,17 @@ function SecretRequestField(props: {
   const gt = useGT();
   const { input } = props;
   const [revealed, setRevealed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRevealed = () => {
+    const field = inputRef.current;
+    const start = field?.selectionStart ?? null;
+    const end = field?.selectionEnd ?? null;
+    flushSync(() => setRevealed((current) => !current));
+    // After a click changes a focused input's type, Chromium moves the caret to the
+    // start unless the new type is laid out before the selection is restored.
+    field?.getBoundingClientRect();
+    field?.setSelectionRange(start, end);
+  };
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       {props.showLabel ? (
@@ -330,6 +342,7 @@ function SecretRequestField(props: {
       ) : null}
       <InputGroup>
         <InputGroupInput
+          ref={inputRef}
           id={props.id}
           // A CSS-masked text field still exposes its value to screen readers.
           type={input.masked && !revealed ? "password" : "text"}
@@ -358,7 +371,7 @@ function SecretRequestField(props: {
               disabled={props.disabled}
               // Keep focus, and the caret, in the input.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setRevealed((current) => !current)}
+              onClick={toggleRevealed}
             >
               {revealed ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
             </Button>
