@@ -6,6 +6,7 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
+import { isImeComposing } from "~/lib/imeComposition";
 import { normalizeIntervalSeconds } from "./SettingsPanels.logic";
 import { useGT } from "gt-react";
 
@@ -73,6 +74,13 @@ export function IntervalSecondsField({
           aria-label={gt("{label} in seconds", {
             label: `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
           })}
+          // Base UI commits on blur but not on Enter; refocus so keyboard users stay put.
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || isImeComposing(event)) return;
+            const input = event.currentTarget;
+            input.blur();
+            input.focus();
+          }}
         />
         <NumberFieldIncrement aria-label={gt("Increase {label}", { label })} />
       </NumberFieldGroup>
