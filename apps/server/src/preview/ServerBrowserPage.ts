@@ -1323,6 +1323,7 @@ export const recordingEncoderScript = (frameRate: BrowserRecordingFrameRate) => 
   const AGENT_CURSOR_PATH = new Path2D(${JSON.stringify(MousePointer)});
   const AGENT_CURSOR_FILL_PATH = new Path2D(${JSON.stringify(MousePointerFilled)});
   let ringTimer = null;
+  let idleTimer = null;
   let scale = 1;
   let offsetX = 0;
   let offsetY = 0;
@@ -1390,6 +1391,7 @@ export const recordingEncoderScript = (frameRate: BrowserRecordingFrameRate) => 
             tooLarge = true;
             chunks.length = 0;
             clearInterval(ringTimer);
+            clearInterval(idleTimer);
             frame?.close();
             frame = null;
             if (recorder.state !== "inactive") recorder.stop();
@@ -1399,6 +1401,8 @@ export const recordingEncoderScript = (frameRate: BrowserRecordingFrameRate) => 
           chunks.push(event.data);
         };
         recorder.start(1000);
+        // captureStream only emits on a paint; repainting an idle frame lets the encoder sharpen it.
+        idleTimer = setInterval(paint, 1000 / ${frameRate});
       }
       // Frame px per page CSS px, before fitting into the canvas.
       bitmap.cssScale = bitmap.width / cssWidth;
@@ -1446,6 +1450,7 @@ export const recordingEncoderScript = (frameRate: BrowserRecordingFrameRate) => 
         video.srcObject = null;
         if (recorder.state !== "inactive") recorder.stop();
       }
+      clearInterval(idleTimer);
       await stopped;
       return { mimeType: recorder.mimeType, count: chunks.length, bytes: sizeBytes };
     },

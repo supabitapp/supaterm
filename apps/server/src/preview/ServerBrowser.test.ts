@@ -380,6 +380,8 @@ function makeEncoderPage() {
         return new Uint8Array(Buffer.from(base64, "base64"));
       }
     },
+    setInterval,
+    clearInterval,
   };
   sandbox.window = sandbox;
   const context = NodeVM.createContext(sandbox);
