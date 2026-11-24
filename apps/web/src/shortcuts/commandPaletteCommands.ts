@@ -51,6 +51,7 @@ export function installCommandPaletteCommands(
         if (!open || mode === "command") return false;
         event.preventDefault();
         event.stopPropagation();
+        if (event.repeat) return;
         dispatchCommandPalette({ _tag: "BackToCommand" });
       },
     },
