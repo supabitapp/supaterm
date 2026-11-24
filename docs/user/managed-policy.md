@@ -121,6 +121,7 @@ optional. A missing limit restricts nothing.
     "relay": false,
     "previewTunnel": false,
     "browserCookieImport": false,
+    "worktreeLayoutCommands": false,
     "providers": {
       "allowedDrivers": ["claudeAgent", "codex"],
       "instances": {
@@ -206,6 +207,14 @@ the machine.
 `"browserCookieImport": false` stops the desktop app from importing cookies from other browsers on
 the machine into Supaterm's browser. Cookies imported earlier stay until a user clears them from
 the browser profile.
+
+### Worktree layout commands
+
+`"worktreeLayoutCommands": false` stops Supaterm from running the
+[worktree layout commands](./multi-repo-projects.md#lay-the-folder-out-yourself) a project's
+`supaterm.json` declares, whether or not a user approved them. Such a project gets no new worktree
+threads; existing thread folders are restored as plain checkouts and removed without the
+project's `remove` command.
 
 ### Providers
 
