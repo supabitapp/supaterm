@@ -22,6 +22,16 @@ describe("projectMonogram", () => {
     ["M7 Forge", "M7"],
     ["X", "XX"],
     ["---", "PR"],
+    ["健康顾问", "健"],
+    ["ひらがな", "ひ"],
+    ["カタカナ", "カ"],
+    ["건강 상담", "건"],
+    ["〆切管理", "〆"],
+    ["ｶﾞﾅ", "ガ"],
+    ["𠮷野家", "𠮷"],
+    ["健康App", "健"],
+    ["Paseo 健康", "P健"],
+    ["AI助手", "A手"],
   ])("derives %s as %s", (projectName, expected) => {
     expect(projectMonogram(projectName)).toBe(expected);
   });
