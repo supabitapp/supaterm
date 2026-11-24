@@ -35,6 +35,7 @@ import {
   type TurnTokenUsage,
 } from "@supaterm/contracts";
 import { AgentScope, AgentScopeThreadId } from "@supaterm/shared/AgentScope";
+import { parseGrepOutput } from "@supaterm/shared/grepOutput";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
@@ -72,7 +73,11 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpProtocol from "effect-acp/protocol";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
-import { formatReadToolLabel, formatSearchToolLabel } from "@supaterm/shared/toolActivity";
+import {
+  formatReadToolLabel,
+  formatSearchToolLabel,
+  searchToolLabelParts,
+} from "@supaterm/shared/toolActivity";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/mediaPreview";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
 import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
@@ -5086,6 +5091,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   break;
                 }
                 const pathIsQuery = resolvedPathInfo(toolCall)?.fromQuery === true;
+                const searchOutput = textFromUnknown(rawOutput);
+                const grepResults =
+                  path === undefined || searchOutput === undefined
+                    ? undefined
+                    : parseGrepOutput(searchOutput, path);
+                const pattern = searchToolLabelParts({ input: rawInputRecord }).query ?? path;
                 turnItem = {
                   ...base,
                   title:
@@ -5095,19 +5106,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       ...(path === undefined ? {} : { pattern: path }),
                     }) ?? title,
                   type: "file_search",
-                  ...(path === undefined ? {} : { pattern: path }),
-                  ...(path === undefined ||
-                  (pathIsQuery && textFromUnknown(rawOutput) === undefined)
+                  ...(pattern === undefined ? {} : { pattern }),
+                  ...(path === undefined || (pathIsQuery && searchOutput === undefined)
                     ? {}
                     : {
-                        results: [
-                          {
-                            fileName: path,
-                            ...(textFromUnknown(rawOutput) === undefined
-                              ? {}
-                              : { preview: textFromUnknown(rawOutput) }),
-                          },
-                        ],
+                        results: grepResults
+                          ? [...grepResults]
+                          : [
+                              {
+                                fileName: path,
+                                ...(searchOutput === undefined ? {} : { preview: searchOutput }),
+                              },
+                            ],
                       }),
                 };
                 break;

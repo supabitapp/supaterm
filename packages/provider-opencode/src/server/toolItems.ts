@@ -1,4 +1,5 @@
 import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
+import { parseGrepOutput } from "@supaterm/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";
 import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";
 import { formatReadToolLabel, formatSearchToolLabel } from "@supaterm/shared/toolActivity";
@@ -317,7 +318,9 @@ export function openCodeToolTurnItem(
           ? {}
           : {
               results: [
-                { fileName: searchRoot, preview: output.slice(0, SEARCH_PREVIEW_MAX_CHARS) },
+                ...(parseGrepOutput(output, searchRoot) ?? [
+                  { fileName: searchRoot, preview: output.slice(0, SEARCH_PREVIEW_MAX_CHARS) },
+                ]),
               ],
             }),
       };
