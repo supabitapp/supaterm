@@ -70,15 +70,36 @@ it.layer(NodeServices.layer)("supaterm install", (it) => {
       const onPath = yield* provide(installCli(), { PATH: `/usr/bin:${path.join(root, "bin")}/` });
       assert.isTrue(onPath.onPath);
       // Another supaterm earlier on PATH still runs first, so `supaterm` would not run this one.
+      const binDir = path.join(root, "bin");
       const otherBin = path.join(root, "other-bin");
       yield* fs.makeDirectory(otherBin);
       yield* fs.writeFileString(path.join(otherBin, "supaterm"), "", { mode: 0o755 });
-      const shadowed = yield* provide(installCli(), {
-        PATH: `${otherBin}:${path.join(root, "bin")}`,
-      });
-      assert.isFalse(shadowed.onPath);
-      assert.equal(shadowed.shadowedBy, path.join(otherBin, "supaterm"));
-      assert.isUndefined(shadowed.pathCommand);
+      const installIn = (cwd: string, PATH: string) =>
+        provide(installCli().pipe(Effect.provideService(HostProcess.WorkingDirectory, cwd)), {
+          PATH,
+        });
+      const assertShadowed = (result: Effect.Success<ReturnType<typeof installCli>>) => {
+        assert.isFalse(result.onPath);
+        assert.equal(result.shadowedBy, path.join(otherBin, "supaterm"));
+        assert.isUndefined(result.pathCommand);
+      };
+      assertShadowed(yield* provide(installCli(), { PATH: `${otherBin}:${binDir}` }));
+      // Relative and empty entries resolve against the working directory.
+      assertShadowed(yield* installIn(root, `other-bin:${binDir}`));
+      assertShadowed(yield* installIn(otherBin, `:${binDir}`));
+      // An empty PATH is not the working directory.
+      const offPath = yield* installIn(otherBin, "");
+      assert.isUndefined(offPath.shadowedBy);
+      assert.isDefined(offPath.pathCommand);
+      // A symlink to binDir, or a relative entry to it that wins first, is this install.
+      yield* fs.remove(alias);
+      yield* fs.symlink(binDir, alias);
+      for (const pathEnv of [`${alias}:${otherBin}`, `bin:other-bin:${binDir}`]) {
+        const installedOnPath = yield* installIn(root, pathEnv);
+        assert.isTrue(installedOnPath.onPath);
+        assert.isUndefined(installedOnPath.shadowedBy);
+      }
+      yield* fs.remove(alias);
       yield* fs.remove(path.join(otherBin, "supaterm"));
       yield* fs.makeDirectory(path.join(otherBin, "supaterm"));
       const directory = yield* provide(installCli(), {
