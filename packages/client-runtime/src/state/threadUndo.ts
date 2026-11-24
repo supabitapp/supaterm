@@ -84,6 +84,14 @@ export function planThreadUndo(
   return [reopen, ...placement, ...snooze];
 }
 
+/**
+ * True when a step cancelled a change that was still waiting to sync. The server never applied
+ * it, so the rest of the plan has nothing to restore and would fail against the offline host.
+ */
+export function cancelledOnDevice(value: unknown): boolean {
+  return typeof value === "object" && value !== null && "cancelledOnDevice" in value;
+}
+
 /** Resolves to undefined when every step was an expired snooze, leaving nothing to restore. */
 export async function executeThreadUndo<Result>(
   plan: ThreadUndoPlan,

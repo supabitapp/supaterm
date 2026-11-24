@@ -11,10 +11,13 @@ import {
   type OrchestrationV2ShellSnapshot,
   isOrchestrationV2RunUnsettled,
   isOrchestrationV2RunNotYetRunning,
+  type OrchestrationV2ThreadShell,
 } from "@supaterm/contracts";
 
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import { createOptimisticThreadCreation } from "./threadCreation.ts";
+import type { EnvironmentShellStatus } from "./shell.ts";
+import { createThreadTriageOutbox } from "./threadTriageOutbox.ts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -81,9 +84,53 @@ export type LoadEarlierThreadHistoryInput = {
   readonly workAnchorId?: string;
 };
 
+function applyMarkDone(
+  thread: OrchestrationV2ThreadShell,
+  now: DateTime.Utc,
+  accepted: boolean,
+): OrchestrationV2ThreadShell {
+  return !accepted &&
+    (thread.pendingRuntimeRequest !== null ||
+      isOrchestrationV2RunUnsettled(thread.activityRunStatus ?? thread.status))
+    ? thread
+    : {
+        ...thread,
+        pendingRuntimeRequest: null,
+        doneOverride: "done",
+        doneAt: thread.doneOverride === "done" ? (thread.doneAt ?? now) : now,
+        reopenedAt: null,
+        activeOrderKey: null,
+        pinnedAt: null,
+        pinOrderKey: null,
+        snoozedAt: null,
+        snoozedUntil: null,
+      };
+}
+
+function applySnooze(
+  thread: OrchestrationV2ThreadShell,
+  snoozedUntil: string,
+  now: DateTime.Utc,
+  accepted: boolean,
+): OrchestrationV2ThreadShell {
+  return (!accepted &&
+    ((thread.pendingRuntimeRequest !== null &&
+      thread.pendingRuntimeRequest.kind !== "user_input") ||
+      isOrchestrationV2RunNotYetRunning(thread.status))) ||
+    !(Date.parse(snoozedUntil) > DateTime.toEpochMillis(now))
+    ? thread
+    : {
+        ...thread,
+        snoozedUntil: DateTime.makeUnsafe(snoozedUntil),
+        snoozedAt: now,
+      };
+}
+
 export function createThreadEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | SecureRandom.SecureRandom | R, E>,
   snapshotAtom: (environmentId: EnvironmentId) => Atom.Atom<OrchestrationV2ShellSnapshot | null>,
+  /** Offline mark-done and snooze are sent once this reports a synchronized shell. */
+  shellStatusAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellStatus>,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -519,8 +566,30 @@ export function createThreadEnvironmentAtoms<R, E>(
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
   };
-  const optimistic = createOptimisticThreadLifecycle(snapshotAtom);
+  const triage = createThreadTriageOutbox({
+    runtime,
+    sourceSnapshotAtom: snapshotAtom,
+    shellStatusAtom,
+    apply: (thread, action, queuedAt) =>
+      action.type === "markDone"
+        ? applyMarkDone(thread, queuedAt, false)
+        : applySnooze(thread, action.snoozedUntil, queuedAt, false),
+    send: (registry, { environmentId, threadId, commandId, action }) =>
+      action.type === "markDone"
+        ? markDone.run(registry, { environmentId, input: { threadId, commandId } })
+        : snooze.run(registry, {
+            environmentId,
+            input: { threadId, commandId, snoozedUntil: action.snoozedUntil },
+          }),
+  });
+  const optimistic = createOptimisticThreadLifecycle(triage.snapshotAtom);
   const creation = createOptimisticThreadCreation(optimistic.snapshotAtom);
+  const markDone = optimistic.wrap(commands.markDone, (thread, _input, now, accepted) =>
+    applyMarkDone(thread, now, accepted),
+  );
+  const snooze = optimistic.wrap(commands.snooze, (thread, input, now, accepted) =>
+    applySnooze(thread, input.snoozedUntil, now, accepted),
+  );
   const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const connection = AsyncResult.getOrElse(
@@ -558,55 +627,43 @@ export function createThreadEnvironmentAtoms<R, E>(
     pendingThreadIdsAtom: optimistic.pendingThreadIdsAtom,
     sidebarSnapshotAtom: creation.snapshotAtom,
     startTurn: creation.wrap(commands.startTurn),
-    markDone: optimistic.wrap(commands.markDone, (thread, _input, now, accepted) =>
-      !accepted &&
-      (thread.pendingRuntimeRequest !== null ||
-        isOrchestrationV2RunUnsettled(thread.activityRunStatus ?? thread.status))
-        ? thread
-        : {
-            ...thread,
-            pendingRuntimeRequest: null,
-            doneOverride: "done",
-            doneAt: thread.doneOverride === "done" ? (thread.doneAt ?? now) : now,
-            reopenedAt: null,
-            activeOrderKey: null,
-            pinnedAt: null,
-            pinOrderKey: null,
-            snoozedAt: null,
-            snoozedUntil: null,
-          },
+    pendingSyncAtom: triage.pendingSyncAtom,
+    // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
+    markDone: optimistic.wrap(
+      triage.queueWhenOffline(commands.markDone, () => ({ type: "markDone" as const })),
+      (thread, _input, now, accepted) => applyMarkDone(thread, now, accepted),
     ),
-    reopen: optimistic.wrap(commands.reopen, (thread, input, now) => ({
-      ...thread,
-      doneOverride: input.reason === "user" ? "active" : null,
-      doneAt: null,
-      reopenedAt:
-        thread.doneOverride === "active"
-          ? (thread.reopenedAt ?? null)
-          : input.restoreReopenedAt === undefined
-            ? now
-            : input.restoreReopenedAt === null
-              ? null
-              : DateTime.makeUnsafe(input.restoreReopenedAt),
-    })),
-    snooze: optimistic.wrap(commands.snooze, (thread, input, now, accepted) =>
-      (!accepted &&
-        ((thread.pendingRuntimeRequest !== null &&
-          thread.pendingRuntimeRequest.kind !== "user_input") ||
-          isOrchestrationV2RunNotYetRunning(thread.status))) ||
-      !(Date.parse(input.snoozedUntil) > DateTime.toEpochMillis(now))
-        ? thread
-        : {
-            ...thread,
-            snoozedUntil: DateTime.makeUnsafe(input.snoozedUntil),
-            snoozedAt: now,
-          },
+    reopen: triage.cancelQueued(
+      optimistic.wrap(commands.reopen, (thread, input, now) => ({
+        ...thread,
+        doneOverride: input.reason === "user" ? "active" : null,
+        doneAt: null,
+        reopenedAt:
+          thread.doneOverride === "active"
+            ? (thread.reopenedAt ?? null)
+            : input.restoreReopenedAt === undefined
+              ? now
+              : input.restoreReopenedAt === null
+                ? null
+                : DateTime.makeUnsafe(input.restoreReopenedAt),
+      })),
+      "markDone",
     ),
-    unsnooze: optimistic.wrap(commands.unsnooze, (thread) => ({
-      ...thread,
-      snoozedUntil: null,
-      snoozedAt: null,
-    })),
+    snooze: optimistic.wrap(
+      triage.queueWhenOffline(commands.snooze, (input) => ({
+        type: "snooze" as const,
+        snoozedUntil: input.snoozedUntil,
+      })),
+      (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
+    ),
+    unsnooze: triage.cancelQueued(
+      optimistic.wrap(commands.unsnooze, (thread) => ({
+        ...thread,
+        snoozedUntil: null,
+        snoozedAt: null,
+      })),
+      "snooze",
+    ),
     setAutoMarkDone: optimistic.wrap(commands.setAutoMarkDone, (thread, input, now) => ({
       ...thread,
       autoMarkDoneDisabledAt: input.enabled ? null : (thread.autoMarkDoneDisabledAt ?? now),

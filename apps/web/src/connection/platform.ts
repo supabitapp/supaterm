@@ -57,6 +57,7 @@ import {
   type DesktopSecondaryBootstrapsRead,
 } from "./desktopLocal";
 import * as ConnectionStorage from "./storage";
+import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
@@ -805,7 +806,11 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
         const { clearThreadOutboxEnvironment } = await import("../state/threadOutbox");
         await clearThreadOutboxEnvironment(environmentId);
         clearComposerDraftsEnvironment(environmentId);
-      });
+      }).pipe(
+        Effect.andThen(
+          Effect.ignore(browserThreadTriageOutboxStore.clearEnvironment(environmentId)),
+        ),
+      );
     }),
   }),
 );

@@ -51,7 +51,7 @@ import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
-import { useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
 import { enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import { vcsEnvironment } from "../../state/vcs";
@@ -63,7 +63,10 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import {
+  threadTriagePermitted,
+  useOrchestrationCommand,
+} from "../../state/use-orchestration-command";
 import { PopoverCreateHandle } from "../ui/popover";
 import type { BackgroundTaskOutputTarget } from "./BackgroundWork";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -174,6 +177,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const navigate = useNavigate();
   const router = useRouter();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
+  const canTriageThread = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const switchGitRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
@@ -214,17 +218,15 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   });
   const activeThreadDone =
     serverConfigLoaded && !activeThreadSnoozed && activeThreadShell?.doneOverride === "done";
-  const reopenThreadMutation = useOrchestrationCommand(threadEnvironment.reopen, {
-    reportFailure: false,
-  });
+  const reopenThreadMutation = useOrchestrationCommand(
+    threadEnvironment.reopen,
+    { reportFailure: false },
+    threadTriagePermitted,
+  );
   const [reopeningThreadKey, setReopeningThreadKey] = useState<string | null>(null);
   const isReopening = reopeningThreadKey !== null && reopeningThreadKey === activeThreadKey;
   const handleReopenActiveThread = async () => {
-    if (
-      !activeThreadRef ||
-      !readEnvironmentScope(activeThreadRef.environmentId, AuthOrchestrationOperateScope)
-    )
-      return;
+    if (!activeThreadRef || !threadTriagePermitted(activeThreadRef.environmentId)) return;
     const threadKey = scopedThreadKey(activeThreadRef);
     setReopeningThreadKey(threadKey);
     // Commands settle into a result, so this always runs.
@@ -245,17 +247,15 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     setReopeningThreadKey((current) => (current === threadKey ? null : current));
   };
   const handleReopenActiveThreadStable = useStableCallback(handleReopenActiveThread);
-  const unsnoozeThreadMutation = useOrchestrationCommand(threadEnvironment.unsnooze, {
-    reportFailure: false,
-  });
+  const unsnoozeThreadMutation = useOrchestrationCommand(
+    threadEnvironment.unsnooze,
+    { reportFailure: false },
+    threadTriagePermitted,
+  );
   const [unsnoozingThreadKey, setUnsnoozingThreadKey] = useState<string | null>(null);
   const isUnsnoozing = unsnoozingThreadKey !== null && unsnoozingThreadKey === activeThreadKey;
   const handleUnsnoozeActiveThread = async () => {
-    if (
-      !activeThreadRef ||
-      !readEnvironmentScope(activeThreadRef.environmentId, AuthOrchestrationOperateScope)
-    )
-      return;
+    if (!activeThreadRef || !threadTriagePermitted(activeThreadRef.environmentId)) return;
     const threadKey = scopedThreadKey(activeThreadRef);
     setUnsnoozingThreadKey(threadKey);
     const recovery = activeThreadShell?.limitRecovery;
@@ -618,7 +618,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
               : gt("Snoozed", { $context: "thread status" })
           }
           actionLabel={isUnsnoozing ? gt("Waking...") : gt("Wake now")}
-          actionDisabled={!canOperateThread || isUnsnoozing}
+          actionDisabled={!canTriageThread || isUnsnoozing}
           onAction={() => void handleUnsnoozeActiveThreadStable()}
         />
       )
@@ -631,7 +631,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             : gt("Done", { $context: "thread status" })
         }
         actionLabel={isReopening ? gt("Reopening...") : gt("Reopen")}
-        actionDisabled={!canOperateThread || isReopening}
+        actionDisabled={!canTriageThread || isReopening}
         onAction={() => void handleReopenActiveThreadStable()}
       />
     ) : activeThreadWokeVisible ? (
@@ -658,7 +658,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     };
   const shortcuts = {
     "thread.mark-done": () => {
-      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
+      if (!threadTriagePermitted(environmentId)) return false;
       if (!isServerThread || !activeThreadRef || !serverConfigLoaded) return;
       if (activeThreadDone) {
         void handleReopenActiveThread();

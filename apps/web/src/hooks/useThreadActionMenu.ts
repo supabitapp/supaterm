@@ -23,6 +23,7 @@ import { useRouter } from "@tanstack/react-router";
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
+  isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
@@ -31,7 +32,7 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import { threadEnvironment } from "../state/threads";
-import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
 import { readThreadShell, useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -126,7 +127,9 @@ export function useThreadActionMenu(input: {
     );
     if (
       threadActionRequiresOperate(action) &&
-      !readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
+      !(isThreadTriageAction(action)
+        ? threadTriagePermitted(threadRef.environmentId)
+        : readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope))
     ) {
       failureToast(
         m(msg("Thread action unavailable")),
@@ -333,6 +336,7 @@ export function useThreadActionMenu(input: {
       items: buildThreadActionMenuItems(
         {
           canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
+          canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
           branch: thread.branch ?? null,
           projectFilter: null,

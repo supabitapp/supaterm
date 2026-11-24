@@ -207,6 +207,12 @@ when the thread is marked Done** enabled in Settings > Projects > Actions. You c
 that action so Supaterm can stop its terminal and child processes. Commands started through an
 agent's own shell tools are managed by the provider.
 
+You can mark a thread Done or snooze it while its environment is offline. The thread shows
+**Pending** (**Waiting to sync** on mobile), and the change is sent when the environment
+reconnects. Undo, Reopen, or Wake before then cancels it. If the thread changed there in
+the meantime, the environment's state wins and your change is dropped. A thread waiting to
+be marked Done cannot be snoozed until it syncs.
+
 To reclaim disk space from Done work, turn on **Run in the thread's worktree when the
 thread is marked Done** for one of the project's actions, or set `"runOnDone": true` on a
 `supaterm.json` script, for example `cargo clean`. It runs each time a thread in its own
