@@ -10,7 +10,7 @@ import type {
   SourceControlRepositoryInfo,
 } from "@supaterm/contracts";
 import { SourceControlProviderKind } from "@supaterm/contracts";
-import { cloneUrlRepositoryPath } from "@supaterm/shared/cloneUrl";
+import { cloneUrlRepositoryPath, isScpLikeCloneUrl } from "@supaterm/shared/cloneUrl";
 import {
   isAbsolutePath,
   isExplicitRelativePath,
@@ -232,10 +232,12 @@ export function getAddProjectInitialQuery(baseDirectory: string | null | undefin
 
 export function getCloneDirectoryName(repositoryOrRemoteUrl: string | null | undefined): string {
   const trimmed = (repositoryOrRemoteUrl ?? "").trim();
-  // A local path keeps `#` and `?` in its name; in a URL they start a query or fragment.
+  // Local paths keep both delimiters. SCP paths keep a literal # in the repository name.
   const isLocalPath =
     !trimmed.includes("://") && (isHostPath(trimmed) || isExplicitRelativePath(trimmed));
-  const withoutQuery = isLocalPath ? trimmed : (trimmed.split(/[?#]/)[0] ?? "");
+  const withoutQuery = isLocalPath
+    ? trimmed
+    : trimmed.split(isScpLikeCloneUrl(trimmed) ? "?" : /[?#]/, 1)[0]!;
   const schemeIndex = withoutQuery.indexOf("://");
   const hasHost = schemeIndex >= 0 || /^[^/\\:]+@[^/\\:]+:/.test(withoutQuery);
   const pathPart = schemeIndex >= 0 ? withoutQuery.slice(schemeIndex + "://".length) : withoutQuery;
