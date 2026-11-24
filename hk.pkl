@@ -13,7 +13,7 @@ steps {
     glob = List("**/*")
     // Vendored native sources, prebuilt libraries and the Cursor SDK's minified-bundle patch are
     // committed whole.
-    exclude = List("apps/mobile/modules/*/Vendor/**", "patches/@cursor__sdk@1.4.2.patch")
+    exclude = List("apps/mobile/modules/*/Vendor/**", "patches/@cursor__sdk@1.5.0.patch")
     check = "hk util check-added-large-files --maxkb=2048 {{files}}"
   }
   ["merge-conflicts"] = Builtins.check_merge_conflict
