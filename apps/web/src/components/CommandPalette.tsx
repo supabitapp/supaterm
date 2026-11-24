@@ -2896,12 +2896,6 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    if (event.key === "Backspace" && query === "" && isSubmenu) {
-      event.preventDefault();
-      popView();
-      return;
-    }
-
     // Alt+Enter opens the highlighted thread beside the focused chat pane.
     if (
       event.key === "Enter" &&
@@ -2925,6 +2919,18 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
     if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+
+    if (
+      event.key === "Backspace" &&
+      query === "" &&
+      isSubmenu &&
+      !event.repeat &&
+      !isImeComposing(event)
+    ) {
+      event.preventDefault();
+      popView();
+      return;
+    }
 
     if (event.key === "Tab" && isBrowsing && !relativePathNeedsActiveProject) {
       if (isImeComposing(event)) return;
