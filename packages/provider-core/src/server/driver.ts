@@ -24,6 +24,8 @@ import type { ProviderUsageReader } from "./usage.ts";
 
 export interface ProviderDriverMetadata {
   readonly displayName: string;
+  /** Unlabeled snapshots leave displayName out instead of reporting this one. */
+  readonly snapshotOmitsDisplayName?: boolean;
   /**
    * Defaults to `true`. Set to `false` for drivers that wrap a global
    * resource (e.g. a single desktop app socket) — the registry then
