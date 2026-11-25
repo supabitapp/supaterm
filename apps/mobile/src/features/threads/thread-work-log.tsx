@@ -63,6 +63,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SupatermIcon } from "../../components/SupatermIcon";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { cn } from "../../lib/cn";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
 import {
   type ThreadFeedActivity,
@@ -809,7 +810,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         ? gt("Usage limit reached. Retry after {resetTime}.", { resetTime })
         : gt("Usage limit reached.")
       : row.summary;
-    return (
+    const errorRow = (
       <WorkLogPressable
         accessibilityLabel={warning ? label : `${row.summary}: ${failureItem.failure.message}`}
         accessibilityHint={gt("Long press to copy.")}
@@ -865,6 +866,22 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           ) : null}
         </View>
       </WorkLogPressable>
+    );
+    const verificationUrl = failureItem.failure.verificationUrl;
+    return verificationUrl === undefined ? (
+      errorRow
+    ) : (
+      <View>
+        {errorRow}
+        <View className="ml-7 mt-1.5 pb-1">
+          <Button
+            label={gt("Verify Google account")}
+            size="compact"
+            tone="secondary"
+            onPress={() => void tryOpenExternalUrl(verificationUrl, "provider-auth")}
+          />
+        </View>
+      </View>
     );
   }
   const notifiedSubagentThreadId =
