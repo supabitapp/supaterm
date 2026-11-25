@@ -19,7 +19,7 @@ import {
   commandDisplayText,
   commandProgramName,
 } from "@supaterm/client-runtime/work-log/command-label";
-import { THOUGHT_PREVIEW_SOURCE_MAX_LENGTH } from "./TimelineWorkEntryRow.logic";
+import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import {
   commandlessCommandLabel,
   genericCommandStatusLabel,
@@ -1582,7 +1582,7 @@ export function liveAnswerPreview(entries: ReadonlyArray<TimelineEntry>): string
         : entry.kind === "work" && entry.entry.itemType === "reasoning"
           ? (entry.entry.detail ?? "")
           : "";
-    const line = liveThoughtLine(text.slice(0, THOUGHT_PREVIEW_SOURCE_MAX_LENGTH));
+    const line = liveThoughtLine(sliceThoughtPreviewSource(text));
     if (line !== "") return line;
   }
   return null;

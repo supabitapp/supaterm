@@ -6,6 +6,7 @@ import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
 } from "@supaterm/client-runtime/work-log/presentation";
+import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { isJavaScriptReplTool } from "@supaterm/shared/toolActivity";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -208,6 +209,15 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
 // or reference definition beyond this prefix remains unresolved by the parser.
 export const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
 export const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
+
+export function sliceThoughtPreviewSource(text: string): string {
+  return text.slice(
+    0,
+    splitsSurrogatePair(text, THOUGHT_PREVIEW_SOURCE_MAX_LENGTH)
+      ? THOUGHT_PREVIEW_SOURCE_MAX_LENGTH - 1
+      : THOUGHT_PREVIEW_SOURCE_MAX_LENGTH,
+  );
+}
 
 /** Compact reasoning keeps formulas while flattening other Markdown into label text. */
 export function remarkThoughtPreview(fallback: string) {
