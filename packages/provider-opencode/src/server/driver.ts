@@ -236,6 +236,7 @@ export const OpenCodeDriver: ProviderDriver<
             ? resolveProviderMaintenanceCapabilitiesEffect(openCode2Update, {
                 binaryPath: effectiveConfig.binaryPath,
                 env: processEnv,
+                npmCacheDir: pathService.join(host.paths.providerStatusCacheDir, "npm"),
               })
             : Effect.succeed(noUpdate),
         ),
