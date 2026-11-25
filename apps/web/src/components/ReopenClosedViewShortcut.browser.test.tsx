@@ -87,7 +87,11 @@ vi.mock(import("./ui/toast"), async (original) => {
 });
 
 import { useClosedViewStore } from "../closedViewStore";
-import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  ISSUES_PANEL_REF,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
 
@@ -370,6 +374,44 @@ describe("root reopen shortcut", () => {
       expect(useClosedViewStore.getState().entries).toEqual([]);
     },
   );
+
+  it("includes the reopened issue selection in the /issues URL", async () => {
+    setup();
+    const issueSurface = {
+      id: "issue:remote:project-1:github:github.com:supabitapp/supaterm:42" as const,
+      kind: "issue" as const,
+      environmentId: "remote",
+      projectId: "project-1",
+      tracker: "github",
+      host: "github.com",
+      scope: "supabitapp/supaterm",
+      key: "42",
+    };
+    useClosedViewStore.getState().remember({
+      kind: "panel-tab",
+      threadRef: ISSUES_PANEL_REF,
+      surface: issueSurface,
+    });
+    await using _view = await renderShortcut();
+
+    await act(() => {
+      press();
+    });
+
+    expect(state.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/issues",
+        search: expect.objectContaining({
+          selectedEnvironmentId: "remote",
+          selectedProjectId: "project-1",
+          selectedHost: "github.com",
+          tracker: "github",
+          scope: "supabitapp/supaterm",
+          key: "42",
+        }),
+      }),
+    );
+  });
 
   it("always forwards workspace focus, the layout toggles, panel new and close, pane focus, address-bar focus and zoom out of a focused desktop browser", async () => {
     setup();
