@@ -29,6 +29,7 @@ import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSe
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { commandForProjectScript, nextProjectScriptId } from "~/projectScripts";
 import { InlineConfirmLabel } from "./InlineConfirm";
+import { isImeComposing } from "~/lib/imeComposition";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
 import { Button } from "./ui/button";
@@ -224,8 +225,20 @@ function ProjectScriptEditorForm({
   const captureKeybinding = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!readEnvironmentScope(environmentId, editScope)) return;
     if (!readEnvironmentScope(environmentId, AuthSettingsWriteScope)) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Tab") return;
+    // Leave bare Escape unhandled so it keeps dismissing the dialog.
+    if (
+      event.key === "Escape" &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      return;
+    }
     event.preventDefault();
+    event.stopPropagation();
     if (event.key === "Backspace" || event.key === "Delete") {
       setKeybinding("");
       return;
@@ -391,6 +404,7 @@ function ProjectScriptEditorForm({
                 <T>Keybinding</T>
               </Label>
               <Input
+                data-keybinding-capture=""
                 id="script-keybinding"
                 disabled={!canWriteSettings}
                 placeholder={gt("Press shortcut")}
