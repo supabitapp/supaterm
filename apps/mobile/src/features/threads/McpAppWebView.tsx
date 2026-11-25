@@ -14,7 +14,6 @@ import {
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { CommandId, MessageId } from "@supaterm/contracts";
 import {
-  MCP_APP_DOCUMENT_MESSAGE,
   mcpAppAllowAttribute,
   mcpAppFileName,
   mcpAppReferencesEqual,
@@ -42,32 +41,13 @@ import { useEnvironmentQuery } from "../../state/query";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
 import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 import { msg, T, useGT, Var } from "gt-react-native";
 import { m } from "../../i18n/messages";
 
 const ROW_BOTTOM_MARGIN = 8;
-
-function outerDocument(src: string, allow: string, secret: string) {
-  const attribute = (value: string) =>
-    value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  // The frame's window outlives its document, so the relay trusts only the port the app
-  // document's bootstrap sends first, and relays a message once that document confirms it is
-  // alive. Servers without the bootstrap keep the plain window relay.
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>html,body{margin:0;height:100%;background:transparent}iframe{border:0;display:block;width:100%;height:100%}</style></head>
-<body><iframe id="app" sandbox="allow-scripts allow-forms" allow="${attribute(allow)}"></iframe>
-<script>(function(){var frame=document.getElementById("app"),secret=${JSON.stringify(secret)},loads=0,live=true;
-var send=function(m){var u=navigator.userActivation;window.ReactNativeWebView.postMessage(JSON.stringify({secret:secret,active:!!(u&&u.isActive)&&document.activeElement===frame,message:m}));};
-frame.addEventListener("load",function(){loads+=1;if(loads>1&&live){live=false;send({supaterm:"navigated"});}});
-var port=null,plain=false,unconfirmed=Object.create(null),waiting=0,probe=0;
-window.addEventListener("message",function(e){if(!live||e.source!==frame.contentWindow)return;
-if(!port&&!plain){if(e.data&&e.data.supaterm===${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE)}&&e.ports[0]){port=e.ports[0];
-port.onmessage=function(r){var k=r.data&&r.data.alive;if(live&&k in unconfirmed){var m=unconfirmed[k];delete unconfirmed[k];waiting-=1;send(m);}};return;}plain=true;}
-if(plain)send(e.data);else if(waiting<256){unconfirmed[probe]=e.data;waiting+=1;port.postMessage({alive:probe++});}});
-window.__supatermMcpAppReceive=function(m){if(!live)return;if(port)port.postMessage({message:m,origin:location.origin});else if(plain&&frame.contentWindow)frame.contentWindow.postMessage(m,"*");};
-frame.src=${JSON.stringify(src).replace(/</g, "\\u003c")};})();</script></body></html>`;
-}
+const PRODUCT_NAME = "Supaterm";
 
 const confirm = (title: string, message: string, action: string) =>
   new Promise<boolean>((resolve) => {
@@ -108,6 +88,7 @@ export function ThreadMcpApp(props: {
   const [navigatedAway, setNavigatedAway] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [crashed, setCrashed] = useState(false);
+  const [bridgeMissing, setBridgeMissing] = useState(false);
   // A different app needs a new document even when its asset URL is unchanged,
   // so the WebView key moves on with the document key, not only the URL.
   const [app, setApp] = useState(props.app);
@@ -119,6 +100,7 @@ export function ThreadMcpApp(props: {
     setNavigatedAway(false);
     setGeneration(0);
     setCrashed(false);
+    setBridgeMissing(false);
     setDocumentKeyState((value) => value + 1);
   }
   const fullscreen = props.displayMode === "fullscreen";
@@ -430,7 +412,7 @@ export function ThreadMcpApp(props: {
   const source =
     uri === null
       ? null
-      : { html: outerDocument(uri, mcpAppAllowAttribute(app.permissions), secret) };
+      : { html: mcpAppRelayDocument(uri, mcpAppAllowAttribute(app.permissions), secret) };
 
   if (presentedFullscreen) {
     return (
@@ -474,7 +456,17 @@ export function ThreadMcpApp(props: {
 
   return (
     <View style={fullscreen ? { flex: 1 } : { height, marginBottom: ROW_BOTTOM_MARGIN }}>
-      {navigatedAway ? (
+      {bridgeMissing ? (
+        // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
+        <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
+          <Text className="text-center text-sm text-foreground-muted">
+            <T>
+              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
+              environment. Update the server to use it.
+            </T>
+          </Text>
+        </View>
+      ) : navigatedAway ? (
         <View className="flex-1 items-center justify-center">
           <Text className="text-sm text-foreground-muted">
             <T>
@@ -519,6 +511,11 @@ export function ThreadMcpApp(props: {
               setNavigatedAway(true);
               return;
             }
+            if (Predicate.isObject(message) && message.supaterm === "unlinked") {
+              hostRef.current?.dispose();
+              setBridgeMissing(true);
+              return;
+            }
             userActive.current = envelope.active === true;
             hostRef.current?.receive(message);
             userActive.current = false;
@@ -533,7 +530,7 @@ export function ThreadMcpApp(props: {
           </Text>
         </View>
       ) : null}
-      {uri !== null && !loaded && !crashed && !navigatedAway ? (
+      {uri !== null && !loaded && !crashed && !navigatedAway && !bridgeMissing ? (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
           <AppActivityIndicator />
         </View>
