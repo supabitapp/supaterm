@@ -47,6 +47,7 @@ import { isChatPaneWorkspaceMounted } from "../chatPanes/actions";
 import { focusedPane } from "../chatPanes/layout";
 import { workspaceSize } from "../chatPanes/paneDrop";
 import { useGT } from "gt-react";
+import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -179,7 +180,7 @@ export function ReopenClosedViewShortcut() {
       destination = globalPullRequests
         ? linkOptions({
             to: "/pull-requests",
-            search: (previous) => pullRequestsSearchForRestore(previous, selected),
+            search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
           })
         : linkOptions({
             to: "/issues",
