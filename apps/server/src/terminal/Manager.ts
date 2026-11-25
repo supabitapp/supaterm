@@ -541,15 +541,6 @@ function enqueueProcessEvent(
   return true;
 }
 
-function survivesClear(event: PendingProcessEvent): boolean {
-  switch (event.type) {
-    case "output":
-      return false;
-    case "exit":
-      return true;
-  }
-}
-
 function defaultShellResolver(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string {
   if (platform === "win32") {
     return "pwsh.exe";
@@ -3959,13 +3950,35 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       Effect.gen(function* () {
         const terminalId = input.terminalId;
         const session = yield* requireSession(input.threadId, terminalId);
+        let queuedExit: PendingProcessEvent | undefined;
+        // Discard pre-clear output while keeping the parser in sync with the PTY.
+        for (const event of session.pendingProcessEvents.slice(session.pendingProcessEventIndex)) {
+          if (event?.type === "exit") {
+            queuedExit = event;
+            session.pendingHistoryControlSequence = "";
+            break;
+          }
+          if (event?.type === "output") {
+            session.pendingHistoryControlSequence = sanitizeTerminalHistoryChunk(
+              session.pendingHistoryControlSequence,
+              event.data,
+            ).pendingControlSequence;
+          }
+        }
+        // Controls embedded in an unfinished CSI have already run before the clear.
+        if (session.pendingHistoryControlSequence.startsWith("\u001b[")) {
+          session.pendingHistoryControlSequence = session.pendingHistoryControlSequence.replace(
+            /[\x00-\x0f]/g,
+            "",
+          );
+        }
         session.history.clear();
-        session.pendingHistoryControlSequence = "";
-        session.pendingProcessEvents = session.pendingProcessEvents.filter(
-          (event) => event !== undefined && survivesClear(event),
-        );
+        session.pendingProcessEvents = queuedExit ? [queuedExit] : [];
         session.pendingProcessEventIndex = 0;
         const eventStamp = advanceEventSequence(session);
+        const pendingControlSequence = unfinishedSequenceReplay(
+          session.pendingHistoryControlSequence,
+        );
         // A drain waits for the key to go idle, which never happens while the shell keeps
         // printing; every reader of the file flushes it first.
         yield* persistWorker.enqueue(toSessionKey(input.threadId, terminalId), {
@@ -3977,6 +3990,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
           threadId: input.threadId,
           terminalId,
           sequence: eventStamp.sequence,
+          ...(pendingControlSequence === "" ? {} : { pendingControlSequence }),
         });
       }),
     );
