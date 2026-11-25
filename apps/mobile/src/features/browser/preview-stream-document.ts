@@ -4,6 +4,7 @@ import type {
   PreviewStreamControl,
   PreviewStreamDownload,
   PreviewStreamFileChooser,
+  PreviewStreamSelectMenu,
 } from "@supaterm/client-runtime/preview/server-browser-stream";
 
 export interface PreviewStreamConfiguration {
@@ -34,7 +35,8 @@ export type PreviewStreamMessage =
   | { readonly type: "scroll"; readonly direction: "up" | "down" }
   | { readonly type: "clipboard"; readonly text: string }
   | ({ readonly type: "download" } & PreviewStreamDownload)
-  | { readonly type: "fileChooser"; readonly chooser: PreviewStreamFileChooser | null };
+  | { readonly type: "fileChooser"; readonly chooser: PreviewStreamFileChooser | null }
+  | { readonly type: "selectMenu"; readonly menu: PreviewStreamSelectMenu | null };
 
 export function previewStreamDocument(configuration: string, script: string) {
   const safeConfiguration = configuration.replace(/</g, "\\u003c");
