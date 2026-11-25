@@ -244,6 +244,16 @@ jobs:
           name: js-bundle
           path: apps
 
+      - &restore_web_asset_manifest
+        name: Restore web asset manifest
+        shell: bash
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
+
       - &install_cargo_xwin
         name: Install cargo-xwin
         if: inputs.platform == 'win' && steps.resource_monitor_cache.outputs.cache-hit != 'true'
@@ -649,6 +659,7 @@ jobs:
 
       - *align_versions
       - *download_js_bundle
+      - *restore_web_asset_manifest
       - *install_cargo_xwin
       - *build_resource_monitor
       - *setup_go
