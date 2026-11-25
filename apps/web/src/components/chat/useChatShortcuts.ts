@@ -15,8 +15,8 @@ import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import { composerShortcutCommands, type ComposerShortcutAvailability } from "./composerShortcuts";
 
 /**
- * Runs a command. Returning false lets the key event through untouched. Menu and
- * device commands run with `repeat: false`.
+ * Runs a command. Returning false lets the key event through untouched, except for cycling
+ * while a terminal owns focus. Menu and device commands run with `repeat: false`.
  */
 export type ChatShortcutHandler = (context: {
   readonly repeat: boolean;
@@ -94,13 +94,14 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         input.composerShortcutAvailability,
       )[command] ??
       input.fallback(command);
-    return run
-      ? run({
-          repeat: invocation.repeat,
-          event: invocation.event,
-          terminalFocusOwner: getTerminalFocusOwner(),
-        })
-      : false;
+    if (!run) return false;
+    const terminalFocusOwner = getTerminalFocusOwner();
+    const handled = run({ repeat: invocation.repeat, event: invocation.event, terminalFocusOwner });
+    return handled === false &&
+      terminalFocusOwner !== null &&
+      (command === "terminal.previous" || command === "terminal.next")
+      ? true
+      : handled;
   });
   const readShortcutContext = useEffectEvent((event: KeyboardEvent) =>
     input.getShortcutContext(event.target),
