@@ -1,5 +1,8 @@
 import type { MessageId, ThreadPinnedMessage } from "@supaterm/contracts";
-import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
+import {
+  assistantCitationsToPlainText,
+  splitsSurrogatePair,
+} from "@supaterm/shared/assistantCitations";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -134,9 +137,9 @@ export function markdownPlainText(markdown: string): string {
 // The tooltip shows a few lines; bound parsing work for long messages and streaming responses.
 function markdownMinimapPreview(markdown: string | null) {
   if (markdown === null) return null;
-  const compact = markdownNodeText(markdownPreviewParser.parse(markdown.slice(0, 1_500)))
-    .replace(/\s+/g, " ")
-    .trim();
+  const compact = markdownPlainText(
+    markdown.slice(0, splitsSurrogatePair(markdown, 1_500) ? 1_499 : 1_500),
+  );
   return compact.length > 0 ? compact : null;
 }
 
