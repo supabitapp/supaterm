@@ -188,14 +188,14 @@ const make = Effect.gen(function* () {
           ),
         ),
       });
-      if (result.deletedEventCount > 0) {
+      if (result.deletedEventCount > 0 || result.purgedRowCount > 0) {
         yield* Effect.logInfo("Pruned orchestration history", result);
       }
     } else {
       pruneBackupFailure = undefined;
       // Deleted events have newer retained replacements; old cursors replay to the same state.
       const result = yield* maintenance.compactEventStore(betweenPages);
-      if (result.deletedEventCount > 0) {
+      if (result.deletedEventCount > 0 || result.purgedRowCount > 0) {
         yield* Effect.logInfo("Compacted orchestration history", result);
       }
     }

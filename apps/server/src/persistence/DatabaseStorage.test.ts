@@ -83,6 +83,7 @@ const compactionLayer = (
         compactEventStore: () => Effect.die("unexpected compaction"),
         pruneEventStore: () => Effect.die("unexpected prune"),
         previewEventStorePrune: Effect.die("unexpected preview"),
+        purgeDeletedThread: () => Effect.succeed(0),
         ...passes,
       }),
     ),
@@ -92,7 +93,7 @@ const compactionLayer = (
 
 const minute = 60_000;
 const startupTime = Date.UTC(2026, 9, 19);
-const emptyCompaction = { deletedEventCount: 0, reclaimableBytes: 0 };
+const emptyCompaction = { deletedEventCount: 0, purgedRowCount: 0, reclaimableBytes: 0 };
 
 it.effect("remembers completion only after the paced pass finishes", () =>
   Effect.gen(function* () {
