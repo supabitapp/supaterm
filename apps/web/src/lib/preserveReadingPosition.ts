@@ -5,14 +5,21 @@ export function preserveReadingPosition(
   scroller: HTMLElement,
   enabled: () => boolean = () => true,
 ): () => void {
-  let width = scroller.clientWidth;
+  // Seeded by the observer's first report, which follows the browser's own layout; reading it
+  // here would force a layout mid-commit.
+  let width: number | null = null;
   let anchor: { range: Range; top: number } | null = null;
   let frame: number | null = null;
   let gesture: number | null = null;
   let moving = false;
+  // A scroll before that first report seeds it, so a resize right after still restores.
+  const widthChanged = () => {
+    width ??= scroller.clientWidth;
+    return scroller.clientWidth !== width;
+  };
 
   const capture = () => {
-    if (frame !== null || scroller.clientWidth !== width) return;
+    if (frame !== null || widthChanged()) return;
     anchor = null;
     if (!enabled() || scroller.scrollTop === 0) return;
     const box = scroller.getBoundingClientRect();
@@ -73,6 +80,7 @@ export function preserveReadingPosition(
   };
   const stop = observeResize(scroller, () => {
     const nextWidth = scroller.clientWidth;
+    if (width === null) width = nextWidth;
     if (nextWidth === width) {
       capture();
       return;
@@ -99,7 +107,7 @@ export function preserveReadingPosition(
     capture();
   };
   const follow = () => {
-    if (frame !== null || scroller.clientWidth !== width) return;
+    if (frame !== null || widthChanged()) return;
     if (gesture === null) {
       capture();
       return;

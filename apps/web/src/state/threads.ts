@@ -35,6 +35,7 @@ const environmentThreads = createEnvironmentThreadStateAtoms(
   connectionAtomRuntime,
   (environmentId, threadId) => threadDetailReadyAtom({ environmentId, threadId }),
 );
+export const environmentThreadStateAtom = environmentThreads.stateAtom;
 const messagePins = createOptimisticMessagePins(environmentThreads.stateAtom);
 export const threadEnvironment = {
   ...directThreadEnvironment,
