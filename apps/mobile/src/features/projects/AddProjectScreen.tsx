@@ -97,12 +97,15 @@ import { environmentStatusText } from "../connection/environmentStatusText";
 import {
   type AddProjectPaths,
   addProjectPathFor,
+  chooserDraftKey,
   isMissingCloneParentBrowseFailure,
   resolveAddProjectEnvironment,
   withAddProjectPath,
 } from "./AddProjectScreen.logic";
+import { readNewTaskFlowState } from "../threads/new-task-flow-state";
 import {
   createNewTaskDraft,
+  retargetSavedNewTaskDraft,
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
@@ -717,7 +720,7 @@ function getActiveRoute(navigation: {
 function useOpenNewTaskDraft() {
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
-  return (
+  return async (
     params: {
       environmentId: EnvironmentId;
       projectId: ProjectId;
@@ -727,27 +730,42 @@ function useOpenNewTaskDraft() {
     },
     originRoute: NavigationState<ParamListBase>["routes"][number] | undefined,
   ) => {
-    const state = navigation.getState();
-    const activeRoute = state?.routes[state.index];
-    // A warm link can change the task without replacing its native route key.
-    if (
-      !state ||
-      !originRoute ||
-      activeRoute?.key !== originRoute.key ||
-      activeRoute.name !== originRoute.name ||
-      activeRoute.params !== originRoute.params
-    )
-      return;
-    const picker = state.routes.find((route) => route.name === "NewTaskProject");
+    const isStillOnOrigin = () => {
+      const state = navigation.getState();
+      const activeRoute = state?.routes[state.index];
+      // A warm link can change the task without replacing its native route key.
+      return (
+        originRoute !== undefined &&
+        activeRoute?.key === originRoute.key &&
+        activeRoute.name === originRoute.name &&
+        activeRoute.params === originRoute.params
+      );
+    };
+    if (!isStillOnOrigin()) return;
+    const initialRoutes = navigation.getState()?.routes ?? [];
+    const picker = initialRoutes.find((route) => route.name === "NewTaskProject");
     const requestId = (picker?.params as { requestId?: string } | undefined)?.requestId;
     if (requestId !== undefined) {
       selectDetail({ name: "Thread", params: { draft: { requestId, ...params } } });
       return;
     }
+    const chooserDraft =
+      params.draftId === undefined
+        ? chooserDraftKey(initialRoutes, (flowKey) => readNewTaskFlowState(flowKey).draftKey)
+        : null;
+    const carried =
+      chooserDraft !== null &&
+      (await retargetSavedNewTaskDraft(chooserDraft, {
+        environmentId: params.environmentId,
+        projectId: params.projectId,
+      }).catch(() => false));
+    const state = navigation.getState();
+    if (!state || !isStillOnOrigin()) return;
+    const draft = carried ? { ...params, draftId: chooserDraft } : params;
     const threadIndex = state.routes.findLastIndex((route) => route.name === "Thread");
     const routes = [
       ...state.routes.slice(0, threadIndex < 0 ? state.index : threadIndex),
-      { key: uuidv4(), name: "Thread", params: { draft: params } },
+      { key: uuidv4(), name: "Thread", params: { draft } },
     ];
     navigation.dispatch(CommonActions.reset({ ...state, index: routes.length - 1, routes }));
   };
@@ -807,7 +825,7 @@ function useOpenExistingProject(environment: EnvironmentOption | null) {
         ? existing.title
         : m(msg("{title} is still archived. Try again later.", { title: existing.title })),
     );
-    openNewTaskDraft(
+    void openNewTaskDraft(
       {
         environmentId: existing.environmentId,
         projectId: existing.id,
@@ -887,7 +905,7 @@ function useCreateProject(environment: EnvironmentOption | null) {
       );
       return result;
     }
-    openNewTaskDraft(
+    void openNewTaskDraft(
       {
         environmentId: environment.environmentId,
         projectId,
@@ -1272,7 +1290,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
       );
       return;
     }
-    openNewTaskDraft(
+    void openNewTaskDraft(
       {
         environmentId: environment.environmentId,
         projectId,
@@ -1582,7 +1600,7 @@ export function AddProjectDestinationScreen(props: {
           ),
         );
       } else {
-        openNewTaskDraft(
+        void openNewTaskDraft(
           {
             environmentId: environment.environmentId,
             projectId,
