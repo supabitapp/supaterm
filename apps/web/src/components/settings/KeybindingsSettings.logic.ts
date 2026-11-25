@@ -454,6 +454,7 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
   if (command === "thread.editQueuedMessage")
     return resolve(msg("Queue: Edit Last Queued Message"));
   if (command === "thread.copyReference") return resolve(msg("Pull Request: Copy Link or Thread"));
+  if (command === "usage.open") return resolve(msg("Usage: Toggle"));
   const usageMetric = METRIC_OPTIONS.find((option) => option.command === command);
   if (usageMetric) return resolve(msg("Usage: {metric}", { metric: resolve(usageMetric.label) }));
   const usagePeriod = WINDOW_OPTIONS.find((option) => option.command === command);
