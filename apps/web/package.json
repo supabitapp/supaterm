@@ -29,7 +29,7 @@
     "@legendapp/list": "catalog:",
     "@noble/hashes": "catalog:",
     "@pierre/diffs": "catalog:",
-    "@pierre/trees": "1.0.0-beta.6",
+    "@pierre/trees": "catalog:",
     "@supaterm/client-runtime": "workspace:*",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/icons": "workspace:*",
