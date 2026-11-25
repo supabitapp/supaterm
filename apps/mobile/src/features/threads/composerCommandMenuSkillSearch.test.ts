@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { matchesCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
+import { scoreCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
 
 const browserSkill = {
   name: "browser",
@@ -9,9 +9,9 @@ const browserSkill = {
   shortDescription: "Open and control the in-app browser",
 };
 
-describe("matchesCommandMenuSkillQuery", () => {
+describe("scoreCommandMenuSkillQuery", () => {
   it("matches the rendered skill prefix", () => {
-    expect(matchesCommandMenuSkillQuery(browserSkill, "skill")).toBe(true);
-    expect(matchesCommandMenuSkillQuery(browserSkill, "skill:brow")).toBe(true);
+    expect(scoreCommandMenuSkillQuery(browserSkill, "skill")).not.toBeNull();
+    expect(scoreCommandMenuSkillQuery(browserSkill, "skill:brow")).not.toBeNull();
   });
 });

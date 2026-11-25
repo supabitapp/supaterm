@@ -66,7 +66,7 @@ import {
   useThreadSearch,
 } from "../../state/queries";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
-import { matchesCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
+import { scoreCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
 import { useGT, msg, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { type MessageResolver } from "../../i18n/messages";
@@ -399,8 +399,12 @@ export function useComposerCommandMenu({
       });
 
       const skillItems = visibleSkills
-        .filter((skill) => matchesCommandMenuSkillQuery(skill, q))
-        .map((skill) => ({
+        .flatMap((skill) => {
+          const score = scoreCommandMenuSkillQuery(skill, q);
+          return score === null ? [] : [{ skill, score }];
+        })
+        .sort((left, right) => left.score - right.score)
+        .map(({ skill }) => ({
           id: `skill:${skill.name}`,
           type: "skill" as const,
           skill,
