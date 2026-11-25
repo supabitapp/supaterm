@@ -168,7 +168,7 @@ export const ChatHeader = memo(function ChatHeader({
     };
   }, [
     parentThreadLink,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- label text, font, and rename swaps change the fit; the effect reads them through the DOM
+    // Label text, font, and rename swaps change the fit; the effect reads them through the DOM.
     activeProjectName,
     activeThreadTitle,
     interfaceFont,

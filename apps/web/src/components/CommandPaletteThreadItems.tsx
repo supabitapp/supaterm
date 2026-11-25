@@ -169,7 +169,6 @@ export function useCommandPaletteThreadItems(input: {
       const isOpen =
         activeThread?.environmentId === thread.environmentId && activeThread.id === thread.id;
       if (threadSearchQuery.trim().length > 0 && !threadSearchQuery.startsWith(">") && !isOpen) {
-        // oxlint-disable-next-line react/purity -- Only a palette pick calls this.
         claimThreadOpen(thread.environmentId, thread.id, Date.now());
       }
       if (

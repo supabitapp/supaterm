@@ -19,6 +19,7 @@ import { SubagentRow } from "./SubagentRow";
 import { WorkLogBlock } from "./work-log-layout";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { T, useGT, useMessages } from "gt-react-native";
+import { withTokenStarts } from "../../lib/highlights";
 
 const FOLDED_SCRIPT_LINES = 10;
 
@@ -159,23 +160,21 @@ function WorkflowScript(props: { readonly script: string }) {
   const lineCount = script.split("\n").length;
   const canFold = lineCount > FOLDED_SCRIPT_LINES;
   const shownLines = canFold && !expanded ? FOLDED_SCRIPT_LINES : lineCount;
-  let offset = 0;
-  const highlighted = lines?.slice(0, shownLines).flatMap((line, lineIndex) => {
-    const separator = lineIndex > 0 ? "\n" : "";
-    offset += separator.length;
-    return [
-      separator,
-      ...line.map((token) => {
-        const start = offset;
-        offset += token.content.length;
-        return (
-          <Text key={start} style={token.color ? { color: token.color } : undefined}>
-            {token.content}
-          </Text>
-        );
-      }),
-    ];
-  });
+  const highlighted = (lines ? withTokenStarts(lines) : undefined)
+    ?.slice(0, shownLines)
+    .flatMap((line, lineIndex) => {
+      const separator = lineIndex > 0 ? "\n" : "";
+      return [
+        separator,
+        ...line.map(({ token, start }) => {
+          return (
+            <Text key={start} style={token.color ? { color: token.color } : undefined}>
+              {token.content}
+            </Text>
+          );
+        }),
+      ];
+    });
   return (
     <View className="gap-1">
       <View className="rounded-lg bg-subtle px-3 py-2.5">
