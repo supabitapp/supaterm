@@ -143,12 +143,12 @@ overrides:
   micromark: 4.0.2
   mdast-util-to-hast: 13.2.1
   expo-audio: 58.0.12
-  "@expo/ui": 58.0.27
-  expo-network: 58.0.4
+  "@expo/ui": 58.0.29
+  expo-network: 58.0.5
   "@cursor/sdk": 1.5.0
-  expo-sharing: 58.0.22
-  expo-video: 58.0.13
-  expo-widgets: 58.0.27
+  expo-sharing: 58.0.23
+  expo-video: 58.0.14
+  expo-widgets: 58.0.29
   "@ff-labs/fff-node": 0.11.0
   "@legendapp/list": 3.7.3
   "@pierre/diffs": 1.7.0-beta.4
@@ -163,7 +163,7 @@ overrides:
   react-native-webview: 14.0.1
   react-native-svg: 15.16.1
   electron-updater: 6.8.9
-  expo-modules-core: 58.0.30
+  expo-modules-core: 58.1.0
   app-builder-lib: 26.17.0
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
@@ -187,9 +187,9 @@ overrides:
   "@effect/platform-node-shared": "catalog:"
   "@effect/vitest": "catalog:"
   "@expo/dom-webview": 58.0.2
-  expo-constants: 58.0.15
+  expo-constants: 58.0.16
   expo-router: 58.0.20
-  "expo-sharing>@expo/config-plugins": 58.0.12
+  "expo-sharing>@expo/config-plugins": 58.0.13
   "expo-sharing>@expo/config-types": 58.0.3
   "@pierre/diffs>@shikijs/transformers": ^4.2.0
   # Resolve below remark-math so Vite, Metro and Node use the same tokenizer.
@@ -225,7 +225,7 @@ overrides:
 packageExtensions:
   react-native-pdf-jsi@6.1.0:
     dependencies:
-      "@expo/config-plugins": 58.0.12
+      "@expo/config-plugins": 58.0.13
     peerDependencies:
       "@types/react": "*"
   # Legend List omits devDependencies, so types-fixer cannot infer this missing type peer.
@@ -235,8 +235,8 @@ packageExtensions:
   # Its config plugin requires @expo/config-plugins but declares it only as a devDependency.
   expo-quick-actions@*:
     dependencies:
-      "@expo/config-plugins": 58.0.12
-  expo-widgets@58.0.27:
+      "@expo/config-plugins": 58.0.13
+  expo-widgets@58.0.29:
     dependencies:
       "@expo/spawn-async": ^1.8.0
       resolve-workspace-root: ^2.0.0
@@ -254,14 +254,14 @@ patchedDependencies:
   micromark@4.0.2: patches/micromark@4.0.2.patch
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
-  expo-video@58.0.13: patches/expo-video@58.0.13.patch
-  expo-network@58.0.4: patches/expo-network@58.0.4.patch
-  expo-sharing@58.0.22: patches/expo-sharing@58.0.22.patch
+  expo-video@58.0.14: patches/expo-video@58.0.14.patch
+  expo-network@58.0.5: patches/expo-network@58.0.5.patch
+  expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
   # Android: a home-screen widget reads its current size (width and height in dp) from its environment.
-  expo-widgets@58.0.27: patches/expo-widgets@58.0.27.patch
+  expo-widgets@58.0.29: patches/expo-widgets@58.0.29.patch
   # Android: an RNHostView without a scrolling descendant (an app bar's buttons) is no longer the
   # scroll target a Material bottom sheet picks, so sheet content can sit below its header.
-  "@expo/ui@58.0.27": patches/@expo__ui@58.0.27.patch
+  "@expo/ui@58.0.29": patches/@expo__ui@58.0.29.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Re-requests a ResizeObserver delivery when a layout measurement disagrees with it, and lets a
   # native scroll event at the target finish a re-armed initial bootstrap on iOS.
@@ -286,7 +286,7 @@ patchedDependencies:
   react-native-enriched-markdown@1.2.0-supacode.20: patches/react-native-enriched-markdown@1.2.0-supacode.20.patch
   # Android: a Compose host that requests layout in a mount (a new screen's app bar) is laid out
   # before that frame is drawn, instead of a frame later.
-  expo-modules-core@58.0.30: patches/expo-modules-core@58.0.30.patch
+  expo-modules-core@58.1.0: patches/expo-modules-core@58.1.0.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
