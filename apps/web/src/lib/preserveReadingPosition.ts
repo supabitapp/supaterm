@@ -5,14 +5,13 @@ export function preserveReadingPosition(
   scroller: HTMLElement,
   enabled: () => boolean = () => true,
 ): () => void {
-  // Seeded by the observer's first report, which follows the browser's own layout; reading it
-  // here would force a layout mid-commit.
+  // Seeded by the observer's first report or an earlier scroll, never read here: that would force
+  // a layout mid-commit. A resize before either is not corrected.
   let width: number | null = null;
   let anchor: { range: Range; top: number } | null = null;
   let frame: number | null = null;
   let gesture: number | null = null;
   let moving = false;
-  // A scroll before that first report seeds it, so a resize right after still restores.
   const widthChanged = () => {
     width ??= scroller.clientWidth;
     return scroller.clientWidth !== width;
