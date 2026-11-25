@@ -11,7 +11,7 @@ import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { useSupatermProjectFileScripts } from "../../hooks/useSupatermProjectFileScripts";
+import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import {
   shouldShowEnvironmentIndicator,
   type EnvMode,
@@ -112,7 +112,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     ? withoutParentCheckoutItems(settingsVisibility)
     : settingsVisibility;
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const fileScripts = useSupatermProjectFileScripts(
+  const supatermFile = useSupatermProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
@@ -261,7 +261,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                         environmentId={props.environmentId}
                         displayMode="panel"
                         scripts={props.activeProjectScripts}
-                        fileScripts={fileScripts}
+                        fileScripts={supatermFile.scripts}
+                        onActionsMenuOpen={supatermFile.refresh}
                         preferredScriptId={props.preferredScriptId}
                         onRunScript={props.onRunProjectScript}
                         onAddScript={props.onAddProjectScript}
