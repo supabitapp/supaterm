@@ -1,9 +1,9 @@
 # Mobile Screens dependency
 
 The mobile client pins `react-native-screens` to the committed
-`apps/mobile/deps/react-native-screens-5.0.0-supacode.62.tgz` archive. Its runtime,
+`apps/mobile/deps/react-native-screens-5.0.0-supacode.63.tgz` archive. Its runtime,
 declarations and native sources come from
-[source commit 4eb14eff](https://github.com/pingdotgg/react-native-screens/commit/4eb14eff8921798cf0ea1d3f3929e23020465381),
+[source commit 817fdacc](https://github.com/pingdotgg/react-native-screens/commit/817fdacc948c5a92458200648b43cf8bd41a1ec7),
 based on `e0248889e078db887f7db918113e3ee34205e1bb`. Supaterm changes the package
 version and archive metadata; it preserves the runtime and native source.
 `supacode-fork.json` inside the archive records that provenance.
