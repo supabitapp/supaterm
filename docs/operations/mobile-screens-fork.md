@@ -49,10 +49,10 @@ repeated sheet and search dismissal, Duo folding, and that unrelated
 
 ## Enriched Markdown dependency
 
-`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.20.tgz` is upstream's
-`1.2.0-t3.18` archive from
-[source commit 16db4c75](https://github.com/pingdotgg/enriched-markdown/commit/16db4c75c7ba892178e26a5e84b28773e35daa8d),
-based on `1d00a92abc3f7cf953946cf42f999523dec699dc`. Repack a new revision as
+`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.21.tgz` is upstream's
+`1.2.0-t3.19` archive from
+[source commit a01cbf49](https://github.com/pingdotgg/enriched-markdown/commit/a01cbf49f5756bc0b7e866be8379c65c34532e98),
+based on `3a2c1ade8f54c8fb1a18b8f0db498dd0f7b49380`. Repack a new revision as
 `1.2.0-supacode.N` the same way as Screens.
 
 Unlike Screens, the fork applies a pnpm patch on top of the archive:

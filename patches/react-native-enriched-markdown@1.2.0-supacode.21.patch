@@ -101,10 +101,10 @@ index 6246f87..0995039 100644
 +  }
  }
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
-index e16965e..8eda555 100644
+index 1fe3b04..4ad36ef 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/MeasurementStore.kt
-@@ -93,8 +93,8 @@ object MeasurementStore {
+@@ -95,8 +95,8 @@ object MeasurementStore {
  
    private val ellipsizeModeByViewId = ConcurrentHashMap<Int, String>()
  
@@ -113,10 +113,19 @@ index e16965e..8eda555 100644
 +  // Code blocks the user unwrapped, by document-order index across nesting (see CodeBlockWrapState).
 +  private val unwrappedCodeBlocks = ConcurrentHashMap<Int, Set<Int>>()
  
-   private fun resolveFontScalingSettings(
-     viewId: Int?,
-@@ -175,14 +175,14 @@ object MeasurementStore {
-     data.remove(id)
+   // The content size each view last laid its rendered markdown out at, and what each
+   // view's last measurement saw: a stream's next update takes the first instead of
+@@ -147,7 +147,7 @@ object MeasurementStore {
+     val allowFontScaling: Boolean,
+     val maxFontSizeMultiplier: Float,
+     val splitTableSegments: Boolean,
+-    val wrappedCodeBlocks: Set<Int>?,
++    val unwrappedCodeBlocks: Set<Int>?,
+     val breakStrategy: String?,
+     val density: Float,
+     val rtl: Boolean,
+@@ -430,14 +430,14 @@ object MeasurementStore {
+     breakStrategies.remove(id)
      numberOfLinesByViewId.remove(id)
      ellipsizeModeByViewId.remove(id)
 -    wrappedCodeBlocks.remove(id)
@@ -133,13 +142,22 @@ index e16965e..8eda555 100644
      data.remove(viewId)
    }
  
-@@ -518,13 +518,14 @@ object MeasurementStore {
-       } else {
-         rawMarkdown
-       }
+@@ -755,7 +755,7 @@ object MeasurementStore {
+       allowFontScaling = allowFontScaling,
+       maxFontSizeMultiplier = maxFontSizeMultiplier,
+       splitTableSegments = splitTableSegments,
+-      wrappedCodeBlocks = wrappedCodeBlocks[id],
++      unwrappedCodeBlocks = unwrappedCodeBlocks[id],
+       breakStrategy = breakStrategies[id],
+       density = density,
+       rtl = rtl,
+@@ -993,13 +993,14 @@ object MeasurementStore {
+     val isStreaming = config.streaming
+     val md4cFlags = config.md4cFlags
+     val markdown = renderableMarkdown(input)
 -    val wrapped =
 +    val unwrapped =
-       if (props.getBooleanOrDefault("enableCodeBlockWrapToggle", true)) {
+       if (config.enableCodeBlockWrapToggle) {
 -        id?.let { wrappedCodeBlocks[it] } ?: emptySet()
 +        id?.let { unwrappedCodeBlocks[it] } ?: emptySet()
        } else {
@@ -152,16 +170,16 @@ index e16965e..8eda555 100644
      // Density joins the key: an app that handles density changes itself keeps the view
      // alive while every px measurement below changes. So do the slot ids: a size
      // measured with React children in place must not serve the slot-free document.
-@@ -533,7 +534,7 @@ object MeasurementStore {
+@@ -1008,7 +1009,7 @@ object MeasurementStore {
        31 * (
          31 * (
-           31 * computePropsHashForMarkdown(markdown, props, allowFontScaling, fontScale, maxFontSizeMultiplier) +
+           31 * computePropsHashForMarkdown(markdown, input, allowFontScaling, fontScale, maxFontSizeMultiplier) +
 -            wrapped.sorted().hashCode()
 +            (unwrapped?.sorted()?.hashCode() ?: 0)
          ) + density.hashCode()
        ) + blockSlotIds.hashCode()
  
-@@ -616,7 +617,7 @@ object MeasurementStore {
+@@ -1090,7 +1091,7 @@ object MeasurementStore {
            resolveBreakStrategy(id),
            allowTrailingMargin,
            mathHeightForIndex = { mathHeightByIndex[it] ?: 0f },
@@ -171,7 +189,7 @@ index e16965e..8eda555 100644
          )
        val totalHeightPx = stack.heightPx
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
-index 99c214b..47e3054 100644
+index 44b1543..aa99ce7 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/segments/SegmentHeightMeasurer.kt
 @@ -30,8 +30,8 @@ data class StackMeasurement(
@@ -186,10 +204,10 @@ index 99c214b..47e3054 100644
  object SegmentHeightMeasurer {
    /** The host's root stack: outermost quotes carry their margins and the widest line is tracked. */
 diff --git a/docs/API_REFERENCE.md b/docs/API_REFERENCE.md
-index b278285..18cdf23 100644
+index 7f885e3..85945ad 100644
 --- a/docs/API_REFERENCE.md
 +++ b/docs/API_REFERENCE.md
-@@ -259,7 +259,7 @@ Works in both flavors: `flavor="github"` fires on the container-based code block
+@@ -300,7 +300,7 @@ Works in both flavors: `flavor="github"` fires on the container-based code block
  
  ### `enableCodeBlockWrapToggle`
  
@@ -199,11 +217,11 @@ index b278285..18cdf23 100644
  | Type      | Default Value | Platform     |
  | --------- | ------------- | ------------ |
 diff --git a/ios/EnrichedMarkdown.h b/ios/EnrichedMarkdown.h
-index 1d4df07..f3807fb 100644
+index f86252d..f896f2f 100644
 --- a/ios/EnrichedMarkdown.h
 +++ b/ios/EnrichedMarkdown.h
-@@ -22,10 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
- - (CGSize)lastCommittedLayoutSize;
+@@ -39,10 +39,10 @@ NS_ASSUME_NONNULL_BEGIN
+ #endif
  
  /// Document-order indexes, counted across nesting, of the code blocks the user
 -/// wrapped with the header toggle (see ENRMCodeBlockWrapState). Written on main,
@@ -218,10 +236,10 @@ index 1d4df07..f3807fb 100644
  
  NS_ASSUME_NONNULL_END
 diff --git a/ios/EnrichedMarkdown.mm b/ios/EnrichedMarkdown.mm
-index adbbb92..6a29942 100644
+index 10c2fea..ee2413e 100644
 --- a/ios/EnrichedMarkdown.mm
 +++ b/ios/EnrichedMarkdown.mm
-@@ -1354,7 +1354,7 @@ static char kENRMSegmentFadeAnimatorKey;
+@@ -1559,7 +1559,7 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
    return codeBlockView;
  }
  
@@ -231,10 +249,10 @@ index adbbb92..6a29942 100644
    return _codeBlockWrapState.indices;
  }
 diff --git a/ios/internals/ENRMViewFreeMeasurement.h b/ios/internals/ENRMViewFreeMeasurement.h
-index 31ed68b..41063ee 100644
+index 9dfd76d..b1af70a 100644
 --- a/ios/internals/ENRMViewFreeMeasurement.h
 +++ b/ios/internals/ENRMViewFreeMeasurement.h
-@@ -318,10 +318,11 @@ ENRMRenderSegmentedMarkdownViewFree(const PropsT &typedProps, StyleConfig *confi
+@@ -328,10 +328,11 @@ ENRMRenderSegmentedMarkdownViewFree(const PropsT &typedProps, StyleConfig *confi
   * same condition, tables report full width. Finishes with `measureSize:`'s
   * pixel rounding (width capped at maxWidth) and its
   * (maxWidth × system-16 line height) fallback for empty/failed content.
@@ -250,7 +268,7 @@ index 31ed68b..41063ee 100644
   * whose React children are mounted (the parse stamps them), sizes each one and
   * records its frame in the content box for the shadow node to place it.
   * `rendered`, when given, is this content already rendered with the same slots.
-@@ -330,7 +331,7 @@ template <typename PropsT>
+@@ -340,7 +341,7 @@ template <typename PropsT>
  static inline CGSize ENRMMeasureSegmentedMarkdownViewFree(const PropsT &typedProps, CGFloat maxWidth, CGFloat fontScale,
                                                            CGFloat pointScaleFactor,
                                                            NSWritingDirection resolvedLayoutDirection,
@@ -259,7 +277,7 @@ index 31ed68b..41063ee 100644
                                                            ENRMBlockSlotMeasurer *slotMeasurer = nil,
                                                            NSArray<ENRMRenderedSegment *> *rendered = nil)
  {
-@@ -352,7 +353,7 @@ static inline CGSize ENRMMeasureSegmentedMarkdownViewFree(const PropsT &typedPro
+@@ -362,7 +363,7 @@ static inline CGSize ENRMMeasureSegmentedMarkdownViewFree(const PropsT &typedPro
      CGFloat yOffset = 0.0;
      CGFloat maxContentWidth = 0.0;
      const NSUInteger lastIndex = segments.count - 1;
@@ -269,10 +287,10 @@ index 31ed68b..41063ee 100644
      for (NSUInteger i = 0; i < segments.count; i++) {
        ENRMRenderedSegment *segment = segments[i];
 diff --git a/ios/internals/EnrichedMarkdownShadowNode.mm b/ios/internals/EnrichedMarkdownShadowNode.mm
-index f290859..324f80c 100644
+index 05efa1b..00daa16 100644
 --- a/ios/internals/EnrichedMarkdownShadowNode.mm
 +++ b/ios/internals/EnrichedMarkdownShadowNode.mm
-@@ -67,12 +67,13 @@ void EnrichedMarkdownShadowNode::dirtyLayoutIfNeeded()
+@@ -60,12 +60,13 @@ void EnrichedMarkdownShadowNode::dirtyLayoutIfNeeded()
    }
  }
  
@@ -291,7 +309,7 @@ index f290859..324f80c 100644
      HashUtils::hash_one(h, index.unsignedLongValue);
    }
    return h;
-@@ -180,10 +181,11 @@ CGSize EnrichedMarkdownShadowNode::measureWithSlots(const std::vector<SlotChild>
+@@ -267,15 +268,16 @@ CGSize EnrichedMarkdownShadowNode::measureWithSlots(const std::vector<SlotChild>
    const auto componentViewRef = getStateData().getComponentViewRef();
    RCTInternalGenericWeakWrapper *weakWrapper = (RCTInternalGenericWeakWrapper *)unwrapManagedObject(componentViewRef);
    EnrichedMarkdown *view = weakWrapper ? (EnrichedMarkdown *)weakWrapper.object : nil;
@@ -305,7 +323,13 @@ index f290859..324f80c 100644
    if (slotMeasurementMatches(slots, key, receivedCounter, maxWidth, layoutContext, layoutConstraints.layoutDirection)) {
      return slotMeasurement_.size;
    }
-@@ -215,7 +217,7 @@ CGSize EnrichedMarkdownShadowNode::measureWithSlots(const std::vector<SlotChild>
+   if (props.streaming && takeLaidOutSlotLayout(slots, key, receivedCounter, maxWidth, resolvedLayoutDirection,
+-                                               fontScale, ENRMWrappedCodeBlocksFingerprint(wrappedCodeBlocks),
++                                               fontScale, ENRMCodeBlockWrapStateFingerprint(unwrappedCodeBlocks),
+                                                layoutContext, layoutConstraints.layoutDirection)) {
+     return slotMeasurement_.size;
+   }
+@@ -307,7 +309,7 @@ CGSize EnrichedMarkdownShadowNode::measureWithSlots(const std::vector<SlotChild>
                                                     resolvedLayoutDirection, slotIds);
        });
    CGSize size = ENRMMeasureSegmentedMarkdownViewFree(props, maxWidth, fontScale, pointScaleFactor,
@@ -314,7 +338,16 @@ index f290859..324f80c 100644
  
    NSDictionary<NSString *, NSValue *> *frames = measurer.frames;
    std::vector<SlotFrame> slotFrames;
-@@ -254,11 +256,13 @@ Size EnrichedMarkdownShadowNode::measureContent(const LayoutContext &layoutConte
+@@ -325,7 +327,7 @@ CGSize EnrichedMarkdownShadowNode::measureWithSlots(const std::vector<SlotChild>
+   ENRMPreviousMeasurement<EnrichedMarkdownProps> stream;
+   stream.props = std::static_pointer_cast<const EnrichedMarkdownProps>(getProps());
+   stream.layoutKey = buildLayoutCacheKey(props, fontScale, MarkdownFlavor::GitHub,
+-                                         ENRMWrappedCodeBlocksFingerprint(wrappedCodeBlocks));
++                                         ENRMCodeBlockWrapStateFingerprint(unwrappedCodeBlocks));
+   stream.layoutDirection = resolvedLayoutDirection;
+   slotMeasurement_ = SlotMeasurement{true,     true, std::move(key),        receivedCounter,
+                                      maxWidth, size, std::move(slotFrames), std::move(stream)};
+@@ -357,11 +359,13 @@ Size EnrichedMarkdownShadowNode::measureContent(const LayoutContext &layoutConte
    }
    slotMeasurement_ = SlotMeasurement{};
  
@@ -329,8 +362,8 @@ index f290859..324f80c 100644
 +      typedProps.enableCodeBlockWrapToggle ? (view.unwrappedCodeBlockIndices ?: [NSSet set]) : nil;
  
    return ENRMMeasureMarkdownContent<EnrichedMarkdownProps, EnrichedMarkdown>(
-       propsHandle, componentViewRef, receivedCounter, lastExactMeasurementCounter_, lastExactMeasurementSize_,
-@@ -269,9 +273,9 @@ Size EnrichedMarkdownShadowNode::measureContent(const LayoutContext &layoutConte
+       propsHandle, componentViewRef, getStateData().getHeightRecalculationCounter(), previousMeasurement_,
+@@ -372,9 +376,9 @@ Size EnrichedMarkdownShadowNode::measureContent(const LayoutContext &layoutConte
        },
        ^(EnrichedMarkdown *measuredView, CGFloat maxWidth, CGFloat fontScale, id rendered) {
          return ENRMMeasureSegmentedMarkdownViewFree(*props, maxWidth, fontScale, pointScaleFactor,
@@ -343,10 +376,10 @@ index f290859..324f80c 100644
  
  void EnrichedMarkdownShadowNode::layout(LayoutContext layoutContext)
 diff --git a/ios/internals/MeasurementCache.h b/ios/internals/MeasurementCache.h
-index 7f87e04..d8bdd7a 100644
+index 9dd5d42..a911d32 100644
 --- a/ios/internals/MeasurementCache.h
 +++ b/ios/internals/MeasurementCache.h
-@@ -51,8 +51,8 @@ struct MeasurementCacheKey {
+@@ -57,8 +57,8 @@ struct MeasurementCacheKey {
    size_t linkPillContentFingerprint;
    // Overridden image sources change block image heights (maxHeight/aspectRatio sizing).
    size_t imageSourcesFingerprint;
@@ -357,7 +390,7 @@ index 7f87e04..d8bdd7a 100644
    CGFloat fontScale;
    MarkdownFlavor flavor;
    std::string lineBreakStrategyIOS;
-@@ -68,14 +68,14 @@ struct MeasurementCacheKey {
+@@ -74,14 +74,14 @@ struct MeasurementCacheKey {
                      md4cFlagsUnderline, md4cFlagsSuperscript, md4cFlagsSubscript, md4cFlagsStrikethrough,
                      md4cFlagsHighlight, md4cFlagsLatexMath, md4cFlagsHardSoftBreaks, md4cFlagsPreserveBlankLines,
                      md4cFlagsPreserveWindowsPaths, md4cFlagsAdmonitions, styleFingerprint, linkPillContentFingerprint,
@@ -374,7 +407,7 @@ index 7f87e04..d8bdd7a 100644
                      other.fontScale, other.flavor, other.lineBreakStrategyIOS, other.writingDirection,
                      other.numberOfLines, other.ellipsizeMode, other.linkRegexKey, other.inlineCodeLinkRegexKey);
    }
-@@ -103,7 +103,7 @@ struct MeasurementCacheKeyHash {
+@@ -109,7 +109,7 @@ struct MeasurementCacheKeyHash {
      HashUtils::hash_one(h, key.styleFingerprint);
      HashUtils::hash_one(h, key.linkPillContentFingerprint);
      HashUtils::hash_one(h, key.imageSourcesFingerprint);
@@ -383,16 +416,16 @@ index 7f87e04..d8bdd7a 100644
      HashUtils::hash_one(h, key.fontScale);
      HashUtils::hash_one(h, static_cast<uint8_t>(key.flavor));
      HashUtils::hash_one(h, key.lineBreakStrategyIOS);
-@@ -239,7 +239,7 @@ template <typename PropsType> inline size_t ENRMImageSourcesFingerprintForProps(
- 
+@@ -246,7 +246,7 @@ template <typename PropsType> inline size_t ENRMImageSourcesFingerprintForProps(
+ /// `withMarkdown` false leaves the markdown out (buildLayoutCacheKey).
  template <typename PropsType>
  inline MeasurementCacheKey buildMeasurementCacheKey(const PropsType &props, CGFloat maxWidth, CGFloat fontScale,
--                                                    MarkdownFlavor flavor, size_t wrappedCodeBlocksFingerprint = 0)
-+                                                    MarkdownFlavor flavor, size_t codeBlockWrapStateFingerprint = 0)
+-                                                    MarkdownFlavor flavor, size_t wrappedCodeBlocksFingerprint = 0,
++                                                    MarkdownFlavor flavor, size_t codeBlockWrapStateFingerprint = 0,
+                                                     bool withMarkdown = true)
  {
    return MeasurementCacheKey{
-       .markdown = props.markdown,
-@@ -260,7 +260,7 @@ inline MeasurementCacheKey buildMeasurementCacheKey(const PropsType &props, CGFl
+@@ -268,7 +268,7 @@ inline MeasurementCacheKey buildMeasurementCacheKey(const PropsType &props, CGFl
        .styleFingerprint = computeStyleFingerprint(props.markdownStyle),
        .linkPillContentFingerprint = computeLinkPillContentFingerprint(props.linkPillContent),
        .imageSourcesFingerprint = ENRMImageSourcesFingerprintForProps(props),
@@ -401,11 +434,23 @@ index 7f87e04..d8bdd7a 100644
        .fontScale = fontScale,
        .flavor = flavor,
        .lineBreakStrategyIOS = props.lineBreakStrategyIOS,
+@@ -283,9 +283,9 @@ inline MeasurementCacheKey buildMeasurementCacheKey(const PropsType &props, CGFl
+ /// The key without the markdown or the width, for telling a stream's next update from new content.
+ template <typename PropsType>
+ inline MeasurementCacheKey buildLayoutCacheKey(const PropsType &props, CGFloat fontScale, MarkdownFlavor flavor,
+-                                               size_t wrappedCodeBlocksFingerprint)
++                                               size_t codeBlockWrapStateFingerprint)
+ {
+-  return buildMeasurementCacheKey(props, 0, fontScale, flavor, wrappedCodeBlocksFingerprint, false);
++  return buildMeasurementCacheKey(props, 0, fontScale, flavor, codeBlockWrapStateFingerprint, false);
+ }
+ 
+ /// What a view's previous measurement saw, to tell a stream's update (only the markdown grew) from new content.
 diff --git a/ios/internals/ShadowMeasurementUtils.h b/ios/internals/ShadowMeasurementUtils.h
-index 0ced244..06a4221 100644
+index 667fbf0..854077e 100644
 --- a/ios/internals/ShadowMeasurementUtils.h
 +++ b/ios/internals/ShadowMeasurementUtils.h
-@@ -103,8 +103,8 @@ static inline id ENRMPrepareFirstRender(bool mounted, bool streaming, const ENRM
+@@ -105,8 +105,8 @@ static inline id ENRMPrepareFirstRender(bool mounted, bool streaming, const ENRM
   * `ENRMMeasureSegmentedMarkdownViewFree`); the resolved view is still handed
   * to the block for strategies that can use it. `fontScale` handed to the
   * block is the real multiplier even when streaming skips the cache —
@@ -416,35 +461,26 @@ index 0ced244..06a4221 100644
   * into the cache key. For a view that has not mounted yet, `render` renders
   * the content once for its first apply (ENRMPrepareFirstRender), even on a
   * cache hit; a cache miss measures that render instead of rendering again.
-@@ -116,7 +116,7 @@ static inline Size ENRMMeasureMarkdownContent(
-     const LayoutContext &layoutContext, const LayoutConstraints &layoutConstraints,
-     NSWritingDirection resolvedLayoutDirection, id _Nullable (^render)(CGFloat fontScale),
+@@ -118,7 +118,7 @@ static inline Size ENRMMeasureMarkdownContent(
+     const LayoutConstraints &layoutConstraints, NSWritingDirection resolvedLayoutDirection,
+     id _Nullable (^render)(CGFloat fontScale),
      CGSize (^measureUncached)(ViewT *view, CGFloat maxWidth, CGFloat fontScale, id _Nullable rendered),
 -    size_t wrappedCodeBlocksFingerprint = 0)
 +    size_t codeBlockWrapStateFingerprint = 0)
  {
    const PropsT &typedProps = *props;
    CGFloat maxWidth = layoutConstraints.maximumSize.width;
-@@ -146,7 +146,7 @@ static inline Size ENRMMeasureMarkdownContent(
-                              {props, fontScale, resolvedLayoutDirection, nil}, ^id { return render(fontScale); });
- 
-   if (shouldUseMeasurementCache && !typedProps.markdown.empty()) {
--    auto cacheKey = buildMeasurementCacheKey(typedProps, maxWidth, fontScale, flavor, wrappedCodeBlocksFingerprint);
-+    auto cacheKey = buildMeasurementCacheKey(typedProps, maxWidth, fontScale, flavor, codeBlockWrapStateFingerprint);
-     CachedSize cached;
-     if (MeasurementCache::shared().get(cacheKey, cached)) {
-       return ENRMClampMeasuredSize(CGSizeMake(cached.width, cached.height), layoutConstraints);
-@@ -156,7 +156,7 @@ static inline Size ENRMMeasureMarkdownContent(
-   CGSize size = measureUncached(view, maxWidth, fontScale, rendered);
- 
-   if (shouldUseMeasurementCache && !typedProps.markdown.empty()) {
--    auto cacheKey = buildMeasurementCacheKey(typedProps, maxWidth, fontScale, flavor, wrappedCodeBlocksFingerprint);
-+    auto cacheKey = buildMeasurementCacheKey(typedProps, maxWidth, fontScale, flavor, codeBlockWrapStateFingerprint);
-     MeasurementCache::shared().set(cacheKey, {size.width, size.height});
-   }
- 
+@@ -133,7 +133,7 @@ static inline Size ENRMMeasureMarkdownContent(
+   // height changes, so for a stream's update the size it laid out at spares
+   // measuring the whole document again (ENRMChooseMeasurement). New content,
+   // another width or a view that hasn't laid anything out measure in full.
+-  MeasurementCacheKey layoutKey = buildLayoutCacheKey(typedProps, fontScale, flavor, wrappedCodeBlocksFingerprint);
++  MeasurementCacheKey layoutKey = buildLayoutCacheKey(typedProps, fontScale, flavor, codeBlockWrapStateFingerprint);
+   const bool streamUpdate = ENRMIsStreamUpdate(previous, typedProps, layoutKey, resolvedLayoutDirection);
+   const CGSize laidOut = streamUpdate && view ? [view laidOutSizeForWidth:maxWidth
+                                                          pointScaleFactor:layoutContext.pointScaleFactor
 diff --git a/ios/segments/ENRMSegmentHeightMeasurer.h b/ios/segments/ENRMSegmentHeightMeasurer.h
-index 5bac650..a6b2cd7 100644
+index 31f8798..7a26fce 100644
 --- a/ios/segments/ENRMSegmentHeightMeasurer.h
 +++ b/ios/segments/ENRMSegmentHeightMeasurer.h
 @@ -25,8 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
@@ -457,7 +493,7 @@ index 5bac650..a6b2cd7 100644
 + * nested quotes) measure at contentWidth. Block slots take their
   * height from slotMeasurer, which also records where each slot lands: origin is
   * the content area's top-left in the host's content box, so nested quotes report
-  * absolute positions.
+  * absolute positions. quoteDirection is the side of the quote these segments
 diff --git a/ios/utils/ENRMCodeBlockWrapState.h b/ios/utils/ENRMCodeBlockWrapState.h
 index ca99ded..53cab06 100644
 --- a/ios/utils/ENRMCodeBlockWrapState.h
@@ -614,10 +650,10 @@ index 451f273..b9f4dd3 100644
    _onHeightChanged();
  }
 diff --git a/lib/module/EnrichedMarkdownNativeComponent.ts b/lib/module/EnrichedMarkdownNativeComponent.ts
-index 31e21db..ced2271 100644
+index 9b36c5a..983fd5e 100644
 --- a/lib/module/EnrichedMarkdownNativeComponent.ts
 +++ b/lib/module/EnrichedMarkdownNativeComponent.ts
-@@ -563,7 +563,7 @@ export interface NativeProps extends ViewProps {
+@@ -592,7 +592,7 @@ export interface NativeProps extends ViewProps {
    enableCodeBlockPress?: CodegenTypes.WithDefault<boolean, false>;
    /**
     * Shows a per-block line wrap toggle next to the copy button in fenced code
@@ -627,10 +663,10 @@ index 31e21db..ced2271 100644
     */
    enableCodeBlockWrapToggle?: CodegenTypes.WithDefault<boolean, true>;
 diff --git a/lib/typescript/src/EnrichedMarkdownNativeComponent.d.ts b/lib/typescript/src/EnrichedMarkdownNativeComponent.d.ts
-index 013bb3b..456e900 100644
+index c347eb2..e9b4aa3 100644
 --- a/lib/typescript/src/EnrichedMarkdownNativeComponent.d.ts
 +++ b/lib/typescript/src/EnrichedMarkdownNativeComponent.d.ts
-@@ -499,7 +499,7 @@ export interface NativeProps extends ViewProps {
+@@ -524,7 +524,7 @@ export interface NativeProps extends ViewProps {
      enableCodeBlockPress?: CodegenTypes.WithDefault<boolean, false>;
      /**
       * Shows a per-block line wrap toggle next to the copy button in fenced code
@@ -640,10 +676,10 @@ index 013bb3b..456e900 100644
       */
      enableCodeBlockWrapToggle?: CodegenTypes.WithDefault<boolean, true>;
 diff --git a/lib/typescript/src/types/MarkdownTextProps.d.ts b/lib/typescript/src/types/MarkdownTextProps.d.ts
-index 27eadc6..d740c56 100644
+index 749b210..1aabed6 100644
 --- a/lib/typescript/src/types/MarkdownTextProps.d.ts
 +++ b/lib/typescript/src/types/MarkdownTextProps.d.ts
-@@ -277,7 +277,7 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
+@@ -344,7 +344,7 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
      onCodeBlockPress?: (event: CodeBlockPressEvent) => void;
      /**
       * Shows a line wrap toggle next to the copy button in each fenced code block
@@ -653,10 +689,10 @@ index 27eadc6..d740c56 100644
       * streaming appends and resets when the markdown is replaced. Code blocks
       * inside blockquotes and admonitions get the toggle too. The toggle's spoken
 diff --git a/src/EnrichedMarkdownNativeComponent.ts b/src/EnrichedMarkdownNativeComponent.ts
-index 31e21db..ced2271 100644
+index 9b36c5a..983fd5e 100644
 --- a/src/EnrichedMarkdownNativeComponent.ts
 +++ b/src/EnrichedMarkdownNativeComponent.ts
-@@ -563,7 +563,7 @@ export interface NativeProps extends ViewProps {
+@@ -592,7 +592,7 @@ export interface NativeProps extends ViewProps {
    enableCodeBlockPress?: CodegenTypes.WithDefault<boolean, false>;
    /**
     * Shows a per-block line wrap toggle next to the copy button in fenced code
@@ -666,10 +702,10 @@ index 31e21db..ced2271 100644
     */
    enableCodeBlockWrapToggle?: CodegenTypes.WithDefault<boolean, true>;
 diff --git a/src/types/MarkdownTextProps.ts b/src/types/MarkdownTextProps.ts
-index 87b968c..ce4448a 100644
+index b5ee9d7..bc2735b 100644
 --- a/src/types/MarkdownTextProps.ts
 +++ b/src/types/MarkdownTextProps.ts
-@@ -306,7 +306,7 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
+@@ -382,7 +382,7 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
    onCodeBlockPress?: (event: CodeBlockPressEvent) => void;
    /**
     * Shows a line wrap toggle next to the copy button in each fenced code block
