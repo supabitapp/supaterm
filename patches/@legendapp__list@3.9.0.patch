@@ -1,5 +1,5 @@
 diff --git a/react-native.js b/react-native.js
-index 440b0ad..bbb18bf 100644
+index 785118a..515e301 100644
 --- a/react-native.js
 +++ b/react-native.js
 @@ -1344,7 +1344,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -9,10 +9,10 @@ index 440b0ad..bbb18bf 100644
 -    const isContentLess = contentSize < scrollLength;
 +    // Supaterm patch: a top inset (e.g. a translucent header) shrinks the room content has to fit in.
 +    const isContentLess = contentSize + getContentInsetTop(ctx) < scrollLength;
-     set$(ctx, "isAtEnd", isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON);
-     set$(ctx, "isNearEnd", isContentLess || distanceFromEnd <= onEndReachedThreshold * scrollLength);
-     set$(
-@@ -3497,7 +3498,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+     const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
+     const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
+     if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
+@@ -3516,7 +3517,10 @@ function evaluateBootstrapInitialScroll(ctx) {
      queueBootstrapInitialScrollReevaluation(state);
      return;
    }
@@ -25,7 +25,7 @@ index 440b0ad..bbb18bf 100644
    } else {
      clearBootstrapInitialScrollSession(state);
 diff --git a/react-native.mjs b/react-native.mjs
-index b95e1f8..918fd6c 100644
+index 8aae009..ece6a11 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
 @@ -1323,7 +1323,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -35,10 +35,10 @@ index b95e1f8..918fd6c 100644
 -    const isContentLess = contentSize < scrollLength;
 +    // Supaterm patch: a top inset (e.g. a translucent header) shrinks the room content has to fit in.
 +    const isContentLess = contentSize + getContentInsetTop(ctx) < scrollLength;
-     set$(ctx, "isAtEnd", isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON);
-     set$(ctx, "isNearEnd", isContentLess || distanceFromEnd <= onEndReachedThreshold * scrollLength);
-     set$(
-@@ -3476,7 +3477,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+     const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
+     const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
+     if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
+@@ -3495,7 +3496,10 @@ function evaluateBootstrapInitialScroll(ctx) {
      queueBootstrapInitialScrollReevaluation(state);
      return;
    }
@@ -51,10 +51,10 @@ index b95e1f8..918fd6c 100644
    } else {
      clearBootstrapInitialScrollSession(state);
 diff --git a/react-native.web.js b/react-native.web.js
-index 24cc605..07fa319 100644
+index ca0217a..a60016c 100644
 --- a/react-native.web.js
 +++ b/react-native.web.js
-@@ -5839,6 +5839,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -5871,6 +5871,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
        setContainerLayoutBaseline(element, size);
@@ -62,7 +62,7 @@ index 24cc605..07fa319 100644
        measurements.push({
          containerId,
          generation,
-@@ -6324,15 +6325,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+@@ -6363,15 +6364,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
  
  // src/hooks/createResizeObserver.ts
  var globalResizeObserver = null;
@@ -105,7 +105,7 @@ index 24cc605..07fa319 100644
              }
            }
          }
-@@ -6359,6 +6386,8 @@ function createResizeObserver(element, callback) {
+@@ -6398,6 +6425,8 @@ function createResizeObserver(element, callback) {
      callbacks.delete(callback);
      if (callbacks.size === 0) {
        callbackMap.delete(element);
@@ -114,7 +114,7 @@ index 24cc605..07fa319 100644
        observer.unobserve(element);
      }
    };
-@@ -6409,18 +6438,11 @@ function useOnLayoutSync({
+@@ -6448,18 +6477,11 @@ function useOnLayoutSync({
        emit(toLayout(rect), true);
        prevRect = rect;
      }
@@ -139,10 +139,10 @@ index 24cc605..07fa319 100644
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
        if (didSizeChange || shouldResyncLayout) {
 diff --git a/react-native.web.mjs b/react-native.web.mjs
-index 2cf1995..9777a42 100644
+index 801cd3d..6f64f05 100644
 --- a/react-native.web.mjs
 +++ b/react-native.web.mjs
-@@ -5818,6 +5818,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -5850,6 +5850,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
        setContainerLayoutBaseline(element, size);
@@ -150,7 +150,7 @@ index 2cf1995..9777a42 100644
        measurements.push({
          containerId,
          generation,
-@@ -6303,15 +6304,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+@@ -6342,15 +6343,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
  
  // src/hooks/createResizeObserver.ts
  var globalResizeObserver = null;
@@ -193,7 +193,7 @@ index 2cf1995..9777a42 100644
              }
            }
          }
-@@ -6338,6 +6365,8 @@ function createResizeObserver(element, callback) {
+@@ -6377,6 +6404,8 @@ function createResizeObserver(element, callback) {
      callbacks.delete(callback);
      if (callbacks.size === 0) {
        callbackMap.delete(element);
@@ -202,7 +202,7 @@ index 2cf1995..9777a42 100644
        observer.unobserve(element);
      }
    };
-@@ -6388,18 +6417,11 @@ function useOnLayoutSync({
+@@ -6427,18 +6456,11 @@ function useOnLayoutSync({
        emit(toLayout(rect), true);
        prevRect = rect;
      }
@@ -227,10 +227,10 @@ index 2cf1995..9777a42 100644
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
        if (didSizeChange || shouldResyncLayout) {
 diff --git a/react.js b/react.js
-index 24cc605..6aa118a 100644
+index ca0217a..c9d3abd 100644
 --- a/react.js
 +++ b/react.js
-@@ -5839,6 +5839,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -5871,6 +5871,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
        setContainerLayoutBaseline(element, size);
@@ -238,7 +238,7 @@ index 24cc605..6aa118a 100644
        measurements.push({
          containerId,
          generation,
-@@ -6324,15 +6325,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+@@ -6363,15 +6364,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
  
  // src/hooks/createResizeObserver.ts
  var globalResizeObserver = null;
@@ -281,7 +281,7 @@ index 24cc605..6aa118a 100644
              }
            }
          }
-@@ -6359,6 +6386,8 @@ function createResizeObserver(element, callback) {
+@@ -6398,6 +6425,8 @@ function createResizeObserver(element, callback) {
      callbacks.delete(callback);
      if (callbacks.size === 0) {
        callbackMap.delete(element);
@@ -290,7 +290,7 @@ index 24cc605..6aa118a 100644
        observer.unobserve(element);
      }
    };
-@@ -6376,7 +6405,8 @@ function useOnLayoutSync({
+@@ -6415,7 +6444,8 @@ function useOnLayoutSync({
    onLayoutProp,
    onLayoutChange,
    webLayoutResync,
@@ -300,7 +300,7 @@ index 24cc605..6aa118a 100644
  }, deps) {
    const callbacks = useLatestRef({ onLayoutChange, onLayoutProp, webLayoutResync });
    const onExternalLayout = React3.useCallback(
-@@ -6409,25 +6439,41 @@ function useOnLayoutSync({
+@@ -6448,25 +6478,41 @@ function useOnLayoutSync({
        emit(toLayout(rect), true);
        prevRect = rect;
      }
@@ -355,7 +355,7 @@ index 24cc605..6aa118a 100644
    return webExternalScroll ? { onLayout: onExternalLayout } : {};
  }
  function toLayout(rect) {
-@@ -7801,10 +7847,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
+@@ -7842,10 +7888,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
      [mapPropsRef, renderComponentRef]
    );
  }
@@ -368,7 +368,7 @@ index 24cc605..6aa118a 100644
    return /* @__PURE__ */ React3__namespace.createElement("div", { ...rest, ref }, children);
  };
  var subscribeScreenReader = () => () => {
-@@ -7881,6 +7927,16 @@ var ListComponent = typedMemo(function ListComponent2({
+@@ -7922,6 +7968,16 @@ var ListComponent = typedMemo(function ListComponent2({
    );
    const ScrollComponent = renderScrollComponent ? CustomScrollComponent : ListComponentScrollView;
    const SnapOrScroll = snapToIndices ? SnapWrapper : ScrollComponent;
@@ -384,8 +384,17 @@ index 24cc605..6aa118a 100644
 +  };
    const updateFooterSize = React3.useCallback(
      (size, afterSizeUpdate) => {
-       var _a3;
-@@ -7956,7 +8012,7 @@ var ListComponent = typedMemo(function ListComponent2({
+       var _a4;
+@@ -7976,7 +8032,7 @@ var ListComponent = typedMemo(function ListComponent2({
+     },
+     [horizontal, onLayoutFooter, updateFooterSize]
+   );
+-  const footer = ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
++  const footer = ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
+   const renderRows = canRender && !ListEmptyComponent;
+   const extentFooter = void 0;
+   return /* @__PURE__ */ React3__namespace.createElement(
+@@ -8000,7 +8056,7 @@ var ListComponent = typedMemo(function ListComponent2({
        style: autoOtherAxisStyle ? [autoOtherAxisStyle, style] : style
      },
      Platform.OS !== "web",
@@ -393,17 +402,8 @@ index 24cc605..6aa118a 100644
 +    ListHeaderComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { measureRef: measureHeaderRef, onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
      ListEmptyComponent && getComponent(ListEmptyComponent),
      shouldRenderAlignItemsAtEndSpacer && /* @__PURE__ */ React3__namespace.createElement(AlignItemsAtEndSpacer, { horizontal }),
-     canRender && !ListEmptyComponent && /* @__PURE__ */ React3__namespace.createElement(
-@@ -7970,7 +8026,7 @@ var ListComponent = typedMemo(function ListComponent2({
-         stickyHeaderConfig
-       }
-     ),
--    ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent)),
-+    ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent)),
-     /* @__PURE__ */ React3__namespace.createElement(ScrollAdjust, null),
-     IS_DEV && ENABLE_DEVMODE
-   );
-@@ -8853,7 +8909,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+     (renderRows || extentFooter) && /* @__PURE__ */ React3__namespace.createElement(
+@@ -8909,7 +8965,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
          runScrollRequest(
            pendingScroll.token,
            state.pendingScrollResolve,
@@ -418,10 +418,10 @@ index 24cc605..6aa118a 100644
          );
        }
 diff --git a/react.mjs b/react.mjs
-index 2cf1995..603d2b8 100644
+index 801cd3d..303a803 100644
 --- a/react.mjs
 +++ b/react.mjs
-@@ -5818,6 +5818,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -5850,6 +5850,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
        setContainerLayoutBaseline(element, size);
@@ -429,7 +429,7 @@ index 2cf1995..603d2b8 100644
        measurements.push({
          containerId,
          generation,
-@@ -6303,15 +6304,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+@@ -6342,15 +6343,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
  
  // src/hooks/createResizeObserver.ts
  var globalResizeObserver = null;
@@ -472,7 +472,7 @@ index 2cf1995..603d2b8 100644
              }
            }
          }
-@@ -6338,6 +6365,8 @@ function createResizeObserver(element, callback) {
+@@ -6377,6 +6404,8 @@ function createResizeObserver(element, callback) {
      callbacks.delete(callback);
      if (callbacks.size === 0) {
        callbackMap.delete(element);
@@ -481,7 +481,7 @@ index 2cf1995..603d2b8 100644
        observer.unobserve(element);
      }
    };
-@@ -6355,7 +6384,8 @@ function useOnLayoutSync({
+@@ -6394,7 +6423,8 @@ function useOnLayoutSync({
    onLayoutProp,
    onLayoutChange,
    webLayoutResync,
@@ -491,7 +491,7 @@ index 2cf1995..603d2b8 100644
  }, deps) {
    const callbacks = useLatestRef({ onLayoutChange, onLayoutProp, webLayoutResync });
    const onExternalLayout = useCallback(
-@@ -6388,25 +6418,41 @@ function useOnLayoutSync({
+@@ -6427,25 +6457,41 @@ function useOnLayoutSync({
        emit(toLayout(rect), true);
        prevRect = rect;
      }
@@ -546,7 +546,7 @@ index 2cf1995..603d2b8 100644
    return webExternalScroll ? { onLayout: onExternalLayout } : {};
  }
  function toLayout(rect) {
-@@ -7780,10 +7826,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
+@@ -7821,10 +7867,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
      [mapPropsRef, renderComponentRef]
    );
  }
@@ -559,7 +559,7 @@ index 2cf1995..603d2b8 100644
    return /* @__PURE__ */ React3.createElement("div", { ...rest, ref }, children);
  };
  var subscribeScreenReader = () => () => {
-@@ -7860,6 +7906,16 @@ var ListComponent = typedMemo(function ListComponent2({
+@@ -7901,6 +7947,16 @@ var ListComponent = typedMemo(function ListComponent2({
    );
    const ScrollComponent = renderScrollComponent ? CustomScrollComponent : ListComponentScrollView;
    const SnapOrScroll = snapToIndices ? SnapWrapper : ScrollComponent;
@@ -575,8 +575,17 @@ index 2cf1995..603d2b8 100644
 +  };
    const updateFooterSize = useCallback(
      (size, afterSizeUpdate) => {
-       var _a3;
-@@ -7935,7 +7991,7 @@ var ListComponent = typedMemo(function ListComponent2({
+       var _a4;
+@@ -7955,7 +8011,7 @@ var ListComponent = typedMemo(function ListComponent2({
+     },
+     [horizontal, onLayoutFooter, updateFooterSize]
+   );
+-  const footer = ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
++  const footer = ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
+   const renderRows = canRender && !ListEmptyComponent;
+   const extentFooter = void 0;
+   return /* @__PURE__ */ React3.createElement(
+@@ -7979,7 +8035,7 @@ var ListComponent = typedMemo(function ListComponent2({
        style: autoOtherAxisStyle ? [autoOtherAxisStyle, style] : style
      },
      Platform.OS !== "web",
@@ -584,17 +593,8 @@ index 2cf1995..603d2b8 100644
 +    ListHeaderComponent && /* @__PURE__ */ React3.createElement(LayoutView, { measureRef: measureHeaderRef, onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
      ListEmptyComponent && getComponent(ListEmptyComponent),
      shouldRenderAlignItemsAtEndSpacer && /* @__PURE__ */ React3.createElement(AlignItemsAtEndSpacer, { horizontal }),
-     canRender && !ListEmptyComponent && /* @__PURE__ */ React3.createElement(
-@@ -7949,7 +8005,7 @@ var ListComponent = typedMemo(function ListComponent2({
-         stickyHeaderConfig
-       }
-     ),
--    ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent)),
-+    ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent)),
-     /* @__PURE__ */ React3.createElement(ScrollAdjust, null),
-     IS_DEV && ENABLE_DEVMODE
-   );
-@@ -8832,7 +8888,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+     (renderRows || extentFooter) && /* @__PURE__ */ React3.createElement(
+@@ -8888,7 +8944,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
          runScrollRequest(
            pendingScroll.token,
            state.pendingScrollResolve,

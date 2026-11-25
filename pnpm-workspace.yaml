@@ -35,7 +35,7 @@ catalog:
   "@effect/platform-node": 4.1.5
   "@effect/platform-node-shared": 4.1.5
   "@effect/vitest": 4.1.5
-  "@legendapp/list": 3.7.3
+  "@legendapp/list": 3.9.0
   "@noble/hashes": 1.8.0
   "@pierre/diffs": 1.7.0-beta.4
   "@pierre/highlights": 0.5.0
@@ -88,7 +88,7 @@ minimumReleaseAgeExclude:
   - "@effect/platform-node@4.1.5"
   - "@effect/vitest@4.1.5"
   - effect@4.1.5
-  - "@legendapp/list@3.7.3"
+  - "@legendapp/list@3.9.0"
   - "@anthropic-ai/claude-agent-sdk@0.3.321"
   - expo-image-picker@58.0.10
   - expo-symbols@58.0.4
@@ -150,7 +150,7 @@ overrides:
   expo-video: 58.0.14
   expo-widgets: 58.0.29
   "@ff-labs/fff-node": 0.11.0
-  "@legendapp/list": 3.7.3
+  "@legendapp/list": 3.9.0
   "@pierre/diffs": 1.7.0-beta.4
   "@react-native-menu/menu": 2.0.0
   "@react-navigation/native-stack": 7.21.0
@@ -265,7 +265,7 @@ patchedDependencies:
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Re-requests a ResizeObserver delivery when a layout measurement disagrees with it, and lets a
   # native scroll event at the target finish a re-armed initial bootstrap on iOS.
-  "@legendapp/list@3.7.3": patches/@legendapp__list@3.7.3.patch
+  "@legendapp/list@3.9.0": patches/@legendapp__list@3.9.0.patch
   # Exports the dependency-light subpaths mobile and the web diff parser import, re-measures
   # editor carets when the code font changes, stops the find bar reclaiming focus from the file,
   # and keeps drag selections intact across virtualized scroll renders.
