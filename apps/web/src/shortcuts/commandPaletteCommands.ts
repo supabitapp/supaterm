@@ -19,9 +19,10 @@ import { resolveThreadRouteTarget } from "../threadRoutes";
 
 const toggleOverlay =
   (command: Parameters<typeof overlayModeForCommand>[0]): CommandHandler =>
-  () => {
+  ({ repeat }) => {
     const mode = overlayModeForCommand(command);
     if (mode === null) return false;
+    if (repeat) return;
     dispatchCommandPalette({ _tag: "ToggleMode", mode });
   };
 
@@ -59,7 +60,8 @@ export function installCommandPaletteCommands(
 
   const openPage =
     (to: "/usage" | "/automations"): CommandHandler =>
-    () => {
+    ({ repeat }) => {
+      if (repeat) return;
       dispatchCommandPalette({ _tag: "SetOpen", open: false });
       void router.navigate({ to });
     };
@@ -90,7 +92,8 @@ export function installCommandPaletteCommands(
         if (repeat) return;
         dispatchCommandPalette({ _tag: "OpenChangeTheme" });
       },
-      "themeEditor.toggle": () => {
+      "themeEditor.toggle": ({ repeat }) => {
+        if (repeat) return;
         const { theme, themeHalves, resolvedTheme } = getThemeSnapshot();
         toggleThemeEditorForTheme({ theme, themeHalves, initialAppearance: resolvedTheme });
       },
