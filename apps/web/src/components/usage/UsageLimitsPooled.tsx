@@ -3,6 +3,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   resetCreditChoices,
+  formatDuration,
   formatResetsIn,
 } from "@supaterm/shared/usageLimitsCopy";
 import {
@@ -44,7 +45,7 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditButton, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
-import { T, useMessages, useGT } from "gt-react";
+import { T, Var, useMessages, useGT } from "gt-react";
 
 function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -582,8 +583,12 @@ function PoolWindowCard({
         </span>
         {nextRefill && pool.columns.length > 1 ? (
           <span className="text-xs text-muted-foreground tabular-nums">
-            <span className="font-medium text-foreground">↻ +{nextRefill.restoresPercent}%</span>{" "}
-            {formatResetsIn(nextRefill.member.window, now, m, "in")}
+            <T context="usage limit refill">
+              <span className="font-medium text-foreground">
+                ↻ +<Var>{nextRefill.restoresPercent}</Var>%
+              </span>{" "}
+              in <Var>{formatDuration(nextRefill.at - now, m)}</Var>
+            </T>
           </span>
         ) : null}
       </div>
