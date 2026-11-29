@@ -1,7 +1,4 @@
-import {
-  backgroundWorkHoldsCompletion,
-  turnItemUpdateCanEndBackgroundWork,
-} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { resolveProjectScripts, doneProjectScript } from "@supaterm/shared/projectScripts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
@@ -189,10 +186,9 @@ export function isAutoMarkDoneCandidate(
   // Blocked-on-you work must never park behind a done override.
   if (thread.pendingRuntimeRequest !== null) return false;
   if (thread.activityRunStatus != null) return false;
-  const pendingTasks = thread.pendingBackgroundTasks ?? [];
-  if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
-  // Marking done ends watches and detaches the session, which kills monitors the agent relies on.
-  if (pendingTasks.some((task) => task.kind === "monitor")) return false;
+  // Marking done ends watches and detaches the session, which kills its background work. Only the
+  // agent knows whether a command is a wait, and idle release ends a forgotten one within hours.
+  if ((thread.pendingBackgroundTasks ?? []).length > 0) return false;
   if (threadHasQueuedTurnStart(thread, nowMs)) return false;
 
   return !isSnoozed(thread, nowMs);
@@ -923,7 +919,7 @@ export const make = Effect.gen(function* () {
           ? Effect.void
           : enqueueThread(event.threadId);
       case "provider-thread.updated":
-        return backgroundWorkHoldsCompletion(event.payload.pendingBackgroundTasks ?? [])
+        return (event.payload.pendingBackgroundTasks ?? []).length > 0
           ? Effect.void
           : enqueueThread(event.threadId);
       case "turn-item.updated": {

@@ -142,17 +142,17 @@ function persistedLink(
 }
 
 describe("isAutoMarkDoneCandidate", () => {
-  it("allows an unawaited command left running, but not a monitor or watch", () => {
+  it("holds for an unawaited command, a monitor, or a watch still running", () => {
     expect(
       ThreadDoneService.isAutoMarkDoneCandidate(
         shell({
           pendingBackgroundTasks: [
-            { taskId: "dev", kind: "command", description: "vp run dev --share" },
+            { taskId: "b1aal10v0", kind: "command", description: "Follow the deploy run" },
           ],
         }),
         NOW_MS,
       ),
-    ).toBe(true);
+    ).toBe(false);
     // A pull request watch whose checks finished holds nothing, yet still keeps the thread.
     expect(
       ThreadDoneService.isAutoMarkDoneCandidate(
