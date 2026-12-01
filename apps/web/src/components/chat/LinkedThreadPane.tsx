@@ -1,7 +1,7 @@
 import { isLinkedThreadWorking, linkedThreadFailure } from "@supaterm/client-runtime/linked-thread";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { EyeIcon, PlugIcon } from "@supaterm/icons";
-import { useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
@@ -65,6 +65,8 @@ function LinkedThreadComposer(props: {
   );
 }
 
+const autoConnectTried = new Set<string>();
+
 const ignore = () => {};
 
 /**
@@ -90,6 +92,13 @@ export function LinkedThreadPane(props: {
   const connection = useConnectLinkedEnvironment(panelRef, surface);
   const connectState = connection.state;
   const connecting = connectState.phase === "connecting";
+  const autoConnect = useEffectEvent(() => {
+    if (surface.autoConnect !== true || autoConnectTried.has(surface.environmentId)) return;
+    autoConnectTried.add(surface.environmentId);
+    void connection.connect({ unasked: true });
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+  useEffect(() => autoConnect(), []);
   const connect = async () => {
     const outcome = await connection.connect();
     if (outcome.type === "connected") {

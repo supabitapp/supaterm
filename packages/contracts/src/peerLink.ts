@@ -275,3 +275,12 @@ export class PeerLinkRequestError extends Schema.TaggedError<PeerLinkRequestErro
     return PEER_LINK_REQUEST_FAILURE_MESSAGES[this.reason];
   }
 }
+
+export class ThreadHandoffError extends Schema.TaggedError<ThreadHandoffError>()(
+  "ThreadHandoffError",
+  {
+    reason: Schema.Literals(["not_found", "refused", "failed", "project_required"]),
+    message: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {}

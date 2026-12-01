@@ -30,6 +30,8 @@ import { titleRegenerationToast } from "../components/threadTitleRegenerationToa
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
+import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
@@ -229,6 +231,9 @@ export function useThreadActionMenu(input: {
         if (toast) toastManager.add(toast);
         return;
       }
+      case "continue-elsewhere":
+        openThreadHandoffDialog(threadRef);
+        return;
       case "mark-unread":
         markThreadUnread(threadRef);
         return;
@@ -345,6 +350,8 @@ export function useThreadActionMenu(input: {
           isRunning: !threadRuntimeCanArchive(thread.runtime),
           hasCompletedRun: thread.latestRun?.completedAt != null,
           snoozePresets,
+          canContinueElsewhere:
+            threadCanStartHandoff(thread.handoff) && readCanMoveThreads(thread.environmentId),
           canTurnIntoProject: canTurnThreadIntoProject(
             scopeThreadRef(thread.environmentId, thread.id),
           ),

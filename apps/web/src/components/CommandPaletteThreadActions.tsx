@@ -12,6 +12,7 @@ import {
   MessageSquareIcon,
   MessageSquarePlusIcon,
   PencilIcon,
+  MonitorIcon,
   PinIcon,
   PinOffIcon,
   RefreshCwIcon,
@@ -61,6 +62,10 @@ const THREAD_PALETTE_COMMANDS: Record<
   "new-thread-on-branch": {
     icon: MessageSquarePlusIcon,
     searchTerms: ["new thread", "branch", "worktree", "same"],
+  },
+  "continue-elsewhere": {
+    icon: MonitorIcon,
+    searchTerms: ["continue", "move", "machine", "thread"],
   },
   "turn-into-project": {
     icon: FolderPlusIcon,

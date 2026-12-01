@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@supaterm/contracts";
 import { PullRequestProviderError } from "@supaterm/source-control-core/server/PullRequestProvider";
 import { PullRequestUnavailableError, SourceControlProviderKind } from "@supaterm/contracts";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@supaterm/shared/composerContextReferences";
@@ -2725,6 +2726,60 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
+  it.effect.each(["departing", "departed"] as const)(
+    "does not start a turn on the source if a question is answered while %s",
+    (state) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = ThreadId.make("runtime-async-question-moving");
+        const projectId = ProjectId.make("runtime-async-question-moving-project");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("async-question-moving-create"),
+          createdBy: "user",
+          creationSource: "web",
+          threadId,
+          projectId,
+          title: "Async question",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: process.cwd(),
+        });
+        const { requestId } = yield* seedPendingQuestion(threadId, null, { type: "message" });
+        yield* orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make("async-question-moving-departing"),
+          threadId,
+          expected: null,
+          handoff: {
+            handoffId: "test-move",
+            environmentId: EnvironmentId.make("box"),
+            label: "Box",
+            ...(state === "departing" ? { state, projectId } : { state, threadId }),
+          },
+        });
+
+        const error = yield* orchestrator
+          .dispatch({
+            type: "runtime-request.respond",
+            commandId: CommandId.make("async-question-moving-answer"),
+            threadId,
+            requestId,
+            answers: { color: "Blue", sizes: [], note: "" },
+          })
+          .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => ({}) }));
+        const { runs, runtimeRequests } = yield* orchestrator.getThreadProjection(threadId);
+        assert.lengthOf(runs, 0);
+        assert.include(error, { _tag: "OrchestratorThreadMovedError", state, label: "Box" });
+        assert.strictEqual(
+          runtimeRequests.find((request) => request.id === requestId)?.status,
+          "pending",
+        );
+      }).pipe(Effect.provide(Layer.fresh(layerTest))),
+  );
+
   it.effect("sends an async answer's files as attachments on the answer message", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -4812,6 +4867,109 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         ["#15: merged, stopped watching"],
       );
       assert.include(wakes[0]!.text, "merged into main by juliusmarminge as 3b2f958");
+    }),
+  );
+
+  it.effect("keeps the source thread idle if its watched pull request merges after a move", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-pull-request-watch-moved");
+      const projectId = ProjectId.make("pr-watch-moved-project");
+      yield* seedProject({
+        projectId,
+        title: "Watch merged",
+        workspaceRoot: "/workspace/watch-merged",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-moved-create"),
+        threadId,
+        projectId,
+        title: "Watch merged",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-moved-start"),
+        threadId,
+        host: "github.com",
+        repository: "pingdotgg/supaterm",
+        number: 15,
+        watching: true,
+        link: { url: "https://github.com/pingdotgg/supaterm/pull/15", source: "agent" },
+      });
+      const move = { type: "thread.handoff.update" as const, threadId };
+      const destination = {
+        handoffId: "test-move",
+        environmentId: EnvironmentId.make("box"),
+        label: "Box",
+      };
+      const startMove = orchestrator.dispatch({
+        ...move,
+        commandId: CommandId.make("pr-watch-moved-departing"),
+        expected: null,
+        handoff: { ...destination, state: "departing", projectId },
+      });
+      const finishMove = orchestrator.dispatch({
+        ...move,
+        commandId: CommandId.make("pr-watch-moved-departed"),
+        expected: "departing",
+        handoff: { ...destination, state: "departed", threadId: ThreadId.make("thread:on-box") },
+      });
+
+      let detailReads = 0;
+      const reactor = yield* PullRequestWatchReactor.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            Layer.mock(PullRequestService.PullRequestService)({
+              detail: (reference) =>
+                Effect.succeed({
+                  ...watchedPullRequestDetail({
+                    projectId,
+                    number: 15,
+                    at: "2026-10-02T12:00:00.000Z",
+                  }),
+                  state: "merged" as const,
+                  mergedAt: "2026-10-02T12:00:00.000Z",
+                  mergeCommitSha: "3b2f958603a51d8c42c4ede02eee7b8cb310b2d9",
+                  mergedBy: { login: "juliusmarminge", name: null, avatarUrl: null },
+                }).pipe(
+                  Effect.tap(() => {
+                    if (reference.projectId !== projectId) return Effect.void;
+                    detailReads += 1;
+                    return startMove.pipe(Effect.orDie);
+                  }),
+                ),
+              activity: () =>
+                Effect.succeed({
+                  comments: [],
+                  commentCount: 0,
+                  commentsTruncated: false,
+                  reviewThreads: [],
+                  commits: [],
+                }),
+            }),
+          ),
+        ),
+      );
+      yield* reactor.sweep;
+      const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+      assert.lengthOf(runs, 0);
+      yield* reactor.sweep;
+      assert.exists((yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch);
+      yield* finishMove.pipe(Effect.andThen(reactor.sweep));
+      assert.isUndefined((yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch);
+      assert.strictEqual(detailReads, 1);
     }),
   );
 

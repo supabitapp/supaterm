@@ -1,3 +1,7 @@
+import { useNavigation } from "@react-navigation/native";
+import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { useCanMoveThreads } from "../../state/threadHandoff";
+
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
@@ -1130,6 +1134,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : [],
     [gt, props.autoMarkDoneOptOutSupported, thread.autoMarkDoneDisabledAt],
   );
+  const navigation = useNavigation();
+  const canContinueElsewhere =
+    useCanMoveThreads(thread.environmentId) && threadCanStartHandoff(thread.handoff);
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
   const titleMenuItems = useMemo<MenuAction[]>(
     () => [
@@ -1184,6 +1191,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : []),
       { id: "copy-thread", title: gt("Copy thread"), image: "text.bubble" },
       { id: "copy-thread-id", title: gt("Copy thread ID"), image: "doc.on.doc" },
+      ...(canContinueElsewhere
+        ? [
+            {
+              id: "continue-elsewhere",
+              title: gt("Continue on another machine"),
+              image: "arrow.up.right",
+              attributes: { disabled: !threadCanArchive(thread.runtime) },
+            } satisfies MenuAction,
+          ]
+        : []),
     ];
     if (snoozedRow) {
       return layoutThreadListV2RowMenuActions(
@@ -1266,6 +1283,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   }, [
     autoMarkDoneMenuItems,
     canReopen,
+    canContinueElsewhere,
+    thread.runtime,
     pinMenuItems,
     props.markDoneSupported,
     reorderMenuItems,
@@ -1292,6 +1311,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
+      if (nativeEvent.event === "continue-elsewhere") {
+        navigation.navigate("ThreadHandoff", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
+      }
       if (nativeEvent.event === "mark-unread") {
         void markThreadUnread({
           environmentId: thread.environmentId,
@@ -1332,6 +1357,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       }
     },
     [
+      navigation,
       onNewThreadOnBranch,
       thread,
       handleArchive,

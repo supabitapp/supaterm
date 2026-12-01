@@ -102,15 +102,15 @@ const OrchestrationV2CreationFields = {
 } as const;
 
 /**
- * The linked environment whose agent started this work here: the MCP client
- * session it signed in with, that session's label, and the access it was
- * paired with. Set when the thread is created and never changed; work derived
- * from it carries the same origin.
+ * The linked environment whose agent started this work here: its MCP session, label and paired
+ * access. Set at creation and carried by derived work. Only `adopted` changes, once, when a user
+ * here takes over a thread that was moved here.
  */
 export const OrchestrationV2LinkOrigin = Schema.Struct({
   sessionId: TrimmedNonEmptyString,
   label: Schema.String,
   access: Schema.optional(AuthMcpClientAccess),
+  adopted: Schema.optional(Schema.Literal(true)),
 });
 export type OrchestrationV2LinkOrigin = typeof OrchestrationV2LinkOrigin.Type;
 
@@ -121,7 +121,9 @@ export type OrchestrationV2LinkOrigin = typeof OrchestrationV2LinkOrigin.Type;
  * origin stamped before access was recorded stays fenced.
  */
 export const linkOriginIsFenced = (origin: OrchestrationV2LinkOrigin) =>
-  origin.access !== "full-access";
+  origin.access !== "full-access" && origin.adopted !== true;
+
+export const isMovedThreadId = (threadId: string) => threadId.startsWith("thread:import:");
 
 /**
  * The thread in a linked environment that delegated this one, when it did:
@@ -145,6 +147,42 @@ export const OrchestrationV2LinkedSender = Schema.Struct({
   title: Schema.String,
 });
 export type OrchestrationV2LinkedSender = typeof OrchestrationV2LinkedSender.Type;
+
+export const OrchestrationV2ThreadHandoff = Schema.Union([
+  Schema.Struct({
+    state: Schema.Literal("pending"),
+    handoffId: TrimmedNonEmptyString,
+    environmentId: EnvironmentId,
+    label: Schema.String,
+    projectId: Schema.optional(ProjectId),
+    continuationPrompt: Schema.optional(Schema.String),
+    acceptedAt: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    state: Schema.Literal("departing"),
+    handoffId: TrimmedNonEmptyString,
+    environmentId: EnvironmentId,
+    label: Schema.String,
+    projectId: Schema.optional(ProjectId),
+    continuationPrompt: Schema.optional(Schema.String),
+    confirmingImport: Schema.optionalKey(Schema.Literal(true)),
+  }),
+  Schema.Struct({
+    state: Schema.Literal("departed"),
+    handoffId: TrimmedNonEmptyString,
+    environmentId: EnvironmentId,
+    label: Schema.String,
+    threadId: ThreadId,
+  }),
+  Schema.Struct({
+    state: Schema.Literal("failed"),
+    handoffId: TrimmedNonEmptyString,
+    environmentId: EnvironmentId,
+    label: Schema.String,
+    lastError: Schema.String,
+  }),
+]);
+export type OrchestrationV2ThreadHandoff = typeof OrchestrationV2ThreadHandoff.Type;
 
 export const OrchestrationV2NativeRefStrength = Schema.Literals(["strong", "weak", "none"]);
 export type OrchestrationV2NativeRefStrength = typeof OrchestrationV2NativeRefStrength.Type;
@@ -504,6 +542,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   lineage: OrchestrationV2AppThreadLineage,
   forkedFrom: Schema.NullOr(
     Schema.Union([
@@ -1990,6 +2029,25 @@ const OrchestrationV2LinkRequestDetailFields = {
   failure: Schema.optional(Schema.String),
 } as const;
 
+export const OrchestrationV2HandoffRequestStatus = Schema.Literals([
+  "pending",
+  "accepted",
+  "declined",
+  "cancelled",
+]);
+export type OrchestrationV2HandoffRequestStatus = typeof OrchestrationV2HandoffRequestStatus.Type;
+
+const OrchestrationV2HandoffRequestFields = {
+  type: Schema.Literal("handoff_request"),
+  environmentId: Schema.optional(EnvironmentId),
+  label: Schema.optional(Schema.String),
+  projectId: Schema.optional(ProjectId),
+  continuationPrompt: Schema.optional(Schema.String),
+  handoffStatus: OrchestrationV2HandoffRequestStatus,
+  acceptedEnvironmentId: Schema.optional(EnvironmentId),
+  acceptedLabel: Schema.optional(Schema.String),
+} as const;
+
 /**
  * An agent asked the user to link another environment. The user picks the
  * access; the pairing code never passes through orchestration, so the item
@@ -2204,6 +2262,10 @@ export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
     ...OrchestrationV2LinkRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemBaseFields,
+    ...OrchestrationV2HandoffRequestFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2525,6 +2587,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   latestRunId: Schema.NullOr(RunId),
   latestRunRequestedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   latestRunStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3133,6 +3196,10 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
     ...OrchestrationV2LinkRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemJsonBaseFields,
+    ...OrchestrationV2HandoffRequestFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
@@ -4057,6 +4124,19 @@ const OrchestrationV2InternalCommand = Schema.Union([
       }),
     ),
   }),
+  Schema.Struct({
+    type: Schema.Literal("thread.link-origin.adopt"),
+    commandId: CommandId,
+    threadId: ThreadId,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.handoff.update"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
+    handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
+    acceptRequestId: Schema.optional(TurnItemId),
+  }),
   /**
    * Records a delegated task that runs in a linked environment, as `delegated_task.request`
    * does, without a child thread here. `remoteLaunch` records a launch before it is sent;
@@ -4204,6 +4284,21 @@ const OrchestrationV2InternalCommand = Schema.Union([
     nodeId: NodeId,
     turnItemId: TurnItemId,
     ...OrchestrationV2SecretRequestDetailFields,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("handoff_request.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    nodeId: NodeId,
+    turnItemId: TurnItemId,
+    environmentId: Schema.optional(EnvironmentId),
+    label: Schema.optional(Schema.String),
+    projectId: Schema.optional(ProjectId),
+    continuationPrompt: Schema.optional(Schema.String),
+    handoffStatus: OrchestrationV2HandoffRequestStatus,
+    acceptedEnvironmentId: Schema.optional(EnvironmentId),
+    acceptedLabel: Schema.optional(Schema.String),
   }),
   /**
    * Records or updates a link an agent asked the user to make. Internal so no

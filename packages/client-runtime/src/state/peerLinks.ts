@@ -1,5 +1,8 @@
 import {
   type EnvironmentId,
+  isMovedThreadId,
+  linkOriginIsFenced,
+  type OrchestrationV2ThreadShell,
   type PeerLinkSummary,
   type PeerLinkThreadInput,
   WS_METHODS,
@@ -176,6 +179,85 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     }),
   };
 }
+
+export function createThreadHandoffEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  const sameThread = {
+    mode: "singleFlight" as const,
+    key: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: { threadId: string };
+    }) => JSON.stringify([target.environmentId, target.input.threadId]),
+  };
+  const adopt = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:thread-handoff:adopt",
+    tag: WS_METHODS.threadHandoffAdopt,
+    concurrency: sameThread,
+  });
+  return {
+    adopt,
+    options: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:thread-handoff:options",
+      tag: WS_METHODS.threadHandoffOptions,
+      staleTimeMs: 15_000,
+    }),
+    start: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:thread-handoff:start",
+      tag: WS_METHODS.threadHandoffStart,
+      concurrency: sameThread,
+      onSuccess: (_target, registry, moved) =>
+        moved.state === "departed"
+          ? adopt
+              .run(registry, {
+                environmentId: moved.environmentId,
+                input: { threadId: moved.threadId },
+              })
+              .pipe(Effect.ignore)
+          : Effect.void,
+    }),
+    cancel: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:thread-handoff:cancel",
+      tag: WS_METHODS.threadHandoffCancel,
+      concurrency: sameThread,
+    }),
+  };
+}
+
+type ThreadHandoff = NonNullable<OrchestrationV2ThreadShell["handoff"]>;
+
+export const threadAwaitsAdoption = (thread: {
+  readonly id: string;
+  readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"] | null;
+}): boolean =>
+  isMovedThreadId(thread.id) && thread.linkOrigin != null && linkOriginIsFenced(thread.linkOrigin);
+
+export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
+  handoff == null || handoff.state === "failed";
+
+export const defaultHandoffTarget = <
+  Option extends {
+    readonly environmentId: EnvironmentId;
+    readonly reason: string | null;
+    readonly projectSelectionRequired?: boolean;
+  },
+>(
+  options: ReadonlyArray<Option>,
+  preferred: EnvironmentId | null | undefined,
+): Option | undefined => {
+  const movable = options.filter(
+    (option) => option.reason === null || option.projectSelectionRequired,
+  );
+  return (
+    movable.find((option) => option.environmentId === preferred) ??
+    (movable.length === 1 ? movable[0] : undefined)
+  );
+};
+
+export const threadHandoffClosesComposer = (
+  handoff: ThreadHandoff | null | undefined,
+): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
+  handoff?.state === "departing" || handoff?.state === "departed";
 
 const EXPIRY_WARNING_DAYS = 5;
 

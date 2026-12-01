@@ -194,7 +194,7 @@ export function useConnectLinkedEnvironment(
     setPrefill(prefill);
     void navigate({ to: "/settings/connections" });
   };
-  const connect = async () => {
+  const connect = async (options?: { readonly unasked?: boolean }) => {
     setState({ phase: "connecting" });
     let tabClosed = false;
     // A tab can close and reopen with the same ID while pairing is in flight.
@@ -247,7 +247,7 @@ export function useConnectLinkedEnvironment(
       host: outcome.host,
     };
     setState({ phase: "manual", prefill });
-    addWithCode(prefill);
+    if (!tabClosed && options?.unasked !== true) addWithCode(prefill);
     return outcome;
   };
   return { state, connect, addWithCode };

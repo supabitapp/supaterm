@@ -13,6 +13,9 @@ it("drops JSON noise, merges tagged unions, and keeps null where it is required"
       beforeRunId: Schema.NullOr(Schema.String),
       limit: Schema.optional(Schema.Int),
       every: Schema.Union([Every, Schema.fromJsonString(Every)]),
+      options: Schema.optional(
+        Schema.Union([Schema.Array(Every), Schema.Record(Schema.String, Schema.Unknown)]),
+      ),
       target: Schema.optional(
         Schema.NullOr(
           Schema.Union([
@@ -31,6 +34,7 @@ it("drops JSON noise, merges tagged unions, and keeps null where it is required"
       beforeRunId: { anyOf: [{ type: "string" }, { type: "null" }] },
       limit: { type: "integer" },
       every: { type: "object", properties: { ms: { type: "integer" } }, required: ["ms"] },
+      options: { type: "object" },
       target: {
         type: "object",
         properties: {

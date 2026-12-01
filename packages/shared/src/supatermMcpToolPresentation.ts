@@ -434,6 +434,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+  supaterm_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
+  ),
   supaterm_environment_links: tool(
     ["List", "Listing", "Listed", "linked environments"],
     "environment-links",
@@ -454,6 +458,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
   supaterm_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   supaterm_thread_launch: tool(
     ["Launch", "Launching", "Launched", "a project thread"],
+    "thread-create",
+  ),
+  supaterm_thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
     "thread-create",
   ),
   supaterm_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
