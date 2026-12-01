@@ -121,6 +121,10 @@ Any agent that supports remote MCP servers over HTTP with OAuth can connect. Giv
 it the MCP URL and choose OAuth, and the agent finds the sign-in settings itself.
 Agents without OAuth support cannot connect.
 
+A bot that supports MCP Events (`io.modelcontextprotocol/events`) can poll or stream turn completions, questions and approvals, their resolutions, and pull request watch updates. Filter by project or thread and opt in to events from delegated children. The environment keeps the most recent 1,000 milestones in memory. If a cursor expires or the environment restarts, the bot should reread the threads it follows.
+
+An outside client can also subscribe with a public HTTPS webhook. It must renew the subscription within an hour. Signing out ends delivery. For a receiver on your own machine or network, set `SUPATERM_MCP_WEBHOOK_ALLOWED_HOSTS` to its host name or IP address when starting the environment. Those hosts can also receive over HTTP.
+
 ## Scripts on the host
 
 On the machine that runs the environment, `supaterm thread` uses the same tools
