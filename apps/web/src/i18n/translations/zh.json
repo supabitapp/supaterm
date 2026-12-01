@@ -5227,24 +5227,29 @@
   "840e06ffdd3fa9cf": "配对链接",
   "2967736a89b0b62a": "需要配对链接？",
   "e4e356c9ab4b3206": "在存放代码的电脑上：",
-  "de00cded2ce9e3bd": [
-    "请先在那里启动 Supaterm 或运行 ",
+  "abbed8291dc2fbdd": [
+    "请在那里启动 Supaterm 或运行 ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    "。HTTPS 页面（例如托管的 Web 应用）需要使用",
-    " ",
+    "，然后用 ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " 设置的 HTTPS 地址。如需了解其他配对方式，请运行 ",
+    " 开启内置 Tailscale，并用 ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    " 登录。HTTPS 页面（例如托管的 Web 应用）需要内置 Tailscale 提供的 HTTPS 地址。如需了解其他配对方式，请运行 ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "。"

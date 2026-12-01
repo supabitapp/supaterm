@@ -5221,24 +5221,32 @@
   "840e06ffdd3fa9cf": "Pairing link",
   "2967736a89b0b62a": "Need a pairing link?",
   "e4e356c9ab4b3206": "On the computer with your code:",
-  "de00cded2ce9e3bd": [
+  "abbed8291dc2fbdd": [
     "Start Supaterm or run ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " there first. A page on HTTPS, such as the hosted web app, needs the HTTPS address that",
+    " there, then turn on built-in Tailscale with",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " sets up. For other ways to pair, run ",
+    " and sign in with",
+    " ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    ". A page on HTTPS, such as the hosted web app, needs the HTTPS address built-in Tailscale provides. For other ways to pair, run",
+    " ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "."

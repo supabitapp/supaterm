@@ -5220,24 +5220,29 @@
   "840e06ffdd3fa9cf": "Parkopplingslänk",
   "2967736a89b0b62a": "Behöver du en parkopplingslänk?",
   "e4e356c9ab4b3206": "På datorn med din kod:",
-  "de00cded2ce9e3bd": [
+  "abbed8291dc2fbdd": [
     "Starta Supaterm eller kör ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " där först. En sida på HTTPS, till exempel den webbaserade appen, behöver HTTPS-adressen som",
-    " ",
+    " där, slå sedan på inbyggt Tailscale med ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " konfigurerar. Kör ",
+    " och logga in med ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    ". En sida på HTTPS, till exempel den webbaserade appen, behöver HTTPS-adressen som inbyggt Tailscale ger. Kör ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     " för andra sätt att parkoppla."

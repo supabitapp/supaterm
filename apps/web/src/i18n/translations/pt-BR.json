@@ -5218,24 +5218,29 @@
   "840e06ffdd3fa9cf": "Link de pareamento",
   "2967736a89b0b62a": "Precisa de um link de pareamento?",
   "e4e356c9ab4b3206": "No computador com o seu código:",
-  "de00cded2ce9e3bd": [
-    "Primeiro, inicie o Supaterm ou execute ",
+  "abbed8291dc2fbdd": [
+    "Inicie o Supaterm ou execute ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " lá. Uma página em HTTPS, como o web app hospedado, precisa do endereço HTTPS que",
-    " ",
+    " lá, depois ative o Tailscale integrado com ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " configura. Para outras formas de parear, execute ",
+    " e entre com ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    ". Uma página em HTTPS, como o web app hospedado, precisa do endereço HTTPS fornecido pelo Tailscale integrado. Para outras formas de parear, execute ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "."

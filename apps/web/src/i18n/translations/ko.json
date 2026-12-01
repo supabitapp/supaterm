@@ -5197,24 +5197,29 @@
   "840e06ffdd3fa9cf": "페어링 링크",
   "2967736a89b0b62a": "페어링 링크가 필요하신가요?",
   "e4e356c9ab4b3206": "코드가 있는 컴퓨터에서:",
-  "de00cded2ce9e3bd": [
-    "먼저 그곳에서 Supaterm을 시작하거나 ",
+  "abbed8291dc2fbdd": [
+    "그곳에서 Supaterm을 시작하거나 ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    "를 실행하세요. 호스팅된 웹 앱처럼 HTTPS 페이지에서는",
-    " ",
+    "를 실행한 다음, ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    "이 설정하는 HTTPS 주소가 필요합니다. 다른 페어링 방법을 보려면 ",
+    "로 내장 Tailscale을 켜고 ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    "로 로그인하세요. 호스팅된 웹 앱처럼 HTTPS 페이지에서는 내장 Tailscale이 제공하는 HTTPS 주소가 필요합니다. 다른 페어링 방법을 보려면 ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "를 실행하세요."

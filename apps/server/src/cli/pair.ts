@@ -416,7 +416,9 @@ export const pairCommand = Command.make("pair", {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state);
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
-            "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
+            target.state.devUrl === undefined
+              ? "This URL is only reachable from this machine. Restart the server with a reachable --host, or turn on built-in Tailscale with `supaterm tailscale on` and re-run with --tailscale."
+              : "This URL is only reachable from this machine. Restart the server with a reachable --host.",
           );
         }
         if (target.variant === "dev" && target.state.devUrl === undefined) {

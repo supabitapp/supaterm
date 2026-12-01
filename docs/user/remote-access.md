@@ -237,6 +237,10 @@ Turning them on publishes the machine's name in public certificate logs. Without
 them, apps paired through the Encrypted Relay can still connect directly over the
 tailnet, but browsers can't.
 
+Tailscale app HTTPS, an older option, is gone. A route it or an older
+`supaterm pair --tailscale` added stays in the Tailscale app until you remove it with
+`tailscale serve reset`.
+
 Turning **Serve over Tailscale** off keeps the sign-in for next time. **Sign out…**
 removes this machine's sign-in. Renaming the machine gives it a new address, so
 routes saved under the old name stop working.

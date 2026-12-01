@@ -5218,24 +5218,29 @@
   "840e06ffdd3fa9cf": "Lien d’appairage",
   "2967736a89b0b62a": "Besoin d’un lien d’appairage ?",
   "e4e356c9ab4b3206": "Sur l’ordinateur qui contient votre code :",
-  "de00cded2ce9e3bd": [
-    "Lancez d’abord Supaterm ou exécutez ",
+  "abbed8291dc2fbdd": [
+    "Lancez Supaterm ou exécutez ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " sur cette machine. Une page en HTTPS, comme l’app web hébergée, a besoin de l’adresse HTTPS que",
-    " ",
+    " sur cette machine, puis activez Tailscale intégré avec ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " configure. Pour d’autres méthodes d’appairage, exécutez ",
+    " et connectez-vous avec ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    ". Une page en HTTPS, comme l’app web hébergée, a besoin de l’adresse HTTPS fournie par Tailscale intégré. Pour d’autres méthodes d’appairage, exécutez ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "."

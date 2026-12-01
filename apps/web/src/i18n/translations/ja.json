@@ -5198,24 +5198,29 @@
   "840e06ffdd3fa9cf": "ペアリングリンク",
   "2967736a89b0b62a": "ペアリングリンクが必要ですか?",
   "e4e356c9ab4b3206": "コードがあるコンピューターで:",
-  "de00cded2ce9e3bd": [
-    "まずそこで Supaterm を起動するか、",
+  "abbed8291dc2fbdd": [
+    "そこで Supaterm を起動するか ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " を実行してください。ホスト版 Web アプリなど HTTPS のページには、",
-    " ",
+    " を実行し、",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " で設定される HTTPS アドレスが必要です。その他のペアリング方法については ",
+    " で組み込み Tailscale をオンにして ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    " でサインインしてください。ホスト版 Web アプリなど HTTPS のページには、組み込み Tailscale が提供する HTTPS アドレスが必要です。その他のペアリング方法については ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     " を実行してください。"

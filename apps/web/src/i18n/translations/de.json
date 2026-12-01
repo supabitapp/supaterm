@@ -5219,24 +5219,29 @@
   "840e06ffdd3fa9cf": "Kopplungslink",
   "2967736a89b0b62a": "Brauchst du einen Kopplungslink?",
   "e4e356c9ab4b3206": "Auf dem Computer mit deinem Code:",
-  "de00cded2ce9e3bd": [
-    "Starte dort zuerst Supaterm oder führe ",
+  "abbed8291dc2fbdd": [
+    "Starte dort Supaterm oder führe ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " aus. Eine HTTPS-Seite, etwa die gehostete Web-App, braucht die HTTPS-Adresse, die",
-    " ",
+    " aus, schalte dann integriertes Tailscale mit ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    " einrichtet. Weitere Kopplungswege zeigt ",
+    " ein und melde dich mit ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    " an. Eine HTTPS-Seite, etwa die gehostete Web-App, braucht die HTTPS-Adresse von integriertem Tailscale. Weitere Kopplungswege zeigt ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "."

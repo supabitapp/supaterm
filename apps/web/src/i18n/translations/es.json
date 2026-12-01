@@ -5217,24 +5217,29 @@
   "840e06ffdd3fa9cf": "Enlace de emparejamiento",
   "2967736a89b0b62a": "¿Necesitas un enlace de emparejamiento?",
   "e4e356c9ab4b3206": "En el ordenador con tu código:",
-  "de00cded2ce9e3bd": [
-    "Primero inicia Supaterm o ejecuta ",
+  "abbed8291dc2fbdd": [
+    "Inicia Supaterm o ejecuta ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " allí. Una página en HTTPS, como la app web alojada, necesita la dirección HTTPS que configura",
-    " ",
+    " allí, luego activa Tailscale integrado con ",
     {
       "t": "code",
       "i": 2,
-      "c": "--tailscale"
+      "c": "supaterm tailscale on"
     },
-    ". Para ver otras formas de emparejar, ejecuta ",
+    " e inicia sesión con ",
     {
       "t": "code",
       "i": 3,
+      "c": "supaterm tailscale login"
+    },
+    ". Una página en HTTPS, como la app web alojada, necesita la dirección HTTPS que proporciona Tailscale integrado. Para ver otras formas de emparejar, ejecuta ",
+    {
+      "t": "code",
+      "i": 4,
       "c": "supaterm pair --help"
     },
     "."
