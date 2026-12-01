@@ -804,6 +804,132 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
   );
 
   it.effect.each([
+    { name: "no result is waiting", delivery: "none", compacts: true },
+    { name: "a result is waiting to be sent", delivery: "pending", compacts: false },
+    { name: "a result was just sent", delivery: "sent", compacts: false },
+    { name: "a result was delivered before the last compaction", delivery: "old", compacts: true },
+  ] as const)("compacts before the cache expires only when $name", ({ delivery, compacts }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make(`thread:idle-compaction-delivery-${delivery}`);
+      const runId = RunId.make(`run:idle-compaction-delivery-${delivery}`);
+      const taskId = NodeId.make(`node:idle-compaction-delivery-${delivery}-task`);
+
+      yield* seedParentWithTerminalTask({
+        threadId,
+        projectId: ProjectId.make(`project:idle-compaction-delivery-${delivery}`),
+        runId,
+        rootNodeId: NodeId.make(`node:idle-compaction-delivery-${delivery}-root`),
+        taskId,
+        deliveryState: delivery === "none" ? "delivered" : "claimed",
+        completionWake: "always",
+        parentRunStatus: "completed",
+        ...(delivery === "none" ? {} : { deliveryTaskIds: [taskId] }),
+        now,
+      });
+      if (delivery === "sent") {
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`command:idle-compaction-delivery-${delivery}`),
+          threadId,
+          messageId: MessageId.make(`message:delegated-delivery:${threadId}`),
+          text: `Delegated task ${taskId} reached a terminal state.`,
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+          delegatedCompletion: { parentRunId: runId, generation: 1, taskIds: [taskId] },
+        });
+      }
+
+      if (delivery === "old") {
+        const sink = yield* EventSink.EventSinkV2;
+        const later = DateTime.add(now, { minutes: 1 });
+        const compactedRunId = RunId.make("run:later-compaction");
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("event:old-result"),
+              type: "message.updated",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: {
+                id: MessageId.make(`message:delegated-delivery:${threadId}`),
+                threadId,
+                runId,
+                nodeId: null,
+                role: "user",
+                createdBy: "agent",
+                creationSource: "server",
+                text: "Delegated task completed.",
+                attachments: [],
+                streaming: false,
+                delegatedCompletion: { parentRunId: runId, generation: 1, taskIds: [taskId] },
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            runEvent({
+              threadId,
+              runId: compactedRunId,
+              ordinal: 2,
+              status: "completed",
+              now: later,
+            }),
+            {
+              id: EventId.make("event:later-compaction"),
+              type: "turn-item.updated",
+              threadId,
+              runId: compactedRunId,
+              occurredAt: later,
+              payload: {
+                id: TurnItemId.make("item:later-compaction"),
+                threadId,
+                runId: compactedRunId,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 2,
+                status: "completed",
+                title: null,
+                startedAt: later,
+                completedAt: later,
+                updatedAt: later,
+                type: "compaction",
+                driver,
+              },
+            },
+          ],
+        });
+      }
+
+      const compactionId = MessageId.make(`idle-compact:${threadId}:${runId}`);
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`server:idle-compact:${threadId}:${runId}`),
+        threadId,
+        messageId: compactionId,
+        text: "/compact",
+        attachments: [],
+        createdBy: "agent",
+        creationSource: "server",
+        idleCompaction: "beforeCacheExpires",
+        dispatchMode: { type: "start_immediately" },
+      });
+
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(
+        projection.messages.some((message) => message.id === compactionId),
+        compacts,
+      );
+    }),
+  );
+
+  it.effect.each([
     {
       name: "oversized UTF-8 result",
       first: "界".repeat(6_000),

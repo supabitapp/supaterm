@@ -1,3 +1,7 @@
+import { useCanMoveThreads } from "../../state/threadHandoff";
+import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
+
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { searchMatchHintLabel } from "@supaterm/shared/paletteSearchCopy";
 import { useAtomValue } from "@effect/atom-react";
@@ -55,7 +59,7 @@ import {
   useProjects,
   useServerConfigs,
   useThreadShell,
-  useThreadShells,
+  useVisibleThreadShells,
 } from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
@@ -245,7 +249,7 @@ export function CommandPalette(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const runCommand = props.onCommand;
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useThreadShell(activeThreadRef);
@@ -314,6 +318,7 @@ export function CommandPalette(props: {
     useAtomValue(serverEnvironment.prepareTriage.permissionAtom(triageEnvironmentId)) &&
     triageEnvironmentId !== null &&
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
+  const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
   const contentMatchByKey = new Map(
     search.matches
       .filter((match) => match.source === "user" || match.source === "assistant")
@@ -452,6 +457,20 @@ export function CommandPalette(props: {
           run: sideChat.openDraft,
         });
       }
+      if (
+        canMoveThreads &&
+        activeThread != null &&
+        threadCanStartHandoff(activeThread.handoff) &&
+        threadRuntimeCanArchive(activeThread.runtime)
+      ) {
+        actions.push({
+          key: "continueElsewhere",
+          kind: "action",
+          title: gt("Continue on another machine"),
+          searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
+          run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
+        });
+      }
     }
     const openProjects = projects.filter((project) => project.archivedAt == null);
     const projectItems: CommandPaletteItem[] = [
@@ -531,6 +550,7 @@ export function CommandPalette(props: {
     sideChat.disabledReason,
     sideChat.openDraft,
     canTriage,
+    canMoveThreads,
     environments.length,
     navigation,
     projects,

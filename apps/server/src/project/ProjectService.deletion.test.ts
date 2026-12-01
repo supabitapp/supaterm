@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -10,11 +11,14 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { TestClock } from "effect/testing";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -60,8 +64,8 @@ const layerServices = Layer.mergeAll(
       ),
     ),
   ),
-  Layer.provideMerge(ServerSettings.layerTest()),
 );
+const layerServicesTest = Layer.merge(layerServices, ServerSettings.layerTest());
 const layerDatabase = SqlitePersistence.layerMemory.pipe(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "project-deletion-test-" })),
   Layer.provideMerge(NodeServices.layer),
@@ -251,7 +255,7 @@ it.effect("retries a partial project deletion without repeating child events or 
           ],
         );
       }
-    }).pipe(Effect.provide(layerServices));
+    }).pipe(Effect.provide(layerServicesTest));
   }).pipe(Effect.provide(layerDatabase)),
 );
 
@@ -301,7 +305,7 @@ it.effect("rejects a child deletion command ID already accepted for an unrelated
         WHERE thread_id = ${threadId}
       `;
       assert.deepEqual(cleanup, []);
-    }).pipe(Effect.provide(layerServices));
+    }).pipe(Effect.provide(layerServicesTest));
   }).pipe(Effect.provide(layerDatabase)),
 );
 
@@ -320,21 +324,43 @@ it.effect.each([
       yield* Effect.gen(function* () {
         const service = yield* ProjectService.make;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const { secretsDir } = yield* ServerConfig.ServerConfig;
+        const projectSecrets = fileSystem
+          .readDirectory(secretsDir)
+          .pipe(Effect.map((names) => names.filter((name) => name.startsWith("mcp-project-"))));
+        const tools = {
+          disabledSkills: { review: true },
+          mcpServers: {
+            tracker: {
+              enabled: true,
+              transport: {
+                type: "stdio" as const,
+                command: "tracker",
+                args: [],
+                env: [{ name: "TOKEN", value: "test-value", sensitive: true }],
+              },
+            },
+          },
+        };
         yield* serverSettings.updateSettings({
           projectSettingsOverrides: {
             [projectId]: {
               providerInstances: { [instanceId]: { enabled: true } },
               defaultAutoPull: true,
+              ...tools,
               ...(worktreeCleanup === undefined ? {} : { worktreeCleanup }),
             },
           },
         });
 
+        assert.lengthOf(yield* projectSecrets, 1);
         yield* service.delete({
           commandId: CommandId.make("command:overrides-cleanup:project-delete"),
           projectId,
         });
 
+        assert.deepEqual(yield* projectSecrets, []);
         const entry = (yield* serverSettings.getSettings).projectSettingsOverrides[projectId];
         if (worktreeCleanup === undefined) {
           assert.isUndefined(entry);
@@ -351,19 +377,32 @@ it.effect.each([
             [projectId]: {
               providerInstances: { [instanceId]: { enabled: true } },
               defaultAutoPull: true,
+              ...tools,
               ...(worktreeCleanup === undefined ? {} : { worktreeCleanup }),
             },
             [liveProjectId]: { defaultAutoPull: true },
             [missingProjectId]: { worktreeCleanup: { mode: "off" } },
           },
         });
+        assert.lengthOf(yield* projectSecrets, 1);
         yield* ProjectSettingsOverrideSweep.sweep;
+        assert.deepEqual(yield* projectSecrets, []);
         assert.deepStrictEqual((yield* serverSettings.getSettings).projectSettingsOverrides, {
           [liveProjectId]: { defaultAutoPull: true },
           ...(worktreeCleanup === undefined
             ? {}
             : { [projectId]: { worktreeCleanup, providerInstances: {} } }),
         });
-      }).pipe(Effect.provide(layerServices));
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            layerServices,
+            ServerSettings.layer.pipe(
+              Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
+              Layer.provide(NodeCrypto.layer),
+            ),
+          ),
+        ),
+      );
     }).pipe(Effect.provide(layerDatabase)),
 );

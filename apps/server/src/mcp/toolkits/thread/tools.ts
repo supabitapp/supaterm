@@ -16,6 +16,7 @@ import {
   OrchestratorMcpFailure,
   OrchestrationV2DispatchCommandResult,
   ThreadId,
+  ThreadTag,
   TurnItemId,
   RunId,
   NonNegativeInt,
@@ -24,7 +25,7 @@ import {
 } from "@supaterm/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
@@ -33,7 +34,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   description:
-    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `pin_message` takes an `itemId` from supaterm_thread_read. Marking this thread done applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. Marking this thread done applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -49,9 +50,12 @@ const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
       "mark_unread",
       "pin_message",
       "unpin_message",
+      "tag",
+      "untag",
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
     itemId: Schema.optional(TurnItemId),
+    tag: Schema.optional(ThreadTag),
   }),
   success: Schema.Union([
     OrchestrationV2DispatchCommandResult,
@@ -171,7 +175,7 @@ const ThreadConfigureTool = Tool.make("supaterm_thread_configure", {
 const ThreadTransferTool = Tool.make("supaterm_thread_transfer", {
   ...commandTool,
   description:
-    "Move context between threads. Omit `threadId` for this thread. fork: copy it from `sourcePoint` (default latest stable run) into a new thread with the same setup; no turn runs yet. merge_back: merge it from `sourcePoint` into a related `targetThreadId` in the same project. status: its context transfers.",
+    "Move context between threads. Omit `threadId` for this thread. fork: copy it from `sourcePoint` (default latest stable run) into a new thread with the same setup; no turn runs yet. merge_back: merge it from `sourcePoint` into a related `targetThreadId` in the same project. status: its context transfers. To move this thread to another machine, use `supaterm_thread_handoff`. To move it into a worktree here, use `supaterm_worktree_handoff`.",
   parameters: Schema.Struct({
     action: Schema.Literals(["fork", "merge_back", "status"]),
     environmentId: OrchestratorMcpEnvironmentTarget,
@@ -245,6 +249,17 @@ const ScheduledTaskRunTool = Tool.make("run_scheduled_task_now", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);
 
+const SubmitOutputTool = Tool.make("supaterm_submit_output", {
+  ...commandTool,
+  description:
+    "Return this turn's result as data, when the message asked for one. `json`: JSON text matching the schema it gave. A rejection says what did not fit; fix it and call again.",
+  parameters: Schema.Struct({ json: Schema.String.check(Schema.isMaxLength(200000)) }),
+  success: Schema.Struct({ runId: RunId }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const ThreadToolkit = Toolkit.make(
   ScheduledTaskRunTool,
   ThreadSearchTool,
@@ -253,4 +268,5 @@ export const ThreadToolkit = Toolkit.make(
   ThreadOrganizeTool,
   PendingRequestTool,
   QueueTool,
+  SubmitOutputTool,
 );

@@ -6,12 +6,15 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
-import { IssueTrackerKind, type ProjectId } from "@supaterm/contracts";
+import { IssueTrackerKind, SecretProviderId, type ProjectId } from "@supaterm/contracts";
 import {
   IssueTrackerError,
   type StandaloneIssueTrackerApi,
 } from "@supaterm/source-control-core/server/IssueTracker";
 
+import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
+import * as IssueTrackerHost from "@supaterm/source-control-core/server/IssueTrackerHost";
+import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -26,10 +29,15 @@ describe("IssueTrackerConnections", () => {
     const probing = Deferred.makeUnsafe<void>();
     const released = Deferred.makeUnsafe<void>();
     let random = 0;
+    let referencedToken: string | undefined = "from-vault";
     const tracker = {
       kind: LINEAR,
-      standalone: { tracker: LINEAR, host: "linear.app" },
-      probeCredential: (token: string) =>
+      standalone: {
+        tracker: LINEAR,
+        host: "linear.app",
+        credential: { label: "API key", helpUrl: null },
+      },
+      probeCredential: ({ token }: { readonly token: string }) =>
         token === "bad"
           ? Effect.fail(
               new IssueTrackerError({
@@ -46,11 +54,15 @@ describe("IssueTrackerConnections", () => {
               { account: `user-${token}`, scopes: [] },
             ),
     } as unknown as StandaloneIssueTrackerApi;
-    const layer = IssueTrackerConnections.layer.pipe(
+    const layer = Layer.merge(IssueTrackerConnections.layer, IssueTrackerHostLive.layer).pipe(
       Layer.provideMerge(IssueTrackerBindings.layer),
       Layer.provideMerge(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
+          Layer.mock(SecretResolver.SecretResolver)({
+            read: () => Effect.sync(() => [referencedToken]),
+            label: Effect.succeed,
+          }),
           Layer.succeed(
             IssueTrackerRegistry.IssueTrackerRegistry,
             IssueTrackerRegistry.fromTrackers([tracker]),
@@ -75,6 +87,34 @@ describe("IssueTrackerConnections", () => {
     );
     return Effect.gen(function* () {
       const connections = yield* IssueTrackerConnections.IssueTrackerConnections;
+      const reference = {
+        provider: SecretProviderId.make("work"),
+        reference: "op://Work/Linear/token",
+      };
+      expect(yield* connections.connect({ tracker: LINEAR, token: reference })).toMatchObject({
+        account: "user-from-vault",
+        secretReference: reference,
+      });
+      expect(JSON.parse(secrets.get("issue-tracker-bGluZWFy-token")!)).toEqual({
+        token: reference,
+        fields: {},
+      });
+      const host = yield* IssueTrackerHost.IssueTrackerHost;
+      referencedToken = "rotated";
+      expect(Option.getOrThrow(yield* host.credentials.get(LINEAR))).toEqual({
+        token: "rotated",
+        fields: {},
+      });
+      expect((yield* connections.list).trackers[0]?.account).toBe("user-rotated");
+      referencedToken = undefined;
+      expect(yield* host.credentials.get(LINEAR).pipe(Effect.flip)).toMatchObject({
+        reason: "unauthenticated",
+      });
+      expect((yield* connections.list).trackers[0]).toMatchObject({
+        connected: true,
+        account: null,
+        secretReference: reference,
+      });
       yield* connections.connect({ tracker: LINEAR, token: "work" });
       const { accountId } = yield* connections.connect({
         tracker: LINEAR,

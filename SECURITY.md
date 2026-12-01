@@ -24,18 +24,18 @@ once it has one.
 
 ## Principals
 
-| Principal                                                                           | How it gets in                              | What it may do                                                                                                                 |
-| ----------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Anyone who reaches the port                                                         | Network                                     | Read the environment descriptor, pair with a valid one-time credential, run OAuth flows. Nothing else.                         |
-| Full-scope client (desktop, paired browser or phone, `supaterm auth session issue`) | Pairing, token exchange                     | Everything the server's OS user can do. This is the default grant.                                                             |
-| Narrow client                                                                       | Pairing link with explicit scopes           | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                                      |
-| MCP client (outside agent, subject `mcp-client`)                                    | OAuth on `/mcp`                             | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                                 |
-| Linked environment (peer link)                                                      | OAuth client `supaterm-peer-link`           | Work it starts carries an immutable `linkOrigin` and never exceeds the access it was paired with.                              |
-| Agent run by Supaterm                                                               | Thread's runtime mode and thread credential | Within its runtime mode, managed policy, and the MCP access declared per tool.                                                 |
-| Signed asset URL                                                                    | Minted with `filesystem:read`               | One file, by device and inode identity, until it expires.                                                                      |
-| Encrypted Relay                                                                     | Host relay connection, relay pairing link   | Forwards end-to-end encrypted bytes between paired clients and the host. It never sees session tokens or traffic in the clear. |
-| Managed policy                                                                      | Admin-deployed file, read at startup        | Ceilings and locks the server enforces for every client.                                                                       |
-| Preview pages, HTML renders, file previews, agent output                            | Rendered by clients                         | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                 |
+| Principal                                                                           | How it gets in                              | What it may do                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anyone who reaches the port                                                         | Network                                     | Read the environment descriptor, pair with a valid one-time credential, run OAuth flows. Nothing else.                                                                                  |
+| Full-scope client (desktop, paired browser or phone, `supaterm auth session issue`) | Pairing, token exchange                     | Everything the server's OS user can do. This is the default grant.                                                                                                                      |
+| Narrow client                                                                       | Pairing link with explicit scopes           | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                                                                                               |
+| MCP client (outside agent, subject `mcp-client`)                                    | OAuth on `/mcp`                             | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                                                                                          |
+| Linked environment (peer link)                                                      | OAuth client `supaterm-peer-link`           | Work it starts carries its `linkOrigin` and never exceeds the access it was paired with. Only a user of the destination environment can adopt a moved thread and lift its link ceiling. |
+| Agent run by Supaterm                                                               | Thread's runtime mode and thread credential | Within its runtime mode, managed policy, and the MCP access declared per tool.                                                                                                          |
+| Signed asset URL                                                                    | Minted with `filesystem:read`               | One file, by device and inode identity, until it expires.                                                                                                                               |
+| Encrypted Relay                                                                     | Host relay connection, relay pairing link   | Forwards end-to-end encrypted bytes between paired clients and the host. It never sees session tokens or traffic in the clear.                                                          |
+| Managed policy                                                                      | Admin-deployed file, read at startup        | Ceilings and locks the server enforces for every client.                                                                                                                                |
+| Preview pages, HTML renders, file previews, agent output                            | Rendered by clients                         | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                                                                          |
 
 ## A real finding crosses one of these
 
@@ -47,7 +47,8 @@ once it has one.
    calling a write tool.
 3. **Mode or policy escalation.** An agent, MCP client, or peer link acting
    above its runtime-mode ceiling, `linkOrigin`, `Supaterm-Mode-Limit`, or managed
-   policy.
+   policy. A moved thread from a limited link requires adoption on the destination
+   before its provider can start the continuation.
 4. **Revocation that doesn't take effect.** A revoked session, pairing link, or
    peer link that still works. Documented exception: signed asset URLs last
    until they expire.

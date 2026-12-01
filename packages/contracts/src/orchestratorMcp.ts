@@ -6,6 +6,7 @@ import { AuthMcpClientAccess } from "./auth.ts";
 import {
   ContextTransferId,
   EnvironmentId,
+  GitRefName,
   IsoDateTime,
   MessageId,
   NodeId,
@@ -16,6 +17,7 @@ import {
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
+  SecretRef,
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
@@ -40,6 +42,7 @@ import {
   ThreadPinnedMessage,
 } from "./orchestrationV2.ts";
 import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
+import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
@@ -563,6 +566,12 @@ export const OrchestratorMcpThreadSendInput = Schema.Struct({
         "Start a new provider session without the thread's earlier context, like /clear. Never steers.",
     }),
   ),
+  outputSchema: Schema.optional(
+    Schema.Record(Schema.String, Schema.Json).annotate({
+      description:
+        "JSON Schema for a result the turn must return as data, read back as `output` from `supaterm_thread_wait`. Never steers.",
+    }),
+  ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadSendInput = typeof OrchestratorMcpThreadSendInput.Type;
@@ -589,6 +598,12 @@ export const OrchestratorMcpThreadWaitInput = Schema.Struct({
         "Also wait for its delegated and background tasks and their completions to settle. `resultRun` then names the run with its final answer.",
     }),
   ),
+  untilOutput: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "Also wait for the `output` the run was asked for, which a later turn may submit.",
+    }),
+  ),
 });
 export type OrchestratorMcpThreadWaitInput = typeof OrchestratorMcpThreadWaitInput.Type;
 
@@ -600,6 +615,7 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   next: Schema.optional(OrchestratorMcpRunningTaskNext),
   /** With untilDelegatedWorkSettled, once settled: the run whose reply is the thread's result. */
   resultRun: Schema.optional(Schema.Struct({ runId: RunId, status: OrchestrationV2RunStatus })),
+  output: Schema.optional(Schema.Json),
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 
@@ -666,6 +682,126 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
   constraints: Schema.Array(Schema.String),
 });
 export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
+
+export const OrchestratorMcpImportedMessage = Schema.Struct({
+  role: Schema.Literals(["user", "assistant"]),
+  text: Schema.String.check(Schema.isMaxLength(200_000)),
+  createdAt: IsoDateTime,
+});
+export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
+
+const importedOptions = Schema.Union([
+  Schema.Array(ProviderOptionSelection),
+  Schema.Record(Schema.String, Schema.Unknown).pipe(
+    Schema.decodeTo(
+      Schema.Array(ProviderOptionSelection),
+      SchemaTransformation.transform<
+        ReadonlyArray<ProviderOptionSelection>,
+        Readonly<Record<string, unknown>>
+      >({
+        decode: (entries) =>
+          Object.entries(entries).flatMap(([key, raw]) => {
+            const id = key.trim();
+            const value = typeof raw === "string" ? raw.trim() : raw;
+            return id &&
+              (typeof value === "boolean" || (typeof value === "string" && value.length > 0))
+              ? [{ id, value }]
+              : [];
+          }),
+        encode: (entries) => Object.fromEntries(entries.map(({ id, value }) => [id, value])),
+      }),
+    ),
+  ),
+]);
+
+const importedModelSelection = Schema.Struct({
+  provider: Schema.optional(Schema.Unknown),
+  instanceId: Schema.optional(Schema.Unknown),
+  model: Schema.Unknown,
+  options: Schema.optional(Schema.NullOr(importedOptions)),
+}).pipe(
+  Schema.decodeTo(
+    ModelSelection,
+    SchemaTransformation.transform({
+      decode: (input) =>
+        ({
+          instanceId: input.instanceId === undefined ? input.provider : input.instanceId,
+          model: input.model,
+          ...(input.options == null ? {} : { options: input.options }),
+        }) as typeof ModelSelection.Encoded,
+      encode: (selection) => selection,
+    }),
+  ),
+);
+
+export const OrchestratorMcpThreadImportInput = Schema.Struct({
+  source: Schema.Struct({
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    handoffId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  }),
+  projectId: ProjectId,
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
+  modelSelection: importedModelSelection,
+  runtimeMode: Schema.optional(RuntimeMode),
+  interactionMode: Schema.optional(ProviderInteractionMode),
+  worktreePath: Schema.optional(TrimmedNonEmptyString),
+  branch: Schema.optional(TrimmedNonEmptyString),
+  bundle: Schema.optional(
+    Schema.Struct({
+      attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+      branch: Schema.NullOr(GitRefName),
+      tip: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+      snapshot: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+    }),
+  ),
+  messages: Schema.Array(OrchestratorMcpImportedMessage).check(Schema.isMaxLength(2_000)),
+  continuationPrompt: Schema.optional(OrchestratorMcpPrompt),
+});
+export type OrchestratorMcpThreadImportInput = typeof OrchestratorMcpThreadImportInput.Type;
+
+export const threadMoveMessageId = (threadId: ThreadId) => MessageId.make(`${threadId}:continue`);
+
+export const isThreadMoveMessage = (message: {
+  readonly id: string;
+  readonly linkedSender?: unknown;
+}): boolean =>
+  message.linkedSender !== undefined && /^thread:import:[0-9a-f]+:continue$/.test(message.id);
+
+export const OrchestratorMcpThreadImportResult = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  created: Schema.Boolean,
+  runId: Schema.NullOr(RunId),
+});
+export type OrchestratorMcpThreadImportResult = typeof OrchestratorMcpThreadImportResult.Type;
+
+export const OrchestratorMcpThreadHandoffInput = Schema.Struct({
+  environmentId: Schema.optional(
+    EnvironmentId.annotate({
+      description: "Suggested machine, linked or not. Omit to let the user pick.",
+    }),
+  ),
+  projectId: Schema.optional(
+    ProjectId.annotate({
+      description: "That environment's project; omit for the one with this thread's repository.",
+    }),
+  ),
+  continuationPrompt: Schema.optional(
+    OrchestratorMcpPrompt.annotate({
+      description: "What is left to do.",
+    }),
+  ),
+});
+export type OrchestratorMcpThreadHandoffInput = typeof OrchestratorMcpThreadHandoffInput.Type;
+
+export const OrchestratorMcpThreadHandoffResult = Schema.Struct({
+  state: Schema.Literal("proposed"),
+  environmentId: Schema.NullOr(EnvironmentId),
+  label: Schema.NullOr(Schema.String),
+  message: Schema.String,
+});
+export type OrchestratorMcpThreadHandoffResult = typeof OrchestratorMcpThreadHandoffResult.Type;
 
 export const OrchestratorMcpEnvironmentLink = Schema.Struct({
   environmentId: EnvironmentId,
@@ -823,6 +959,9 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
     description: "Sign-in or setup page for the value. Shown as a button.",
   }),
   placeholder: Schema.optional(TrimmedNonEmptyString),
+  delivery: Schema.optional(Schema.Literals(["secretRef", "file"])).annotate({
+    description: "secretRef for a Supaterm tool; file (default) for a command.",
+  }),
   fields: Schema.optional(RequestSecretFields).annotate({
     description:
       "Several values in one card; `secret: false` shows typed text. Returns `files` by name.",
@@ -837,6 +976,12 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
 export type OrchestratorMcpRequestSecretInput = typeof OrchestratorMcpRequestSecretInput.Type;
 
 export const OrchestratorMcpRequestSecretResult = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("saved"),
+    secretRef: SecretRef.annotate({
+      description: "One-use. Pass to a tool that accepts a secretRef. You never see the value.",
+    }),
+  }),
   Schema.Struct({
     status: Schema.Literal("saved"),
     file: Schema.String.annotate({

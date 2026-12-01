@@ -51,6 +51,10 @@
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
     },
+    "./thread-row-layout": {
+      "types": "./src/threadRowLayout.ts",
+      "default": "./src/threadRowLayout.ts"
+    },
     "./model-traits": {
       "types": "./src/modelTraits.ts",
       "default": "./src/modelTraits.ts"
@@ -58,6 +62,14 @@
     "./saved-views": {
       "types": "./src/savedViews.ts",
       "default": "./src/savedViews.ts"
+    },
+    "./handoff-request": {
+      "types": "./src/handoffRequest.ts",
+      "default": "./src/handoffRequest.ts"
+    },
+    "./link-batch": {
+      "types": "./src/linkBatch.ts",
+      "default": "./src/linkBatch.ts"
     },
     "./link-request": {
       "types": "./src/linkRequest.ts",
@@ -139,6 +151,10 @@
       "types": "./src/linkedThread.ts",
       "default": "./src/linkedThread.ts"
     },
+    "./side-thread": {
+      "types": "./src/sideThread.ts",
+      "default": "./src/sideThread.ts"
+    },
     "./scheduled-task-time-zone": {
       "types": "./src/scheduledTaskTimeZone.ts",
       "default": "./src/scheduledTaskTimeZone.ts"
@@ -154,6 +170,10 @@
     "./authorization": {
       "types": "./src/authorization/index.ts",
       "default": "./src/authorization/index.ts"
+    },
+    "./host-pressure-dismissals": {
+      "types": "./src/hostPressureDismissals.ts",
+      "default": "./src/hostPressureDismissals.ts"
     },
     "./environment": {
       "types": "./src/environment/index.ts",
@@ -708,6 +728,7 @@
   "dependencies": {
     "@pierre/diffs": "catalog:",
     "@supaterm/contracts": "workspace:*",
+    "@supaterm/issue-tracker-jira": "workspace:*",
     "@supaterm/issue-tracker-linear": "workspace:*",
     "@supaterm/mermaid": "workspace:*",
     "@supaterm/provider-acp-registry": "workspace:*",
@@ -723,6 +744,7 @@
     "@supaterm/shared": "workspace:*",
     "@supaterm/source-control-core": "workspace:*",
     "@supaterm/source-control-definitions": "workspace:*",
+    "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
     "gt-i18n": "1.0.40",
     "jszip": "3.10.1",

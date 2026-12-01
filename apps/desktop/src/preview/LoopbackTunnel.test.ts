@@ -95,6 +95,7 @@ const makeTunnel = (
   /** A function answers each access request with its current value. */
   tunnelUrl: string | null | (() => string | null),
   host?: HostLayer,
+  net = NetService.layer,
 ) =>
   Effect.gen(function* () {
     const accessRequests = yield* Queue.unbounded<string>();
@@ -114,7 +115,7 @@ const makeTunnel = (
             }),
             host ?? Layer.empty,
             SecureRandom.layerWebCrypto,
-            NetService.layer,
+            net,
           ),
         ),
         Layer.provide(NodeServices.layer),
@@ -481,14 +482,30 @@ it.effect.each(hasIpv6Loopback ? ["127.0.0.1", "::1", "::"] : ["127.0.0.1"])(
       const decoy = yield* listenDecoyOn(host);
       const endpoint = yield* listenEndpoint;
       const remotePort = addressPort(decoy.server);
+      let occupiedEphemeralPort: number | undefined;
+      const network = NetService.make();
       const tunnel = yield* makeTunnel(
         `ws://127.0.0.1:${addressPort(endpoint.server)}/api/preview/tunnel`,
+        undefined,
+        Layer.succeed(NetService.NetService, {
+          ...network,
+          canListenOnHost: (port, address) => {
+            if (address === "::1" && port !== remotePort && occupiedEphemeralPort === undefined) {
+              occupiedEphemeralPort = port;
+              return Effect.succeed(false);
+            }
+            return network.canListenOnHost(port, address);
+          },
+        }),
       );
       const forward = yield* tunnel.forward({
         environmentId: EnvironmentId.make("remote"),
         remotePort,
       });
+      expect(occupiedEphemeralPort).toBeDefined();
       expect(forward.localPort).not.toBe(remotePort);
+      expect(forward.localPort).not.toBe(occupiedEphemeralPort);
+      expect(yield* network.canListenOnHost(occupiedEphemeralPort!, "127.0.0.1")).toBe(true);
 
       expect(yield* exchange(forward.localPort, Uint8Array.of(6))).toEqual([0xee, 6]);
       expect(endpoint.requests.at(-1)).toBe(`/api/preview/tunnel?port=${remotePort}`);

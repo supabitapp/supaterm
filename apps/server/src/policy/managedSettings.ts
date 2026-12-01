@@ -11,6 +11,7 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
+import { planMcpServerSecrets } from "../mcpServerSecrets.ts";
 import { mapSettingsSecrets } from "../settingsSecrets.ts";
 
 const encodeSettings = Schema.encodeSync(ServerSettings);
@@ -352,7 +353,12 @@ export function makeManagedSettings(
     if (secret.sensitive && !secret.redacted && secret.value.length > 0) holdsCredential = true;
     return secret;
   });
-  if (holdsCredential) {
+  if (
+    holdsCredential ||
+    planMcpServerSecrets(DEFAULT_SERVER_SETTINGS, decoded.value).changes.some(
+      (change) => change.kind === "write",
+    )
+  ) {
     return {
       _tag: "Invalid",
       reason:
@@ -405,7 +411,14 @@ export function makeManagedSettings(
             locks.reduce<unknown>(
               (tree, entry) =>
                 lockTargets(tree, entry).reduce<unknown>(
-                  (next, target) => setPath(next, target, entry.value),
+                  (next, target) =>
+                    setPath(
+                      next,
+                      target,
+                      entry.path === "disabledSkills" && target[0] === "projectSettingsOverrides"
+                        ? undefined
+                        : entry.value,
+                    ),
                   tree,
                 ),
               encodeSettings(current),

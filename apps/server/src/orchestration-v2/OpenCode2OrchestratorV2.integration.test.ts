@@ -60,10 +60,10 @@ const event = (type: string, data: Record<string, unknown>): ProviderReplayEntry
 });
 const labelled = (entry: ProviderReplayEntry, label: string): ProviderReplayEntry =>
   entry.type === "runtime_exit" ? entry : { ...entry, label };
-/** MCP rules are last-match-wins; allow this thread after denying all Supaterm servers. */
 const mcpRules = (name: string) => [
   { action: "supaterm-*", resource: "*", effect: "deny" },
   { action: `supaterm-thread_${name}_*`, resource: "*", effect: "allow" },
+  { action: "stu-*", resource: "*", effect: "deny" },
 ];
 const FULL_ACCESS = [{ action: "*", resource: "*", effect: "allow" }];
 const supatermRules = (name: string) => [...FULL_ACCESS, ...mcpRules(name)];

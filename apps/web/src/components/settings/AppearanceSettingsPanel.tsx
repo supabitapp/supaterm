@@ -23,6 +23,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { TypographySection } from "./TypographySettings";
+import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { msg, useGT, useMessages } from "gt-react";
 
@@ -285,6 +286,7 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+        <SidebarRowLayoutRow />
         <ThreadDetailsItemsRow />
         <SettingsRow
           {...searchableSetting("math-rendering")}

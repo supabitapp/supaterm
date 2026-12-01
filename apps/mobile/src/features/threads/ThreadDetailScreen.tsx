@@ -1,3 +1,6 @@
+import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
+import { ThreadHandoffCard } from "./ThreadHandoffCard";
+
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
@@ -1072,8 +1075,11 @@ function ThreadDetailBody(
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
   const composerSlotHidden =
-    activeUserInputRequestId !== null || props.creationState?.kind === "failed";
+    activeUserInputRequestId !== null ||
+    props.creationState?.kind === "failed" ||
+    threadHandoffClosesComposer(props.selectedThread.handoff);
   const pendingMessageEditBlocked =
+    composerSlotHidden ||
     queuedRunEditBlockedReason(
       { openQuestionCount: activeUserInputRequestId === null ? 0 : 1 },
       messages,
@@ -1840,6 +1846,15 @@ function ThreadDetailBody(
                         />
                       </Animated.View>
                     ) : null}
+                    <View
+                      style={
+                        threadHandoffClosesComposer(props.selectedThread.handoff)
+                          ? { paddingBottom: composerBottomInset }
+                          : undefined
+                      }
+                    >
+                      <ThreadHandoffCard thread={props.selectedThread} />
+                    </View>
                     <UsageLimitRecoveryCard
                       key={props.selectedThread.latestRun?.runId}
                       thread={props.selectedThread}

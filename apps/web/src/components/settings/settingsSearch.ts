@@ -353,6 +353,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "sidebar-row-layout",
+    title: msg("Sidebar thread rows"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg(
+        "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
+      ),
+    ],
+  },
+  {
     id: "new-threads",
     title: msg("New threads"),
     to: "/settings/threads",
@@ -742,6 +752,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "side-thread-open-target",
+    title: msg("Open subagents and side chats in"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg(
+        "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
+      ),
+    ],
+  },
+  {
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
@@ -985,6 +1005,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
     ],
+  },
+  {
+    id: "claude-idle-compaction",
+    title: msg("Compact idle Claude threads"),
+    to: "/settings/providers",
+    searchTerms: ["Claude prompt cache expiry compaction tokens"],
+    providerSettingsOnly: true,
   },
   {
     id: "provider-health-check-interval",

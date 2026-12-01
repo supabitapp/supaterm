@@ -77,7 +77,8 @@ import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
-import { openSideChatBeside } from "../../chatPanes/actions";
+import { openSideThread } from "../../lib/sideThreadNavigation";
+import { sideThreadKindOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { msg, useGT, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -451,6 +452,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const onOpenRelatedThread = async (
     threadId: ThreadId,
     threadEnvironmentId: EnvironmentId = environmentId,
+    intent?: SideThreadOpenIntent,
   ) => {
     const generation = ++openRelatedThreadGenerationRef.current;
     const threadRef = scopeThreadRef(threadEnvironmentId, threadId);
@@ -490,8 +492,17 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       const [parentRef, sideChatRef] = opensSideChat
         ? [activeRef, threadRef]
         : [threadRef, activeRef];
-      const sideChat = { kind: "server", threadRef: sideChatRef } as const;
-      if (openSideChatBeside({ kind: "server", threadRef }, { parentRef, sideChat })) return;
+      openSideThread({
+        threadRef,
+        pair: { parentRef, sideChatRef },
+        intent: intent ?? "primary",
+        navigate,
+      });
+      return;
+    }
+    if (intent || sideThreadKindOf(shell)) {
+      openSideThread({ threadRef, intent: intent ?? "primary", navigate });
+      return;
     }
     void navigate({
       to: "/$environmentId/$threadId",

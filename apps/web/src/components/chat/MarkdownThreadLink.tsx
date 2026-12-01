@@ -3,6 +3,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread";
 import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
 import { MessagesSquareIcon } from "@supaterm/icons";
+import { useNavigate } from "@tanstack/react-router";
 import {
   formatThreadLink,
   guessThreadLinkRef,
@@ -17,7 +18,8 @@ import {
   useThreadRefs,
   useThreadShell,
 } from "../../state/entities";
-import { useRightPanelStore } from "../../rightPanelStore";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import { openLinkedThreadRead } from "../../lib/sideThreadNavigation";
 import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedThreadLabel } from "../../state/peerLinks";
@@ -40,6 +42,8 @@ export function MarkdownThreadLink(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const navigate = useNavigate();
+  const trigger = useSideThreadTrigger();
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
   const environmentId = writtenRef.environmentId;
@@ -94,7 +98,6 @@ export function MarkdownThreadLink(props: {
   // A shell cached from an earlier connection does not make the thread open there now. Outside a
   // thread there is no panel to read it in, so the link behaves as it does without one.
   if (
-    panelRef !== null &&
     linkedLabel !== undefined &&
     resolveLinkedThreadOpen({
       environmentId,
@@ -114,17 +117,26 @@ export function MarkdownThreadLink(props: {
               render={
                 <button
                   type="button"
-                  onClick={() =>
-                    useRightPanelStore.getState().openLinkedThread(panelRef, {
-                      viaEnvironmentId: props.environmentId,
-                      ...writtenRef,
-                      label: linkedLabel,
-                      title: knownTitle,
-                    })
-                  }
+                  {...trigger(
+                    (intent) =>
+                      openLinkedThreadRead({
+                        panelRef,
+                        target: {
+                          viaEnvironmentId: props.environmentId,
+                          ...writtenRef,
+                          label: linkedLabel,
+                          title: knownTitle,
+                        },
+                        intent,
+                        navigate,
+                      }),
+                    // Outside a thread there is no panel to read it in.
+                    { panel: panelRef !== null },
+                  )}
                 />
               }
               aria-label={gt("Thread, {title}", { title })}
+              data-markdown-copy={formatThreadLink(writtenRef, title)}
             >
               <MessagesSquareIcon />
               <ContextChipLabel>{title}</ContextChipLabel>

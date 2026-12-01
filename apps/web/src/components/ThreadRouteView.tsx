@@ -6,10 +6,17 @@ import {
 } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
+import {
+  threadRouteTagVisibility,
+  visibilityParentKey,
+} from "@supaterm/client-runtime/state/threads";
+import * as Option from "effect/Option";
 
 import ChatView from "./ChatView";
+import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { ThreadTimelineLoading } from "./chat/ThreadTimelineLoading";
 import { Button } from "./ui/button";
@@ -21,11 +28,15 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
-import { useEnvironmentThreadRefs, useQuietThreadShell } from "../state/entities";
+import {
+  useEnvironmentThreadRefs,
+  useAnyEnvironmentHiding,
+  useQuietThreadShell,
+} from "../state/entities";
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
-import { threadFamilies } from "../state/threads";
+import { environmentThreadShells, threadFamilies } from "../state/threads";
 import { usePendingThreadCreation, useThreadOutboxLoaded } from "../state/threadOutbox";
 import { useThreadState } from "../state/entities";
 import {
@@ -60,7 +71,13 @@ function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean
  * follows the redirect it leaves behind. Only the focused pane follows the URL; a background pane
  * changes its own thread, so a draft promoting behind the user never moves the URL.
  */
-export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget; paneId: string }) {
+export function ThreadRouteView({
+  target,
+  paneId,
+}: {
+  target: Exclude<ThreadRouteTarget, { kind: "linked" }>;
+  paneId: string;
+}) {
   const navigate = useNavigate();
   // Under Settings or Usage the thread stays mounted but must not move the route.
   const background = use(BackgroundThreadContext);
@@ -135,6 +152,29 @@ export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget;
       : null;
   const unlistedThreadDetail = useThreadState(unlistedThreadRef);
   useOpenThreadFamily(serverThreadRef, bootstrapComplete && unlistedThreadRef !== null);
+  const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
+  const unlistedThread = Option.getOrNull(Option.map(unlistedThreadDetail.data, (p) => p.thread));
+  const unlistedParentKey =
+    unlistedThreadRef === null || unlistedThread === null
+      ? null
+      : visibilityParentKey(unlistedThreadRef.environmentId, unlistedThread);
+  const unlistedParentShell = useQuietThreadShell(
+    unlistedParentKey === null ? null : parseThreadKey(unlistedParentKey),
+  );
+  const hidingAnywhere = useAnyEnvironmentHiding();
+  const draftRedirectShell = useQuietThreadShell(draftRedirect ?? null);
+  const visibility = threadRouteTagVisibility({
+    ref: serverThreadRef,
+    hiddenKeys,
+    hidingAnywhere,
+    membership:
+      unlistedThreadRef === null
+        ? "listed"
+        : bootstrapComplete && unlistedThread !== null
+          ? "unlisted"
+          : "pending",
+    loadedParentKey: unlistedParentShell === null ? null : unlistedParentKey,
+  });
   const renderState = resolveThreadRouteRenderState({
     bootstrapComplete,
     serverThreadExists: serverThreadShell !== null,
@@ -146,14 +186,42 @@ export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget;
     environmentUnreachable,
   });
   const environmentHasAnyThreads = environmentThreadRefs.length > 0 || environmentHasDraftThreads;
+  const hiddenDraft = draftThreadRef !== null && hiddenKeys.has(threadKey(draftThreadRef));
+  const hiddenRedirect = draftRedirect != null && hiddenKeys.has(threadKey(draftRedirect));
+  const hidden = hiddenDraft || hiddenRedirect || visibility === "hidden";
+  const handoff = serverThreadShell?.handoff ?? unlistedThread?.handoff;
+  const showServerThread =
+    renderState === "ready" || (renderState === "loading" && serverThreadShell !== null);
+  const moved = showServerThread && handoff?.state === "departed" ? handoff : null;
+  const followInThisPane = useChatPaneStore(
+    (state) => moved !== null && (state.layout === null || state.layout.focusedPaneId === paneId),
+  );
+  const followedMove = useRef<string | null>(null);
   const draftGone = target.kind === "draft" && draftSession === null && draftRedirect === null;
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves the URL or this pane's own target, outside React
   useEffect(() => {
+    if (hidden) {
+      if (!useChatPaneStore.getState().close(paneId, { remember: false }) && !background)
+        void navigate({ to: "/", replace: true });
+      return;
+    }
+    if (!moved) followedMove.current = null;
     if (background) return;
     if (draftGone) {
       if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
       void navigate({ to: "/", replace: true });
+      return;
+    }
+    if (
+      moved &&
+      serverThreadRef &&
+      visibility === "visible" &&
+      followInThisPane &&
+      followedMove.current !== moved.handoffId
+    ) {
+      followedMove.current = moved.handoffId;
+      openMovedThread(serverThreadRef, moved, navigate, true);
       return;
     }
     if (!redirectTarget) return;
@@ -173,7 +241,18 @@ export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget;
     return () => {
       cancelled = true;
     };
-  }, [background, draftGone, navigate, paneId, redirectTarget]);
+  }, [
+    background,
+    draftGone,
+    navigate,
+    paneId,
+    redirectTarget,
+    hidden,
+    moved,
+    followInThisPane,
+    serverThreadRef,
+    visibility,
+  ]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
@@ -198,6 +277,12 @@ export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget;
     target,
   ]);
 
+  if (
+    hidden ||
+    visibility === "pending" ||
+    (draftRedirect && hidingAnywhere && draftRedirectShell === null)
+  )
+    return null;
   let view: React.ReactNode = null;
   if (target.kind === "draft") {
     if (draftSession) {
@@ -222,7 +307,7 @@ export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget;
         />
       );
     }
-  } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
+  } else if (showServerThread) {
     view = (
       <ChatView
         key={nextHandoffKey?.key}

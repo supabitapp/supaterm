@@ -1,16 +1,32 @@
 import * as NodeUtil from "node:util";
 
-import { type ProjectSettingsOverrides } from "@supaterm/contracts";
+import {
+  PROJECT_SCOPED_SERVER_SETTING_KEYS,
+  type ProjectSettingsOverrides,
+} from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as Settings from "../serverSettings.ts";
 
-export function deletedProjectOverridePatch(entry: ProjectSettingsOverrides | undefined) {
+function retainedOverride(entry: ProjectSettingsOverrides | undefined) {
   // Keep cleanup policy for deleted threads; omitting providerInstances would preserve obsolete references in the merge.
   return entry?.worktreeCleanup !== undefined
     ? { worktreeCleanup: entry.worktreeCleanup, providerInstances: {} }
     : null;
+}
+
+const removedKeys = PROJECT_SCOPED_SERVER_SETTING_KEYS.filter((key) => key !== "worktreeCleanup");
+
+export function deletedProjectOverridesPatch(
+  entries: ReadonlyArray<readonly [string, ProjectSettingsOverrides | undefined]>,
+) {
+  return {
+    projectSettingsOverrides: Object.fromEntries(
+      entries.map(([id, entry]) => [id, retainedOverride(entry)]),
+    ),
+    projectSettingsOverrideRemovals: Object.fromEntries(entries.map(([id]) => [id, removedKeys])),
+  };
 }
 
 export const sweep = Effect.gen(function* () {
@@ -27,16 +43,14 @@ export const sweep = Effect.gen(function* () {
     ([projectId, entry]) => {
       const project = projectsById.get(projectId);
       if (project?.deletedAt === null) return [];
-      const patch = project ? deletedProjectOverridePatch(entry) : null;
-      if (NodeUtil.isDeepStrictEqual(entry, patch)) return [];
-      return [[projectId, patch] as const];
+      const deleted = project ? entry : undefined;
+      if (NodeUtil.isDeepStrictEqual(entry, retainedOverride(deleted))) return [];
+      return [[projectId, deleted] as const];
     },
   );
   if (overrides.length === 0) return;
 
-  yield* serverSettings.updateSettings({
-    projectSettingsOverrides: Object.fromEntries(overrides),
-  });
+  yield* serverSettings.updateSettings(deletedProjectOverridesPatch(overrides));
 }).pipe(
   Effect.asVoid,
   Effect.catchCause((cause) =>

@@ -7,6 +7,7 @@ import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import {
   CommandId,
+  isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   type ThreadId,
   type OrchestrationV2DomainEvent,
@@ -389,14 +390,14 @@ export const make = Effect.gen(function* () {
     // sweep on a possibly stale cached answer.
     const candidates = threads.filter(
       (thread) =>
-        (automaticMarkDoneEnabled || thread.lineage.relationshipToParent === "subagent") &&
+        (automaticMarkDoneEnabled || isDelegatedAppThread(thread)) &&
         isAutoMarkDoneCandidate(thread, nowMs),
     );
 
     // Runs per candidate thread, thousands per sweep on busy servers; the sweep owns the span.
     const markThreadDone = Effect.fnUntraced(
       function* (thread: (typeof candidates)[number], pullRequest: DonePullRequest | null) {
-        if (thread.lineage.relationshipToParent === "subagent") {
+        if (isDelegatedAppThread(thread)) {
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
           // The store returns a subagent only once its parent is done, so it
           // is marked done with the parent and never runs its own lookup.
@@ -453,7 +454,7 @@ export const make = Effect.gen(function* () {
     const lookupCandidates = (yield* Effect.forEach(
       candidates,
       (thread) => {
-        if (thread.lineage.relationshipToParent === "subagent") return markThreadDone(thread, null);
+        if (isDelegatedAppThread(thread)) return markThreadDone(thread, null);
         const projectSettings = resolveProjectSettings(settings, thread.projectId).settings;
         // Skip no-op decisions; marking done still reads fresh settings before dispatch.
         const doneAt = resolveAutoMarkDoneAt({

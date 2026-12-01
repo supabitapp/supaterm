@@ -32,3 +32,5 @@ export function claudeResumeCompactionAge(questionAnswer: {
   }
   return null;
 }
+
+export const COMPACTION_SUGGESTION_MIN_TOKENS = 200_000;

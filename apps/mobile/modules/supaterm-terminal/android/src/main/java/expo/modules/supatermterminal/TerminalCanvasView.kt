@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.util.Log
 import android.view.ActionMode
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
@@ -22,32 +21,12 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-internal object TerminalTypefaces {
-  private var loaded = false
-  var symbolsRegular: Typeface = Typeface.MONOSPACE
-    private set
-  var symbolsBold: Typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-    private set
-  var regular: Typeface = Typeface.MONOSPACE
-    private set
-  var bold: Typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-    private set
-
-  @Suppress("TooGenericExceptionCaught") // Typeface.createFromAsset exposes RuntimeException.
-  fun ensureLoaded(context: Context) {
-    if (loaded) return
-    loaded = true
-    regular =
-      ReactFontManager.getInstance().getTypeface("JetBrainsMono", Typeface.NORMAL, context.assets)
-    bold =
-      ReactFontManager.getInstance().getTypeface("JetBrainsMono", Typeface.BOLD, context.assets)
-    try {
-      symbolsRegular = Typeface.createFromAsset(context.assets, "fonts/MesloLGS-NF-Regular.ttf")
-      symbolsBold = Typeface.createFromAsset(context.assets, "fonts/MesloLGS-NF-Bold.ttf")
-    } catch (error: RuntimeException) {
-      Log.w("TerminalCanvasView", "terminal symbol font unavailable", error)
-    }
-  }
+private class TerminalTypefaces(context: Context, family: String) {
+  private val fonts = ReactFontManager.getInstance()
+  val regular: Typeface = fonts.getTypeface(family, Typeface.NORMAL, context.assets)
+  val bold: Typeface = fonts.getTypeface(family, Typeface.BOLD, context.assets)
+  val italic: Typeface = fonts.getTypeface(family, Typeface.ITALIC, context.assets)
+  val boldItalic: Typeface = fonts.getTypeface(family, Typeface.BOLD_ITALIC, context.assets)
 }
 
 /**
@@ -90,14 +69,8 @@ internal class TerminalCanvasView(context: Context) : View(context) {
     fontFeatureSettings = "'liga' 1, 'calt' 1"
   }
 
-  init {
-    TerminalTypefaces.ensureLoaded(context)
-  }
-
-  private val regularTypeface = TerminalTypefaces.regular
-  private val boldTypeface = TerminalTypefaces.bold
-  private val italicTypeface = Typeface.create(TerminalTypefaces.regular, Typeface.ITALIC)
-  private val boldItalicTypeface = Typeface.create(TerminalTypefaces.bold, Typeface.ITALIC)
+  private var typefaces = TerminalTypefaces(context, "JetBrainsMono")
+  private val symbols = TerminalTypefaces(context, "MesloLGS-NF-Regular")
   private val gestureDetector = GestureDetector(context, TerminalGestureListener())
   private val contentPadding = 8f * density
   private var frame: TerminalFrame? = null
@@ -168,6 +141,14 @@ internal class TerminalCanvasView(context: Context) : View(context) {
       updateCellMetrics()
     }
 
+  var fontFamily: String = "JetBrainsMono"
+    set(value) {
+      if (field == value) return
+      field = value
+      typefaces = TerminalTypefaces(context, value)
+      updateCellMetrics()
+    }
+
   var cellWidthPx: Float = 1f
     private set
   var cellHeightPx: Float = 1f
@@ -178,7 +159,7 @@ internal class TerminalCanvasView(context: Context) : View(context) {
     isClickable = true
     isFocusable = true
     isFocusableInTouchMode = true
-    paint.typeface = regularTypeface
+    paint.typeface = typefaces.regular
     updateCellMetrics()
   }
 
@@ -339,7 +320,7 @@ internal class TerminalCanvasView(context: Context) : View(context) {
 
   private fun updateCellMetrics() {
     paint.textSize = fontSizeSp * scaledDensity
-    paint.typeface = regularTypeface
+    paint.typeface = typefaces.regular
     cellWidthPx = paint.measureText("M").coerceAtLeast(1f)
     val metrics = paint.fontMetrics
     val glyphHeight = metrics.descent - metrics.ascent
@@ -353,13 +334,13 @@ internal class TerminalCanvasView(context: Context) : View(context) {
     val bold = flags and FLAG_BOLD != 0
     val italic = flags and FLAG_ITALIC != 0
     paint.typeface = when {
-      bold && italic -> boldItalicTypeface
-      bold -> boldTypeface
-      italic -> italicTypeface
-      else -> regularTypeface
+      bold && italic -> typefaces.boldItalic
+      bold -> typefaces.bold
+      italic -> typefaces.italic
+      else -> typefaces.regular
     }
     if (text.codePointCount(0, text.length) == 1 && !paint.hasGlyph(text)) {
-      paint.typeface = if (bold) TerminalTypefaces.symbolsBold else TerminalTypefaces.symbolsRegular
+      paint.typeface = if (bold) symbols.bold else symbols.regular
     }
     paint.textSize = fontSizeSp * scaledDensity
     paint.color = color

@@ -50,7 +50,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
 import { playDecisionHaptic } from "../../lib/decisionHaptic";
-import { SYSTEM_FONT_FAMILY } from "../../lib/fonts";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -209,7 +208,7 @@ function QuestionText(props: {
     });
   };
   const textStyle = useMemo(
-    () => ({ ...styles.nativeTextStyle, fontFamily: SYSTEM_FONT_FAMILY, fontWeight: "500" }),
+    () => ({ ...styles.nativeTextStyle, fontWeight: "500" }),
     [styles.nativeTextStyle],
   );
   return (

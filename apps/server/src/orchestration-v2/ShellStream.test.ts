@@ -327,6 +327,18 @@ describe("omitOlderDoneShells", () => {
     ]);
     expect(result.olderDone.counts).toEqual([{ projectId: "project-a", count: 5 }]);
   });
+  it("does not count an older task delegated from a linked environment as a Done row", () => {
+    const delegated = row("delegated", 30, {
+      delegatedFrom: {
+        environmentId: "environment-a",
+        threadId: ThreadId.make("parent-elsewhere"),
+        title: "Parent",
+      },
+    } as Partial<OrchestrationV2ThreadShell>);
+    const result = omit([...newest, delegated]);
+    expect(result.olderDone.counts).toEqual([]);
+    expect(result.threads.map((thread) => thread.id)).toContain("delegated");
+  });
 });
 
 describe("shellStreamItemsFromInitialSnapshot", () => {

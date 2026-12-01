@@ -61,6 +61,16 @@ function findGroupIndexByTerminalId(
   return terminalGroups.findIndex((group) => group.terminalIds.includes(terminalId));
 }
 
+export function terminalGroupsInDisplayOrder(
+  groups: readonly ThreadTerminalGroup[],
+  terminalIds: readonly string[],
+) {
+  const order = new Map(terminalIds.map((id, index) => [id, index]));
+  const rank = (group: ThreadTerminalGroup) =>
+    Math.min(...group.terminalIds.map((id) => order.get(id) ?? Number.POSITIVE_INFINITY));
+  return groups.toSorted((left, right) => rank(left) - rank(right));
+}
+
 function normalizeTerminalGroupIds(terminalIds: string[]): string[] {
   return normalizeTerminalIds(terminalIds);
 }

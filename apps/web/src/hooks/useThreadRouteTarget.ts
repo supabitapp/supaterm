@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 
 import {
   resolveThreadRouteRef,
@@ -14,9 +14,9 @@ function useThreadRouteIds() {
 }
 
 export function useThreadRouteTarget(): ThreadRouteTarget | null {
-  const { environmentId, threadId } = useThreadRouteIds();
-  const draftId = useParams({ strict: false, select: (params) => params.draftId });
-  return resolveThreadRouteTarget({ environmentId, threadId, draftId });
+  const params = useParams({ strict: false });
+  const connect = useSearch({ strict: false, select: (search) => search.connect === true });
+  return resolveThreadRouteTarget(params, connect);
 }
 
 export function useThreadRouteRef(): ScopedThreadRef | null {

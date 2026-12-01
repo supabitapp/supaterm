@@ -70,6 +70,7 @@ import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import {
+  approveLayoutCommands,
   layerTaskFoldersWithGit,
   type TaskFoldersTestState,
 } from "../workspace/TaskFolders.testkit.ts";
@@ -614,6 +615,107 @@ it.effect("retains automation and sender attribution while a message waits in th
     });
     assert.equal(fresh.delivery, "queued");
     assert.isTrue(fresh.run.freshContext);
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("a run asked for a result stores what its agent submits once it fits the schema", () => {
+  const harness = makeHarness({ runSetup: () => Effect.never });
+  const outputSchema = {
+    type: "object",
+    properties: { verdict: { enum: ["merge", "fix-first"] } },
+    required: ["verdict"],
+  };
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const input = launchInput({
+      command: "command:output:launch",
+      thread: "thread:output",
+      message: "Review it",
+      workspace: { type: "worktree", baseRef: "main" },
+    });
+    const launched = yield* launches.launch({
+      ...input,
+      initialMessage: { ...input.initialMessage!, outputSchema },
+    });
+    const submit = (command: string, json: string) =>
+      threads.submitRunOutput({
+        threadId: launched.threadId,
+        commandId: CommandId.make(command),
+        json,
+      });
+
+    const rejected = yield* submit("command:output:bad", '{"verdict":"maybe"}').pipe(Effect.flip);
+    assert.equal(rejected._tag, "ThreadManagementRunOutputRejectedError");
+    assert.equal(rejected.message, "The result does not match the schema.");
+    assert.include(
+      String((rejected as { cause?: { message?: string } }).cause?.message),
+      "verdict",
+    );
+    const unparsed = yield* submit("command:output:text", "merge").pipe(Effect.flip);
+    assert.include(unparsed.message, "not valid JSON");
+
+    const accepted = yield* submit("command:output:good", '{"verdict":"merge","note":"kept"}');
+    const stored = (yield* threads.getThreadProjection(launched.threadId)).runs.find(
+      (run) => run.id === accepted.runId,
+    );
+    assert.deepStrictEqual(stored?.outputSchema, outputSchema);
+    assert.deepStrictEqual(stored?.output?.value, { verdict: "merge", note: "kept" });
+
+    const next = yield* threads.sendToThread({
+      projectId,
+      commandId: CommandId.make("command:output:next"),
+      threadId: launched.threadId,
+      messageId: MessageId.make("message:output:next"),
+      text: "Review it again",
+      attachments: [],
+      mode: "steer",
+      outputSchema,
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    assert.equal(next.delivery, "queued");
+    assert.deepStrictEqual(next.run.outputSchema, outputSchema);
+    assert.isUndefined(next.run.output);
+    const unusable = yield* threads
+      .sendToThread({
+        projectId,
+        commandId: CommandId.make("command:output:unusable"),
+        threadId: launched.threadId,
+        messageId: MessageId.make("message:output:unusable"),
+        text: "Review it again",
+        attachments: [],
+        mode: "queue",
+        outputSchema: { $ref: "#/$defs/Missing" },
+        createdBy: "agent",
+        creationSource: "mcp",
+      })
+      .pipe(Effect.result);
+    assert.isTrue(Result.isFailure(unusable));
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("a run that was not asked for a result rejects a submission", () => {
+  const harness = makeHarness({ runSetup: () => Effect.never });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const launched = yield* launches.launch(
+      launchInput({
+        command: "command:no-output:launch",
+        thread: "thread:no-output",
+        message: "Just talk",
+        workspace: { type: "worktree", baseRef: "main" },
+      }),
+    );
+    const rejected = yield* threads
+      .submitRunOutput({
+        threadId: launched.threadId,
+        commandId: CommandId.make("command:no-output:submit"),
+        json: "{}",
+      })
+      .pipe(Effect.flip);
+    assert.include(rejected.message, "not asked for a result");
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -1954,6 +2056,61 @@ it.effect.each(["fails", "is interrupted"] as const)(
     }),
 );
 
+it.effect.each(["departing", "departed"] as const)("keeps setup stopped when %s", (state) =>
+  Effect.gen(function* () {
+    const fetchEntered = yield* Deferred.make<void>();
+    const harness = makeHarness({
+      fetchWorktreeBaseCommit: () =>
+        Deferred.succeed(fetchEntered, undefined).pipe(Effect.andThen(Effect.never)),
+    });
+    yield* Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const { threadId, projection } = yield* launches.launch(
+        launchInput({
+          command: "command:launch:moved-setup",
+          thread: "thread:launch:moved-setup",
+          message: "First message",
+          workspace: { type: "worktree", baseRef: "main", startFromOrigin: true },
+        }),
+      );
+      const runId = projection.runs[0]!.id;
+      yield* Deferred.await(fetchEntered);
+      yield* threads.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("command:moved-setup:stop"),
+        threadId,
+      });
+      yield* threads.dispatch({
+        type: "thread.handoff.update",
+        threadId,
+        commandId: CommandId.make("command:moved-setup:handoff"),
+        expected: null,
+        handoff: {
+          handoffId: "test-move",
+          environmentId: EnvironmentId.make("box"),
+          label: "Box",
+          ...(state === "departed"
+            ? { state, threadId: ThreadId.make("thread:destination") }
+            : { state, projectId }),
+        },
+      });
+
+      const error = yield* launches
+        .retryPreparation({
+          commandId: CommandId.make("command:moved-setup:retry"),
+          threadId,
+          runId,
+        })
+        .pipe(Effect.flip);
+      const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
+      assert.equal(runs[0]?.status, "interrupted");
+      assert.equal(error._tag, "OrchestratorThreadMovedError");
+      assert.include(error, { state, label: "Box" });
+    }).pipe(Effect.provide(harness.layer));
+  }),
+);
+
 it.effect("returns from prepareRun without retrying a scheduling failure", () =>
   Effect.gen(function* () {
     const rejected = yield* Deferred.make<void>();
@@ -2990,53 +3147,70 @@ it.effect("cancels tracked setup before provider work is released", () =>
   }),
 );
 
+const withLayoutProject = <A, E>(
+  test: (context: {
+    readonly ran: Effect.Effect<string>;
+    readonly harness: ReturnType<typeof makeHarness>;
+  }) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof makeHarness>["layer"]>>,
+  options: Omit<HarnessOptions, "taskFolders"> = {},
+) => {
+  const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
+  const layerGit = GitVcsDriver.layer.pipe(
+    Layer.provideMerge(
+      ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-launch-layout-" }),
+    ),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
+  const layerTaskFolders = layerTaskFoldersWithGit(state).pipe(
+    Layer.provide(layerGit),
+    Layer.orDie,
+  );
+  return Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const git = yield* GitVcsDriver.GitVcsDriver;
+    const tmp = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-launch-layout-" }),
+    );
+    const shop = path.join(tmp, "shop");
+    const ran = path.join(tmp, "ran");
+    yield* fileSystem.makeDirectory(shop);
+    for (const args of [
+      ["init", "-b", "main"],
+      ["config", "user.email", "launch@example.test"],
+      ["config", "user.name", "Launch"],
+      ["commit", "--allow-empty", "-m", "initial"],
+    ]) {
+      yield* git.execute({ operation: "launch-test", cwd: shop, args });
+    }
+    yield* fileSystem.writeFileString(
+      path.join(shop, "supaterm.json"),
+      JSON.stringify({
+        worktreeLayout: {
+          create: `echo create >> "${ran}" && git worktree add -q -b "$SUPATERM_WORKTREE_BRANCH" "$SUPATERM_WORKTREE_PROJECT_PATH"`,
+        },
+      }),
+    );
+    state.workspaceRoot = shop;
+    yield* Effect.gen(function* () {
+      yield* approveLayoutCommands;
+      const harness = makeHarness({
+        ...options,
+        taskFolders: Layer.succeed(TaskFolders.TaskFolders, yield* TaskFolders.TaskFolders),
+      });
+      return yield* test({
+        ran: fileSystem.readFileString(ran).pipe(Effect.orElseSucceed(() => "")),
+        harness,
+      }).pipe(Effect.provide(harness.layer));
+    }).pipe(Effect.provide(layerTaskFolders));
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, layerGit)), Effect.scoped);
+};
+
 it.live(
   "a thread started through a link below full access gets no worktree from a project's layout command",
-  () => {
-    const state: TaskFoldersTestState = {
-      workspaceRoot: "/unset",
-      trackedFolders: [],
-      thread: null,
-    };
-    const layerGit = GitVcsDriver.layer.pipe(
-      Layer.provideMerge(
-        ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-launch-layout-" }),
-      ),
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    );
-    const layerTaskFolders = layerTaskFoldersWithGit(state).pipe(
-      Layer.provide(layerGit),
-      Layer.orDie,
-    );
-    return Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const git = yield* GitVcsDriver.GitVcsDriver;
-      const tmp = yield* fileSystem.realPath(
-        yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-launch-layout-" }),
-      );
-      const shop = path.join(tmp, "shop");
-      const ran = path.join(tmp, "ran");
-      yield* fileSystem.makeDirectory(shop);
-      for (const args of [
-        ["init", "-b", "main"],
-        ["config", "user.email", "launch@example.test"],
-        ["config", "user.name", "Launch"],
-        ["commit", "--allow-empty", "-m", "initial"],
-      ]) {
-        yield* git.execute({ operation: "launch-test", cwd: shop, args });
-      }
-      yield* fileSystem.writeFileString(
-        path.join(shop, "supaterm.json"),
-        JSON.stringify({
-          worktreeLayout: {
-            create: `echo create >> "${ran}" && git worktree add -q -b "$SUPATERM_WORKTREE_BRANCH" "$SUPATERM_WORKTREE_PROJECT_PATH"`,
-          },
-        }),
-      );
-      state.workspaceRoot = shop;
-      const harness = makeHarness({ taskFolders: layerTaskFolders });
-      yield* Effect.gen(function* () {
+  () =>
+    withLayoutProject(({ ran }) =>
+      Effect.gen(function* () {
         const launches = yield* ThreadLaunch.ThreadLaunchService;
         const launch = Effect.fnUntraced(function* (
           name: string,
@@ -3059,7 +3233,7 @@ it.live(
         const limited = yield* launch("limited", "auto-accept-edits");
         assert.equal(limited.runs[0]?.status, "failed");
         assert.isNull(limited.thread.worktreePath);
-        assert.isFalse(yield* fileSystem.exists(ran));
+        assert.equal(yield* ran, "");
 
         // Preparing the same run again reads the link from the thread, not from a request.
         const threads = yield* ThreadManagement.ThreadManagementService;
@@ -3078,7 +3252,7 @@ it.live(
           Stream.take(2),
           Stream.runDrain,
         );
-        assert.isFalse(yield* fileSystem.exists(ran));
+        assert.equal(yield* ran, "");
 
         // A first message sent into an empty thread the link started names no link; the
         // thread's own link still decides.
@@ -3114,13 +3288,315 @@ it.live(
         const reused = yield* preparationSettled(emptyThreadId);
         assert.equal(reused.runs[0]?.status, "failed");
         assert.isNull(reused.thread.worktreePath);
-        assert.isFalse(yield* fileSystem.exists(ran));
+        assert.equal(yield* ran, "");
 
         const full = yield* launch("full", "full-access");
         assert.equal(full.runs[0]?.status, "starting");
-        assert.equal(yield* fileSystem.readFileString(ran), "create\n");
-      }).pipe(Effect.provide(harness.layer));
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, layerGit)), Effect.scoped);
+        assert.equal(yield* ran, "create\n");
+      }),
+    ),
+);
+
+it.live(
+  "an agent's launch runs a project's approved layout command only when the thread that asked is in Full access",
+  () =>
+    withLayoutProject(({ ran }) =>
+      Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const asker = Effect.fnUntraced(function* (
+          name: string,
+          runtimeMode: "full-access" | "auto",
+        ) {
+          const threadId = ThreadId.make(`thread:asker-${name}`);
+          yield* threads.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`asker:${name}`),
+            threadId,
+            projectId,
+            title: "Asker",
+            modelSelection,
+            runtimeMode,
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+          return threadId;
+        });
+        const launch = Effect.fnUntraced(function* (
+          name: string,
+          runtimeMode: "full-access" | "auto",
+          senderThreadId?: ThreadId,
+        ) {
+          const input = launchInput({
+            command: `launch:${name}`,
+            thread: `thread:${name}`,
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main", branch: `feature/${name}` },
+          });
+          const launched = yield* launches.launch({
+            ...input,
+            runtimeMode,
+            initialMessage: {
+              ...input.initialMessage!,
+              ...(senderThreadId === undefined ? {} : { senderThreadId }),
+            },
+            createdBy: "agent",
+            creationSource: "mcp",
+          });
+          return yield* preparationSettled(launched.threadId);
+        });
+
+        const unnamed = yield* launch("unnamed", "auto");
+        assert.equal(unnamed.runs[0]?.status, "failed");
+        assert.isNull(unnamed.thread.worktreePath);
+        assert.equal(yield* ran, "");
+
+        const below = yield* launch("below", "full-access", yield* asker("below", "auto"));
+        assert.equal(below.runs[0]?.status, "failed");
+        assert.equal(yield* ran, "");
+
+        yield* launches.retryPreparation({
+          commandId: CommandId.make("launch:below:retry"),
+          threadId: below.thread.id,
+          runId: below.runs[0]!.id,
+        });
+        yield* threads.streamStoredEventsFrom({ threadId: below.thread.id }).pipe(
+          Stream.filter(
+            (stored) =>
+              stored.event.type === "run.updated" &&
+              (stored.commandId?.endsWith(":release") === true ||
+                stored.event.payload.status === "failed"),
+          ),
+          Stream.take(2),
+          Stream.runDrain,
+        );
+        assert.equal(yield* ran, "");
+
+        const gone = yield* launch("gone", "full-access", ThreadId.make("thread:asker-gone"));
+        assert.equal(gone.runs[0]?.status, "failed");
+        assert.equal(yield* ran, "");
+
+        const above = yield* launch("above", "auto", yield* asker("above", "full-access"));
+        assert.equal(above.runs[0]?.status, "starting");
+        assert.equal(yield* ran, "create\n");
+      }),
+    ),
+);
+
+it.live("a repeated launch is prepared for the thread that asked for the accepted one", () =>
+  withLayoutProject(({ ran }) =>
+    Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const asker = Effect.fnUntraced(function* (
+        name: string,
+        runtimeMode: "full-access" | "auto",
+      ) {
+        const threadId = ThreadId.make(`thread:asker-${name}`);
+        yield* threads.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`asker:${name}`),
+          threadId,
+          projectId,
+          title: "Asker",
+          modelSelection,
+          runtimeMode,
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        return threadId;
+      });
+      const below = yield* asker("below", "auto");
+      const above = yield* asker("above", "full-access");
+      const input = launchInput({
+        command: "launch:repeated",
+        thread: "thread:repeated",
+        message: "Start",
+        workspace: { type: "worktree", baseRef: "main", branch: "feature/repeated" },
+      });
+      yield* threads.dispatch({
+        type: "thread.create",
+        commandId: input.commandId,
+        threadId: input.threadId,
+        projectId,
+        title: input.title,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: "feature/repeated",
+        worktreePath: null,
+        createdBy: "agent",
+        creationSource: "mcp",
+        initialMessage: {
+          ...input.initialMessage!,
+          senderThreadId: below,
+          workspaceStrategy: input.workspaceStrategy,
+        },
+      });
+
+      const repeated = yield* launches.launch({
+        ...input,
+        initialMessage: { ...input.initialMessage!, senderThreadId: above },
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      assert.isTrue(repeated.resumed);
+
+      const settled = yield* preparationSettled(repeated.threadId);
+      assert.equal(settled.messages[0]?.senderThreadId, below);
+      assert.equal(settled.runs[0]?.status, "failed");
+      assert.isNull(settled.thread.worktreePath);
+      assert.equal(yield* ran, "");
+    }),
+  ),
+);
+
+it.live(
+  "an agent's launch leaves a project's layout command unrun when the thread that asked leaves Full access before the worktree is made",
+  () => {
+    let whilePreparing: Effect.Effect<void> = Effect.void;
+    return withLayoutProject(
+      ({ ran }) =>
+        Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const threads = yield* ThreadManagement.ThreadManagementService;
+          const askerId = ThreadId.make("thread:asker");
+          yield* threads.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("asker:create"),
+            threadId: askerId,
+            projectId,
+            title: "Asker",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+          whilePreparing = threads
+            .dispatch({
+              type: "thread.runtime-mode.set",
+              commandId: CommandId.make("asker:lower"),
+              threadId: askerId,
+              runtimeMode: "auto",
+            })
+            .pipe(Effect.orDie);
+          const input = launchInput({
+            command: "launch:lowered",
+            thread: "thread:lowered",
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main", branch: "feature/lowered" },
+          });
+          const launched = yield* launches.launch({
+            ...input,
+            initialMessage: { ...input.initialMessage!, senderThreadId: askerId },
+            createdBy: "agent",
+            creationSource: "mcp",
+          });
+
+          const settled = yield* preparationSettled(launched.threadId);
+          assert.equal(settled.runs[0]?.status, "failed");
+          assert.isNull(settled.thread.worktreePath);
+          assert.equal(yield* ran, "");
+        }),
+      { hasCommit: () => Effect.suspend(() => whilePreparing).pipe(Effect.as(false)) },
+    );
+  },
+);
+
+it.effect(
+  "an agent's launch leaves the project's setup script unrun when its thread leaves Full access while the worktree is made",
+  () => {
+    let whileCreating: Effect.Effect<void> = Effect.void;
+    const harness = makeHarness({
+      createWorktree: (input) =>
+        Effect.suspend(() => whileCreating).pipe(
+          Effect.as({
+            worktree: {
+              path: "/repo-worktrees/feature",
+              refName: input.newRefName,
+              headSha: "abc",
+            },
+          } as never),
+        ),
+    });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+      const input = launchInput({
+        command: "launch:lowered",
+        thread: "thread:lowered",
+        message: "Start",
+        workspace: { type: "worktree", baseRef: "main", branch: "feature/lowered" },
+      });
+      whileCreating = threads
+        .dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("launch:lowered:lower"),
+          threadId: input.threadId,
+          runtimeMode: "approval-required",
+        })
+        .pipe(Effect.orDie);
+      const launched = yield* launches.launch({
+        ...input,
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+
+      yield* preparationSettled(launched.threadId);
+      assert.equal(
+        (yield* tracker.get(launched.threadId))?.stages.find((stage) => stage.id === "setup-script")
+          ?.status,
+        "skipped",
+      );
+      assert.equal(harness.runSetup.mock.calls.length, 0);
+    }).pipe(Effect.provide(harness.layer));
+  },
+);
+
+it.effect(
+  "an agent's launch from a thread below Full access leaves the project's setup script unrun",
+  () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+      const launch = Effect.fnUntraced(function* (
+        name: string,
+        runtimeMode: "full-access" | "approval-required",
+      ) {
+        const launched = yield* launches.launch({
+          ...launchInput({
+            command: `launch:${name}`,
+            thread: `thread:${name}`,
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main", branch: `feature/${name}` },
+          }),
+          runtimeMode,
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        yield* preparationSettled(launched.threadId);
+        return (yield* tracker.get(launched.threadId))?.stages.find(
+          (stage) => stage.id === "setup-script",
+        )?.status;
+      });
+
+      assert.equal(yield* launch("supervised", "approval-required"), "skipped");
+      assert.equal(harness.runSetup.mock.calls.length, 0);
+
+      yield* launch("full", "full-access");
+      assert.equal(harness.runSetup.mock.calls.length, 1);
+    }).pipe(Effect.provide(harness.layer));
   },
 );
 

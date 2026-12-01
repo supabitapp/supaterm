@@ -46,7 +46,19 @@ export interface PaneLayoutSize {
 }
 
 export function paneTargetKey(target: ThreadRouteTarget): string {
+  if (target.kind === "linked")
+    return JSON.stringify([
+      "linked",
+      target.target.viaEnvironmentId,
+      target.target.environmentId,
+      target.target.threadId,
+    ]);
   return target.kind === "server" ? scopedThreadKey(target.threadRef) : `draft:${target.draftId}`;
+}
+
+export function paneRouteKey(target: ThreadRouteTarget): string {
+  const key = paneTargetKey(target);
+  return target.kind === "linked" && target.target.autoConnect ? key + "?connect" : key;
 }
 
 export function createPaneLayout(target: ThreadRouteTarget, createId: () => string): PaneLayout {

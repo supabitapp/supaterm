@@ -7,6 +7,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
+import { isMacPlatform } from "../../lib/utils";
+import {
+  serializeTableElementToCsv,
+  serializeTableElementToHtml,
+  serializeTableElementToMarkdown,
+} from "../../markdown-clipboard";
+import { formatThreadLink } from "@supaterm/shared/threadLinks";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { MarkdownThreadLink } from "./MarkdownThreadLink";
@@ -243,10 +250,34 @@ it.for([
   const link = { environmentId: EnvironmentId.make(linkedId), threadId: ThreadId.make("there") };
   await using screen = await render(
     <RegistryContext value={registry}>
-      <MarkdownThreadLink environmentId={environmentId} threadRef={HERE} link={link} label={null} />
+      <table>
+        <thead>
+          <tr>
+            <th>Thread</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <MarkdownThreadLink
+                environmentId={environmentId}
+                threadRef={HERE}
+                link={link}
+                label={null}
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </RegistryContext>,
   );
   const chip = screen.getByRole("button", { name: "Thread, Thread on fs-17" });
+  const table = screen.getByRole("table").element();
+  expect(serializeTableElementToCsv(table)).toBe("Thread\nThread on fs-17");
+  expect(serializeTableElementToMarkdown(table)).toBe(
+    `| Thread |\n| --- |\n| ${formatThreadLink(link, "Thread on fs-17")} |`,
+  );
+  expect(serializeTableElementToHtml(table)).toContain(">Thread on fs-17</td>");
   await chip.click();
   const surface = linkedThreadSurface({
     viaEnvironmentId: environmentId,
@@ -258,6 +289,12 @@ it.for([
   await chip.click();
   expect(panel().surfaces).toHaveLength(1);
   expect(screen.router?.state.location.pathname).toBe("/");
+  // The modifier reads it on the main screen instead, through the same environment.
+  await chip.click({ modifiers: [isMacPlatform(navigator.platform) ? "Meta" : "Control"] });
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe(`/linked/environment/${linkedId}/there`),
+  );
+  expect(panel().surfaces).toHaveLength(1);
 });
 
 it("reads through the link when a disconnected machine's thread is only cached here", async () => {

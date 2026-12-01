@@ -1,4 +1,4 @@
-import { readHostedPairingRequest } from "@supaterm/shared/remote";
+import { readHostedPairingRequest, setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -29,7 +29,7 @@ export class PairingQrPayloadEmptyError extends Schema.TaggedError<PairingQrPayl
   }
 }
 
-export function buildPairingUrl(host: string, code: string): string {
+export function buildPairingUrl(host: string, code: string, relayUrl?: string): string {
   const h = host.trim();
   const c = code.trim();
   if (!h) return "";
@@ -39,8 +39,7 @@ export function buildPairingUrl(host: string, code: string): string {
     const url = new URL(h.includes("://") ? h : `${isIpLiteral(h) ? "http" : "https"}://${h}`);
     // The code goes to the address shown, so a query cannot name another destination.
     url.search = "";
-    url.hash = new URLSearchParams([["token", c]]).toString();
-    return url.toString();
+    return setPairingTokenOnUrl(url, c, relayUrl ? { relayUrl } : {}).toString();
   } catch {
     return `${h}#token=${c}`;
   }
@@ -74,11 +73,16 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   }
 }
 
-export function pairingUrlForFields(host: string, code: string, originalUrl: string): string {
+export function pairingUrlForFields(
+  host: string,
+  code: string,
+  originalUrl: string,
+  relayUrl?: string,
+): string {
   const original = parsePairingUrl(originalUrl);
   return originalUrl && original.host === host.trim() && original.code === code.trim()
     ? originalUrl
-    : buildPairingUrl(host, code);
+    : buildPairingUrl(host, code, relayUrl);
 }
 
 export function extractPairingUrlFromQrPayload(payload: string): string {

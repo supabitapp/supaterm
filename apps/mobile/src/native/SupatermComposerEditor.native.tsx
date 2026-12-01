@@ -20,7 +20,6 @@ import { Platform, StyleSheet } from "react-native";
 
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useNativePaste } from "../lib/useNativePaste";
-import { SYSTEM_FONT_FAMILY } from "../lib/fonts";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
@@ -254,12 +253,13 @@ export function ComposerEditor({
     },
     [nativeEventSnapshotsRef],
   );
-  const { systemColorsActive } = useAppearancePreferences();
+  const { systemColorsActive, fontFamilies } = useAppearancePreferences();
   const themeJson = JSON.stringify({
     ...createNativeComposerTheme(theme),
     selection: Platform.OS === "android" || systemColorsActive ? theme["--color-focus"] : null,
   });
   const resolvedTextStyle = StyleSheet.flatten(textStyle) ?? {};
+  const regularFontFamily = fontFamilies.regular;
   return (
     <TextInputWrapper onPaste={handlePaste} style={[{ minHeight: 0 }, style]}>
       <NativeView
@@ -271,7 +271,7 @@ export function ComposerEditor({
         fontFamily={
           typeof resolvedTextStyle.fontFamily === "string"
             ? resolvedTextStyle.fontFamily
-            : SYSTEM_FONT_FAMILY
+            : regularFontFamily
         }
         fontSize={
           typeof resolvedTextStyle.fontSize === "number"

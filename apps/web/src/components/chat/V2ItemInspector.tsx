@@ -16,7 +16,7 @@ import { memo, type ReactNode, Suspense, use } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
-import { resolveDiffThemeName } from "../../lib/diffRendering";
+import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { type TurnItemDetailSource, useTurnItemDetail } from "../../state/queries";
@@ -51,11 +51,11 @@ function SyntaxTokens({
   readonly text: string;
   readonly language: "json" | "typescript" | "html";
 }) {
-  const resolvedTheme = useRenderedAppearance();
+  const diffThemeName = useDiffThemeName(useRenderedAppearance());
   const highlighter = use(getSyntaxHighlighterPromise(language));
   const { tokens } = highlighter.codeToTokens(text, {
     lang: language,
-    theme: resolveDiffThemeName(resolvedTheme),
+    theme: diffThemeName,
   });
   return tokens.flatMap((line, lineIndex) => [
     lineIndex > 0 ? "\n" : "",

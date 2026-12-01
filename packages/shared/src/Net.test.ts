@@ -1,7 +1,7 @@
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 
@@ -48,6 +48,15 @@ const openServer = (host?: string): Effect.Effect<NodeNet.Server, NetService.Net
 const ownIpv4 = Object.values(NodeOS.networkInterfaces())
   .flatMap((entries) => entries ?? [])
   .find((entry) => entry.family === "IPv4" && !entry.internal)?.address;
+
+const canBind = (host: string) =>
+  new Promise<boolean>((resolve) => {
+    const probe = NodeNet.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(0, host, () => probe.close(() => resolve(true)));
+  });
+const hasLoopbackAlias = await canBind("127.0.0.2");
+const hasIpv6Loopback = await canBind("::1");
 
 it.layer(NetService.layer)("NetService", (it) => {
   describe("Net helpers", () => {
@@ -108,6 +117,32 @@ it.layer(NetService.layer)("NetService", (it) => {
           }),
         closeServer,
       ),
+    );
+
+    it.effect.skipIf(!hasLoopbackAlias)("skips a port held on the requested loopback alias", () =>
+      Effect.acquireUseRelease(
+        openServer("127.0.0.2"),
+        (holder) =>
+          Effect.gen(function* () {
+            const net = yield* NetService.NetService;
+            const selected = yield* net.findAvailablePort(getPort(holder), "127.0.0.2");
+            assert.notEqual(selected, getPort(holder));
+            assert.equal(yield* net.canListenOnHost(selected, "127.0.0.2"), true);
+          }),
+        closeServer,
+      ),
+    );
+
+    it.effect.skipIf(!hasIpv6Loopback)(
+      "reserves a fallback port on the requested IPv6 loopback",
+      () =>
+        Effect.gen(function* () {
+          const net = yield* NetService.NetService;
+          using listen = vi.spyOn(NodeNet.Server.prototype, "listen");
+          const selected = yield* net.findAvailablePort(0, "[::1]");
+          assert.ok(selected > 0);
+          expect(listen).toHaveBeenCalledWith(0, "::1", expect.any(Function));
+        }),
     );
 
     it.effect.skipIf(ownIpv4 === undefined)(

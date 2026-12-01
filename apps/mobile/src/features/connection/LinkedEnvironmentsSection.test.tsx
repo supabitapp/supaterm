@@ -41,6 +41,7 @@ vi.mock("react-native", () => ({
   },
   View: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock("./LinkSeveralEnvironments", () => ({ LinkSeveralEnvironmentsAction: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => children,
 }));

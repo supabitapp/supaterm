@@ -35,10 +35,12 @@ import {
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import {
   ThreadHandoffDivider,
+  ThreadMovedDivider,
   ThreadHandoffRow,
   ThreadModelSwitchDivider,
 } from "./thread-handoff-row";
 import { LinkRequestCard } from "./LinkRequestCard";
+import { HandoffRequestCard } from "./HandoffRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import {
@@ -70,6 +72,7 @@ import {
   type ChatFileAttachment,
   type ChatImageAttachment,
   type EnvironmentId,
+  isThreadMoveMessage,
   MessageId,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
@@ -199,7 +202,6 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
 import { isKeyboardMotionSuppressed } from "../../lib/motionInput";
 import { MOTION_ENTER_DURATION_MS } from "../../lib/motionTiming";
-import { SYSTEM_FONT_FAMILY } from "../../lib/fonts";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
@@ -264,6 +266,7 @@ import {
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
   isLinkRequestActivityGroup,
+  isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -1548,7 +1551,7 @@ function MarkdownDetailsFold(props: {
 }
 
 function useMarkdownStyles(): MarkdownStyleSets {
-  const { appearance } = useAppearancePreferences();
+  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
   const markdownBodyColor = theme["--color-md-body"];
@@ -1569,6 +1572,8 @@ function useMarkdownStyles(): MarkdownStyleSets {
   const markdownUserCodeText = theme["--color-md-user-code-text"];
   const markdownUserInlineCodeText = theme["--color-user-bubble-foreground-muted"];
   const markdownUserFenceBg = theme["--color-md-user-fence-bg"];
+  const regularFontFamily = fontFamilies.regular;
+  const boldFontFamily = fontFamilies.bold;
 
   return {
     user: {
@@ -1588,9 +1593,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-        fontFamily: SYSTEM_FONT_FAMILY,
-        headingFontFamily: SYSTEM_FONT_FAMILY,
-        boldFontFamily: SYSTEM_FONT_FAMILY,
+        fontFamily: regularFontFamily,
+        headingFontFamily: boldFontFamily,
+        boldFontFamily,
+        monoFontFamily,
       },
     },
     assistant: {
@@ -1610,9 +1616,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-        fontFamily: SYSTEM_FONT_FAMILY,
-        headingFontFamily: SYSTEM_FONT_FAMILY,
-        boldFontFamily: SYSTEM_FONT_FAMILY,
+        fontFamily: regularFontFamily,
+        headingFontFamily: boldFontFamily,
+        boldFontFamily,
+        monoFontFamily,
       },
     },
   };
@@ -2207,6 +2214,16 @@ function renderFeedEntry(
     );
   }
 
+  if (entry.type === "activity-group" && isHandoffRequestActivityGroup(entry)) {
+    return (
+      <HandoffRequestCard
+        environmentId={props.environmentId}
+        projectedItem={entry.activities[0]!.projectedItem}
+        iconColor={iconSubtleColor}
+      />
+    );
+  }
+
   if (entry.type === "activity-group" && isLinkRequestActivityGroup(entry)) {
     return (
       <LinkRequestCard
@@ -2279,6 +2296,15 @@ function renderFeedEntry(
           environmentId={props.environmentId}
           threadId={props.threadId}
           opening={props.workflowOpening}
+        />
+      );
+    }
+    if (isUser && isThreadMoveMessage(message)) {
+      return (
+        <ThreadMovedDivider
+          fromEnvironmentId={message.linkedSender?.environmentId}
+          toEnvironmentId={props.environmentId}
+          iconColor={iconSubtleColor}
         />
       );
     }

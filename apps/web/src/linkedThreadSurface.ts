@@ -4,10 +4,13 @@ import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread"
 export type LinkedThreadSurface = {
   id: `linked-thread:${string}`;
   kind: "linked-thread";
+  autoConnect?: boolean;
 } & LinkedThreadTarget;
 
 /** One tab per thread and the environment it is read through, so opening it again focuses it. */
-export function linkedThreadSurface(target: LinkedThreadTarget): LinkedThreadSurface {
+export function linkedThreadSurface(
+  target: LinkedThreadTarget & { readonly autoConnect?: boolean },
+): LinkedThreadSurface {
   return {
     id: `linked-thread:${encodeURIComponent(target.viaEnvironmentId)}:${encodeURIComponent(target.environmentId)}:${encodeURIComponent(target.threadId)}`,
     kind: "linked-thread",
@@ -16,6 +19,7 @@ export function linkedThreadSurface(target: LinkedThreadTarget): LinkedThreadSur
     threadId: target.threadId,
     label: target.label,
     title: target.title,
+    ...(target.autoConnect ? { autoConnect: true } : {}),
   };
 }
 
@@ -25,4 +29,15 @@ export function linkedThreadTitle(
   fallback: string,
 ): string {
   return surface.title?.trim() || fallback;
+}
+
+/** The main-screen route of a linked environment's thread, read through `viaEnvironmentId`. */
+export function linkedThreadRouteParams(
+  target: Pick<LinkedThreadTarget, "viaEnvironmentId" | "environmentId" | "threadId">,
+) {
+  return {
+    viaEnvironmentId: target.viaEnvironmentId,
+    linkedEnvironmentId: target.environmentId,
+    linkedThreadId: target.threadId,
+  };
 }

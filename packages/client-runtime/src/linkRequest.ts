@@ -31,6 +31,10 @@ export const supportsPeerLinks = (
 ): boolean =>
   config?.environment.capabilities.peerLinks === true && config.settings.linkedEnvironmentsEnabled;
 
+export const supportsThreadHandoff = (
+  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+): boolean => config?.environment.capabilities.threadImport === true && supportsPeerLinks(config);
+
 /** Whether an environment can get a pairing code for a new link from a machine it links to. */
 export const supportsLinkPairingForLink = (
   config: Pick<ServerConfig, "environment"> | null | undefined,
@@ -148,7 +152,7 @@ export function linkableMachines(input: {
   readonly environments: ReadonlyArray<
     EnvironmentPresentation & { readonly environmentId: EnvironmentId }
   >;
-  readonly threadEnvironmentId: EnvironmentId;
+  readonly threadEnvironmentId: EnvironmentId | null;
   readonly links: ReadonlyArray<Pick<PeerLinkSummary, "environmentId" | "status">>;
 }): ReadonlyArray<LinkableMachine> {
   const linkedIds = new Set(
@@ -199,7 +203,7 @@ export function linkableMachine(
  * keeps those that answer as it.
  */
 export function machineLinkInput(
-  machine: LinkableMachine,
+  machine: Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">,
   pairingCode: string,
   access: AuthMcpClientAccess,
 ): PeerLinkCreateInput | null {

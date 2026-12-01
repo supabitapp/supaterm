@@ -1,3 +1,4 @@
+import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
@@ -303,7 +304,11 @@ interface MessagesTimelineProps {
   /** Off where another region already speaks the thread's status, like a subagent's bar. */
   announceTurnStatus?: boolean;
   onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
-  onOpenThread?: (threadId: OrchestrationV2TurnItem["threadId"]) => void;
+  onOpenThread?: (
+    threadId: OrchestrationV2TurnItem["threadId"],
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
   /** The thread this one is a subagent or side chat of. */
   parentThreadLink?: {
     readonly threadId: ThreadId;

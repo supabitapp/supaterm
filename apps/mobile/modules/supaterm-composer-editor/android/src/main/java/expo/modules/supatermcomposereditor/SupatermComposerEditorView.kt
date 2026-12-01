@@ -284,6 +284,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
   }
 
   fun setFontFamily(fontFamily: String) {
+    chipTypeface = SupatermContextChip.typefaceFor(fontFamily)
     editor.typeface = if (fontFamily.contains("Mono", ignoreCase = true)) {
       Typeface.MONOSPACE
     } else {
@@ -291,6 +292,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     }
     applyLineHeight()
     editor.applyPlaceholder()
+    applyTokenSpans()
   }
 
   fun setFontSize(fontSize: Float) {
@@ -489,6 +491,8 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
       x >= minOf(left, right) && x <= maxOf(left, right)
   }
 
+  private var chipTypeface = SupatermContextChip.typefaceFor("sans-serif")
+
   private fun applyTokenSpans() {
     val editable = editor.text ?: return
     editable.getSpans(
@@ -511,6 +515,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
               tintsIcon = token.tintsIcon
             ),
             fontSize = editor.textSize,
+            chipTypeface = chipTypeface,
             color = SupatermContextChip.color(token.accent, editor.currentTextColor),
             maximumWidth = (
               editor.width.takeIf {

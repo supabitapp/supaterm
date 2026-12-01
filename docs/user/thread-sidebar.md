@@ -327,9 +327,8 @@ the snooze. Enable **Snooze until limits reset** in thread behavior settings to
 snooze limit stops by default. Providers without a reset time offer manual
 retry and the normal snooze choices.
 
-On web and desktop, use **Agents** to follow work delegated to subagents.
-On mobile, open a subagent from its conversation card or **Agents**. On iOS
-layouts with an inspector, its thread opens beside the parent. Maximize it to
+On web and desktop, use **Agents** to follow work delegated to subagents. In **Settings → Chat → Subagents and side chats**, choose where a subagent, side chat, or linked thread opens. Command-click on macOS, Ctrl-click elsewhere, or middle-click to use the other view. Right-click to choose either view. Threads on a linked environment open read-only until you connect to it.
+On mobile, open a subagent from its conversation card or **Agents**. The inspector opens beside the thread on supported iPad and Android layouts. Maximize it to
 fill the screen; close the full-screen view to return to the parent and inspector.
 Stop on a thread also stops the subagents it delegated to.
 Before archiving the parent, wait for its delegated tasks to finish or cancel them.
@@ -353,7 +352,15 @@ access to the environment and is not available on Windows.
 To choose what the thread details card shows, right-click the card or open
 **Settings → Appearance → Thread details**. Hidden rows keep their keyboard
 shortcuts, such as Open in editor and project scripts. **Reset to default** brings
-back the standard rows.
+back the standard rows. Enable **Agent tasks** to see the current step and completion count. Expand the count to see the full task list.
+
+## Customize thread rows
+
+On web and desktop, open **Settings → Appearance → Sidebar thread rows**. On mobile, open **Settings → Thread rows**. Move items between lines, change their order, or move them to **Hidden**. The preview updates as you edit. Reset the layout to restore the defaults for that client.
+
+## Hide tagged threads while recording
+
+Ask an agent to tag a thread, for example “Tag this thread private.” Set the environment’s `hiddenThreadTags` setting to the tags you want to hide, such as `["private"]`. Before recording, run `supaterm settings set hideTaggedThreads true` on that environment. Its tagged threads and their side chats and subagents disappear from thread lists. Run `supaterm settings set hideTaggedThreads false` to show them again. You can also ask the agent to remove a tag.
 
 ## Open threads side by side
 

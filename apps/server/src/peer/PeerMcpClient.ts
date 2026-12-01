@@ -83,27 +83,59 @@ const decodeFailure = Schema.decodeUnknownOption(
   ),
 );
 
-/** A peer link problem, as the agent that asked hears it. */
+const NOTHING_SENT =
+  "The call did not run there. Retry once in a moment; if it fails again, tell the user instead of retrying.";
+const OUTCOME_UNKNOWN =
+  "The call may still have run there. Retry a read once. Do not repeat a send or launch unless reading there shows it did not arrive; if you cannot tell, tell the user the outcome is unknown.";
+
+export const transportFailure = {
+  unreachable: (didNotAnswer: string) =>
+    new OrchestratorMcpFailure({
+      code: "orchestration_error",
+      message: `${didNotAnswer} It may be offline or asleep, or its address may have changed, and the call did not run there. Retrying right away rarely helps: go on with other work and try again later, or tell the user it is unreachable.`,
+    }),
+  sessionNotStarted: new OrchestratorMcpFailure({
+    code: "orchestration_error",
+    message: `The linked environment answered a reachability check, then did not start a session. It may be waking up or restarting. ${NOTHING_SENT}`,
+  }),
+  replyLost: new OrchestratorMcpFailure({
+    code: "orchestration_error",
+    message: `The connection to the linked environment dropped before its reply arrived. ${OUTCOME_UNKNOWN}`,
+  }),
+  gateway: (status: number, toolRequestSent: boolean) =>
+    new OrchestratorMcpFailure({
+      code: "orchestration_error",
+      message: `The linked environment's address answered HTTP ${status} instead of Supaterm. That is usually a tunnel or proxy in front of it reporting that Supaterm there is down, restarting, or took too long. ${toolRequestSent ? OUTCOME_UNKNOWN : NOTHING_SENT}`,
+    }),
+};
+
+class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(
+  "PeerSessionNotStarted",
+  { cause: Schema.Defect() },
+) {}
+
+class PeerGatewayError extends Schema.TaggedError<PeerGatewayError>()("PeerGatewayError", {
+  status: Schema.Number,
+  toolRequestSent: Schema.Boolean,
+}) {}
+
 const fromLinkError = (error: PeerLinkError) =>
-  new OrchestratorMcpFailure({
-    code:
-      error.reason === "unknown_link"
-        ? "invalid_request"
-        : error.reason === "expired" || error.reason === "incompatible"
-          ? "capability_denied"
-          : "orchestration_error",
-    message: error.message,
-  });
+  error.reason === "unreachable"
+    ? transportFailure.unreachable(error.message)
+    : new OrchestratorMcpFailure({
+        code:
+          error.reason === "unknown_link"
+            ? "invalid_request"
+            : error.reason === "expired" || error.reason === "incompatible"
+              ? "capability_denied"
+              : "orchestration_error",
+        message: error.message,
+      });
 
 /** Older peers answer 403 while their links setting is off. Not final, so a task there can resume. */
 const refusedByOlderPeer = new OrchestratorMcpFailure({
   code: "orchestration_error",
   message: "The linked environment refused this call. Update Supaterm there, then try again.",
-});
-
-const stoppedAnswering = new OrchestratorMcpFailure({
-  code: "orchestration_error",
-  message: "The linked environment stopped answering.",
 });
 
 /** The body of an MCP response: JSON, or a single server-sent event carrying JSON. */
@@ -176,6 +208,9 @@ const make = Effect.gen(function* () {
       );
       const sessionId = initialized.headers["mcp-session-id"];
       if (initialized.status === 403) return yield* refusedByOlderPeer;
+      if (initialized.status >= 500) {
+        return yield* new PeerGatewayError({ status: initialized.status, toolRequestSent: false });
+      }
       if (initialized.status !== 200 || sessionId === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: initialized.status === 401 ? "capability_denied" : "orchestration_error",
@@ -186,16 +221,26 @@ const make = Effect.gen(function* () {
         });
       }
       yield* recordLinkExpiry(link, initialized.headers);
-      yield* post(
+      const notified = yield* post(
         url,
         token,
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { ...limitHeader, "mcp-session-id": sessionId, "mcp-protocol-version": PROTOCOL_VERSION },
       );
+      if (notified.status >= 500) {
+        return yield* new PeerGatewayError({ status: notified.status, toolRequestSent: false });
+      }
       return sessionId;
     },
     // Only the handshake is bounded: a forwarded tool call may wait for minutes.
-    (effect, { address }) => Effect.timeout(effect, PeerLinks.probeTimeout(address)),
+    (effect, { address }) =>
+      effect.pipe(
+        Effect.timeout(PeerLinks.probeTimeout(address)),
+        Effect.catchTags({
+          HttpClientError: (cause) => Effect.fail(new PeerSessionNotStarted({ cause })),
+          TimeoutError: (cause) => Effect.fail(new PeerSessionNotStarted({ cause })),
+        }),
+      ),
   );
 
   /** The link a call goes under as it starts; one made again while it runs never hears how it went. */
@@ -214,12 +259,10 @@ const make = Effect.gen(function* () {
 
   const answer: PeerMcpClient["Service"]["answer"] = Effect.fn("PeerMcpClient.answer")(
     function* (input) {
-      const resolved = yield* links
-        .resolve(
-          input.environmentId,
-          input.linkedAt === undefined ? undefined : { linkedAt: input.linkedAt },
-        )
-        .pipe(Effect.mapError(fromLinkError));
+      const resolved = yield* links.resolve(
+        input.environmentId,
+        input.linkedAt === undefined ? undefined : { linkedAt: input.linkedAt },
+      );
       const limitHeader = {
         [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
       };
@@ -275,6 +318,9 @@ const make = Effect.gen(function* () {
         });
       }
       if (response.status === 403) return yield* refusedByOlderPeer;
+      if (response.status >= 500) {
+        return yield* new PeerGatewayError({ status: response.status, toolRequestSent: true });
+      }
       if (response.status !== 200) {
         return yield* new OrchestratorMcpFailure({
           code: "orchestration_error",
@@ -300,7 +346,7 @@ const make = Effect.gen(function* () {
       }
       if (body.result === undefined) {
         return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
+          code: "orchestration_error",
           message: "The linked environment returned no result.",
         });
       }
@@ -342,15 +388,24 @@ const make = Effect.gen(function* () {
               onSome: (link) => links.recordOutcome(link, { error }),
             });
           return effect.pipe(
-            Effect.tapError((error) => record(error.message)),
+            Effect.tapError((error) =>
+              error._tag === "HttpClientError" ||
+              error._tag === "PeerSessionNotStarted" ||
+              error._tag === "PeerGatewayError" ||
+              (error._tag === "PeerLinkError" && error.reason === "unreachable")
+                ? Effect.void
+                : record(error.message),
+            ),
             // A refusal is still an answer: the link works, so only this call fails.
             Effect.tap(() => record(null)),
           );
         }),
-        // Recorded above with the transport's own message; the agent hears it plainly.
         Effect.catchTags({
-          HttpClientError: () => Effect.fail(stoppedAnswering),
-          TimeoutError: () => Effect.fail(stoppedAnswering),
+          PeerLinkError: (error) => Effect.fail(fromLinkError(error)),
+          PeerSessionNotStarted: () => Effect.fail(transportFailure.sessionNotStarted),
+          PeerGatewayError: (error) =>
+            Effect.fail(transportFailure.gateway(error.status, error.toolRequestSent)),
+          HttpClientError: () => Effect.fail(transportFailure.replyLost),
         }),
       ),
   );

@@ -1,3 +1,8 @@
+import {
+  threadHandoffSendBlockReason,
+  useThreadHandoffBannerItem,
+} from "./chat/ThreadHandoffBanner";
+
 import { resolveTerminalSessionLabel } from "@supaterm/shared/terminalLabelsCopy";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -184,6 +189,7 @@ import {
   derivePhase,
   createTimelineEntriesProjector,
   deriveCanInterruptRunningThread,
+  findLatestTaskList,
   findRevertCheckpoint,
   isLatestRunSettled,
 } from "../session-logic";
@@ -2826,7 +2832,9 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = ((): ComposerBannerStackItem[] => {
+    const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -2906,6 +2914,7 @@ export default function ChatView(props: ChatViewProps) {
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
+        ...handoffItems,
       ];
     }
     return [
@@ -2918,6 +2927,7 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
+      ...handoffItems,
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,
@@ -3187,7 +3197,7 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     setThreadError,
   });
-  const { onSend } = useComposerSend({
+  const { onSend, awaitingLayout } = useComposerSend({
     environmentId,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -4016,25 +4026,32 @@ export default function ChatView(props: ChatViewProps) {
                                   deferredSteering={deferredSteering}
                                   canSteer={canSteer}
                                   canInterrupt={canInterruptRunningThread}
-                                  isSendBusy={queuedRunEdit.isSaving || isResuming}
+                                  isSendBusy={
+                                    awaitingLayout || queuedRunEdit.isSaving || isResuming
+                                  }
                                   canResume={canResume}
                                   isRevertingCheckpoint={isRevertingCheckpoint}
                                   sendDisabledReason={
                                     !canQueueMessage
                                       ? gt("This connection cannot change threads.")
-                                      : queuedRunEdit.outbox.isEditing
-                                        ? null
-                                        : isEnvironmentChanging
-                                          ? gt("Preparing machine")
-                                          : isRevertingCheckpoint
-                                            ? gt("Rewinding conversation")
-                                            : feedbackUploading
-                                              ? gt("Sending feedback")
-                                              : threadDetailLoading && !activeEnvironmentUnavailable
-                                                ? gt("Messages loading")
-                                                : worktreeSetupBlocksSend
-                                                  ? gt("Preparing worktree")
-                                                  : projectCloneSendBlockReason
+                                      : (threadHandoffSendBlockReason(
+                                          activeThreadShell,
+                                          messages,
+                                        ) ??
+                                        (queuedRunEdit.outbox.isEditing
+                                          ? null
+                                          : isEnvironmentChanging
+                                            ? gt("Preparing machine")
+                                            : isRevertingCheckpoint
+                                              ? gt("Rewinding conversation")
+                                              : feedbackUploading
+                                                ? gt("Sending feedback")
+                                                : threadDetailLoading &&
+                                                    !activeEnvironmentUnavailable
+                                                  ? gt("Messages loading")
+                                                  : worktreeSetupBlocksSend
+                                                    ? gt("Preparing worktree")
+                                                    : projectCloneSendBlockReason))
                                   }
                                   isPreparingWorktree={
                                     isPreparingWorktree && !sendQueuesBehindSetup
@@ -4300,6 +4317,7 @@ export default function ChatView(props: ChatViewProps) {
                     forkSource={isSideChat ? null : forkSource}
                     forkDisabled={forkDisabled}
                     onForkFromRun={onForkFromRunStable}
+                    taskList={findLatestTaskList(serverProjection)}
                     usage={{
                       providerInstanceId: activeProviderInstanceId,
                       providers: providerStatuses,

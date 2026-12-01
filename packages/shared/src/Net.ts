@@ -6,7 +6,7 @@ import * as Context from "effect/Context";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { listensOnLoopback } from "./hostClassification.ts";
+import { isWildcardHost, listensOnLoopback, normalizeHostname } from "./hostClassification.ts";
 
 export const DEFAULT_SERVER_PORT = 7007;
 
@@ -64,6 +64,7 @@ export const make = () => {
       server.once("error", (cause) => {
         if (
           isErrnoExceptionWithCode(cause) &&
+          (host === "::1" || host === "::") &&
           (cause.code === "EADDRNOTAVAIL" || cause.code === "EAFNOSUPPORT")
         ) {
           settle(true);
@@ -137,9 +138,10 @@ export const make = () => {
     port: number,
     host: string | undefined,
   ): Effect.fn.Return<boolean> {
-    if (host === undefined || listensOnLoopback(host)) {
+    if (host === undefined || isWildcardHost(host) || host === "") {
       return yield* isPortAvailableOnLoopback(port);
     }
+    if (listensOnLoopback(host) && !(yield* isPortAvailableOnLoopback(port))) return false;
     if (yield* hasListenerOnHost(port, host)) {
       return false;
     }
@@ -183,11 +185,12 @@ export const make = () => {
     isPortAvailableOnLoopback,
     hasListenerOnHost,
     reserveLoopbackPort,
-    findAvailablePort: Effect.fn("Net.findAvailablePort")(function* (preferred, host) {
+    findAvailablePort: Effect.fn("Net.findAvailablePort")(function* (preferred, rawHost) {
+      const host = rawHost === undefined ? undefined : normalizeHostname(rawHost);
       if (preferred > 0 && (yield* isPortAvailableForHost(preferred, host))) {
         return preferred;
       }
-      return yield* reserveLoopbackPort(listensOnLoopback(host) ? undefined : host);
+      return yield* reserveLoopbackPort(host === "" || isWildcardHost(host) ? undefined : host);
     }),
   } satisfies NetServiceShape;
 };

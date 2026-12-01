@@ -1,3 +1,4 @@
+import { HandoffRequestCard } from "./HandoffRequestCard";
 import { type TimelineRow, TimelineRowCtx } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
 import { WorkLogBlock } from "./WorkLog";
@@ -26,6 +27,15 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   if (item.type === "secret_request") {
     return (
       <SecretRequestCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        visibility={visibility}
+      />
+    );
+  }
+  if (item.type === "handoff_request") {
+    return (
+      <HandoffRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}

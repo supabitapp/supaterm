@@ -1,3 +1,4 @@
+import { setAppliedThemeSyntax } from "./themeSyntax";
 import { pipe } from "effect/Function";
 import type { EnvironmentTheme } from "@supaterm/contracts";
 import { THEME_CSS_MAX_LENGTH } from "@supaterm/contracts/themeLimits";
@@ -17,6 +18,7 @@ import {
   type ThemeColorRole,
   type ThemeColors,
   type ThemeDefinition,
+  type ThemeSyntax,
   type ThemeVariants,
 } from "@supaterm/shared/themePalettes";
 import {
@@ -58,6 +60,7 @@ export type ThemeFile = Readonly<{
   collection?: ThemeCollection;
   managed?: boolean;
   css?: string;
+  syntax?: ThemeDefinition["syntax"];
 }>;
 
 const customThemeListeners = new Set<() => void>();
@@ -93,6 +96,11 @@ let appliedPaletteId: string | undefined;
 const appliedPaletteListeners = new Set<(themeId: string | undefined) => void>();
 
 /** Calls `listener` with the painted theme's id now and on every later paint, even an unchanged one. */
+function notifyAppliedPalette(themeId: string | undefined): void {
+  appliedPaletteId = themeId;
+  for (const listener of appliedPaletteListeners) listener(themeId);
+}
+
 export function subscribeToAppliedPalette(
   listener: (themeId: string | undefined) => void,
 ): () => void {
@@ -172,6 +180,30 @@ function parseStoredThemeVariants(
   return Object.keys(variants).length > 0 ? variants : undefined;
 }
 
+function parseThemeSyntax(value: unknown): ThemeDefinition["syntax"] {
+  if (!isRecord(value)) return undefined;
+  const syntax: Partial<Record<ThemeAppearance, ThemeSyntax>> = {};
+  for (const appearance of ["light", "dark"] as const) {
+    const styles = value[appearance];
+    if (!isRecord(styles)) continue;
+    const parsed: Record<string, ThemeSyntax[string]> = {};
+    for (const [tokenType, style] of Object.entries(styles)) {
+      if (!isRecord(style)) continue;
+      const { font_style, font_weight } = style;
+      const parsedStyle: ThemeSyntax[string] = {
+        ...(typeof style.color === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(style.color)
+          ? { color: style.color }
+          : {}),
+        ...(font_style === "italic" || font_style === "normal" ? { font_style } : {}),
+        ...(font_weight === 700 || font_weight === 400 ? { font_weight } : {}),
+      };
+      if (Object.keys(parsedStyle).length > 0) parsed[tokenType] = parsedStyle;
+    }
+    if (Object.keys(parsed).length > 0) syntax[appearance] = parsed;
+  }
+  return Object.keys(syntax).length > 0 ? syntax : undefined;
+}
+
 function parseStoredTheme(value: unknown): ThemeDefinition | null {
   if (!isRecord(value)) return null;
   if (!isThemeId(value.id) || RESERVED_THEME_IDS.has(value.id)) return null;
@@ -181,6 +213,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
   const variants = parseStoredThemeVariants(value.variants, value.appearance);
   if (value.variants !== undefined && variants === null) return null;
   const collection = parseThemeCollection(value.collection);
+  const syntax = parseThemeSyntax(value.syntax);
 
   return {
     id: value.id,
@@ -188,6 +221,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
     appearance: value.appearance,
     colors,
     ...(variants ? { variants } : {}),
+    ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
     ...(isThemeCss(value.css) && value.css.length > 0 ? { css: value.css } : {}),
@@ -1546,6 +1580,7 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
       };
     }
   }
+  const syntax = parseThemeSyntax(value.syntax);
 
   return {
     id,
@@ -1553,6 +1588,7 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     appearance,
     colors: { ...fallback, ...overrides },
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
+    ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
     ...(value.css ? { css: value.css } : {}),
@@ -1569,6 +1605,7 @@ export function renameTheme(theme: ThemeDefinition, name: string): ThemeDefiniti
     ...(theme.variants ? { variants: theme.variants } : {}),
     ...(theme.managed ? { managed: true } : {}),
     ...(theme.css ? { css: theme.css } : {}),
+    ...(theme.syntax ? { syntax: theme.syntax } : {}),
   });
 }
 
@@ -1584,6 +1621,7 @@ export function serializeThemeFile(theme: ThemeDefinition): string {
     ...(canonicalTheme.collection ? { collection: canonicalTheme.collection } : {}),
     ...(canonicalTheme.managed ? { managed: true } : {}),
     ...(canonicalTheme.css ? { css: canonicalTheme.css } : {}),
+    ...(canonicalTheme.syntax ? { syntax: canonicalTheme.syntax } : {}),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
@@ -1664,6 +1702,7 @@ export const THEME_PREVIEW_ID = "__preview";
 export function applyThemeColorPreview(
   colors: ThemeColors,
   appearance: ThemeAppearance,
+  syntax?: ThemeDefinition["syntax"],
   css?: string,
 ): void {
   if (typeof document === "undefined") return;
@@ -1677,6 +1716,9 @@ export function applyThemeColorPreview(
   }
   applyContextChipVariables(root, colors);
   applyThemeCss(css);
+  // A draft has no published wallpaper, so the stored theme's must not show under it.
+  notifyAppliedPalette(undefined);
+  setAppliedThemeSyntax(syntax);
   setThemePreviewAppearance(appearance);
 }
 
@@ -1688,9 +1730,9 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
 
   setThemePreviewAppearance(null);
   const palette = getThemeDefinition(theme);
+  setAppliedThemeSyntax(palette?.syntax);
   applyThemeCss(palette?.css);
-  appliedPaletteId = palette?.id;
-  for (const listener of appliedPaletteListeners) listener(appliedPaletteId);
+  notifyAppliedPalette(palette?.id);
 
   // The standard palette uses the same role mapping as installed themes.
   root.dataset.themeId = palette ? palette.id : "__default";

@@ -5,7 +5,12 @@ import {
   issueTrackerBindings,
   issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
-import { AuthSettingsWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { configuredSecretSources } from "@supaterm/client-runtime/secret-request";
+import {
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+} from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +20,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useEnvironments } from "../../state/environments";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useEnvironmentQuery } from "../../state/query";
-import { useEnvironmentsWithScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import {
   IssueTrackerCredentialForm,
   IssueTrackerProjectRows,
@@ -82,6 +87,12 @@ export function SettingsIssueTrackerRouteScreen({
   const tracker = [...(query.data?.trackers ?? []), ...(query.data?.accounts ?? [])].find(
     (entry) => entry.tracker === route.params.tracker && entry.accountId === route.params.accountId,
   );
+  const canUseReferences = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const sources =
+    canUseReferences &&
+    environment?.serverConfig.environment.capabilities.issueTrackerSecretReferences === true
+      ? configuredSecretSources(environment.serverConfig.settings.secretProviders)
+      : [];
   const disabled = !canWrite || !canEdit;
   const usable = tracker?.connected === true && tracker.account !== null;
   const canAddAccount =
@@ -101,6 +112,13 @@ export function SettingsIssueTrackerRouteScreen({
           </Text>
           <SettingsSection title={tracker.credential.label}>
             <IssueTrackerCredentialForm
+              key={JSON.stringify([
+                environmentId,
+                tracker.accountId,
+                tracker.connected,
+                tracker.secretReference,
+              ])}
+              sources={sources}
               environmentId={environmentId}
               tracker={tracker}
               disabled={disabled}
@@ -132,6 +150,7 @@ export function SettingsIssueTrackerRouteScreen({
               })}
             >
               <IssueTrackerCredentialForm
+                sources={sources}
                 environmentId={environmentId}
                 tracker={tracker}
                 disabled={disabled}

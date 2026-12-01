@@ -1,3 +1,4 @@
+import type { PreviewPassword, PreviewUnlock } from "./previewUnlock";
 import type { PreviewFailure } from "./previewFailure";
 import type { OfficePreviewKind } from "@supaterm/shared/filePreview";
 
@@ -14,6 +15,7 @@ export type WorkbookView = {
 };
 
 export type OfficeWorkerRequest =
+  | PreviewUnlock
   | { readonly type: "open"; readonly kind: OfficePreviewKind; readonly bytes: ArrayBuffer }
   | { readonly type: "sheet-page"; readonly sheet: number; readonly index: number };
 
@@ -24,6 +26,7 @@ export type NotebookCell = {
 };
 
 export type OfficeWorkerResult =
+  | PreviewPassword
   | {
       readonly type: "document";
       readonly navigation: "page" | "slide" | "chapter";

@@ -1,3 +1,4 @@
+import { LinkedThreadPage } from "../chat/LinkedThreadPage";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
@@ -7,7 +8,7 @@ import {
   isSplit,
   paneGridlines,
   paneLayoutFits,
-  paneTargetKey,
+  paneRouteKey,
   trackMinimumSize,
   type PaneCell,
   type PaneLayout,
@@ -19,7 +20,7 @@ import { ComposerHandleContext } from "../../composerHandleContext";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { observeResize } from "../../lib/observeResize";
 import { RIGHT_PANEL_SHEET_MAX_WIDTH } from "../../rightPanelLayout";
-import { buildThreadRouteParams, type ThreadRouteTarget } from "../../threadRoutes";
+import { threadRouteLocation, type ThreadRouteTarget } from "../../threadRoutes";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ThreadRouteView } from "../ThreadRouteView";
 import { SidebarInset } from "../ui/sidebar";
@@ -34,15 +35,7 @@ import { useGT } from "gt-react";
 function useNavigateToPaneTarget() {
   const navigate = useNavigate();
   return useStableCallback((target: ThreadRouteTarget, replace: boolean) => {
-    if (target.kind === "server") {
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(target.threadRef),
-        replace,
-      });
-    } else {
-      void navigate({ to: "/draft/$draftId", params: { draftId: target.draftId }, replace });
-    }
+    void navigate({ ...threadRouteLocation(target), replace });
   });
 }
 
@@ -67,7 +60,7 @@ export function ChatPaneWorkspace({
 }) {
   const layout = useChatPaneStore((state) => state.layout);
   const navigateToTarget = useNavigateToPaneTarget();
-  const routeKey = paneTargetKey(target);
+  const routeKey = paneRouteKey(target);
   const routeKeyRef = useRef(routeKey);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -85,14 +78,14 @@ export function ChatPaneWorkspace({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the key identifies the target; a new object for the same thread is not a navigation
   }, [routeKey]);
 
-  const focusedKey = layout ? paneTargetKey(focusedPane(layout).target) : null;
+  const focusedKey = layout ? paneRouteKey(focusedPane(layout).target) : null;
   // Focus changes move the URL; route changes flow the other way through the reconcile above.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- navigates the router to the focused pane's target when pane focus moves
   useEffect(() => {
     if (background || focusedKey === null || focusedKey === routeKeyRef.current) return;
     const { layout: current, historyMode } = useChatPaneStore.getState();
     const focused = current ? focusedPane(current).target : null;
-    if (!focused || paneTargetKey(focused) !== focusedKey) return;
+    if (!focused || paneRouteKey(focused) !== focusedKey) return;
     navigateToTarget(focused, historyMode === "replace");
   }, [background, focusedKey, navigateToTarget]);
 
@@ -319,7 +312,11 @@ function ChatPaneFrame(props: {
     >
       <PaneScopeProvider value={scope}>
         <ComposerHandleContext value={composerRef}>
-          <ThreadRouteView target={cell.target} paneId={cell.id} />
+          {cell.target.kind === "linked" ? (
+            <LinkedThreadPage {...cell.target.target} />
+          ) : (
+            <ThreadRouteView target={cell.target} paneId={cell.id} />
+          )}
         </ComposerHandleContext>
       </PaneScopeProvider>
       {split ? (

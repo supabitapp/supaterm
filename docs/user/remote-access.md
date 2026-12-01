@@ -361,6 +361,11 @@ listen only on your computer's loopback, never on your network. On Linux they
 accept only apps running as your user; on macOS and Windows, other users signed
 in to the same computer can reach them too.
 
+Opening a remote `localhost` link from chat or a terminal in the desktop system
+browser starts or reuses a port forward. In the web app, the link uses the
+host’s private network address when reachable. Over Encrypted Relay, these
+links open in the host’s browser.
+
 On iPhone, iPad, and Android, a tab showing one of the host's `localhost` pages
 has **Open on this device** in its menu. So does a long press on a `localhost`
 link in a chat. It opens the page in the phone's own browser view, at the same
@@ -477,24 +482,45 @@ When this app cannot make the code there, because it is not connected to that
 machine or may not manage access on it, another of your connected machines that
 links to it at full access gets the code instead, and **Permissions** names
 that machine. Your session on that machine must manage access there and already
-have the access you pick. The result is a separate link with the access you pick, listed and revocable on the linked
-machine like any other. Links still do not chain.
+have the access you pick. The source machine then connects to the target
+itself. You can revoke the new link on either end.
 
-The **Linked environments** section lists each machine's links. To link to a
-machine this app is not connected to, choose **Link** on the machine you will
-work from and pick the other machine or enter its address. A machine paired
-through the Encrypted Relay links through the relay, so it needs no address of
-its own. An address you type always needs a pasted code from that machine's
-**Settings → Sharing & access**. From a terminal, use
+Enable **Settings → Labs → Linked environments** on the machines you link from
+to see their linking controls. On web and desktop, **Settings → Environments**
+shows your machines on a map
+when the window is wide enough. Select a machine to see its saved routes,
+outgoing links, and the machines that link to it. Drag from a machine's **+**
+to another machine to link them, or switch to **List** and choose **Link**.
+Choose **Also link back** if agents need access in both directions.
+
+Choose a machine by name to use a pairing code from it or from an intermediary
+with a full-access link. For an address you enter yourself, paste a code from
+that machine's **Settings → Sharing & access**. An Encrypted Relay address works
+even when the machine has no public address. If this app connects over SSH,
+the source machine needs an address it can reach itself. For a tunnel you
+opened on the source machine, use its forwarded loopback address in the CLI.
+
+Choose **Link several…** to link multiple connected machines from one source.
+Each result shows which machines linked and which need another attempt. On
+mobile, open **Linked environments** and choose **Link several machines**.
+
+To run a project on another connected machine, open the project's **Run on**
+menu and choose **Add to another machine**. Pick the destination and any ignored files
+you want to copy to its checkout.
+
+From a terminal, use
 `supaterm environment link <address> --pairing-code <code> --access <mode>`.
+For a batch, use `supaterm environment link --from <file> --access <mode>` with
+one `<address> <pairing-code>` per line. Use `--from -` to read from standard
+input. You can rerun the file after correcting a failed entry. Existing links
+keep their access. For a self-hosted relay, add `--relay-url <relay-url>`.
 
 You can also ask an agent to link a machine by name, such as "delegate this to
 my vps", or mention the machine with `@` in the composer. The agent shows a card
 in the thread where you pick the machine the same way and the access, then
 approve. An address the agent gives that this app does not know for one of your
-machines also needs a pasted code. Paste one only for an address you trust: the
-code is sent there. The mobile app links this way only; its Linked environments
-section lists the links and forgets them.
+machines also needs a pasted code. Paste one only for an address you trust,
+since Supaterm sends the code there.
 
 - The access you pick is the most agents from this machine may do there. An
   agent also never gets more there than its own mode here.
@@ -527,9 +553,10 @@ it.
 You can read a thread on a linked machine without connecting this app to it. Open
 a task that was delegated there from the thread's agents, or a thread link that
 points there, and the thread opens read-only, streamed through the machine you
-are connected to over its link. It follows the thread live. On web and desktop
-it opens as a tab in the right panel, beside the thread you are in, and shows
-the same timeline as any other thread. The mobile app opens it as a sheet.
+are connected to over its link. It follows the thread live. On web and desktop it follows your
+**Settings → Chat → Subagents and side chats** preference. On mobile it opens in
+the inspector when the layout has room, or on its own screen. You can maximize
+an inspector thread and close it to return to the parent.
 
 - The view is marked **Read-only** with both machines' names. To reply, approve
   or stop the thread, choose **Connect to interact**. When the link has full
@@ -548,6 +575,18 @@ the same timeline as any other thread. The mobile app opens it as a sheet.
   usual instead.
 - You need permission to read threads on the machine you are connected to.
   Both machines need a version of Supaterm that has this view.
+
+### Continue a thread on another machine
+
+Choose **Continue on another machine** from an idle thread’s menu or the command palette. On mobile, press and hold the thread to open its menu. Pick the destination machine. If several projects there use the same repository, choose the checkout to use. If the project is missing, choose **Add project and move** to clone it there.
+
+The destination continues the conversation in a new worktree with your unpushed commits, uncommitted edits, and new files. The source copy becomes read-only and links to the destination thread. Over the Encrypted Relay, the conversation and Git bundle use the same encrypted link.
+
+An agent can also ask to move its thread. The request card lets you choose a machine, set up a link if needed, and accept or decline. An accepted move starts when the agent finishes its reply. Sending a message before then cancels the move.
+
+Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the repository uses Git submodules or Git LFS files.
+
+On a limited link, the moved thread waits for you to adopt it. Open it on the destination and choose **Make it a normal thread** to start the continuation. The app can also do this as part of the move when you’re connected to the destination with the required access.
 
 ## Manage or revoke access
 
@@ -601,7 +640,9 @@ and the agent it runs can use Git however the environment allows. A project
 that [lays out its worktrees with its own command](multi-repo-projects.md#lay-the-folder-out-yourself)
 runs that command on the host, so creating a worktree there from the client also
 needs `orchestration:operate` or `terminal:operate`; without one of them,
-removing a worktree skips the project's `remove` command.
+removing a worktree skips the project's `remove` command. Both commands also need
+[approval of their exact text](multi-repo-projects.md#approve-the-commands)
+from a client with `terminal:operate`.
 
 Settings changes, provider management, environment maintenance, and access
 management can each be granted separately. New pairings without `--scope`

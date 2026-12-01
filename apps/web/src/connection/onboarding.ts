@@ -48,7 +48,7 @@ export const connectSshEnvironment = createRuntimeCommand(connectionAtomRuntime,
 
 export const reachesEnvironment = createRuntimeCommand(connectionAtomRuntime, {
   label: "web:connection:reaches-environment",
-  execute: (input: { readonly host: string; readonly environmentId: EnvironmentId }) =>
+  execute: (input: ConnectionOnboarding.EnvironmentReachabilityInput) =>
     ConnectionOnboarding.ConnectionOnboarding.pipe(
       Effect.flatMap((onboarding) => onboarding.reaches(input)),
     ),

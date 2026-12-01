@@ -92,6 +92,9 @@ describe("command permissions", () => {
     { method: WS_METHODS.previewReportProfiles, scope: AuthPreviewOperateScope },
     { method: ORCHESTRATION_V2_WS_METHODS.stopWorkflow, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.pullRequestsGenerateReviewGuide, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.threadHandoffStart, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.threadHandoffCancel, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.threadHandoffAdopt, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.projectsCreateFromThread, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.peerLinksPairClient, scope: AuthAccessWriteScope },
     { method: WS_METHODS.peerLinksPairLink, scope: AuthAccessWriteScope },
@@ -236,6 +239,7 @@ describe("command permissions", () => {
   it.effect.each([
     { method: WS_METHODS.serverRunStorageCleanup, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
+    { method: WS_METHODS.workspaceApproveLayoutCommands, scope: AuthTerminalOperateScope },
     { method: WS_METHODS.workspaceAddTaskFolderRepository, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
     { method: WS_METHODS.providerMcpSignInComplete, scope: AuthProvidersManageScope },
@@ -268,34 +272,44 @@ describe("command permissions", () => {
       method: WS_METHODS.serverCheckOtlpEndpoint,
       scopes: [AuthSettingsWriteScope],
       settingsWriteSuffices: true,
+      input: undefined,
     },
     {
       method: WS_METHODS.serverCheckSecretSource,
       scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
       settingsWriteSuffices: false,
+      input: undefined,
     },
-  ])("requires the destination grant for $method", ({ method, scopes, settingsWriteSuffices }) =>
-    Effect.gen(function* () {
-      const registry = yield* setup;
-      const check = createCommandPermissions(runtime, method);
-      registry.set(sessions(env), AsyncResult.success(grant(true)));
-      expect(registry.get(check.permissionAtom(env))).toBe(false);
-      registry.set(
-        sessions(env),
-        AsyncResult.success({
-          ...grant(false),
-          scopes: [AuthSettingsWriteScope],
-          permissions: [AuthSettingsWriteScope],
-        }),
-      );
-      expect(registry.get(check.permissionAtom(env))).toBe(settingsWriteSuffices);
-      registry.set(
-        sessions(env),
-        AsyncResult.success({ ...grant(false), scopes, permissions: scopes }),
-      );
-      expect(registry.get(check.permissionAtom(env))).toBe(true);
-      yield* check.authorize(registry, env);
-    }),
+    {
+      method: WS_METHODS.issueTrackersConnect,
+      scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
+      settingsWriteSuffices: false,
+      input: { tracker: "jira", token: { provider: "work", reference: "op://Work/Jira/token" } },
+    },
+  ])(
+    "requires the destination grant for $method",
+    ({ method, scopes, settingsWriteSuffices, input }) =>
+      Effect.gen(function* () {
+        const registry = yield* setup;
+        const check = createCommandPermissions(runtime, method);
+        registry.set(sessions(env), AsyncResult.success(grant(true)));
+        expect(registry.get(check.permissionAtom(env, input))).toBe(false);
+        registry.set(
+          sessions(env),
+          AsyncResult.success({
+            ...grant(false),
+            scopes: [AuthSettingsWriteScope],
+            permissions: [AuthSettingsWriteScope],
+          }),
+        );
+        expect(registry.get(check.permissionAtom(env, input))).toBe(settingsWriteSuffices);
+        registry.set(
+          sessions(env),
+          AsyncResult.success({ ...grant(false), scopes, permissions: scopes }),
+        );
+        expect(registry.get(check.permissionAtom(env, input))).toBe(true);
+        yield* check.authorize(registry, env, input);
+      }),
   );
 
   it.effect.each([WS_METHODS.scheduledTasksDelete, ORCHESTRATION_V2_WS_METHODS.stopWorkflow])(

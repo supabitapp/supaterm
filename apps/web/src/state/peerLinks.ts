@@ -1,6 +1,9 @@
+import { linkBackOffer, type LinkBackOffer } from "@supaterm/client-runtime/link-batch";
+import { useNowMinute } from "../hooks/useNowMinute";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   type LinkableMachine,
+  linkableMachine,
   linkableMachines,
   linkedEnvironmentNames,
   machineLinkInput,
@@ -12,6 +15,7 @@ import {
   createPeerLinkEnvironmentAtoms,
   type LinkIntermediary,
   linkIntermediaries,
+  linkThroughRoutes,
   type LinkPairingRoute,
 } from "@supaterm/client-runtime/state/peerLinks";
 import {
@@ -21,6 +25,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import {
   AuthAccessReadScope,
+  AuthAccessWriteScope,
   type AuthMcpClientAccess,
   type EnvironmentId,
 } from "@supaterm/contracts";
@@ -247,4 +252,91 @@ export async function linkKnownMachine(input: {
   return isAtomCommandInterrupted(result)
     ? { _tag: "Interrupted" }
     : { _tag: "LinkFailed", failure: squashAtomCommandFailure(result) };
+}
+
+export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (environmentId) =>
+  peerLinkEnvironment.list({ environmentId, input: {} }),
+);
+
+export function useLinkThroughRoutes(sourceId: EnvironmentId, enabled: boolean) {
+  const { environments } = useEnvironments();
+  const writable = useEnvironmentsWithScope(environments, AuthAccessWriteScope);
+  const nowMinute = useNowMinute();
+  const readable = useEnvironmentsWithScope(environments, AuthAccessReadScope);
+  const hosts = environments
+    .filter(
+      (environment) =>
+        enabled &&
+        environment.environmentId !== sourceId &&
+        environment.connection.phase === "connected" &&
+        supportsLinkPairingForLink(environment.serverConfig) &&
+        readable.has(environment.environmentId) &&
+        writable.has(environment.environmentId),
+    )
+    .map((environment) => environment.environmentId);
+  const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(hosts)));
+  return linkThroughRoutes({
+    sourceEnvironmentId: sourceId,
+    hosts: hosts.map((environmentId, index) => {
+      const list = lists[index];
+      return { environmentId, links: list?._tag === "Success" ? list.value.links : [] };
+    }),
+    now: DateTime.makeUnsafe(nowMinute),
+  });
+}
+
+const NOT_OFFERED: LinkBackOffer = { kind: "hidden" };
+
+export function useLinkBackOffers(
+  sourceId: EnvironmentId,
+  targetIds: ReadonlyArray<EnvironmentId>,
+  enabled: boolean,
+) {
+  const { environments } = useEnvironments();
+  const writable = useEnvironmentsWithScope(environments, AuthAccessWriteScope);
+  const sourceEnvironment = environments.find(
+    (environment) => environment.environmentId === sourceId,
+  );
+  const source = sourceEnvironment && linkableMachine(sourceEnvironment);
+  const wanted = new Set(targetIds);
+  const readable = useEnvironmentsWithScope(environments, AuthAccessReadScope);
+  const targets = environments.filter((environment) => wanted.has(environment.environmentId));
+  const listed = targets
+    .filter(
+      (target) =>
+        enabled &&
+        target.connection.phase === "connected" &&
+        supportsPeerLinks(target.serverConfig) &&
+        readable.has(target.environmentId) &&
+        writable.has(target.environmentId),
+    )
+    .map((target) => target.environmentId);
+  const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(listed)));
+  const offers = new Map<EnvironmentId, LinkBackOffer>();
+  for (const target of targets) {
+    if (source === undefined) break;
+    const list = lists[listed.indexOf(target.environmentId)];
+    offers.set(
+      target.environmentId,
+      linkBackOffer({
+        source: {
+          environmentId: sourceId,
+          connected: source.connected,
+          writable: writable.has(sourceId),
+          urls: source.urls,
+        },
+        target: {
+          connected: target.connection.phase === "connected",
+          offersLinks: supportsPeerLinks(target.serverConfig),
+          writable: writable.has(target.environmentId),
+          links: list?._tag === "Success" ? list.value.links : null,
+        },
+      }),
+    );
+  }
+  return {
+    source: source ?? null,
+    offerFor: (targetId: EnvironmentId | null): LinkBackOffer =>
+      (targetId === null ? undefined : offers.get(targetId)) ?? NOT_OFFERED,
+  };
 }

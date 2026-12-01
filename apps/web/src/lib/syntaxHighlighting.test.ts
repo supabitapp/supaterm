@@ -1,8 +1,46 @@
-import { getFiletypeFromFileName } from "@pierre/diffs";
-import { describe, expect, it } from "vite-plus/test";
+import { createHighlighter, getFiletypeFromFileName } from "@pierre/diffs";
+import { describe, expect, it, vi } from "vite-plus/test";
 
+import * as themeSyntax from "../themeSyntax";
 import { getSyntaxHighlighterPromise } from "./syntaxHighlighting";
 import { resolveDiffThemeName } from "./diffRendering";
+
+it.each(["highlights", "shiki-wasm"] as const)(
+  "applies imported syntax colors with %s",
+  async (backend) => {
+    const highlighter = await createHighlighter(backend);
+    using _highlighter = { [Symbol.dispose]: () => highlighter.dispose() };
+    await highlighter.loadLanguages(["typescript"]);
+    using _palette = vi
+      .spyOn(themeSyntax, "getAppliedThemeSyntax")
+      .mockImplementation((appearance) =>
+        appearance === "dark"
+          ? {
+              keyword: { color: "#ff00ff" },
+              foreground: { color: backend === "highlights" ? "#aabbcc" : "#ccbbaa" },
+            }
+          : undefined,
+      );
+    const loaded = new Promise<void>((resolve) => {
+      const unsubscribe = themeSyntax.subscribeToThemeSyntax(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+    expect(resolveDiffThemeName("dark")).toBe("pierre-dark");
+    await loaded;
+    const theme = resolveDiffThemeName("dark");
+    const { tokens } = highlighter.codeToTokens("if (x) {}", { lang: "typescript", theme });
+    expect(tokens[0]?.[0]?.content.trim()).toBe("if");
+    expect(tokens[0]?.[0]?.color?.toLowerCase()).toBe("#ff00ff");
+    expect(tokens[0]?.find((token) => token.content.includes("x"))?.color?.toLowerCase()).toBe(
+      backend === "highlights" ? "#aabbcc" : "#ccbbaa",
+    );
+    expect(resolveDiffThemeName("light")).toBe(
+      backend === "highlights" ? "supaterm-light" : "pierre-light",
+    );
+  },
+);
 
 describe("dialect file types", () => {
   it.each([

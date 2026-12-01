@@ -442,12 +442,19 @@ The target runtime and interaction modes may not be broader than the caller's.
 Stable command and message IDs are derived from `clientRequestId` for
 idempotent retries.
 
+Use `outputSchema` on `supaterm_thread_send` or `supaterm_thread_launch` to request a result that the caller can read as JSON. A send that requests a result starts its own turn and queues behind any active turn.
+
+### `supaterm_submit_output`
+
+The agent submits JSON text matching the schema in its prompt. A rejected submission tells the agent what to correct. An accepted submission replaces any earlier result for the active turn. A later turn can also submit a missing result for the most recent completed turn that requested one, provided its conversation still includes that turn.
+
 ### `supaterm_thread_wait`
 
 Waits for a selected run to become `completed`, `failed`, `cancelled`,
 `interrupted`, or `rolled_back`. Without `runId`, it pins the latest run at call
 time; an idle thread returns immediately. A timeout reports the latest durable
-status and does not cancel work.
+status and does not cancel work. `output` carries the submitted value. Set
+`untilOutput` to keep waiting if the selected run completed and still owes a result.
 
 ### `supaterm_thread_interrupt`
 

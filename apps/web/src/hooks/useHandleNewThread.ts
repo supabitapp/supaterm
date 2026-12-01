@@ -127,13 +127,14 @@ export function createNewThreadHandler(router: AnyRouter) {
     const currentRouteTarget = getCurrentRouteTarget();
     const carrySourceShell =
       currentRouteTarget?.kind === "server" ? readThreadShell(currentRouteTarget.threadRef) : null;
-    const carrySourceComposer = currentRouteTarget
-      ? getComposerDraft(
-          currentRouteTarget.kind === "server"
-            ? currentRouteTarget.threadRef
-            : currentRouteTarget.draftId,
-        )
-      : null;
+    const carrySourceComposer =
+      currentRouteTarget && currentRouteTarget.kind !== "linked"
+        ? getComposerDraft(
+            currentRouteTarget.kind === "server"
+              ? currentRouteTarget.threadRef
+              : currentRouteTarget.draftId,
+          )
+        : null;
     const composerActiveProvider = draftModelSelectionApplies(
       carrySourceComposer,
       threadHasStarted(carrySourceShell),
@@ -211,11 +212,12 @@ export function createNewThreadHandler(router: AnyRouter) {
       !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
         ? reusableStoredDraftThread
         : null;
-    const latestActiveDraftThread: DraftThreadState | null = currentRouteTarget
-      ? currentRouteTarget.kind === "server"
-        ? getDraftThread(currentRouteTarget.threadRef)
-        : getDraftSession(currentRouteTarget.draftId)
-      : null;
+    const latestActiveDraftThread: DraftThreadState | null =
+      currentRouteTarget && currentRouteTarget.kind !== "linked"
+        ? currentRouteTarget.kind === "server"
+          ? getDraftThread(currentRouteTarget.threadRef)
+          : getDraftSession(currentRouteTarget.draftId)
+        : null;
     if (emptyStoredDraftThread) {
       return (async () => {
         const isDraftAlreadyOpen =
@@ -453,7 +455,7 @@ export function useHandleNewThread() {
   const activeThread = useQuietThreadShell(routeThreadRef);
   const getDraftThread = useComposerDraftStore((store) => store.getDraftThread);
   const activeDraftThread = useComposerDraftStore(() =>
-    routeTarget
+    routeTarget && routeTarget.kind !== "linked"
       ? routeTarget.kind === "server"
         ? getDraftThread(routeTarget.threadRef)
         : useComposerDraftStore.getState().getDraftSession(routeTarget.draftId)

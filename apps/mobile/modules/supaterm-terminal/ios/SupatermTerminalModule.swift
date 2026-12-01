@@ -32,6 +32,10 @@ public class SupatermTerminalModule: Module {
         view.fontSize = CGFloat(fontSize)
       }
 
+      Prop("fontFamily") { (view: SupatermTerminalView, fontFamily: String) in
+        view.fontFamily = fontFamily
+      }
+
       Prop("focusRequest") { (view: SupatermTerminalView, focusRequest: Double) in
         view.focusRequest = focusRequest
       }

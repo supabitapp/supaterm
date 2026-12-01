@@ -108,6 +108,10 @@ export const queuedThreadKeysAtom = Atom.make((get): ReadonlySet<string> => {
   return keys;
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:queued-thread-keys"));
 
+export function threadHasQueuedMessages(threadKey: string): boolean {
+  return appAtomRegistry.get(queuedThreadKeysAtom).has(threadKey);
+}
+
 export function useQueuedThreadKeys(): ReadonlySet<string> {
   return useAtomValue(queuedThreadKeysAtom);
 }

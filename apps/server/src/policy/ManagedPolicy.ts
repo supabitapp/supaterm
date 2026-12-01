@@ -70,7 +70,7 @@ export const loadedPolicy = Effect.fn("ManagedPolicy.loadedPolicy")(function* (
  */
 export function deniedBy(
   policy: Pick<ManagedPolicy["Service"], "document">,
-  capability: "previewTunnel",
+  capability: "previewTunnel" | "worktreeLayoutCommands",
 ): string | undefined {
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
@@ -129,8 +129,15 @@ function summarizeLimits(
   document: ManagedPolicyDocument,
   lockedInstanceFields: Readonly<Record<string, ReadonlyArray<string>>>,
 ): LimitsSummary {
-  const { maxRuntimeMode, clients, browserCookieImport, previewTunnel, providers, updates } =
-    document.limits ?? {};
+  const {
+    maxRuntimeMode,
+    clients,
+    browserCookieImport,
+    previewTunnel,
+    worktreeLayoutCommands,
+    providers,
+    updates,
+  } = document.limits ?? {};
   const relay = ManagedLimits.allowsRelay({ document });
   return {
     ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
@@ -138,6 +145,7 @@ function summarizeLimits(
     ...(relay ? {} : { relay: false }),
     ...(browserCookieImport === undefined ? {} : { browserCookieImport }),
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
+    ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {

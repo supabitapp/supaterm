@@ -80,6 +80,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Run a scheduled task", msg("Run a scheduled task")],
   ["Manage queued messages", msg("Manage queued messages")],
   ["Handle pending questions", msg("Handle pending questions")],
+  ["Submit the result", msg("Submit the result")],
   ["List queued messages", msg("List queued messages")],
   ["Read a queued message", msg("Read a queued message")],
   ["Edit a queued message", msg("Edit a queued message")],

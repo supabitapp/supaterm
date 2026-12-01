@@ -374,7 +374,7 @@ function FontFamilySettingsRow({
   const [lastValue, setLastValue] = useState(value);
   if (lastValue !== value) {
     setLastValue(value);
-    setDraft(value);
+    if (draft.trim() !== value) setDraft(value);
     setDraftSettled(true);
   }
   const timerValueRef = useRef(value);
@@ -396,19 +396,23 @@ function FontFamilySettingsRow({
   );
   const acceptsFamily = (candidate: string) =>
     isFontFamilyAvailable(candidate) && (!requireMonospace || isMonospaceFamily(candidate));
+  const draftTrimmed = draft.trim();
   const commitDraft = (next: string) => {
     setDraftSettled(true);
-    if (next.trim().length === 0 || acceptsFamily(next)) {
-      onValueChange(next);
-    }
+    const normalized = next.trim();
+    if (normalized.length > 0 && !acceptsFamily(normalized)) return false;
+    if (normalized !== value) onValueChange(normalized);
+    return true;
   };
   const flushDraft = () => {
-    if (commitTimerRef.current === null) return;
-    window.clearTimeout(commitTimerRef.current);
-    commitTimerRef.current = null;
-    commitDraft(draft);
+    let committed = false;
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+      committed = commitDraft(draft);
+    }
+    if (committed || draftTrimmed === value) setDraft(draftTrimmed);
   };
-  const draftTrimmed = draft.trim();
   const draftPending = draftSettled && draftTrimmed.length > 0 && draftTrimmed !== trimmed;
   const resetToDefault = () => {
     if (commitTimerRef.current !== null) {
@@ -467,7 +471,10 @@ function FontFamilySettingsRow({
         onKeyDown={(event) => {
           if (isImeComposing(event)) return;
           if (event.key === "Enter") flushDraft();
-          if (event.key === "Escape") {
+          if (
+            event.key === "Escape" &&
+            (draftTrimmed !== trimmed || (!draftSettled && draft !== value))
+          ) {
             // Discard uncommitted typing without closing the settings page,
             // which is what an unhandled Escape does.
             event.preventDefault();

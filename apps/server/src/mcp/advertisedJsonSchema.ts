@@ -70,6 +70,22 @@ const mergeTaggedObjects = (branches: ReadonlyArray<unknown>): JsonObject | unde
   return { type: "object", properties, required: [tag, ...requiredByAll] };
 };
 
+const plainMapAlternative = (branches: ReadonlyArray<unknown>) => {
+  if (branches.length !== 2) return undefined;
+  const map = branches.find(
+    (branch) =>
+      Predicate.isObject(branch) && branch.type === "object" && Object.keys(branch).length === 1,
+  );
+  const hasObjectArray = branches.some(
+    (branch) =>
+      Predicate.isObject(branch) &&
+      branch.type === "array" &&
+      Predicate.isObject(branch.items) &&
+      branch.items.type === "object",
+  );
+  return hasObjectArray ? map : undefined;
+};
+
 const compact = (schema: unknown, optional: boolean): unknown => {
   if (Array.isArray(schema)) return schema.map((item) => compact(item, false));
   if (!Predicate.isObject(schema)) return schema;
@@ -94,7 +110,10 @@ const compact = (schema: unknown, optional: boolean): unknown => {
       .flatMap((branch) => (isBareAnyOf(branch) ? branch.anyOf : [branch]))
       .filter((branch) => !(optional && isNullSchema(branch)) && !isJsonStringSchema(branch));
     const { anyOf: _anyOf, ...rest } = result;
-    const only = branches.length === 1 ? branches[0] : mergeTaggedObjects(branches);
+    const only =
+      branches.length === 1
+        ? branches[0]
+        : (mergeTaggedObjects(branches) ?? plainMapAlternative(branches));
     result = Predicate.isObject(only) ? { ...only, ...rest } : { ...rest, anyOf: branches };
   }
   return result;

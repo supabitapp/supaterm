@@ -4,7 +4,6 @@ import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
-export { CODE_FONT_FAMILY as THREAD_LIST_V2_MONO_FONT } from "../../lib/fonts";
 export const THREAD_LIST_V2_SCREEN_INSET_CLASS_NAME = "px-5";
 export const THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME = "px-3 py-2.5";
 export const THREAD_LIST_V2_ROW_DIVIDER_CLASS_NAME = "ml-5 h-px bg-border-subtle";

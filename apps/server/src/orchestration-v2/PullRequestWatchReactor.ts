@@ -138,6 +138,7 @@ type WatchEndReason =
   | "unreadable"
   | "comment-limit"
   | "done"
+  | "moved"
   | "subagent"
   | "stopped";
 
@@ -584,11 +585,13 @@ export const make = Effect.gen(function* () {
 
   // A merged snapshot still gets one read, so the wake can name the merge commit.
   const endsWithoutRead = ({ thread }: WatchTarget): WatchEndReason | undefined =>
-    thread.doneOverride === "done" || thread.doneAt !== null
-      ? "done"
-      : !isListedThreadLineage(thread.lineage)
-        ? "subagent"
-        : undefined;
+    thread.handoff?.state === "departed"
+      ? "moved"
+      : thread.doneOverride === "done" || thread.doneAt !== null
+        ? "done"
+        : !isListedThreadLineage(thread.lineage)
+          ? "subagent"
+          : undefined;
 
   const eachTarget = <E>(
     group: WatchGroup,
@@ -812,6 +815,7 @@ export const make = Effect.gen(function* () {
         ending.push([target, reason]);
         continue;
       }
+      if (target.thread.handoff?.state === "departing") continue;
       // Group by project because checkout access differs; one failure must not end another project's watches.
       const key = `${target.thread.projectId} ${threadPullRequestKeyOf(target.link)}`;
       byPullRequest.set(key, [...(byPullRequest.get(key) ?? []), target]);

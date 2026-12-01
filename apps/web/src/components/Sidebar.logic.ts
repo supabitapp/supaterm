@@ -4,7 +4,8 @@ import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2P
 import { threadPullRequestSearchTerms } from "@supaterm/shared/threadPullRequests";
 import * as React from "react";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
-import { isShownUnderParent } from "@supaterm/client-runtime/state/threads";
+import { threadKey as threadEntityKey } from "@supaterm/client-runtime/state/entities";
+import { isShownUnderParent, movedThreadCopyKeys } from "@supaterm/client-runtime/state/threads";
 import {
   type ContextMenuItem,
   isOrchestrationV2RunNotYetRunning,
@@ -566,13 +567,21 @@ export function isSidebarHiddenThread(
 export function filterSidebarV2VisibleThreads<
   T extends Pick<SidebarThreadSummary, "archivedAt" | "environmentId" | "id" | "lineage"> & {
     projectId: string;
+    handoff?: SidebarThreadSummary["handoff"];
   },
 >(threads: readonly T[], scope: SidebarScope, delegatedUnderParent: ReadonlySet<string>): T[] {
-  return threads.filter(
+  const listed = threads.filter(
     (thread) =>
       thread.archivedAt === null &&
       !isSidebarHiddenThread(thread, delegatedUnderParent) &&
       isInSidebarScope(scope, thread.environmentId, thread.projectId),
+  );
+  const movedCopies = movedThreadCopyKeys(listed);
+  return listed.filter(
+    (thread) =>
+      !movedCopies.has(
+        threadEntityKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      ),
   );
 }
 

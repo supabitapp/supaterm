@@ -1,12 +1,22 @@
-import { AuthMcpClientAccess, EnvironmentId, type PeerLinkSummary } from "@supaterm/contracts";
+import {
+  AuthMcpClientAccess,
+  EnvironmentId,
+  PeerLinkError,
+  peerLinkFailureKind,
+  type PeerLinkSummary,
+} from "@supaterm/contracts";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as References from "effect/References";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Stdio from "effect/Stdio";
+import * as Stream from "effect/Stream";
 import * as Argument from "effect/cli/Argument";
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
@@ -16,15 +26,12 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { expandHomePath } from "../os-jank.ts";
 import { authLocationFlags, type CliAuthLocationFlags, resolveCliAuthConfig } from "./config.ts";
 
-/**
- * Links live in this environment's database and secret store, so these
- * commands work whether or not its server is running.
- */
 const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A, E>(
   flags: CliAuthLocationFlags,
   run: (links: PeerLinks.PeerLinks["Service"]) => Effect.Effect<A, E>,
@@ -34,6 +41,9 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
   const config = yield* resolveCliAuthConfig(flags, logLevel, options);
   return yield* PeerLinks.PeerLinks.pipe(
     Effect.flatMap(run),
+    Effect.catchIf(Schema.is(PeerLinkError), (error) =>
+      Effect.fail(new CliError.UserError({ cause: error, userMessage: error.message })),
+    ),
     Effect.provide(
       PeerLinks.layer.pipe(
         Layer.provide(
@@ -74,12 +84,121 @@ const formatLinks = (links: ReadonlyArray<PeerLinkSummary>) =>
         )
         .join("\n\n")}\n`;
 
+export class EnvironmentLinkUsageError extends Schema.TaggedError<EnvironmentLinkUsageError>()(
+  "EnvironmentLinkUsageError",
+  { detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class EnvironmentLinkBatchError extends Schema.TaggedError<EnvironmentLinkBatchError>()(
+  "EnvironmentLinkBatchError",
+  { failed: Schema.Number, total: Schema.Number },
+) {
+  override get message(): string {
+    return `${this.failed} of ${this.total} environments were not linked.`;
+  }
+}
+
+const LINK_BATCH_CONCURRENCY = 4;
+
+const FAILURE_KIND_LABELS = {
+  unreachable: "unreachable",
+  code_refused: "code refused",
+  wrong_environment: "wrong environment answered",
+  other: "failed",
+} as const;
+
+const linkBatchEntryName = (entry: { readonly line: number; readonly url: string }) => {
+  const parsed = URL.parse(entry.url);
+  return parsed !== null && (parsed.protocol === "https:" || parsed.protocol === "http:")
+    ? parsed.origin
+    : `line ${entry.line}`;
+};
+
+const parseLinkBatch = (text: string) =>
+  text.split(/\r?\n/).flatMap((raw, index) => {
+    const fields = raw.trim().split(/\s+/);
+    if (raw.trim().length === 0 || raw.trim().startsWith("#")) return [];
+    const [url, pairingCode] = fields;
+    return [
+      url !== undefined && pairingCode !== undefined && fields.length === 2
+        ? { line: index + 1, url, pairingCode }
+        : { line: index + 1, url: url ?? "", pairingCode: null },
+    ];
+  });
+
+const linkBatch = Effect.fn("environment.linkBatch")(function* (
+  links: PeerLinks.PeerLinks["Service"],
+  text: string,
+  access: AuthMcpClientAccess,
+  relayUrl: string | undefined,
+) {
+  const entries = parseLinkBatch(text);
+  if (entries.length === 0) {
+    return yield* new EnvironmentLinkUsageError({
+      detail: "Nothing to link: expected lines of `<url> <pairing-code>`.",
+    });
+  }
+  const outcomes = yield* Effect.forEach(
+    entries,
+    (entry) =>
+      entry.pairingCode === null
+        ? Effect.succeed({
+            linked: false,
+            text: `line ${entry.line}: failed: expected \`<url> <pairing-code>\``,
+          })
+        : links
+            .linkUnlessLinked({
+              url: entry.url,
+              pairingCode: entry.pairingCode,
+              access,
+              ...(relayUrl !== undefined ? { relayUrl } : {}),
+            })
+            .pipe(
+              Effect.map(({ link, alreadyLinked }) => ({
+                linked: true,
+                text: alreadyLinked
+                  ? `${linkBatchEntryName(entry)}: already linked as ${link.label} (${link.environmentId}), left as it is`
+                  : `${linkBatchEntryName(entry)}: linked ${link.label} (${link.environmentId}) with ${link.access} access`,
+              })),
+              Effect.catch((error) =>
+                Effect.succeed({
+                  linked: false,
+                  text: `${linkBatchEntryName(entry)}: ${FAILURE_KIND_LABELS[peerLinkFailureKind(error)]}: ${error.message}`,
+                }),
+              ),
+            ),
+    { concurrency: LINK_BATCH_CONCURRENCY },
+  );
+  const failed = outcomes.filter((outcome) => !outcome.linked).length;
+  yield* Console.log(
+    `${outcomes.map((outcome) => outcome.text).join("\n")}\n\n${outcomes.length - failed} of ${outcomes.length} linked.\n`,
+  );
+  if (failed > 0) {
+    return yield* new EnvironmentLinkBatchError({ failed, total: outcomes.length });
+  }
+});
+
+const readLinkBatch = Effect.fn("environment.readLinkBatch")(function* (from: string) {
+  if (from === "-") {
+    return yield* Stdio.Stdio.pipe(
+      Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+    );
+  }
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString(yield* expandHomePath(from));
+});
+
 const environmentLinkCommand = Command.make("link", {
   ...authLocationFlags,
   url: Argument.String("url").pipe(
     Argument.withDescription(
       "Where the other environment answers: its https, Tailscale, loopback or Encrypted Relay address.",
     ),
+    Argument.optional,
   ),
   alternateUrl: Flag.String("url").pipe(
     Flag.withDescription("Another address for the same environment, tried after the first."),
@@ -87,10 +206,17 @@ const environmentLinkCommand = Command.make("link", {
   ),
   pairingCode: Flag.String("pairing-code").pipe(
     Flag.withDescription("A pairing code from the other environment (`supaterm pair` there)."),
+    Flag.optional,
   ),
   relayUrl: Flag.String("relay-url").pipe(
     Flag.withDescription(
       "The relay server an Encrypted Relay address goes through, when it is not the default one.",
+    ),
+    Flag.optional,
+  ),
+  from: Flag.String("from").pipe(
+    Flag.withDescription(
+      "Link several environments: a file with one `<url> <pairing-code>` per line, or - for stdin. Environments already linked are left as they are.",
     ),
     Flag.optional,
   ),
@@ -105,20 +231,44 @@ const environmentLinkCommand = Command.make("link", {
     "Link another Supaterm environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
-    runWithPeerLinks(flags, (links) =>
-      Effect.gen(function* () {
-        const linked = yield* links.link({
-          url: flags.url,
-          alternateUrls: flags.alternateUrl,
-          pairingCode: flags.pairingCode,
-          access: flags.access,
-          ...(Option.isSome(flags.relayUrl) ? { relayUrl: flags.relayUrl.value } : {}),
-        });
-        yield* Console.log(
-          `Linked ${linked.label} (${linked.environmentId}) with ${linked.access} access, until ${DateTime.formatIso(linked.expiresAt)}.\n`,
+    Effect.gen(function* () {
+      if (Option.isSome(flags.from)) {
+        if (
+          Option.isSome(flags.url) ||
+          Option.isSome(flags.pairingCode) ||
+          flags.alternateUrl.length > 0
+        ) {
+          return yield* new EnvironmentLinkUsageError({
+            detail: "--from takes its addresses and pairing codes from the file.",
+          });
+        }
+        const text = yield* readLinkBatch(flags.from.value);
+        return yield* runWithPeerLinks(flags, (links) =>
+          linkBatch(links, text, flags.access, Option.getOrUndefined(flags.relayUrl)),
         );
-      }),
-    ),
+      }
+      if (Option.isNone(flags.url) || Option.isNone(flags.pairingCode)) {
+        return yield* new EnvironmentLinkUsageError({
+          detail: "Give an address and --pairing-code, or --from <file>.",
+        });
+      }
+      const url = flags.url.value;
+      const pairingCode = flags.pairingCode.value;
+      return yield* runWithPeerLinks(flags, (links) =>
+        Effect.gen(function* () {
+          const linked = yield* links.link({
+            url,
+            alternateUrls: flags.alternateUrl,
+            pairingCode,
+            access: flags.access,
+            ...(Option.isSome(flags.relayUrl) ? { relayUrl: flags.relayUrl.value } : {}),
+          });
+          yield* Console.log(
+            `Linked ${linked.label} (${linked.environmentId}) with ${linked.access} access, until ${DateTime.formatIso(linked.expiresAt)}.\n`,
+          );
+        }),
+      );
+    }),
   ),
 );
 

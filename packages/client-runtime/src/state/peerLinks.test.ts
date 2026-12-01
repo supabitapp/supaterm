@@ -34,6 +34,7 @@ import {
   createPeerLinkEnvironmentAtoms,
   incomingLinkNames,
   linkIntermediaries,
+  linkThroughRoutes,
 } from "./peerLinks.ts";
 
 // regression: #40544 earlier messages vanished when a linked thread's view opened again
@@ -218,6 +219,37 @@ describe("linkIntermediaries", () => {
       { environmentId: id("later"), label: "later" },
     ]);
   });
+});
+
+it("keeps the first answering full-access intermediary and its relay address", () => {
+  const relayUrl = "wss://relay.example/tunnel";
+  const routes = linkThroughRoutes({
+    sourceEnvironmentId: id("source"),
+    now,
+    hosts: [
+      { environmentId: id("source"), links: [link({ environmentId: id("own") })] },
+      {
+        environmentId: id("via"),
+        links: [
+          link({ relayUrl }),
+          link({ environmentId: id("source") }),
+          link({ environmentId: id("supervised"), access: "approval-required" }),
+          link({ environmentId: id("down"), status: "unreachable" }),
+          link({ environmentId: id("lapsed"), expiresAt: now }),
+        ],
+      },
+      { environmentId: id("later"), links: [link({})] },
+    ],
+  });
+  expect([...routes.values()]).toEqual([
+    {
+      viaEnvironmentId: id("via"),
+      environmentId: vps,
+      label: link({}).label,
+      urls: link({}).urls,
+      relayUrl,
+    },
+  ]);
 });
 
 describe("refreshNamesLacking", () => {

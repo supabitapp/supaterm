@@ -7,6 +7,8 @@ import { openCommandPalette } from "../commandPaletteBus";
 import { useCommandPaletteStore } from "../commandPaletteStore";
 import { LAST_USED_PROJECT_STORAGE_KEY } from "../hooks/useHandleNewThread";
 import { removeLocalStorageItem } from "../hooks/useLocalStorage";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+import { registerTerminalFocusTarget } from "../lib/terminalFocus";
 import { makeThreadFixture } from "../test-fixtures";
 import type { Project, Thread } from "../types";
 import { CommandPalette } from "./CommandPalette";
@@ -46,6 +48,7 @@ vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => entities.projects,
   useThreadShells: () => entities.threads,
+  useVisibleThreadShells: () => entities.threads,
 }));
 
 function setup(
@@ -80,6 +83,40 @@ function makeProject(title: string): Project {
 }
 
 describe("CommandPalette open intents", () => {
+  it("cycles the terminal and focuses it when the palette closes", async () => {
+    const activeThread = makeThreadFixture({ id: ThreadId.make("cycle-palette") });
+    const threadRef = { environmentId: activeThread.environmentId, threadId: activeThread.id };
+    setup({ activeThread });
+    const drawer = useTerminalUiStateStore.getState();
+    drawer.newTerminal(threadRef, "first");
+    drawer.newTerminal(threadRef, "second");
+    await using screen = await render(
+      <CommandPalette>
+        <input data-terminal-owner="drawer" aria-label="First terminal" />
+      </CommandPalette>,
+    );
+    const input = screen.getByLabelText("First terminal").element() as HTMLInputElement;
+    using _target = {
+      [Symbol.dispose]: registerTerminalFocusTarget({
+        threadRef,
+        terminalId: "first",
+        focus: () => {
+          input.focus();
+          return document.activeElement === input;
+        },
+      }),
+    };
+    openCommandPalette({ query: "Next terminal" });
+    await userEvent.click(page.getByRole("option", { name: /Next terminal/ }));
+    await expect.element(screen.getByLabelText("First terminal")).toHaveFocus();
+    expect(
+      selectThreadTerminalUiState(
+        useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+        threadRef,
+      ).activeTerminalId,
+    ).toBe("first");
+  });
+
   it("drags a searched thread into the current composer without navigating", async () => {
     const environmentId = EnvironmentId.make("remote");
     const threadId = ThreadId.make("dragged-thread");

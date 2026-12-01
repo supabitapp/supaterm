@@ -1,5 +1,8 @@
 import {
   type EnvironmentId,
+  isMovedThreadId,
+  linkOriginIsFenced,
+  type OrchestrationV2ThreadShell,
   type PeerLinkSummary,
   type PeerLinkThreadInput,
   WS_METHODS,
@@ -62,11 +65,10 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     tag: WS_METHODS.peerLinksNames,
     staleTimeMs: 10_000,
   });
-  const refreshLinks = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
-    Effect.sync(() => {
-      registry.refresh(list({ environmentId, input: {} }));
-      registry.refresh(names({ environmentId, input: {} }));
-    });
+  const refreshLinks = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) => {
+    registry.refresh(list({ environmentId, input: {} }));
+    registry.refresh(names({ environmentId, input: {} }));
+  };
   /**
    * What a view of the thread last showed. It outlives the subscription for a while, so coming
    * back to the view shows the thread at once while the stream starts again.
@@ -111,6 +113,7 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-data:peer-links:thread-view:${key}`));
   });
   return {
+    refreshLinks,
     list,
     lists: (environmentIds: ReadonlyArray<EnvironmentId>) => lists(environmentIds.join("\n")),
     names,
@@ -134,12 +137,18 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     link: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:link",
       tag: WS_METHODS.peerLinksLink,
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
+    }),
+    linkInBatch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:link-in-batch",
+      tag: WS_METHODS.peerLinksLink,
     }),
     unlink: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:unlink",
       tag: WS_METHODS.peerLinksUnlink,
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
     threadView: (target: LinkedThreadViewTarget) => threadView(threadViewKey(target)),
     lastThreadView: (target: LinkedThreadViewTarget) => lastThreadView(threadViewKey(target)),
@@ -172,10 +181,90 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
   };
 }
+
+export function createThreadHandoffEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  const sameThread = {
+    mode: "singleFlight" as const,
+    key: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: { threadId: string };
+    }) => JSON.stringify([target.environmentId, target.input.threadId]),
+  };
+  const adopt = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:thread-handoff:adopt",
+    tag: WS_METHODS.threadHandoffAdopt,
+    concurrency: sameThread,
+  });
+  return {
+    adopt,
+    options: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:thread-handoff:options",
+      tag: WS_METHODS.threadHandoffOptions,
+      staleTimeMs: 15_000,
+    }),
+    start: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:thread-handoff:start",
+      tag: WS_METHODS.threadHandoffStart,
+      concurrency: sameThread,
+      onSuccess: (_target, registry, moved) =>
+        moved.state === "departed"
+          ? adopt
+              .run(registry, {
+                environmentId: moved.environmentId,
+                input: { threadId: moved.threadId },
+              })
+              .pipe(Effect.ignore)
+          : Effect.void,
+    }),
+    cancel: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:thread-handoff:cancel",
+      tag: WS_METHODS.threadHandoffCancel,
+      concurrency: sameThread,
+    }),
+  };
+}
+
+type ThreadHandoff = NonNullable<OrchestrationV2ThreadShell["handoff"]>;
+
+export const threadAwaitsAdoption = (thread: {
+  readonly id: string;
+  readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"] | null;
+}): boolean =>
+  isMovedThreadId(thread.id) && thread.linkOrigin != null && linkOriginIsFenced(thread.linkOrigin);
+
+export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
+  handoff == null || handoff.state === "failed";
+
+export const defaultHandoffTarget = <
+  Option extends {
+    readonly environmentId: EnvironmentId;
+    readonly reason: string | null;
+    readonly projectSelectionRequired?: boolean;
+  },
+>(
+  options: ReadonlyArray<Option>,
+  preferred: EnvironmentId | null | undefined,
+): Option | undefined => {
+  const movable = options.filter(
+    (option) => option.reason === null || option.projectSelectionRequired,
+  );
+  return (
+    movable.find((option) => option.environmentId === preferred) ??
+    (movable.length === 1 ? movable[0] : undefined)
+  );
+};
+
+export const threadHandoffClosesComposer = (
+  handoff: ThreadHandoff | null | undefined,
+): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
+  handoff?.state === "departing" || handoff?.state === "departed";
 
 const EXPIRY_WARNING_DAYS = 5;
 
@@ -280,4 +369,44 @@ export function linkIntermediaries(input: {
       ? [{ environmentId, label }]
       : [],
   );
+}
+
+export interface LinkThroughRoute {
+  readonly viaEnvironmentId: EnvironmentId;
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly urls: ReadonlyArray<string>;
+  readonly relayUrl?: string;
+}
+
+export function linkThroughRoutes(input: {
+  readonly sourceEnvironmentId: EnvironmentId;
+  readonly hosts: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly links: ReadonlyArray<PeerLinkSummary>;
+  }>;
+  readonly now: DateTime.Utc;
+}): ReadonlyMap<EnvironmentId, LinkThroughRoute> {
+  const routes = new Map<EnvironmentId, LinkThroughRoute>();
+  for (const host of input.hosts) {
+    if (host.environmentId === input.sourceEnvironmentId) continue;
+    for (const link of host.links) {
+      if (
+        link.environmentId === input.sourceEnvironmentId ||
+        link.access !== "full-access" ||
+        routes.has(link.environmentId) ||
+        peerLinkHealth(link, input.now).kind !== "reachable"
+      ) {
+        continue;
+      }
+      routes.set(link.environmentId, {
+        viaEnvironmentId: host.environmentId,
+        environmentId: link.environmentId,
+        label: link.label,
+        urls: link.urls,
+        ...(link.relayUrl === undefined ? {} : { relayUrl: link.relayUrl }),
+      });
+    }
+  }
+  return routes;
 }

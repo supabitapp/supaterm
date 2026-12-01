@@ -159,21 +159,15 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
 });
 
 const readLoginShellOutput = Effect.fn("readLoginShellOutput")(
-  function* (shell: string) {
+  function* (shell: string, names: ReadonlyArray<string>) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const child = yield* spawner.spawn(
-      ChildProcess.make(
-        shell,
-        ["-ilc", buildEnvironmentCaptureCommand(shell, LOGIN_SHELL_ENV_NAMES)],
-        {
-          stdin: "ignore",
-          stdout: "pipe",
-          stderr: "ignore",
-          // A profile that traps SIGTERM would otherwise hold the scope open
-          // past the timeout while cleanup waits for the exit.
-          forceKillAfter: "1 second",
-        },
-      ),
+      ChildProcess.make(shell, ["-ilc", buildEnvironmentCaptureCommand(shell, names)], {
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "ignore",
+        forceKillAfter: "1 second",
+      }),
     );
     const [stdout, exitCode] = yield* Effect.all(
       [Stream.mkString(Stream.decodeText(child.stdout)), child.exitCode],
@@ -181,7 +175,7 @@ const readLoginShellOutput = Effect.fn("readLoginShellOutput")(
     );
     if (exitCode === 0) return stdout;
     yield* Effect.logWarning(
-      `Login shell ${shell} exited with code ${exitCode} while reading PATH.`,
+      `Login shell ${shell} exited with code ${exitCode} while reading its environment.`,
     );
     return "";
   },
@@ -199,7 +193,7 @@ export const refreshPathFromLoginShell = Effect.fn("refreshPathFromLoginShell")(
   const [shell] = listLoginShellCandidates(platform, env.SHELL);
   if (!shell) return;
 
-  const output = yield* readLoginShellOutput(shell).pipe(
+  const output = yield* readLoginShellOutput(shell, LOGIN_SHELL_ENV_NAMES).pipe(
     Effect.catchCause((cause) =>
       Effect.logWarning(`Failed to read PATH from login shell ${shell}.`, cause).pipe(
         Effect.as(Option.some("")),
@@ -218,6 +212,23 @@ export const refreshPathFromLoginShell = Effect.fn("refreshPathFromLoginShell")(
   } else {
     yield* Effect.logWarning(`Login shell ${shell} printed no PATH; PATH is unchanged.`);
   }
+});
+
+export const readLoginShellVariables = Effect.fn("readLoginShellVariables")(function* (
+  names: ReadonlyArray<string>,
+) {
+  const platform = yield* HostProcess.Platform;
+  if (names.length === 0 || (platform !== "darwin" && platform !== "linux")) return {};
+  const [shell] = listLoginShellCandidates(platform, (yield* HostProcess.Environment).SHELL);
+  if (!shell) return {};
+  const output = yield* readLoginShellOutput(shell, names).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning(`Failed to read variables from login shell ${shell}.`, cause).pipe(
+        Effect.as(Option.none<string>()),
+      ),
+    ),
+  );
+  return Option.isNone(output) ? {} : extractEnvironmentValues(output.value, names);
 });
 
 // Installers write PATH to the registry, which the server's launch-time PATH never sees again.

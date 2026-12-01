@@ -1,3 +1,4 @@
+import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
 import type { LegendListRef } from "@legendapp/list/react";
 import { resolveThreadWorkingStartedAt } from "@supaterm/client-runtime/state/models";
 import {
@@ -90,7 +91,7 @@ export function ReadOnlyThreadTimeline(props: {
     setTimelineAnchor: ignore,
   });
   return (
-    <>
+    <SideThreadsOpenContext value={false}>
       <div className="relative min-h-0 flex-1">
         <MessagesTimeline
           listRef={listRef}
@@ -134,6 +135,6 @@ export function ReadOnlyThreadTimeline(props: {
         />
       </div>
       {props.children}
-    </>
+    </SideThreadsOpenContext>
   );
 }

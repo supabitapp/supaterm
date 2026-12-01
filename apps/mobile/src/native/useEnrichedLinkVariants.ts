@@ -5,7 +5,7 @@ import { changeRequestReferenceLabel } from "@supaterm/client-runtime/change-req
 import type { ComposerContextRecord } from "@supaterm/contracts";
 import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
-import { SYSTEM_FONT_FAMILY } from "../lib/fonts";
+import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
@@ -104,6 +104,7 @@ export function useEnrichedLinkVariants(
 ) {
   const { linkCustomization, repositoryIdentity, skills, textStyle, fileEmbedLabel } = props;
   const theme = useUniwindTheme();
+  const { fontFamilies } = useAppearancePreferences();
   const links = useMemo(() => {
     const byUrl = new Map<string, MarkdownLinkCustomization>();
     for (const url of urls) {
@@ -161,7 +162,7 @@ export function useEnrichedLinkVariants(
                 paddingHorizontal: 5,
                 paddingVertical: 2,
               },
-              fontFamily: chipForeground ? SYSTEM_FONT_FAMILY : textStyle.fontFamily,
+              fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
               underline: resolveMarkdownLinkPresentation(url).kind === "external",
               backgroundColor: "transparent",
@@ -169,7 +170,7 @@ export function useEnrichedLinkVariants(
           ];
         }),
       ),
-    [chipForegrounds, links, textStyle],
+    [chipForegrounds, fontFamilies, links, textStyle],
   );
   const linkPillContent = useMemo<Record<string, LinkPillContent>>(
     () =>

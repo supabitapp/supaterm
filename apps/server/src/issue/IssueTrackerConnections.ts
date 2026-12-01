@@ -22,13 +22,20 @@ import {
 } from "@supaterm/contracts";
 import type { StandaloneIssueTrackerApi } from "@supaterm/source-control-core/server/IssueTracker";
 
+import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as IssueService from "./IssueService.ts";
-import { issueTrackerSecretName } from "./IssueTrackerHostLive.ts";
+import {
+  decodeIssueTrackerCredential,
+  resolveIssueTrackerCredential,
+  type StoredIssueTrackerCredential,
+  encodeIssueTrackerCredential,
+  issueTrackerSecretName,
+} from "./IssueTrackerHostLive.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
 
-const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 export class IssueTrackerConnections extends Context.Service<
   IssueTrackerConnections,
@@ -50,6 +57,7 @@ export class IssueTrackerConnections extends Context.Service<
 >()("supaterm/issue/IssueTrackerConnections") {}
 
 const make = Effect.gen(function* () {
+  const resolver = yield* SecretResolver.SecretResolver;
   const registry = yield* IssueTrackerRegistry.IssueTrackerRegistry;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
@@ -112,12 +120,22 @@ const make = Effect.gen(function* () {
   });
 
   /** The tracker's view of a stored credential; a refusal is status, not a failure. */
+  const probe = (api: StandaloneIssueTrackerApi, stored: StoredIssueTrackerCredential) =>
+    resolveIssueTrackerCredential(resolver, api.kind, stored).pipe(
+      Effect.flatMap(api.probeCredential),
+    );
+
+  const connectionFields = (credential: StoredIssueTrackerCredential) => ({
+    fields: credential.fields,
+    ...(typeof credential.token === "string" ? {} : { secretReference: credential.token }),
+  });
+
   const status = (
     api: StandaloneIssueTrackerApi,
     accountId: IssueTrackerAccountId | null,
-    token: string,
+    credential: StoredIssueTrackerCredential,
   ) =>
-    api.probeCredential(token).pipe(
+    probe(api, credential).pipe(
       Effect.map((probe): IssueTrackerConnection => ({
         ...api.standalone,
         ...accountFields(accountId),
@@ -126,6 +144,7 @@ const make = Effect.gen(function* () {
         detail: null,
         ...(probe.workspace === undefined ? {} : { workspace: probe.workspace }),
         scopes: probe.scopes,
+        ...connectionFields(credential),
       })),
       Effect.catch((error) =>
         Effect.succeed<IssueTrackerConnection>({
@@ -135,6 +154,7 @@ const make = Effect.gen(function* () {
           account: null,
           detail: IssueService.trackerDetail(error),
           scopes: [],
+          ...connectionFields(credential),
         }),
       ),
     );
@@ -145,7 +165,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap((stored) =>
         Option.isNone(stored)
           ? Effect.succeed(disconnected(api, accountId))
-          : status(api, accountId, new TextDecoder().decode(stored.value)),
+          : status(api, accountId, decodeIssueTrackerCredential(stored.value)),
       ),
     );
 
@@ -200,8 +220,9 @@ const make = Effect.gen(function* () {
   const heldElsewhere = Effect.fn("IssueTrackerConnections.heldElsewhere")(function* (
     api: StandaloneIssueTrackerApi,
     accountId: IssueTrackerAccountId | null,
-    token: string,
+    credential: StoredIssueTrackerCredential,
   ) {
+    const wanted = decoder.decode(encodeIssueTrackerCredential(credential));
     const saved = yield* bindings.listAccounts.pipe(
       Effect.mapError(secretFailure(api.kind, "The saved accounts could not be read.")),
     );
@@ -215,7 +236,7 @@ const make = Effect.gen(function* () {
       const stored = yield* secrets
         .get(issueTrackerSecretName(api.kind, other))
         .pipe(Effect.mapError(secretFailure(api.kind, "The stored credential could not be read.")));
-      if (Option.isSome(stored) && new TextDecoder().decode(stored.value) === token) return true;
+      if (Option.isSome(stored) && decoder.decode(stored.value) === wanted) return true;
     }
     return false;
   });
@@ -240,8 +261,21 @@ const make = Effect.gen(function* () {
         ),
       );
     }
+    const wanted = api.standalone.credential.fields ?? [];
+    const missing = wanted.find((field) => input.fields?.[field.key] === undefined);
+    if (missing !== undefined) {
+      return yield* new IssueTrackerConnectionError({
+        tracker: input.tracker,
+        reason: "rejected",
+        detail: `${api.standalone.displayName} needs its ${missing.label.toLowerCase()} too.`,
+      });
+    }
+    const credential: StoredIssueTrackerCredential = {
+      token,
+      fields: Object.fromEntries(wanted.map((field) => [field.key, input.fields![field.key]!])),
+    };
     // The tracker is asked before the lock, so a slow probe never holds up other settings.
-    const probed = yield* api.probeCredential(token).pipe(
+    const probed = yield* probe(api, credential).pipe(
       Effect.mapError(
         (error) =>
           new IssueTrackerConnectionError({
@@ -263,7 +297,7 @@ const make = Effect.gen(function* () {
                 ),
             )
           : yield* requireAccount(api.kind, input.accountId);
-        if (yield* heldElsewhere(api, accountId, token)) {
+        if (yield* heldElsewhere(api, accountId, credential)) {
           return yield* new IssueTrackerConnectionError({
             tracker: input.tracker,
             reason: "failed",
@@ -271,7 +305,10 @@ const make = Effect.gen(function* () {
           });
         }
         yield* secrets
-          .set(issueTrackerSecretName(api.kind, accountId), encoder.encode(token))
+          .set(
+            issueTrackerSecretName(api.kind, accountId),
+            encodeIssueTrackerCredential(credential),
+          )
           .pipe(Effect.mapError(secretFailure(api.kind, "The credential could not be stored.")));
         if (addAccount && accountId !== null) {
           const createdAt = DateTime.formatIso(yield* DateTime.now);
@@ -293,6 +330,7 @@ const make = Effect.gen(function* () {
       detail: null,
       ...(probed.workspace === undefined ? {} : { workspace: probed.workspace }),
       scopes: probed.scopes,
+      ...connectionFields(credential),
     };
   });
 

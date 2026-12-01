@@ -160,6 +160,8 @@ shared access declarations, not tool by tool:
   threads and not another link's;
 - it cannot change projects, settings or scheduled tasks, nor use the receiving
   environment's own links;
+- a moved thread can carry provider configuration in its imported checkout. Its continuation waits
+  until a destination user adopts it. Adoption commits the run and its start effect together.
 - its project setup scripts are skipped
   ([`ProjectSetupScriptRunner`](../../apps/server/src/project/ProjectSetupScriptRunner.ts)
   checks every path that runs them), and so are worktree layout commands: in a
@@ -173,7 +175,9 @@ The link is routing, not isolation: an agent the link starts runs as the
 receiving environment's user. **A full-access link is therefore not fenced**:
 its agents can already do anything that user can, so the fence would only stop
 Supaterm's own tools. Its work still carries `linkOrigin`, so clients show where
-it came from. A stamp that does not say its access is fenced.
+it came from. Layout commands still require a person's approval on the receiving
+environment. An agent requesting a worktree must also have Full access in the
+requesting thread when the command starts. A stamp that does not say its access is fenced.
 
 **A delegated task can run in a linked environment.** Its child is then an
 ordinary thread there, so the parent here records the task without a child

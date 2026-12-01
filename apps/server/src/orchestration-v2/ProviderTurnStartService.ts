@@ -70,6 +70,7 @@ import {
 } from "./ContextHandoffDelivery.ts";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
+import { outputInstructions } from "./runOutput.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { MANUAL_RESUME_PROMPT, unsentManualContinuationSource } from "./manualContinuation.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -1065,7 +1066,7 @@ export const layer: Layer.Layer<
         manualResume && unsentResumeMessage === undefined && session.resumeTurn !== undefined;
       const promptedResume =
         manualResume && unsentResumeMessage === undefined && session.resumeTurn === undefined;
-      const userText = withMessageSenderNote(
+      const messageText = withMessageSenderNote(
         providerMessage,
         projectComposerContextForProvider({
           text: promptedResume ? MANUAL_RESUME_PROMPT : providerMessage.text,
@@ -1073,6 +1074,10 @@ export const layer: Layer.Layer<
         }),
       );
       const slashCommand = isSlashCommandMessage(providerMessage);
+      const userText =
+        run.outputSchema === undefined || slashCommand
+          ? messageText
+          : `${messageText}\n\n${outputInstructions(run.outputSchema)}`;
       // Delivered once: this run's provider turn marks the work as told. A
       // restart continuation is prompted by its own text or resumes natively.
       const noteContinuation = isRestartNoteContinuation(

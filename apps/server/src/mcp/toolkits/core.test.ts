@@ -29,6 +29,7 @@ import * as McpProviderSessions from "@supaterm/provider-core/server/McpProvider
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
+import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Schema from "effect/Schema";
 import { McpAttachmentInput } from "./attachment/input.ts";
 import { McpSchema, McpServer } from "effect/ai";
@@ -729,6 +730,21 @@ it.effect("a client caller targets any thread within its ceiling and cannot act 
     expect(pinned.isError).toBe(false);
     expect(pinned.structuredContent).toMatchObject({ sequence: 7 });
 
+    for (const action of ["tag", "untag"]) {
+      const tagged = yield* call(
+        "supaterm_thread_organize",
+        { action, threadId: "other-project-thread", tag: "private" },
+        clientScope("auto"),
+      );
+      expect(tagged.isError).toBe(false);
+      const missingTag = yield* call(
+        "supaterm_thread_organize",
+        { action, threadId: "other-project-thread" },
+        clientScope("auto"),
+      );
+      expect(declaredFailure(missingTag)).toMatchObject({ code: "invalid_request" });
+    }
+
     const aboveCeiling = yield* call(
       "supaterm_thread_organize",
       { action: "pin", threadId: "other-project-thread" },
@@ -1052,6 +1068,7 @@ it.effect("hides act-as-caller tools from a client caller", () =>
         Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
+        Layer.provide(HandoffTestkit.layerUnused),
         Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
       ),
     ),
@@ -1098,6 +1115,7 @@ it.effect.each([
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
         Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+        Layer.provide(HandoffTestkit.layerUnused),
       ),
     ),
   ),
@@ -1162,6 +1180,7 @@ it.effect("a caller cannot rewrite a scheduled task that runs above its own mode
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
         Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+        Layer.provide(HandoffTestkit.layerUnused),
       ),
     ),
   ),
@@ -1349,6 +1368,7 @@ it.effect.each(["supaterm_thread_interrupt", "supaterm_workflow_stop"])(
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
           Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+          Layer.provide(HandoffTestkit.layerUnused),
         ),
       ),
     ),
@@ -1392,6 +1412,7 @@ it.effect(
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
           Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+          Layer.provide(HandoffTestkit.layerUnused),
           Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
           Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
           Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
@@ -1493,6 +1514,7 @@ it.effect("discovers workflow stop targets and requires orchestration capability
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
         Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+        Layer.provide(HandoffTestkit.layerUnused),
       ),
     ),
   );
@@ -1720,6 +1742,7 @@ it.effect(
           ),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
           Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+          Layer.provide(HandoffTestkit.layerUnused),
         ),
       ),
     );

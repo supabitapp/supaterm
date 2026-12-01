@@ -27,7 +27,6 @@ import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentRow } from "./SubagentRow";
 import { subagentThreadTarget } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
-import { linkedThreadRouteParams } from "./LinkedThreadSheet";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { WorkLogBlock } from "./work-log-layout";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
@@ -35,6 +34,7 @@ import { MotionPresence } from "../../components/ui/MotionPresence";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useGT, useMessages } from "gt-react-native";
+import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 type SubagentItem = Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
 type AgentTiming = Pick<OrchestrationV2Subagent, "status" | "startedAt" | "completedAt">;
@@ -115,6 +115,7 @@ export function ThreadSubagentGroup(props: {
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
+  const openLinkedRead = useOpenLinkedThreadRead();
   const members = props.activities.flatMap(({ projectedItem }) =>
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
@@ -219,12 +220,12 @@ export function ThreadSubagentGroup(props: {
                   onPress={() => {
                     if (target === null) return;
                     if (target.linked !== undefined) {
-                      navigation.dispatch(
-                        StackActions.push(
-                          "LinkedThread",
-                          linkedThreadRouteParams(target, target.linked, agent.title),
-                        ),
-                      );
+                      openLinkedRead(target, target.linked, agent.title, {
+                        source: {
+                          environmentId: props.environmentId,
+                          threadId: members[0]!.threadId,
+                        },
+                      });
                       return;
                     }
                     if (
