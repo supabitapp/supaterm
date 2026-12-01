@@ -3142,6 +3142,8 @@
   "6c71d251d9917587": "复制为 Markdown",
   "d510b122f84051a0": "复制为 CSV",
   "66c4ee40252d9dec": "复制为 HTML",
+  "e2e660429c930759": "复制用于聊天应用",
+  "7b8a7cd89a22d822": "复制为 PNG",
   "2912e4ac3697686b": "读取 {label} 上的会话",
   "918a3dca276ce1e2": "允许 {server} 运行 {tool}？\n{input}",
   "bae7f74153fa8a05": "要保存来自 {server} 的 {names} 吗？",

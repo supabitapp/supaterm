@@ -12,6 +12,10 @@ becomes an attachment when inserting it would exceed the message limit. On a
 hardware keyboard, use `Cmd+Shift+V` on Apple devices or `Ctrl+Shift+V` elsewhere
 to keep a large paste editable in the composer instead.
 
+To share a table from a reply on web or desktop, open the table’s copy menu.
+Choose **Copy as PNG** to keep its rendered appearance, or **Copy for chat apps**
+for aligned text. PNG copying requires clipboard image support in your browser.
+
 ## Formatting
 
 The composer writes Markdown and shows it styled as you type. When your cursor

@@ -328,7 +328,7 @@ function canRecompress(): boolean {
   );
 }
 
-interface Canvas2D {
+export interface Canvas2D {
   canvas: OffscreenCanvas | HTMLCanvasElement;
   context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 }
