@@ -245,6 +245,13 @@ Turning **Serve over Tailscale** off keeps the sign-in for next time. **Sign out
 removes this machine's sign-in. Renaming the machine gives it a new address, so
 routes saved under the old name stop working.
 
+Tailscale signs a machine out when its key expires, every 180 days by default. To
+keep this machine signed in, choose **Turn off key expiry in Tailscale**, find the
+machine on the Machines page, and choose **Disable key expiry**. Only a tailnet
+admin can do that. Supaterm also tells you when built-in Tailscale needs you to
+sign in, is waiting for an admin to approve the machine, or has stopped, using the
+notification setting you chose for threads.
+
 On a machine with a [managed policy](./managed-policy.md#clients-and-the-encrypted-relay),
 built-in Tailscale runs only when the policy allows remote clients, and the policy
 can lock any of these settings.

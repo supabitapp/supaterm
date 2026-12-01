@@ -485,9 +485,11 @@
   "d321930e49cdb441": "Entre com a conta do Tailscale à qual esta máquina deve pertencer.",
   "2a08dc733f2fbfac": "Aguardando aprovação",
   "d8dc3a87bf7e4eee": "Um administrador da tailnet precisa aprovar esta máquina no Tailscale.",
+  "5c2f8f61346d4f0d": "Aprovar no Tailscale",
   "4ac33041b2e319ce": "O Tailscale parou",
   "854483c0a1b893e4": "{message} Tentando novamente em breve.",
   "518cae924c58ca7b": "Você entrou no Tailscale",
+  "ab1e56fa8a4215f9": "Desativar a expiração da chave no Tailscale",
   "8822e2c36699fc5d": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "124a9122bc3ecf5c": "A transcrição de voz ainda está terminando. Tente novamente em instantes.",
   "a4727d05b33fe336": "A transcrição de voz não está disponível para este idioma.",
@@ -1996,6 +1998,11 @@
       "v": "v"
     }
   ],
+  "8c2d3741e47202f6": "O Tailscale integrado precisa que você faça login",
+  "e7a4fe825ce5e869": "{machine} fica fora da sua tailnet até você fazer login.",
+  "340ca8379fd43628": "Aprovar {machine} no Tailscale",
+  "79af6a401ed7387c": "Outros dispositivos poderão acessá-la quando um administrador da tailnet a aprovar.",
+  "3b398f985ca71548": "O Tailscale integrado parou",
   "c4eb1759d1949f77": "Redimensionar terminais",
   "b4b98a0287c282e2": "Está em outra máquina, então o agente desta máquina não consegue lê-lo. Remova-o ou volte para enviar.",
   "287aa63eb28478c2": "Thread não está mais disponível",

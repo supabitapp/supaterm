@@ -89,6 +89,7 @@ export function BuiltInTailscaleSettings({
     setSignIn({ phase: "idle" });
   const available = view.kind !== "unavailable";
   const ownerLogin = view.kind === "running" ? view.ownerLogin : null;
+  const adminLink = view.account?.link ?? null;
   const lock = (path: string) => managedSettingDenial([policy], [path], m);
   const admissionManaged = lock("tailnet.admission");
   const hostnameManaged = lock("tailnet.hostname");
@@ -197,13 +198,23 @@ export function BuiltInTailscaleSettings({
           title={view.account.title}
           description={view.account.detail ?? undefined}
           status={
-            view.account.warnings.length > 0 || signIn.phase !== "idle" ? (
+            view.account.warnings.length > 0 || adminLink !== null || signIn.phase !== "idle" ? (
               <>
                 {view.account.warnings.map((warning) => (
                   <span key={warning} className="block text-warning-foreground">
                     {warning}
                   </span>
                 ))}
+                {adminLink !== null ? (
+                  <span className="block">
+                    <InlineButton
+                      tone="link"
+                      onClick={() => void readLocalApi()?.shell.openExternal(adminLink.url)}
+                    >
+                      {adminLink.label}
+                    </InlineButton>
+                  </span>
+                ) : null}
                 {signIn.phase === "browser" ? (
                   <span className="block">
                     <T>Finish signing in in your browser. This page updates on its own.</T>{" "}

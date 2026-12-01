@@ -139,6 +139,33 @@ describe("tailnetView", () => {
     expect(view(status)).toMatchObject({ kind, account: { title, action } });
   });
 
+  it.each([
+    ["approval on Tailscale", { state: "needs-approval" }, {}, "Approve in Tailscale"],
+    [
+      "approval on a custom control server",
+      { state: "needs-approval" },
+      { controlUrl: "https://headscale.example.com" },
+      null,
+    ],
+    [
+      "an expiring sign-in",
+      { ...RUNNING, keyExpiry: expiresIn(30 * DAY) },
+      {},
+      "Turn off key expiry in Tailscale",
+    ],
+    ["key expiry already off", RUNNING, {}, null],
+    [
+      "a tagged node",
+      { ...RUNNING, keyExpiry: expiresIn(30 * DAY), owner: { type: "tagged", tags: ["tag:ci"] } },
+      {},
+      null,
+    ],
+  ] as const)("links to the admin console for %s", (_, status, settings, label) => {
+    expect(view(status, settings).account?.link).toEqual(
+      label === null ? null : { label, url: "https://console.tailscale.com/admin/machines" },
+    );
+  });
+
   it("says why Tailscale stopped and that it retries", () => {
     expect(
       view({ state: "crashed", message: "The helper exited with code 1.", retryAt: NOW + 4000 }),

@@ -133,6 +133,7 @@ export function BuiltInTailscaleSection({
     );
 
   const busy = pending !== null;
+  const adminLink = view.account?.link ?? null;
   const ownerLogin = view.kind === "running" ? view.ownerLogin : null;
   const accountNotes = [
     ...(view.account?.warnings ?? []),
@@ -199,6 +200,13 @@ export function BuiltInTailscaleSection({
           disabled={busy}
           loading={pending === "sign-in"}
           onPress={() => void signIn()}
+        />
+      ) : null}
+      {adminLink !== null ? (
+        <SettingsActionRow
+          icon="globe"
+          label={adminLink.label}
+          onPress={() => void tryOpenExternalUrl(adminLink.url)}
         />
       ) : null}
       {view.account?.action === "sign-out" && canSignOut ? (

@@ -485,9 +485,11 @@
   "d321930e49cdb441": "Sign in with the Tailscale account that should own this machine.",
   "2a08dc733f2fbfac": "Waiting for approval",
   "d8dc3a87bf7e4eee": "A tailnet admin needs to approve this machine in Tailscale.",
+  "5c2f8f61346d4f0d": "Approve in Tailscale",
   "4ac33041b2e319ce": "Tailscale stopped",
   "854483c0a1b893e4": "{message} Retrying shortly.",
   "518cae924c58ca7b": "Signed in to Tailscale",
+  "ab1e56fa8a4215f9": "Turn off key expiry in Tailscale",
   "8822e2c36699fc5d": "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
   "124a9122bc3ecf5c": "Voice transcription is still finishing. Try again shortly.",
   "a4727d05b33fe336": "Voice transcription is not available for this language.",
@@ -1996,6 +1998,11 @@
       "v": "v"
     }
   ],
+  "8c2d3741e47202f6": "Built-in Tailscale needs you to sign in",
+  "e7a4fe825ce5e869": "{machine} is off your tailnet until you sign in.",
+  "340ca8379fd43628": "Approve {machine} in Tailscale",
+  "79af6a401ed7387c": "Other devices can reach it once a tailnet admin approves it.",
+  "3b398f985ca71548": "Built-in Tailscale stopped",
   "c4eb1759d1949f77": "Resize terminals",
   "b4b98a0287c282e2": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
   "287aa63eb28478c2": "Thread no longer available",

@@ -18,16 +18,24 @@ import { managedSettingDenial } from "../managedPolicy.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAILNET_KEY_EXPIRY_WARNING_MS = 14 * DAY_MS;
 export const TAILSCALE_DNS_ADMIN_URL = "https://login.tailscale.com/admin/dns";
+const TAILSCALE_MACHINES_ADMIN_URL = "https://console.tailscale.com/admin/machines";
 
 export const TAILNET_MACHINE_NAME_DESCRIPTION = msg(
   "Used for the Tailscale address. With HTTPS on, it appears in public certificate logs.",
 );
+
+export interface TailnetLink {
+  readonly label: string;
+  readonly url: string;
+}
 
 export interface TailnetAccount {
   readonly title: string;
   readonly detail: string | null;
   readonly action: "sign-in" | "sign-out" | null;
   readonly warnings: ReadonlyArray<string>;
+  /** Where in Tailscale's admin console the user finishes something only an admin can do. */
+  readonly link: TailnetLink | null;
 }
 
 interface TailnetViewCommon {
@@ -145,10 +153,9 @@ function unavailableSummary(
 function account(
   title: string,
   detail: string | null,
-  action: TailnetAccount["action"] = null,
-  warnings: ReadonlyArray<string> = [],
+  extra: Partial<Pick<TailnetAccount, "action" | "warnings" | "link">> = {},
 ): TailnetAccount {
-  return { title, detail, action, warnings };
+  return { title, detail, action: null, warnings: [], link: null, ...extra };
 }
 
 export function tailnetView({
@@ -160,6 +167,9 @@ export function tailnetView({
   resolve = mFallback,
 }: TailnetViewInput): TailnetView {
   const hostname = tailnetHostname(settings, machineHostname);
+  // A custom control server such as Headscale has no admin console to link to.
+  const adminLink = (label: string): TailnetLink | null =>
+    settings.controlUrl === "" ? { label, url: TAILSCALE_MACHINES_ADMIN_URL } : null;
   const remoteDenial = managedCapabilityDenial(managedPolicy, "remoteClients", resolve);
   const base = {
     hostname,
@@ -204,7 +214,7 @@ export function tailnetView({
         account: account(
           resolve(msg("Not signed in")),
           resolve(msg("Sign in with the Tailscale account that should own this machine.")),
-          "sign-in",
+          { action: "sign-in" },
         ),
       };
     case "needs-approval":
@@ -214,7 +224,7 @@ export function tailnetView({
         account: account(
           resolve(msg("Waiting for approval")),
           resolve(msg("A tailnet admin needs to approve this machine in Tailscale.")),
-          "sign-out",
+          { action: "sign-out", link: adminLink(resolve(msg("Approve in Tailscale"))) },
         ),
       };
     case "crashed":
@@ -236,8 +246,14 @@ export function tailnetView({
         account: account(
           resolve(msg("Signed in to Tailscale")),
           ownerDetail(status.owner, resolve),
-          "sign-out",
-          [...(expiry === null ? [] : [expiry]), ...status.health],
+          {
+            action: "sign-out",
+            warnings: [...(expiry === null ? [] : [expiry]), ...status.health],
+            link:
+              status.owner.type === "user" && status.keyExpiry !== null
+                ? adminLink(resolve(msg("Turn off key expiry in Tailscale")))
+                : null,
+          },
         ),
         dnsName,
         https: status.https,

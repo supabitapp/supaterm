@@ -485,9 +485,11 @@
   "d321930e49cdb441": "Melde dich mit dem Tailscale-Konto an, dem dieser Rechner gehören soll.",
   "2a08dc733f2fbfac": "Wartet auf Genehmigung",
   "d8dc3a87bf7e4eee": "Ein Tailnet-Admin muss diesen Rechner in Tailscale genehmigen.",
+  "5c2f8f61346d4f0d": "In Tailscale genehmigen",
   "4ac33041b2e319ce": "Tailscale gestoppt",
   "854483c0a1b893e4": "{message} Neuer Versuch in Kürze.",
   "518cae924c58ca7b": "Bei Tailscale angemeldet",
+  "ab1e56fa8a4215f9": "Schlüsselablauf in Tailscale deaktivieren",
   "8822e2c36699fc5d": "Für die Spracheingabe ist Mikrofonzugriff erforderlich. Erlaube den Zugriff in den Browser- oder Systemeinstellungen und versuche es erneut.",
   "124a9122bc3ecf5c": "Die Sprachtranskription wird noch abgeschlossen. Versuche es gleich noch einmal.",
   "a4727d05b33fe336": "Die Sprachtranskription ist für diese Sprache nicht verfügbar.",
@@ -1996,6 +1998,11 @@
       "v": "v"
     }
   ],
+  "8c2d3741e47202f6": "Integriertes Tailscale braucht deine Anmeldung",
+  "e7a4fe825ce5e869": "{machine} ist nicht in deinem Tailnet, bis du dich anmeldest.",
+  "340ca8379fd43628": "{machine} in Tailscale genehmigen",
+  "79af6a401ed7387c": "Sobald ein Tailnet-Admin zustimmt, können andere Geräte darauf zugreifen.",
+  "3b398f985ca71548": "Integriertes Tailscale gestoppt",
   "c4eb1759d1949f77": "Terminalgröße ändern",
   "b4b98a0287c282e2": "Auf einem anderen Rechner, daher kann der Agent dieses Rechners es nicht lesen. Entferne es oder wechsle zum Senden zurück.",
   "287aa63eb28478c2": "Thread nicht mehr verfügbar",
