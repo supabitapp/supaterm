@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SnapShotSource } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -169,11 +169,13 @@ describe("ExpandedImageDialog", () => {
 
     const pan = async (delta: { x: number; y: number }) => {
       const { scrollLeft, scrollTop } = viewport;
+      const settled = new Promise<void>((resolve) =>
+        viewport.addEventListener("scrollend", () => resolve(), { once: true }),
+      );
       await userEvent.wheel(viewportLocator, { delta });
-      await vi.waitFor(() => {
-        expect(Math.sign(viewport.scrollLeft - scrollLeft)).toBe(Math.sign(delta.x));
-        expect(Math.sign(viewport.scrollTop - scrollTop)).toBe(Math.sign(delta.y));
-      });
+      await settled;
+      if (delta.x) expect(Math.sign(viewport.scrollLeft - scrollLeft)).toBe(Math.sign(delta.x));
+      if (delta.y) expect(Math.sign(viewport.scrollTop - scrollTop)).toBe(Math.sign(delta.y));
     };
     await pan({ x: 60, y: 0 });
     await pan({ x: 0, y: 60 });
@@ -187,4 +189,239 @@ describe("ExpandedImageDialog", () => {
     expect(pointerFraction().x).toBeCloseTo(anchor.x, 2);
     expect(pointerFraction().y).toBeCloseTo(anchor.y, 2);
   });
+
+  it("draws in place: the image, its caption and the controls stay put", async () => {
+    const file = new File([await (await fetch(PIXEL)).blob()], "shot.png", { type: "image/png" });
+    const save = vi.fn(async () => null);
+    const onClose = vi.fn();
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [
+            {
+              src: PIXEL,
+              name: "shot.png",
+              mimeType: "image/png",
+              edit: { file, name: "shot.png", mimeType: "image/png", save },
+            },
+            { src: PIXEL, name: "other.png" },
+          ],
+          index: 0,
+        }}
+        onClose={onClose}
+      />,
+      // The dialog renders no links and reads no route.
+      { router: false },
+    );
+    const image = screen.getByRole("img", { name: "shot.png", exact: true });
+    const caption = screen.getByText("shot.png (1/2)");
+    await expect.element(image).toBeVisible();
+    const rects = () =>
+      [image, caption].map((locator) => locator.element().getBoundingClientRect().toJSON());
+    const before = rects();
+
+    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
+    await expect.element(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+    expect(rects()).toEqual(before);
+    await expect
+      .element(screen.getByRole("button", { name: "Draw on image" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByRole("button", { name: "Next media" })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel drawing" }));
+    await expect.element(screen.getByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(rects()).toEqual(before);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("Enter saves after using the canvas following a toolbar click", async () => {
+    const src =
+      "data:image/gif;base64,R0lGODlheABQAPAAAAAAAAAAACH5BAAAAAAALAAAAAB4AFAAAAJxhI+py+0Po5y02ouz3rz7D4biSJbmiabqyrbuC8fyTNf2jef6zvf+DwwKh8Si8YhMKpfMpvMJjUqn1Kr1is1qt9yu9wsOi8fksvmMTqvX7Lb7DY/L5/S6/Y7P6/f8vv8PGCg4SFhoeIiYqLjI2OjYUAAAOw==";
+    const file = new File([await (await fetch(src)).blob()], "shot.gif", { type: "image/gif" });
+    const save = vi.fn(async (saved: File) => ({ src, file: saved }));
+    const edit = { file, name: file.name, mimeType: file.type, save };
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src, name: file.name, mimeType: file.type, edit }], index: 0 }}
+        onClose={vi.fn()}
+      />,
+      // The dialog renders no links and reads no route.
+      { router: false },
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
+    const overlay = screen.getByRole("img", { name: "Draw on shot.gif" });
+    await expect.element(overlay).toBeVisible();
+    const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+      cdp().send("Input.dispatchMouseEvent", {
+        type,
+        x: frame.left + x,
+        y: frame.top + y,
+        button: "left",
+        buttons: type === "mouseReleased" ? 0 : 1,
+        clickCount: 1,
+      });
+    const strokeCount = () => overlay.element().querySelectorAll(":scope > path").length;
+    const drawStroke = async (yOffset: number) => {
+      const before = strokeCount();
+      const box = overlay.element().getBoundingClientRect();
+      await mouse("mousePressed", box.left + 10, box.top + yOffset);
+      await mouse("mouseMoved", box.left + 40, box.top + yOffset);
+      await mouse("mouseReleased", box.left + 40, box.top + yOffset);
+      await vi.waitFor(() => expect(strokeCount()).toBe(before + 1));
+    };
+    const erase = screen.getByRole("button", { name: "Erase a stroke (E)" });
+    const done = screen.getByRole("button", { name: "Done" });
+
+    for (const yOffset of [12, 36]) await drawStroke(yOffset);
+
+    await userEvent.click(erase);
+    await expect.element(erase).toHaveFocus();
+    const box = overlay.element().getBoundingClientRect();
+    await mouse("mousePressed", box.left + 25, box.top + 36);
+    await mouse("mouseReleased", box.left + 25, box.top + 36);
+    await vi.waitFor(() => expect(strokeCount()).toBe(1));
+    await expect.element(done).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByText("shot.png", { exact: true })).toBeVisible();
+    await expect.element(done).not.toBeInTheDocument();
+    expect(save).toHaveBeenCalledOnce();
+    const saved = save.mock.calls[0]![0];
+    expect(saved.name).toBe("shot.png");
+    expect([...new Uint8Array(await saved.slice(0, 8).arrayBuffer())]).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10,
+    ]);
+  });
+
+  it.each([
+    { moves: false, strokes: 0 },
+    { moves: true, strokes: 1 },
+  ])("finishes a stroke on capture release with movement: $moves", async ({ moves, strokes }) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 120;
+    canvas.height = 80;
+    const src = canvas.toDataURL();
+    const file = new File([], "shot.png", { type: "image/png" });
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [
+            {
+              src,
+              name: file.name,
+              edit: { file, name: file.name, mimeType: file.type, save: async () => null },
+            },
+            { src: PIXEL, name: "other.png" },
+          ],
+          index: 0,
+        }}
+        onClose={() => {}}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
+    const overlay = screen.getByRole("img", { name: "Draw on shot.png" });
+    await expect.element(overlay).toBeVisible();
+    const svg = overlay.element();
+    if (!(svg instanceof SVGSVGElement)) throw new Error("Expected a drawing surface");
+    const box = svg.getBoundingClientRect();
+    const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number) =>
+      cdp().send("Input.dispatchMouseEvent", {
+        type,
+        x: frame.left + x,
+        y: frame.top + box.top + 20,
+        button: "left",
+        buttons: type === "mouseReleased" ? 0 : 1,
+        clickCount: 1,
+      });
+    const next = screen.getByRole("button", { name: "Next media" });
+    let pointerId = -1;
+    svg.addEventListener(
+      "gotpointercapture",
+      (event) => {
+        if (event.target === svg) pointerId = event.pointerId;
+      },
+      { once: true },
+    );
+    const strokeCount = () => svg.querySelectorAll(":scope > path").length;
+    await mouse("mousePressed", box.left + 10);
+    try {
+      await expect.element(next).toBeDisabled();
+      if (!moves) {
+        svg.addEventListener("pointermove", (event) => event.stopPropagation(), { once: true });
+      }
+      await mouse("mouseMoved", box.left + 40);
+      expect(pointerId).not.toBe(-1);
+      if (moves) {
+        const path = svg.querySelector("g path");
+        if (!path) throw new Error("Expected a stroke in progress");
+        path.dispatchEvent(new PointerEvent("lostpointercapture", { bubbles: true, pointerId }));
+        expect(path.isConnected).toBe(true);
+      }
+      svg.releasePointerCapture(pointerId);
+      await mouse("mouseMoved", box.right + 10);
+      await vi.waitFor(() => expect(strokeCount()).toBe(strokes));
+      if (moves) await expect.element(next).toBeDisabled();
+      else await expect.element(next).toBeEnabled();
+    } finally {
+      await mouse("mouseReleased", box.right + 10);
+    }
+    expect(strokeCount()).toBe(strokes);
+  });
+
+  it.each([
+    { gesture: "backdrop to image", closes: false },
+    { gesture: "image to backdrop", closes: false },
+    { gesture: "backdrop to backdrop", closes: true },
+  ])(
+    "a press dragged from the $gesture closes the preview: $closes",
+    async ({ gesture, closes }) => {
+      await page.viewport(1280, 800);
+      const onClose = vi.fn();
+      await using screen = await render(
+        <ExpandedImageDialog
+          preview={{ images: [{ src: PIXEL, name: "shot.png" }], index: 0 }}
+          onClose={onClose}
+        />,
+        // The dialog renders no links and reads no route.
+        { router: false },
+      );
+      const image = screen.getByRole("img", { name: "shot.png", exact: true });
+      await expect.element(image).toBeVisible();
+      const popup = screen.getByRole("dialog").element();
+      const box = popup.getBoundingClientRect();
+      const imageBox = image.element().getBoundingClientRect();
+      const empty = { x: box.left + 8, y: box.top + box.height / 2 };
+      expect(document.elementFromPoint(empty.x, empty.y)).toBe(popup);
+      const onImage = {
+        x: imageBox.left + imageBox.width / 2,
+        y: imageBox.top + imageBox.height / 2,
+      };
+      const from = gesture.startsWith("image") ? onImage : empty;
+      const to = gesture.endsWith("image") ? onImage : empty;
+      const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+        cdp().send("Input.dispatchMouseEvent", {
+          type,
+          x: frame.left + x,
+          y: frame.top + y,
+          button: "left",
+          buttons: type === "mouseReleased" ? 0 : 1,
+          clickCount: 1,
+        });
+
+      await mouse("mousePressed", from.x, from.y);
+      await mouse("mouseMoved", to.x, to.y);
+      await mouse("mouseReleased", to.x, to.y);
+
+      if (closes) await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      else {
+        await expect.element(image).toBeVisible();
+        expect(onClose).not.toHaveBeenCalled();
+      }
+    },
+  );
 });

@@ -8,6 +8,8 @@ import {
   type PreviewUrlResolution,
   type ServerSettings,
 } from "@supaterm/contracts";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 import * as Schema from "effect/Schema";
 import { isLoopbackHost, normalizePreviewUrl } from "@supaterm/shared/preview";
 import { isLocalLoopbackHost, isPrivateNetworkHost } from "@supaterm/shared/hostClassification";
@@ -30,7 +32,7 @@ export class RelayHostBrowserUnavailableError extends Schema.TaggedError<RelayHo
   {},
 ) {
   override get message(): string {
-    return "Relay port previews require browser support on the host.";
+    return m(msg("Relay port previews require browser support on the host."));
   }
 }
 
@@ -115,6 +117,30 @@ export const loopbackTunnelUsable = (environment: {
   environment.serverConfig?.environment.capabilities.previewTunnelSetting === true &&
   allowsPreviewTunnel(environment.serverConfig);
 
+const resolveLoopbackUrlOrThrow = (
+  environmentId: EnvironmentId,
+  rawUrl: string,
+  tunnelled: boolean,
+): string => {
+  const normalizedUrl = normalizePreviewUrl(rawUrl);
+  const parsed = new URL(normalizedUrl);
+  if (tunnelled || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
+  const target = readPreparedConnection(environmentId)?.target;
+  if (target && reachesEnvironmentLoopback(target)) return normalizedUrl;
+  return resolveEnvironmentPortTarget(
+    environmentId,
+    {
+      kind: "environment-port",
+      port: Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80)),
+      protocol: parsed.protocol === "https:" ? "https" : "http",
+      path: `${parsed.pathname}${parsed.search}${parsed.hash}`,
+    },
+    readEnvironmentUrl(environmentId),
+    rawUrl,
+    parsed,
+  ).resolvedUrl;
+};
+
 const resolveLoopbackUrl = (
   environmentId: EnvironmentId,
   rawUrl: string,
@@ -122,23 +148,7 @@ const resolveLoopbackUrl = (
   options?: { readonly requireReachable: boolean },
 ): string => {
   try {
-    const normalizedUrl = normalizePreviewUrl(rawUrl);
-    const parsed = new URL(normalizedUrl);
-    if (tunnelled || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
-    const target = readPreparedConnection(environmentId)?.target;
-    if (target && reachesEnvironmentLoopback(target)) return normalizedUrl;
-    return resolveEnvironmentPortTarget(
-      environmentId,
-      {
-        kind: "environment-port",
-        port: Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80)),
-        protocol: parsed.protocol === "https:" ? "https" : "http",
-        path: `${parsed.pathname}${parsed.search}${parsed.hash}`,
-      },
-      readEnvironmentUrl(environmentId),
-      rawUrl,
-      parsed,
-    ).resolvedUrl;
+    return resolveLoopbackUrlOrThrow(environmentId, rawUrl, tunnelled);
   } catch (error) {
     if (options?.requireReachable && isRelayHostBrowserUnavailableError(error)) throw error;
     return rawUrl;
@@ -165,3 +175,27 @@ export const resolveDiscoveredServerUrl = (
 /** The URL for the system browser, which has no tunnel and needs an address it can reach itself. */
 export const resolveExternalServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
   resolveLoopbackUrl(environmentId, rawUrl, false);
+
+export function loopbackWebPort(url: string): number | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (!isLoopbackHost(parsed.hostname)) return null;
+    return Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
+  } catch {
+    return null;
+  }
+}
+
+export const isRelayLoopbackLink = (environmentId: EnvironmentId | null, url: string): boolean =>
+  environmentId !== null &&
+  loopbackWebPort(url) !== null &&
+  readPreparedConnection(environmentId)?.connectionMethod === "relay";
+
+export const resolveReachableExternalServerUrl = (
+  environmentId: EnvironmentId,
+  url: string,
+): string => {
+  if (isRelayLoopbackLink(environmentId, url)) throw new RelayHostBrowserUnavailableError();
+  return resolveLoopbackUrlOrThrow(environmentId, url, false);
+};

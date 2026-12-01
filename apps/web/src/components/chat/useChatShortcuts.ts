@@ -94,13 +94,12 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         input.composerShortcutAvailability,
       )[command] ??
       input.fallback(command);
-    return run
-      ? run({
-          repeat: invocation.repeat,
-          event: invocation.event,
-          terminalFocusOwner: getTerminalFocusOwner(),
-        })
-      : false;
+    if (!run) return false;
+    const terminalFocusOwner = getTerminalFocusOwner();
+    const handled = run({ repeat: invocation.repeat, event: invocation.event, terminalFocusOwner });
+    if (terminalFocusOwner && (command === "terminal.previous" || command === "terminal.next"))
+      return true;
+    return handled;
   });
   const readShortcutContext = useEffectEvent((event: KeyboardEvent) =>
     input.getShortcutContext(event.target),

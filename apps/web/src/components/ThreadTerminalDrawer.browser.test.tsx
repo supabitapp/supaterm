@@ -246,6 +246,10 @@ vi.mock("../state/projects", async () => {
   };
 });
 vi.mock("../editorPreferences", () => ({ useOpenInPreferredEditor: () => () => {} }));
+vi.mock("../browser/browserTargetResolver", () => ({ isRelayLoopbackLink: () => false }));
+vi.mock("../browser/useOpenInSystemBrowser", () => ({
+  useOpenInSystemBrowser: () => async () => {},
+}));
 vi.mock("./preview/openTerminalLinkInPreview", () => ({ openTerminalLinkInPreview: () => {} }));
 vi.mock("~/localApi", () => ({ readLocalApi: () => null }));
 vi.mock("../hooks/useSettings", async () => {

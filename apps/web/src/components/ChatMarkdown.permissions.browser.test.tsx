@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   choose: vi.fn(),
   openFile: vi.fn(),
   openExternal: vi.fn(),
+  relay: false,
   copy: vi.fn(),
   linked: false,
 }));
@@ -47,11 +48,14 @@ vi.mock(import("../state/use-atom-command"), async (original) => {
 });
 vi.mock(import("../state/session"), async (original) => {
   const { useSyncExternalStore } = await import("react");
+  const actual = await original();
   const readEnvironmentScope = (id: EnvironmentId | null, scope: AuthEnvironmentScope) =>
     id !== null &&
     (scope !== AuthOrchestrationOperateScope || id !== threadRef.environmentId || state.allowed);
   return {
-    ...(await original()),
+    ...actual,
+    readPreparedConnection: (id) =>
+      state.relay ? ({ connectionMethod: "relay" } as never) : actual.readPreparedConnection(id),
     readEnvironmentScope,
     useEnvironmentScope: (id: EnvironmentId | null, scope: AuthEnvironmentScope) =>
       useSyncExternalStore(
@@ -77,7 +81,7 @@ vi.mock(import("../state/server"), async (original) => {
 });
 vi.mock(import("../state/entities"), async (original) => ({
   ...(await original()),
-  readEnvironmentSupportsServerBrowser: () => false,
+  readEnvironmentSupportsServerBrowser: () => state.relay,
   readThreadShell: (() => ({ pullRequests: state.linked ? [pullRequestLink] : [] })) as never,
   useProjects: (() => [
     { id: linkedPullRequest.projectId, environmentId: threadRef.environmentId },
@@ -101,6 +105,24 @@ vi.mock(import("../localApi"), async (original) => ({
     }) as never,
 }));
 vi.mock(import("../env"), async (original) => ({ ...(await original()), isElectron: true }));
+vi.mock(import("../state/portForwards"), async (original) => ({
+  ...(await original()),
+  canForwardPorts: () => true,
+  usePortForwards: () => [],
+  forwardPort: (async (environmentId: string, remotePort: number) => ({
+    environmentId,
+    remotePort,
+    localPort: 45000,
+  })) as never,
+}));
+vi.mock(import("../state/environments"), async (original) => ({
+  ...(await original()),
+  readEnvironment: (() => ({
+    connection: { phase: "connected" },
+    entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
+    serverConfig: null,
+  })) as never,
+}));
 vi.mock(import("@supaterm/client-runtime/change-request-links"), async (original) => ({
   ...(await original()),
   resolvePullRequestPreviewTarget: () => null,
@@ -140,6 +162,7 @@ const serverConfig = {
 function setup() {
   using stack = new DisposableStack();
   state.allowed = true;
+  state.relay = false;
   state.listeners.clear();
   state.linked = false;
   state.openEditor.mockReset().mockResolvedValue(AsyncResult.success(undefined));
@@ -349,4 +372,40 @@ it("opens an editor link over the desktop bridge on a click and on a middle-clic
     expect(state.openExternal).toHaveBeenLastCalledWith(href);
   }
   expect(state.openExternal).toHaveBeenCalledTimes(2);
+});
+
+it("opens a remote environment's localhost link in the system browser through a forward", async () => {
+  using _setup = setup();
+  await using screen = await renderMarkdown("[App](http://localhost:3000/docs?x=1#top)");
+  const stopNavigation = (event: Event) => event.preventDefault();
+  window.addEventListener("click", stopNavigation);
+  try {
+    await userEvent.click(screen.anchor(), { modifiers: ["ControlOrMeta"] });
+  } finally {
+    window.removeEventListener("click", stopNavigation);
+  }
+  await vi.waitFor(() =>
+    expect(state.openExternal).toHaveBeenCalledWith("http://localhost:45000/docs?x=1#top"),
+  );
+  expect(state.openExternal).not.toHaveBeenCalledWith("http://localhost:3000/docs?x=1#top");
+
+  state.relay = true;
+  state.openExternal.mockClear();
+  await act(async () =>
+    screen
+      .anchor()
+      .dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true })),
+  );
+  await vi.waitFor(() =>
+    expect(state.openEditor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        environmentId: threadRef.environmentId,
+        input: expect.objectContaining({
+          runtime: "server",
+          url: "http://localhost:3000/docs?x=1#top",
+        }),
+      }),
+    ),
+  );
+  expect(state.openExternal).not.toHaveBeenCalled();
 });

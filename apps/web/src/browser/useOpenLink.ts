@@ -4,7 +4,6 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { recordVisitForThread } from "~/browserHistoryStore";
-import { readLocalApi } from "~/localApi";
 import { previewEnvironment } from "~/state/preview";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -14,8 +13,8 @@ import {
   resolveLinkTarget,
 } from "./browserLinkTarget";
 import { isBrowserSettingsReadError, openUrlInPreview } from "./openFileInPreview";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { isRelayLoopbackLink } from "./browserTargetResolver";
+import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
 
 const NO_MODIFIER = { metaKey: false, ctrlKey: false } as const;
 
@@ -32,13 +31,16 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   },
 ) => Promise<void> {
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const openInSystemBrowser = useOpenInSystemBrowser();
   return async (url, options = {}) => {
     const targetThreadRef = options.threadRef ?? threadRef;
     const target = resolveLinkTarget({
       url,
       event: options.event ?? NO_MODIFIER,
       preference: await resolveBrowserLinkTargetPreference(),
-      canOpenInApp: canOpenLinksInApp(targetThreadRef),
+      canOpenInApp:
+        canOpenLinksInApp(targetThreadRef) &&
+        !isRelayLoopbackLink(targetThreadRef?.environmentId ?? null, url),
     });
     if (target === "app" && targetThreadRef) {
       const result = await openUrlInPreview({ threadRef: targetThreadRef, url, openPreview });
@@ -51,8 +53,6 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       if (isBrowserSettingsReadError(failure)) throw failure;
       console.error(result.cause);
     }
-    const api = readLocalApi();
-    if (!api) throw new Error(m(msg("Link opening is unavailable.")));
-    await api.shell.openExternal(url);
+    await openInSystemBrowser(url, targetThreadRef);
   };
 }
