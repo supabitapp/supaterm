@@ -8,6 +8,7 @@ import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/sess
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
+  IDLE_COMPACTION_MODES,
   type ResponseStreamingMode,
   type ServerSettings,
   type ServerSettingsPatch,
@@ -261,6 +262,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     targets.map((target) => target.environment.serverConfig.managedPolicy),
     m,
   );
+  const idleCompactionLabels = {
+    onReturn: gt("When you return"),
+    beforeCacheExpires: gt("Before the cache expires (beta)"),
+    off: gt("Never"),
+  };
   const disabledFor = (key: string) =>
     disabled ||
     managed(key) !== undefined ||
@@ -413,6 +419,28 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
+                {!projectSelected && (
+                  <SettingsSection
+                    title={gt("Compact idle Claude threads")}
+                    footer={managedSubtitle(
+                      "idleCompaction",
+                      gt(
+                        "Choose when Claude compacts an idle thread with at least 200,000 tokens.",
+                      ),
+                    )}
+                  >
+                    {IDLE_COMPACTION_MODES.map(({ value }, index) => (
+                      <SettingsChoiceRow
+                        key={value}
+                        label={idleCompactionLabels[value]}
+                        selected={uniform("idleCompaction") === value}
+                        separated={index > 0}
+                        disabled={disabledFor("idleCompaction")}
+                        onPress={() => write({ idleCompaction: value })}
+                      />
+                    ))}
+                  </SettingsSection>
+                )}
                 <ThreadBehaviorSettingsRows
                   targets={displayTargets}
                   projectSelected={projectSelected}

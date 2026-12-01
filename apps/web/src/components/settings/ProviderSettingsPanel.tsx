@@ -26,7 +26,12 @@ import {
   resolveEnvironmentMachineKind,
   resolveProviderInstanceEnabled,
 } from "@supaterm/contracts";
-import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@supaterm/contracts/settings";
+import {
+  DEFAULT_UNIFIED_SETTINGS,
+  IDLE_COMPACTION_MODES,
+  type IdleCompactionMode,
+  type UnifiedSettings,
+} from "@supaterm/contracts/settings";
 import {
   getBackgroundActivityPresetSettings,
   resolveServerBackgroundActivitySettings,
@@ -83,6 +88,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "../ui/empty";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -359,7 +365,8 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
   )?.environmentId;
   const searchEnvironmentId =
     !target.scoped &&
-    searchTargetId === searchableSetting("provider-health-check-interval").id &&
+    (searchTargetId === searchableSetting("provider-health-check-interval").id ||
+      searchTargetId === searchableSetting("claude-idle-compaction").id) &&
     !selectedEnvironmentCanRenderSettings
       ? searchableEnvironmentId
       : undefined;
@@ -548,6 +555,16 @@ export function EnvironmentProviderSettings({
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
+  const idleCompactionDenial = managedSettingDenial(
+    [useManagedPolicy(environmentId)],
+    ["idleCompaction"],
+    useMessages(),
+  );
+  const idleCompactionLabels = {
+    onReturn: gt("When you return"),
+    beforeCacheExpires: gt("Before the cache expires (beta)"),
+    off: gt("Never"),
+  };
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
@@ -1077,6 +1094,42 @@ export function EnvironmentProviderSettings({
       </SettingsSection>
 
       <SettingsSection title={gt("Advanced")}>
+        <SettingsRow
+          id={searchableSetting("claude-idle-compaction").id}
+          title={searchableSetting("claude-idle-compaction").title}
+          description={
+            idleCompactionDenial ??
+            gt("Choose when Claude compacts an idle thread with at least 200,000 tokens.")
+          }
+          control={
+            <Select<IdleCompactionMode>
+              value={settings.idleCompaction}
+              disabled={
+                !canWriteSettings ||
+                readOnly ||
+                projectIds.length > 0 ||
+                idleCompactionDenial !== undefined
+              }
+              onValueChange={(value) => {
+                if (value !== null) updateSettings({ idleCompaction: value });
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label={searchableSetting("claude-idle-compaction").title}
+              >
+                <SelectValue>{idleCompactionLabels[settings.idleCompaction]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {IDLE_COMPACTION_MODES.map(({ value }) => (
+                  <SelectItem key={value} value={value}>
+                    {idleCompactionLabels[value]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={

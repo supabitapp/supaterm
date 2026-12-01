@@ -50,13 +50,17 @@ export function resolveBackgroundThreadRunStatus(thread: {
   readonly pendingBackgroundTasks: SidebarThreadSummary["pendingBackgroundTasks"];
   readonly source: Pick<
     SidebarThreadSummary["source"],
-    "latestRunBackgroundWake" | "latestRunStopRequested" | "pendingBackgroundTasks"
+    | "latestRunBackgroundWake"
+    | "latestRunSilent"
+    | "latestRunStopRequested"
+    | "pendingBackgroundTasks"
   >;
 }): OrchestrationV2RunStatus | null {
   const status = thread.latestRun?.status ?? null;
   if (
     status === "completed" &&
     (thread.source.latestRunStopRequested === true ||
+      thread.source.latestRunSilent === true ||
       backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks) ||
       monitorHoldsWakeCompletion(thread.source))
   ) {

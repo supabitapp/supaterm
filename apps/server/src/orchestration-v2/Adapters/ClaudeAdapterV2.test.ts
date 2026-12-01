@@ -1086,6 +1086,30 @@ describe("ClaudeAdapterV2 context usage", () => {
       updatedAt: "2026-08-29T00:03:00.000Z",
     });
   });
+  it("dates cache expiry from the request start", () => {
+    const requestedAt = DateTime.makeUnsafe("2026-08-29T00:00:00.000Z");
+    for (const [hourTokens, fiveMinuteTokens, expiry] of [
+      [0, 300, "2026-08-29T00:05:00.000Z"],
+      [300, 0, "2026-08-29T01:00:00.000Z"],
+      [0, 0, undefined],
+    ] as const) {
+      const usage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+        {
+          input_tokens: 1,
+          output_tokens: 1,
+          cache_creation: {
+            ephemeral_1h_input_tokens: hourTokens,
+            ephemeral_5m_input_tokens: fiveMinuteTokens,
+          },
+        },
+        200_000,
+        "2026-08-29T00:03:00.000Z",
+        "",
+        requestedAt,
+      );
+      assert.strictEqual(usage.promptCacheExpiresAt, expiry);
+    }
+  });
 });
 describe("ClaudeAdapterV2 approval presentation", () => {
   it("keeps the CLI's reason and offers no standing grant when Claude forbids one", () => {

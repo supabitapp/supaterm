@@ -56,8 +56,15 @@ Set **Auto-compact after** in the Claude provider settings to an integer between
 window. Leave it empty for Claude Code's default.
 
 You can also send `/compact` in an existing conversation. Web and desktop offer
-**Compact context** from the context meter. Returning to an idle thread keeps its
-history when you send a message; prompt-cache expiry does not trigger compaction.
+**Compact context** from the context meter.
+
+For Claude threads with at least 200,000 tokens, choose **Compact idle Claude threads** in
+**Settings → Providers → Advanced** on web and desktop or **Settings → Threads** on mobile.
+**When you return** keeps Claude’s usual resume prompt. **Before the cache expires (beta)**
+sends `/compact` two minutes before the reported expiry while the server is running and the
+thread is idle. If Claude reports no expiry or the server misses the window, Claude can still
+ask when you return. Choose **Never** to keep the full history on resume. A Claude provider
+instance can override the environment setting.
 See [commands and skills](./composer.md#commands-and-skills) for using composer commands.
 
 ## Usage limits
