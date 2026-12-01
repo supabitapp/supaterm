@@ -59,6 +59,10 @@ also send files to Supaterm through another app's system share sheet.
 On Android, you can also drag images from another app into the message input
 in split screen.
 
+To mark up an image before sending it on web or desktop, open its preview
+and choose **Draw on image**. Choose **Done** to replace the attachment with
+your drawing, or **Cancel** to keep the original.
+
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
 ## Send while the agent is working

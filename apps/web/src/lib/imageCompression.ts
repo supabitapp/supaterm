@@ -269,7 +269,7 @@ function webpIsDisplayP3(bytes: Uint8Array, view: DataView): boolean {
 }
 
 /** Re-encode on a canvas in the source's own color space, so it keeps its gamut and profile. */
-async function readImageColorSpace(file: Blob): Promise<PredefinedColorSpace> {
+export async function readImageColorSpace(file: Blob): Promise<PredefinedColorSpace> {
   const bytes = new Uint8Array(await file.slice(0, MAX_HEIC_METADATA_BYTES).arrayBuffer());
   if (bytes.length < 16) return "srgb";
   const view = new DataView(bytes.buffer);
@@ -333,7 +333,7 @@ interface Canvas2D {
   context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 }
 
-function createCanvas(
+export function createCanvas(
   width: number,
   height: number,
   colorSpace: PredefinedColorSpace,
@@ -353,7 +353,7 @@ function createCanvas(
   return { canvas, context };
 }
 
-async function encodeCanvas(
+export async function encodeCanvas(
   canvas: OffscreenCanvas | HTMLCanvasElement,
   quality: number,
   mimeType: string,
