@@ -427,6 +427,7 @@ same place; each project reads its teams through the account you picked them und
 
 To list Jira Cloud issues, open **Settings → Source control & issues**, enter the Jira site and
 account email, and connect an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens).
+For Jira or Linear, you can select a configured 1Password provider and enter the token’s secret reference. Supaterm reads it on the environment that owns the account.
 Pick the Jira projects to show for each Supaterm project. Use **Add account** for another site or user.
 Jira issues follow the transitions your account can make. On a Service Management issue, each new
 comment starts as an **Internal note**. Choose **Reply to customer** to send a public reply.

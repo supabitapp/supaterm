@@ -223,6 +223,7 @@ export const make = Effect.gen(function* () {
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       issueTrackerAccounts: true,
+      issueTrackerSecretReferences: true,
       sideChats: true,
       vcsBranchStatus: true,
       ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),

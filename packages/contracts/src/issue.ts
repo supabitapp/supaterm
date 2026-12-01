@@ -10,6 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { SecretReference } from "./secretReference.ts";
 import {
   PullRequestActor,
   PullRequestLabel,
@@ -663,6 +664,7 @@ export type IssueTrackerScope = typeof IssueTrackerScope.Type;
  */
 export const IssueTrackerConnection = Schema.Struct({
   ...StandaloneIssueTrackerDescriptor.fields,
+  secretReference: Schema.optional(SecretReference),
   /** Which of the tracker's accounts this is; absent for its first. */
   accountId: Schema.optional(IssueTrackerAccountId),
   /** A credential is stored. It may still be rejected, which `account` being null reports. */
@@ -703,7 +705,9 @@ export const IssueTrackerConnectInput = Schema.Struct({
   tracker: IssueTrackerKind,
   accountId: Schema.optional(IssueTrackerAccountId),
   addAccount: Schema.optional(Schema.Boolean),
-  token: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(4_096))),
+  token: Schema.NullOr(
+    Schema.Union([TrimmedNonEmptyString.check(Schema.isMaxLength(4_096)), SecretReference]),
+  ),
   /** A value for each of the tracker's `credential.fields`; ignored when disconnecting. */
   fields: Schema.optional(
     Schema.Record(Schema.String, TrimmedNonEmptyString.check(Schema.isMaxLength(512))),

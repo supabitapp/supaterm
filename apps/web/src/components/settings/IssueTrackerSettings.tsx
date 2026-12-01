@@ -17,6 +17,8 @@ import type {
   IssueTrackerConnection,
   IssueTrackerConnectionList,
   ProjectId,
+  SettingsSecretValue,
+  SecretReference,
 } from "@supaterm/contracts";
 
 import { useEnvironmentQuery } from "../../state/query";
@@ -33,7 +35,7 @@ import { Collapsible, CollapsibleContent } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
-import { SecretInput } from "./SecretInput";
+import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, useMessages } from "gt-react";
@@ -142,7 +144,7 @@ function TrackerRow({
   const fields = tracker.credential.fields ?? [];
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(tracker.fields ?? {});
 
-  const submit = async (token: string | null, values = drafts, addAccount = false) => {
+  const submit = async (token: SettingsSecretValue | null, values = drafts, addAccount = false) => {
     const missing = fields.find((field) => !values[field.key]?.trim());
     if (token !== null && missing !== undefined) {
       setFailure({
@@ -264,15 +266,14 @@ function TrackerRow({
                 }
                 control={
                   <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
-                    <SecretInput
+                    <TrackerTokenInput
+                      key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
                       id={inputId}
-                      size="sm"
-                      className="min-w-0 flex-1"
+                      label={tracker.credential.label}
+                      environmentId={environmentId}
                       configured={tracker.connected}
-                      value=""
-                      onCommit={(next) => {
-                        if (next.trim()) void submit(next.trim());
-                      }}
+                      saved={tracker.secretReference}
+                      onSave={(token) => submit(token)}
                     />
                     {tracker.connected ? (
                       <Button
@@ -299,6 +300,7 @@ function TrackerRow({
               ) : null}
               {canAddAccount ? (
                 <AddAccountRow
+                  environmentId={environmentId}
                   tracker={tracker}
                   failure={failure?.adding ? failure.text : null}
                   onAdd={(token, values) => submit(token, values, true)}
@@ -459,14 +461,56 @@ function CredentialFieldRows({
   ));
 }
 
+function TrackerTokenInput(props: {
+  id: string;
+  label: string;
+  environmentId: EnvironmentId;
+  configured?: boolean;
+  saved?: SecretReference | undefined;
+  onSave: (value: SettingsSecretValue) => Promise<boolean>;
+}) {
+  const available = useSecretSources(props.environmentId);
+  const supportsReferences =
+    useServerConfigs().get(props.environmentId)?.environment.capabilities
+      .issueTrackerSecretReferences === true;
+  const sources = supportsReferences ? available : [];
+  const [value, setValue] = useState<SettingsSecretValue>(
+    sources.length ? (props.saved ?? "") : "",
+  );
+  return (
+    <SecretSourceInput
+      environmentId={props.environmentId}
+      id={props.id}
+      aria-label={props.label}
+      size="sm"
+      className="min-w-0 flex-1"
+      configured={props.configured === true}
+      value={value}
+      sources={sources}
+      onCommit={(next) => {
+        if (next.trim()) void props.onSave(next.trim());
+      }}
+      onSecretChange={(reference) => {
+        setValue(reference ?? "");
+        if (reference) void props.onSave(reference);
+      }}
+    />
+  );
+}
+
 function AddAccountRow({
+  environmentId,
   tracker,
   failure,
   onAdd,
 }: {
   readonly tracker: IssueTrackerConnection;
   readonly failure: string | null;
-  readonly onAdd: (token: string, values: Readonly<Record<string, string>>) => Promise<boolean>;
+  readonly environmentId: EnvironmentId;
+  readonly onAdd: (
+    token: SettingsSecretValue,
+    values: Readonly<Record<string, string>>,
+  ) => Promise<boolean>;
 }) {
   const gt = useGT();
   const [adding, setAdding] = useState(false);
@@ -505,18 +549,17 @@ function AddAccountRow({
           </>
         }
         control={
-          <SecretInput
+          <TrackerTokenInput
             id={inputId}
-            size="sm"
-            className="w-full min-w-0 @min-[32rem]/settings-row:w-56"
-            value=""
-            onCommit={(next) => {
-              if (!next.trim()) return;
-              void onAdd(next.trim(), values).then((added) => {
-                if (!added) return;
+            label={tracker.credential.label}
+            environmentId={environmentId}
+            onSave={async (token) => {
+              const added = await onAdd(token, values);
+              if (added) {
                 setAdding(false);
                 setValues({});
-              });
+              }
+              return added;
             }}
           />
         }

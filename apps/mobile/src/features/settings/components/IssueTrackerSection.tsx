@@ -7,12 +7,18 @@ import {
   issueTrackerScopeOptions,
   issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
+import {
+  secretRequestReference,
+  type SecretRequestSource,
+} from "@supaterm/client-runtime/secret-request";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   IssueTrackerConnection,
   IssueTrackerConnectionList,
   ProjectId,
+  SecretProviderId,
+  SettingsSecretValue,
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useNavigation } from "@react-navigation/native";
@@ -25,6 +31,7 @@ import { withUniwind } from "uniwind";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
+import { Chip } from "../../../components/ui/Chip";
 import { Menu } from "../../../components/ui/Menu";
 import { SecretTextInput } from "../../../components/ui/SecretTextInput";
 import { useProjects } from "../../../state/entities";
@@ -149,6 +156,7 @@ function IssueTrackerMark(props: { readonly tracker: string }) {
 
 /** The credential field for one tracker, with what replaces, removes or creates it. */
 export function IssueTrackerCredentialForm(props: {
+  readonly sources: readonly SecretRequestSource[];
   readonly environmentId: EnvironmentId;
   readonly tracker: IssueTrackerConnection;
   readonly disabled: boolean;
@@ -158,7 +166,17 @@ export function IssueTrackerCredentialForm(props: {
   const gt = useGT();
   const { environmentId, tracker } = props;
   const connect = useAtomCommand(issueTrackerEnvironment.connect, { reportFailure: false });
-  const [draft, setDraft] = useState("");
+  const saved =
+    !props.addAccount &&
+    props.sources.some((source) => source.id === tracker.secretReference?.provider)
+      ? tracker.secretReference
+      : undefined;
+  const [sourceId, setSourceId] = useState<SecretProviderId | null>(saved?.provider ?? null);
+  const [draft, setDraft] = useState(saved?.reference ?? "");
+  const source = props.sources.find((candidate) => candidate.id === sourceId);
+  const credential = (text: string) =>
+    sourceId === null ? text.trim() : source && secretRequestReference(source, text);
+  const selected = credential(draft);
   const fields = tracker.credential.fields ?? [];
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(
     props.addAccount ? {} : (tracker.fields ?? {}),
@@ -166,7 +184,7 @@ export function IssueTrackerCredentialForm(props: {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const complete = fields.every((field) => drafts[field.key]?.trim());
-  const submit = async (token: string | null) => {
+  const submit = async (token: SettingsSecretValue | null) => {
     if (token !== null && !complete) return;
     setBusy(true);
     setFailure(null);
@@ -187,7 +205,10 @@ export function IssueTrackerCredentialForm(props: {
     });
     setBusy(false);
     if (!AsyncResult.isFailure(result)) {
-      setDraft("");
+      setDraft(
+        typeof token === "object" && token !== null && !props.addAccount ? token.reference : "",
+      );
+      if (props.addAccount || token === null) setSourceId(null);
       if (props.addAccount) setDrafts({});
       return;
     }
@@ -211,18 +232,58 @@ export function IssueTrackerCredentialForm(props: {
           onChangeText={(value) => setDrafts({ ...drafts, [field.key]: value })}
         />
       ))}
-      <SecretTextInput
-        accessibilityLabel={tracker.credential.label}
-        placeholder={
-          replacing ? gt("Saved. Enter a new value to replace it") : tracker.credential.label
-        }
-        value={draft}
-        onChangeText={setDraft}
-        onSubmitEditing={(value) => {
-          if (value.trim()) void submit(value.trim());
-        }}
-        editable={!locked}
-      />
+      {props.sources.length > 0 ? (
+        <View className="flex-row flex-wrap gap-2">
+          <Chip
+            size="small"
+            disabled={locked}
+            selected={sourceId === null}
+            label={gt("Value", { $context: "enter the secret value directly" })}
+            onPress={() => {
+              setSourceId(null);
+              setDraft("");
+            }}
+          />
+          {props.sources.map((candidate) => (
+            <Chip
+              key={candidate.id}
+              size="small"
+              label={candidate.label}
+              disabled={locked}
+              selected={candidate.id === sourceId}
+              onPress={() => {
+                setSourceId(candidate.id);
+                setDraft(saved?.provider === candidate.id ? saved.reference : "");
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
+      {sourceId !== null ? (
+        <ConnectionFormField
+          label={gt("{provider} API key reference", { provider: tracker.displayName })}
+          placeholder={source?.referencePlaceholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!locked}
+          value={draft}
+          onChangeText={setDraft}
+        />
+      ) : (
+        <SecretTextInput
+          accessibilityLabel={tracker.credential.label}
+          placeholder={
+            replacing ? gt("Saved. Enter a new value to replace it") : tracker.credential.label
+          }
+          value={draft}
+          onChangeText={setDraft}
+          onSubmitEditing={(value) => {
+            const next = credential(value);
+            if (next) void submit(next);
+          }}
+          editable={!locked}
+        />
+      )}
       {failure ? (
         <Text selectable className="text-xs text-danger-foreground">
           {failure}
@@ -255,8 +316,10 @@ export function IssueTrackerCredentialForm(props: {
           tone="primary"
           size="compact"
           loading={busy}
-          disabled={locked || !draft.trim() || !complete}
-          onPress={() => void submit(draft.trim())}
+          disabled={locked || !selected || !complete}
+          onPress={() => {
+            if (selected) void submit(selected);
+          }}
         />
       </View>
     </View>

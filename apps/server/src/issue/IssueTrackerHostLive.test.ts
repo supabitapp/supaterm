@@ -12,6 +12,13 @@ describe("issue tracker credential storage", () => {
     const credential = { token: "lin_api_123", fields: {} };
     expect(encodeIssueTrackerCredential(credential)).toEqual(bytes("lin_api_123"));
     expect(decodeIssueTrackerCredential(bytes("lin_api_123"))).toEqual(credential);
+    const literalJson = {
+      token: '{"token":{"provider":"work","reference":"op://Work/X/token"},"fields":{}}',
+      fields: {},
+    };
+    expect(decodeIssueTrackerCredential(encodeIssueTrackerCredential(literalJson))).toEqual(
+      literalJson,
+    );
   });
 
   it("stores a key with its fields and reads both back", () => {

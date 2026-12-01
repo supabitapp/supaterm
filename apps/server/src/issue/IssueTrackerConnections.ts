@@ -20,16 +20,16 @@ import {
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
 } from "@supaterm/contracts";
-import type {
-  IssueTrackerCredential,
-  StandaloneIssueTrackerApi,
-} from "@supaterm/source-control-core/server/IssueTracker";
+import type { StandaloneIssueTrackerApi } from "@supaterm/source-control-core/server/IssueTracker";
 
+import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as IssueService from "./IssueService.ts";
 import {
   decodeIssueTrackerCredential,
+  resolveIssueTrackerCredential,
+  type StoredIssueTrackerCredential,
   encodeIssueTrackerCredential,
   issueTrackerSecretName,
 } from "./IssueTrackerHostLive.ts";
@@ -57,6 +57,7 @@ export class IssueTrackerConnections extends Context.Service<
 >()("supaterm/issue/IssueTrackerConnections") {}
 
 const make = Effect.gen(function* () {
+  const resolver = yield* SecretResolver.SecretResolver;
   const registry = yield* IssueTrackerRegistry.IssueTrackerRegistry;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
@@ -119,12 +120,22 @@ const make = Effect.gen(function* () {
   });
 
   /** The tracker's view of a stored credential; a refusal is status, not a failure. */
+  const probe = (api: StandaloneIssueTrackerApi, stored: StoredIssueTrackerCredential) =>
+    resolveIssueTrackerCredential(resolver, api.kind, stored).pipe(
+      Effect.flatMap(api.probeCredential),
+    );
+
+  const connectionFields = (credential: StoredIssueTrackerCredential) => ({
+    fields: credential.fields,
+    ...(typeof credential.token === "string" ? {} : { secretReference: credential.token }),
+  });
+
   const status = (
     api: StandaloneIssueTrackerApi,
     accountId: IssueTrackerAccountId | null,
-    credential: IssueTrackerCredential,
+    credential: StoredIssueTrackerCredential,
   ) =>
-    api.probeCredential(credential).pipe(
+    probe(api, credential).pipe(
       Effect.map((probe): IssueTrackerConnection => ({
         ...api.standalone,
         ...accountFields(accountId),
@@ -133,7 +144,7 @@ const make = Effect.gen(function* () {
         detail: null,
         ...(probe.workspace === undefined ? {} : { workspace: probe.workspace }),
         scopes: probe.scopes,
-        fields: credential.fields,
+        ...connectionFields(credential),
       })),
       Effect.catch((error) =>
         Effect.succeed<IssueTrackerConnection>({
@@ -143,7 +154,7 @@ const make = Effect.gen(function* () {
           account: null,
           detail: IssueService.trackerDetail(error),
           scopes: [],
-          fields: credential.fields,
+          ...connectionFields(credential),
         }),
       ),
     );
@@ -209,7 +220,7 @@ const make = Effect.gen(function* () {
   const heldElsewhere = Effect.fn("IssueTrackerConnections.heldElsewhere")(function* (
     api: StandaloneIssueTrackerApi,
     accountId: IssueTrackerAccountId | null,
-    credential: IssueTrackerCredential,
+    credential: StoredIssueTrackerCredential,
   ) {
     const wanted = decoder.decode(encodeIssueTrackerCredential(credential));
     const saved = yield* bindings.listAccounts.pipe(
@@ -259,12 +270,12 @@ const make = Effect.gen(function* () {
         detail: `${api.standalone.displayName} needs its ${missing.label.toLowerCase()} too.`,
       });
     }
-    const credential: IssueTrackerCredential = {
+    const credential: StoredIssueTrackerCredential = {
       token,
       fields: Object.fromEntries(wanted.map((field) => [field.key, input.fields![field.key]!])),
     };
     // The tracker is asked before the lock, so a slow probe never holds up other settings.
-    const probed = yield* api.probeCredential(credential).pipe(
+    const probed = yield* probe(api, credential).pipe(
       Effect.mapError(
         (error) =>
           new IssueTrackerConnectionError({
@@ -319,7 +330,7 @@ const make = Effect.gen(function* () {
       detail: null,
       ...(probed.workspace === undefined ? {} : { workspace: probed.workspace }),
       scopes: probed.scopes,
-      fields: credential.fields,
+      ...connectionFields(credential),
     };
   });
 
