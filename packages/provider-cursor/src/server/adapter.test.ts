@@ -3624,7 +3624,7 @@ describe("CursorAdapterV2", () => {
           yield* writeConfig(workspace, "server.js");
           yield* fileSystem.makeDirectory(cwd);
           yield* spawnAndCollect("git", ChildProcess.make("git", ["init", workspace]));
-          const servers = yield* cursorWorkspaceMcpServers(cwd, {}, { includeProject: true });
+          const servers = yield* cursorWorkspaceMcpServers(cwd, {}, true);
           assert.deepEqual(servers, {
             demo: { command: "node", args: [`${workspace}/server.js`], cwd: workspace },
           });
