@@ -2552,6 +2552,19 @@ it.effect.each([
     expected: "could not authenticate",
   },
   {
+    name: "GitHub SAML SSO authorization",
+    stderr:
+      "remote: The 'example-org' organization has enabled or enforced SAML SSO.\nremote: To access this repository, you must re-authorize the OAuth Application 'GitHub CLI'.\nfatal: unable to access 'https://github.com/example-org/repo.git/': The requested URL returned error: 403",
+    expected: "requires SAML SSO authorization",
+  },
+  {
+    name: "local reference lock after a SAML SSO advisory",
+    stderr:
+      "remote: The 'example-org' organization has enabled or enforced SAML SSO.\nerror: cannot lock ref 'refs/remotes/origin/main': is at abc but expected def",
+    expected: "could not update a local reference",
+    attempts: 3,
+  },
+  {
     name: "DNS failure",
     stderr: "fatal: Could not resolve host: example.com",
     expected: "could not reach the remote",

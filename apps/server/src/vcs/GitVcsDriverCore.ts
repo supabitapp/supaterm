@@ -717,6 +717,13 @@ function fetchFailureDetail(stderr: string): string | undefined {
   if (lines.some((line) => /^fatal: bad object refs\//i.test(line))) {
     return "Git found a broken local ref. Check the local repository on the server for a damaged or stray ref, then retry.";
   }
+  if (
+    lines.some((line) =>
+      /^remote: The .+ organization has enabled or enforced SAML SSO\b/i.test(line),
+    )
+  ) {
+    return "The remote's organization requires SAML SSO authorization. Reauthorize the server's Git credentials for that organization, then retry.";
+  }
   return undefined;
 }
 
