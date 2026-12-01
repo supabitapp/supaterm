@@ -4842,9 +4842,7 @@
   "87b291f622900431": "Esta pasta de trabalho tem planilhas inválidas ou em excesso.",
   "e355efff77791140": "Falta uma planilha nesta pasta de trabalho.",
   "13e79167614022e3": "O documento expandido é grande demais para pré-visualizar com segurança.",
-  "bf65cedd89849991": "Este arquivo está danificado, criptografado ou não é um documento do Office válido.",
   "a6e5ef4b138e6a43": "Este arquivo contém entradas compactadas demais para pré-visualizar.",
-  "73b9f84158ee314d": "Este não é um arquivo Office Open XML válido. Arquivos criptografados não são suportados.",
   "75315613ba8fdf22": "O mecanismo do Office parou",
   "c5e464f821c84612": "O mecanismo do Office enviou uma resposta ilegível",
   "307a2cb3be7a765b": "Este navegador não tem fontes em workers",
@@ -10634,5 +10632,14 @@
   "f7156ba86bf859f7": "Ativar o SidePulse",
   "25e724cc7db929e5": "Ajusta o brilho de todas as animações do SidePulse",
   "11a22e13ce78c616": "Luzes",
-  "796a410d89b46def": "Exibindo agora"
+  "796a410d89b46def": "Exibindo agora",
+  "3771480d7421e412": "Este arquivo exige uma senha.",
+  "00fa8cef0040eed9": "Senha incorreta. Tente novamente.",
+  "ad70bb0e647d4f2a": "A visualização não abre arquivos com este tipo de criptografia.",
+  "541090660afda71b": "Senha do arquivo",
+  "51cbb1c3dc221ce0": "Desbloquear",
+  "bbe126c259d4d596": "Descriptografar este documento exige processamento demais para a prévia.",
+  "53c28271192e5707": "Este arquivo está danificado ou não é um documento válido do Office.",
+  "0f959b69c5eb2499": "Este e-book exige um leitor compatível com seu DRM.",
+  "533f7af3d2552cd0": "Este não é um arquivo Office Open XML válido."
 }

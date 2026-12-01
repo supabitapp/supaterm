@@ -1,13 +1,15 @@
+import { isCompoundOfficeFile } from "./officeEncryptedStreams";
+import { previewUnlock } from "./previewUnlock";
 import { boundedArchive, prepareOffice } from "./officeArchive";
 import { PREVIEW_PAGE_ROWS } from "./largeTextProtocol";
 import type { OfficeWorkerRequest, OfficeWorkerResult } from "./officePreviewProtocol";
-import { PreviewError, previewFailure } from "./previewFailure";
+import { PreviewError } from "./previewFailure";
 
 let workbook: string[][][] = [];
 function reply(result: OfficeWorkerResult) {
   self.postMessage(result, { transfer: "bytes" in result ? [result.bytes] : [] });
 }
-async function handle(input: OfficeWorkerRequest) {
+async function handle(input: Exclude<OfficeWorkerRequest, { type: "unlock" }>, password?: string) {
   if (input.type === "sheet-page") {
     const rows = workbook[input.sheet];
     if (!rows) throw new PreviewError({ code: "sheet-unavailable" });
@@ -20,7 +22,10 @@ async function handle(input: OfficeWorkerRequest) {
     return;
   }
   if (input.kind === "docx" || input.kind === "xlsx" || input.kind === "pptx") {
-    reply({ type: input.kind, ...(await prepareOffice(input.bytes, input.kind)) });
+    const bytes = isCompoundOfficeFile(input.bytes)
+      ? (await import("./officeEncryption")).decryptOffice(input.bytes, password)
+      : input.bytes;
+    reply({ type: input.kind, ...(await prepareOffice(bytes, input.kind, password)) });
     return;
   }
   const { openDocument, openEpub, openNotebook, openRtf } =
@@ -29,7 +34,9 @@ async function handle(input: OfficeWorkerRequest) {
     reply(input.kind === "ipynb" ? openNotebook(input.bytes) : openRtf(input.bytes));
     return;
   }
-  const { archive } = await boundedArchive(input);
+  const { archive } = await boundedArchive(input, password);
+  const { unlockOpenDocument } = await import("./openDocumentEncryption");
+  if (input.kind !== "epub") await unlockOpenDocument(archive, password);
   const result =
     input.kind === "epub" ? await openEpub(archive) : await openDocument(archive, input.kind);
   if (result.type === "ods") {
@@ -43,8 +50,7 @@ async function handle(input: OfficeWorkerRequest) {
     });
   } else reply(result);
 }
+const receive = previewUnlock(handle, reply, "parse-failed");
 self.addEventListener("message", (event: MessageEvent<OfficeWorkerRequest>) => {
-  void handle(event.data).catch((cause: unknown) =>
-    reply({ type: "error", ...previewFailure(cause, "parse-failed") }),
-  );
+  void receive(event.data);
 });

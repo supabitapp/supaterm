@@ -4845,9 +4845,7 @@
   "87b291f622900431": "Diese Arbeitsmappe hat ungültige oder zu viele Tabellen.",
   "e355efff77791140": "In dieser Arbeitsmappe fehlt eine Tabelle.",
   "13e79167614022e3": "Das entpackte Dokument ist zu groß für eine sichere Vorschau.",
-  "bf65cedd89849991": "Diese Datei ist beschädigt, verschlüsselt oder kein gültiges Office-Dokument.",
   "a6e5ef4b138e6a43": "Diese Datei enthält zu viele Archiveinträge für die Vorschau.",
-  "73b9f84158ee314d": "Dies ist keine gültige Office-Open-XML-Datei. Verschlüsselte Dateien werden nicht unterstützt.",
   "75315613ba8fdf22": "Die Office-Engine wurde beendet",
   "c5e464f821c84612": "Die Office-Engine hat eine unlesbare Antwort gesendet",
   "307a2cb3be7a765b": "Dieser Browser hat keine Schriften in Workern",
@@ -10638,5 +10636,14 @@
   "f7156ba86bf859f7": "SidePulse aktivieren",
   "25e724cc7db929e5": "Passt die Helligkeit jeder SidePulse-Animation an",
   "11a22e13ce78c616": "Lichter",
-  "796a410d89b46def": "Wird gerade angezeigt"
+  "796a410d89b46def": "Wird gerade angezeigt",
+  "3771480d7421e412": "Diese Datei erfordert ein Passwort.",
+  "00fa8cef0040eed9": "Falsches Passwort. Versuche es erneut.",
+  "ad70bb0e647d4f2a": "Die Vorschau kann diese Verschlüsselung nicht öffnen.",
+  "541090660afda71b": "Dateipasswort",
+  "51cbb1c3dc221ce0": "Entsperren",
+  "bbe126c259d4d596": "Dieses Dokument erfordert zu viel Rechenaufwand, um es in der Vorschau zu entschlüsseln.",
+  "53c28271192e5707": "Die Datei ist beschädigt oder kein gültiges Office-Dokument.",
+  "0f959b69c5eb2499": "Dieses E-Book benötigt ein Lesegerät, das sein DRM unterstützt.",
+  "533f7af3d2552cd0": "Dies ist keine gültige Office Open XML-Datei."
 }

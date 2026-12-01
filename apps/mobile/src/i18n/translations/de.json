@@ -1004,7 +1004,6 @@
   "0b013f8eee27ce52": "Video nicht verfügbar",
   "9bbecec926c3b695": "Wiederholen",
   "aed763efb0a6d555": "Neuer Thread",
-  "7795100449857924": "Das PDF konnte nicht dargestellt werden. Es ist möglicherweise beschädigt oder passwortgeschützt.",
   "94ab2b4bb8e7cb82": "Das PDF konnte nicht geladen werden.",
   "3c78584416531f84": "PDF konnte nicht geladen werden",
   "fe8ed6127f1d8a28": "Erneut versuchen",
@@ -4717,5 +4716,11 @@
   "ad208e3e32c85029": "Alle ausblenden",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "3771480d7421e412": "Diese Datei erfordert ein Passwort.",
+  "00fa8cef0040eed9": "Falsches Passwort. Versuche es erneut.",
+  "ad70bb0e647d4f2a": "Die Vorschau kann diese Verschlüsselung nicht öffnen.",
+  "153f20058cfb8da1": "Die PDF konnte nicht angezeigt werden. Sie ist möglicherweise beschädigt.",
+  "541090660afda71b": "Dateipasswort",
+  "8db7663daebcd333": "Entsperren"
 }
