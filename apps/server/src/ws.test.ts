@@ -397,18 +397,15 @@ it.effect.each([relayAdvertisement, null])(
     }),
 );
 
-it.effect("runs editor, remote open target and direct endpoint discovery side by side", () =>
+it.effect("runs editor and remote open target discovery side by side", () =>
   Effect.gen(function* () {
-    // Each discovery finishes only once the other two have started, so a
+    // Each discovery finishes only once the other has started, so a
     // config that ran them one after another would never resolve.
     const editorsStarted = yield* Deferred.make<void>();
     const targetsStarted = yield* Deferred.make<void>();
-    const endpointsStarted = yield* Deferred.make<void>();
     const startThenAwait = <A>(started: Deferred.Deferred<void>, value: A) =>
       Deferred.succeed(started, undefined).pipe(
-        Effect.andThen(
-          Effect.forEach([editorsStarted, targetsStarted, endpointsStarted], Deferred.await),
-        ),
+        Effect.andThen(Effect.forEach([editorsStarted, targetsStarted], Deferred.await)),
         Effect.as(value),
       );
 
@@ -416,7 +413,6 @@ it.effect("runs editor, remote open target and direct endpoint discovery side by
       editors: startThenAwait(editorsStarted, ["file-manager" as const]),
       fileManagerRevealKind: Effect.succeed("finder" as const),
       remoteOpenTargets: startThenAwait(targetsStarted, []),
-      directEndpoints: startThenAwait(endpointsStarted, []),
     });
 
     assert.deepEqual(discovery, {
@@ -424,7 +420,6 @@ it.effect("runs editor, remote open target and direct endpoint discovery side by
       shellRevealInFileManager: true,
       shellRevealInFileManagerKind: "finder",
       remoteOpenTargets: [],
-      directEndpoints: [],
     });
   }),
 );

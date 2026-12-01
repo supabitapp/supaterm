@@ -93,7 +93,6 @@ function layer(input: {
   readonly networkInterfaces?: DesktopNetworkInterfaces.NetworkInterfaces;
   readonly env?: Record<string, string | undefined>;
   readonly spawnerLayer?: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>;
-  readonly desktopSettingsLayer?: Layer.Layer<DesktopAppSettings.DesktopAppSettings>;
   readonly managedPolicyLayer?: Layer.Layer<DesktopManagedPolicy.DesktopManagedPolicy>;
 }) {
   const env = { SUPATERM_HOME: input.baseDir, ...input.env };
@@ -103,7 +102,7 @@ function layer(input: {
   });
 
   return DesktopServerExposure.layer.pipe(
-    Layer.provideMerge(input.desktopSettingsLayer ?? DesktopAppSettings.layer),
+    Layer.provideMerge(DesktopAppSettings.layer),
     Layer.provideMerge(input.managedPolicyLayer ?? DesktopManagedPolicy.layerTest()),
     Layer.provideMerge(NodeFileSystem.layer),
     Layer.provideMerge(input.spawnerLayer ?? layerMockSpawner()),
@@ -126,7 +125,6 @@ const withHarness = <A, E, R>(
   >,
   env: Record<string, string | undefined> = {},
   spawnerLayer?: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>,
-  desktopSettingsLayer?: Layer.Layer<DesktopAppSettings.DesktopAppSettings>,
   managedPolicyLayer?: Layer.Layer<DesktopManagedPolicy.DesktopManagedPolicy>,
 ) =>
   Effect.gen(function* () {
@@ -141,7 +139,6 @@ const withHarness = <A, E, R>(
           networkInterfaces,
           env,
           ...(spawnerLayer ? { spawnerLayer } : {}),
-          ...(desktopSettingsLayer ? { desktopSettingsLayer } : {}),
           ...(managedPolicyLayer ? { managedPolicyLayer } : {}),
         }),
       ),
@@ -223,7 +220,6 @@ describe("DesktopServerExposure", () => {
         assert.equal((yield* settings.get).serverExposureMode, "network-accessible");
       }),
       {},
-      undefined,
       undefined,
       DesktopManagedPolicy.layerTest(policy),
     ),

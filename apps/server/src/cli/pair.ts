@@ -129,38 +129,19 @@ const formatPairOutput = (input: {
     "",
   ].join("\n");
 
-type EnvironmentProbeResult =
-  | { readonly _tag: "descriptor"; readonly descriptor: ExecutionEnvironmentDescriptor }
-  | { readonly _tag: "unreachable" }
-  | { readonly _tag: "not-a-supaterm-server" };
-
-const probeEnvironmentDescriptor: (
+const probeEnvironmentDescriptor = Effect.fn("pair.probeEnvironmentDescriptor")(function* (
   baseUrl: string,
-) => Effect.Effect<EnvironmentProbeResult, never, HttpClient.HttpClient> = Effect.fn(
-  "pair.probeEnvironmentDescriptor",
-)(
-  function* (baseUrl: string) {
-    const client = yield* HttpClient.HttpClient;
-    const request = HttpClientRequest.get(new URL(WELL_KNOWN_ENVIRONMENT_PATH, baseUrl).toString());
-    const response = yield* client.execute(request).pipe(
+) {
+  const client = yield* HttpClient.HttpClient;
+  return yield* client
+    .execute(HttpClientRequest.get(new URL(WELL_KNOWN_ENVIRONMENT_PATH, baseUrl).toString()))
+    .pipe(
       Effect.timeout(PAIR_PROBE_TIMEOUT),
-      Effect.mapError(() => ({ _tag: "unreachable" }) as const),
-    );
-    // Bad-gateway family means a proxy (Tailscale Serve) answered for a
-    // backend that is gone — a stale mapping, not a live occupant. Treating
-    // it as unreachable lets `supaterm pair --tailscale` repair its own mapping
-    // after the server's port changed.
-    if (response.status === 502 || response.status === 503 || response.status === 504) {
-      return { _tag: "unreachable" } as const;
-    }
-    const descriptor = yield* HttpClientResponse.filterStatusOk(response).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
-      Effect.mapError(() => ({ _tag: "not-a-supaterm-server" }) as const),
+      Effect.option,
     );
-    return { _tag: "descriptor", descriptor } as const;
-  },
-  Effect.catch((outcome) => Effect.succeed(outcome)),
-);
+});
 
 interface DiscoveredPairTarget {
   readonly baseDir: string;
@@ -205,14 +186,14 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
         continue;
       }
       const probed = yield* probeEnvironmentDescriptor(state.value.origin);
-      if (probed._tag !== "descriptor") {
+      if (Option.isNone(probed)) {
         continue;
       }
       return {
         baseDir,
         variant,
         state: state.value,
-        descriptor: probed.descriptor,
+        descriptor: probed.value,
       } satisfies DiscoveredPairTarget;
     }
   }

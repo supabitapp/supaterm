@@ -10,6 +10,7 @@ import {
   AuthStandardClientScopes,
   ORCHESTRATION_PROTOCOL_VERSION,
   RelayPreparationError,
+  type TailnetStatus,
 } from "@supaterm/contracts";
 import * as NetService from "@supaterm/shared/Net";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -88,6 +89,7 @@ const withDescriptorServer = <A, E, R>(
   run: (origin: string) => Effect.Effect<A, E, R>,
   relay?: { readonly relayEndpoint: string; readonly relayUrl: string } | RelayPreparationError,
   host = "127.0.0.1",
+  tailnet?: TailnetStatus,
 ) =>
   Effect.acquireUseRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
@@ -98,6 +100,11 @@ const withDescriptorServer = <A, E, R>(
             "content-type": "application/json",
           });
           response.end(JSON.stringify(relay));
+          return;
+        }
+        if (request.url === "/api/tailnet/status" && tailnet) {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify(tailnet));
           return;
         }
         if (request.url === "/.well-known/supaterm/environment") {
@@ -499,34 +506,52 @@ describe("supaterm pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect("explains how to set up built-in Tailscale when it has no HTTPS address", () =>
-    withDescriptorServer((origin) =>
-      Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "supaterm-pair-ts-test-"),
-        );
-        yield* persistServerRuntimeState({
-          path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
-          state: yield* makePersistedServerRuntimeState({
-            config: { host: "127.0.0.1", devUrl: undefined },
-            port: Number(new URL(origin).port),
+  it.effect.each([
+    [{ state: "needs-login", loginReady: false }, "Built-in Tailscale has no HTTPS address yet."],
+    [
+      {
+        state: "running",
+        dnsName: "studio.tail.ts.net",
+        addresses: ["100.64.0.9"],
+        owner: { type: "user", login: "ada@example.com", displayName: "Ada" },
+        https: "ready",
+        keyExpiry: null,
+        health: [],
+      },
+      "Pairing URL: https://studio.tail.ts.net/pair#token=",
+    ],
+  ] as const)(
+    "pairs over built-in Tailscale only once it has an HTTPS address (%#)",
+    ([status, expected]) =>
+      withDescriptorServer(
+        (origin) =>
+          Effect.gen(function* () {
+            const baseDir = NodeFS.mkdtempSync(
+              NodePath.join(NodeOS.tmpdir(), "supaterm-pair-ts-test-"),
+            );
+            yield* persistServerRuntimeState({
+              path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+              state: yield* makePersistedServerRuntimeState({
+                config: { host: "127.0.0.1", devUrl: undefined },
+                port: Number(new URL(origin).port),
+              }),
+            });
+
+            const output = yield* captureStdout(
+              runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
+                Effect.provideService(
+                  ChildProcessSpawner.ChildProcessSpawner,
+                  ChildProcessSpawner.make(() => Effect.die("tailscale must not run")),
+                ),
+              ),
+            ).pipe(Effect.catch((error) => Effect.succeed(String(error))));
+
+            assert.include(output, expected);
           }),
-        });
-
-        const error = yield* provideCliTestLayers(
-          runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
-            Effect.provideService(
-              ChildProcessSpawner.ChildProcessSpawner,
-              ChildProcessSpawner.make(() => Effect.die("tailscale must not run")),
-            ),
-            Effect.flip,
-          ),
-        );
-
-        assert.include(String(error), "Built-in Tailscale has no HTTPS address yet.");
-        assert.include(String(error), "supaterm tailscale on");
-      }),
-    ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+        undefined,
+        "127.0.0.1",
+        status,
+      ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 

@@ -1,7 +1,7 @@
 /**
- * The LAN and tailnet addresses this server listens on now, which clients save as faster routes.
- * Only bound addresses are listed: a loopback-only server lists none, because its loopback
- * address means a different machine to every client.
+ * The LAN and tailnet addresses this server listens on now, plus built-in Tailscale's HTTPS name,
+ * which clients save as faster routes. A loopback address is never listed, because it means a
+ * different machine to every client.
  */
 import type { ServerDirectEndpoint, TailnetStatus } from "@supaterm/contracts";
 import * as Context from "effect/Context";

@@ -5,7 +5,6 @@ import { QrCode } from "@supaterm/shared/qrCode";
 import { buildPairingAppLink, buildPairingUrl } from "@supaterm/shared/remote";
 import * as Effect from "effect/Effect";
 import { HttpServer } from "effect/http";
-import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -33,11 +32,6 @@ export const isLoopbackHost = (host: string | undefined): boolean => {
     host.startsWith("127.")
   );
 };
-
-export const loopbackUrlHostForAddress = (address: NetAddress.InetAddress): string =>
-  NetAddress.isUnspecified(address.address)
-    ? "127.0.0.1"
-    : NetAddress.formatUrlHostString(NetAddress.formatIp(address.address));
 
 const normalizeHost = (host: string): string =>
   host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
