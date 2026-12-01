@@ -15,7 +15,6 @@ import {
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
-import { SYSTEM_FONT_FAMILY } from "../../lib/fonts";
 import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import {
@@ -47,7 +46,7 @@ interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
 }
 export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
-  const { appearance } = useAppearancePreferences();
+  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
   const body = theme["--color-md-body"];
@@ -57,6 +56,9 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
   const codeBackground = theme["--color-md-code-bg"];
   const codeText = theme["--color-md-code-text"];
   const horizontalRule = theme["--color-md-hr"];
+  const regularFontFamily = fontFamilies.regular;
+  const boldFontFamily = fontFamilies.bold;
+
   return {
     nativeTextStyle: {
       color: body,
@@ -73,9 +75,10 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
       fontSize: nativeMarkdownTypography.fontSize,
       lineHeight: nativeMarkdownTypography.lineHeight,
       headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-      fontFamily: SYSTEM_FONT_FAMILY,
-      headingFontFamily: SYSTEM_FONT_FAMILY,
-      boldFontFamily: SYSTEM_FONT_FAMILY,
+      fontFamily: regularFontFamily,
+      headingFontFamily: boldFontFamily,
+      boldFontFamily,
+      monoFontFamily,
     },
   };
 }

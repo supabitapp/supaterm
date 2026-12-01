@@ -51,6 +51,7 @@ const textStyle: NativeMarkdownTextStyle = {
   fontFamily: "sans-serif",
   headingFontFamily: "sans-serif",
   boldFontFamily: "sans-serif",
+  monoFontFamily: "monospace",
 };
 
 const diagram = (text: string): Diagram => ({

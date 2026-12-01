@@ -115,8 +115,10 @@ describe("mobile storage", () => {
     const navigationTabOrder = ["usage", "threads", "pullRequests"];
     const hiddenNavigationTabs = ["issues", "home"];
     await savePreferencesPatch({ navigationTabOrder, hiddenNavigationTabs });
-    await savePreferencesPatch({ baseFontSize: 19 });
+    await savePreferencesPatch({ baseFontSize: 19, fontId: "dm-sans", monoFontId: "meslo" });
     await expect(loadPreferences()).resolves.toEqual({
+      fontId: "dm-sans",
+      monoFontId: "meslo",
       navigationTabOrder,
       hiddenNavigationTabs,
       baseFontSize: 19,
@@ -128,6 +130,8 @@ describe("mobile storage", () => {
       JSON.stringify({
         navigationTabOrder: ["usage", null, 4, "threads"],
         hiddenNavigationTabs: ["home", null],
+        fontId: "unknown",
+        monoFontId: "unknown",
         baseFontSize: 18,
       }),
       1,

@@ -51,6 +51,7 @@ const textStyle: NativeMarkdownTextStyle = {
   fontFamily: "sans-serif",
   headingFontFamily: "sans-serif",
   boldFontFamily: "sans-serif",
+  monoFontFamily: "monospace",
 };
 
 it("gives the native renderer its selection menu and screen reader labels in the UI language", async () => {

@@ -1,6 +1,7 @@
 package expo.modules.supatermreviewdiff
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -17,7 +18,6 @@ import kotlin.math.min
 
 internal class ReviewDiffCanvasDrawing(context: Context) {
   private val density = context.resources.displayMetrics.density
-  private val typefaces = ReviewDiffTypefaces(context)
   var theme: DiffTheme = DiffTheme.fallback("light")
 
   val backgroundPaint = Paint()
@@ -34,16 +34,23 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     clearShadowLayer()
   }
 
-  private val italicCodeTypeface by lazy {
-    Typeface.create(typefaces.regular, Typeface.ITALIC)
-  }
-  private val boldItalicCodeTypeface by lazy {
-    Typeface.create(typefaces.bold, Typeface.ITALIC)
-  }
+  private val assets = context.assets
+  private var typefaces = ReviewDiffTypefaces(assets, "JetBrainsMono", "sans-serif", "sans-serif")
 
   init {
     textPaint.typeface = typefaces.regular
-    uiPaint.typeface = Typeface.DEFAULT_BOLD
+    uiPaint.typeface = typefaces.uiBold
+  }
+
+  fun applyFonts(style: DiffStyle) {
+    if (typefaces.matches(style)) return
+    typefaces = ReviewDiffTypefaces(
+      assets,
+      style.codeFontFamily,
+      style.uiFontFamily,
+      style.uiBoldFontFamily,
+    )
+    textPaint.typeface = typefaces.regular
   }
 
   fun fileHeaderChevronRect(top: Int, bottom: Int, style: DiffStyle): RectF {
@@ -165,7 +172,7 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
   }
 
   fun configureUiPaint(paint: Paint, color: Int, size: Float, weight: String) {
-    paint.typeface = if (isBoldFontWeight(weight)) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    paint.typeface = if (isBoldFontWeight(weight)) typefaces.uiBold else typefaces.ui
     configureTextPaint(paint, color, size)
   }
 
@@ -178,9 +185,9 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     val tokenBold = fontStyle and 2 != 0
     val italic = fontStyle and 1 != 0
     textPaint.typeface = when {
-      tokenBold && italic -> boldItalicCodeTypeface
+      tokenBold && italic -> typefaces.boldItalic
       tokenBold -> typefaces.bold
-      italic -> italicCodeTypeface
+      italic -> typefaces.italic
       else -> typefaces.forWeight(style.codeFontWeight)
     }
     configureTextPaint(textPaint, color, style.codeFontSizePx)
@@ -600,23 +607,30 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 }
 
-private class ReviewDiffTypefaces(context: Context) {
-  val regular: Typeface = ReactFontManager.getInstance().getTypeface(
-    "JetBrainsMono",
-    Typeface.NORMAL,
-    context.assets
-  )
-  private val medium: Typeface = ReactFontManager.getInstance().getTypeface(
-    "JetBrainsMono",
-    Typeface.NORMAL,
-    500,
-    context.assets
-  )
-  val bold: Typeface = ReactFontManager.getInstance().getTypeface(
-    "JetBrainsMono",
-    Typeface.BOLD,
-    context.assets
-  )
+private class ReviewDiffTypefaces(
+  assets: AssetManager,
+  private val codeFamily: String,
+  private val uiFamily: String,
+  private val uiBoldFamily: String
+) {
+  private val fonts = ReactFontManager.getInstance()
+  val regular: Typeface = fonts.getTypeface(codeFamily, Typeface.NORMAL, assets)
+  private val medium: Typeface =
+    if (codeFamily == "monospace") {
+      Typeface.create("monospace-medium", Typeface.NORMAL)
+    } else {
+      fonts.getTypeface(codeFamily, Typeface.NORMAL, 500, assets)
+    }
+  val bold: Typeface = fonts.getTypeface(codeFamily, Typeface.BOLD, assets)
+  val italic: Typeface = fonts.getTypeface(codeFamily, Typeface.ITALIC, assets)
+  val boldItalic: Typeface = fonts.getTypeface(codeFamily, Typeface.BOLD_ITALIC, assets)
+  val ui: Typeface = fonts.getTypeface(uiFamily, Typeface.NORMAL, assets)
+  val uiBold: Typeface = fonts.getTypeface(uiBoldFamily, Typeface.BOLD, assets)
+
+  fun matches(style: DiffStyle): Boolean =
+    style.codeFontFamily == codeFamily &&
+      style.uiFontFamily == uiFamily &&
+      style.uiBoldFontFamily == uiBoldFamily
 
   fun forWeight(weight: String): Typeface = when (weight.lowercase()) {
     "medium", "semibold", "semi-bold" -> medium

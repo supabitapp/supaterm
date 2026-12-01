@@ -157,6 +157,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "ellipsis.bubble": IconNodes.MessageSquareMore,
   robot: IconNodes.Bot,
   "text.word.spacing": IconNodes.TextSize,
+  textformat: IconNodes.FontStyle,
   "textformat.size": IconNodes.FontStyle,
   "textformat.size.larger": IconNodes.ZoomIn,
   "textformat.size.smaller": IconNodes.ZoomOut,

@@ -100,6 +100,9 @@ export interface NativeReviewDiffStyle {
   readonly fileHeaderPathRightPadding?: number;
   readonly fileHeaderCountColumnWidth?: number;
   readonly fileHeaderCountGap?: number;
+  readonly codeFontFamily?: string;
+  readonly uiFontFamily?: string;
+  readonly uiBoldFontFamily?: string;
   readonly codeFontSize?: number;
   readonly codeFontWeight?: string;
   readonly lineNumberFontSize?: number;

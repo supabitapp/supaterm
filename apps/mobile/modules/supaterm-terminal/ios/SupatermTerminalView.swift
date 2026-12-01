@@ -284,7 +284,15 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
   var fontSize: CGFloat = 10 {
     didSet {
       guard oldValue != fontSize else { return }
-      inputField.font = UIFont.monospacedSystemFont(ofSize: max(fontSize, 13), weight: .regular)
+      inputField.font = terminalMonoFont(family: fontFamily, size: max(fontSize, 13))
+      applyConfigInPlace()
+    }
+  }
+
+  var fontFamily: String = "JetBrainsMono-Regular" {
+    didSet {
+      guard oldValue != fontFamily else { return }
+      inputField.font = terminalMonoFont(family: fontFamily, size: max(fontSize, 13))
       applyConfigInPlace()
     }
   }
@@ -360,7 +368,7 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
     inputField.backgroundColor = UIColor.clear
     inputField.textColor = UIColor.clear
     inputField.tintColor = UIColor.clear
-    inputField.font = UIFont.monospacedSystemFont(ofSize: max(fontSize, 13), weight: .regular)
+    inputField.font = terminalMonoFont(family: fontFamily, size: max(fontSize, 13))
     inputField.placeholder = ""
     inputField.autocorrectionType = .no
     inputField.autocapitalizationType = .none
@@ -585,7 +593,8 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
     else { return }
 
     inputField.resignFirstResponder()
-    let controller = TerminalTextSelectionViewController(text: text, fontSize: fontSize)
+    let controller = TerminalTextSelectionViewController(
+      text: text, font: terminalMonoFont(family: fontFamily, size: max(fontSize, 14)))
     let navigation = UINavigationController(rootViewController: controller)
     navigation.modalPresentationStyle = .pageSheet
     presenter.present(navigation, animated: !UIAccessibility.isReduceMotionEnabled)
@@ -964,8 +973,9 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
   }
 
   private func writeThemeConfigFile() -> String? {
+    let family = terminalMonoFont(family: fontFamily, size: fontSize).familyName
     let configContents =
-      "font-family = JetBrains Mono\nfont-feature = calt\nfont-feature = liga\n\(themeConfig)\nfont-size = \(String(format: "%g", Double(fontSize)))\n"
+      "font-feature = calt\nfont-feature = liga\n\(themeConfig)\nfont-family = \"\(family)\"\nfont-size = \(String(format: "%g", Double(fontSize)))\n"
     let url = URL(fileURLWithPath: NSTemporaryDirectory())
       .appendingPathComponent("supaterm-terminal-theme-\(appearance.rawValue).ghostty")
 
@@ -980,4 +990,11 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
       return nil
     }
   }
+}
+
+func terminalMonoFont(family: String, size: CGFloat) -> UIFont {
+  if family != "ui-monospace", let font = UIFont(name: family, size: size) {
+    return font
+  }
+  return .monospacedSystemFont(ofSize: size, weight: .regular)
 }

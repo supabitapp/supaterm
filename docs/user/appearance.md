@@ -12,7 +12,9 @@ the theme. **Cmd+Option+Shift+A** on macOS or **Ctrl+Alt+Shift+A** on Windows/Li
 those modes. Customize these shortcuts under **Settings → Keybindings**.
 
 On mobile, open **Settings → Appearance**. Mobile has its own themes and text,
-code, and terminal preferences. It does not follow environment themes or defaults.
+code, and terminal preferences. Under **Text**, choose **Font** for interface text and
+messages, and **Monospace font** for code, diffs, and terminals. Choose **MesloLGS NF**
+for terminal prompts that use Nerd Font symbols. It does not follow environment themes or defaults.
 
 On Android 12 or newer, choose the **Material You** theme in Appearance to use colors from
 your wallpaper. Selecting another theme replaces those colors. Like other themes, Material You
