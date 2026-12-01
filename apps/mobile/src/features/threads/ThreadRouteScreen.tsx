@@ -109,9 +109,13 @@ import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@supaterm/client-runtime/state/entities";
+import {
+  threadRouteTagVisibility,
+  visibilityParentKey,
+} from "@supaterm/client-runtime/state/threads";
+import { parseThreadKey } from "@supaterm/client-runtime/state/entities";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
-import { useProjects, useThreadShell } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useThreadShell } from "../../state/entities";
 import {
   projectThreadContentPresentation,
   threadSyncStatusLabel,
@@ -439,7 +443,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
   const { connectedEnvironments, connectionState } = useRemoteConnectionStatus();
-  const { selectedThread } = useThreadSelection();
+  const { selectedThread, selectedThreadShell } = useThreadSelection();
   const params = props.route.params ?? {};
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const threadIdRaw = firstRouteParam(params.threadId);
@@ -466,9 +470,17 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const hidingAnywhere = useAtomValue(environmentThreadShells.anyEnvironmentHidingAtom);
   const routeRef =
     environmentId && threadIdRaw ? scopeThreadRef(environmentId, ThreadId.make(threadIdRaw)) : null;
-  const listedThread = useThreadShell(hidingAnywhere ? routeRef : null);
   const goBack = useWorkspaceBackNavigation();
   const selectedThreadDetailState = useSelectedThreadDetailState();
+  const detail = Option.getOrNull(selectedThreadDetailState.data)?.thread;
+  const parentKey =
+    hidingAnywhere &&
+    selectedThreadShell === null &&
+    routeRef !== null &&
+    detail?.id === routeRef.threadId
+      ? visibilityParentKey(routeRef.environmentId, detail)
+      : null;
+  const parentShell = useQuietThreadShell(parentKey === null ? null : parseThreadKey(parentKey));
   const detailError = selectedThreadDetailState.error;
   const [errorBeforeConnected, setErrorBeforeConnected] = useState(() =>
     routeConnectionState === "connected" ? Option.none<string>() : detailError,
@@ -511,43 +523,6 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   } else if (connectionWait === "unreachable" && unreachableThreadKey !== routeThreadKey) {
     setUnreachableThreadKey(routeThreadKey);
   }
-  const withInspectorHeader = (content: ReactNode) =>
-    props.inspectorPresentation ? (
-      <InspectorHeaderShownContext value>
-        <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt("Thread")}
-          {...props.inspectorPresentation}
-        />
-        {content}
-      </InspectorHeaderShownContext>
-    ) : (
-      content
-    );
-
-  if (environmentId === null || threadIdRaw === null) {
-    return withInspectorHeader(<OpeningThreadLoadingScreen />);
-  }
-
-  if (
-    routeRef &&
-    (hiddenThreadKeys.has(threadKey(routeRef)) || (hidingAnywhere && !listedThread))
-  ) {
-    return (
-      <ThreadRouteMessage title={gt("Thread unavailable")} detail={gt("This thread is hidden.")}>
-        <ThreadRouteButton tone="primary" label={gt("Back")} onPress={goBack} />
-      </ThreadRouteMessage>
-    );
-  }
-
-  if (routeThreadShown) {
-    // ThreadRouteContent draws its own inspector header so it can show the sync status.
-    return (
-      <InspectorHeaderShownContext value={props.inspectorPresentation !== undefined}>
-        <ThreadRouteContent {...props} selectedThreadDetailState={selectedThreadDetailState} />
-      </InspectorHeaderShownContext>
-    );
-  }
-
   const stillHydrating = threadRouteIsHydrating({
     isLoadingConnections: !connectionsReady,
     environmentRegistered: routeEnvironmentRuntime !== null,
@@ -562,6 +537,57 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       errorBeforeConnected,
     }),
   });
+
+  const visibility = threadRouteTagVisibility({
+    ref: routeRef,
+    hiddenKeys: hiddenThreadKeys,
+    hidingAnywhere,
+    membership:
+      selectedThreadShell !== null
+        ? "listed"
+        : !stillHydrating &&
+            routeEnvironmentShellState.status === "live" &&
+            detail?.id === threadIdRaw
+          ? "unlisted"
+          : "pending",
+    loadedParentKey: parentShell === null ? null : parentKey,
+  });
+  const withInspectorHeader = (content: ReactNode) =>
+    props.inspectorPresentation ? (
+      <InspectorHeaderShownContext value>
+        <ThreadInspectorHeader
+          title={visibility === "visible" && selectedThread ? selectedThread.title : gt("Thread")}
+          {...props.inspectorPresentation}
+        />
+        {content}
+      </InspectorHeaderShownContext>
+    ) : (
+      content
+    );
+
+  if (
+    environmentId === null ||
+    threadIdRaw === null ||
+    (visibility !== "visible" && stillHydrating)
+  ) {
+    return withInspectorHeader(<OpeningThreadLoadingScreen />);
+  }
+  if (visibility === "hidden") {
+    return (
+      <ThreadRouteMessage title={gt("Thread unavailable")} detail={gt("This thread is hidden.")}>
+        <ThreadRouteButton tone="primary" label={gt("Back")} onPress={goBack} />
+      </ThreadRouteMessage>
+    );
+  }
+
+  if (routeThreadShown && visibility === "visible") {
+    // ThreadRouteContent draws its own inspector header so it can show the sync status.
+    return (
+      <InspectorHeaderShownContext value={props.inspectorPresentation !== undefined}>
+        <ThreadRouteContent {...props} selectedThreadDetailState={selectedThreadDetailState} />
+      </InspectorHeaderShownContext>
+    );
+  }
 
   // Once an attempt has failed, later attempts show on the wait screen instead of the loading screen.
   if (connectionWait === "unreachable" || (connectionWait === "connecting" && waitedBefore)) {

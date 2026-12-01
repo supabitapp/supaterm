@@ -36,8 +36,11 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
     // Only an entry that is exactly the return location can be stepped back to.
     appModalReturnHistoryIndex =
       href === router.state.location.href ? router.state.location.state.__TSR_index : null;
+    const match = router.state.matches.at(-1);
     appModalReturnThreadTarget = resolveThreadRouteTarget(
-      router.state.matches.at(-1)?.params ?? {},
+      match?.params ?? {},
+      match?.routeId === "/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId" &&
+        match.search.connect === true,
     );
     if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
   };

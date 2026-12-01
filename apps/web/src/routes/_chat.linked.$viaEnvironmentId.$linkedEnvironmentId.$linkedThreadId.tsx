@@ -2,8 +2,6 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 
-import { LinkedThreadPage } from "../components/chat/LinkedThreadPage";
-
 const isEnvironmentId = Schema.is(EnvironmentId);
 const isThreadId = Schema.is(ThreadId);
 
@@ -12,6 +10,8 @@ const isThreadId = Schema.is(ThreadId);
 export const Route = createFileRoute(
   "/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
 )({
+  validateSearch: (search): { connect?: true } =>
+    search.connect === true ? { connect: true } : {},
   beforeLoad: ({ params }) => {
     if (
       !isEnvironmentId(params.viaEnvironmentId) ||
@@ -21,14 +21,5 @@ export const Route = createFileRoute(
       throw notFound();
     }
   },
-  component: function LinkedThreadRoute() {
-    const params = Route.useParams();
-    return (
-      <LinkedThreadPage
-        viaEnvironmentId={EnvironmentId.make(params.viaEnvironmentId)}
-        environmentId={EnvironmentId.make(params.linkedEnvironmentId)}
-        threadId={ThreadId.make(params.linkedThreadId)}
-      />
-    );
-  },
+  component: () => null,
 });

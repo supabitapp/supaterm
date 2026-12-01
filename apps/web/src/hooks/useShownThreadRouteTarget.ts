@@ -1,4 +1,4 @@
-import { paneTargetKey } from "../chatPanes/layout";
+import { paneRouteKey } from "../chatPanes/layout";
 import { useMatches } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -11,7 +11,7 @@ import { useThreadRouteTarget } from "./useThreadRouteTarget";
 
 function threadRouteTargetKey(target: ThreadRouteTarget | null) {
   if (!target) return null;
-  return paneTargetKey(target);
+  return paneRouteKey(target);
 }
 
 /** Settings and Usage render over the thread that opened them; that thread stays the shown one. */

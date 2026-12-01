@@ -34,6 +34,22 @@ export function visibilityParentKey(
   return thread.delegatedFrom === undefined ? null : threadKey(thread.delegatedFrom);
 }
 
+export function threadRouteTagVisibility(input: {
+  readonly ref: ScopedThreadRef | null;
+  readonly hiddenKeys: ReadonlySet<string>;
+  readonly hidingAnywhere: boolean;
+  readonly membership: "listed" | "pending" | "unlisted";
+  readonly loadedParentKey: string | null;
+}): "visible" | "pending" | "hidden" {
+  if (input.ref === null) return "visible";
+  if (input.hiddenKeys.has(threadKey(input.ref))) return "hidden";
+  if (!input.hidingAnywhere || input.membership === "listed") return "visible";
+  if (input.loadedParentKey !== null && !input.hiddenKeys.has(input.loadedParentKey)) {
+    return "visible";
+  }
+  return input.membership === "pending" ? "pending" : "hidden";
+}
+
 /**
  * Pull request linked-thread rows the tag filter leaves visible. Loaded threads use the
  * parent-aware hidden set. Rows the shell leaves out carry no lineage, so while any

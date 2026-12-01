@@ -94,13 +94,13 @@ export function LinkedThread(props: {
   const connection = useConnectLinkedEnvironment(panelRef, surface);
   const connectState = connection.state;
   const connecting = connectState.phase === "connecting";
-  const autoConnect = useEffectEvent(() => {
+  const autoConnect = useEffectEvent(() => void connection.connect({ unasked: true }));
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+  useEffect(() => {
     if (surface.autoConnect !== true || autoConnectTried.has(surface.environmentId)) return;
     autoConnectTried.add(surface.environmentId);
-    void connection.connect({ unasked: true });
-  });
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
-  useEffect(() => autoConnect(), []);
+    autoConnect();
+  }, [surface.autoConnect, surface.environmentId]);
   const connect = async () => {
     const outcome = await connection.connect();
     if (outcome.type === "connected") {

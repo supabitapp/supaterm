@@ -26,6 +26,7 @@ export function LinkedThreadPage(props: {
   readonly threadId: ThreadId;
   readonly label?: string;
   readonly title?: string | null;
+  readonly autoConnect?: boolean;
 }) {
   const { viaEnvironmentId, environmentId, threadId } = props;
   const gt = useGT();
@@ -50,6 +51,7 @@ export function LinkedThreadPage(props: {
     threadId,
     label: own?.label ?? linkedLabel ?? props.label ?? gt("a linked environment"),
     title: props.title ?? null,
+    autoConnect: props.autoConnect === true,
   });
   return (
     <LinkedThread

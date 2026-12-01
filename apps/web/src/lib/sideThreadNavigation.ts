@@ -3,14 +3,14 @@ import {
   type SideThreadOpenIntent,
 } from "@supaterm/client-runtime/side-thread";
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@supaterm/contracts";
 import type { useNavigate } from "@tanstack/react-router";
 
 import { openSideChatBeside, openThreadBeside } from "../chatPanes/actions";
 import { getClientSettings } from "../hooks/useSettings";
-import { linkedThreadRouteParams } from "../linkedThreadSurface";
+import { readEnvironment } from "../state/environments";
 import { useRightPanelStore } from "../rightPanelStore";
-import { buildThreadRouteParams } from "../threadRoutes";
+import { buildThreadRouteParams, threadRouteLocation } from "../threadRoutes";
 
 export function openSideThread(input: {
   readonly threadRef: ScopedThreadRef;
@@ -42,7 +42,8 @@ export function openSideThread(input: {
 
 export function openLinkedThreadRead(input: {
   readonly panelRef: ScopedThreadRef | null;
-  readonly target: LinkedThreadTarget;
+  readonly target: LinkedThreadTarget & { readonly autoConnect?: boolean };
+  readonly replace?: boolean;
   readonly intent: SideThreadOpenIntent;
   readonly navigate: ReturnType<typeof useNavigate>;
 }) {
@@ -52,14 +53,38 @@ export function openLinkedThreadRead(input: {
     intent: input.intent,
     panelAvailable: panelRef !== null,
   });
+  const paneTarget = { kind: "linked", target } as const;
   if (place === "panel" && panelRef !== null) {
-    if (!openThreadBeside({ kind: "linked", target }, "right")) {
+    if (!openThreadBeside(paneTarget, "right")) {
       useRightPanelStore.getState().openLinkedThread(panelRef, target);
     }
     return;
   }
-  void input.navigate({
-    to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-    params: linkedThreadRouteParams(target),
+  void input.navigate({ ...threadRouteLocation(paneTarget), replace: input.replace === true });
+}
+
+export function openMovedThread(
+  source: ScopedThreadRef,
+  handoff: Extract<OrchestrationV2ThreadHandoff, { state: "departed" }>,
+  navigate: ReturnType<typeof useNavigate>,
+  replace = false,
+) {
+  const destination = { environmentId: handoff.environmentId, threadId: handoff.threadId };
+  if (readEnvironment(handoff.environmentId)?.connection.phase === "connected") {
+    void navigate({ to: "/$environmentId/$threadId", params: destination, replace });
+    return;
+  }
+  openLinkedThreadRead({
+    panelRef: source,
+    target: {
+      ...destination,
+      viaEnvironmentId: source.environmentId,
+      label: handoff.label,
+      title: null,
+      autoConnect: true,
+    },
+    intent: "primary",
+    navigate,
+    replace,
   });
 }
