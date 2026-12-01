@@ -21,7 +21,7 @@ import { TriangleAlertIcon, XIcon } from "@supaterm/icons";
 import { memo } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { useNowMinute } from "../../hooks/useNowMinute";
+import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs, useThreadShell } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
@@ -46,7 +46,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const configs = useServerConfigs();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const [dismissals, setDismissals] = useLocalStorage(DISMISSALS_KEY, [], HostPressureDismissals);
-  const now = Date.parse(`${useNowMinute()}:00Z`);
+  const now = useNowMinuteMs();
   const strained = [...configs].flatMap(([environmentId, config]): ReadonlyArray<Strained> => {
     const pressure = config.hostPressure;
     const connected = presentations.get(environmentId)?.connection.phase === "connected";
@@ -235,7 +235,7 @@ function AgentList(props: {
     <ul className="mt-2 flex flex-col gap-1">
       {props.pressure.heaviestAgents.map((agent, index) => (
         <HostPressureAgentRow
-          key={agent.threadId ?? `${agent.agent}:${index}`}
+          key={`${agent.threadId ?? agent.agent}:${index}`}
           environmentId={props.environmentId}
           agent={agent}
           rankedBy={rankedBy}
@@ -294,7 +294,12 @@ function HostPressureAgentRow(props: {
         <InlineButton
           tone="muted"
           disabled={forceStop.stoppingThreadId === threadId}
-          onClick={() => void forceStop.forceStopThread(threadId)}
+          onClick={() =>
+            void forceStop.forceStopThread(
+              threadId,
+              thread?.latestRun?.status === "queued" ? undefined : thread?.latestRun?.runId,
+            )
+          }
         >
           {forceStop.stoppingThreadId === threadId ? <T>Force stopping...</T> : <T>Force stop</T>}
         </InlineButton>

@@ -126,9 +126,11 @@ You can hide the notice until the problem clears, for an hour, or until tomorrow
 lasts only on that device, and a different problem always shows. A notice hidden
 until the problem clears also shows again if the problem comes back later, or if
 no device was connected to that machine for a while. The thread warning icons
-stay. A machine running an older Supaterm
-Code can't tell when a problem clears, so there only the timed choices are
-offered and a swipe hides the pill for an hour.
+stay. If the environment cannot report when a problem started, the notice offers
+the timed choices and a swipe hides the pill for an hour.
+
+To see CPU, memory, and disk readings for a thread's environment on web or desktop,
+enable **Machine load** under **Settings → Appearance → Thread details**.
 
 ## Troubleshooting
 
