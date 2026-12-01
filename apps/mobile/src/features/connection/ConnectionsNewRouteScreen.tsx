@@ -63,7 +63,11 @@ function PairingForm({
 }: {
   readonly routePairingUrl: string;
   readonly routeFor: EnvironmentId | undefined;
-  readonly linked: { readonly label: string; readonly host: string | null } | null;
+  readonly linked: {
+    readonly label: string;
+    readonly host: string | null;
+    readonly relayUrl?: string;
+  } | null;
 }) {
   const gt = useGT();
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
@@ -207,7 +211,14 @@ function PairingForm({
   };
 
   const handleSubmit = async () => {
-    await connectAndClose(pairingUrlForFields(hostInput, codeInput, originalPairingUrl));
+    await connectAndClose(
+      pairingUrlForFields(
+        hostInput,
+        codeInput,
+        originalPairingUrl,
+        linked?.host === hostInput.trim() ? linked.relayUrl : undefined,
+      ),
+    );
   };
 
   return (

@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { connectPairingUrl, reachesEnvironment } from "../connection/onboarding";
 import { linkedEnvironmentPrefillAtom } from "../features/connection/linkedEnvironmentPrefill";
-import { buildPairingUrl } from "../features/connection/pairing";
+import { buildPairingUrl } from "@supaterm/shared/remote";
 import { useEnvironments } from "./environments";
 import {
   peerLinkEnvironment,
@@ -82,13 +82,17 @@ export function useConnectLinkedEnvironment(target: LinkedThreadTarget) {
         });
         return result._tag === "Success" ? result.value : null;
       },
-      reaches: async (host) => {
-        const result = await reaches({ host, environmentId: target.environmentId });
+      reaches: async (host, relayUrl) => {
+        const result = await reaches({
+          host,
+          environmentId: target.environmentId,
+          ...(relayUrl ? { relayUrl } : {}),
+        });
         return result._tag === "Success" && result.value;
       },
-      pair: async ({ host, pairingCode }) => {
+      pair: async ({ host, pairingCode, relayUrl }) => {
         const result = await pair({
-          pairingUrl: buildPairingUrl(host, pairingCode),
+          pairingUrl: buildPairingUrl(host, pairingCode, relayUrl ? { relayUrl } : {}),
           expectedEnvironmentId: target.environmentId,
         });
         return result._tag === "Success";
@@ -100,7 +104,12 @@ export function useConnectLinkedEnvironment(target: LinkedThreadTarget) {
         : { phase: "idle" },
     );
     if (outcome.type === "manual") {
-      setPrefill({ environmentId: target.environmentId, label: outcome.label, host: outcome.host });
+      setPrefill({
+        environmentId: target.environmentId,
+        label: outcome.label,
+        host: outcome.host,
+        ...(outcome.relayUrl ? { relayUrl: outcome.relayUrl } : {}),
+      });
     }
     return outcome;
   };

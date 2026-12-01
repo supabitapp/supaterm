@@ -1,3 +1,4 @@
+import { buildPairingUrl } from "@supaterm/shared/remote";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
@@ -146,6 +147,7 @@ export interface AddEnvironmentPrefill {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly host: string | null;
+  readonly relayUrl?: string;
 }
 
 export const addEnvironmentPrefillAtom = Atom.make<AddEnvironmentPrefill | null>(null).pipe(
@@ -213,14 +215,17 @@ export function useConnectLinkedEnvironment(
         });
         return result._tag === "Success" ? result.value : null;
       },
-      reaches: async (host) => {
-        const result = await reaches({ host, environmentId: surface.environmentId });
+      reaches: async (host, relayUrl) => {
+        const result = await reaches({
+          host,
+          environmentId: surface.environmentId,
+          ...(relayUrl ? { relayUrl } : {}),
+        });
         return result._tag === "Success" && result.value;
       },
-      pair: async ({ host, pairingCode }) => {
+      pair: async ({ host, pairingCode, relayUrl }) => {
         const result = await pair({
-          host,
-          pairingCode,
+          pairingUrl: buildPairingUrl(host, pairingCode, relayUrl ? { relayUrl } : {}),
           expectedEnvironmentId: surface.environmentId,
         });
         return result._tag === "Success";
@@ -245,6 +250,7 @@ export function useConnectLinkedEnvironment(
       environmentId: surface.environmentId,
       label: outcome.label,
       host: outcome.host,
+      ...(outcome.relayUrl ? { relayUrl: outcome.relayUrl } : {}),
     };
     setState({ phase: "manual", prefill });
     addWithCode(prefill);

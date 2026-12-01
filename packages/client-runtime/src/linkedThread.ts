@@ -72,7 +72,12 @@ export type LinkedEnvironmentConnection =
   /** No address the linking environment knows answers from this device. */
   | { readonly type: "unreachable"; readonly label: string }
   /** The user pairs with a code of their own, in the add-environment flow, with this filled in. */
-  | { readonly type: "manual"; readonly label: string; readonly host: string | null };
+  | {
+      readonly type: "manual";
+      readonly label: string;
+      readonly host: string | null;
+      readonly relayUrl?: string;
+    };
 
 /**
  * Connects this client to a linked environment. The linking environment asks it for a one-time
@@ -84,19 +89,21 @@ export async function connectLinkedEnvironment(options: {
   /** Asks the linking environment for a pairing; null when it could not answer. */
   readonly requestPairing: () => Promise<PeerLinkClientPairingResult | null>;
   /** Whether an address answers this device as the linked environment. */
-  readonly reaches: (host: string) => Promise<boolean>;
+  readonly reaches: (host: string, relayUrl?: string) => Promise<boolean>;
   /** Pairs at `host` with the one-time credential and saves the environment. */
   readonly pair: (input: {
     readonly host: string;
     readonly pairingCode: string;
+    readonly relayUrl?: string;
   }) => Promise<boolean>;
 }): Promise<LinkedEnvironmentConnection> {
   const pairing = await options.requestPairing();
   if (pairing === null) return { type: "manual", label: options.label, host: null };
   const { label, urls } = pairing;
+  const relayHint = pairing.relayUrl === undefined ? {} : { relayUrl: pairing.relayUrl };
   // Asked together, taken in the linking environment's order of preference.
   const probes = urls.map((url) =>
-    options.reaches(url).then(
+    options.reaches(url, pairing.relayUrl).then(
       (reached) => (reached ? url : null),
       () => null,
     ),
@@ -107,12 +114,16 @@ export async function connectLinkedEnvironment(options: {
     if (host !== null) break;
   }
   if (pairing.type === "unsupported") {
-    return { type: "manual", label, host: host ?? urls[0] ?? null };
+    return { type: "manual", label, host: host ?? urls[0] ?? null, ...relayHint };
   }
   if (host === null) return { type: "unreachable", label };
-  return (await options.pair({ host, pairingCode: pairing.credential }))
+  return (await options.pair({
+    host,
+    pairingCode: pairing.credential,
+    ...relayHint,
+  }))
     ? { type: "connected" }
-    : { type: "manual", label, host };
+    : { type: "manual", label, host, ...relayHint };
 }
 
 const hasStringField = <K extends string>(value: unknown, key: K): value is Record<K, string> =>

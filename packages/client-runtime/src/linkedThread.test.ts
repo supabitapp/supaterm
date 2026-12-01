@@ -285,6 +285,18 @@ describe("connectLinkedEnvironment", () => {
       pairs: [{ host: tailnet, pairingCode: "ONE-TIME" }],
     });
     expect((await connect(credential, [tailnet, lan])).pairs[0]?.host).toBe(lan);
+    const relay = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
+    const relayUrl = "wss://relay.example/tunnel";
+    expect(await connect({ ...credential, urls: [relay], relayUrl }, [relay])).toEqual({
+      outcome: { type: "connected" },
+      pairs: [{ host: relay, pairingCode: "ONE-TIME", relayUrl }],
+    });
+    expect((await connect({ ...unsupported, urls: [relay], relayUrl }, [relay])).outcome).toEqual({
+      type: "manual",
+      label: "VM",
+      host: relay,
+      relayUrl,
+    });
   });
 
   it.each([

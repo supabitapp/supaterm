@@ -178,6 +178,7 @@ export const PeerLinkLinkPairingInput = Schema.Struct({
 export type PeerLinkLinkPairingInput = typeof PeerLinkLinkPairingInput.Type;
 
 const peerLinkClientPairingTarget = {
+  relayUrl: Schema.optionalKey(RelayServerUrl),
   environmentId: EnvironmentId,
   label: Schema.String,
   /** The addresses this environment reaches the linked one at; the client tries them itself. */
