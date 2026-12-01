@@ -75,6 +75,14 @@ describe("tailnetView", () => {
     });
   });
 
+  it("names a custom control server in the summary", () => {
+    expect(
+      view(null, { enabled: false, controlUrl: "https://headscale.example.com" }).summary,
+    ).toBe(
+      "Reach this machine from your tailnet without the Tailscale app, through the control server at https://headscale.example.com.",
+    );
+  });
+
   it("uses the saved machine name over the default", () => {
     expect(view({ state: "off" }, { enabled: false, hostname: "build-box" }).hostname).toBe(
       "build-box",
@@ -137,6 +145,33 @@ describe("tailnetView", () => {
     [{ state: "needs-approval" }, "needs-approval", "Waiting for approval", "sign-out"],
   ] as const)("shows the account for %j", (status, kind, title, action) => {
     expect(view(status)).toMatchObject({ kind, account: { title, action } });
+  });
+
+  it.each([
+    ["approval on Tailscale", { state: "needs-approval" }, {}, "Approve in Tailscale"],
+    [
+      "approval on a custom control server",
+      { state: "needs-approval" },
+      { controlUrl: "https://headscale.example.com" },
+      null,
+    ],
+    [
+      "an expiring sign-in",
+      { ...RUNNING, keyExpiry: expiresIn(30 * DAY) },
+      {},
+      "Turn off key expiry in Tailscale",
+    ],
+    ["key expiry already off", RUNNING, {}, null],
+    [
+      "a tagged node",
+      { ...RUNNING, keyExpiry: expiresIn(30 * DAY), owner: { type: "tagged", tags: ["tag:ci"] } },
+      {},
+      null,
+    ],
+  ] as const)("links to the admin console for %s", (_, status, settings, label) => {
+    expect(view(status, settings).account?.link).toEqual(
+      label === null ? null : { label, url: "https://console.tailscale.com/admin/machines" },
+    );
   });
 
   it("says why Tailscale stopped and that it retries", () => {
@@ -208,10 +243,38 @@ describe("tailnetView", () => {
 
 describe("tailnetAdmissionDescription", () => {
   it.each([
-    ["owner", "ada@example.com", "Only devices signed in as ada@example.com can connect."],
-    ["owner", null, "Only devices signed in to this machine's Tailscale account can connect."],
-    ["tailnet", "ada@example.com", "Any device your tailnet's access rules allow can connect."],
-  ] as const)("describes %s admission", (admission, ownerLogin, description) => {
-    expect(tailnetAdmissionDescription(admission, ownerLogin)).toBe(description);
-  });
+    ["owner", [], "ada@example.com", "Only devices signed in as ada@example.com can connect."],
+    ["owner", [], null, "Only devices signed in to this machine's Tailscale account can connect."],
+    [
+      "owner",
+      ["grace@example.com"],
+      "ada@example.com",
+      "Only devices signed in as ada@example.com or one other account can connect.",
+    ],
+    [
+      "owner",
+      ["grace@example.com", "linus@example.com"],
+      null,
+      "Only devices signed in to this machine's Tailscale account or 2 other accounts can connect.",
+    ],
+    [
+      "owner",
+      ["Grace@example.com", "grace@example.com", "ADA@example.com"],
+      "ada@example.com",
+      "Only devices signed in as ada@example.com or one other account can connect.",
+    ],
+    [
+      "tailnet",
+      ["grace@example.com"],
+      "ada@example.com",
+      "Any device your tailnet's access rules allow can connect.",
+    ],
+  ] as const)(
+    "describes %s admission with %j",
+    (admission, allowedLogins, ownerLogin, description) => {
+      expect(tailnetAdmissionDescription({ admission, allowedLogins }, ownerLogin)).toBe(
+        description,
+      );
+    },
+  );
 });

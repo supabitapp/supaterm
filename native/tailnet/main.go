@@ -24,7 +24,7 @@ import (
 const (
 	maxCommandBytes = 64 << 10
 	commandQueue    = 16
-	shutdownTimeout = 5 * time.Second
+	shutdownTimeout = 2 * time.Second
 )
 
 func main() {
@@ -62,14 +62,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	starts := make(chan startConfig, 1)
 	cmds := make(chan command, commandQueue)
+	rejected := make(chan struct{})
 	go func() {
-		defer cancel()
-		readCommands(stdin, emit, starts, cmds)
+		if readCommands(stdin, emit, starts, cmds) {
+			cancel()
+		} else {
+			close(rejected)
+		}
 	}()
 
 	select {
 	case <-ctx.Done():
 		return 0
+	case <-rejected:
+		return 1
 	case cfg := <-starts:
 		return serve(ctx, cfg, emit, cmds, stderr)
 	}
@@ -123,30 +129,32 @@ func serve(ctx context.Context, cfg startConfig, emit *emitter, cmds <-chan comm
 	return 0
 }
 
-func readCommands(r io.Reader, emit *emitter, starts chan<- startConfig, cmds chan<- command) {
+// readCommands reports false when the first command is not a start the helper accepts, so the
+// supervisor sees an exit instead of a helper that never starts.
+func readCommands(r io.Reader, emit *emitter, starts chan<- startConfig, cmds chan<- command) bool {
 	started := false
-	scanLines(r, func(line []byte, tooLong bool) {
+	reject := func(message string) bool {
+		emit.error(errBadCommand, message)
+		return started
+	}
+	return scanLines(r, func(line []byte, tooLong bool) bool {
 		if tooLong {
-			emit.error(errBadCommand, "command line too long")
-			return
+			return reject("command line too long")
 		}
 		cmd, err := decodeCommand(line)
 		if err != nil {
-			emit.error(errBadCommand, err.Error())
-			return
+			return reject(err.Error())
 		}
 		switch cmd := cmd.(type) {
 		case startConfig:
 			if started {
-				emit.error(errBadCommand, "node already started")
-				return
+				return reject("node already started")
 			}
 			started = true
 			starts <- cmd
 		default:
 			if !started {
-				emit.error(errBadCommand, "the first command must be start")
-				return
+				return reject("the first command must be start")
 			}
 			select {
 			case cmds <- cmd:
@@ -154,23 +162,28 @@ func readCommands(r io.Reader, emit *emitter, starts chan<- startConfig, cmds ch
 				emit.error(errBadCommand, "too many pending commands")
 			}
 		}
+		return true
 	})
 }
 
-func scanLines(r io.Reader, each func(line []byte, tooLong bool)) {
+func scanLines(r io.Reader, each func(line []byte, tooLong bool) bool) bool {
 	br := bufio.NewReaderSize(r, maxCommandBytes)
 	for {
 		line, err := br.ReadSlice('\n')
+		keepGoing := true
 		if errors.Is(err, bufio.ErrBufferFull) {
 			for errors.Is(err, bufio.ErrBufferFull) {
 				_, err = br.ReadSlice('\n')
 			}
-			each(nil, true)
+			keepGoing = each(nil, true)
 		} else if line = bytes.TrimSpace(line); len(line) > 0 {
-			each(line, false)
+			keepGoing = each(line, false)
+		}
+		if !keepGoing {
+			return false
 		}
 		if err != nil {
-			return
+			return true
 		}
 	}
 }
