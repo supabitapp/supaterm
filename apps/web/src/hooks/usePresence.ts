@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { animationsSettled } from "~/lib/motion";
 
 /**
- * Keeps the last non-null `value` rendered through its exit transition. `data-enter` is set only
+ * Keeps the last non-null `value` rendered through its exit transition. An object `value` must
+ * keep its identity across renders; a fresh one each render loops. `data-enter` is set only
  * when the value arrived after mount, so `data-enter:starting:` styles never replay on first
  * paint. Unmount waits for the element's own animations, so `transition: none` unmounts at once.
  */
