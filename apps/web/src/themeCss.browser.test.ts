@@ -38,6 +38,20 @@ it("applies theme CSS and drops every rule that would load a remote file", () =>
   expect(kept.join("\n")).not.toContain("example.com");
   expect(style.cursor).toBe("auto");
 
+  applyThemeCss(`
+    [data-theme-css-probe] {
+      background: var(--theme-background-image) center / cover no-repeat;
+      border: var(--edge, 4px solid red); border-left-width: 0;
+      list-style: var(--unused, url(about:blank));
+    }
+  `);
+  expect(style.listStyleImage).toBe("none");
+  expect(style.borderTopWidth).toBe("4px");
+  expect(style.borderLeftWidth).toBe("0px");
+  expect(document.adoptedStyleSheets.at(-1)?.cssRules[0]?.cssText).toContain(
+    "--theme-background-image",
+  );
+
   applyThemeCss(undefined);
   expect(getComputedStyle(probe).color).not.toBe("rgb(1, 2, 3)");
 });
