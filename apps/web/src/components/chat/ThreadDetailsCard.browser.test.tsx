@@ -237,7 +237,7 @@ it("keeps the repository list reachable after Show more expands it", async () =>
           previewKey: null,
           registerTimeline: () => {},
           measureDetailsCard: () => {},
-          detailsCardTopInset: 0,
+          detailsPopoverSideOffset: 0,
           preferredDetailsCard: placement,
           detailsCardPlacement: placement,
         }}

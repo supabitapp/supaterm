@@ -350,6 +350,7 @@ it.effect(
         Effect.provide(
           DatabaseStorage.layer.pipe(
             Layer.provide(ProjectionMaintenance.layer),
+            Layer.provide(ServerSettings.layerTest({})),
             Layer.provideMerge(Sqlite.layerMemory),
           ),
         ),

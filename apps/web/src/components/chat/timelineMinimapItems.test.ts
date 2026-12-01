@@ -154,6 +154,7 @@ describe("resolveTimelineMinimapPreview", () => {
       rowIndex: 0,
       userText: `${linkStart}${pad}${linkEnd}🎉 the release build passed`,
       assistantText: null,
+      pin: null,
     });
     expect(preview?.userText).toBe("Build log");
   });
