@@ -160,7 +160,10 @@ import {
   useServerConfigs,
   useThreadProjection,
   useDelegatedUnderParent,
-  useThreadShells,
+  useVisibleThreadShells,
+  useAnyEnvironmentHiding,
+  useEnvironmentThreadRefs,
+  useHiddenThreadKeys,
   waitForProject,
 } from "../state/entities";
 import {
@@ -168,6 +171,7 @@ import {
   startNewThreadFromContext,
   threadHasStarted,
 } from "../lib/chatThreadActions";
+import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
 import {
   appendBrowsePathSegment,
   findProjectByPath,
@@ -467,6 +471,11 @@ function OpenCommandPaletteDialog(props: {
       },
   );
   const linkedThreadSearch = initialSearch.linkedThreadSearch;
+  // Rows were captured when the palette opened; drop any hidden since then.
+  const hiddenKeys = useHiddenThreadKeys();
+  const linkedEnvironmentId = linkedThreadSearch?.linkedThreads?.environmentId ?? null;
+  const hidingAnywhere = useAnyEnvironmentHiding();
+  const linkedThreadRefs = useEnvironmentThreadRefs(linkedEnvironmentId);
   const [searchState, dispatchSearch] = useReducer(reduceCommandPaletteSearchState, null, () => {
     const view = props.initialContext ? null : openIntentView(props.openIntent, messages);
     return view
@@ -580,7 +589,7 @@ function OpenCommandPaletteDialog(props: {
   };
   // Side chats and subagents open inside their parent, so opening a project never lands on one.
   const delegatedUnderParent = useDelegatedUnderParent();
-  const threads = useThreadShells().filter(
+  const threads = useVisibleThreadShells().filter(
     (thread) => !isSidebarHiddenThread(thread, delegatedUnderParent),
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -2090,6 +2099,13 @@ function OpenCommandPaletteDialog(props: {
         ? buildLinkedThreadActionItems(
             {
               ...linkedThreadSearch.linkedThreads,
+              threads: visibleLinkedThreads(
+                linkedThreadSearch.linkedThreads.threads,
+                linkedThreadSearch.linkedThreads.environmentId,
+                linkedThreadRefs,
+                hiddenKeys,
+                hidingAnywhere,
+              ),
               query: linkedThreadSearch.query,
               icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
               runThread: async (thread) => {

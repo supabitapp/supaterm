@@ -16,6 +16,7 @@ import {
   OrchestratorMcpFailure,
   OrchestrationV2DispatchCommandResult,
   ThreadId,
+  ThreadTag,
   TurnItemId,
   RunId,
   NonNegativeInt,
@@ -33,7 +34,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   description:
-    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `pin_message` takes an `itemId` from supaterm_thread_read. Marking this thread done applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. Marking this thread done applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -49,9 +50,12 @@ const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
       "mark_unread",
       "pin_message",
       "unpin_message",
+      "tag",
+      "untag",
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
     itemId: Schema.optional(TurnItemId),
+    tag: Schema.optional(ThreadTag),
   }),
   success: Schema.Union([
     OrchestrationV2DispatchCommandResult,

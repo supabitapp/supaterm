@@ -18,6 +18,7 @@ import { directThreadEnvironment, threadFamilies } from "./threadCommands";
 import { createThreadDetailReadiness } from "./threadDetailReadiness";
 import { undeliveredCreationShell } from "./pendingThreadCreation";
 import { webThreadOutbox } from "./threadOutbox";
+import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 
 export { threadFamilies };
@@ -28,6 +29,7 @@ export const olderDoneThreads = createOlderDoneThreadAtoms(
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: directThreadEnvironment.snapshotAtom,
+  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
 });
 
 const threadDetailReadyAtom = createThreadDetailReadiness(environmentThreadShells.threadShellAtom);
@@ -62,6 +64,7 @@ const sidebarSnapshotAtom = Atom.family((environmentId: EnvironmentId) =>
 export const sidebarThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: sidebarSnapshotAtom,
+  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
 });
 
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({

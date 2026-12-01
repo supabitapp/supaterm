@@ -355,6 +355,10 @@ To choose what the thread details card shows, right-click the card or open
 shortcuts, such as Open in editor and project scripts. **Reset to default** brings
 back the standard rows. Enable **Agent tasks** to see the current step and completion count. Expand the count to see the full task list.
 
+## Hide tagged threads while recording
+
+Ask an agent to tag a thread, for example “Tag this thread private.” Set the environment’s `hiddenThreadTags` setting to the tags you want to hide, such as `["private"]`. Before recording, run `supaterm settings set hideTaggedThreads true` on that environment. Its tagged threads and their side chats and subagents disappear from thread lists. Run `supaterm settings set hideTaggedThreads false` to show them again. You can also ask the agent to remove a tag.
+
 ## Open threads side by side
 
 On web and desktop, show up to four threads at once. Drag a thread from the

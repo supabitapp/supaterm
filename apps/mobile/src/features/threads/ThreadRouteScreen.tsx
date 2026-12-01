@@ -103,7 +103,9 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
-import { threadEnvironment } from "../../state/threads";
+import { useAtomValue } from "@effect/atom-react";
+import { threadKey } from "@supaterm/client-runtime/state/entities";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 import { useProjects, useThreadShell } from "../../state/entities";
 import {
@@ -292,6 +294,12 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     selectedThread === null
       ? null
       : scopedThreadKey(selectedThread.environmentId, selectedThread.id);
+  const hiddenThreadKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
+  const hidingAnywhere = useAtomValue(environmentThreadShells.anyEnvironmentHidingAtom);
+  const routeRef =
+    environmentId && threadIdRaw ? scopeThreadRef(environmentId, ThreadId.make(threadIdRaw)) : null;
+  const listedThread = useThreadShell(hidingAnywhere ? routeRef : null);
+  const goBack = useWorkspaceBackNavigation();
   const selectedThreadDetailState = useSelectedThreadDetailState();
   const detailError = selectedThreadDetailState.error;
   const [errorBeforeConnected, setErrorBeforeConnected] = useState(() =>
@@ -315,6 +323,13 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
 
   if (environmentId === null || threadIdRaw === null) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
+  }
+
+  if (
+    routeRef &&
+    (hiddenThreadKeys.has(threadKey(routeRef)) || (hidingAnywhere && !listedThread))
+  ) {
+    return <ThreadUnavailableScreen actionLabel={gt("Back")} onAction={goBack} />;
   }
 
   if (selectedThread !== null && selectedThreadKey === routeThreadKey) {
