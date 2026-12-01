@@ -947,6 +947,10 @@ export function ThreadRelationshipsPanel(props: {
                   ) : null}
                 </>
               );
+              const openProps =
+                node?.thread?.lineage.sideChat === true || (isSubagent && !isParent)
+                  ? trigger((intent) => openThread(threadId, intent))
+                  : { onClick: () => openThread(threadId, "main") };
               const relationshipLink = (
                 <Tooltip>
                   <TooltipTrigger
@@ -956,7 +960,7 @@ export function ThreadRelationshipsPanel(props: {
                         size="sm"
                         variant="ghost"
                         part={workflowGroup ? "primary" : "row"}
-                        {...trigger((intent) => openThread(threadId, intent))}
+                        {...openProps}
                       />
                     }
                   >
@@ -1001,7 +1005,7 @@ export function ThreadRelationshipsPanel(props: {
                               variant="ghost"
                               part="primary"
                               aria-label={`${threadTitle} ${threadRelationshipStatusLabel(rowStatus, m)}`}
-                              {...trigger((intent) => openThread(threadId, intent))}
+                              {...openProps}
                             />
                           }
                         >
