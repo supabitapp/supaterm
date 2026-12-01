@@ -349,6 +349,11 @@ listen only on your computer's loopback, never on your network. On Linux they
 accept only apps running as your user; on macOS and Windows, other users signed
 in to the same computer can reach them too.
 
+Opening a remote `localhost` link from chat or a terminal in the desktop system
+browser starts or reuses a port forward. In the web app, the link uses the
+host’s private network address when reachable. Over Encrypted Relay, these
+links open in the host’s browser.
+
 On iPhone, iPad, and Android, a tab showing one of the host's `localhost` pages
 has **Open on this device** in its menu. So does a long press on a `localhost`
 link in a chat. It opens the page in the phone's own browser view, at the same
