@@ -10655,5 +10655,12 @@
   "bbe126c259d4d596": "This document requires too much work to decrypt in the preview.",
   "53c28271192e5707": "This file is damaged or is not a valid Office document.",
   "0f959b69c5eb2499": "This ebook requires a reader that supports its DRM.",
-  "533f7af3d2552cd0": "This is not a valid Office Open XML file."
+  "533f7af3d2552cd0": "This is not a valid Office Open XML file.",
+  "7342bfc328008926": "Running",
+  "fae3639874428042": "Tasks",
+  "291bc7eb04e08b2e": "All done",
+  "b7c07326bcac9d32": "Collapse tasks, {done} of {total} completed",
+  "137bf11a29363d75": "Expand tasks, {done} of {total} completed",
+  "09735b0e3ab4e5b2": "Agent tasks",
+  "f55c5e2d516fc269": "Pending"
 }

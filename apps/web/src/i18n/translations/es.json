@@ -10636,5 +10636,12 @@
   "bbe126c259d4d596": "Descifrar este documento requiere demasiado procesamiento para la vista previa.",
   "53c28271192e5707": "Este archivo está dañado o no es un documento de Office válido.",
   "0f959b69c5eb2499": "Este libro electrónico requiere un lector compatible con su DRM.",
-  "533f7af3d2552cd0": "Este no es un archivo de Office Open XML válido."
+  "533f7af3d2552cd0": "Este no es un archivo de Office Open XML válido.",
+  "7342bfc328008926": "En curso",
+  "fae3639874428042": "Tareas",
+  "291bc7eb04e08b2e": "Todo listo",
+  "b7c07326bcac9d32": "Contraer tareas, {done} de {total} completadas",
+  "137bf11a29363d75": "Expandir tareas, {done} de {total} completadas",
+  "09735b0e3ab4e5b2": "Tareas del agente",
+  "f55c5e2d516fc269": "Sin empezar"
 }

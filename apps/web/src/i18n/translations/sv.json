@@ -10649,5 +10649,12 @@
   "bbe126c259d4d596": "Det krävs för mycket bearbetning för att dekryptera dokumentet i förhandsvisningen.",
   "53c28271192e5707": "Filen är skadad eller är inte ett giltigt Office-dokument.",
   "0f959b69c5eb2499": "Den här e-boken kräver en läsare som stöder dess DRM.",
-  "533f7af3d2552cd0": "Det här är inte en giltig Office Open XML-fil."
+  "533f7af3d2552cd0": "Det här är inte en giltig Office Open XML-fil.",
+  "7342bfc328008926": "Pågår",
+  "fae3639874428042": "Uppgifter",
+  "291bc7eb04e08b2e": "Allt klart",
+  "b7c07326bcac9d32": "Fäll ihop uppgifter, {done} av {total} slutförda",
+  "137bf11a29363d75": "Fäll ut uppgifter, {done} av {total} slutförda",
+  "09735b0e3ab4e5b2": "Agentuppgifter",
+  "f55c5e2d516fc269": "Inte påbörjad"
 }

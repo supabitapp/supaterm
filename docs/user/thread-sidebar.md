@@ -353,7 +353,7 @@ access to the environment and is not available on Windows.
 To choose what the thread details card shows, right-click the card or open
 **Settings → Appearance → Thread details**. Hidden rows keep their keyboard
 shortcuts, such as Open in editor and project scripts. **Reset to default** brings
-back the standard rows.
+back the standard rows. Enable **Agent tasks** to see the current step and completion count. Expand the count to see the full task list.
 
 ## Open threads side by side
 

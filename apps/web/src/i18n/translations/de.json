@@ -10645,5 +10645,12 @@
   "bbe126c259d4d596": "Dieses Dokument erfordert zu viel Rechenaufwand, um es in der Vorschau zu entschlüsseln.",
   "53c28271192e5707": "Die Datei ist beschädigt oder kein gültiges Office-Dokument.",
   "0f959b69c5eb2499": "Dieses E-Book benötigt ein Lesegerät, das sein DRM unterstützt.",
-  "533f7af3d2552cd0": "Dies ist keine gültige Office Open XML-Datei."
+  "533f7af3d2552cd0": "Dies ist keine gültige Office Open XML-Datei.",
+  "7342bfc328008926": "Läuft",
+  "fae3639874428042": "Aufgaben",
+  "291bc7eb04e08b2e": "Alles erledigt",
+  "b7c07326bcac9d32": "Aufgaben einklappen, {done} von {total} erledigt",
+  "137bf11a29363d75": "Aufgaben ausklappen, {done} von {total} erledigt",
+  "09735b0e3ab4e5b2": "Aufgaben des Agenten",
+  "f55c5e2d516fc269": "Nicht begonnen"
 }

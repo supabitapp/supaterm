@@ -184,6 +184,7 @@ import {
   derivePhase,
   createTimelineEntriesProjector,
   deriveCanInterruptRunningThread,
+  findLatestTaskList,
   findRevertCheckpoint,
   isLatestRunSettled,
 } from "../session-logic";
@@ -4300,6 +4301,7 @@ export default function ChatView(props: ChatViewProps) {
                     forkSource={isSideChat ? null : forkSource}
                     forkDisabled={forkDisabled}
                     onForkFromRun={onForkFromRunStable}
+                    taskList={findLatestTaskList(serverProjection)}
                     usage={{
                       providerInstanceId: activeProviderInstanceId,
                       providers: providerStatuses,

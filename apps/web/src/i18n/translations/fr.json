@@ -10640,5 +10640,12 @@
   "bbe126c259d4d596": "Le déchiffrement de ce document demande trop de calculs pour l’aperçu.",
   "53c28271192e5707": "Ce fichier est endommagé ou n’est pas un document Office valide.",
   "0f959b69c5eb2499": "Ce livre numérique nécessite une liseuse compatible avec son DRM.",
-  "533f7af3d2552cd0": "Ce fichier Office Open XML n’est pas valide."
+  "533f7af3d2552cd0": "Ce fichier Office Open XML n’est pas valide.",
+  "7342bfc328008926": "En cours",
+  "fae3639874428042": "Tâches",
+  "291bc7eb04e08b2e": "Tout est terminé",
+  "b7c07326bcac9d32": "Replier les tâches, {done} sur {total} terminées",
+  "137bf11a29363d75": "Déplier les tâches, {done} sur {total} terminées",
+  "09735b0e3ab4e5b2": "Tâches de l’agent",
+  "f55c5e2d516fc269": "Non commencé"
 }

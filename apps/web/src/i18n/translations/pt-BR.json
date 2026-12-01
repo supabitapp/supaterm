@@ -10641,5 +10641,12 @@
   "bbe126c259d4d596": "Descriptografar este documento exige processamento demais para a prévia.",
   "53c28271192e5707": "Este arquivo está danificado ou não é um documento válido do Office.",
   "0f959b69c5eb2499": "Este e-book exige um leitor compatível com seu DRM.",
-  "533f7af3d2552cd0": "Este não é um arquivo Office Open XML válido."
+  "533f7af3d2552cd0": "Este não é um arquivo Office Open XML válido.",
+  "7342bfc328008926": "Em andamento",
+  "fae3639874428042": "Tarefas",
+  "291bc7eb04e08b2e": "Tudo concluído",
+  "b7c07326bcac9d32": "Recolher tarefas, {done} de {total} concluídas",
+  "137bf11a29363d75": "Expandir tarefas, {done} de {total} concluídas",
+  "09735b0e3ab4e5b2": "Tarefas do agente",
+  "f55c5e2d516fc269": "Não iniciada"
 }
