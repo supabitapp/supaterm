@@ -120,6 +120,7 @@ optional. A missing limit restricts nothing.
     "clients": ["desktop", "local-browser", "remote"],
     "relay": false,
     "previewTunnel": false,
+    "worktreeLayoutCommands": false,
     "browserCookieImport": false,
     "providers": {
       "allowedDrivers": ["claudeAgent", "codex"],
@@ -189,6 +190,10 @@ To keep everyone on your own relay service instead, lock its address in `setting
 
 Lock `publicRelayEnabled` too if users should not turn the relay off. New pairing links carry the
 locked relay address to the devices that pair with them.
+
+### Worktree layout commands
+
+With `"worktreeLayoutCommands": false`, Supaterm skips the project's declared removal command and restores missing thread folders as plain checkouts. Starting a new worktree that requires a layout command fails. This setting also applies to commands a person has previously approved.
 
 ### Preview tunnel
 

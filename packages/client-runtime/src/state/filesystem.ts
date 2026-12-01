@@ -235,5 +235,18 @@ export function createFilesystemEnvironmentAtoms<R, E>(
       label: "environment-data:workspace:add-task-folder-repository",
       tag: WS_METHODS.workspaceAddTaskFolderRepository,
     }),
+    layoutCommands: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:workspace:layout-commands",
+      tag: WS_METHODS.workspaceLayoutCommands,
+      staleTimeMs: 0,
+    }),
+    readLayoutCommands: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:workspace:read-layout-commands",
+      tag: WS_METHODS.workspaceLayoutCommands,
+    }),
+    approveLayoutCommands: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:workspace:approve-layout-commands",
+      tag: WS_METHODS.workspaceApproveLayoutCommands,
+    }),
   };
 }

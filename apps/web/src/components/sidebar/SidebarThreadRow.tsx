@@ -1,3 +1,7 @@
+import {
+  SidebarThreadHostPressureLine,
+  SidebarThreadHostPressureIcon,
+} from "./SidebarThreadHostPressure";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarListMarkers";
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardPopup } from "../ThreadHoverCard";
@@ -383,6 +387,7 @@ function SidebarThreadTooltip({
             <MiddleTruncate value={thread.branch} className="flex" />
           </div>
         ) : null}
+        <SidebarThreadHostPressureLine environmentId={thread.environmentId} threadId={thread.id} />
         {branchMismatch ? (
           <div className="flex min-w-0 items-start gap-2 text-warning">
             <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
@@ -1372,6 +1377,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             {draftIndicator}
             {title}
             {pinIndicator}
+            <SidebarThreadHostPressureIcon
+              environmentId={thread.environmentId}
+              threadId={thread.id}
+            />
             <span className={cn("contents", jumpHintIndicatorsClassName)}>
               {terminalStatusIcon}
             </span>
@@ -1558,6 +1567,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
               {/* Left of the status slot, the pin would slide when hover swaps the
                 label for the wider row controls. */}
               {pinIndicator}
+              <SidebarThreadHostPressureIcon
+                environmentId={thread.environmentId}
+                threadId={thread.id}
+              />
               {title}
               {/* Both layers reserve the same slot so hover and keyboard focus
                   replace the status without shifting the title or branch. */}

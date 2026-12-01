@@ -69,6 +69,7 @@ export interface RpcSession {
 
 export interface RpcSessionOptions {
   readonly environmentThemes?: boolean;
+  readonly hostPressure?: boolean;
   readonly providerCatalogsOnDemand?: boolean;
   readonly providerCatalogDigests?: boolean;
   readonly providerStatusDeltas?: boolean;
@@ -102,11 +103,16 @@ type EnvironmentThemesUpdatedEvent = Extract<
   ServerConfigStreamEvent,
   { readonly type: "environmentThemesUpdated" }
 >;
+type HostPressureUpdatedEvent = Extract<
+  ServerConfigStreamEvent,
+  { readonly type: "hostPressureUpdated" }
+>;
 
 interface ServerConfigReplayState {
   readonly projection: ServerConfigProjection;
   readonly revision: number;
   readonly themesEvent: EnvironmentThemesUpdatedEvent | undefined;
+  readonly pressureEvent: HostPressureUpdatedEvent | undefined;
 }
 
 interface BufferedServerConfigEvent {
@@ -123,7 +129,11 @@ function serverConfigReplayEvents(
     type: "snapshot" as const,
     config: withoutEnvironmentThemes(state.projection.config),
   };
-  return [snapshot, ...(state.themesEvent === undefined ? [] : [state.themesEvent])];
+  return [
+    snapshot,
+    ...(state.themesEvent === undefined ? [] : [state.themesEvent]),
+    ...(state.pressureEvent === undefined ? [] : [state.pressureEvent]),
+  ];
 }
 
 const isSocketErrorReason = Schema.is(Socket.SocketErrorReason);
@@ -175,6 +185,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
   const serverConfigInput: ServerConfigSubscriptionInput = {
     ...(options.environmentThemes === true ? { environmentThemes: true } : {}),
+    ...(options.hostPressure === true ? { hostPressure: true } : {}),
     ...(options.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
     ...(options.providerCatalogDigests === true ? { providerCatalogDigests: true } : {}),
     ...(options.providerStatusDeltas === true ? { providerStatusDeltas: true } : {}),
@@ -314,6 +325,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                 event.type === "environmentThemesUpdated"
                   ? event
                   : Option.getOrUndefined(current)?.themesEvent,
+              pressureEvent:
+                event.type === "hostPressureUpdated"
+                  ? event
+                  : Option.getOrUndefined(current)?.pressureEvent,
             } satisfies ServerConfigReplayState;
             return [
               Option.some({ event, replay: next, revision: next.revision }),

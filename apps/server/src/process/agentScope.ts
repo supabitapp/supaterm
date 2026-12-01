@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 
 import {
+  type AgentControlGroups,
   AgentScope,
   agentScopeCommand,
   type AgentScopeShape,
@@ -429,6 +430,42 @@ export const make = Effect.gen(function* () {
     return killed.some(Boolean);
   });
 
+  let sliceControlGroup: string | undefined;
+  const controlGroups: AgentScopeShape["controlGroups"] = Effect.gen(function* () {
+    const scope = yield* systemd;
+    if (scope === undefined) return undefined;
+    if (sliceControlGroup === undefined) {
+      const shown = yield* run(scope.systemctl, [
+        "--user",
+        "show",
+        AGENT_SLICE,
+        "--property=ControlGroup",
+      ]);
+      const controlGroup =
+        shown._tag === "Some" ? parseKeyValues(shown.value.stdout).get("ControlGroup") : undefined;
+      if (controlGroup === undefined || controlGroup.length === 0) return undefined;
+      sliceControlGroup = controlGroup;
+    }
+    const ownedControlGroup = path.join(sliceControlGroup, ownedSlice);
+    const entries = yield* fileSystem
+      .readDirectory(path.join("/sys/fs/cgroup", ownedControlGroup))
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const threadByUnit = new Map(
+      [...scopeByOwner.values()].flatMap((tracked) =>
+        tracked.shared ? [] : [[tracked.unit, tracked.owner] as const],
+      ),
+    );
+    return {
+      slice: sliceControlGroup,
+      scopes: entries.flatMap((unit) => {
+        const agent = /^supaterm-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
+        return agent === undefined
+          ? []
+          : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];
+      }),
+    } satisfies AgentControlGroups;
+  });
+
   const clear: AgentScopeShape["clear"] = Effect.fn("agentScope.clear")(
     function* (threadId, sessionId) {
       const key = scopeKey(threadId, sessionId);
@@ -492,6 +529,7 @@ export const make = Effect.gen(function* () {
     oomKilled,
     stop,
     kill,
+    controlGroups,
     clear,
   } satisfies AgentScopeShape;
 });

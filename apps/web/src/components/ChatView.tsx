@@ -3187,7 +3187,7 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     setThreadError,
   });
-  const { onSend } = useComposerSend({
+  const { onSend, awaitingLayout } = useComposerSend({
     environmentId,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -4016,7 +4016,9 @@ export default function ChatView(props: ChatViewProps) {
                                   deferredSteering={deferredSteering}
                                   canSteer={canSteer}
                                   canInterrupt={canInterruptRunningThread}
-                                  isSendBusy={queuedRunEdit.isSaving || isResuming}
+                                  isSendBusy={
+                                    awaitingLayout || queuedRunEdit.isSaving || isResuming
+                                  }
                                   canResume={canResume}
                                   isRevertingCheckpoint={isRevertingCheckpoint}
                                   sendDisabledReason={

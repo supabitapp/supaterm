@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  CALM_HOST_PRESSURE,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   type Project,
@@ -19,6 +20,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
 import * as Environment from "../../../environment/ServerEnvironment.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../../../project/ProjectService.ts";
@@ -88,6 +90,18 @@ const layerEnvironment = (overrides: {
       overrides.consumeSecret === undefined ? {} : { consume: overrides.consumeSecret },
     ),
     TailnetNode.layerOff,
+    Layer.mock(HostResources.HostResources)({
+      read: Effect.succeed({
+        sampledAt: 0,
+        cpuUtilization: 0.934,
+        cpuCount: 16,
+        availableMemoryBytes: 3.26e9,
+        totalMemoryBytes: 64e9,
+        diskFreeBytes: 812e9,
+        diskTotalBytes: 2e12,
+      }),
+      readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, memory: "severe", cpu: "elevated" }),
+    }),
   );
 
 it.effect("refuses a preferences update when the caller's turn ends while it waits", () =>
@@ -317,4 +331,31 @@ it.effect(
       ),
     );
   },
+);
+
+it.effect("supaterm_environment_read tells agents how loaded the machine is", () =>
+  Effect.gen(function* () {
+    const toolkit = yield* EnvironmentToolkit;
+    const result = yield* toolkit
+      .handle("supaterm_environment_read", {})
+      .pipe(Stream.unwrap, Stream.runCollect);
+    expect(result.at(-1)?.result).toMatchObject({
+      machine: {
+        pressure: { memory: "severe", cpu: "elevated", io: "none", disk: "none" },
+        cpuCount: 16,
+        cpuUsedPercent: 93,
+        memoryAvailableGb: 3.3,
+        memoryTotalGb: 64,
+        diskFreeGb: 812,
+      },
+    });
+  }).pipe(
+    Effect.provide(
+      McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+        Layer.provideMerge(
+          layerEnvironment({ getThreadShell: () => Effect.succeed(liveThreadShell(threadId)) }),
+        ),
+      ),
+    ),
+  ),
 );
