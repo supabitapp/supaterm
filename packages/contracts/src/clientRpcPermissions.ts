@@ -15,6 +15,7 @@ import {
 } from "./auth.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
+import { containsSecretReference } from "./settingsSecretValue.ts";
 import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
@@ -123,7 +124,10 @@ export function clientRpcRequiredScopes(
       return [AuthSourceControlWriteScope, AuthOrchestrationReadScope];
   }
   // Checking has the server read the secret the caller names, as saving a reference does.
-  if (method === WS_METHODS.serverCheckSecretSource)
+  if (
+    method === WS_METHODS.serverCheckSecretSource ||
+    (method === WS_METHODS.issueTrackersConnect && containsSecretReference(input))
+  )
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   // As pairing here, a code minted through a link never grants what the client lacks here.
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined)

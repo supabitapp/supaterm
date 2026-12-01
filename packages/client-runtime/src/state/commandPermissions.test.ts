@@ -268,34 +268,44 @@ describe("command permissions", () => {
       method: WS_METHODS.serverCheckOtlpEndpoint,
       scopes: [AuthSettingsWriteScope],
       settingsWriteSuffices: true,
+      input: undefined,
     },
     {
       method: WS_METHODS.serverCheckSecretSource,
       scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
       settingsWriteSuffices: false,
+      input: undefined,
     },
-  ])("requires the destination grant for $method", ({ method, scopes, settingsWriteSuffices }) =>
-    Effect.gen(function* () {
-      const registry = yield* setup;
-      const check = createCommandPermissions(runtime, method);
-      registry.set(sessions(env), AsyncResult.success(grant(true)));
-      expect(registry.get(check.permissionAtom(env))).toBe(false);
-      registry.set(
-        sessions(env),
-        AsyncResult.success({
-          ...grant(false),
-          scopes: [AuthSettingsWriteScope],
-          permissions: [AuthSettingsWriteScope],
-        }),
-      );
-      expect(registry.get(check.permissionAtom(env))).toBe(settingsWriteSuffices);
-      registry.set(
-        sessions(env),
-        AsyncResult.success({ ...grant(false), scopes, permissions: scopes }),
-      );
-      expect(registry.get(check.permissionAtom(env))).toBe(true);
-      yield* check.authorize(registry, env);
-    }),
+    {
+      method: WS_METHODS.issueTrackersConnect,
+      scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
+      settingsWriteSuffices: false,
+      input: { tracker: "jira", token: { provider: "work", reference: "op://Work/Jira/token" } },
+    },
+  ])(
+    "requires the destination grant for $method",
+    ({ method, scopes, settingsWriteSuffices, input }) =>
+      Effect.gen(function* () {
+        const registry = yield* setup;
+        const check = createCommandPermissions(runtime, method);
+        registry.set(sessions(env), AsyncResult.success(grant(true)));
+        expect(registry.get(check.permissionAtom(env, input))).toBe(false);
+        registry.set(
+          sessions(env),
+          AsyncResult.success({
+            ...grant(false),
+            scopes: [AuthSettingsWriteScope],
+            permissions: [AuthSettingsWriteScope],
+          }),
+        );
+        expect(registry.get(check.permissionAtom(env, input))).toBe(settingsWriteSuffices);
+        registry.set(
+          sessions(env),
+          AsyncResult.success({ ...grant(false), scopes, permissions: scopes }),
+        );
+        expect(registry.get(check.permissionAtom(env, input))).toBe(true);
+        yield* check.authorize(registry, env, input);
+      }),
   );
 
   it.effect.each([WS_METHODS.scheduledTasksDelete, ORCHESTRATION_V2_WS_METHODS.stopWorkflow])(

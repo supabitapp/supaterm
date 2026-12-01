@@ -423,7 +423,14 @@ another team at any time to add it; uncheck every team to unbind the project. Ea
 issues appear in the Linear group of the issue list, sorted with the rest by last update, and
 each can be loaded further on its own. Agents file new issues in the first team picked unless you
 name another bound team. To connect another Linear workspace or user, add another account in the
-same place; each project reads its teams through the account you picked them under.
+same place; each project reads its teams through the account you picked them under. If no project binds Linear, an agent in a thread, including a No project thread, can open and update an issue by its full URL using the first connected account.
+
+To list Jira Cloud issues, open **Settings → Source control & issues**, enter the Jira site and
+account email, and connect an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens).
+For Jira or Linear, you can select a configured 1Password provider and enter the token’s secret reference. Supaterm reads it on the environment that owns the account.
+Pick the Jira projects to show for each Supaterm project. Use **Add account** for another site or user.
+Jira issues follow the transitions your account can make. On a Service Management issue, each new
+comment starts as an **Internal note**. Choose **Reply to customer** to send a public reply.
 
 Select an issue to open it beside the list: description, comments, state changes, linked pull
 requests, labels, assignees, and reactions. Linked pull requests open in the same panel. You can

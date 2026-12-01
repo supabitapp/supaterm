@@ -21,6 +21,7 @@ import {
 import { bootstrapRemoteBearerSession } from "@supaterm/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@supaterm/client-runtime/environment";
 import { EnvironmentRpcRequestObserver } from "@supaterm/client-runtime/rpc";
+import { clearIssueCommentDraftsEnvironment } from "@supaterm/client-runtime/state/issues";
 import {
   AuthStandardClientScopes,
   type DesktopBridge,
@@ -40,6 +41,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { APP_VERSION } from "../branding";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
@@ -805,6 +807,7 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
         const { clearThreadOutboxEnvironment } = await import("../state/threadOutbox");
         await clearThreadOutboxEnvironment(environmentId);
         clearComposerDraftsEnvironment(environmentId);
+        clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId);
       });
     }),
   }),

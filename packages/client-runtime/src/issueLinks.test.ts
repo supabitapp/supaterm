@@ -7,7 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveIssueLinkTarget } from "./issueLinks.ts";
+import { mayContainStandaloneIssueLink, resolveIssueLinkTarget } from "./issueLinks.ts";
 
 const project = (id: string, repository: string, origin?: string) =>
   ({
@@ -160,10 +160,51 @@ describe("resolveIssueLinkTarget", () => {
     ]).toEqual(["p2", "p1"]);
   });
 
+  it("opens Jira links only through a project bound to the matching site", () => {
+    const tracker = IssueTrackerKind.make("jira");
+    const resolve = (site: string) =>
+      resolveIssueLinkTarget({
+        projects,
+        url: `https://${site}/browse/OPS-24`,
+        trackers: {
+          trackers: [
+            {
+              tracker,
+              displayName: "Jira",
+              host: "atlassian.net",
+              scopeNoun: "project",
+              connected: true,
+              account: "editor",
+              detail: null,
+              scopes: [],
+              credential: { label: "API token", helpUrl: null },
+              workspace: "acme.atlassian.net",
+            },
+          ],
+          bindings: { [ProjectId.make("p2")]: { tracker, scope: "OPS" } },
+        },
+      });
+    expect(resolve("acme.atlassian.net")?.ref).toMatchObject({ projectId: "p2", key: "OPS-24" });
+    expect(resolve("another.atlassian.net")).toBeNull();
+    expect(resolve("acme.atlassian.net:8443")).toBeNull();
+  });
+
   it.each([
     "https://github.com.evil.example/acme/web/issues/7",
     "https://github.com/acme/web/pull/7",
   ])("leaves %s an ordinary link", (url) => {
     expect(resolveIssueLinkTarget({ url, projects })).toBeNull();
+  });
+});
+
+describe("mayContainStandaloneIssueLink", () => {
+  it.each([
+    ["[issue](https://linear.app/acme/issue/WEB-17)", true],
+    ["[issue](https://LINEAR.APP/acme/issue/WEB-17)", true],
+    ["[issue](https://linear.app:443/acme/issue/WEB-17)", true],
+    ["[issue](https://ACME.ATLASSIAN.NET/browse/OPS-24)", true],
+    ["[issue](https://github.com/acme/web/issues/7)", false],
+  ])("classifies %s as %s", (text, expected) => {
+    expect(mayContainStandaloneIssueLink(text)).toBe(expected);
   });
 });
