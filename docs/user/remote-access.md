@@ -586,7 +586,7 @@ An agent can also ask to move its thread. The request card lets you choose a mac
 
 Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the repository uses Git submodules or Git LFS files.
 
-On a limited link, the moved thread inherits the link’s access to run agents. To give it the same access as a local thread, open it on the destination and choose **Make it a normal thread**. The app can also do this as part of the move when you’re connected to the destination with the required access.
+On a limited link, the moved thread waits for you to adopt it. Open it on the destination and choose **Make it a normal thread** to start the continuation. The app can also do this as part of the move when you’re connected to the destination with the required access.
 
 ## Manage or revoke access
 

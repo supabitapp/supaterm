@@ -47,7 +47,8 @@ once it has one.
    calling a write tool.
 3. **Mode or policy escalation.** An agent, MCP client, or peer link acting
    above its runtime-mode ceiling, `linkOrigin`, `Supaterm-Mode-Limit`, or managed
-   policy.
+   policy. A moved thread from a limited link requires adoption on the destination
+   before its provider can start the continuation.
 4. **Revocation that doesn't take effect.** A revoked session, pairing link, or
    peer link that still works. Documented exception: signed asset URLs last
    until they expire.

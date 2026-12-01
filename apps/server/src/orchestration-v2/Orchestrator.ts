@@ -26,6 +26,9 @@ import {
   canAutoDismissUserInput,
   userInputAutoDismissAt,
   type ChatAttachment,
+  linkOriginIsFenced,
+  isMovedThreadId,
+  threadMoveMessageId,
   CommandId,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
@@ -7349,20 +7352,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     // A compacted thread reads every run, but attempts, nodes, messages, provider turns and prompts
-    // only for its recent runs and the runs this command names.
-    let projection = yield* getProjectionWithPendingEvents(command.threadId, events, {
-      keepRunIds: [
-        command.manualContinuationOfRunId,
-        command.restartContinuationOfRunId,
-        command.usageLimitContinuationOfRunId,
-        command.steerFollowUpOfRunId,
-        ...(command.dispatchMode.type === "steer_active" ||
-        command.dispatchMode.type === "restart_active"
-          ? [command.dispatchMode.targetRunId]
-          : []),
-      ].flatMap((runId) => (runId === undefined ? [] : [runId])),
-      keepMessageId: command.messageId,
-    });
+    // only for its recent runs and the runs this command names. An idle compaction reads in full:
+    // its busy check below looks for a delegated result's message under any old run.
+    let projection = yield* getProjectionWithPendingEvents(
+      command.threadId,
+      events,
+      command.idleCompaction === undefined
+        ? {
+            keepRunIds: [
+              command.manualContinuationOfRunId,
+              command.restartContinuationOfRunId,
+              command.usageLimitContinuationOfRunId,
+              command.steerFollowUpOfRunId,
+              ...(command.dispatchMode.type === "steer_active" ||
+              command.dispatchMode.type === "restart_active"
+                ? [command.dispatchMode.targetRunId]
+                : []),
+            ].flatMap((runId) => (runId === undefined ? [] : [runId])),
+            keepMessageId: command.messageId,
+          }
+        : undefined,
+    );
+    if (
+      isMovedThreadId(command.threadId) &&
+      projection.thread.linkOrigin !== undefined &&
+      linkOriginIsFenced(projection.thread.linkOrigin)
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A destination user must adopt this moved thread before starting a turn.",
+      });
+    }
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (
@@ -10595,9 +10616,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         { readonly type: "thread.link-origin.adopt" }
       >,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
-      const { thread } = yield* projectionStore
-        .getThreadRecords(command.threadId, [])
+      const messageId = threadMoveMessageId(command.threadId);
+      const { thread, messages } = yield* projectionStore
+        .getThreadRecords(command.threadId, ["messages"], { messageIds: [messageId] })
         .pipe(
           Effect.mapError(
             (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
@@ -10622,6 +10645,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: { ...thread, linkOrigin: { ...thread.linkOrigin, adopted: true }, updatedAt: now },
       });
+      const continuation = messages[0];
+      if (
+        isMovedThreadId(thread.id) &&
+        continuation?.runId === null &&
+        continuation.linkedSender !== undefined
+      ) {
+        yield* dispatchMessage(
+          {
+            type: "message.dispatch",
+            commandId: command.commandId,
+            threadId: thread.id,
+            messageId,
+            linkedSender: continuation.linkedSender,
+            text: continuation.text,
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "agent",
+            creationSource: "mcp",
+          },
+          events,
+          effects,
+        );
+      }
     },
   );
 
@@ -11672,10 +11718,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
-  /**
-   * Records or updates the card for a link an agent asked the user to make.
-   * The pairing code goes straight to the link and never through orchestration.
-   */
+  /** Records or updates the card for a move an agent asked the user to make. */
   const dispatchHandoffRequestRecord = Effect.fn("orchestrationV2.dispatch.handoffRequestRecord")(
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "handoff_request.record" }>,
@@ -11771,6 +11814,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /**
+   * Records or updates the card for a link an agent asked the user to make.
+   * The pairing code goes straight to the link and never through orchestration.
+   */
   const dispatchLinkRequestRecord = Effect.fn("orchestrationV2.dispatch.linkRequestRecord")(
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "link_request.record" }>,
@@ -16909,7 +16956,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchThreadHandoffUpdate(command, events);
         break;
       case "thread.link-origin.adopt":
-        yield* dispatchThreadLinkOriginAdopt(command, events);
+        yield* dispatchThreadLinkOriginAdopt(command, events, effects);
         break;
       case "delegated_task.remote.attach":
         yield* dispatchRemoteDelegatedTaskAttach(command, events);
@@ -17110,6 +17157,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               organization,
             });
           }
+          if (command.type === "thread.link-origin.adopt") return yield* cause;
           const rejectedAt = yield* DateTime.now;
           const receipt = yield* eventSink
             .commitRejectedCommand({

@@ -3,7 +3,7 @@ import {
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
-  type OrchestratorMcpFailure,
+  OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
@@ -23,6 +23,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
@@ -86,6 +87,8 @@ const STILL_FENCED =
 
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them.";
+
+const isRemoteFailure = Schema.is(OrchestratorMcpFailure);
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({ reason: "failed", message: cause.message, cause });
@@ -421,10 +424,17 @@ const make = Effect.gen(function* () {
       if (reply._tag === "Success") return reply.success;
       if (reply.failure.code !== "orchestration_error") return yield* fromRemote(reply.failure);
       uncertain = true;
-      return yield* importThere.pipe(Effect.mapError(() => fromRemote(reply.failure)));
+      return yield* importThere.pipe(Effect.mapError(fromRemote));
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
-      if (uncertain) return yield* result.failure;
+      const { cause } = result.failure;
+      const destinationRefused =
+        isRemoteFailure(cause) &&
+        (cause.code === "capability_denied" ||
+          cause.code === "invalid_request" ||
+          cause.code === "runtime_mode_escalation_denied" ||
+          cause.code === "interaction_mode_escalation_denied");
+      if (uncertain && !destinationRefused) return yield* result.failure;
       yield* setHandoff(
         threadId,
         "departing",

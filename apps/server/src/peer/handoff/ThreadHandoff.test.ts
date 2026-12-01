@@ -276,6 +276,7 @@ const serveBox = (
       ...served,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       settings: Context.get(core, ServerSettings.ServerSettingsService),
+      threads: Context.get(core, ThreadManagement.ThreadManagementService),
     };
   });
 
@@ -706,12 +707,48 @@ it.live("a thread moved over a limited link stays fenced until its user there ad
       expect(arrived?.access).toBe("auto");
       expect(arrived !== undefined && linkOriginIsFenced(arrived)).toBe(true);
 
-      const adopt = b.orchestrator.dispatch({
+      expect((yield* b.orchestrator.getThreadProjection(moved.threadId)).runs).toHaveLength(0);
+      expect((yield* Ref.get(turns)).filter((turn) => turn.threadId === moved.threadId)).toEqual(
+        [],
+      );
+      const beforeAdoption = yield* b.orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:follow-up-before-adoption"),
+          threadId: moved.threadId,
+          messageId: MessageId.make("message:follow-up"),
+          createdBy: "agent",
+          creationSource: "mcp",
+          text: "Continue",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        })
+        .pipe(Effect.flip);
+      expect(beforeAdoption.message).toContain("adopt");
+      const adopt = b.threads.dispatch({
         type: "thread.link-origin.adopt",
         commandId: CommandId.make("command:adopt"),
         threadId: moved.threadId,
       });
+      const enableProvider = (enabled: boolean) =>
+        b.settings.updateSettings({
+          projectSettingsOverrides: {
+            [ProjectId.make("project:box")]: {
+              providerInstances: { [modelSelection.instanceId]: { enabled } },
+            },
+          },
+        });
+      yield* enableProvider(false);
+      expect((yield* adopt.pipe(Effect.flip)).message).toContain("disabled");
+      expect((yield* origin)?.adopted).toBeUndefined();
+      yield* enableProvider(true);
       yield* adopt;
+      yield* adopt;
+      const continued = yield* idle(b.orchestrator, moved.threadId);
+      expect(continued.runs).toHaveLength(1);
+      const [turn] = (yield* Ref.get(turns)).filter((turn) => turn.threadId === moved.threadId);
+      expect(turn?.text).toContain("LAPTOP_QUESTION");
+      expect(turn?.text).toContain("Continue where it left off.");
       const adopted = yield* origin;
       expect(adopted).toMatchObject({ access: "auto", adopted: true });
       expect(adopted !== undefined && linkOriginIsFenced(adopted)).toBe(false);
@@ -759,6 +796,55 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
       expect(moved.state).toBe("departed");
     }),
   ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live.each(["revoked link", "missing project"] as const)(
+  "releases the source when confirming an import meets a %s",
+  (refusal) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        yield* a.orchestrator.dispatch({
+          type: "thread.handoff.update",
+          threadId,
+          commandId: CommandId.make("confirm-import"),
+          expected: null,
+          handoff: {
+            state: "departing",
+            confirmingImport: true,
+            handoffId: "confirming-move",
+            label: "Box",
+            environmentId: box.environmentId,
+            projectId: ProjectId.make(
+              refusal === "missing project" ? "project:deleted" : "project:box",
+            ),
+          },
+        });
+        if (refusal === "revoked link")
+          yield* b.auth.revokeSession((yield* b.linkedSessions)[0]!.sessionId);
+        yield* a.handoff.settle(threadId);
+        expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff?.state).toBe(
+          "failed",
+        );
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("send-after-refusal"),
+          threadId,
+          messageId: MessageId.make("after-refusal"),
+          text: "Continue here.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live.each(["branch diverged", "worktree unavailable"] as const)(

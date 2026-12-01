@@ -1,6 +1,7 @@
 import {
   CommandId,
   EventId,
+  linkOriginIsFenced,
   threadMoveMessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
@@ -9,7 +10,6 @@ import {
   type OrchestratorMcpThreadImportResult,
   type ProviderInteractionMode,
   ProjectId,
-  type RunId,
   type RuntimeMode,
   ThreadId,
 } from "@supaterm/contracts";
@@ -117,6 +117,13 @@ const make = Effect.gen(function* () {
     "ThreadImportService.importThread",
   )(function* (input) {
     const threadId = yield* importedThreadId(input.source);
+    const fenced = input.linkOrigin !== undefined && linkOriginIsFenced(input.linkOrigin);
+    const messageId = threadMoveMessageId(threadId);
+    const linkedSender = {
+      environmentId: input.source.environmentId,
+      threadId: input.source.threadId,
+      title: input.title,
+    };
     const created = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {
@@ -161,42 +168,62 @@ const make = Effect.gen(function* () {
             lastVisitedAt: null,
             deletedAt: null,
           };
-          landed = yield* sink
-            .write({
-              events: [
-                {
-                  id: EventId.make(`${IMPORT_EVENT_PREFIX}:thread:${threadId}:created`),
-                  type: "thread.created",
-                  threadId,
-                  providerInstanceId: input.modelSelection.instanceId,
-                  occurredAt: now,
-                  payload: thread,
-                },
-                ...historyEvents(threadId, input.messages),
-              ],
-            })
-            .pipe(
-              Effect.as(null),
-              Effect.catchCause((cause) =>
-                threads.getThreadShell(threadId).pipe(
-                  Effect.orElseSucceed(() => null),
-                  Effect.filterOrElse(
-                    (raced): raced is NonNullable<typeof raced> => raced !== null,
-                    () => Effect.failCause(cause),
-                  ),
+          const events: Array<OrchestrationV2DomainEvent> = [
+            {
+              id: EventId.make(`${IMPORT_EVENT_PREFIX}:thread:${threadId}:created`),
+              type: "thread.created",
+              threadId,
+              providerInstanceId: input.modelSelection.instanceId,
+              occurredAt: now,
+              payload: thread,
+            },
+            ...historyEvents(threadId, input.messages),
+          ];
+          if (fenced && input.continuationPrompt !== undefined) {
+            events.push({
+              id: EventId.make(`${IMPORT_EVENT_PREFIX}:message:${messageId}`),
+              type: "message.updated",
+              threadId,
+              occurredAt: now,
+              payload: {
+                id: messageId,
+                threadId,
+                runId: null,
+                nodeId: null,
+                role: "user",
+                createdBy: "agent",
+                creationSource: "mcp",
+                linkedSender,
+                text: input.continuationPrompt,
+                attachments: [],
+                streaming: false,
+                createdAt: now,
+                updatedAt: now,
+              },
+            });
+          }
+          landed = yield* sink.write({ events }).pipe(
+            Effect.as(null),
+            Effect.catchCause((cause) =>
+              threads.getThreadShell(threadId).pipe(
+                Effect.orElseSucceed(() => null),
+                Effect.filterOrElse(
+                  (raced): raced is NonNullable<typeof raced> => raced !== null,
+                  () => Effect.failCause(cause),
                 ),
               ),
-              Effect.tapError(() => workspace?.undo ?? Effect.void),
-              Effect.onInterrupt(() =>
-                threads.getThreadShell(threadId).pipe(
-                  Effect.flatMap((written) =>
-                    written === null ? (workspace?.undo ?? Effect.void) : Effect.void,
-                  ),
-                  Effect.ignore,
+            ),
+            Effect.tapError(() => workspace?.undo ?? Effect.void),
+            Effect.onInterrupt(() =>
+              threads.getThreadShell(threadId).pipe(
+                Effect.flatMap((written) =>
+                  written === null ? (workspace?.undo ?? Effect.void) : Effect.void,
                 ),
+                Effect.ignore,
               ),
-              Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })),
-            );
+            ),
+            Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })),
+          );
         }
         if (landed !== null) {
           if (landed.projectId !== input.projectId) {
@@ -212,51 +239,41 @@ const make = Effect.gen(function* () {
         return landed === null;
       }),
     );
-    const runId = yield* startContinuation(threadId, input);
+    if (input.continuationPrompt === undefined)
+      return { threadId, projectId: input.projectId, created, runId: null };
+    if (!fenced) {
+      yield* threads
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`command:thread-import:${threadId}:continue`),
+          threadId,
+          messageId,
+          linkedSender,
+          text: input.continuationPrompt,
+          attachments: [],
+          modelSelection: input.modelSelection,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "mcp",
+        })
+        .pipe(
+          Effect.provideService(DispatchModeLimit, {
+            runtimeMode: input.runtimeMode,
+            interactionMode: input.interactionMode,
+          }),
+          Effect.catch((cause) =>
+            Effect.logWarning("thread-import.continuation-failed", { threadId, cause }),
+          ),
+        );
+    }
+    const runId = yield* threads
+      .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
+      .pipe(
+        Effect.map((records) => records.messages[0]?.runId ?? null),
+        Effect.orElseSucceed(() => null),
+      );
     return { threadId, projectId: input.projectId, created, runId };
   });
-
-  const startContinuation = (
-    threadId: ThreadId,
-    input: Parameters<ThreadImportService["Service"]["importThread"]>[0],
-  ): Effect.Effect<RunId | null> =>
-    input.continuationPrompt === undefined
-      ? Effect.succeed(null)
-      : threads
-          .dispatch({
-            type: "message.dispatch",
-            commandId: CommandId.make(`command:thread-import:${threadId}:continue`),
-            threadId,
-            messageId: threadMoveMessageId(threadId),
-            linkedSender: {
-              environmentId: input.source.environmentId,
-              threadId: input.source.threadId,
-              title: input.title,
-            },
-            text: input.continuationPrompt,
-            attachments: [],
-            modelSelection: input.modelSelection,
-            dispatchMode: { type: "start_immediately" },
-            createdBy: "agent",
-            creationSource: "mcp",
-          })
-          .pipe(
-            Effect.provideService(DispatchModeLimit, {
-              runtimeMode: input.runtimeMode,
-              interactionMode: input.interactionMode,
-            }),
-            Effect.flatMap(() => threads.getThreadRecords(threadId, ["runs"])),
-            Effect.map(
-              (records) =>
-                records.runs.find((run) => run.userMessageId === threadMoveMessageId(threadId))
-                  ?.id ?? null,
-            ),
-            Effect.catch((cause) =>
-              Effect.logWarning("thread-import.continuation-failed", { threadId, cause }).pipe(
-                Effect.as(null),
-              ),
-            ),
-          );
 
   return ThreadImportService.of({ importThread });
 });
