@@ -86,6 +86,7 @@ import { SourceControlIcon } from "./SourceControlIcon";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { uuidv4 } from "../../lib/uuid";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import {
@@ -733,6 +734,7 @@ function isActiveRoute(
 
 function useOpenNewTaskDraft() {
   const navigation = useNavigation();
+  const selectDetail = useSelectWorkspaceDetail();
   return async (
     params: {
       environmentId: EnvironmentId;
@@ -760,6 +762,12 @@ function useOpenNewTaskDraft() {
     const state = navigation.getState();
     if (!state || !isActiveRoute(navigation, originRoute)) return;
     const draft = carried ? { ...params, draftId: chooserDraft } : params;
+    const picker = state.routes.find((route) => route.name === "NewTaskProject");
+    const requestId = (picker?.params as { requestId?: string } | undefined)?.requestId;
+    if (requestId !== undefined) {
+      selectDetail({ name: "Thread", params: { draft: { requestId, ...draft } } });
+      return;
+    }
     const threadIndex = state.routes.findLastIndex((route) => route.name === "Thread");
     const routes = [
       ...state.routes.slice(0, threadIndex < 0 ? state.index : threadIndex),
