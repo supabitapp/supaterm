@@ -1,3 +1,4 @@
+import { isImeComposing } from "~/lib/imeComposition";
 import { useId, useState, type KeyboardEvent } from "react";
 
 import { Button } from "../ui/button";
@@ -30,7 +31,7 @@ export function ThemeCssEditor({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (isImeComposing(event)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const editor = event.currentTarget;
     if (event.key === "Escape" && (tabIndents || event.repeat)) {

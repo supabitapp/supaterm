@@ -54,7 +54,7 @@ without replaying transitions.
 
 On web and desktop, choose **Create theme** to adjust a palette, or import a Supaterm or VS Code
 theme. The theme editor's color picker lets you select an area of the app to find the color to
-change. Export your theme as JSON to share it.
+change. Imported VS Code themes also apply their syntax colors to code. Export your theme as JSON to share it.
 
 ### Custom CSS
 

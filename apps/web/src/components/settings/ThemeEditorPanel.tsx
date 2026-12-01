@@ -350,6 +350,7 @@ export function ThemeEditorPanel({
   const messages = useMessages();
   const gt = useGT();
   const isEditing = editingTheme !== null;
+  const sourceTheme = editingTheme ?? seedTheme ?? null;
   const [name, setName] = useState("");
   const [activeAppearance, setActiveAppearance] = useState<ThemeAppearance>(initialAppearance);
   const [isAdvanced, setIsAdvanced] = useState(false);
@@ -392,7 +393,6 @@ export function ThemeEditorPanel({
   if (seededOpen !== open) {
     setSeededOpen(open);
     if (open) {
-      const sourceTheme = editingTheme ?? seedTheme ?? null;
       const nextColors = getThemeEditorColorsByAppearance();
       const nextAppearance = sourceTheme
         ? getThemeColorsForMode(sourceTheme, initialAppearance)
@@ -470,11 +470,20 @@ export function ThemeEditorPanel({
     }
   }
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- applies the edited colors to the document as a live theme preview while the editor is open
+  const previewSyntax =
+    sourceTheme && getThemeColorsForMode(sourceTheme, activeAppearance)
+      ? sourceTheme.syntax
+      : undefined;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- applies the draft theme to the document while the editor is open
   useEffect(() => {
     if (!open) return;
-    applyThemeColorPreview(colorsByAppearance[activeAppearance], activeAppearance, cssForSave);
-  }, [activeAppearance, colorsByAppearance, cssForSave, open]);
+    applyThemeColorPreview(
+      colorsByAppearance[activeAppearance],
+      activeAppearance,
+      previewSyntax,
+      cssForSave,
+    );
+  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- restores the document theme when the editor closes or unmounts
   useEffect(() => {
@@ -709,7 +718,7 @@ export function ThemeEditorPanel({
       shouldDisarmAfterClick = false;
     };
     const cancelInspection = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
       // Esc leaves inspection only; Settings must not see it and close too.
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -802,6 +811,7 @@ export function ThemeEditorPanel({
           }
         : colorsByAppearance;
 
+      const seedSyntax = { [activeAppearance]: previewSyntax?.[activeAppearance] };
       let savedTheme: ThemeDefinition;
       let mergedAppearance: ThemeAppearance | null = null;
       let retiredTheme: ThemeDefinition | null = null;
@@ -834,6 +844,10 @@ export function ThemeEditorPanel({
             },
             ...(mergeTarget.managed === true && !isAdvanced ? { managed: true } : {}),
             ...(cssForSave ? { css: cssForSave } : {}),
+            syntax: {
+              ...mergeTarget.syntax,
+              ...Object.fromEntries(editedModes.map((mode) => [mode, editingTheme.syntax?.[mode]])),
+            },
           }),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
         });
@@ -854,6 +868,7 @@ export function ThemeEditorPanel({
               : {}),
             ...(isAdvanced ? {} : { managed: true }),
             ...(cssForSave ? { css: cssForSave } : {}),
+            syntax: editingTheme.syntax,
           }),
           ...(editingTheme.collection ? { collection: editingTheme.collection } : {}),
         });
@@ -880,6 +895,7 @@ export function ThemeEditorPanel({
             },
             ...(mergeTarget.managed === true && !isAdvanced ? { managed: true } : {}),
             ...(cssForSave ? { css: cssForSave } : {}),
+            syntax: { ...mergeTarget.syntax, ...seedSyntax },
           }),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
         });
@@ -892,6 +908,7 @@ export function ThemeEditorPanel({
             colors: colorsForSave[activeAppearance],
             ...(isAdvanced ? {} : { managed: true }),
             ...(cssForSave ? { css: cssForSave } : {}),
+            syntax: seedSyntax,
           }),
         );
       }
@@ -1004,6 +1021,14 @@ export function ThemeEditorPanel({
             aria-label={gt("Filter colors")}
             className="min-w-0 flex-1"
             onChange={(event) => setRoleQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !roleQuery) return;
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setRoleQuery("");
+            }}
             placeholder={gt("Filter colors")}
             size="sm"
             value={roleQuery}
@@ -1185,7 +1210,9 @@ export function ThemeEditorPanel({
         // Popups opened from the editor are portaled outside it and handle their own Esc.
         if (event.key !== "Escape" || event.defaultPrevented) return;
         if (!event.currentTarget.contains(event.target as Node)) return;
+        // Base UI's document listener can dismiss on a bare IME Escape (keyCode 229).
         event.stopPropagation();
+        if (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229) return;
         onOpenChange(false);
       }}
       ref={panelRef}

@@ -22,6 +22,8 @@ import { Argument, Command, Flag } from "effect/cli";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
+  acquireThemePublishLock,
+  EnvironmentThemeRefusedError,
   MAX_THEME_FILE_BYTES,
   readPublishedThemes,
   readThemeFileGuarded,
@@ -40,6 +42,7 @@ const decodeThemeFileJsonExit = Schema.decodeUnknownExit(
   Schema.fromJsonString(EnvironmentThemeFile),
 );
 const isEnvironmentThemeId = Schema.is(EnvironmentThemeId);
+const THEME_JSON_SUFFIX = /\.json$/i;
 
 export class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnreadableError>()(
   "ThemeFileUnreadableError",
@@ -124,6 +127,15 @@ export class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInval
 ) {
   override get message(): string {
     return `"${this.themeId}" ${INVALID_THEME_ID_REASON}. Pass one with --id.`;
+  }
+}
+
+export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnusedError>()(
+  "ThemeIdFlagUnusedError",
+  { themeId: Schema.String },
+) {
+  override get message(): string {
+    return `--id names a theme file's published id, but "${this.themeId}" is a theme id, not a file.`;
   }
 }
 
@@ -223,7 +235,7 @@ const publishThemeFile = Effect.fn(function* (input: {
     return yield* new ThemeFileColorlessError({ filePath: input.filePath });
   }
 
-  const fileBasename = path.basename(input.filePath, ".json");
+  const fileBasename = path.basename(input.filePath).replace(THEME_JSON_SUFFIX, "");
   const themeId = Option.getOrElse(input.explicitId, () => fileBasename);
   // The same rules the watcher applies when it reads the directory back, so a
   // publish cannot report success for a file that will then be skipped.
@@ -233,9 +245,7 @@ const publishThemeFile = Effect.fn(function* (input: {
 
   const destinationPath = path.join(input.themesDir, `${themeId}.json`);
   const stagingPath = `${destinationPath}.staging-${process.pid}`;
-  yield* fs
-    .makeDirectory(input.themesDir, { recursive: true })
-    .pipe(Effect.mapError((cause) => new ThemePublishError({ themesDir: input.themesDir, cause })));
+  const whileLocked = yield* acquireThemePublishLock(input.themesDir, themeId);
 
   const publishFailure = (cause: unknown) =>
     new ThemePublishError({ themesDir: input.themesDir, cause });
@@ -248,9 +258,10 @@ const publishThemeFile = Effect.fn(function* (input: {
     return yield* new ThemeDestinationDirectoryError({ themeId, destinationPath });
   }
 
-  // O_EXCL after clearing a stale leftover, so nothing at that predictable name is ever followed
-  // or written through. Written verbatim: even an added newline could push a file at the size
-  // limit past it and have the watcher skip what was just accepted.
+  const publishedBefore = yield* readPublishedThemes(input.themesDir);
+
+  // O_EXCL prevents following a symlink at the predictable staging path.
+  // Preserve bytes exactly: even an added newline could exceed the watcher's size limit.
   const stagedIno = yield* Effect.try({
     try: () => {
       try {
@@ -308,32 +319,32 @@ const publishThemeFile = Effect.fn(function* (input: {
     ),
   );
 
-  const revert = Effect.sync(() => {
-    try {
-      NodeFS.unlinkSync(stagingPath);
-    } catch {}
-    try {
-      // The destination is touched only while it is empty or still holds
-      // the exact file this process put there; a concurrent publisher's
-      // newer file wins, and this process's obsolete copy is discarded.
-      const destinationIno = (() => {
-        try {
-          return NodeFS.lstatSync(destinationPath).ino;
-        } catch {
-          return null;
+  const revert = whileLocked(
+    Effect.sync(() => {
+      try {
+        NodeFS.unlinkSync(stagingPath);
+      } catch {}
+      try {
+        // Only replace this process's inode or an empty destination; concurrent publishers win.
+        const destinationIno = (() => {
+          try {
+            return NodeFS.lstatSync(destinationPath).ino;
+          } catch {
+            return null;
+          }
+        })();
+        if (backupPath !== null) {
+          if (destinationIno === null || destinationIno === stagedIno) {
+            NodeFS.renameSync(backupPath, destinationPath);
+          } else {
+            NodeFS.unlinkSync(backupPath);
+          }
+        } else if (destinationIno === stagedIno) {
+          NodeFS.unlinkSync(destinationPath);
         }
-      })();
-      if (backupPath !== null) {
-        if (destinationIno === null || destinationIno === stagedIno) {
-          NodeFS.renameSync(backupPath, destinationPath);
-        } else {
-          NodeFS.unlinkSync(backupPath);
-        }
-      } else if (destinationIno === stagedIno) {
-        NodeFS.unlinkSync(destinationPath);
-      }
-    } catch {}
-  });
+      } catch {}
+    }),
+  );
   const cleanup = Effect.sync(() => {
     try {
       if (backupPath !== null) NodeFS.unlinkSync(backupPath);
@@ -343,7 +354,21 @@ const publishThemeFile = Effect.fn(function* (input: {
   yield* Effect.try({
     try: () => NodeFS.renameSync(stagingPath, destinationPath),
     catch: publishFailure,
-  }).pipe(Effect.onError(() => revert));
+  }).pipe(
+    Effect.andThen(
+      Effect.gen(function* () {
+        const published = yield* readPublishedThemes(input.themesDir);
+        const ids = new Set(published.map(({ id }) => id));
+        if (!ids.has(themeId) || publishedBefore.some(({ id }) => !ids.has(id))) {
+          return yield* new EnvironmentThemeRefusedError({
+            themeId,
+            problem: `could not be published. Check the theme count and total size in ${input.themesDir}.`,
+          });
+        }
+      }),
+    ),
+    Effect.onError(() => revert),
+  );
 
   return { themeId, revert, cleanup };
 });
@@ -386,7 +411,7 @@ const themeSetCommand = Command.make("set", {
       // make `supaterm theme set ocean` publish ./ocean whenever the cwd happens to
       // hold a file by that name, instead of selecting the built-in.
       const looksLikePath =
-        target.endsWith(".json") ||
+        THEME_JSON_SUFFIX.test(target) ||
         target.includes("/") ||
         target.includes("\\") ||
         target.startsWith("~");
@@ -418,6 +443,8 @@ const themeSetCommand = Command.make("set", {
         cleanupPublish = published.cleanup;
       } else if (looksLikePath) {
         return yield* new ThemeFileUnreadableError({ filePath: target });
+      } else if (Option.isSome(flags.id)) {
+        return yield* new ThemeIdFlagUnusedError({ themeId: target });
       } else if (isEnvironmentThemeId(target)) {
         const known = yield* resolvableThemeIds(paths.themesDir);
         if (!known.includes(target)) {
@@ -438,7 +465,7 @@ const themeSetCommand = Command.make("set", {
           ? `Published ${target} as "${themeId}" and set it as the environment theme.\n`
           : `Environment theme set to "${themeId}" in ${paths.settingsPath}.\n`,
       );
-    }),
+    }).pipe(Effect.scoped),
   ),
 );
 

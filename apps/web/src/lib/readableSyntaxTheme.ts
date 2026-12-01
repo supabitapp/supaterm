@@ -1,4 +1,12 @@
-import { getResolvedOrResolveTheme, registerCustomTheme, type DiffsTheme } from "@pierre/diffs";
+import {
+  canUseWASM,
+  getResolvedOrResolveTheme,
+  registerCustomTheme,
+  type DiffsTheme,
+  type HighlighterTypes,
+} from "@pierre/diffs";
+
+export const PREFERRED_HIGHLIGHTER: HighlighterTypes = canUseWASM() ? "highlights" : "shiki-wasm";
 
 /** pierre-light with every syntax color darkened until it reads on every light code surface. */
 export const READABLE_LIGHT_THEME_NAME = "supaterm-light";
