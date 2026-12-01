@@ -1534,7 +1534,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       }[topStatus.icon]
     : null;
   const showDragDestination = sortable?.isDragging || props.sweepAction !== null;
-  const showHoverActions = showSnoozeButton || markDoneSupported || isWokeStatus;
+  const showHoverActions =
+    (props.pinningSupported && !isPendingCreation) ||
+    showSnoozeButton ||
+    markDoneSupported ||
+    isWokeStatus;
 
   const hasTime = !props.layout.hidden.some((token) => token.id === "time");
   const statusSlot = (
@@ -1605,6 +1609,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               <T>Dismiss Woke notification</T>
             </TooltipPopup>
           </Tooltip>
+        ) : null}
+        {props.pinningSupported && !isPendingCreation ? (
+          <SidebarPinButton
+            pinned={props.isPinned}
+            shortcut={props.pinShortcut}
+            onPin={handlePin}
+            onUnpin={handleUnpin}
+          />
         ) : null}
         {showSnoozeButton ? (
           <SidebarSnoozeButton
