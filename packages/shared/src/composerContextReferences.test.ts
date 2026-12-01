@@ -461,7 +461,8 @@ describe("provider projection", () => {
     expect(projected).toContain(`<context kind="environment" id="${record.contextId}">`);
     expect(projected).toContain("label: vps");
     expect(projected).toContain("environmentId: environment-vps");
-    expect(projected).toContain("supaterm_environment_link with this environmentId");
+    expect(projected).toContain("pass this environmentId to supaterm_thread_handoff");
+    expect(projected).toContain("link it if needed with supaterm_environment_link");
     expect(projected).not.toMatch(/https?:/);
   });
 

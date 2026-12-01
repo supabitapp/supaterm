@@ -117,6 +117,7 @@ describe("acpProviderOptionDescriptors", () => {
         id: ACP_SESSION_MODE_OPTION_ID,
         label: "Mode",
         description: "Session mode advertised by the ACP agent.",
+        role: "mode",
         type: "select",
         options: [
           { id: "safe", label: "Safe" },

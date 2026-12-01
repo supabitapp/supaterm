@@ -304,6 +304,7 @@ const make = Effect.gen(function* () {
       Effect.forEach(undo.toReversed(), (step) => step, { discard: true }),
     );
     return yield* Effect.gen(function* () {
+      yield* git(input.repoRoot, ["check-ref-format", fetched]);
       if (!(yield* ok(input.repoRoot, ["bundle", "verify", input.bundlePath]))) {
         yield* git(input.repoRoot, ["fetch", "--quiet", "origin"], { allowNonZeroExit: true });
         if (!(yield* ok(input.repoRoot, ["bundle", "verify", input.bundlePath]))) {
@@ -315,7 +316,7 @@ const make = Effect.gen(function* () {
         "--quiet",
         "--no-tags",
         input.bundlePath,
-        `${handoffRef(input.handoffId, "snapshot")}:${fetched}`,
+        `${fetched}:${fetched}`,
       ]);
       undo.push(git(input.repoRoot, ["update-ref", "-d", fetched]).pipe(Effect.ignore));
       if ((yield* out(input.repoRoot, ["rev-parse", fetched])) !== input.snapshot) {
@@ -380,8 +381,8 @@ const make = Effect.gen(function* () {
       yield* git(input.repoRoot, [
         ...NO_HOOKS,
         ...(branch === null
-          ? ["worktree", "add", "--detach", input.worktreePath, input.tip]
-          : ["worktree", "add", input.worktreePath, branch]),
+          ? ["worktree", "add", "--detach", "--", input.worktreePath, input.tip]
+          : ["worktree", "add", "--", input.worktreePath, branch]),
       ]);
 
       if ((yield* out(input.worktreePath, ["rev-parse", "HEAD"])) !== input.tip) {

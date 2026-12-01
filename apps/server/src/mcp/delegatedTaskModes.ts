@@ -6,7 +6,10 @@ import {
   type OrchestratorMcpRuntimeMode,
   type ProviderInteractionMode,
   type RuntimeMode,
+  type ProviderOptionDescriptor,
+  type ProviderOptionSelection,
 } from "@supaterm/contracts";
+import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessionConfig";
 import * as Effect from "effect/Effect";
 
 /** How much a runtime mode allows, narrowest first. */
@@ -86,6 +89,49 @@ export function resolveInteractionMode(
       )
     : Effect.succeed(resolved);
 }
+
+const isAgentModePick = (
+  selection: ProviderOptionSelection,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor>,
+) =>
+  selection.id === ACP_SESSION_MODE_OPTION_ID ||
+  descriptors.some((descriptor) => descriptor.id === selection.id && descriptor.role === "mode");
+
+export function refuseAgentModePick(input: {
+  readonly callerRuntimeMode: RuntimeMode;
+  readonly picked: ReadonlyArray<ProviderOptionSelection> | undefined;
+  readonly descriptors: ReadonlyArray<ProviderOptionDescriptor>;
+  readonly held: ReadonlyArray<ProviderOptionSelection> | undefined;
+}): Effect.Effect<void, OrchestratorMcpFailure> {
+  if (input.callerRuntimeMode === "full-access") return Effect.void;
+  const pick = input.picked?.find(
+    (selection) =>
+      isAgentModePick(selection, input.descriptors) &&
+      !input.held?.some((held) => held.id === selection.id && held.value === selection.value),
+  );
+  return pick === undefined
+    ? Effect.void
+    : Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "runtime_mode_escalation_denied",
+          message: `Option ${pick.id} sets the agent's own mode, which Supaterm cannot hold to ${input.callerRuntimeMode}. Only a full-access caller may set it; leave it out.`,
+        }),
+      );
+}
+
+export const providerOptionDescriptors = (
+  provider:
+    | {
+        readonly models: ReadonlyArray<{
+          readonly capabilities?:
+            | { readonly optionDescriptors?: ReadonlyArray<ProviderOptionDescriptor> | undefined }
+            | null
+            | undefined;
+        }>;
+      }
+    | undefined,
+): ReadonlyArray<ProviderOptionDescriptor> =>
+  provider?.models.flatMap((model) => model.capabilities?.optionDescriptors ?? []) ?? [];
 
 /** The task as its child receives it, with the role the caller asked for. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
