@@ -67,7 +67,7 @@ const labelled = (entry: ProviderReplayEntry, label: string): ProviderReplayEntr
 const mcpRules = (name: string) => [
   { action: "supaterm-*", resource: "*", effect: "deny" },
   { action: `supaterm-thread_${name}_*`, resource: "*", effect: "allow" },
-  { action: "t3u-*", resource: "*", effect: "deny" },
+  { action: "stu-*", resource: "*", effect: "deny" },
 ];
 const FULL_ACCESS = [{ action: "*", resource: "*", effect: "allow" }];
 const supatermRules = (name: string) => [...FULL_ACCESS, ...mcpRules(name)];

@@ -19,6 +19,7 @@ import * as Settings from "../../../serverSettings.ts";
 import * as TailnetNode from "../../../tailnet/TailnetNode.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { namesEnvironmentVariables } from "../../mcpEnvironmentReferences.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";
 import { EnvironmentToolkit } from "./tools.ts";
 
@@ -162,7 +163,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
     entries,
     ([name, value]): Effect.Effect<McpServerVariable, OrchestratorMcpFailure> =>
       typeof value === "string"
-        ? Effect.succeed({ name, value, sensitive: false })
+        ? Effect.succeed({ name, value, sensitive: !namesEnvironmentVariables(value) })
         : "stored" in value
           ? Effect.succeed({ name, value: "", sensitive: true, valueRedacted: true })
           : secretRequests.consume({ ref: value.secretRef, threadId: threadId! }).pipe(
@@ -178,7 +179,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
     oauthSecret === undefined
       ? undefined
       : typeof oauthSecret === "string"
-        ? { value: oauthSecret, sensitive: false }
+        ? { value: oauthSecret, sensitive: !namesEnvironmentVariables(oauthSecret) }
         : "stored" in oauthSecret
           ? { value: "", sensitive: true, valueRedacted: true }
           : yield* secretRequests.consume({ ref: oauthSecret.secretRef, threadId: threadId! }).pipe(

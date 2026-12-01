@@ -149,6 +149,7 @@ it.effect(
             headers: {
               Authorization: { secretRef: ref, prefix: "Bearer " },
               "X-Team": "${LINEAR_TEAM}",
+              "X-API-Key": "literal-key",
             },
             oauth: { clientId: "lin-client", clientSecret: { secretRef: clientRef } },
           },
@@ -161,6 +162,7 @@ it.effect(
         headers: [
           { name: "Authorization", value: "Bearer lin-secret", sensitive: true },
           { name: "X-Team", value: "${LINEAR_TEAM}", sensitive: false },
+          { name: "X-API-Key", value: "literal-key", sensitive: true },
         ],
         oauth: {
           clientId: "lin-client",
@@ -172,7 +174,11 @@ it.effect(
           linear: {
             enabled: true,
             url: "https://mcp.linear.app/mcp",
-            headers: { Authorization: { stored: true }, "X-Team": "${LINEAR_TEAM}" },
+            headers: {
+              Authorization: { stored: true },
+              "X-Team": "${LINEAR_TEAM}",
+              "X-API-Key": { stored: true },
+            },
             oauth: { clientId: "lin-client", clientSecret: { stored: true } },
           },
         },
