@@ -7349,20 +7349,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     // A compacted thread reads every run, but attempts, nodes, messages, provider turns and prompts
-    // only for its recent runs and the runs this command names.
-    let projection = yield* getProjectionWithPendingEvents(command.threadId, events, {
-      keepRunIds: [
-        command.manualContinuationOfRunId,
-        command.restartContinuationOfRunId,
-        command.usageLimitContinuationOfRunId,
-        command.steerFollowUpOfRunId,
-        ...(command.dispatchMode.type === "steer_active" ||
-        command.dispatchMode.type === "restart_active"
-          ? [command.dispatchMode.targetRunId]
-          : []),
-      ].flatMap((runId) => (runId === undefined ? [] : [runId])),
-      keepMessageId: command.messageId,
-    });
+    // only for its recent runs and the runs this command names. An idle compaction reads in full:
+    // its busy check below looks for a delegated result's message under any old run.
+    let projection = yield* getProjectionWithPendingEvents(
+      command.threadId,
+      events,
+      command.idleCompaction === undefined
+        ? {
+            keepRunIds: [
+              command.manualContinuationOfRunId,
+              command.restartContinuationOfRunId,
+              command.usageLimitContinuationOfRunId,
+              command.steerFollowUpOfRunId,
+              ...(command.dispatchMode.type === "steer_active" ||
+              command.dispatchMode.type === "restart_active"
+                ? [command.dispatchMode.targetRunId]
+                : []),
+            ].flatMap((runId) => (runId === undefined ? [] : [runId])),
+            keepMessageId: command.messageId,
+          }
+        : undefined,
+    );
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (
