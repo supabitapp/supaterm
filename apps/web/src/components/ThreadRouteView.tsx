@@ -6,7 +6,7 @@ import {
 } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import {
@@ -16,6 +16,7 @@ import {
 import * as Option from "effect/Option";
 
 import ChatView from "./ChatView";
+import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { ThreadTimelineLoading } from "./chat/ThreadTimelineLoading";
 import { Button } from "./ui/button";
@@ -188,6 +189,14 @@ export function ThreadRouteView({
   const hiddenDraft = draftThreadRef !== null && hiddenKeys.has(threadKey(draftThreadRef));
   const hiddenRedirect = draftRedirect != null && hiddenKeys.has(threadKey(draftRedirect));
   const hidden = hiddenDraft || hiddenRedirect || visibility === "hidden";
+  const handoff = serverThreadShell?.handoff ?? unlistedThread?.handoff;
+  const showServerThread =
+    renderState === "ready" || (renderState === "loading" && serverThreadShell !== null);
+  const moved = showServerThread && handoff?.state === "departed" ? handoff : null;
+  const followInThisPane = useChatPaneStore(
+    (state) => moved !== null && (state.layout === null || state.layout.focusedPaneId === paneId),
+  );
+  const followedMove = useRef<string | null>(null);
   const draftGone = target.kind === "draft" && draftSession === null && draftRedirect === null;
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves the URL or this pane's own target, outside React
@@ -197,10 +206,22 @@ export function ThreadRouteView({
         void navigate({ to: "/", replace: true });
       return;
     }
+    if (!moved) followedMove.current = null;
     if (background) return;
     if (draftGone) {
       if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
       void navigate({ to: "/", replace: true });
+      return;
+    }
+    if (
+      moved &&
+      serverThreadRef &&
+      visibility === "visible" &&
+      followInThisPane &&
+      followedMove.current !== moved.handoffId
+    ) {
+      followedMove.current = moved.handoffId;
+      openMovedThread(serverThreadRef, moved, navigate, true);
       return;
     }
     if (!redirectTarget) return;
@@ -220,7 +241,18 @@ export function ThreadRouteView({
     return () => {
       cancelled = true;
     };
-  }, [background, draftGone, navigate, paneId, redirectTarget, hidden]);
+  }, [
+    background,
+    draftGone,
+    navigate,
+    paneId,
+    redirectTarget,
+    hidden,
+    moved,
+    followInThisPane,
+    serverThreadRef,
+    visibility,
+  ]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
@@ -275,7 +307,7 @@ export function ThreadRouteView({
         />
       );
     }
-  } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
+  } else if (showServerThread) {
     view = (
       <ChatView
         key={nextHandoffKey?.key}

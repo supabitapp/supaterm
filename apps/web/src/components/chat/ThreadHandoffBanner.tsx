@@ -9,14 +9,13 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT } from "gt-react";
 import { ArrowUpRightIcon, MonitorIcon, TriangleAlertIcon } from "@supaterm/icons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useConnectedEnvironmentIds } from "~/state/environments";
 import {
   canMoveThreadsAtom,
   dismissedThreadHandoffsAtom,
@@ -24,8 +23,7 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useRightPanelStore } from "../../rightPanelStore";
-import { buildThreadRouteParams } from "../../threadRoutes";
+import { openMovedThread } from "../../lib/sideThreadNavigation";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -45,39 +43,6 @@ export function threadHandoffSendBlockReason(
     : resolve(msg("Continues on {machine}", { machine: handoff.label }));
 }
 
-export function ThreadHandoffFollower({
-  shell,
-}: {
-  readonly shell: HandoffShell | null | undefined;
-}) {
-  const connected = useConnectedEnvironmentIds();
-  const handoff = shell?.handoff;
-  const viaEnvironmentId = shell?.environmentId;
-  const sourceId = shell?.id;
-  const moved = handoff?.state === "departed" ? handoff : null;
-  const direct = moved !== null && connected.includes(moved.environmentId);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- open the destination through its peer link when the server finishes moving the current thread
-  useEffect(() => {
-    if (moved && !direct && viaEnvironmentId && sourceId) {
-      useRightPanelStore.getState().openLinkedThread(scopeThreadRef(viaEnvironmentId, sourceId), {
-        viaEnvironmentId,
-        environmentId: moved.environmentId,
-        threadId: moved.threadId,
-        label: moved.label,
-        title: null,
-        autoConnect: true,
-      });
-    }
-  }, [moved, direct, viaEnvironmentId, sourceId]);
-  return moved && direct ? (
-    <Navigate
-      to="/$environmentId/$threadId"
-      params={buildThreadRouteParams(scopeThreadRef(moved.environmentId, moved.threadId))}
-      replace
-    />
-  ) : null;
-}
-
 export function useThreadHandoffBannerItem(
   shell: HandoffShell | null | undefined,
 ): ComposerBannerStackItem | null {
@@ -87,7 +52,6 @@ export function useThreadHandoffBannerItem(
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const connected = useConnectedEnvironmentIds();
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   const canMove = useAtomValue(canMoveThreadsAtom(shell?.environmentId ?? null));
   const canAdopt = useAtomValue(
@@ -181,7 +145,6 @@ export function useThreadHandoffBannerItem(
     case "departing":
       return { id, variant: "info", icon, title: gt("Moving to {machine}…", { machine }) };
     case "departed": {
-      const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
       return {
         id,
         variant: "info",
@@ -193,20 +156,7 @@ export function useThreadHandoffBannerItem(
             size="xs"
             variant="ghost"
             onClick={() =>
-              void (connected.includes(handoff.environmentId)
-                ? navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(there),
-                  })
-                : useRightPanelStore
-                    .getState()
-                    .openLinkedThread(scopeThreadRef(shell.environmentId, shell.id), {
-                      viaEnvironmentId: shell.environmentId,
-                      ...there,
-                      label: handoff.label,
-                      title: null,
-                      autoConnect: true,
-                    }))
+              openMovedThread(scopeThreadRef(shell.environmentId, shell.id), handoff, navigate)
             }
           >
             {gt("Open on {machine}", { machine })}
