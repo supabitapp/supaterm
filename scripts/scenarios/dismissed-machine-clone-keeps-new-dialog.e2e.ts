@@ -93,6 +93,7 @@ test(
       await pairing.getByRole("textbox", "Host", { exact: true }).fill(host);
       await pairing.getByPlaceholder("PAIRCODE").fill(token);
       await pairing.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "List", { exact: true }).tap();
       await screen.getByRole("button", "More actions for Scenario").waitFor();
 
       await app.open("/");
