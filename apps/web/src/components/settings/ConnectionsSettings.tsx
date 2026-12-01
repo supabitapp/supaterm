@@ -1,3 +1,6 @@
+import { EnvironmentsMap } from "./EnvironmentsMap";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { SessionPermissions } from "./SessionPermissions";
 import { EllipsisIcon, PencilIcon } from "@supaterm/icons";
 import { useAtom, useAtomValue } from "@effect/atom-react";
@@ -359,9 +362,20 @@ function ConnectionsSettingsContent({
     setAddBackendDialogOpen(open);
     if (!open) {
       setSavedBackendError(null);
+      setInitialHost("");
       setRouteTarget(null);
       setAddPrefill(null);
     }
+  };
+  const [initialHost, setInitialHost] = useState("");
+  const roomForMap = useMediaQuery("md");
+  const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list">("map");
+  const environmentsView = roomForMap ? pickedEnvironmentsView : "list";
+  const openAddEnvironment = (host = "") => {
+    setInitialHost(host);
+    setRouteTarget(null);
+    setSavedBackendError(null);
+    setAddBackendDialogOpen(true);
   };
   const [removingSavedEnvironmentId, setRemovingSavedEnvironmentId] =
     useState<EnvironmentId | null>(null);
@@ -1520,6 +1534,21 @@ function ConnectionsSettingsContent({
 
   if (showsAccess) return <SettingsPageContainer>{primarySettings}</SettingsPageContainer>;
 
+  const renderSavedEnvironment = (environment: EnvironmentPresentation) => (
+    <SavedBackendListRow
+      key={environment.environmentId}
+      environment={environment}
+      initialRoutesOpen={environmentsView === "map"}
+      removingEnvironmentId={removingSavedEnvironmentId}
+      onSetEnabled={handleSetSavedBackendEnabled}
+      onRemove={handleRemoveSavedBackend}
+      onAddRoute={(target) => {
+        setRouteTarget(target);
+        setSavedBackendError(null);
+        setAddBackendDialogOpen(true);
+      }}
+    />
+  );
   return (
     <SettingsPageContainer>
       {desktopBridge ? (
@@ -1530,13 +1559,33 @@ function ConnectionsSettingsContent({
       <SettingsSection
         {...searchableSetting("remote-environments")}
         title={gt("Environments")}
+        titleAction={
+          roomForMap ? (
+            <ToggleGroup
+              aria-label={gt("Show environments as")}
+              value={[environmentsView]}
+              onValueChange={(next) => {
+                const value = next[0];
+                if (value === "map" || value === "list") setPickedEnvironmentsView(value);
+              }}
+            >
+              <Toggle value="map">
+                {gt("Map", { $context: "view switch: show machines as a diagram" })}
+              </Toggle>
+              <Toggle value="list">
+                {gt("List", { $context: "view switch: show items as a list" })}
+              </Toggle>
+            </ToggleGroup>
+          ) : null
+        }
         headerAction={
           <div className="flex items-center gap-1">
             {savedServerUpdateTargets.length > 0 ? (
               <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
             ) : null}
             <AddEnvironmentDialog
-              key={addPrefill?.environmentId ?? "any"}
+              key={`${addPrefill?.environmentId ?? "any"}:${initialHost}`}
+              initialHost={initialHost}
               open={addBackendDialogOpen || addPrefill !== null}
               prefill={addPrefill}
               routeTarget={routeTarget}
@@ -1548,23 +1597,26 @@ function ConnectionsSettingsContent({
           </div>
         }
       >
-        {listedEnvironments.map((environment) => (
-          <SavedBackendListRow
-            key={environment.environmentId}
-            environment={environment}
-            removingEnvironmentId={removingSavedEnvironmentId}
-            onSetEnabled={handleSetSavedBackendEnabled}
-            onRemove={handleRemoveSavedBackend}
-            onAddRoute={(target) => {
-              setRouteTarget(target);
-              setSavedBackendError(null);
-              setAddBackendDialogOpen(true);
-            }}
+        {environmentsView === "map" ? (
+          <EnvironmentsMap
+            footerId={searchableSetting("linked-environments").id}
+            onAddEnvironment={openAddEnvironment}
+            renderSavedEnvironment={(environment) =>
+              listedEnvironments.some(
+                (listed) => listed.environmentId === environment.environmentId,
+              )
+                ? renderSavedEnvironment(environment)
+                : null
+            }
           />
-        ))}
-        {savedEnvironments.length === 0 ? <EmptyRemoteEnvironments /> : null}
+        ) : (
+          <>
+            {listedEnvironments.map(renderSavedEnvironment)}
+            {savedEnvironments.length === 0 ? <EmptyRemoteEnvironments /> : null}
+          </>
+        )}
       </SettingsSection>
-      <LinkedEnvironmentsSections />
+      {environmentsView === "list" ? <LinkedEnvironmentsSections /> : null}
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
       <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
     </SettingsPageContainer>

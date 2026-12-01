@@ -45,6 +45,7 @@ import {
   sendsTokenInClear,
   sshTargetKey,
 } from "./routes.ts";
+import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { reachPairingServer } from "./pairing.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
@@ -55,6 +56,12 @@ export interface PairingConnectionInput {
   readonly pairingCode?: string;
   /** When set, the pairing must resolve to an existing environment route. */
   readonly expectedEnvironmentId?: EnvironmentId;
+}
+
+export interface EnvironmentReachabilityInput {
+  readonly host: string;
+  readonly environmentId: EnvironmentId;
+  readonly relayUrl?: string;
 }
 
 export interface SshConnectionInput {
@@ -88,10 +95,7 @@ export class ConnectionOnboarding extends Context.Service<
       input: BearerConnectionUpdateInput,
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
     /** Whether `host` answers this device as `environmentId`. Nothing is sent but the question. */
-    readonly reaches: (input: {
-      readonly host: string;
-      readonly environmentId: EnvironmentId;
-    }) => Effect.Effect<boolean>;
+    readonly reaches: (input: EnvironmentReachabilityInput) => Effect.Effect<boolean>;
   }
 >()("@supaterm/client-runtime/connection/onboarding/ConnectionOnboarding") {}
 
@@ -276,7 +280,7 @@ const registerPairingConnection = Effect.fn(
 const REACHABILITY_TIMEOUT_MS = 6_000;
 
 const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reachesEnvironment")(
-  function* (input: { readonly host: string; readonly environmentId: EnvironmentId }) {
+  function* (input: EnvironmentReachabilityInput) {
     const httpBaseUrl = yield* Effect.try({
       try: () => normalizeHttpBaseUrl(input.host),
       catch: () =>
@@ -285,12 +289,12 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
           ...translatableDetail(msg("The environment URL is invalid.")),
         }),
     });
-    const descriptor = yield* fetchRemoteEnvironmentDescriptor({
-      httpBaseUrl,
-      timeoutMs: REACHABILITY_TIMEOUT_MS,
-    });
+    const { origin } = yield* leaseRelayOrigin(httpBaseUrl, input.relayUrl);
+    const descriptor = yield* fetchRemoteEnvironmentDescriptor({ httpBaseUrl: origin });
     return descriptor.environmentId === input.environmentId;
   },
+  Effect.scoped,
+  Effect.timeout(REACHABILITY_TIMEOUT_MS),
   Effect.orElseSucceed(() => false),
 );
 

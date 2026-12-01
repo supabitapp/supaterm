@@ -55,7 +55,7 @@ const NO_PAGES: OlderDonePages = { reads: [], frontier: null, status: "ready" };
 
 type OlderDoneRow = Pick<
   OrchestrationV2ThreadShell,
-  "id" | "projectId" | "lineage" | "doneOverride" | "doneAt"
+  "id" | "projectId" | "lineage" | "delegatedFrom" | "doneOverride" | "doneAt"
 >;
 
 export interface OlderDoneShelfEnvironment {

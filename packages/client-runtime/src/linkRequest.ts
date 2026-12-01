@@ -152,7 +152,7 @@ export function linkableMachines(input: {
   readonly environments: ReadonlyArray<
     EnvironmentPresentation & { readonly environmentId: EnvironmentId }
   >;
-  readonly threadEnvironmentId: EnvironmentId;
+  readonly threadEnvironmentId: EnvironmentId | null;
   readonly links: ReadonlyArray<Pick<PeerLinkSummary, "environmentId" | "status">>;
 }): ReadonlyArray<LinkableMachine> {
   const linkedIds = new Set(
@@ -203,7 +203,7 @@ export function linkableMachine(
  * keeps those that answer as it.
  */
 export function machineLinkInput(
-  machine: LinkableMachine,
+  machine: Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">,
   pairingCode: string,
   access: AuthMcpClientAccess,
 ): PeerLinkCreateInput | null {

@@ -2686,11 +2686,12 @@ export function isLiveSubagentShell(
  * count every such thread, so the server and clients share this one rule.
  */
 export function isOlderDoneThreadShell(
-  thread: Pick<OrchestrationV2ThreadShell, "lineage" | "doneOverride" | "doneAt">,
+  thread: Pick<OrchestrationV2ThreadShell, "lineage" | "delegatedFrom" | "doneOverride" | "doneAt">,
   beforeMs: number,
 ): boolean {
   return (
     isListedThreadLineage(thread.lineage) &&
+    thread.delegatedFrom == null &&
     thread.doneOverride === "done" &&
     thread.doneAt !== null &&
     DateTime.toEpochMillis(thread.doneAt) < beforeMs

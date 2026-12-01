@@ -104,3 +104,8 @@ export function useEnvironmentSessionState(environmentId: EnvironmentId | null) 
     isPending: result.waiting,
   };
 }
+
+export const preparedConnectionsAtom = environmentAtomList(
+  "web-prepared-connections",
+  environmentSession.preparedConnectionValueAtom,
+);

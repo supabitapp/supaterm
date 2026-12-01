@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off - The relay ingress receives connections on the fixture HTTP server.
+import * as NodeHttp from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
@@ -248,6 +250,63 @@ it.effect("pairs no client through a link the box revoked", () =>
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
+
+it.effect("pairs a third environment through a full-access link on a self-hosted relay", () => {
+  const server = NodeHttp.createServer();
+  return Effect.gen(function* () {
+    const b = yield* servePeer(
+      box,
+      McpHttpServer.toolkitRegistration(NoTools, McpToolAccess.toLayer(NoTools, {})),
+      Layer.empty,
+      server,
+    );
+    const a = yield* makeLaptop;
+    yield* a.links.link({
+      url: b.relay.address,
+      relayUrl: b.relay.url,
+      pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+      expectedEnvironmentId: box.environmentId,
+      access: "full-access",
+    });
+    const phone = yield* a.client(AuthStandardClientScopes);
+    const result = yield* a.pairing.requestForLink(
+      { environmentId: box.environmentId, access: "approval-required" },
+      phone,
+    );
+    if (result.type !== "credential") return yield* Effect.die(result);
+    expect(result).toMatchObject({
+      environmentId: box.environmentId,
+      urls: [new URL(b.relay.address).origin],
+      relayUrl: b.relay.url,
+    });
+    const desk = yield* Layer.build(
+      layerLinkingEnvironment(descriptorOf("environment-desk", "Desk")),
+    );
+    const deskLinks = Context.get(desk, PeerLinks.PeerLinks);
+    const linked = yield* deskLinks.link({
+      url: result.urls[0]!,
+      ...(result.relayUrl === undefined ? {} : { relayUrl: result.relayUrl }),
+      expectedEnvironmentId: result.environmentId,
+      pairingCode: result.credential,
+      access: "approval-required",
+    });
+    expect(linked.access).toBe("approval-required");
+    yield* a.links.unlink(box.environmentId);
+    expect((yield* deskLinks.resolve(box.environmentId)).address).toBe(
+      new URL(b.relay.address).origin,
+    );
+    expect(yield* deskLinks.unlink(box.environmentId)).toEqual({ removed: true, endedThere: true });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      NodeHttpServer.layer(() => server, {
+        host: "127.0.0.1",
+        port: 0,
+        gracefulShutdownTimeout: 0,
+      }),
+    ),
+  );
+});
 
 it.effect("a linked environment from before link pairing is never asked for one", () =>
   Effect.scoped(

@@ -1,4 +1,8 @@
-import { getPairingTokenFromUrl, readHostedPairingRequest } from "@supaterm/shared/remote";
+import {
+  buildPairingUrl,
+  getPairingTokenFromUrl,
+  readHostedPairingRequest,
+} from "@supaterm/shared/remote";
 
 export interface RemotePairingForm {
   readonly host: string;
@@ -50,10 +54,12 @@ export function updateRemotePairingCode(
   return { ...form, pairingCode, pairingUrl: "" };
 }
 
-export function resolveRemotePairingForm(form: RemotePairingForm) {
+export function resolveRemotePairingForm(form: RemotePairingForm, relayUrl?: string) {
   const host = form.host.trim();
   const pairingCode = form.pairingCode.trim();
   if (!host) throw new Error("Enter a backend host.");
   if (!pairingCode) throw new Error("Enter a pairing code.");
-  return { host, pairingCode, ...(form.pairingUrl ? { pairingUrl: form.pairingUrl } : {}) };
+  const pairingUrl =
+    form.pairingUrl || (relayUrl ? buildPairingUrl(host, pairingCode, { relayUrl }) : undefined);
+  return { host, pairingCode, ...(pairingUrl ? { pairingUrl } : {}) };
 }

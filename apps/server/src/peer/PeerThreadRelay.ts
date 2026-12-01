@@ -175,7 +175,6 @@ const make = Effect.gen(function* () {
         // Bounds the headers only: an open stream stays quiet for as long as the thread does.
         Effect.timeout(timeout),
         Effect.mapError((error) => unreachable(label, error)),
-        Effect.tapError((error) => links.recordOutcome(resolved.link, { error: error.message })),
       );
     if (response.status !== 200) {
       // A refusal whose body never arrives is still the refusal its status names.
