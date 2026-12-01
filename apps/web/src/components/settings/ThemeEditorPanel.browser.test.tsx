@@ -209,7 +209,7 @@ describe("ThemeEditorPanel", () => {
 
         const save = screen.getByRole("button", { name: "Create theme", exact: true });
         await expect.element(save).toBeEnabled();
-        await act(() => save.element<HTMLButtonElement>().click());
+        await act(() => (save.element() as HTMLButtonElement).click());
         const copy = getCustomThemes().find((theme) => theme.label === copyName);
         expect(copy?.appearance).toBe("light");
         expect(copy?.syntax?.light).toEqual(expectedSyntax);
