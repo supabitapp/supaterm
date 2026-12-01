@@ -2552,6 +2552,12 @@ it.effect.each([
     expected: "could not authenticate",
   },
   {
+    name: "GitHub SAML SSO authorization",
+    stderr:
+      "remote: The 'example-org' organization has enabled or enforced SAML SSO.\nremote: To access this repository, you must re-authorize the OAuth Application 'GitHub CLI'.\nfatal: unable to access 'https://github.com/example-org/repo.git/': The requested URL returned error: 403",
+    expected: "requires SAML SSO authorization",
+  },
+  {
     name: "DNS failure",
     stderr: "fatal: Could not resolve host: example.com",
     expected: "could not reach the remote",

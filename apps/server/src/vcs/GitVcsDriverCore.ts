@@ -680,6 +680,13 @@ function fetchFailureDetail(stderr: string): string | undefined {
   const lines = stderr.split(/\r?\n/).map((line) => line.trim());
   if (
     lines.some((line) =>
+      /^remote: The .+ organization has enabled or enforced SAML SSO\b/i.test(line),
+    )
+  ) {
+    return "The remote's organization requires SAML SSO authorization. Reauthorize the server's Git credentials for that organization, then retry.";
+  }
+  if (
+    lines.some((line) =>
       /^(?:fatal: (?:Authentication failed|could not read (?:Username|Password))\b|\S+: Permission denied \(publickey)/i.test(
         line,
       ),
