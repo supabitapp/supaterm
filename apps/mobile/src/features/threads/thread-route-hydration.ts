@@ -43,19 +43,49 @@ export function threadRouteIsHydrating(input: {
   );
 }
 
-/**
- * Replacing the route with a draft can't be undone, so a thread that may still arrive keeps its
- * route: a reconnecting environment often delivers it moments later, and Reconnect starts a
- * fresh connecting attempt.
- */
 export function threadRouteOpensDraft(input: {
+  readonly detailStatus: EnvironmentThreadStatus;
+  readonly threadWasShown: boolean;
+}): boolean {
+  return input.detailStatus === "deleted" && input.threadWasShown;
+}
+
+export function threadRouteConnectionWait(input: {
+  readonly environmentActive: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly detailStatus: EnvironmentThreadStatus;
-}): boolean {
-  if (input.detailStatus === "deleted") {
-    return true;
+}): "connecting" | "unreachable" | null {
+  if (!input.environmentActive || input.detailStatus === "deleted") {
+    return null;
   }
-  return input.connectionState !== "reconnecting" && input.connectionState !== "connecting";
+  switch (input.connectionState) {
+    case "available":
+    case "connecting":
+      return "connecting";
+    case "offline":
+    case "reconnecting":
+    case "error":
+      return "unreachable";
+    case "connected":
+    case "unsupported":
+      return null;
+  }
+}
+
+export type ThreadUnavailableReason =
+  | "missing"
+  | "switched-off"
+  | "unknown-environment"
+  | "unsupported";
+
+export function threadUnavailableReason(input: {
+  readonly environmentRegistered: boolean;
+  readonly environmentEnabled: boolean;
+  readonly connectionState: EnvironmentConnectionPhase;
+}): ThreadUnavailableReason {
+  if (!input.environmentRegistered) return "unknown-environment";
+  if (!input.environmentEnabled) return "switched-off";
+  return input.connectionState === "unsupported" ? "unsupported" : "missing";
 }
 
 /**

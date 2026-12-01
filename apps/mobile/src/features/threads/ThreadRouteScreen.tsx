@@ -44,7 +44,7 @@ import {
   projectScriptTerminalInput,
   resolveProjectScripts,
 } from "@supaterm/shared/projectScripts";
-import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady } from "../../state/workspace";
 import { useEnvironmentShellReadiness } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
@@ -53,7 +53,11 @@ import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draf
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
-import { EmptyState } from "../../components/ui/EmptyState";
+import { Platform, Pressable, View } from "react-native";
+import { HeaderHeightContext } from "@react-navigation/elements";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppText as Text } from "../../components/ui/AppText";
+import { cn } from "../../lib/cn";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
@@ -104,7 +108,6 @@ import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { threadEnvironment } from "../../state/threads";
-import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 import { useProjects, useThreadShell } from "../../state/entities";
 import {
   projectThreadContentPresentation,
@@ -120,6 +123,9 @@ import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import type { InspectorContent } from "../layout/inspector-panes";
 import {
   threadDetailErrorIsCurrent,
+  threadRouteConnectionWait,
+  threadUnavailableReason,
+  type ThreadUnavailableReason,
   threadRouteIsHydrating,
   threadRouteOpensDraft,
 } from "./thread-route-hydration";
@@ -130,7 +136,6 @@ import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   InspectorContentScope,
@@ -155,11 +160,15 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
 }
 
 const RECONNECT_ERROR_DELAY_MS = 5_000;
+const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
 const InspectorHeaderShownContext = createContext(false);
 
-function ThreadRouteFallbackLayout(props: { readonly children: ReactNode }) {
+function ThreadRouteFallbackLayout(props: {
+  readonly children: ReactNode;
+  readonly subtitle?: string;
+}) {
   const gt = useGT();
   const goBack = useWorkspaceBackNavigation();
   const inspectorHeaderShown = use(InspectorHeaderShownContext);
@@ -167,7 +176,12 @@ function ThreadRouteFallbackLayout(props: { readonly children: ReactNode }) {
     <ThreadScreenFallback
       header={
         inspectorHeaderShown ? undefined : (
-          <AppBar title={gt("Thread")} onBackToList={goBack} hideBottomBorder />
+          <AppBar
+            title={gt("Thread")}
+            {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
+            onBackToList={goBack}
+            hideBottomBorder
+          />
         )
       }
     >
@@ -199,31 +213,176 @@ interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
   readonly renderInspector?: () => ReactNode;
 }
 
+function ThreadRouteMessage(props: {
+  readonly title: string;
+  readonly detail: string;
+  readonly subtitle?: string;
+  readonly children: ReactNode;
+}) {
+  const headerInset = use(HeaderHeightContext) ?? 0;
+  const inset = Platform.OS === "ios" ? headerInset : 0;
+  return (
+    <ThreadRouteFallbackLayout
+      {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
+    >
+      <ScreenScrollView
+        className="flex-1"
+        contentInsetAdjustmentBehavior="never"
+        contentContainerClassName="flex-grow items-center justify-center px-8"
+        contentContainerStyle={{ paddingTop: inset, paddingBottom: inset }}
+      >
+        {/* One fixed width for every message, so the buttons are the same size on each screen. The
+        bottom margin lifts the block a little above center, where it reads as centered. */}
+        <View className="mb-24 w-[256px] max-w-full items-center">
+          <Text textRole="title" className="text-center font-t3-bold text-foreground">
+            {props.title}
+          </Text>
+          <Text
+            textRole="body"
+            className="mt-1.5 text-center font-sans leading-normal text-foreground-muted"
+          >
+            {props.detail}
+          </Text>
+          <View className="mt-6 flex-row justify-center gap-2 self-stretch">{props.children}</View>
+        </View>
+      </ScreenScrollView>
+    </ThreadRouteFallbackLayout>
+  );
+}
+
+function ThreadRouteButton(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly tone: "primary" | "secondary";
+  readonly busy?: boolean;
+}) {
+  const busy = props.busy === true;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
+      onPress={props.onPress}
+      className={cn(
+        "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
+        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        busy && "opacity-55",
+      )}
+    >
+      {busy ? <AppActivityIndicator size={14} colorClassName="accent-primary-foreground" /> : null}
+      {/* Large text sizes shrink the label rather than clip it, so both buttons keep their width. */}
+      <Text
+        textRole="footnote"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        className={cn(
+          "shrink font-t3-bold",
+          props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
+        )}
+      >
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function ThreadUnavailableScreen(props: {
-  readonly actionLabel: string;
-  readonly onAction: () => void;
+  readonly reason: ThreadUnavailableReason;
+  readonly environment: string;
+  readonly onReconnect: () => void;
+  readonly onOpenConnections: () => void;
+  readonly onAddEnvironment: () => void;
+}) {
+  const gt = useGT();
+  const { environment } = props;
+  if (props.reason === "unknown-environment") {
+    return (
+      <ThreadRouteMessage
+        title={gt("Environment not added")}
+        detail={gt("Add it to open this thread.")}
+      >
+        <ThreadRouteButton
+          tone="primary"
+          label={gt("Add environment")}
+          onPress={props.onAddEnvironment}
+        />
+      </ThreadRouteMessage>
+    );
+  }
+  if (props.reason === "unsupported") {
+    return (
+      <ThreadRouteMessage
+        title={gt("Client not supported")}
+        detail={gt("Use compatible versions of the app and server to connect.")}
+        subtitle={environment}
+      >
+        <ThreadRouteButton
+          tone="primary"
+          label={gt("Connections")}
+          onPress={props.onOpenConnections}
+        />
+      </ThreadRouteMessage>
+    );
+  }
+  const switchedOff = props.reason === "switched-off";
+  return (
+    <ThreadRouteMessage
+      title={
+        switchedOff ? gt("{environment} is switched off", { environment }) : gt("Thread not found")
+      }
+      detail={
+        switchedOff
+          ? gt("Turn it on to open this thread.")
+          : gt("It may be deleted or not on {environment}.", { environment })
+      }
+      subtitle={environment}
+    >
+      <ThreadRouteButton
+        tone="primary"
+        label={
+          switchedOff ? gt("Turn on", { $context: "switch an environment on" }) : gt("Reconnect")
+        }
+        onPress={props.onReconnect}
+      />
+      <ThreadRouteButton
+        tone="secondary"
+        label={gt("Connections")}
+        onPress={props.onOpenConnections}
+      />
+    </ThreadRouteMessage>
+  );
+}
+
+function ThreadConnectionWaitScreen(props: {
+  readonly environment: string;
+  readonly connecting: boolean;
+  readonly onRetry: () => void;
+  readonly onOpenConnections: () => void;
 }) {
   const gt = useGT();
   return (
-    <ThreadRouteFallbackLayout>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          paddingHorizontal: 24,
-          paddingVertical: 32,
-        }}
-        className="bg-screen flex-1 android:bg-transparent"
-      >
-        <EmptyState
-          title={gt("Thread unavailable")}
-          detail={gt("This thread is not available in the current mobile snapshot.")}
-          actionLabel={props.actionLabel}
-          onAction={props.onAction}
-        />
-      </ScrollView>
-    </ThreadRouteFallbackLayout>
+    <ThreadRouteMessage
+      title={
+        props.connecting
+          ? gt("Connecting to {environment}", { environment: props.environment })
+          : gt("Can't reach {environment}", { environment: props.environment })
+      }
+      detail={gt("The thread opens once it connects.")}
+      subtitle={props.environment}
+    >
+      <ThreadRouteButton
+        tone="primary"
+        label={props.connecting ? gt("Retrying…") : gt("Retry")}
+        busy={props.connecting}
+        onPress={props.onRetry}
+      />
+      <ThreadRouteButton
+        tone="secondary"
+        label={gt("Connections")}
+        onPress={props.onOpenConnections}
+      />
+    </ThreadRouteMessage>
   );
 }
 
@@ -271,12 +430,15 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
-  const { connectionState } = useRemoteConnectionStatus();
+  const { connectedEnvironments, connectionState } = useRemoteConnectionStatus();
   const { selectedThread } = useThreadSelection();
   const params = props.route.params ?? {};
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const threadIdRaw = firstRouteParam(params.threadId);
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
+  const routeEnvironment = connectedEnvironments.find(
+    (environment) => environment.environmentId === environmentId,
+  );
   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
   const routeEnvironmentShellState = useEnvironmentShellReadiness(environmentId);
   const { onReconnectEnvironment } = useRemoteConnections();
@@ -300,6 +462,38 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (routeConnectionState !== "connected" && errorBeforeConnected !== detailError) {
     setErrorBeforeConnected(detailError);
   }
+  const routeThreadShown = selectedThread !== null && selectedThreadKey === routeThreadKey;
+  const [shownThreadKey, setShownThreadKey] = useState<string | null>(null);
+  const nextShownThreadKey =
+    routeThreadShown || shownThreadKey === routeThreadKey ? routeThreadKey : null;
+  if (nextShownThreadKey !== shownThreadKey) {
+    setShownThreadKey(nextShownThreadKey);
+  }
+  const [unreachableThreadKey, setUnreachableThreadKey] = useState<string | null>(null);
+  const attemptWait = routeThreadShown
+    ? null
+    : threadRouteConnectionWait({
+        environmentActive: routeEnvironmentRuntime !== null && routeEnvironment?.isEnabled === true,
+        connectionState: routeConnectionState,
+        detailStatus: selectedThreadDetailState.status,
+      });
+  const attemptFailed =
+    useDelayedStatus(
+      `unreachable:${routeThreadKey ?? ""}`,
+      attemptWait === "unreachable" ? "unreachable" : null,
+      UNREACHABLE_WAIT_SETTLE_MS,
+    ) !== null;
+  const waitedBefore = unreachableThreadKey === routeThreadKey;
+  const connectionWait =
+    attemptWait === "unreachable" && !attemptFailed && !waitedBefore ? "connecting" : attemptWait;
+  if (
+    unreachableThreadKey !== null &&
+    (unreachableThreadKey !== routeThreadKey || routeThreadShown)
+  ) {
+    setUnreachableThreadKey(null);
+  } else if (connectionWait === "unreachable" && unreachableThreadKey !== routeThreadKey) {
+    setUnreachableThreadKey(routeThreadKey);
+  }
   const withInspectorHeader = (content: ReactNode) =>
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
@@ -317,7 +511,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
 
-  if (selectedThread !== null && selectedThreadKey === routeThreadKey) {
+  if (routeThreadShown) {
     // ThreadRouteContent draws its own inspector header so it can show the sync status.
     return (
       <InspectorHeaderShownContext value={props.inspectorPresentation !== undefined}>
@@ -329,9 +523,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const stillHydrating = threadRouteIsHydrating({
     isLoadingConnections: !connectionsReady,
     environmentRegistered: routeEnvironmentRuntime !== null,
-    localCacheRead:
-      routeEnvironmentShellState.cacheRead &&
-      selectedThreadDetailState !== EMPTY_ENVIRONMENT_THREAD_STATE,
+    localCacheRead: routeEnvironmentShellState.cacheRead,
     connectionState: routeConnectionState,
     shellStatus: routeEnvironmentShellState.status,
     shellHasError: routeEnvironmentShellState.hasError,
@@ -343,7 +535,20 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     }),
   });
 
-  if (stillHydrating) {
+  if (connectionWait === "unreachable" || (connectionWait === "connecting" && waitedBefore)) {
+    return withInspectorHeader(
+      <ThreadConnectionWaitScreen
+        environment={routeEnvironment?.environmentLabel ?? environmentId}
+        connecting={connectionWait === "connecting"}
+        onRetry={() => onReconnectEnvironment(environmentId)}
+        onOpenConnections={() => {
+          void navigation.navigate("Connections");
+        }}
+      />,
+    );
+  }
+
+  if (stillHydrating || connectionWait === "connecting") {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
 
@@ -351,8 +556,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     routeName === "Thread" &&
     !props.inspectorPresentation &&
     threadRouteOpensDraft({
-      connectionState: routeConnectionState,
       detailStatus: selectedThreadDetailState.status,
+      threadWasShown: shownThreadKey === routeThreadKey,
     })
   ) {
     return <UnavailableThreadDraftRedirect environmentId={environmentId} />;
@@ -360,15 +565,18 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
 
   return withInspectorHeader(
     <ThreadUnavailableScreen
-      actionLabel={
-        routeEnvironmentRuntime === null ? gt("Manage environments") : gt("Reconnect environment")
-      }
-      onAction={() => {
-        if (routeEnvironmentRuntime !== null) {
-          onReconnectEnvironment(environmentId);
-          return;
-        }
-        openSettings(navigation, "SettingsEnvironments");
+      reason={threadUnavailableReason({
+        environmentRegistered: routeEnvironmentRuntime !== null,
+        environmentEnabled: routeEnvironment?.isEnabled !== false,
+        connectionState: routeConnectionState,
+      })}
+      environment={routeEnvironment?.environmentLabel ?? environmentId}
+      onReconnect={() => onReconnectEnvironment(environmentId)}
+      onOpenConnections={() => {
+        void navigation.navigate("Connections");
+      }}
+      onAddEnvironment={() => {
+        void navigation.navigate("ConnectionsNew", { linked: environmentId });
       }}
     />,
   );

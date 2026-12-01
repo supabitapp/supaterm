@@ -95,7 +95,11 @@ function ActivityRow(props: {
       ? toolCallLines({ command: shownItem.input })
       : shownItem.type === "dynamic_tool"
         ? toolCallLines({ args: shownItem.input })
-        : null;
+        : shownItem.type === "file_search"
+          ? toolCallLines({ args: { pattern: shownItem.pattern } })
+          : shownItem.type === "web_search"
+            ? toolCallLines({ args: { query: shownItem.patterns?.join(", ") } })
+            : null;
   const callText = call
     ? (call.command ??
       call.args?.map(([key, value]) => `${key}: ${value}`).join("\n") ??
@@ -105,9 +109,11 @@ function ActivityRow(props: {
     ? null
     : call
       ? callText
-      : fetchedItem
-        ? formatItemFullDetail(row, fetchedItem)
-        : (activity.getFullDetail() ?? activity.detail);
+      : shownItem.type === "reasoning"
+        ? shownItem.text
+        : fetchedItem
+          ? formatItemFullDetail(row, fetchedItem)
+          : (activity.getFullDetail() ?? activity.detail);
   const output = !open
     ? null
     : !activity.fetchesDetail
