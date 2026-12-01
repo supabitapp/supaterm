@@ -34,12 +34,9 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import {
-  addAllowedTailnetLogin,
   normalizeTailnetHostnameDraft,
-  tailnetControlUrlDraftError,
   tailnetHostnameDraftError,
 } from "./BuiltInTailscaleSettings.logic";
-import { SettingsDisclosure } from "./SettingsDisclosure";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useTailnetView } from "./useTailnetView";
@@ -89,11 +86,11 @@ export function BuiltInTailscaleSettings({
     setSignIn({ phase: "idle" });
   const available = view.kind !== "unavailable";
   const ownerLogin = view.kind === "running" ? view.ownerLogin : null;
+  const adminLink = view.account?.link ?? null;
   const lock = (path: string) => managedSettingDenial([policy], [path], m);
   const admissionManaged = lock("tailnet.admission");
   const hostnameManaged = lock("tailnet.hostname");
-  const allowedLoginsManaged = lock("tailnet.allowedLogins");
-  const controlUrlManaged = lock("tailnet.controlUrl");
+  const allowedLoginsLocked = !canWrite || lock("tailnet.allowedLogins") !== undefined;
 
   const startSignIn = async () => {
     if (signIn.phase === "requesting" || !readEnvironmentScope(environmentId, AuthAccessWriteScope))
@@ -173,7 +170,10 @@ export function BuiltInTailscaleSettings({
     ) : undefined;
 
   return (
-    <SettingsSection {...searchableSetting("built-in-tailscale")}>
+    <SettingsSection
+      {...searchableSetting("built-in-tailscale")}
+      data-tailnet-environment={environmentId}
+    >
       <SettingsRow
         title={gt("Serve over Tailscale")}
         description={view.summary}
@@ -197,13 +197,23 @@ export function BuiltInTailscaleSettings({
           title={view.account.title}
           description={view.account.detail ?? undefined}
           status={
-            view.account.warnings.length > 0 || signIn.phase !== "idle" ? (
+            view.account.warnings.length > 0 || adminLink !== null || signIn.phase !== "idle" ? (
               <>
                 {view.account.warnings.map((warning) => (
                   <span key={warning} className="block text-warning-foreground">
                     {warning}
                   </span>
                 ))}
+                {adminLink !== null ? (
+                  <span className="block">
+                    <InlineButton
+                      tone="link"
+                      onClick={() => void readLocalApi()?.shell.openExternal(adminLink.url)}
+                    >
+                      {adminLink.label}
+                    </InlineButton>
+                  </span>
+                ) : null}
                 {signIn.phase === "browser" ? (
                   <span className="block">
                     <T>Finish signing in in your browser. This page updates on its own.</T>{" "}
@@ -264,7 +274,7 @@ export function BuiltInTailscaleSettings({
         <>
           <SettingsRow
             title={gt("Limit access to your Tailscale account")}
-            description={tailnetAdmissionDescription(settings.admission, ownerLogin, m)}
+            description={tailnetAdmissionDescription(settings, ownerLogin, m)}
             managed={admissionManaged}
             control={
               <Switch
@@ -274,7 +284,34 @@ export function BuiltInTailscaleSettings({
                 aria-label={gt("Limit access to your Tailscale account")}
               />
             }
-          />
+          >
+            {settings.admission === "owner" && settings.allowedLogins.length > 0 ? (
+              <ul className="flex flex-wrap gap-1 pb-1.5">
+                {settings.allowedLogins.map((login) => (
+                  <li key={login}>
+                    <Badge size="control" variant="outline">
+                      {login}
+                      <Button
+                        size="icon-micro"
+                        variant="ghost-muted"
+                        aria-label={gt("Remove {login}", { login })}
+                        disabled={allowedLoginsLocked}
+                        onClick={() =>
+                          patch({
+                            allowedLogins: settings.allowedLogins.filter(
+                              (existing) => existing !== login,
+                            ),
+                          })
+                        }
+                      >
+                        <XIcon />
+                      </Button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </SettingsRow>
           <HostnameRow
             value={view.hostname}
             running={settings.enabled}
@@ -282,44 +319,6 @@ export function BuiltInTailscaleSettings({
             managed={hostnameManaged}
             onCommit={(hostname, restore) => patch({ hostname }, restore)}
           />
-          <SettingsDisclosure title={<T>Advanced</T>}>
-            {settings.admission === "owner" ? (
-              <AllowedLoginsRow
-                allowed={settings.allowedLogins}
-                disabled={!canWrite}
-                managed={allowedLoginsManaged}
-                onChange={(allowedLogins) => patch({ allowedLogins })}
-              />
-            ) : null}
-            <DraftRow
-              title={gt("Control server")}
-              description={gt("Leave empty for Tailscale. Enter a Headscale URL to use your own.")}
-              ariaLabel={gt("Tailscale control server URL")}
-              placeholder="Tailscale"
-              value={settings.controlUrl}
-              validate={(draft) => tailnetControlUrlDraftError(draft, m)}
-              actionLabel={gt("Save")}
-              disabled={!canWrite}
-              managed={controlUrlManaged}
-              onCommit={async (controlUrl, restore) => {
-                if (settings.enabled) {
-                  const confirmed = await requestConfirmDialog(
-                    controlUrl === ""
-                      ? gt(
-                          "Use Tailscale's control server?\nBuilt-in Tailscale restarts, and you may need to sign in again.",
-                        )
-                      : gt(
-                          "Use {controlUrl} as the control server?\nBuilt-in Tailscale restarts, and you may need to sign in again.",
-                          { controlUrl },
-                        ),
-                  );
-                  if (confirmed !== true) return false;
-                }
-                patch({ controlUrl }, restore);
-                return true;
-              }}
-            />
-          </SettingsDisclosure>
         </>
       ) : null}
     </SettingsSection>
@@ -383,147 +382,6 @@ function HostnameRow({
             if (event.key === "Escape") setDraft(null);
           }}
         />
-      }
-    />
-  );
-}
-
-function AllowedLoginsRow({
-  allowed,
-  disabled,
-  managed,
-  onChange,
-}: {
-  readonly allowed: ReadonlyArray<string>;
-  readonly disabled: boolean;
-  readonly managed: string | undefined;
-  readonly onChange: (allowed: ReadonlyArray<string>) => void;
-}) {
-  const gt = useGT();
-  const [draft, setDraft] = useState("");
-  const next = addAllowedTailnetLogin(allowed, draft);
-  const locked = disabled || managed !== undefined;
-  const add = () => {
-    if (next === null || locked) return;
-    onChange(next);
-    setDraft("");
-  };
-  return (
-    <SettingsRow
-      title={gt("Also allow")}
-      description={gt("Other Tailscale accounts that can connect.")}
-      managed={managed}
-      control={
-        <>
-          <Input
-            size="sm"
-            aria-label={gt("Tailscale login to allow")}
-            placeholder="name@example.com"
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={disabled}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") add();
-            }}
-          />
-          <Button size="sm" variant="outline" disabled={disabled || next === null} onClick={add}>
-            <T>Add</T>
-          </Button>
-        </>
-      }
-    >
-      {allowed.length > 0 ? (
-        <ul className="flex flex-wrap gap-1 pb-1.5">
-          {allowed.map((login) => (
-            <li key={login}>
-              <Badge size="control" variant="outline">
-                {login}
-                <Button
-                  size="icon-micro"
-                  variant="ghost-muted"
-                  aria-label={gt("Remove {login}", { login })}
-                  disabled={locked}
-                  onClick={() => onChange(allowed.filter((existing) => existing !== login))}
-                >
-                  <XIcon />
-                </Button>
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </SettingsRow>
-  );
-}
-
-function DraftRow({
-  title,
-  description,
-  ariaLabel,
-  placeholder,
-  value,
-  normalize,
-  validate,
-  actionLabel,
-  disabled,
-  managed,
-  onCommit,
-}: {
-  readonly title: string;
-  readonly description: string;
-  readonly ariaLabel: string;
-  readonly placeholder?: string;
-  readonly value: string;
-  readonly normalize?: (draft: string) => string;
-  readonly validate: (draft: string) => string | null;
-  readonly actionLabel: string;
-  readonly disabled: boolean;
-  readonly managed: string | undefined;
-  readonly onCommit: (value: string, restore: () => void) => Promise<boolean>;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value;
-  const error = draft === null ? null : validate(draft);
-  const changed = draft !== null && draft.trim() !== value;
-  const commit = async () => {
-    if (disabled || !changed || error !== null) return;
-    const committed = shown.trim();
-    if (await onCommit(committed, () => setDraft(committed))) setDraft(null);
-  };
-  return (
-    <SettingsRow
-      title={title}
-      description={description}
-      status={error ? <span className="block text-destructive">{error}</span> : null}
-      managed={managed}
-      control={
-        <>
-          <Input
-            size="sm"
-            aria-label={ariaLabel}
-            placeholder={placeholder}
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={disabled}
-            value={shown}
-            onChange={(event) =>
-              setDraft(normalize ? normalize(event.target.value) : event.target.value)
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void commit();
-            }}
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={disabled || !changed || error !== null}
-            onClick={() => void commit()}
-          >
-            {actionLabel}
-          </Button>
-        </>
       }
     />
   );

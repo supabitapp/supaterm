@@ -133,6 +133,7 @@ export function BuiltInTailscaleSection({
     );
 
   const busy = pending !== null;
+  const adminLink = view.account?.link ?? null;
   const ownerLogin = view.kind === "running" ? view.ownerLogin : null;
   const accountNotes = [
     ...(view.account?.warnings ?? []),
@@ -201,6 +202,13 @@ export function BuiltInTailscaleSection({
           onPress={() => void signIn()}
         />
       ) : null}
+      {adminLink !== null ? (
+        <SettingsActionRow
+          icon="globe"
+          label={adminLink.label}
+          onPress={() => void tryOpenExternalUrl(adminLink.url)}
+        />
+      ) : null}
       {view.account?.action === "sign-out" && canSignOut ? (
         <SettingsActionRow
           icon="person.fill.xmark"
@@ -215,7 +223,7 @@ export function BuiltInTailscaleSection({
         <SettingsToggleRow
           label={gt("Limit access to your Tailscale account")}
           description={withReason(
-            tailnetAdmissionDescription(settings.admission, ownerLogin, m),
+            tailnetAdmissionDescription(settings, ownerLogin, m),
             admissionLock,
           )}
           value={settings.admission === "owner"}

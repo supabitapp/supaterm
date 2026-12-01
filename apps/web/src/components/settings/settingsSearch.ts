@@ -1329,7 +1329,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/access",
     searchTerms: [
       msg(
-        "tailscale tailnet headscale magicdns ts.net https certificate remote vpn serve over tailscale sign in sign out limit access machine name control server",
+        "tailscale tailnet magicdns ts.net https certificate remote vpn serve over tailscale sign in sign out limit access machine name key expiry approve",
       ),
     ],
   },
