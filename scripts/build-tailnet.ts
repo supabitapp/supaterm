@@ -69,9 +69,22 @@ export const buildTailnet = Effect.fn("buildTailnet")(function* (input: {
     onNone: () => ({}),
     onSome: (target) => ({ GOOS: GO_TARGETS[target].GOOS, GOARCH: GO_TARGETS[target].GOARCH }),
   });
+  // tsnet's PeerAPI server listens on every host interface in netstack mode, which only Taildrop
+  // and exit nodes need; without it the helper opens no host TCP port to trip firewall prompts.
   const exitCode = yield* ChildProcess.make(
     "go",
-    ["build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w", "-o", output, "."],
+    [
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-tags",
+      "ts_omit_peerapiserver",
+      "-ldflags",
+      "-s -w",
+      "-o",
+      output,
+      ".",
+    ],
     {
       cwd: path.join(input.repoRoot, "native/tailnet"),
       env: { CGO_ENABLED: "0", ...crossCompile },
