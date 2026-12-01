@@ -82,6 +82,7 @@ test(
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
       await dialog.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "List", { exact: true }).tap();
       await expect(screen.getByRole("button", "More actions for Scenario")).toBeVisible({
         timeout: 60_000,
       });
