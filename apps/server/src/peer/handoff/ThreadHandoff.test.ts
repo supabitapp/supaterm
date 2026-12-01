@@ -761,6 +761,55 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
   ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live.each(["revoked link", "missing project"] as const)(
+  "releases the source when confirming an import meets a %s",
+  (refusal) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        yield* a.orchestrator.dispatch({
+          type: "thread.handoff.update",
+          threadId,
+          commandId: CommandId.make("confirm-import"),
+          expected: null,
+          handoff: {
+            state: "departing",
+            confirmingImport: true,
+            handoffId: "confirming-move",
+            label: "Box",
+            environmentId: box.environmentId,
+            projectId: ProjectId.make(
+              refusal === "missing project" ? "project:deleted" : "project:box",
+            ),
+          },
+        });
+        if (refusal === "revoked link")
+          yield* b.auth.revokeSession((yield* b.linkedSessions)[0]!.sessionId);
+        yield* a.handoff.settle(threadId);
+        expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff?.state).toBe(
+          "failed",
+        );
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("send-after-refusal"),
+          threadId,
+          messageId: MessageId.make("after-refusal"),
+          text: "Continue here.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live.each(["branch diverged", "worktree unavailable"] as const)(
   "a move refused because the %s releases the source thread",
   (reason) =>
