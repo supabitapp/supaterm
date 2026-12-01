@@ -56,6 +56,11 @@ export function paneTargetKey(target: ThreadRouteTarget): string {
   return target.kind === "server" ? scopedThreadKey(target.threadRef) : `draft:${target.draftId}`;
 }
 
+export function paneRouteKey(target: ThreadRouteTarget): string {
+  const key = paneTargetKey(target);
+  return target.kind === "linked" && target.target.autoConnect ? key + "?connect" : key;
+}
+
 export function createPaneLayout(target: ThreadRouteTarget, createId: () => string): PaneLayout {
   const id = createId();
   return {

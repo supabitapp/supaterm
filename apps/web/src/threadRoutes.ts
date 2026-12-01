@@ -15,7 +15,7 @@ export type ThreadRouteTarget =
   | {
       kind: "linked";
       target: Pick<LinkedThreadTarget, "viaEnvironmentId" | "environmentId" | "threadId"> &
-        Partial<Pick<LinkedThreadTarget, "title" | "label">>;
+        Partial<Pick<LinkedThreadTarget, "title" | "label">> & { readonly autoConnect?: boolean };
     }
   | {
       kind: "draft";
@@ -38,6 +38,7 @@ export function threadRouteLocation(target: ThreadRouteTarget) {
       return {
         to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
         params: linkedThreadRouteParams(target.target),
+        search: target.target.autoConnect ? { connect: true } : {},
       } as const;
   }
 }
@@ -146,6 +147,7 @@ export function resolveThreadRouteTarget(
       string | undefined
     >
   >,
+  autoConnect = false,
 ): ThreadRouteTarget | null {
   if (params.environmentId && params.threadId) {
     return {
@@ -165,6 +167,7 @@ export function resolveThreadRouteTarget(
         viaEnvironmentId: params.viaEnvironmentId as EnvironmentId,
         environmentId: params.linkedEnvironmentId as EnvironmentId,
         threadId: params.linkedThreadId as ThreadId,
+        ...(autoConnect ? { autoConnect: true } : {}),
       },
     };
   }

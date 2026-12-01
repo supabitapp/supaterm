@@ -20,6 +20,7 @@ import {
   resolveThreadRouteRenderState,
   resolveThreadRouteRef,
   resolveThreadRouteTarget,
+  threadRouteLocation,
 } from "./threadRoutes";
 
 describe("threadRoutes", () => {
@@ -83,6 +84,9 @@ describe("threadRoutes", () => {
       kind: "linked",
       target: { viaEnvironmentId: "via", environmentId: "remote", threadId: "child" },
     });
+    const moved = resolveThreadRouteTarget(params, true)!;
+    expect(moved).toMatchObject({ kind: "linked", target: { autoConnect: true } });
+    expect(threadRouteLocation(moved)).toMatchObject({ params, search: { connect: true } });
     expect(resolveThreadRouteRef(params as Record<string, string>)).toBeNull();
     expect(resolveThreadRouteTarget({ ...params, linkedThreadId: " " })).toBeNull();
   });

@@ -23,6 +23,7 @@ import {
   linkSideChatPane,
   movePane,
   orderedPanes,
+  type PaneCell,
   type PaneEdge,
   type PaneLayout,
   type PaneLayoutSize,
@@ -55,6 +56,7 @@ const PaneTargetSchema = Schema.Union([
       viaEnvironmentId: EnvironmentId,
       environmentId: EnvironmentId,
       threadId: ThreadId,
+      autoConnect: Schema.optionalKey(Schema.Boolean),
       label: Schema.optionalKey(Schema.String),
       title: Schema.optionalKey(Schema.NullOr(Schema.String)),
     }),
@@ -212,6 +214,25 @@ function remember(
   return [record, ...closed].slice(0, MAX_CLOSED_RECORDS);
 }
 
+function focusOpenedPane(layout: PaneLayout, cell: PaneCell, target: ThreadRouteTarget) {
+  const focused = focusPane(layout, cell.id);
+  if (
+    target.kind !== "linked" ||
+    cell.target.kind !== "linked" ||
+    Boolean(target.target.autoConnect) === Boolean(cell.target.target.autoConnect)
+  )
+    return focused;
+  const updated = { ...cell.target.target, autoConnect: target.target.autoConnect === true };
+  return {
+    ...focused,
+    cells: focused.cells.map((entry) =>
+      entry.id === cell.id
+        ? { ...entry, target: { kind: "linked" as const, target: updated } }
+        : entry,
+    ),
+  };
+}
+
 export const useChatPaneStore = create<ChatPaneState>()(
   persist(
     (set, get) => ({
@@ -247,7 +268,7 @@ export const useChatPaneStore = create<ChatPaneState>()(
           }
           const existing = findPaneByTarget(current, target);
           if (existing) {
-            const layout = focusPane(current, existing.id);
+            const layout = focusOpenedPane(current, existing, target);
             return layout === current && request === null
               ? state
               : { layout, openToSide: null, historyMode: "replace" };
@@ -303,7 +324,7 @@ export const useChatPaneStore = create<ChatPaneState>()(
         if (!layout) return null;
         const existing = findPaneByTarget(layout, target);
         if (existing) {
-          set({ layout: focusPane(layout, existing.id), historyMode: "push" });
+          set({ layout: focusOpenedPane(layout, existing, target), historyMode: "push" });
           return existing.id;
         }
         const newPaneId = randomUUID();

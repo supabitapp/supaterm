@@ -8,7 +8,7 @@ import {
   isSplit,
   paneGridlines,
   paneLayoutFits,
-  paneTargetKey,
+  paneRouteKey,
   trackMinimumSize,
   type PaneCell,
   type PaneLayout,
@@ -60,7 +60,7 @@ export function ChatPaneWorkspace({
 }) {
   const layout = useChatPaneStore((state) => state.layout);
   const navigateToTarget = useNavigateToPaneTarget();
-  const routeKey = paneTargetKey(target);
+  const routeKey = paneRouteKey(target);
   const routeKeyRef = useRef(routeKey);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -78,14 +78,14 @@ export function ChatPaneWorkspace({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the key identifies the target; a new object for the same thread is not a navigation
   }, [routeKey]);
 
-  const focusedKey = layout ? paneTargetKey(focusedPane(layout).target) : null;
+  const focusedKey = layout ? paneRouteKey(focusedPane(layout).target) : null;
   // Focus changes move the URL; route changes flow the other way through the reconcile above.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- navigates the router to the focused pane's target when pane focus moves
   useEffect(() => {
     if (background || focusedKey === null || focusedKey === routeKeyRef.current) return;
     const { layout: current, historyMode } = useChatPaneStore.getState();
     const focused = current ? focusedPane(current).target : null;
-    if (!focused || paneTargetKey(focused) !== focusedKey) return;
+    if (!focused || paneRouteKey(focused) !== focusedKey) return;
     navigateToTarget(focused, historyMode === "replace");
   }, [background, focusedKey, navigateToTarget]);
 
