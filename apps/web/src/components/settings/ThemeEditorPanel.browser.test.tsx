@@ -1,3 +1,4 @@
+import { getAppliedThemeSyntax } from "../../themeSyntax";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -6,7 +7,6 @@ import type { ReactNode } from "react";
 import { act, render } from "../../../test/render";
 import {
   applyThemePalette,
-  getAppliedThemeSyntax,
   getCustomThemes,
   installCustomTheme,
   parseThemeFile,
@@ -207,7 +207,9 @@ describe("ThemeEditorPanel", () => {
         const expectedSyntax = seedAppearance === "light" ? syntax : undefined;
         expect(getAppliedThemeSyntax("light")).toEqual(expectedSyntax);
 
-        await userEvent.click(screen.getByRole("button", { name: "Create theme", exact: true }));
+        const save = screen.getByRole("button", { name: "Create theme", exact: true });
+        await expect.element(save).toBeEnabled();
+        await act(() => save.element<HTMLButtonElement>().click());
         const copy = getCustomThemes().find((theme) => theme.label === copyName);
         expect(copy?.appearance).toBe("light");
         expect(copy?.syntax?.light).toEqual(expectedSyntax);

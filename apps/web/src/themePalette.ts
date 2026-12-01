@@ -1,3 +1,4 @@
+import { setAppliedThemeSyntax } from "./themeSyntax";
 import { pipe } from "effect/Function";
 import type { EnvironmentTheme } from "@supaterm/contracts";
 import { THEME_CSS_MAX_LENGTH } from "@supaterm/contracts/themeLimits";
@@ -75,28 +76,6 @@ type CustomThemeLibrarySnapshot =
 let customThemeLibrarySnapshot: CustomThemeLibrarySnapshot | null = null;
 const themePreviewListeners = new Set<() => void>();
 let themePreviewAppearance: ThemeAppearance | null = null;
-
-const themeSyntaxListeners = new Set<() => void>();
-let appliedThemeSyntax: ThemeDefinition["syntax"];
-
-export function getAppliedThemeSyntax(appearance: ThemeAppearance): ThemeSyntax | undefined {
-  return appliedThemeSyntax?.[appearance];
-}
-
-export function subscribeToThemeSyntax(listener: () => void): () => void {
-  themeSyntaxListeners.add(listener);
-  return () => themeSyntaxListeners.delete(listener);
-}
-
-export function notifyThemeSyntaxListeners(): void {
-  for (const listener of themeSyntaxListeners) listener();
-}
-
-function setAppliedThemeSyntax(syntax: ThemeDefinition["syntax"]): void {
-  if (appliedThemeSyntax === syntax) return;
-  appliedThemeSyntax = syntax;
-  notifyThemeSyntaxListeners();
-}
 
 export function getThemePreviewAppearance(): ThemeAppearance | null {
   return themePreviewAppearance;

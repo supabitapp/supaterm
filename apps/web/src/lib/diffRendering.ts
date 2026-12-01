@@ -1,5 +1,6 @@
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import {
+  getHighlighterType,
   getResolvedOrResolveTheme,
   hasResolvedThemes,
   parseDiffFromFile,
@@ -16,8 +17,9 @@ import {
   getAppliedThemeSyntax,
   notifyThemeSyntaxListeners,
   subscribeToThemeSyntax,
-} from "../themePalette";
-import { READABLE_LIGHT_THEME_NAME } from "./readableSyntaxTheme";
+  SYNTAX_SCOPES,
+} from "../themeSyntax";
+import { READABLE_LIGHT_THEME_NAME, PREFERRED_HIGHLIGHTER } from "./readableSyntaxTheme";
 
 // Light mode uses a darker pierre-light so syntax stays readable on every code surface.
 const DIFF_THEME_NAMES = {
@@ -27,26 +29,32 @@ const DIFF_THEME_NAMES = {
 
 export type DiffThemeName = string;
 
-const syntaxThemeNames = new WeakMap<ThemeSyntax, string>();
+const syntaxThemeNames = {
+  light: new WeakMap<ThemeSyntax, string>(),
+  dark: new WeakMap<ThemeSyntax, string>(),
+};
 const registeredSyntaxThemes = new Set<string>();
 const loadingSyntaxThemes = new Set<string>();
 
 // Highlights caches a palette by name, and a re-imported theme keeps its id, so the name follows
 // the colors.
 function syntaxThemeName(theme: "light" | "dark", syntax: ThemeSyntax): string {
-  const known = syntaxThemeNames.get(syntax);
+  const known = syntaxThemeNames[theme].get(syntax);
   if (known) return known;
   const name = `supaterm-syntax-${theme}-${fnv1a32(JSON.stringify(syntax)).toString(36)}`;
-  syntaxThemeNames.set(syntax, name);
+  syntaxThemeNames[theme].set(syntax, name);
   return name;
 }
 
 // Imported syntax colors become a Highlights palette once it resolves; until then code keeps Pierre.
 export function resolveDiffThemeName(theme: "light" | "dark"): DiffThemeName {
+  const backend = getHighlighterType() ?? PREFERRED_HIGHLIGHTER;
+  const baseName =
+    theme === "light" && backend !== "highlights" ? "pierre-light" : DIFF_THEME_NAMES[theme];
   const syntax = getAppliedThemeSyntax(theme);
-  if (!syntax) return DIFF_THEME_NAMES[theme];
+  if (!syntax) return baseName;
   const name = syntaxThemeName(theme, syntax);
-  if (hasResolvedThemes([name], "highlights")) return name;
+  if (hasResolvedThemes([name], backend)) return name;
   if (!registeredSyntaxThemes.has(name)) {
     registeredSyntaxThemes.add(name);
     registerCustomTheme(
@@ -67,17 +75,44 @@ export function resolveDiffThemeName(theme: "light" | "dark"): DiffThemeName {
       },
       "zed",
     );
+    registerCustomTheme(name, async () => {
+      const settings = SYNTAX_SCOPES.flatMap(([token, ...scope]) => {
+        const style = syntax[token];
+        if (!style) return [];
+        const fontStyle = [
+          ...(style.font_style === "italic" ? ["italic"] : []),
+          ...(style.font_weight === 700 ? ["bold"] : []),
+        ].join(" ");
+        return [
+          {
+            scope,
+            settings: {
+              ...(style.color ? { foreground: style.color } : {}),
+              ...(style.font_style !== undefined || style.font_weight !== undefined
+                ? { fontStyle }
+                : {}),
+            },
+          },
+        ];
+      });
+      return {
+        name,
+        type: theme,
+        colors: syntax.foreground?.color ? { "editor.foreground": syntax.foreground.color } : {},
+        settings,
+      };
+    });
   }
   if (!loadingSyntaxThemes.has(name)) {
     loadingSyntaxThemes.add(name);
     // A failed load is forgotten, so the next read tries again, as Pierre's own loaders do.
-    resolveTheme(name, "highlights")
+    resolveTheme(name, backend)
       .then(notifyThemeSyntaxListeners, (cause: unknown) =>
         console.error(`Could not load the ${name} code theme.`, cause),
       )
       .finally(() => loadingSyntaxThemes.delete(name));
   }
-  return DIFF_THEME_NAMES[theme];
+  return baseName;
 }
 
 export function useDiffThemeName(theme: "light" | "dark"): DiffThemeName {
