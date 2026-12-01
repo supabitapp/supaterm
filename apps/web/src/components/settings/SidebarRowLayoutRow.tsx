@@ -127,9 +127,7 @@ export function SidebarRowLayoutRow() {
       {...searchableSetting("sidebar-row-layout")}
       description={gt("Choose what sidebar thread cards show, and where.")}
       resetAction={
-        isDefault ? null : (
-          <SettingResetButton label={gt("Reset sidebar thread rows to default")} onClick={reset} />
-        )
+        isDefault ? null : <SettingResetButton label={gt("Sidebar thread rows")} onClick={reset} />
       }
       control={
         <Dialog

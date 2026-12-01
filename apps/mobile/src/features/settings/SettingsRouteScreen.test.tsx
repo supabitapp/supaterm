@@ -82,6 +82,7 @@ it("lists its pages in the language the shipped catalog translates them to", asy
     "Umgebungen",
     "Allgemein",
     "Darstellung",
+    "Thread-Zeilen",
     "Chat",
     "Tableiste",
     "Tastatur",
