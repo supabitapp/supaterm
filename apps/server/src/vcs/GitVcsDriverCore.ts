@@ -680,13 +680,6 @@ function fetchFailureDetail(stderr: string): string | undefined {
   const lines = stderr.split(/\r?\n/).map((line) => line.trim());
   if (
     lines.some((line) =>
-      /^remote: The .+ organization has enabled or enforced SAML SSO\b/i.test(line),
-    )
-  ) {
-    return "The remote's organization requires SAML SSO authorization. Reauthorize the server's Git credentials for that organization, then retry.";
-  }
-  if (
-    lines.some((line) =>
       /^(?:fatal: (?:Authentication failed|could not read (?:Username|Password))\b|\S+: Permission denied \(publickey)/i.test(
         line,
       ),
@@ -723,6 +716,13 @@ function fetchFailureDetail(stderr: string): string | undefined {
   }
   if (lines.some((line) => /^fatal: bad object refs\//i.test(line))) {
     return "Git found a broken local ref. Check the local repository on the server for a damaged or stray ref, then retry.";
+  }
+  if (
+    lines.some((line) =>
+      /^remote: The .+ organization has enabled or enforced SAML SSO\b/i.test(line),
+    )
+  ) {
+    return "The remote's organization requires SAML SSO authorization. Reauthorize the server's Git credentials for that organization, then retry.";
   }
   return undefined;
 }
