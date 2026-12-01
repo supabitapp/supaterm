@@ -149,7 +149,7 @@ reported by `orchestrator_capabilities`. `true` and `false` set on/off options.
 
 `--wait` prints the agent's reply. It exits 1 when the run fails or stops, and
 2 when the agent waits for an answer you give in the app. Add `--json` for a
-result that always includes the thread id.
+result that always includes the thread id. To request structured data with `start` or `send`, pass `--output-schema <file>` with a JSON Schema object. With `--wait --json`, the returned JSON includes the agent’s validated result in `output` when it submits one.
 
 The CLI must come from the same Supaterm release as the running server. After
 an update, restart Supaterm or update the CLI before you run it again.

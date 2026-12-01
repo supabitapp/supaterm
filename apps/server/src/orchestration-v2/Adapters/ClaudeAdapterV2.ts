@@ -2837,6 +2837,7 @@ export const CLAUDE_READ_ONLY_SUPATERM_MCP_ALLOWED_TOOLS: ReadonlyArray<string> 
   "mcp__supaterm__html_preview",
   "mcp__supaterm__html_render",
   "mcp__supaterm__send_to_user",
+  "mcp__supaterm__supaterm_submit_output",
 ];
 
 // Claude Code aborts an HTTP MCP call after 60 s unless the server config sets `timeout`.

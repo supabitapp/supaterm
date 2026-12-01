@@ -225,9 +225,10 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
         item,
       },
     ];
+    const output = { value: "corrected", submittedAt: DateTime.formatIso(now) };
     const projection = {
       ...emptyProjection,
-      runs: [run],
+      runs: [{ ...run, output }],
       turnItems: [item],
       visibleTurnItems,
     };
@@ -237,10 +238,11 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
       threadId,
       runId,
       occurredAt: now,
-      payload: { ...run, status: "completed" },
+      payload: { ...run, status: "completed", output: { ...output, value: "earlier" } },
     } as OrchestrationV2DomainEvent;
 
     const next = applyOrchestrationV2ProjectionEvent(projection, event);
+    expect(next?.runs[0]?.output).toEqual(output);
     expect(next?.visibleTurnItems).toBe(visibleTurnItems);
     expect(next?.visibleTurnItems[0]).toBe(visibleTurnItems[0]);
   });

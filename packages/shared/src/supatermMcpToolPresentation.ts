@@ -359,6 +359,7 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     ["Handle", "Handling", "Handled", "pending questions"],
     "question-respond",
   ),
+  supaterm_submit_output: tool(["Submit", "Submitting", "Submitted", "the result"], "thread-send"),
   supaterm_queue_list: tool(["List", "Listing", "Listed", "queued messages"], "queue-list"),
   supaterm_queue_read: tool(["Read", "Reading", "Read", "a queued message"], "queue-read"),
   supaterm_queue_edit: tool(["Edit", "Editing", "Edited", "a queued message"], "queue-edit"),

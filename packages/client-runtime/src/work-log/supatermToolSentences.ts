@@ -21,6 +21,14 @@ const SUPATERM_TOOL_SENTENCES: ReadonlyMap<string, SupatermToolSentence> = new M
   SupatermToolSentence
 >([
   [
+    "Submit\nSubmitting\nSubmitted\nthe result",
+    {
+      detail: msg(
+        "{status, select, inProgress {Submitting the result} completed {Submitted the result} failed {Failed to submit the result} declined {Declined to submit the result} stopped {Stopped submitting the result} other {Submitting the result}}",
+      ),
+    },
+  ],
+  [
     "Link\nLinking\nLinked\na pull request",
     {
       detail: msg(

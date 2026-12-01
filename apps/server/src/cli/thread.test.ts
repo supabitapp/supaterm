@@ -35,6 +35,7 @@ import {
   latestRunError,
   launchModelSelection,
   readLatestMessages,
+  readOutputSchema,
   threadCommand,
   titleFromMessage,
   waitForRun,
@@ -55,6 +56,21 @@ vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
     }),
   };
 });
+
+it.effect("--output-schema reads a ~/ path from the home directory", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-schema-" });
+    yield* fs.writeFileString(path.join(home, "schema.json"), '{"type":"object"}');
+
+    const output = yield* readOutputSchema(Option.some("~/schema.json")).pipe(
+      Effect.provideService(HostProcess.HomeDirectory, home),
+    );
+
+    assert.deepStrictEqual(output, { outputSchema: { type: "object" } });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const threadId = ThreadId.make("thread-1");
 const runId = RunId.make("run-1");
@@ -344,6 +360,7 @@ it.effect("--wait lasts until background work the agent waits on wakes it and th
           status: "completed",
           timedOut: false,
           resultRun: { runId: wakeRun, status: "completed" },
+          output: { head: "abc" },
         },
       ],
       // The wake run starts from a notification, which the messages view leaves out.
@@ -359,7 +376,12 @@ it.effect("--wait lasts until background work the agent waits on wakes it and th
         { threadId, runId, timeoutMs: 15_000, untilDelegatedWorkSettled: true },
       ],
     );
-    assert.deepStrictEqual(outcome, { type: "ended", runId: wakeRun, status: "completed" });
+    assert.deepStrictEqual(outcome, {
+      type: "ended",
+      runId: wakeRun,
+      status: "completed",
+      output: { head: "abc" },
+    });
   }),
 );
 
@@ -432,6 +454,7 @@ it.effect(
             status: "completed",
             timedOut: false,
             resultRun: { runId: sentRun, status: "failed" },
+            output: { head: "abc" },
           },
         ],
         supaterm_thread_read: laterRunReads(sentRun, [{ runId: sentRun, type: "user_message" }]),
@@ -441,6 +464,7 @@ it.effect(
         type: "ended",
         runId,
         status: "completed",
+        output: { head: "abc" },
       });
     }),
 );
