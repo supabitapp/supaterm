@@ -4580,11 +4580,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       ),
     );
 
-    /**
-     * Registers the thread's MCP servers every turn, since idle Location
-     * eviction drops them, and removes the ones settings no longer give it.
-     * Each server is optional: one OpenCode rejects is logged and the turn still runs.
-     */
     const prepareUserMcp = Effect.fnUntraced(function* (
       state: ThreadState,
       threadId: ThreadId,

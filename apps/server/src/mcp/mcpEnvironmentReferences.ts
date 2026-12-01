@@ -2,10 +2,6 @@ import type { McpServerVariable, ResolvedMcpServer } from "@supaterm/contracts";
 
 const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
-/**
- * Whether a value only names environment variables, so it holds no secret. Any other literal text
- * (a `:-` default, a prefix, JSON) may be one; only an auth scheme such as `Bearer ` is let through.
- */
 export function namesEnvironmentVariables(value: string) {
   const matches = [...value.matchAll(REFERENCE)];
   if (matches.length === 0 || matches.some((match) => match[2])) return false;
@@ -37,10 +33,6 @@ export function environmentReferenceNames(servers: ReadonlyArray<ResolvedMcpServ
   return [...names];
 }
 
-/**
- * The servers with each reference replaced by its variable's value. A server naming a variable
- * that isn't set, with no default, is left out: it would start without its credential.
- */
 export function expandEnvironmentReferences(
   servers: ReadonlyArray<ResolvedMcpServer>,
   lookup: (name: string) => string | undefined,

@@ -2941,10 +2941,6 @@ type ClaudeHttpMcpServer = Extract<
   { type: "http" }
 >;
 
-/**
- * The CLI reads a pre-registered OAuth client from `oauth` (`claude mcp add --client-id` writes
- * the same shape), though the SDK's config type does not list it yet.
- */
 function claudeHttpMcpServer(transport: Extract<ResolvedMcpServer["transport"], { type: "http" }>) {
   const { oauth } = transport;
   return {

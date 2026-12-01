@@ -49,6 +49,15 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@supaterm/shared/serverSettings";
+import {
+  redactMcpServerSecrets,
+  forgetMissingMcpServerSecrets,
+  materializeMcpServerSecrets,
+  mcpServerSecretNames,
+  planMcpServerSecrets,
+  protectMcpCredentials,
+} from "./mcpServerSecrets.ts";
+import { namesEnvironmentVariables } from "./mcp/mcpEnvironmentReferences.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -131,6 +140,7 @@ const normalizeServerSettings = (
   encodeServerSettings(settings).pipe(
     Effect.flatMap(decodeServerSettings),
     Effect.map(foldLegacyFlags),
+    Effect.map(protectMcpCredentials),
     Effect.mapError(
       (cause) =>
         new ServerSettingsError({
@@ -140,15 +150,6 @@ const normalizeServerSettings = (
         }),
     ),
   );
-
-import {
-  redactMcpServerSecrets,
-  forgetMissingMcpServerSecrets,
-  materializeMcpServerSecrets,
-  mcpServerSecretNames,
-  planMcpServerSecrets,
-} from "./mcpServerSecrets.ts";
-import { namesEnvironmentVariables } from "./mcp/mcpEnvironmentReferences.ts";
 
 export function redactServerSettingsForClient(
   settings: ServerSettings,
@@ -857,7 +858,7 @@ const make = Effect.gen(function* () {
             ),
           );
 
-    const loaded = foldLegacyFlags(settings);
+    const loaded = protectMcpCredentials(foldLegacyFlags(settings));
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
       : loaded;

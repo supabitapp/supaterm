@@ -12,18 +12,9 @@ import type * as Effect from "effect/Effect";
  */
 export const MCP_TOOL_EXPOSURE_HEADER = "supaterm-tool-exposure";
 
-/**
- * The user's tools for one thread, resolved from settings and the thread's overrides when the
- * session is prepared. Adapters add the servers next to `supaterm` and hide
- * the skills where their provider can.
- */
 export interface McpProviderSessionTools {
   readonly servers: ReadonlyArray<ResolvedMcpServer>;
   readonly disabledSkills: ReadonlyArray<string>;
-  /**
-   * Changes whenever `servers` or `disabledSkills` do, without exposing a
-   * secret. Adapters compare it to decide when a live process is stale.
-   */
   readonly fingerprint: string;
 }
 

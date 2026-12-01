@@ -36,10 +36,6 @@ export function threadToolOverridesEqual(
   );
 }
 
-/**
- * Settings' tools with a thread's overrides applied: the thread wins. A server
- * the settings don't define is skipped; skill names match ignoring case.
- */
 export function applyThreadToolOverrides<Tools extends EffectiveTools>(
   effective: Tools,
   overrides: ThreadToolOverrides | undefined,
@@ -65,10 +61,6 @@ export function applyThreadToolOverrides<Tools extends EffectiveTools>(
   return { ...effective, mcpServers, disabledSkills };
 }
 
-/**
- * A thread's overrides with one switch set. A switch that matches what
- * settings give is dropped, so the thread follows settings again.
- */
 export function withThreadToolOverride(
   overrides: ThreadToolOverrides | undefined,
   kind: OverrideKind,

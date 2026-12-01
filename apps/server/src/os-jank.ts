@@ -214,10 +214,6 @@ export const refreshPathFromLoginShell = Effect.fn("refreshPathFromLoginShell")(
   }
 });
 
-/**
- * Reads `names` from the user's login shell, where a desktop launch never saw their exports.
- * Gives nothing on Windows or when the shell can't be read.
- */
 export const readLoginShellVariables = Effect.fn("readLoginShellVariables")(function* (
   names: ReadonlyArray<string>,
 ) {

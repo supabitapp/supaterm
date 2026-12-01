@@ -1846,7 +1846,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             command: "npx",
             args: ["-y", "@supabase/mcp-server-supabase"],
             env: [
-              { name: "SUPABASE_ACCESS_TOKEN", value: token, sensitive: true },
+              { name: "SUPABASE_ACCESS_TOKEN", value: token, sensitive: false },
               { name: "READ_ONLY", value: "true", sensitive: false },
             ],
           },
@@ -1919,7 +1919,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         (settings.mcpServers.gmail as ReturnType<typeof gmail>).transport.oauth.clientSecret;
 
       const saved = yield* serverSettings.updateSettings({
-        mcpServers: { gmail: gmail({ value: "oauth-secret", sensitive: true }) },
+        mcpServers: { gmail: gmail({ value: "oauth-secret", sensitive: false }) },
       });
       assert.equal(secretOf(saved).value, "oauth-secret");
       assert.notInclude(

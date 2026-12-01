@@ -2594,19 +2594,22 @@ const make = Effect.gen(function* () {
         );
       }
       if (
-        input.delivery === "secretRef" &&
-        (input.fields !== undefined || input.value !== undefined)
+        input.fields !== undefined &&
+        (input.value !== undefined || input.delivery === "secretRef")
       ) {
-        return yield* failure("invalid_request", "A secretRef needs a card for one value.");
-      }
-      if (input.fields !== undefined && input.value !== undefined) {
         return yield* failure(
           "invalid_request",
-          "`fields` opens a card for the user to fill in. Leave out `value`.",
+          '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
         );
       }
       // A secret the user already pasted needs no card: it goes straight to a file.
       if (input.value !== undefined) {
+        if (input.delivery === "secretRef") {
+          return yield* failure(
+            "invalid_request",
+            'A pasted `value` is saved as a file. Leave out `delivery: "secretRef"`.',
+          );
+        }
         const file = yield* secretRequests
           .savePasted({
             threadId,

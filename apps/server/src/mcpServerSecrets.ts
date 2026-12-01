@@ -1,8 +1,3 @@
-/**
- * Sensitive MCP server variables live in the secret store, never in settings.json or on
- * the wire, as `{value: "", valueRedacted: true}`; sending that back keeps the secret.
- * Servers sit in the environment's `mcpServers` and each project's entry; helpers walk both.
- */
 import type {
   McpServerConfig,
   McpServerOAuth,
@@ -11,6 +6,8 @@ import type {
   ProjectSettingsOverrides,
   ServerSettings,
 } from "@supaterm/contracts";
+
+import { namesEnvironmentVariables } from "./mcp/mcpEnvironmentReferences.ts";
 
 type McpServerOwner = { readonly kind: "environment" } | { readonly kind: "project"; id: string };
 
@@ -96,10 +93,6 @@ const siteSecretName = (site: VariableSite) =>
     variable: site.variable.name,
   });
 
-/**
- * Rebuild every server in `settings` with `map` applied to each variable.
- * Returns the input unchanged when no server has variables.
- */
 function mapVariables(
   settings: ServerSettings,
   map: (site: VariableSite) => McpServerVariable,
@@ -175,6 +168,28 @@ function mapVariables(
   return { ...settings, mcpServers, projectSettingsOverrides };
 }
 
+function containsLiteralCredential({ variable, variableKind }: VariableSite): boolean {
+  return (
+    variable.value.length > 0 &&
+    (variableKind === "oauth" ||
+      /(?:^|[-_])(?:auth|authorization|cookie|key|password|secret|token)$/i.test(variable.name)) &&
+    !namesEnvironmentVariables(variable.value)
+  );
+}
+
+export function protectMcpCredentials(settings: ServerSettings): ServerSettings {
+  for (const site of variableSites(settings)) {
+    if (!site.variable.sensitive && containsLiteralCredential(site)) {
+      return mapVariables(settings, (entry) =>
+        !entry.variable.sensitive && containsLiteralCredential(entry)
+          ? { ...entry.variable, sensitive: true }
+          : entry.variable,
+      );
+    }
+  }
+  return settings;
+}
+
 export function redactMcpServerSecrets(settings: ServerSettings): ServerSettings {
   return mapVariables(settings, ({ variable }) => {
     if (!variable.sensitive) {
@@ -194,11 +209,6 @@ export type McpSecretChange =
   | { readonly kind: "copy"; readonly secretName: string; readonly from: string }
   | { readonly kind: "remove"; readonly secretName: string };
 
-/**
- * The secret-store changes from `current` to `next`, and the redacted settings to persist.
- * A redacted variable keeps its secret (moved when `storedAs` names a rename, or taken from
- * a hand-edited inline value); a typed value replaces it; empty or non-sensitive removes it.
- */
 export function planMcpServerSecrets(
   current: ServerSettings,
   next: ServerSettings,
@@ -244,10 +254,6 @@ export function planMcpServerSecrets(
   return { settings, changes };
 }
 
-/**
- * Each redacted variable with no stored secret shown as empty, with its `server variable`. A server
- * renamed by hand in settings.json leaves its secrets under the old name.
- */
 export function forgetMissingMcpServerSecrets(
   settings: ServerSettings,
   stored: ReadonlySet<string>,

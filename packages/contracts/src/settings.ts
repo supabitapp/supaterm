@@ -1870,10 +1870,6 @@ export const ServerSettingsPatch = Schema.Struct({
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
-  /**
-   * Each entry replaces one server; `null` removes it. A sensitive variable
-   * sent back with `valueRedacted` and no value keeps its stored secret.
-   */
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
   disabledSkills: Schema.optionalKey(DisabledSkills),
 });

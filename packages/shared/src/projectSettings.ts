@@ -196,12 +196,6 @@ function resolveProjectOverrides(
   return { settings: effective as ServerSettings, sources, overrides };
 }
 
-/**
- * The environment's servers with a project's entries applied by name: an
- * entry with a transport adds or replaces a server, one without only switches
- * the inherited server. A switch for a server the environment no longer has
- * is dropped.
- */
 function mergeProjectMcpServers(
   environment: McpServers,
   project: McpServerProjectOverrides | undefined,
@@ -219,10 +213,6 @@ function mergeProjectMcpServers(
   return merged as McpServers;
 }
 
-/**
- * The environment's disabled skills with a project's per-name switches
- * applied. Names match ignoring case, as agents and the composer match them.
- */
 export function mergeProjectDisabledSkills(
   environment: DisabledSkills,
   project: DisabledSkillsProjectOverride | undefined,

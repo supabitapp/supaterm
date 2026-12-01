@@ -1107,11 +1107,6 @@ const writeAcpMcpCallLauncher = Effect.fn("AcpAdapterV2.writeAcpMcpCallLauncher"
     ),
   );
 });
-/**
- * The user's MCP servers as ACP entries. ACP wants an absolute command, so a bare name
- * like `npx` is looked up on the agent's PATH (sent as typed if not found). Http entries
- * are dropped later for agents that don't advertise http.
- */
 function acpUserMcpServers(
   servers: ReadonlyArray<ResolvedMcpServer>,
   resolveCommand: (server: string, command: string) => string,
