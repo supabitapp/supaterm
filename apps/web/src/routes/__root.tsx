@@ -11,7 +11,8 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ErrorInfo } from "react";
+import { createStore, useStore } from "zustand";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
@@ -57,6 +58,10 @@ const CodexMicroCoordinator = lazy(() =>
   })),
 );
 
+const caughtRenderError = createStore<{ error: unknown; componentStack: string } | null>(
+  () => null,
+);
+
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (location.pathname === "/pair" && hasHostedPairingRequest(new URL(window.location.href))) {
@@ -94,6 +99,12 @@ export const Route = createRootRoute({
   },
   component: RootRouteView,
   errorComponent: RootRouteErrorView,
+  // Router types omit it, but its CatchBoundary passes React's ErrorInfo as the second argument.
+  onCatch: (error, info?: ErrorInfo) => {
+    if (info?.componentStack) {
+      caughtRenderError.setState({ error, componentStack: info.componentStack }, true);
+    }
+  },
   notFoundComponent: RootRouteNotFoundView,
   head: () => ({
     meta: [{ name: "title", content: APP_DISPLAY_NAME }],
@@ -232,7 +243,10 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
   const message = errorMessage(error) ?? gt("An unexpected router error occurred.");
   // Router pathname rather than window.location: desktop uses hash history, where the window path is always "/".
   const pathname = useLocation({ select: (location) => location.pathname });
-  const report = errorReport(error, pathname);
+  const componentStack = useStore(caughtRenderError, (caught) =>
+    caught?.error === error ? caught.componentStack : null,
+  );
+  const report = errorReport(error, pathname, componentStack);
 
   return (
     <StandalonePage>
@@ -312,7 +326,7 @@ const MAX_ERROR_CAUSE_DEPTH = 5;
 /**
  * Takes the pathname only so tokens in the query never land on the clipboard.
  */
-function errorReport(error: unknown, pathname: string): string {
+function errorReport(error: unknown, pathname: string, componentStack: string | null): string {
   const lines = [
     `${APP_DISPLAY_NAME} ${APP_VERSION}`,
     `Path: ${pathname}`,
@@ -325,6 +339,7 @@ function errorReport(error: unknown, pathname: string): string {
     lines.push("", "Caused by:", errorDetails(cause));
     cause = cause instanceof Error ? cause.cause : undefined;
   }
+  if (componentStack) lines.push("", `Component stack:${componentStack.trimEnd()}`);
   return lines.join("\n");
 }
 
