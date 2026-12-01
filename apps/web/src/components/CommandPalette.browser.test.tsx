@@ -46,6 +46,7 @@ vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => entities.projects,
   useThreadShells: () => entities.threads,
+  useVisibleThreadShells: () => entities.threads,
 }));
 
 function setup(
