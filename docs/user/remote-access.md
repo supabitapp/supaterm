@@ -22,8 +22,8 @@ supaterm pair
 ```
 
 The command activates the relay before printing the link. Pass `--no-relay` to
-pair directly, or `--tailscale` to pair through Tailscale Serve. Run the
-`supaterm` CLI from the same Supaterm release as the server.
+pair directly, or `--tailscale` to pair through [built-in Tailscale](#built-in-tailscale).
+Run the `supaterm` CLI from the same Supaterm release as the server.
 
 If Encrypted Relay is off, enable it from the terminal before creating the link:
 
@@ -237,6 +237,10 @@ Turning them on publishes the machine's name in public certificate logs. Without
 them, apps paired through the Encrypted Relay can still connect directly over the
 tailnet, but browsers can't.
 
+Tailscale app HTTPS, an older option, is gone. A route it or an older
+`supaterm pair --tailscale` added stays in the Tailscale app until you remove it with
+`tailscale serve reset`.
+
 Turning **Serve over Tailscale** off keeps the sign-in for next time. **Sign out…**
 removes this machine's sign-in. Renaming the machine gives it a new address, so
 routes saved under the old name stop working.
@@ -252,43 +256,6 @@ supaterm tailscale on --hostname studio
 supaterm tailscale login
 supaterm tailscale status
 ```
-
-### Tailscale app HTTPS
-
-This older option uses the Tailscale app already installed on this machine.
-Join both devices to the same tailnet. In the desktop app, enable **Tailscale
-app HTTPS** in **Settings → Sharing & access**. **Network access** can stay off; Tailscale
-reaches the backend on this machine. Turn it off there to remove that route.
-
-Your tailnet needs MagicDNS and HTTPS certificates enabled; see
-[Tailscale's HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates).
-On Linux, Supaterm also needs permission to manage Tailscale; see
-[operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)
-for non-root users. If any of these is missing, Supaterm still starts but can't
-add the HTTPS route.
-
-To start a command-line server with Tailscale HTTPS:
-
-```bash
-supaterm serve --tailscale-serve
-```
-
-For an already-running server:
-
-```bash
-supaterm pair --tailscale
-```
-
-The pairing link uses an address such as `https://machine.tailnet.ts.net/`.
-The mapping created by `pair --tailscale` persists across restarts. Remove its
-default-port mapping with:
-
-```bash
-tailscale serve --https=443 --set-path=/ off
-```
-
-If that port is already in use, choose another with
-`--tailscale-serve-port`. See `supaterm pair --help` for other pairing options.
 
 ### Hosted web app
 

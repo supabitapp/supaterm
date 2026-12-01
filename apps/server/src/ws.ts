@@ -351,7 +351,7 @@ export const withLateConfig = <E, R>(
   launcher: EditorDiscovery,
   tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
   remoteOpenTargets: RemoteOpenTargets.RemoteOpenTargets["Service"],
-  directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve" | "changes">,
+  directEndpointChanges: DirectEndpoints.DirectEndpoints["Service"]["changes"],
 ) => {
   const lateEditorConfig = Stream.fromEffect(launcher.resolveAvailableEditors()).pipe(
     Stream.filter(
@@ -384,10 +384,9 @@ export const withLateConfig = <E, R>(
     Stream.map((targets) => ({ type: "remoteOpenTargetsResolved" as const, targets })),
   );
 
-  const lateDirectEndpoints = Stream.concat(
-    Stream.fromEffect(directEndpoints.resolve()).pipe(Stream.catchCause(() => Stream.empty)),
-    directEndpoints.changes,
-  ).pipe(Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })));
+  const lateDirectEndpoints = directEndpointChanges.pipe(
+    Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
+  );
 
   return Stream.merge(
     liveUpdates,
@@ -457,11 +456,10 @@ export const withLateConfig = <E, R>(
 
 // Discoveries run side by side so the slowest one, not their sum, bounds the
 // server config snapshot. Each degrades on timeout rather than failing it.
-export const resolveOpenDiscoveryForConfig = <T, D, E1, R1, E2, R2, E3, R3, E4, R4>(discovery: {
+export const resolveOpenDiscoveryForConfig = <T, E1, R1, E2, R2, E3, R3>(discovery: {
   readonly editors: Effect.Effect<ReadonlyArray<EditorId>, E1, R1>;
   readonly fileManagerRevealKind: Effect.Effect<FileManagerRevealKind | undefined, E2, R2>;
   readonly remoteOpenTargets: Effect.Effect<ReadonlyArray<T>, E3, R3>;
-  readonly directEndpoints: Effect.Effect<ReadonlyArray<D>, E4, R4>;
 }) =>
   Effect.all(
     {
@@ -476,10 +474,11 @@ export const resolveOpenDiscoveryForConfig = <T, D, E1, R1, E2, R2, E3, R3, E4, 
       // Same discovery-with-timeout treatment as editors: a slow probe must
       // not stall server.getConfig, so it degrades to an empty list.
       remoteOpenTargets: resolveAvailableEditorsForConfig(discovery.remoteOpenTargets),
-      directEndpoints: resolveAvailableEditorsForConfig(discovery.directEndpoints),
     },
     { concurrency: "unbounded" },
-  ).pipe(Effect.map(({ editorConfig, ...endpoints }) => ({ ...editorConfig, ...endpoints })));
+  ).pipe(
+    Effect.map(({ editorConfig, remoteOpenTargets }) => ({ ...editorConfig, remoteOpenTargets })),
+  );
 // A failed scan leaves no cwd snapshot, so a client without the machine catalog gets it
 // as a pending snapshot, which it shows while it retries the scan.
 function workspaceSnapshotOrCatalog(
@@ -1761,7 +1760,7 @@ export const layerWsRpc = (
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
         readonly workspaceSnapshotsOnDemand: boolean;
-        readonly deferNetworkDiscovery: boolean;
+        readonly deferRemoteOpenTargets: boolean;
         readonly catalogsPerCwd?: ReadonlySet<string>;
         readonly catalogDigests?: boolean;
       }) {
@@ -1788,12 +1787,9 @@ export const layerWsRpc = (
         const discovery = yield* resolveOpenDiscoveryForConfig({
           editors: externalLauncher.resolveAvailableEditors(),
           fileManagerRevealKind: externalLauncher.resolveFileManagerRevealKind(),
-          remoteOpenTargets: options.deferNetworkDiscovery
+          remoteOpenTargets: options.deferRemoteOpenTargets
             ? Effect.succeed([])
             : remoteOpenTargets.resolveTargets(),
-          directEndpoints: options.deferNetworkDiscovery
-            ? directEndpoints.resolveAvailable()
-            : directEndpoints.resolve(),
         });
 
         return {
@@ -1806,6 +1802,7 @@ export const layerWsRpc = (
           issues: keybindingsConfig.issues,
           providers,
           ...discovery,
+          directEndpoints: yield* directEndpoints.resolve(),
           ...Option.match(yield* directTunnel.advertisement, {
             onNone: () => ({}),
             onSome: (tunnelEndpoints) => ({ tunnelEndpoints }),
@@ -2301,7 +2298,7 @@ export const layerWsRpc = (
           loadServerConfig({
             usageLimitsCommand: false,
             workspaceSnapshotsOnDemand: false,
-            deferNetworkDiscovery: false,
+            deferRemoteOpenTargets: false,
           }),
         [WS_METHODS.serverSearchAcpRegistry]: (input) =>
           acpRegistryCatalog
@@ -3329,16 +3326,10 @@ export const layerWsRpc = (
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
-              const directResult = yield* Effect.forkScoped(
-                directEndpoints
-                  .resolve()
-                  .pipe(Effect.catchCause(() => directEndpoints.resolveAvailable())),
-                { startImmediately: true },
-              );
               const config = yield* loadServerConfig({
                 usageLimitsCommand: true,
                 workspaceSnapshotsOnDemand,
-                deferNetworkDiscovery: true,
+                deferRemoteOpenTargets: true,
                 catalogsPerCwd: yield* currentCatalogsPerCwd,
                 catalogDigests,
               });
@@ -3439,7 +3430,7 @@ export const layerWsRpc = (
                 externalLauncher,
                 directTunnel.advertisements,
                 { resolveTargets: () => Fiber.join(remoteTargets) },
-                { resolve: () => Fiber.join(directResult), changes: directEndpoints.changes },
+                directEndpoints.changes,
               );
               return Stream.concat(
                 rpcInitialItems([
