@@ -155,6 +155,12 @@ function managedCapabilityDeniedMessage(
           { organization },
         ),
       );
+    case "worktreeLayoutCommands":
+      return resolve(
+        msg("{organization}'s policy does not allow project worktree layout commands.", {
+          organization,
+        }),
+      );
   }
 }
 
