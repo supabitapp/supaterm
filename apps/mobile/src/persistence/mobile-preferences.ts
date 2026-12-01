@@ -3,6 +3,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import {
+  HostPressureDismissal,
+  type HostPressureDismissals,
+} from "@supaterm/client-runtime/host-pressure-dismissals";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import {
@@ -37,6 +41,8 @@ export const PullRequestListControls = Schema.Struct({
   sort: Schema.Literals(["updated", "created", "oldest"]),
 });
 export type PullRequestListControls = typeof PullRequestListControls.Type;
+
+const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
@@ -123,6 +129,7 @@ export interface Preferences {
   readonly collapsedProjectGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
   /** Hardware-keyboard Return behavior in the composer. */
+  readonly hostPressureDismissals?: HostPressureDismissals;
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly showSkillsInSlashMenu?: boolean;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -206,6 +213,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
     dismissedDatabaseStorageNotices?: readonly string[];
+    hostPressureDismissals?: HostPressureDismissals;
     composerEnterBehavior?: ComposerEnterBehavior;
     showSkillsInSlashMenu?: boolean;
     followUpBehavior?: FollowUpBehavior;
@@ -354,6 +362,10 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.threadListCollapsedGroups = parsed.threadListCollapsedGroups.filter(
       (key): key is string => typeof key === "string",
     );
+  }
+  if (Array.isArray(parsed.hostPressureDismissals)) {
+    preferences.hostPressureDismissals =
+      parsed.hostPressureDismissals.filter(isHostPressureDismissal);
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;

@@ -26,11 +26,25 @@ export interface AgentScopeShape {
    */
   readonly kill: (threadId: string) => Effect.Effect<boolean>;
   /**
+   * Where agents' memory can be read: the cgroup of the agents slice and of each
+   * live agent scope, with the thread that owns it. Undefined without scopes.
+   */
+  readonly controlGroups: Effect.Effect<AgentControlGroups | undefined>;
+  /**
    * Forgets the thread's scope. The session manager calls it before it opens
    * a provider session, so a scope only answers for the session that launched
    * it, even when the next session runs without one (Cursor, OpenCode).
    */
   readonly clear: (threadId: string, sessionId?: string) => Effect.Effect<void>;
+}
+
+export interface AgentControlGroups {
+  readonly slice: string;
+  readonly scopes: ReadonlyArray<{
+    readonly path: string;
+    readonly threadId: string | undefined;
+    readonly agent: string;
+  }>;
 }
 
 export interface AgentScopeCommand {
@@ -46,6 +60,7 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@supaterm/shared/A
     oomKilled: () => Effect.succeed(false),
     stop: () => Effect.void,
     kill: () => Effect.succeed(false),
+    controlGroups: Effect.undefined,
     clear: () => Effect.void,
   }),
 });

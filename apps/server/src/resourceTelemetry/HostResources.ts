@@ -1,5 +1,15 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect has no free-space query.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
-import type { HostResourcesSnapshot } from "@supaterm/contracts";
+import type {
+  HostPressure,
+  HostPressureAgent,
+  HostPressureLevel,
+  HostPressureSevereSince,
+  HostResourcesSnapshot,
+} from "@supaterm/contracts";
+import { CALM_HOST_PRESSURE, HOST_PRESSURE_KINDS, ThreadId } from "@supaterm/contracts";
+import * as AgentScope from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
@@ -8,11 +18,21 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+import * as Config from "../config.ts";
+import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 
 export class HostResources extends Context.Service<
   HostResources,
-  { readonly read: Effect.Effect<HostResourcesSnapshot> }
+  {
+    readonly read: Effect.Effect<HostResourcesSnapshot>;
+    readonly pressure: Stream.Stream<HostPressure>;
+    readonly readPressure: Effect.Effect<HostPressure>;
+  }
 >()("supaterm/resourceTelemetry/HostResources") {}
 
 // Linux CPU list syntax, as in Cpus_allowed_list: "0-3,8,10-11".
@@ -54,6 +74,49 @@ function readCpu() {
   return { ...cpu, count: cpus.length };
 }
 
+interface CpuLimit {
+  readonly quota: number | null;
+  readonly usage: number | null;
+}
+
+type CpuReading = ReturnType<typeof readCpu> &
+  CpuLimit & {
+    readonly ancestors: ReadonlyMap<string, CpuLimit>;
+    readonly at: number;
+  };
+
+function cpuIdleBetween(before: CpuReading | null, after: CpuReading | null): number | null {
+  if (
+    before === null ||
+    after === null ||
+    after.at - before.at > CPU_SAMPLE_MAX_AGE_MS ||
+    before.count !== after.count ||
+    after.total <= before.total ||
+    after.idle < before.idle
+  ) {
+    return null;
+  }
+  const elapsedMicros = (after.at - before.at) * 1000;
+  const idleUnder = (earlier: CpuLimit | undefined, limit: CpuLimit) =>
+    limit.quota === null ||
+    limit.usage === null ||
+    earlier === undefined ||
+    earlier.usage === null ||
+    elapsedMicros <= 0
+      ? 1
+      : 1 - (limit.usage - earlier.usage) / elapsedMicros / Math.min(limit.quota, after.count);
+  return Math.max(
+    0,
+    Math.min(
+      (after.idle - before.idle) / (after.total - before.total),
+      idleUnder(before, after),
+      ...Array.from(after.ancestors, ([path, limit]) =>
+        idleUnder(before.ancestors.get(path), limit),
+      ),
+    ),
+  );
+}
+
 function darwinAvailableMemory(output: string): number | null {
   const pageSize = /page size of (\d+) bytes/.exec(output)?.[1];
   const free = /^Pages free:\s+(\d+)\./m.exec(output)?.[1];
@@ -65,6 +128,166 @@ function darwinAvailableMemory(output: string): number | null {
   return Number.isSafeInteger(available) && Number(pageSize) > 0 ? available : null;
 }
 
+export function psiAverage(
+  text: string,
+  kind: "some" | "full",
+  window: "avg10" | "avg60",
+): number | null {
+  const value = new RegExp(`^${kind} .*\\b${window}=(\\d+(?:\\.\\d+)?)`, "m").exec(text)?.[1];
+  return value === undefined ? null : Number(value);
+}
+
+export interface PressureSample {
+  readonly memorySome: number | null;
+  readonly memoryFull: number | null;
+  readonly agentsMemoryFull: number | null;
+  readonly memoryAvailableShare: number | null;
+  readonly darwinMemoryLevel: number | null;
+  readonly cpuSome: number | null;
+  readonly ioFull: number | null;
+  readonly loadPerCpu: number | null;
+  readonly cpuIdle: number | null;
+  readonly diskFreeBytes: number | null;
+  readonly diskTotalBytes: number | null;
+}
+
+export interface PressureLevels {
+  readonly memory: HostPressureLevel;
+  readonly cpu: HostPressureLevel;
+  readonly io: HostPressureLevel;
+  readonly disk: HostPressureLevel;
+}
+
+export const CALM: PressureLevels = { memory: "none", cpu: "none", io: "none", disk: "none" };
+
+const RANK = { none: 0, elevated: 1, severe: 2 } as const;
+const EXIT_RATIO = 0.4;
+const SATURATED_CPU_IDLE = 0.1;
+const SHORT_MEMORY_SHARE = 0.1;
+const GiB = 1024 ** 3;
+
+const worst = (levels: ReadonlyArray<HostPressureLevel>): HostPressureLevel =>
+  levels.reduce((left, right) => (RANK[right] > RANK[left] ? right : left), "none");
+
+function grade(
+  previous: HostPressureLevel,
+  value: number | null,
+  elevated: number,
+  severe: number,
+): HostPressureLevel {
+  if (value === null) return "none";
+  const holds = (level: HostPressureLevel, threshold: number) =>
+    value >= (RANK[previous] >= RANK[level] ? threshold * EXIT_RATIO : threshold);
+  if (holds("severe", severe)) return "severe";
+  return holds("elevated", elevated) ? "elevated" : "none";
+}
+
+const cpuPsiLevel = (previous: HostPressureLevel, cpuSome: number) =>
+  grade(previous, cpuSome, 25, 60);
+
+function whileCpusBusy(
+  previous: HostPressureLevel,
+  level: HostPressureLevel,
+  idle: number,
+): HostPressureLevel {
+  const busy = (at: HostPressureLevel) =>
+    idle < (RANK[previous] >= RANK[at] ? SATURATED_CPU_IDLE / EXIT_RATIO : SATURATED_CPU_IDLE);
+  if (level === "severe" && busy("severe")) return "severe";
+  return level !== "none" && busy("elevated") ? "elevated" : "none";
+}
+
+function diskLevel(previous: HostPressureLevel, free: number, total: number): HostPressureLevel {
+  const below = (level: HostPressureLevel, limit: number) =>
+    free < (RANK[previous] >= RANK[level] ? limit * 1.25 : limit);
+  if (below("severe", Math.min(5 * GiB, total * 0.05))) return "severe";
+  return below("elevated", Math.min(20 * GiB, total * 0.15)) ? "elevated" : "none";
+}
+
+export function nextPressureLevels(
+  previous: PressureLevels,
+  sample: PressureSample,
+): PressureLevels {
+  const memoryRead =
+    sample.memorySome !== null ||
+    sample.memoryFull !== null ||
+    sample.agentsMemoryFull !== null ||
+    sample.darwinMemoryLevel !== null;
+  const hostMemoryCounts =
+    sample.agentsMemoryFull === null ||
+    sample.memoryAvailableShare === null ||
+    sample.memoryAvailableShare < SHORT_MEMORY_SHARE;
+  const memory = memoryRead
+    ? worst([
+        hostMemoryCounts
+          ? grade(previous.memory, sample.memorySome, 10, Number.POSITIVE_INFINITY)
+          : "none",
+        hostMemoryCounts ? grade(previous.memory, sample.memoryFull, 2, 10) : "none",
+        grade(previous.memory, sample.agentsMemoryFull, 5, 20),
+        sample.darwinMemoryLevel === null
+          ? "none"
+          : sample.darwinMemoryLevel >= 4
+            ? "severe"
+            : sample.darwinMemoryLevel >= 2
+              ? "elevated"
+              : "none",
+      ])
+    : previous.memory;
+  const cpu =
+    sample.cpuSome !== null
+      ? sample.cpuIdle === null
+        ? cpuPsiLevel(previous.cpu, sample.cpuSome)
+        : whileCpusBusy(previous.cpu, cpuPsiLevel(previous.cpu, sample.cpuSome), sample.cpuIdle)
+      : sample.loadPerCpu !== null && sample.cpuIdle !== null
+        ? whileCpusBusy(
+            previous.cpu,
+            grade(previous.cpu, sample.loadPerCpu, 1.5, 3),
+            sample.cpuIdle,
+          )
+        : previous.cpu;
+  const io = sample.ioFull === null ? previous.io : grade(previous.io, sample.ioFull, 10, 30);
+  const disk =
+    sample.diskFreeBytes === null || sample.diskTotalBytes === null
+      ? previous.disk
+      : diskLevel(previous.disk, sample.diskFreeBytes, sample.diskTotalBytes);
+  return { memory, cpu, io, disk };
+}
+
+const PRESSURE_INTERVAL = "5 seconds";
+const EPISODE_GAP_MS = 30_000;
+const MAX_UNREAD_PRESSURE_SAMPLES = 6;
+const HEAVIEST_AGENT_COUNT = 3;
+const CPU_SAMPLE_MAX_AGE_MS = 30_000;
+
+export function roundCoarsely(bytes: number): number {
+  if (!Number.isFinite(bytes) || bytes <= 0) return 0;
+  const step = 2 ** Math.max(20, Math.floor(Math.log2(bytes)) - 3);
+  return Math.ceil(bytes / step) * step;
+}
+
+function roundCores(cores: number): number {
+  if (!Number.isFinite(cores) || cores <= 0) return 0;
+  return cores < 2 ? Math.max(0.5, Math.round(cores * 2) / 2) : Math.round(cores);
+}
+
+export function heaviestAgents(
+  agents: ReadonlyArray<HostPressureAgent>,
+  by: "memory" | "cpu",
+): ReadonlyArray<HostPressureAgent> {
+  const size = (agent: HostPressureAgent) =>
+    by === "memory" ? agent.memoryBytes : (agent.cpuCores ?? 0);
+  return agents
+    .filter((agent) => size(agent) > 0)
+    .toSorted((left, right) => size(right) - size(left))
+    .slice(0, HEAVIEST_AGENT_COUNT)
+    .map((agent) => ({
+      ...agent,
+      memoryBytes: roundCoarsely(agent.memoryBytes),
+      cpuCores: agent.cpuCores === null ? null : roundCores(agent.cpuCores),
+    }));
+}
+
+const CGROUP_ROOT = "/sys/fs/cgroup";
+
 function cgroupNumber(text: string, pattern: RegExp): number | null {
   const value = pattern.exec(text)?.[1];
   return value === undefined ? null : Number(value);
@@ -74,26 +297,45 @@ const make = Effect.fn("makeHostResources")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const agentScope = yield* AgentScope.AgentScope;
+  const nativeTelemetry = yield* NativeTelemetryClient.NativeTelemetryClient;
+  const config = yield* Config.ServerConfig;
+  const levels = yield* Ref.make(CALM);
+  const severeSince = yield* Ref.make<HostPressureSevereSince>({});
+  const lastSampledAt = yield* Ref.make<number | null>(null);
+  const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
+  const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
+  const lastAgentCpu = yield* Ref.make<{
+    readonly at: number;
+    readonly usage: ReadonlyMap<string, number>;
+  } | null>(null);
 
   const readFile = (path: string) => fs.readFileString(path).pipe(Effect.orElseSucceed(() => ""));
 
-  const sample = Effect.fn("HostResources.sample")(function* () {
-    // cgroup v2 only; limits of the server's own cgroup, which is `/` inside a container.
-    const cgroupPath =
+  const serverCgroup = Effect.gen(function* () {
+    const path =
       platform === "linux"
         ? /^0::(\/.*)$/m.exec(yield* readFile("/proc/self/cgroup"))?.[1]
         : undefined;
-    const cgroup =
-      cgroupPath === undefined ? null : `/sys/fs/cgroup${cgroupPath.replace(/\/$/, "")}`;
+    return path === undefined ? null : `${CGROUP_ROOT}${path.replace(/\/$/, "")}`;
+  });
+
+  const readCpuLimit = Effect.fnUntraced(function* (cgroup: string | null) {
     const cpuMax = cgroup
       ? /^(\d+) (\d+)$/.exec((yield* readFile(`${cgroup}/cpu.max`)).trim())
       : null;
-    const readCpuUsage = () =>
-      cpuMax
-        ? Effect.map(readFile(`${cgroup}/cpu.stat`), (stat) =>
-            cgroupNumber(stat, /^usage_usec (\d+)$/m),
-          )
-        : Effect.succeed(null);
+    return {
+      quota: cpuMax ? Number(cpuMax[1]) / Number(cpuMax[2]) : null,
+      usage: cpuMax
+        ? cgroupNumber(yield* readFile(`${cgroup}/cpu.stat`), /^usage_usec (\d+)$/m)
+        : null,
+    } satisfies CpuLimit;
+  });
+
+  const readServerCpu = Effect.fnUntraced(function* (
+    cgroup: string | null,
+    options?: { readonly ancestors: boolean },
+  ) {
     // Affinity (cpuset) pins the server to some CPUs; idle CPUs outside it are of no use.
     const allowedCpus =
       platform === "linux"
@@ -101,19 +343,228 @@ const make = Effect.fn("makeHostResources")(function* () {
             /^Cpus_allowed_list:\s*(\S+)$/m.exec(yield* readFile("/proc/self/status"))?.[1] ?? "",
           )
         : null;
+    const cpu =
+      (allowedCpus ? pinnedCpu(yield* readFile("/proc/stat"), allowedCpus) : null) ?? readCpu();
+    const ancestors = new Map<string, CpuLimit>();
+    if (cgroup !== null && options?.ancestors) {
+      for (
+        let parent = cgroup.slice(0, cgroup.lastIndexOf("/"));
+        parent.length >= CGROUP_ROOT.length;
+        parent = parent.slice(0, parent.lastIndexOf("/"))
+      ) {
+        const limit = yield* readCpuLimit(parent);
+        if (limit.quota !== null) ancestors.set(parent, limit);
+      }
+    }
+    return {
+      ...cpu,
+      ...(yield* readCpuLimit(cgroup)),
+      ancestors,
+      at: yield* Clock.currentTimeMillis,
+    } satisfies CpuReading;
+  });
 
-    const sampleCpu = () =>
-      allowedCpus
-        ? Effect.map(readFile("/proc/stat"), (stat) => pinnedCpu(stat, allowedCpus) ?? readCpu())
-        : Effect.sync(readCpu);
+  const pendingStatfs = new Set<string>();
+  const readDiskSpace = (directory: string) =>
+    Effect.promise(() => {
+      if (pendingStatfs.has(directory)) return Promise.resolve(null);
+      pendingStatfs.add(directory);
+      return NodeFSP.statfs(directory)
+        .catch(() => null)
+        .finally(() => pendingStatfs.delete(directory));
+    }).pipe(
+      Effect.timeoutOption("1 second"),
+      Effect.map((stats) =>
+        stats._tag === "Some" && stats.value !== null
+          ? {
+              free: stats.value.bavail * stats.value.bsize,
+              total: stats.value.blocks * stats.value.bsize,
+            }
+          : null,
+      ),
+    );
 
-    const previousCpu = yield* sampleCpu();
-    const previousUsage = yield* readCpuUsage();
-    const startedAt = yield* Clock.currentTimeMillis;
+  const diskSpace = Effect.gen(function* () {
+    const previous = (yield* Ref.get(levels)).disk;
+    const volumes = yield* Effect.forEach(
+      [...new Set([config.baseDir, config.worktreesDir])],
+      readDiskSpace,
+      { concurrency: "unbounded" },
+    );
+    const rank = (volume: { free: number; total: number }) =>
+      RANK[diskLevel(previous, volume.free, volume.total)];
+    return volumes.reduce<{ free: number; total: number } | null>(
+      (chosen, volume) =>
+        volume !== null &&
+        (chosen === null ||
+          rank(volume) > rank(chosen) ||
+          (rank(volume) === rank(chosen) && volume.free < chosen.free))
+          ? volume
+          : chosen,
+      null,
+    );
+  });
+
+  const samplePressure = Effect.fnUntraced(function* () {
+    const linux = platform === "linux";
+    const agents = linux ? yield* agentScope.controlGroups : undefined;
+    const memoryPsi = linux ? yield* readFile("/proc/pressure/memory") : "";
+    const cpuPsi = linux ? yield* readFile("/proc/pressure/cpu") : "";
+    const ioPsi = linux ? yield* readFile("/proc/pressure/io") : "";
+    const agentsPsi =
+      agents === undefined ? "" : yield* readFile(`/sys/fs/cgroup${agents.slice}/memory.pressure`);
+    const meminfo = agents === undefined ? "" : yield* readFile("/proc/meminfo");
+    const memoryAvailable = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(meminfo)?.[1];
+    const memoryTotal = /^MemTotal:\s+(\d+)\s+kB$/m.exec(meminfo)?.[1];
+    const darwinMemoryLevel =
+      platform === "darwin"
+        ? yield* nativeTelemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null))
+        : null;
+    const cpuSome = psiAverage(cpuPsi, "some", "avg60");
+    const loadPerCpu =
+      cpuSome === null && platform !== "win32"
+        ? NodeOS.loadavg()[0]! / Math.max(1, NodeOS.availableParallelism())
+        : null;
+    const previous = yield* Ref.get(levels);
+    const cgroup =
+      cpuSome !== null && cpuPsiLevel(previous.cpu, cpuSome) !== "none"
+        ? yield* serverCgroup
+        : undefined;
+    let hostCpu =
+      loadPerCpu !== null
+        ? {
+            ...readCpu(),
+            quota: null,
+            usage: null,
+            ancestors: new Map<string, CpuLimit>(),
+            at: yield* Clock.currentTimeMillis,
+          }
+        : cgroup !== undefined
+          ? yield* readServerCpu(cgroup, { ancestors: true })
+          : null;
+    let cpuIdle = cpuIdleBetween(yield* Ref.get(lastHostCpu), hostCpu);
+    if (cgroup !== undefined && cpuIdle === null) {
+      const earlier = hostCpu;
+      yield* Effect.sleep("200 millis");
+      hostCpu = yield* readServerCpu(cgroup, { ancestors: true });
+      cpuIdle = cpuIdleBetween(earlier, hostCpu);
+    }
+    yield* Ref.set(lastHostCpu, hostCpu);
+    const disk = yield* diskSpace;
+    const sample: PressureSample = {
+      memorySome: psiAverage(memoryPsi, "some", "avg10"),
+      memoryFull: psiAverage(memoryPsi, "full", "avg10"),
+      agentsMemoryFull: psiAverage(agentsPsi, "full", "avg10"),
+      memoryAvailableShare:
+        memoryAvailable === undefined || memoryTotal === undefined || Number(memoryTotal) === 0
+          ? null
+          : Number(memoryAvailable) / Number(memoryTotal),
+      darwinMemoryLevel,
+      cpuSome,
+      ioFull: psiAverage(ioPsi, "full", "avg60"),
+      loadPerCpu,
+      cpuIdle,
+      diskFreeBytes: disk?.free ?? null,
+      diskTotalBytes: disk?.total ?? null,
+    };
+    const unread = yield* Ref.updateAndGet(unreadSamples, (counts) => ({
+      memory:
+        sample.memorySome === null &&
+        sample.memoryFull === null &&
+        sample.agentsMemoryFull === null &&
+        darwinMemoryLevel === null
+          ? counts.memory + 1
+          : 0,
+      cpu: cpuSome === null && (loadPerCpu === null || cpuIdle === null) ? counts.cpu + 1 : 0,
+      io: sample.ioFull === null ? counts.io + 1 : 0,
+      disk: disk === null ? counts.disk + 1 : 0,
+    }));
+    const graded = nextPressureLevels(previous, sample);
+    const next = {
+      memory: unread.memory >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.memory,
+      cpu: unread.cpu >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.cpu,
+      io: unread.io >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.io,
+      disk: unread.disk >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.disk,
+    } satisfies PressureLevels;
+    yield* Ref.set(levels, next);
+    const now = yield* Clock.currentTimeMillis;
+    const sampledBefore = yield* Ref.getAndSet(lastSampledAt, now);
+    const unwatched = sampledBefore === null || now - sampledBefore > EPISODE_GAP_MS;
+    const since = yield* Ref.updateAndGet(severeSince, (previous) =>
+      Object.fromEntries(
+        HOST_PRESSURE_KINDS.flatMap((kind) =>
+          next[kind] === "severe"
+            ? [[kind, (unwatched ? undefined : previous[kind]) ?? now] as const]
+            : [],
+        ),
+      ),
+    );
+
+    const cpuUsage = new Map(
+      agents === undefined
+        ? []
+        : yield* Effect.forEach(agents.scopes, (scope) =>
+            readFile(`/sys/fs/cgroup${scope.path}/cpu.stat`).pipe(
+              Effect.map(
+                (stat) => [scope.path, cgroupNumber(stat, /^usage_usec (\d+)$/m)] as const,
+              ),
+            ),
+          ),
+    );
+    const previousCpu = yield* Ref.getAndSet(lastAgentCpu, {
+      at: now,
+      usage: new Map(
+        [...cpuUsage].flatMap(([path, usage]) => (usage === null ? [] : [[path, usage] as const])),
+      ),
+    });
+    const elapsedMicros =
+      previousCpu === null || now - previousCpu.at > CPU_SAMPLE_MAX_AGE_MS
+        ? null
+        : (now - previousCpu.at) * 1000;
+    const rankBy =
+      next.memory === "none" && next.cpu === "none"
+        ? null
+        : RANK[next.cpu] > RANK[next.memory]
+          ? "cpu"
+          : "memory";
+    const agentUsage =
+      rankBy === null || agents === undefined
+        ? []
+        : yield* Effect.forEach(agents.scopes, (scope) =>
+            readFile(`/sys/fs/cgroup${scope.path}/memory.current`).pipe(
+              Effect.map((text): HostPressureAgent => {
+                const usage = cpuUsage.get(scope.path);
+                const before = previousCpu?.usage.get(scope.path);
+                return {
+                  threadId: scope.threadId === undefined ? null : ThreadId.make(scope.threadId),
+                  agent: scope.agent,
+                  memoryBytes: Number(text.trim()) || 0,
+                  cpuCores:
+                    elapsedMicros === null ||
+                    elapsedMicros <= 0 ||
+                    usage === null ||
+                    usage === undefined ||
+                    before === undefined
+                      ? null
+                      : Math.max(0, usage - before) / elapsedMicros,
+                };
+              }),
+            ),
+          );
+    return {
+      ...next,
+      diskFreeBytes: next.disk === "none" || disk === null ? null : roundCoarsely(disk.free),
+      heaviestAgents: rankBy === null ? [] : heaviestAgents(agentUsage, rankBy),
+      severeSince: since,
+    } satisfies HostPressure;
+  });
+
+  const sample = Effect.fn("HostResources.sample")(function* () {
+    const cgroup = yield* serverCgroup;
+    const previousCpu = yield* readServerCpu(cgroup);
     yield* Effect.sleep("200 millis");
-    const cpu = yield* sampleCpu();
-    const usage = yield* readCpuUsage();
-    const elapsedMicros = ((yield* Clock.currentTimeMillis) - startedAt) * 1000;
+    const cpu = yield* readServerCpu(cgroup);
+    const elapsedMicros = (cpu.at - previousCpu.at) * 1000;
     const totalDelta = cpu.total - previousCpu.total;
     const idleDelta = cpu.idle - previousCpu.idle;
     let cpuCount = cpu.count;
@@ -122,12 +573,12 @@ const make = Effect.fn("makeHostResources")(function* () {
         ? Math.min(1, Math.max(0, 1 - idleDelta / totalDelta))
         : null;
     let cpuUtilization = hostUtilization;
-    if (cpuMax) {
-      const capacity = Math.min(Number(cpuMax[1]) / Number(cpuMax[2]), cpu.count);
+    if (cpu.quota !== null) {
+      const capacity = Math.min(cpu.quota, cpu.count);
       cpuCount = Math.max(1, Math.floor(capacity));
       const cgroupIdle =
-        previousUsage !== null && usage !== null && elapsedMicros > 0
-          ? capacity - (usage - previousUsage) / elapsedMicros
+        previousCpu.usage !== null && cpu.usage !== null && elapsedMicros > 0
+          ? capacity - (cpu.usage - previousCpu.usage) / elapsedMicros
           : null;
       // Agents can run in sibling cgroups (agentScope.ts), so a busy host still counts.
       const hostIdle = hostUtilization === null ? null : cpu.count * (1 - hostUtilization);
@@ -172,12 +623,15 @@ const make = Effect.fn("makeHostResources")(function* () {
         memoryMax - (memoryCurrent - reclaimable),
       );
     }
+    const disk = yield* diskSpace;
     return {
       sampledAt: DateTime.toEpochMillis(yield* DateTime.now),
       cpuUtilization,
       cpuCount,
       availableMemoryBytes: Math.min(totalMemoryBytes, Math.max(0, availableMemoryBytes)),
       totalMemoryBytes,
+      diskFreeBytes: disk?.free ?? null,
+      diskTotalBytes: disk?.total ?? null,
     };
   });
 
@@ -186,7 +640,17 @@ const make = Effect.fn("makeHostResources")(function* () {
     lookup: (_key: "host") => sample(),
     timeToLive: "5 seconds",
   });
-  return HostResources.of({ read: Cache.get(cache, "host") });
+  const pressure = yield* Stream.fromEffectSchedule(
+    samplePressure(),
+    Schedule.spaced(PRESSURE_INTERVAL),
+  ).pipe(
+    Stream.changesWith((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
+    Stream.share({ capacity: 1, strategy: "sliding", replay: 1 }),
+  );
+  const readPressure = Stream.runHead(pressure).pipe(
+    Effect.map((latest) => (latest._tag === "Some" ? latest.value : CALM_HOST_PRESSURE)),
+  );
+  return HostResources.of({ read: Cache.get(cache, "host"), pressure, readPressure });
 });
 
 export const layer = Layer.effect(HostResources, make());

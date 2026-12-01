@@ -1,5 +1,5 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { AccessibilityInfo, Platform, View, useWindowDimensions } from "react-native";
 
 import { cn } from "../../lib/cn";
@@ -15,12 +15,15 @@ export interface ToastProps {
   readonly message: string;
   readonly description?: string;
   readonly singleLine?: boolean;
-  readonly tone?: "default" | "success" | "danger";
+  readonly tone?: "default" | "success" | "warning" | "danger";
   readonly variant?: "card" | "capsule";
   readonly icon?: AppSymbolName;
   readonly busy?: boolean;
   readonly action?: { readonly label: string; readonly onPress: () => void };
   readonly onDismiss?: () => void;
+  readonly children?: ReactNode;
+  readonly expanded?: boolean;
+  readonly onExpandedChange?: (expanded: boolean) => void;
 }
 
 export function Toast(props: ToastProps) {
@@ -56,11 +59,17 @@ export function Toast(props: ToastProps) {
           <SymbolView
             name={
               props.icon ??
-              (props.tone === "danger" ? "exclamationmark.triangle" : "checkmark.circle")
+              (props.tone === "danger" || props.tone === "warning"
+                ? "exclamationmark.triangle"
+                : "checkmark.circle")
             }
             size={20}
             tintColorClassName={
-              props.tone === "danger" ? "accent-danger-foreground" : "accent-icon"
+              props.tone === "danger"
+                ? "accent-danger-foreground"
+                : props.tone === "warning"
+                  ? "accent-warning-foreground"
+                  : "accent-icon"
             }
           />
         )}
@@ -83,6 +92,13 @@ export function Toast(props: ToastProps) {
           ) : null}
         </View>
         {inlineAction && action ? <View className="self-center">{action}</View> : null}
+        {props.onExpandedChange ? (
+          <IconButton
+            accessibilityLabel={gt("Details")}
+            icon={props.expanded ? "chevron.down" : "chevron.up"}
+            onPress={() => props.onExpandedChange?.(!props.expanded)}
+          />
+        ) : null}
         {props.onDismiss ? (
           <IconButton
             accessibilityLabel={gt("Dismiss message")}
@@ -92,6 +108,7 @@ export function Toast(props: ToastProps) {
         ) : null}
       </View>
       {action && !inlineAction ? <View className="mt-2 self-end">{action}</View> : null}
+      {props.expanded ? <View className="pt-3">{props.children}</View> : null}
     </GlassSurface>
   );
 }

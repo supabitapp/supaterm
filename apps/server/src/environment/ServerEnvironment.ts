@@ -227,6 +227,7 @@ export const make = Effect.gen(function* () {
       vcsBranchStatus: true,
       ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),
       threadForceStop: true,
+      hostPressure: true,
       modelCatalogRefresh: true,
       ...(hostPlatform === "win32" ? {} : { localServerStop: true }),
       queuedRunStart: true,
