@@ -302,7 +302,9 @@ it.live("answers content searches with git grep while a slow content index build
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const vcsProcess = yield* VcsProcess.VcsProcess;
-    const repoRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-content-warmup-" });
+    const repoRoot = yield* fileSystem.makeTempDirectoryScoped({
+      prefix: "supaterm-content-warmup-",
+    });
     yield* vcsProcess.run({
       operation: "test.gitInit",
       command: "git",
@@ -743,7 +745,9 @@ it.effect("keeps symlinks Git does not ignore when a link's name looks like a gi
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const vcsProcess = yield* VcsProcess.VcsProcess;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-symlink-pathspec-" });
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "supaterm-symlink-pathspec-",
+      });
       yield* vcsProcess.run({ operation: "test.gitInit", command: "git", args: ["init"], cwd });
       yield* fileSystem.writeFileString(path.join(cwd, ".gitignore"), "ignored-link\n");
       yield* fileSystem.writeFileString(path.join(cwd, "a.ts"), "");

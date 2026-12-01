@@ -1701,7 +1701,9 @@ function forkMemberRunOrdinals(
   inheritedRunIds: ReadonlyArray<RunId>,
 ): Map<RunId, number> {
   const membership = new Set(inheritedRunIds);
-  return new Map(runs.filter((run) => membership.has(run.id)).map((run) => [run.id, run.ordinal]));
+  return new Map(
+    runs.flatMap((run) => (membership.has(run.id) ? [[run.id, run.ordinal] as const] : [])),
+  );
 }
 
 function visibleTurnItemsThroughRun(input: {

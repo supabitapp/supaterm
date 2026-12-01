@@ -219,7 +219,7 @@ overrides:
   vite-plus: "catalog:"
   # vp test runs the Vitest that Vite+ depends on, and @effect/vitest imports vitest
   # directly. One version keeps one runner, expect and mock state. Move this with vite-plus.
-  vitest: 5.0.5
+  vitest: 5.1.1
   yaml: "catalog:"
 
 packageExtensions:

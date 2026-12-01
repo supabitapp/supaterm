@@ -504,8 +504,7 @@ export function useThreadListActions(): {
     thread: EnvironmentThreadShell,
     restoreReopenedAt?: string | null,
     onSucceeded?: (value: unknown) => void,
-  ) =>
-    (await executeAction("reopen", thread, undefined, restoreReopenedAt, onSucceeded)) === true;
+  ) => (await executeAction("reopen", thread, undefined, restoreReopenedAt, onSucceeded)) === true;
   const pinThread = async (thread: EnvironmentThreadShell, restoreOrderKey?: string) => {
     if (!checkThreadOperationPermission(thread, m(msg("Could not pin thread")))) return false;
     if (!environmentConfigLoaded(thread.environmentId)) {

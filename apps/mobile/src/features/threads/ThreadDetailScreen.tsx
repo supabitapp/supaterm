@@ -909,8 +909,7 @@ function ThreadDetailBody(
           : actionLabel,
         accessibilityLabel: actionLabel,
         disabled:
-          !(lifecycleSnoozed || done ? canTriageThread : props.canOperateThread) ||
-          statusPending,
+          !(lifecycleSnoozed || done ? canTriageThread : props.canOperateThread) || statusPending,
         onPress: () =>
           void runStatusAction(lifecycleSnoozed ? "wake" : done ? "reopen" : "dismiss"),
       },

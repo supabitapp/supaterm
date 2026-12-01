@@ -2312,7 +2312,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             {
               id: "mark-done",
               label: gt("Mark as Done ({count})", { count: String(count) }),
-              disabled: markingDoneThreads.length === 0 || !canOperateThreads(markingDoneThreads, true),
+              disabled:
+                markingDoneThreads.length === 0 || !canOperateThreads(markingDoneThreads, true),
             },
             ...(canSnoozeSelection
               ? [

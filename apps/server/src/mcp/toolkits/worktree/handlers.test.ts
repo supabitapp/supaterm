@@ -318,25 +318,27 @@ it.live(
     ),
 );
 
-it.live("supaterm_worktree_handoff neither runs nor approves a layout command nobody approved", () =>
-  handoffFrom(
-    { runtimeMode: "full-access", interactionMode: "default" },
-    ({ handoff, writeLayout, layoutRan }) =>
-      Effect.gen(function* () {
-        yield* writeLayout;
+it.live(
+  "supaterm_worktree_handoff neither runs nor approves a layout command nobody approved",
+  () =>
+    handoffFrom(
+      { runtimeMode: "full-access", interactionMode: "default" },
+      ({ handoff, writeLayout, layoutRan }) =>
+        Effect.gen(function* () {
+          yield* writeLayout;
 
-        const result = yield* handoff;
+          const result = yield* handoff;
 
-        assert.include(result.message, "nobody has approved as it is written now");
-        assert.isFalse(yield* layoutRan);
-        const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
-        assert.deepEqual(
-          commands.map((command) => command.approved),
-          [false],
-        );
-        // Asking again changes nothing: the request itself is never what approves.
-        assert.include((yield* handoff).message, "nobody has approved as it is written now");
-        assert.isFalse(yield* layoutRan);
-      }),
-  ),
+          assert.include(result.message, "nobody has approved as it is written now");
+          assert.isFalse(yield* layoutRan);
+          const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
+          assert.deepEqual(
+            commands.map((command) => command.approved),
+            [false],
+          );
+          // Asking again changes nothing: the request itself is never what approves.
+          assert.include((yield* handoff).message, "nobody has approved as it is written now");
+          assert.isFalse(yield* layoutRan);
+        }),
+    ),
 );
