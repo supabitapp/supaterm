@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { AgentScope } from "@supaterm/shared/AgentScope";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   EnvironmentId,
   MessageId,
@@ -23,6 +24,10 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
+  ServerSettingsError,
+  type ThreadToolOverrides,
+  type McpServerProjectOverrides,
+  type ServerSettings as ServerSettingsType,
 } from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -281,6 +286,7 @@ function makeThreadCreatedEvent(input: {
   readonly now: DateTime.Utc;
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
+  readonly toolOverrides?: ThreadToolOverrides;
 }) {
   return Effect.gen(function* () {
     const projectId =
@@ -321,6 +327,7 @@ function makeThreadCreatedEvent(input: {
       doneAt: null,
       lastVisitedAt: null,
       deletedAt: null,
+      ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
     };
     return {
       id: yield* input.idAllocator.allocate.event({ threadId: input.threadId }),
@@ -874,6 +881,20 @@ function makeBrowserAccessProject(projectId: ProjectId): Project {
   };
 }
 
+const unreadableSettings = (layer: ReturnType<typeof ServerSettings.layerTest>) =>
+  Layer.effect(
+    ServerSettings.ServerSettingsService,
+    Effect.gen(function* () {
+      const service = yield* ServerSettings.ServerSettingsService;
+      return ServerSettings.ServerSettingsService.of({
+        ...service,
+        getSettings: Effect.fail(
+          new ServerSettingsError({ settingsPath: "settings.json", operation: "read-secret" }),
+        ),
+      });
+    }),
+  ).pipe(Layer.provide(layer));
+
 function runBrowserAccessScenario(input: {
   readonly enableAgentBrowserAccess: boolean;
   readonly projectOverride: boolean;
@@ -883,6 +904,10 @@ function runBrowserAccessScenario(input: {
   readonly createThread?: boolean;
   readonly projectExists?: boolean;
   readonly delegatedBy?: ThreadId;
+  readonly toolOverrides?: ThreadToolOverrides;
+  readonly settingsUnreadable?: boolean;
+  readonly mcpServers?: ServerSettingsType["mcpServers"];
+  readonly projectMcpServers?: McpServerProjectOverrides;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -918,6 +943,7 @@ function runBrowserAccessScenario(input: {
               now,
               projectId,
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
+              ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
             }),
           ],
         });
@@ -932,23 +958,31 @@ function runBrowserAccessScenario(input: {
           idleTimeoutMs: 1_000,
           mcpConfigs,
           projectServiceLayer: layerProjectService,
-          serverSettingsLayer: ServerSettings.layerTest({
-            enableAgentBrowserAccess: input.enableAgentBrowserAccess,
-            ...(input.enableAgentDeviceAccess === undefined
-              ? {}
-              : { enableAgentDeviceAccess: input.enableAgentDeviceAccess }),
-            ...(input.enableDeviceSupport === undefined
-              ? {}
-              : { enableDeviceSupport: input.enableDeviceSupport }),
-            projectSettingsOverrides: {
-              [projectId]: {
-                enableAgentBrowserAccess: input.projectOverride,
-                ...(input.deviceOverride === undefined
-                  ? {}
-                  : { enableAgentDeviceAccess: input.deviceOverride }),
+          serverSettingsLayer: (input.settingsUnreadable === true
+            ? unreadableSettings
+            : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
+            ServerSettings.layerTest({
+              enableAgentBrowserAccess: input.enableAgentBrowserAccess,
+              ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
+              ...(input.enableAgentDeviceAccess === undefined
+                ? {}
+                : { enableAgentDeviceAccess: input.enableAgentDeviceAccess }),
+              ...(input.enableDeviceSupport === undefined
+                ? {}
+                : { enableDeviceSupport: input.enableDeviceSupport }),
+              projectSettingsOverrides: {
+                [projectId]: {
+                  enableAgentBrowserAccess: input.projectOverride,
+                  ...(input.deviceOverride === undefined
+                    ? {}
+                    : { enableAgentDeviceAccess: input.deviceOverride }),
+                  ...(input.projectMcpServers === undefined
+                    ? {}
+                    : { mcpServers: input.projectMcpServers }),
+                },
               },
-            },
-          }),
+            }),
+          ),
         }),
       ),
     );
@@ -2908,6 +2942,85 @@ it.effect("ProviderSessionManagerV2 fails browser access closed for a missing pr
     assert.isDefined(captured);
     assert.equal(captured?.browserToolsAvailable, false);
   }),
+);
+
+it.effect("ProviderSessionManagerV2 keeps a thread's skills off when settings can't be read", () =>
+  Effect.gen(function* () {
+    const captured = yield* runBrowserAccessScenario({
+      enableAgentBrowserAccess: true,
+      projectOverride: true,
+      toolOverrides: { skills: { "grill-me": false, review: true } },
+      settingsUnreadable: true,
+    });
+    assert.equal(captured?.browserToolsAvailable, false);
+    assert.deepEqual(captured?.tools?.servers, []);
+    assert.deepEqual(captured?.tools?.disabledSkills, ["grill-me"]);
+  }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 keeps a project's tool settings when the project can't be found",
+  () =>
+    Effect.gen(function* () {
+      const captured = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        projectExists: false,
+        mcpServers: {
+          docs: {
+            enabled: true,
+            transport: { type: "stdio", command: "docs-mcp", args: [], env: [] },
+          },
+        },
+        projectMcpServers: { docs: { enabled: false } },
+      });
+      assert.deepEqual(captured?.tools?.servers, []);
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 fills MCP servers' environment variables and leaves out one that isn't set",
+  () =>
+    Effect.gen(function* () {
+      const captured = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        mcpServers: {
+          linear: {
+            enabled: true,
+            transport: {
+              type: "http",
+              url: "https://mcp.linear.app/${LINEAR_PATH:-mcp}",
+              headers: [
+                { name: "Authorization", value: "Bearer ${LINEAR_TOKEN}", sensitive: false },
+              ],
+            },
+          },
+          tracker: {
+            enabled: true,
+            transport: {
+              type: "stdio",
+              command: "tracker-mcp",
+              args: [],
+              env: [{ name: "TOKEN", value: "${env:TRACKER_TOKEN}", sensitive: false }],
+            },
+          },
+        },
+      }).pipe(
+        Effect.provideService(HostProcess.Environment, { LINEAR_TOKEN: "lin-123" }),
+        Effect.provideService(HostProcess.Platform, "win32"),
+      );
+      assert.deepEqual(captured?.tools?.servers, [
+        {
+          name: "linear",
+          transport: {
+            type: "http",
+            url: "https://mcp.linear.app/mcp",
+            headers: [{ name: "Authorization", value: "Bearer lin-123", sensitive: false }],
+          },
+        },
+      ]);
+    }),
 );
 
 it.effect("ProviderSessionManagerV2 revokes MCP credentials when release persistence fails", () =>

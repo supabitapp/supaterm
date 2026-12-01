@@ -209,6 +209,18 @@ it.effect("a saved answer is stored, and the thread only learns it was saved", (
       });
       assert.notInclude(Object.values(dispatched[0] as object).map(String), "ghp_secret");
       assert.isTrue(valuesOf(stored).some((value) => value.includes("ghp_secret")));
+      const ref = yield* service.savedRef({ threadId, turnItemId });
+      assert.equal(
+        (yield* service
+          .consume({ ref, threadId: ThreadId.make("another-thread") })
+          .pipe(Effect.flip)).reason,
+        "secret_unavailable",
+      );
+      assert.equal(yield* service.consume({ ref, threadId }), "ghp_secret");
+      assert.equal(
+        (yield* service.consume({ ref, threadId }).pipe(Effect.flip)).reason,
+        "secret_unavailable",
+      );
     }),
   ),
 );

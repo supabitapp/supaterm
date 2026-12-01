@@ -987,6 +987,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "claude-idle-compaction",
+    title: msg("Compact idle Claude threads"),
+    to: "/settings/providers",
+    searchTerms: ["Claude prompt cache expiry compaction tokens"],
+    providerSettingsOnly: true,
+  },
+  {
     id: "provider-health-check-interval",
     title: msg("Health check interval"),
     to: "/settings/providers",

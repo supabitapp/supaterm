@@ -2595,14 +2595,23 @@ const make = Effect.gen(function* () {
           "Asking for a secret requires an active run owned by this MCP provider session.",
         );
       }
-      if (input.fields !== undefined && input.value !== undefined) {
+      if (
+        input.fields !== undefined &&
+        (input.value !== undefined || input.delivery === "secretRef")
+      ) {
         return yield* failure(
           "invalid_request",
-          "`fields` opens a card for the user to fill in. Leave out `value`.",
+          '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
         );
       }
       // A secret the user already pasted needs no card: it goes straight to a file.
       if (input.value !== undefined) {
+        if (input.delivery === "secretRef") {
+          return yield* failure(
+            "invalid_request",
+            'A pasted `value` is saved as a file. Leave out `delivery: "secretRef"`.',
+          );
+        }
         const file = yield* secretRequests
           .savePasted({
             threadId,
@@ -2619,7 +2628,7 @@ const make = Effect.gen(function* () {
       const nodeId = run.rootNodeId;
       const key = `${runId}:${yield* requestKey(input.clientRequestId)}`;
       const turnItemId = TurnItemId.make(
-        `turn-item:secret-request:${stablePart(threadId)}:${stablePart(key)}`,
+        `turn-item:secret-request:${input.delivery === "secretRef" ? "ref:" : ""}${stablePart(threadId)}:${stablePart(key)}`,
       );
       const record = (secretStatus: "pending" | "cancelled", timedOut = false) =>
         threadManagement
@@ -2628,7 +2637,12 @@ const make = Effect.gen(function* () {
             commandId: stableCommandId({
               scope,
               requestKey: key,
-              operation: timedOut ? "secret-timed-out" : `secret-${secretStatus}`,
+              operation:
+                input.delivery === "secretRef"
+                  ? `secret-ref-${timedOut ? "timed-out" : secretStatus}`
+                  : timedOut
+                    ? "secret-timed-out"
+                    : `secret-${secretStatus}`,
             }),
             threadId: threadId,
             runId,
@@ -2758,6 +2772,12 @@ const make = Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan({ "secret_request.status": status });
       yield* Metrics.increment(Metrics.secretRequestsTotal, { status });
       if (status !== "saved") return { status, note: SECRET_REQUEST_UNSAVED_NOTE[status] };
+      if (input.delivery === "secretRef") {
+        const secretRef = yield* secretRequests
+          .savedRef({ threadId, turnItemId })
+          .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
+        return { status, secretRef };
+      }
       const saved = yield* secretRequests
         .saveToFile({ threadId, turnItemId })
         .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
@@ -3334,6 +3354,9 @@ const make = Effect.gen(function* () {
                   interactionMode,
                   branch: parent.thread.branch,
                   worktreePath: parent.thread.worktreePath,
+                  ...(parent.thread.toolOverrides === undefined
+                    ? {}
+                    : { toolOverrides: parent.thread.toolOverrides }),
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),

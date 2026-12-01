@@ -7,7 +7,8 @@ import {
   type OrchestrationV2TurnItem,
   type SecretReference,
   type SecretRequestAnswerInput,
-  type ThreadId,
+  ThreadId,
+  SecretRef,
   isOrchestrationV2RunSettled,
 } from "@supaterm/contracts";
 
@@ -37,7 +38,11 @@ const FILE_NAME_PATTERN = /^[0-9a-f]{32}(\.partial)?$/;
 const storeName = (key: string) => `secret-request-${key}`;
 
 const StoredSecret = Schema.fromJsonString(
-  Schema.Struct({ value: Schema.String, savedAt: Schema.Number }),
+  Schema.Struct({
+    value: Schema.String,
+    savedAt: Schema.Number,
+    threadId: Schema.optionalKey(ThreadId),
+  }),
 );
 const encodeStored = Schema.encodeEffect(StoredSecret);
 const decodeStored = Schema.decodeUnknownOption(StoredSecret);
@@ -72,6 +77,14 @@ function answerValues(
 export class SecretRequests extends Context.Service<
   SecretRequests,
   {
+    readonly savedRef: (input: {
+      readonly threadId: ThreadId;
+      readonly turnItemId: string;
+    }) => Effect.Effect<SecretRef, SecretRequestError>;
+    readonly consume: (input: {
+      readonly ref: SecretRef;
+      readonly threadId: ThreadId;
+    }) => Effect.Effect<string, SecretRequestError>;
     readonly answer: (input: SecretRequestAnswerInput) => Effect.Effect<void, SecretRequestError>;
     /** Moves a saved request's values to owner-only files, one per field. */
     readonly saveToFile: (input: {
@@ -184,7 +197,9 @@ const make = Effect.gen(function* () {
         const savedAt = yield* Clock.currentTimeMillis;
         yield* Effect.forEach(values, ([field, value]) =>
           Effect.gen(function* () {
-            const encoded = yield* encodeStored({ value, savedAt }).pipe(Effect.orDie);
+            const encoded = yield* encodeStored({ value, savedAt, threadId: input.threadId }).pipe(
+              Effect.orDie,
+            );
             yield* store
               .set(
                 storeName(yield* keyFor(input.threadId, item.id, field)),
@@ -254,14 +269,17 @@ const make = Effect.gen(function* () {
   const deliveryLock = yield* Semaphore.make(1);
 
   /** A saved value, left in the store until its file is written. */
-  const readStored = Effect.fn("SecretRequests.readStored")(function* (key: string) {
+  const readStored = Effect.fn("SecretRequests.readStored")(function* (
+    key: string,
+    threadId?: ThreadId,
+  ) {
     const stored = yield* store
       .get(storeName(key))
       .pipe(Effect.mapError((cause) => new SecretRequestError({ reason: "read_failed", cause })));
     const decoded = Option.flatMap(stored, (bytes) =>
       decodeStored(new TextDecoder().decode(bytes)),
     );
-    if (Option.isNone(decoded)) {
+    if (Option.isNone(decoded) || (threadId !== undefined && threadId !== decoded.value.threadId)) {
       return yield* new SecretRequestError({ reason: "secret_unavailable" });
     }
     if ((yield* Clock.currentTimeMillis) - decoded.value.savedAt > SECRET_TTL_MS) {
@@ -270,6 +288,25 @@ const make = Effect.gen(function* () {
     }
     return decoded.value.value;
   });
+
+  const savedRef: SecretRequests["Service"]["savedRef"] = Effect.fn("SecretRequests.savedRef")(
+    function* (input) {
+      const key = yield* keyFor(input.threadId, input.turnItemId);
+      yield* readStored(key, input.threadId);
+      return SecretRef.make(`secret-ref:${key}`);
+    },
+  );
+  const consume: SecretRequests["Service"]["consume"] = Effect.fn("SecretRequests.consume")(
+    function* ({ ref, threadId }) {
+      const key = /^secret-ref:([a-f0-9]{32})$/.exec(ref)?.[1];
+      if (key === undefined) return yield* new SecretRequestError({ reason: "secret_unavailable" });
+      const value = yield* readStored(key, threadId);
+      if (!(yield* removeLogged(storeName(key))))
+        return yield* new SecretRequestError({ reason: "delivery_failed" });
+      return value;
+    },
+    deliveryLock.withPermits(1),
+  );
 
   const writeSecretFile = (dir: string, file: string, value: string) => {
     const partial = `${file}.partial`;
@@ -396,7 +433,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, saveToFile, savePasted });
+  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

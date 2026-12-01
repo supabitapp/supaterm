@@ -16,6 +16,7 @@ import {
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
+  SecretRef,
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
@@ -836,6 +837,9 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
     description: "Sign-in or setup page for the value. Shown as a button.",
   }),
   placeholder: Schema.optional(TrimmedNonEmptyString),
+  delivery: Schema.optional(Schema.Literals(["secretRef", "file"])).annotate({
+    description: "secretRef for a Supaterm tool; file (default) for a command.",
+  }),
   fields: Schema.optional(RequestSecretFields).annotate({
     description:
       "Several values in one card; `secret: false` shows typed text. Returns `files` by name.",
@@ -850,6 +854,12 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
 export type OrchestratorMcpRequestSecretInput = typeof OrchestratorMcpRequestSecretInput.Type;
 
 export const OrchestratorMcpRequestSecretResult = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("saved"),
+    secretRef: SecretRef.annotate({
+      description: "One-use. Pass to a tool that accepts a secretRef. You never see the value.",
+    }),
+  }),
   Schema.Struct({
     status: Schema.Literal("saved"),
     file: Schema.String.annotate({

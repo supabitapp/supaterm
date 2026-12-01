@@ -208,7 +208,7 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
 
 const RequestSecretTool = Tool.make("request_secret", {
   description:
-    'Ask the user for a secret in a private card and wait; one value per single-line input, never combined. Returns an owner-only file path; read it inside a shell command, e.g. TOKEN="$(cat <file>)" wrangler whoami, and never print it. Asked how to provide a secret: call this now, do not explain instead.',
+    'Ask the user for a secret in a private card and wait; one value per single-line input, never combined. For MCP server settings use delivery "secretRef". Otherwise returns an owner-only file path; read it inside a shell command, e.g. TOKEN="$(cat <file>)" wrangler whoami, and never print it. Asked how to provide a secret: call this now, do not explain instead.',
   parameters: OrchestratorMcpRequestSecretInput,
   success: OrchestratorMcpRequestSecretResult,
   failure: OrchestratorMcpFailure,

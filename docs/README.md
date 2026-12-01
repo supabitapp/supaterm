@@ -23,6 +23,7 @@
 - [Secrets](./user/secrets.md)
 - [Telemetry](./user/telemetry.md)
 - [Remote access](./user/remote-access.md)
+- [MCP servers and skills](./user/tools.md)
 - [Outside agents (MCP)](./user/outside-agents.md)
 - [Running in the background](./user/background-service.md)
 - [Updating Supaterm](./user/updating.md)

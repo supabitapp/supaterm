@@ -635,6 +635,8 @@ describe("serverSettings helpers", () => {
       threadTitleInstructions: "Name the feature first.",
       sidebarAutoMarkDoneKeepPullRequests: true,
       speechProjectCustomWords: [{ term: "Supaterm", aliases: ["super term"] }],
+      mcpServers: { docs: { enabled: false } },
+      disabledSkills: { review: true },
     } satisfies ProjectSettingsOverrides;
     const rulesAddedSinceV26_10_1 = {
       worktreeDoneAfterDays: 3,

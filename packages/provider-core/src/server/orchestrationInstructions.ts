@@ -17,6 +17,7 @@ Ordinary coding tasks need no Supaterm tools.
 - Unlinked ("delegate this to my vps"): \`supaterm_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A secret: call \`request_secret\` yourself and read its file inside a shell command. Never ask in chat, print it, or invent one. Sudo: if \`sudo -n <cmd>\` needs a password, run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
+- Adding or changing an MCP server for Supaterm's agents: \`supaterm_mcp_server_update\`, never settings.json.
 - Supaterm tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 

@@ -1,4 +1,9 @@
-import type { EnvironmentId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  ProviderInstanceId,
+  ResolvedMcpServer,
+  ThreadId,
+} from "@supaterm/contracts";
 import type * as Effect from "effect/Effect";
 
 /**
@@ -6,6 +11,18 @@ import type * as Effect from "effect/Effect";
  * lists only a core set plus `tool_search`, which lists the rest on demand.
  */
 export const MCP_TOOL_EXPOSURE_HEADER = "supaterm-tool-exposure";
+
+export interface McpProviderSessionTools {
+  readonly servers: ReadonlyArray<ResolvedMcpServer>;
+  readonly disabledSkills: ReadonlyArray<string>;
+  readonly fingerprint: string;
+}
+
+export const EMPTY_MCP_PROVIDER_SESSION_TOOLS: McpProviderSessionTools = {
+  servers: [],
+  disabledSkills: [],
+  fingerprint: "",
+};
 
 export interface McpProviderSessionConfig {
   readonly environmentId: EnvironmentId;
@@ -20,6 +37,7 @@ export interface McpProviderSessionConfig {
   readonly agentDeviceEnvironment?: Readonly<Record<string, string>>;
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
+  readonly tools?: McpProviderSessionTools;
 }
 
 export function withAgentDeviceEnvironment(
