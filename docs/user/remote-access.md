@@ -537,6 +537,18 @@ the same timeline as any other thread. The mobile app opens it as a sheet.
 - You need permission to read threads on the machine you are connected to.
   Both machines need a version of Supaterm that has this view.
 
+### Continue a thread on another machine
+
+Choose **Continue on another machine** from an idle thread’s menu or the command palette. On mobile, press and hold the thread to open its menu. Pick the destination machine. If several projects there use the same repository, choose the checkout to use. If the project is missing, choose **Add project and move** to clone it there.
+
+The destination continues the conversation in a new worktree with your unpushed commits, uncommitted edits, and new files. The source copy becomes read-only and links to the destination thread. Over the Encrypted Relay, the conversation and Git bundle use the same encrypted link.
+
+An agent can also ask to move its thread. The request card lets you choose a machine, set up a link if needed, and accept or decline. An accepted move starts when the agent finishes its reply. Sending a message before then cancels the move.
+
+Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the repository uses Git submodules or Git LFS files.
+
+On a limited link, the moved thread inherits the link’s access to run agents. To give it the same access as a local thread, open it on the destination and choose **Make it a normal thread**. The app can also do this as part of the move when you’re connected to the destination with the required access.
+
 ## Manage or revoke access
 
 On the host, **Settings → Sharing & access** lets authorized administrators create

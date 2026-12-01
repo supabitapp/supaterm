@@ -178,7 +178,10 @@ interface RightPanelStoreState {
     target: Pick<DeviceTabTarget, "hostId" | "deviceId">,
   ) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
-  openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
+  openLinkedThread: (
+    ref: ScopedThreadRef,
+    target: LinkedThreadTarget & { readonly autoConnect?: boolean },
+  ) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (

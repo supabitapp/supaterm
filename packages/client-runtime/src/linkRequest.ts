@@ -31,6 +31,10 @@ export const supportsPeerLinks = (
 ): boolean =>
   config?.environment.capabilities.peerLinks === true && config.settings.linkedEnvironmentsEnabled;
 
+export const supportsThreadHandoff = (
+  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+): boolean => config?.environment.capabilities.threadImport === true && supportsPeerLinks(config);
+
 /** Whether an environment can get a pairing code for a new link from a machine it links to. */
 export const supportsLinkPairingForLink = (
   config: Pick<ServerConfig, "environment"> | null | undefined,

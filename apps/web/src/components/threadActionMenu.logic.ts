@@ -26,6 +26,7 @@ export type ThreadActionMenuId =
   | "rename"
   | "regenerate-title"
   | "mark-unread"
+  | "continue-elsewhere"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -117,6 +118,7 @@ export interface ThreadActionMenuState {
   /** The thread can open in a new chat pane beside the focused one. */
   readonly canOpenBeside?: boolean;
   /** A No project thread with its own folder. */
+  readonly canContinueElsewhere?: boolean;
   readonly canTurnIntoProject?: boolean;
   /** Whether the thread's project is pinned; absent where this surface cannot pin it. */
   readonly projectPinned?: boolean | null;
@@ -204,6 +206,16 @@ export function buildThreadActionMenuItems(
     },
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
+      : []),
+    ...(state.canContinueElsewhere
+      ? [
+          {
+            id: "continue-elsewhere" as const,
+            label: resolve(msg("Continue on another machine…")),
+            icon: "monitor-up",
+            disabled: state.isRunning,
+          },
+        ]
       : []),
     ...(state.projectFilter
       ? [
