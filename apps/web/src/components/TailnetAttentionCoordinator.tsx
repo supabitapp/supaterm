@@ -1,6 +1,7 @@
+import type { EnvironmentId } from "@supaterm/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import { getClientSettings } from "~/hooks/useSettings";
 import { readLocalApi } from "~/localApi";
@@ -17,6 +18,18 @@ import { toastManager } from "./ui/toast";
 
 const SECTION_ID = "built-in-tailscale";
 
+// Outlives remounts, such as opening /welcome, so an ongoing episode is not announced twice.
+const alertedByEnvironment = new Map<EnvironmentId, TailnetAttention>();
+
+function isSettingsSectionInView(environmentId: EnvironmentId): boolean {
+  const section = document.querySelector(
+    `[data-tailnet-environment="${CSS.escape(environmentId)}"]`,
+  );
+  if (section === null) return false;
+  const rect = section.getBoundingClientRect();
+  return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+}
+
 /** Tells the user when this machine's built-in Tailscale needs them, unless its settings are on screen. */
 export function TailnetAttentionCoordinator() {
   const gt = useGT();
@@ -24,16 +37,16 @@ export function TailnetAttentionCoordinator() {
   const environmentId = usePrimaryEnvironmentId();
   const label = useEnvironment(environmentId)?.label;
   const view = useTailnetView(environmentId)?.view ?? null;
-  const alerted = useRef<TailnetAttention | null>(null);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- raises toasts and system notifications, which live outside React
   useEffect(() => {
-    if (view === null) return;
-    const step = stepTailnetAttention(alerted.current, view.kind);
-    alerted.current = step.alerted;
+    if (environmentId === null || view === null) return;
+    const step = stepTailnetAttention(alertedByEnvironment.get(environmentId) ?? null, view.kind);
+    if (step.alerted === null) alertedByEnvironment.delete(environmentId);
+    else alertedByEnvironment.set(environmentId, step.alerted);
     if (step.alert === null) return;
     const looking = document.visibilityState === "visible" && document.hasFocus();
-    if (looking && document.getElementById(SECTION_ID) !== null) return;
+    if (looking && isSettingsSectionInView(environmentId)) return;
 
     const machine = label ?? view.hostname;
     const openSettings = () =>

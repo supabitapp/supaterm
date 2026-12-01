@@ -480,6 +480,7 @@
   "fa6196c74c8c2478": "Inbyggt Tailscale ingår inte i den här versionen.",
   "4b881c9a2522e775": "Din organisations policy tillåter inte inbyggt Tailscale.",
   "ec9c65b701a3f8f0": "Nå den här datorn från ditt tailnet utan Tailscale-appen.",
+  "d3760741ba003020": "Nå den här datorn från ditt tailnet utan Tailscale-appen, via kontrollservern på {url}.",
   "62b1c5e08abab8cc": "Kontrollerar Tailscale…",
   "445511757fcd365a": "Ansluter…",
   "74ec8c26d2f59ae1": "Ansluter till ditt tailnet som {hostname}.",

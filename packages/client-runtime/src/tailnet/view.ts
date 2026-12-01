@@ -80,7 +80,10 @@ export function tailnetAdmissionDescription(
   if (settings.admission === "tailnet") {
     return resolve(msg("Any device your tailnet's access rules allow can connect."));
   }
-  const count = settings.allowedLogins.length;
+  const owner = ownerLogin?.toLowerCase();
+  const count = new Set(
+    settings.allowedLogins.map((login) => login.toLowerCase()).filter((login) => login !== owner),
+  ).size;
   if (count === 0) {
     return ownerLogin === null
       ? resolve(msg("Only devices signed in to this machine's Tailscale account can connect."))
@@ -188,7 +191,15 @@ export function tailnetView({
   const remoteDenial = managedCapabilityDenial(managedPolicy, "remoteClients", resolve);
   const base = {
     hostname,
-    summary: resolve(msg("Reach this machine from your tailnet without the Tailscale app.")),
+    summary:
+      settings.controlUrl === ""
+        ? resolve(msg("Reach this machine from your tailnet without the Tailscale app."))
+        : resolve(
+            msg(
+              "Reach this machine from your tailnet without the Tailscale app, through the control server at {url}.",
+              { url: settings.controlUrl },
+            ),
+          ),
     serveManaged:
       (settings.enabled ? undefined : remoteDenial) ??
       managedSettingDenial([managedPolicy], ["tailnet.enabled"], resolve),

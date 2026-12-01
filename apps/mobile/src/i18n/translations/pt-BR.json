@@ -480,6 +480,7 @@
   "fa6196c74c8c2478": "O Tailscale integrado não está incluído nesta versão.",
   "4b881c9a2522e775": "A política da sua organização não permite o Tailscale integrado.",
   "ec9c65b701a3f8f0": "Acesse esta máquina pela sua tailnet sem o app do Tailscale.",
+  "d3760741ba003020": "Acesse esta máquina pela sua tailnet sem o app do Tailscale, pelo servidor de controle em {url}.",
   "62b1c5e08abab8cc": "Verificando o Tailscale…",
   "445511757fcd365a": "Conectando…",
   "74ec8c26d2f59ae1": "Entrando na sua tailnet como {hostname}.",

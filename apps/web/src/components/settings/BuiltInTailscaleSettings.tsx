@@ -15,7 +15,7 @@ import {
   TAILSCALE_DNS_ADMIN_URL,
   tailnetAdmissionDescription,
 } from "@supaterm/client-runtime/tailnet/view";
-import { CheckIcon, CopyIcon } from "@supaterm/icons";
+import { CheckIcon, CopyIcon, XIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -28,6 +28,7 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { tailnetEnvironment } from "~/state/tailnet";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { Badge } from "../ui/badge";
 import { Button, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
@@ -89,6 +90,7 @@ export function BuiltInTailscaleSettings({
   const lock = (path: string) => managedSettingDenial([policy], [path], m);
   const admissionManaged = lock("tailnet.admission");
   const hostnameManaged = lock("tailnet.hostname");
+  const allowedLoginsLocked = !canWrite || lock("tailnet.allowedLogins") !== undefined;
 
   const startSignIn = async () => {
     if (signIn.phase === "requesting" || !readEnvironmentScope(environmentId, AuthAccessWriteScope))
@@ -168,7 +170,10 @@ export function BuiltInTailscaleSettings({
     ) : undefined;
 
   return (
-    <SettingsSection {...searchableSetting("built-in-tailscale")}>
+    <SettingsSection
+      {...searchableSetting("built-in-tailscale")}
+      data-tailnet-environment={environmentId}
+    >
       <SettingsRow
         title={gt("Serve over Tailscale")}
         description={view.summary}
@@ -279,7 +284,34 @@ export function BuiltInTailscaleSettings({
                 aria-label={gt("Limit access to your Tailscale account")}
               />
             }
-          />
+          >
+            {settings.admission === "owner" && settings.allowedLogins.length > 0 ? (
+              <ul className="flex flex-wrap gap-1 pb-1.5">
+                {settings.allowedLogins.map((login) => (
+                  <li key={login}>
+                    <Badge size="control" variant="outline">
+                      {login}
+                      <Button
+                        size="icon-micro"
+                        variant="ghost-muted"
+                        aria-label={gt("Remove {login}", { login })}
+                        disabled={allowedLoginsLocked}
+                        onClick={() =>
+                          patch({
+                            allowedLogins: settings.allowedLogins.filter(
+                              (existing) => existing !== login,
+                            ),
+                          })
+                        }
+                      >
+                        <XIcon />
+                      </Button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </SettingsRow>
           <HostnameRow
             value={view.hostname}
             running={settings.enabled}

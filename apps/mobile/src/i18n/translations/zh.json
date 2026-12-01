@@ -480,6 +480,7 @@
   "fa6196c74c8c2478": "此版本未包含内置 Tailscale。",
   "4b881c9a2522e775": "你所在组织的策略不允许使用内置 Tailscale。",
   "ec9c65b701a3f8f0": "无需 Tailscale 应用，即可从你的 tailnet 访问此机器。",
+  "d3760741ba003020": "无需 Tailscale 应用，即可通过 {url} 上的控制服务器从你的 tailnet 访问此机器。",
   "62b1c5e08abab8cc": "正在检查 Tailscale…",
   "445511757fcd365a": "正在连接…",
   "74ec8c26d2f59ae1": "正在以 {hostname} 的名称加入你的 tailnet。",

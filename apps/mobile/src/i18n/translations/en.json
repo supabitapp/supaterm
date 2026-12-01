@@ -480,6 +480,7 @@
   "fa6196c74c8c2478": "Built-in Tailscale isn't included in this build.",
   "4b881c9a2522e775": "Your organization's policy does not allow built-in Tailscale.",
   "ec9c65b701a3f8f0": "Reach this machine from your tailnet without the Tailscale app.",
+  "d3760741ba003020": "Reach this machine from your tailnet without the Tailscale app, through the control server at {url}.",
   "62b1c5e08abab8cc": "Checking Tailscale…",
   "445511757fcd365a": "Connecting…",
   "74ec8c26d2f59ae1": "Joining your tailnet as {hostname}.",

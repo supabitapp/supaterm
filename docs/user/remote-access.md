@@ -227,9 +227,13 @@ the Tailscale app. It appears in your tailnet as its own device, named
 Devices you connect from still need the Tailscale app. Pairing still decides what
 each device can do; Tailscale only decides who can reach the machine. **Limit
 access to your Tailscale account** is on by default, so only that account can
-reach the machine. Turn it off to let your tailnet's access rules decide. To use
-your own control server, such as Headscale, run
-`supaterm tailscale on --control-url <url>`.
+reach the machine. Turn it off to let your tailnet's access rules decide. To let
+other accounts in too, add their logins to `tailnet.allowedLogins` in the server's
+`settings.json`; **Limit access** lists them, and you can remove them there.
+
+To use your own control server, such as Headscale, run
+`supaterm tailscale on --control-url <url>`. Run it with `--control-url ""` to go
+back to Tailscale's.
 
 HTTPS needs MagicDNS and HTTPS certificates turned on for your tailnet; see
 [Tailscale's HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates).
@@ -249,8 +253,9 @@ Tailscale signs a machine out when its key expires, every 180 days by default. T
 keep this machine signed in, choose **Turn off key expiry in Tailscale**, find the
 machine on the Machines page, and choose **Disable key expiry**. Only a tailnet
 admin can do that. Supaterm also tells you when built-in Tailscale needs you to
-sign in, is waiting for an admin to approve the machine, or has stopped, using the
-notification setting you chose for threads.
+sign in, is waiting for an admin to approve the machine, or has stopped. It shows
+the alert in the app, and as a system notification too when notifications are on
+for threads.
 
 On a machine with a [managed policy](./managed-policy.md#clients-and-the-encrypted-relay),
 built-in Tailscale runs only when the policy allows remote clients, and the policy

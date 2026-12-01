@@ -75,6 +75,14 @@ describe("tailnetView", () => {
     });
   });
 
+  it("names a custom control server in the summary", () => {
+    expect(
+      view(null, { enabled: false, controlUrl: "https://headscale.example.com" }).summary,
+    ).toBe(
+      "Reach this machine from your tailnet without the Tailscale app, through the control server at https://headscale.example.com.",
+    );
+  });
+
   it("uses the saved machine name over the default", () => {
     expect(view({ state: "off" }, { enabled: false, hostname: "build-box" }).hostname).toBe(
       "build-box",
@@ -248,6 +256,12 @@ describe("tailnetAdmissionDescription", () => {
       ["grace@example.com", "linus@example.com"],
       null,
       "Only devices signed in to this machine's Tailscale account or 2 other accounts can connect.",
+    ],
+    [
+      "owner",
+      ["Grace@example.com", "grace@example.com", "ADA@example.com"],
+      "ada@example.com",
+      "Only devices signed in as ada@example.com or one other account can connect.",
     ],
     [
       "tailnet",
