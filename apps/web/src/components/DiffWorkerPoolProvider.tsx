@@ -7,10 +7,11 @@ import { getRenderedAppearance, subscribeRenderedAppearance } from "../hooks/use
 import { resolveDiffThemeName } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import { T } from "gt-react";
+import { subscribeToThemeSyntax } from "../themePalette";
 
 export class DiffWorkerError extends Schema.TaggedError<DiffWorkerError>()("DiffWorkerError", {
   operation: Schema.Literals(["create-worker", "get-render-options", "set-render-options"]),
-  themeName: Schema.Literals(["pierre-dark", "supaterm-light"]),
+  themeName: Schema.String,
   cause: Schema.Defect(),
 }) {
   override get message(): string {
@@ -71,9 +72,14 @@ function createDiffWorkerPool(poolSize: number) {
       useTokenTransformer: true,
     },
   );
+  const unsubscribeAppearance = subscribeRenderedAppearance(() => applyDiffWorkerTheme(pool));
+  const unsubscribeSyntax = subscribeToThemeSyntax(() => applyDiffWorkerTheme(pool));
   return {
     pool,
-    unsubscribeTheme: subscribeRenderedAppearance(() => applyDiffWorkerTheme(pool)),
+    unsubscribeTheme: () => {
+      unsubscribeAppearance();
+      unsubscribeSyntax();
+    },
     consumers: 0,
     idleTimer: undefined,
   };
