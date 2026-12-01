@@ -1,6 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, assert, describe, expect, it } from "@effect/vitest";
 import type * as NodeOS from "node:os";
+import { ThreadId } from "@supaterm/contracts";
+
 import * as AgentScope from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -338,6 +340,15 @@ describe("pressure levels", () => {
       "agent-3202",
       "agent-3203",
     ]);
+    const owner = ThreadId.make("thread:multiple-sessions");
+    const shared = { threadId: null, agent: "shared", memoryBytes: 8 * MiB, cpuCores: 2 };
+    const session = { threadId: owner, agent: "codex", memoryBytes: 5 * MiB, cpuCores: 1.5 };
+    for (const by of ["memory", "cpu"] as const) {
+      expect(HostResources.heaviestAgents([session, shared, session], by)).toEqual([
+        { ...session, memoryBytes: 10 * MiB, cpuCores: 3 },
+        shared,
+      ]);
+    }
   });
 
   it.each([

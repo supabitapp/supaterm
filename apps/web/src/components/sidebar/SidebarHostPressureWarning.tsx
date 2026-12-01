@@ -235,7 +235,7 @@ function AgentList(props: {
     <ul className="mt-2 flex flex-col gap-1">
       {props.pressure.heaviestAgents.map((agent, index) => (
         <HostPressureAgentRow
-          key={`${agent.threadId ?? agent.agent}:${index}`}
+          key={agent.threadId ?? `${agent.agent}:${index}`}
           environmentId={props.environmentId}
           agent={agent}
           rankedBy={rankedBy}

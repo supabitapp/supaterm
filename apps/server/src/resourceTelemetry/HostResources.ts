@@ -275,7 +275,25 @@ export function heaviestAgents(
 ): ReadonlyArray<HostPressureAgent> {
   const size = (agent: HostPressureAgent) =>
     by === "memory" ? agent.memoryBytes : (agent.cpuCores ?? 0);
-  return agents
+  const owners = new Map<ThreadId | HostPressureAgent, HostPressureAgent>();
+  for (const agent of agents) {
+    const owner = agent.threadId ?? agent;
+    const previous = owners.get(owner);
+    owners.set(
+      owner,
+      previous === undefined
+        ? agent
+        : {
+            ...previous,
+            memoryBytes: previous.memoryBytes + agent.memoryBytes,
+            cpuCores:
+              previous.cpuCores === null && agent.cpuCores === null
+                ? null
+                : (previous.cpuCores ?? 0) + (agent.cpuCores ?? 0),
+          },
+    );
+  }
+  return Array.from(owners.values())
     .filter((agent) => size(agent) > 0)
     .toSorted((left, right) => size(right) - size(left))
     .slice(0, HEAVIEST_AGENT_COUNT)

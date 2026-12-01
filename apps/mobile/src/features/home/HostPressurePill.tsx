@@ -302,7 +302,7 @@ function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: Ope
   const rankedBy = hostPressureRanking(props.entry.pressure);
   return props.entry.pressure.heaviestAgents.map((agent, index) => (
     <HostPressureAgentRow
-      key={`${agent.threadId ?? agent.agent}:${index}`}
+      key={agent.threadId ?? `${agent.agent}:${index}`}
       environmentId={props.entry.environmentId}
       agent={agent}
       rankedBy={rankedBy}
