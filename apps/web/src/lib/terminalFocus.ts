@@ -6,8 +6,9 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 
 export type TerminalFocusOwner = "drawer" | "right-panel";
 
-export function getTerminalFocusOwner(): TerminalFocusOwner | null {
-  const activeElement = document.activeElement;
+export function getTerminalFocusOwner(
+  activeElement = document.activeElement,
+): TerminalFocusOwner | null {
   if (!(activeElement instanceof HTMLElement)) return null;
   if (!activeElement.isConnected) return null;
   const owner = activeElement.closest<HTMLElement>("[data-terminal-owner]")?.dataset.terminalOwner;

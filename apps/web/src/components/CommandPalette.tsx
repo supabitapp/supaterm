@@ -69,6 +69,7 @@ import {
   ChartColumnIcon,
   CheckIcon,
   ChevronRightIcon,
+  TerminalIcon,
   ColumnsIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -181,6 +182,9 @@ import {
   resolveProjectPathForDispatch,
 } from "@supaterm/client-runtime/state/projects";
 import { resolvePastedPath } from "@supaterm/shared/path";
+import { cycleThreadTerminal } from "../lib/cycleThreadTerminal";
+import { getTerminalFocusOwner } from "../lib/terminalFocus";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { moveWrittenDraftToProject } from "../lib/newDraftWorkspace";
 import {
@@ -192,6 +196,7 @@ import {
 import {
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
+  selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@supaterm/client-runtime/state/thread-sort";
@@ -396,6 +401,7 @@ function CommandPaletteDialog(props: {
 }) {
   const gt = useGT();
   const composerHandleRef = useComposerHandleContext();
+  const onReturnFocus = useRef<(() => void) | null>(null);
 
   return (
     <CommandDialogPopup
@@ -411,6 +417,12 @@ function CommandPaletteDialog(props: {
       data-palette-mode={props.mode}
       data-testid="command-palette"
       finalFocus={() => {
+        if (onReturnFocus.current) {
+          const focus = onReturnFocus.current;
+          onReturnFocus.current = null;
+          focus();
+          return false;
+        }
         if (restoreWorkspaceFocusFromPalette()) return false;
         const returnFocus = getCommandPaletteReturnFocus();
         if (returnFocus === false) return false;
@@ -432,6 +444,9 @@ function CommandPaletteDialog(props: {
       ) : (
         <OpenCommandPaletteDialog
           key={props.session}
+          onReturnFocus={(focus) => {
+            onReturnFocus.current = focus;
+          }}
           openIntent={props.openIntent}
           setOpen={props.setOpen}
           openChildSearch={props.openChildSearch}
@@ -443,6 +458,7 @@ function CommandPaletteDialog(props: {
 }
 
 function OpenCommandPaletteDialog(props: {
+  readonly onReturnFocus: (focus: () => void) => void;
   readonly openIntent: CommandPaletteOpenIntent | null;
   readonly setOpen: (open: boolean) => void;
   readonly openChildSearch: (
@@ -794,6 +810,23 @@ function OpenCommandPaletteDialog(props: {
   const activeThreadPreviewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
   );
+  const drawerCanCycle = useTerminalUiStateStore((state) => {
+    const drawer = selectThreadTerminalUiState(state.terminalUiStateByThreadKey, activeThreadRef);
+    return drawer.terminalOpen && drawer.terminalIds.length > 1;
+  });
+  const panelCanCycle = useRightPanelStore((state) => {
+    const panel = selectThreadRightPanelState(state.byThreadKey, activeThreadRef);
+    return (
+      panel.isOpen &&
+      panel.surfaces.some(
+        (surface) => surface.id === panel.activeSurfaceId && surface.kind === "terminal",
+      ) &&
+      panel.surfaces.reduce(
+        (count, surface) => count + (surface.kind === "terminal" ? surface.terminalIds.length : 0),
+        0,
+      ) > 1
+    );
+  });
   const supportsThreadFind =
     environments.find((environment) => environment.environmentId === activeThread?.environmentId)
       ?.serverConfig?.threadFind === true;
@@ -1582,6 +1615,25 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (activeThreadRef && (drawerCanCycle || panelCanCycle)) {
+    const opener = getCommandPaletteReturnFocus();
+    const fromPanel =
+      opener instanceof HTMLElement && getTerminalFocusOwner(opener) === "right-panel";
+    const owner = panelCanCycle && (fromPanel || !drawerCanCycle) ? "right-panel" : "drawer";
+    for (const direction of ["previous", "next"] as const) {
+      actionItems.push({
+        kind: "action",
+        value: `action:terminal-${direction}`,
+        title: direction === "next" ? gt("Next terminal") : gt("Previous terminal"),
+        searchTerms: ["cycle", "terminal", direction],
+        icon: <TerminalIcon className={ITEM_ICON_CLASS} />,
+        shortcutCommand: `terminal.${direction}`,
+        run: async () => {
+          props.onReturnFocus(() => cycleThreadTerminal(activeThreadRef, owner, direction));
+        },
+      });
+    }
+  }
   if (portForwardItem) actionItems.push(portForwardItem);
   actionItems.push(...tailnetItems);
 
