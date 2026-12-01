@@ -106,6 +106,13 @@ class SupatermTerminalView(
       emitResize()
     }
 
+  var fontFamily: String = "JetBrainsMono"
+    set(value) {
+      field = value
+      terminalCanvas.fontFamily = value
+      emitResize()
+    }
+
   var appearanceScheme: String = "dark"
 
   // The PTY grid shared by every attached client, or empty before the server reports one.

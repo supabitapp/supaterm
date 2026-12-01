@@ -19,6 +19,7 @@ export interface NativeMarkdownTextStyle {
   readonly fontWeight?: string;
   readonly headingFontFamily: string;
   readonly boldFontFamily: string;
+  readonly monoFontFamily: string;
   readonly headingFontSizes?: ReadonlyArray<number>;
 }
 

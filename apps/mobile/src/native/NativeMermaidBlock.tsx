@@ -1,5 +1,4 @@
 import { useNavigation } from "@react-navigation/native";
-import { CODE_FONT_FAMILY } from "../lib/fonts";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -31,6 +30,7 @@ export function NativeMermaidBlock({
   const diagram = renderDiagram && result?.source === source ? result.diagram : null;
   const showDiagram = diagram !== null && !sourceSelected;
   const [width, setWidth] = useState(0);
+  const { monoFontFamily } = textStyle;
   const fontSize = Math.max(10, Math.round(textStyle.fontSize * 0.8));
   const failed = renderDiagram !== null && result?.source === source && result.diagram === null;
 
@@ -45,11 +45,14 @@ export function NativeMermaidBlock({
         );
       }
     };
-    void renderDiagram(source, { maxWidth: width }).then(complete, () => complete(null));
+    void renderDiagram(source, { maxWidth: width, fontFamilyMono: monoFontFamily }).then(
+      complete,
+      () => complete(null),
+    );
     return () => {
       active = false;
     };
-  }, [renderDiagram, source, width]);
+  }, [monoFontFamily, renderDiagram, source, width]);
 
   const sourceText = (
     <SourceText
@@ -57,7 +60,7 @@ export function NativeMermaidBlock({
       selectionColor={textStyle.selectionColor}
       style={{
         color: textStyle.codeColor,
-        fontFamily: CODE_FONT_FAMILY,
+        fontFamily: monoFontFamily,
         fontSize,
         lineHeight: fontSize + 6,
       }}

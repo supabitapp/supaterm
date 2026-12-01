@@ -1,4 +1,3 @@
-import { CODE_FONT_FAMILY } from "../lib/fonts";
 import { decodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,
@@ -105,7 +104,7 @@ function enrichedStyle(
     strong: { color: style.strongColor, fontFamily: style.boldFontFamily, fontWeight: "bold" },
     link: { color: style.linkColor, underline: true },
     code: {
-      fontFamily: CODE_FONT_FAMILY,
+      fontFamily: style.monoFontFamily,
       color: style.inlineCodeColor,
       backgroundColor: "transparent",
       borderColor: "transparent",
@@ -115,7 +114,7 @@ function enrichedStyle(
       ...body,
       color: style.codeColor,
       backgroundColor: style.codeBlockBackgroundColor,
-      fontFamily: CODE_FONT_FAMILY,
+      fontFamily: style.monoFontFamily,
       fontSize: style.fontSize * 0.9,
       ...block,
       padding: 12,

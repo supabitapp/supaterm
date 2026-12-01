@@ -34,6 +34,10 @@ class SupatermTerminalModule : Module() {
         view.fontSize = fontSize.toFloat()
       }
 
+      Prop("fontFamily") { view: SupatermTerminalView, fontFamily: String ->
+        view.fontFamily = fontFamily
+      }
+
       Prop("focusRequest") { view: SupatermTerminalView, focusRequest: Double ->
         view.focusRequest = focusRequest
       }

@@ -199,7 +199,6 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
 import { isKeyboardMotionSuppressed } from "../../lib/motionInput";
 import { MOTION_ENTER_DURATION_MS } from "../../lib/motionTiming";
-import { SYSTEM_FONT_FAMILY } from "../../lib/fonts";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
@@ -1548,7 +1547,7 @@ function MarkdownDetailsFold(props: {
 }
 
 function useMarkdownStyles(): MarkdownStyleSets {
-  const { appearance } = useAppearancePreferences();
+  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
   const markdownBodyColor = theme["--color-md-body"];
@@ -1569,6 +1568,8 @@ function useMarkdownStyles(): MarkdownStyleSets {
   const markdownUserCodeText = theme["--color-md-user-code-text"];
   const markdownUserInlineCodeText = theme["--color-user-bubble-foreground-muted"];
   const markdownUserFenceBg = theme["--color-md-user-fence-bg"];
+  const regularFontFamily = fontFamilies.regular;
+  const boldFontFamily = fontFamilies.bold;
 
   return {
     user: {
@@ -1588,9 +1589,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-        fontFamily: SYSTEM_FONT_FAMILY,
-        headingFontFamily: SYSTEM_FONT_FAMILY,
-        boldFontFamily: SYSTEM_FONT_FAMILY,
+        fontFamily: regularFontFamily,
+        headingFontFamily: boldFontFamily,
+        boldFontFamily,
+        monoFontFamily,
       },
     },
     assistant: {
@@ -1610,9 +1612,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-        fontFamily: SYSTEM_FONT_FAMILY,
-        headingFontFamily: SYSTEM_FONT_FAMILY,
-        boldFontFamily: SYSTEM_FONT_FAMILY,
+        fontFamily: regularFontFamily,
+        headingFontFamily: boldFontFamily,
+        boldFontFamily,
+        monoFontFamily,
       },
     },
   };

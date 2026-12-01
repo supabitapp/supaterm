@@ -8,7 +8,6 @@ import { Platform, ScrollView, View } from "react-native";
 import { diagramOptions, type Diagram } from "@supaterm/mermaid/diagram";
 import { NativeMermaidSvg } from "../../native/NativeMermaidSvg";
 import { AppBar } from "../../components/ui/AppBar";
-import { CODE_FONT_FAMILY } from "../../lib/fonts";
 import { renderMermaidDiagram } from "../../lib/mermaidRenderer.native";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
@@ -22,7 +21,7 @@ export function MermaidDiagramScreen(props: StaticScreenProps<MermaidDiagramRout
   const navigation = useNavigation();
   const gt = useGT();
   const codeText = useUniwindTheme()["--color-md-code-text"];
-  const { codeSurface } = useAppearanceCodeSurface();
+  const { codeSurface, monoFontFamily } = useAppearanceCodeSurface();
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
   const [result, setResult] = useState<{ source: string; diagram: Diagram | null } | null>(null);
@@ -32,19 +31,21 @@ export function MermaidDiagramScreen(props: StaticScreenProps<MermaidDiagramRout
   useEffect(() => {
     if (!width) return;
     let active = true;
-    void renderMermaidDiagram(source, { maxWidth: width }).then((rendered) => {
-      if (active) {
-        setResult((previous) =>
-          rendered === null && previous?.source === source
-            ? previous
-            : { source, diagram: rendered },
-        );
-      }
-    });
+    void renderMermaidDiagram(source, { maxWidth: width, fontFamilyMono: monoFontFamily }).then(
+      (rendered) => {
+        if (active) {
+          setResult((previous) =>
+            rendered === null && previous?.source === source
+              ? previous
+              : { source, diagram: rendered },
+          );
+        }
+      },
+    );
     return () => {
       active = false;
     };
-  }, [source, width]);
+  }, [monoFontFamily, source, width]);
 
   const sourceText = (
     <SourceText
@@ -52,7 +53,7 @@ export function MermaidDiagramScreen(props: StaticScreenProps<MermaidDiagramRout
       selectionColorClassName={Platform.OS === "android" ? "accent-focus/32" : undefined}
       style={{
         color: codeText,
-        fontFamily: CODE_FONT_FAMILY,
+        fontFamily: monoFontFamily,
         fontSize: codeSurface.fontSize * zoom,
         lineHeight: codeSurface.rowHeight * zoom,
       }}
