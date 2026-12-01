@@ -62,11 +62,10 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     tag: WS_METHODS.peerLinksNames,
     staleTimeMs: 10_000,
   });
-  const refreshLinks = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
-    Effect.sync(() => {
-      registry.refresh(list({ environmentId, input: {} }));
-      registry.refresh(names({ environmentId, input: {} }));
-    });
+  const refreshLinks = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) => {
+    registry.refresh(list({ environmentId, input: {} }));
+    registry.refresh(names({ environmentId, input: {} }));
+  };
   /**
    * What a view of the thread last showed. It outlives the subscription for a while, so coming
    * back to the view shows the thread at once while the stream starts again.
@@ -111,6 +110,7 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-data:peer-links:thread-view:${key}`));
   });
   return {
+    refreshLinks,
     list,
     lists: (environmentIds: ReadonlyArray<EnvironmentId>) => lists(environmentIds.join("\n")),
     names,
@@ -134,7 +134,8 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     link: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:link",
       tag: WS_METHODS.peerLinksLink,
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
     linkInBatch: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:link-in-batch",
@@ -143,7 +144,8 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     unlink: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:unlink",
       tag: WS_METHODS.peerLinksUnlink,
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
     threadView: (target: LinkedThreadViewTarget) => threadView(threadViewKey(target)),
     lastThreadView: (target: LinkedThreadViewTarget) => lastThreadView(threadViewKey(target)),
@@ -176,7 +178,8 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
-      onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
   };
 }
@@ -284,4 +287,44 @@ export function linkIntermediaries(input: {
       ? [{ environmentId, label }]
       : [],
   );
+}
+
+export interface LinkThroughRoute {
+  readonly viaEnvironmentId: EnvironmentId;
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly urls: ReadonlyArray<string>;
+  readonly relayUrl?: string;
+}
+
+export function linkThroughRoutes(input: {
+  readonly sourceEnvironmentId: EnvironmentId;
+  readonly hosts: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly links: ReadonlyArray<PeerLinkSummary>;
+  }>;
+  readonly now: DateTime.Utc;
+}): ReadonlyMap<EnvironmentId, LinkThroughRoute> {
+  const routes = new Map<EnvironmentId, LinkThroughRoute>();
+  for (const host of input.hosts) {
+    if (host.environmentId === input.sourceEnvironmentId) continue;
+    for (const link of host.links) {
+      if (
+        link.environmentId === input.sourceEnvironmentId ||
+        link.access !== "full-access" ||
+        routes.has(link.environmentId) ||
+        peerLinkHealth(link, input.now).kind !== "reachable"
+      ) {
+        continue;
+      }
+      routes.set(link.environmentId, {
+        viaEnvironmentId: host.environmentId,
+        environmentId: link.environmentId,
+        label: link.label,
+        urls: link.urls,
+        ...(link.relayUrl === undefined ? {} : { relayUrl: link.relayUrl }),
+      });
+    }
+  }
+  return routes;
 }

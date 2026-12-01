@@ -76,6 +76,7 @@ const sshHostSuggestionValue = (target: DesktopDiscoveredSshHost) =>
 export function AddEnvironmentDialog({
   open,
   prefill = null,
+  initialHost = "",
   routeTarget,
   error,
   savedEnvironments,
@@ -84,6 +85,7 @@ export function AddEnvironmentDialog({
 }: {
   readonly open: boolean;
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
+  readonly initialHost?: string;
   readonly prefill?: AddEnvironmentPrefill | null;
   readonly routeTarget: EnvironmentPresentation | null;
   readonly error: string | null;
@@ -119,7 +121,7 @@ export function AddEnvironmentDialog({
   const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh">("remote");
   const [savedBackendForm, setSavedBackendForm] = useState({
     ...emptyRemotePairingForm,
-    host: prefill?.host ?? "",
+    host: prefill?.host ?? initialHost,
   });
   const [savedBackendSshHost, setSavedBackendSshHost] = useState("");
   const [savedBackendSshUsername, setSavedBackendSshUsername] = useState("");
@@ -215,7 +217,10 @@ export function AddEnvironmentDialog({
     onErrorChange(null);
     let remotePairingInput: ReturnType<typeof resolveRemotePairingForm>;
     try {
-      remotePairingInput = resolveRemotePairingForm(savedBackendForm);
+      remotePairingInput = resolveRemotePairingForm(
+        savedBackendForm,
+        prefill?.host === savedBackendForm.host.trim() ? prefill.relayUrl : undefined,
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : gt("Failed to add backend.");
       onErrorChange(message);

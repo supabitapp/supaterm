@@ -53,6 +53,7 @@ import {
 import { useGT, msg, T, useMessages } from "gt-react";
 
 type SavedBackendListRowProps = {
+  readonly initialRoutesOpen?: boolean;
   environment: EnvironmentPresentation;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
@@ -60,7 +61,7 @@ type SavedBackendListRowProps = {
   onAddRoute: (environment: EnvironmentPresentation) => void;
 };
 
-function savedBackendStatus(environment: EnvironmentPresentation): {
+export function savedBackendStatus(environment: EnvironmentPresentation): {
   readonly text: string;
   readonly tone: "muted" | "warning" | "error";
 } {
@@ -86,6 +87,7 @@ function savedBackendStatus(environment: EnvironmentPresentation): {
 }
 
 export function SavedBackendListRow({
+  initialRoutesOpen = false,
   environment,
   removingEnvironmentId,
   onSetEnabled,
@@ -96,7 +98,7 @@ export function SavedBackendListRow({
   const gt = useGT();
   const m = useMessages();
   const [renameOpen, setRenameOpen] = useState(false);
-  const [routesOpen, setRoutesOpen] = useState(false);
+  const [routesOpen, setRoutesOpen] = useState(initialRoutesOpen);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const environmentId = environment.environmentId;

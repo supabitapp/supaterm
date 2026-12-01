@@ -1,3 +1,4 @@
+import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import { linkLabels, supportsPeerLinks } from "@supaterm/client-runtime/link-request";
@@ -65,6 +66,10 @@ export function LinkedEnvironmentsSections() {
             key={environment.environmentId}
             className={index === 0 ? undefined : "border-t border-border-subtle"}
           >
+            <LinkSeveralEnvironmentsAction
+              environmentId={environment.environmentId}
+              environmentLabel={environment.label}
+            />
             <LinkedEnvironmentHost
               environmentId={environment.environmentId}
               environmentLabel={hosts.length > 1 ? environment.label : null}

@@ -1,0 +1,261 @@
+import { EnvironmentId } from "@supaterm/contracts";
+import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
+import * as DateTime from "effect/DateTime";
+import { Option } from "effect";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { act, render } from "../../../test/render";
+import { AppRouteModal } from "../AppRouteModal";
+import { EnvironmentsMap } from "./EnvironmentsMap";
+import { FleetDetails } from "./EnvironmentsMapDetails";
+import { buildFleetGraph, type FleetEnvironmentInput, fleetStacks } from "./environmentsMap.logic";
+
+vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
+vi.mock(import("../../state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironments: () => ({
+    isReady: true,
+    networkStatus: "online" as const,
+    environments: [
+      {
+        environmentId: EnvironmentId.make("desk"),
+        label: "Desk",
+        displayUrl: "http://localhost:12345",
+        relayManaged: false,
+        entry: {
+          target: new PrimaryConnectionTarget({
+            environmentId: EnvironmentId.make("desk"),
+            label: "Desk",
+            httpBaseUrl: "http://localhost:12345",
+            wsBaseUrl: "ws://localhost:12345/ws",
+          }),
+          profile: Option.none(),
+          enabled: true,
+        },
+        connection: { phase: "connected", error: null, traceId: null },
+        refusedRouteIds: [],
+        serverConfig: null,
+      },
+    ],
+    presentationById: new Map(),
+  }),
+}));
+
+const linkedAt = DateTime.makeUnsafe("2026-11-19T12:00:00.000Z");
+const hub: FleetEnvironmentInput = {
+  environmentId: EnvironmentId.make("hub"),
+  label: "hub",
+  machine: "server",
+  phase: "connected",
+  enabled: true,
+  routes: [],
+  activeRouteId: null,
+  refusedRouteIds: [],
+  offersLinks: true,
+  offersLinkPairing: true,
+  canWriteAccess: true,
+  hasLinkAddress: true,
+  outgoing: {
+    state: "loaded",
+    links: Array.from({ length: 10 }, (_, index) => ({
+      environmentId: EnvironmentId.make(`vm-${index + 1}`),
+      label: `vm-${index + 1}`,
+      urls: [],
+      access: "approval-required",
+      linkedAt,
+      expiresAt: DateTime.makeUnsafe("2027-01-01T00:00:00.000Z"),
+      lastReachedAt: null,
+      lastError: null,
+      status: "reachable",
+    })),
+  },
+};
+
+const renderSettingsMap = () =>
+  render(
+    <AppRouteModal label="Settings">
+      <EnvironmentsMap onAddEnvironment={() => {}} renderSavedEnvironment={() => null} />
+    </AppRouteModal>,
+    { router: "/settings/connections" },
+  );
+
+describe("EnvironmentsMap", () => {
+  it("clears the selection on Esc before Settings closes", async () => {
+    await using _screen = await renderSettingsMap();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const browser = page.getByRole("button", { name: "This browser", exact: true });
+
+    await expect.element(settings).toHaveFocus();
+    await browser.click();
+    await expect.element(browser).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(browser).toHaveAttribute("aria-pressed", "false");
+    expect(settings.element()).toHaveAttribute("data-open");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+  });
+
+  it("clears the selection on Esc when a click does not focus the machine", async () => {
+    await using _screen = await renderSettingsMap();
+    const keepFocus = (event: MouseEvent) => event.preventDefault();
+    document.addEventListener("mousedown", keepFocus, true);
+    using _keepFocus = {
+      [Symbol.dispose]: () => document.removeEventListener("mousedown", keepFocus, true),
+    };
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const browser = page.getByRole("button", { name: "This browser", exact: true });
+
+    await expect.element(settings).toHaveFocus();
+    await browser.click();
+    await expect.element(browser).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(browser).toHaveAttribute("aria-pressed", "false");
+    expect(settings.element()).toHaveAttribute("data-open");
+  });
+
+  it("clears the selection on Esc from the details before Settings closes", async () => {
+    await using _screen = await renderSettingsMap();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const browser = page.getByRole("button", { name: "This browser", exact: true });
+    const details = page.getByRole("group", { name: "Details" });
+
+    await expect.element(settings).toHaveFocus();
+    await browser.click();
+    await expect.element(browser).toHaveAttribute("aria-pressed", "true");
+    (details.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(browser).toHaveAttribute("aria-pressed", "false");
+    expect(settings.element()).toHaveAttribute("data-open");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+  });
+
+  it("clears a stack's filter on Esc before Settings closes", async () => {
+    const graph = buildFleetGraph({
+      clientLabel: "This browser",
+      environments: [hub],
+      now: linkedAt,
+    });
+    const [stack] = fleetStacks(graph, new Set());
+    const onSelect = vi.fn();
+    await using _screen = await render(
+      <AppRouteModal label="Settings">
+        <FleetDetails
+          graph={graph}
+          stacks={[stack!]}
+          environments={[]}
+          selection={{ kind: "stack", id: stack!.id }}
+          found={null}
+          onSelect={onSelect}
+          onLinkFrom={() => {}}
+          onLinkBack={() => {}}
+          onToggleStack={() => {}}
+          renderSavedEnvironment={() => null}
+          onAddEnvironment={() => {}}
+        />
+      </AppRouteModal>,
+      { router: "/settings/connections" },
+    );
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const filter = page.getByRole("searchbox", { name: "Filter these machines by name" });
+
+    await filter.fill("vm-1");
+    await expect.element(page.getByRole("status")).toHaveTextContent("2 of 10");
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(filter).toHaveValue("");
+    expect(settings.element()).toHaveAttribute("data-open");
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await filter.fill("vm-1");
+    for (const composition of [
+      { isComposing: true, keyCode: 27 },
+      { isComposing: false, keyCode: 229 },
+    ]) {
+      await act(() => {
+        filter
+          .element()
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", ...composition, bubbles: true }),
+          );
+      });
+      await expect.element(filter).toHaveValue("vm-1");
+      expect(settings.element()).toHaveAttribute("data-open");
+    }
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(filter).toHaveValue("");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+  });
+
+  it("keeps the map search on Escape and Enter that belong to an IME", async () => {
+    await using _screen = await renderSettingsMap();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const desk = page.getByRole("button", { name: /^Desk/ });
+    const mapSearch = page.getByRole("searchbox", { name: "Find a machine on the map" });
+
+    await expect.element(mapSearch).toHaveAttribute("type", "text");
+    await mapSearch.fill("Desk");
+
+    for (const composition of [
+      { isComposing: true, keyCode: 27 },
+      { isComposing: false, keyCode: 229 },
+    ]) {
+      await act(() => {
+        mapSearch
+          .element()
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", ...composition, bubbles: true }),
+          );
+      });
+      await expect.element(mapSearch).toHaveValue("Desk");
+      expect(settings.element()).toHaveAttribute("data-open");
+    }
+
+    for (const composition of [
+      { isComposing: true, keyCode: 13 },
+      { isComposing: false, keyCode: 229 },
+    ]) {
+      await act(() => {
+        mapSearch.element().dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            ...composition,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      await expect.element(desk).toHaveAttribute("aria-pressed", "false");
+    }
+
+    await act(() => {
+      mapSearch.element().dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          isComposing: false,
+          keyCode: 13,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await expect.element(desk).toHaveAttribute("aria-pressed", "true");
+
+    await mapSearch.click();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(mapSearch).toHaveValue("");
+    expect(settings.element()).toHaveAttribute("data-open");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+  });
+});
