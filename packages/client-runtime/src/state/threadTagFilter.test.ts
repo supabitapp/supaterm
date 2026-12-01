@@ -2,7 +2,12 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { threadKey } from "./entities.ts";
-import { hiddenThreadKeys, NO_HIDDEN_THREADS, visibleLinkedThreads } from "./threadTagFilter.ts";
+import {
+  hiddenThreadKeys,
+  NO_HIDDEN_THREADS,
+  threadRouteTagVisibility,
+  visibleLinkedThreads,
+} from "./threadTagFilter.ts";
 
 const local = EnvironmentId.make("local");
 const linked = EnvironmentId.make("linked");
@@ -123,5 +128,40 @@ describe("hiddenThreadKeys", () => {
       new Set([parentKey]),
     );
     expect([...archived]).toEqual([key(linked, "delegated-from-private")]);
+  });
+});
+
+describe("threadRouteTagVisibility", () => {
+  const input = {
+    ref: { environmentId: linked, threadId: ThreadId.make("child") },
+    hiddenKeys: new Set([key(local, "private")]),
+    hidingAnywhere: true,
+    membership: "pending" as const,
+    loadedParentKey: null,
+  };
+
+  it("waits for an unlisted thread before deciding it is hidden", () => {
+    expect(threadRouteTagVisibility(input)).toBe("pending");
+    expect(threadRouteTagVisibility({ ...input, membership: "unlisted" as const })).toBe("hidden");
+    expect(threadRouteTagVisibility({ ...input, hidingAnywhere: false })).toBe("visible");
+    expect(threadRouteTagVisibility({ ...input, membership: "listed" })).toBe("visible");
+    expect(threadRouteTagVisibility({ ...input, ref: null })).toBe("visible");
+  });
+
+  it("opens an unlisted child only through a loaded visible parent", () => {
+    const confirmed = { ...input, membership: "unlisted" as const };
+    expect(threadRouteTagVisibility({ ...confirmed, loadedParentKey: key(local, "plain") })).toBe(
+      "visible",
+    );
+    expect(threadRouteTagVisibility({ ...confirmed, loadedParentKey: key(local, "private") })).toBe(
+      "hidden",
+    );
+    expect(
+      threadRouteTagVisibility({
+        ...confirmed,
+        membership: "listed",
+        ref: { environmentId: local, threadId: ThreadId.make("private") },
+      }),
+    ).toBe("hidden");
   });
 });
