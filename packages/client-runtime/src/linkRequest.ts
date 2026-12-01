@@ -199,7 +199,7 @@ export function linkableMachine(
  * keeps those that answer as it.
  */
 export function machineLinkInput(
-  machine: LinkableMachine,
+  machine: Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">,
   pairingCode: string,
   access: AuthMcpClientAccess,
 ): PeerLinkCreateInput | null {

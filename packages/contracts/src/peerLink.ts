@@ -90,8 +90,22 @@ export class PeerLinkError extends Schema.TaggedError<PeerLinkError>()("PeerLink
     "disabled",
   ]),
   message: Schema.String,
+  answeredAs: Schema.optionalKey(Schema.String),
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
+
+export type PeerLinkFailureKind = "unreachable" | "code_refused" | "wrong_environment" | "other";
+
+export const peerLinkFailureKind = (
+  error: Pick<PeerLinkError, "reason" | "answeredAs">,
+): PeerLinkFailureKind =>
+  error.answeredAs !== undefined
+    ? "wrong_environment"
+    : error.reason === "unreachable" || error.reason === "not_a_supaterm_environment"
+      ? "unreachable"
+      : error.reason === "pairing_rejected"
+        ? "code_refused"
+        : "other";
 
 /**
  * Where an environment serves one of its threads to an environment linked to it, signed in with

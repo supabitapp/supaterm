@@ -136,6 +136,10 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
       tag: WS_METHODS.peerLinksLink,
       onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
     }),
+    linkInBatch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:link-in-batch",
+      tag: WS_METHODS.peerLinksLink,
+    }),
     unlink: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:unlink",
       tag: WS_METHODS.peerLinksUnlink,

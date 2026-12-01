@@ -119,6 +119,9 @@ export class PeerLinks extends Context.Service<
   PeerLinks,
   {
     readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
+    readonly linkUnlessLinked: (
+      input: PeerLinkCreateInput,
+    ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
     /** The unexpired links' names, from what is stored, without asking any peer. */
     readonly names: Effect.Effect<ReadonlyArray<PeerLinkName>, PeerLinkError>;
@@ -198,7 +201,7 @@ const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (url: string) {
   if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
     return yield* new PeerLinkError({
       reason: "unreachable",
-      message: `${url} is not an http or https address.`,
+      message: "That address is not an http or https address.",
     });
   }
   if (
@@ -208,7 +211,7 @@ const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (url: string) {
   ) {
     return yield* new PeerLinkError({
       reason: "unreachable",
-      message: `${url} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
+      message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
     });
   }
   return parsed.origin;
@@ -539,6 +542,7 @@ const make = Effect.gen(function* () {
             return yield* new PeerLinkError({
               reason: "unreachable",
               message: `${origin} answered as another environment, ${descriptor.label}.`,
+              answeredAs: descriptor.label,
             });
           }
           return { origin, descriptor };
@@ -550,12 +554,14 @@ const make = Effect.gen(function* () {
     );
     const first = matching[0];
     if (first === undefined) {
-      const reasons = checked.flatMap((result) =>
-        Result.isFailure(result) ? [result.failure.message] : [],
+      const failures = checked.flatMap((result) =>
+        Result.isFailure(result) ? [result.failure] : [],
       );
+      const answeredAs = failures.find((failure) => failure.answeredAs !== undefined)?.answeredAs;
       return yield* new PeerLinkError({
         reason: "unreachable",
-        message: `This environment could not reach ${name}: ${reasons.join(" ")}`,
+        message: `This environment could not reach ${name}: ${failures.map((failure) => failure.message).join(" ")}`,
+        ...(answeredAs === undefined ? {} : { answeredAs }),
       });
     }
     // Each address is kept once, even when two spellings share an origin.
@@ -576,6 +582,7 @@ const make = Effect.gen(function* () {
   const linkAt = Effect.fn("PeerLinks.linkAt")(function* (
     input: PeerLinkCreateInput,
     urls: ReadonlyArray<string>,
+    keepLinked: boolean,
   ) {
     // The user picked a machine: link through the addresses that answer as
     // it, so one that now answers as another never receives the pairing code.
@@ -588,21 +595,22 @@ const make = Effect.gen(function* () {
             input.expectedLabel ?? input.expectedEnvironmentId,
             input.relayUrl,
           );
-    // Anything can answer as a linked machine, so an address alone renews its
-    // link only where the link already reaches it, and never moves it.
-    if (input.expectedEnvironmentId === undefined) {
-      const row = yield* readRow(peer.environmentId);
-      const existing = Option.isSome(row) ? yield* toLink(row.value) : undefined;
-      if (
-        existing !== undefined &&
-        DateTime.isGreaterThan(existing.expiresAt, yield* DateTime.now) &&
-        !existing.urls.includes(primary)
-      ) {
-        return yield* new PeerLinkError({
-          reason: "pairing_rejected",
-          message: `${primary} answers as ${existing.label}, which is already linked at another address. If ${existing.label} moved, forget that link first.`,
-        });
-      }
+    const row = yield* readRow(peer.environmentId);
+    const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;
+    const current =
+      stored !== undefined && DateTime.isGreaterThan(stored.expiresAt, yield* DateTime.now)
+        ? stored
+        : undefined;
+    if (keepLinked && current !== undefined) return { link: current, alreadyLinked: true };
+    if (
+      input.expectedEnvironmentId === undefined &&
+      current !== undefined &&
+      !current.urls.includes(primary)
+    ) {
+      return yield* new PeerLinkError({
+        reason: "pairing_rejected",
+        message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
+      });
     }
     const self = yield* environment.getDescriptor;
     if (peer.environmentId === self.environmentId) {
@@ -679,16 +687,19 @@ const make = Effect.gen(function* () {
         Effect.ignore,
       );
     }
-    return linked;
+    return { link: linked, alreadyLinked: false };
   });
 
-  const link: PeerLinks["Service"]["link"] = Effect.fn("PeerLinks.link")(function* (input) {
+  const linkWith = Effect.fn("PeerLinks.link")(function* (
+    input: PeerLinkCreateInput,
+    keepLinked: boolean,
+  ) {
     const urls = [input.url, ...(input.alternateUrls ?? [])];
     if (relayRefused !== undefined && (input.relayUrl !== undefined || urls.some(isRelayAddress))) {
       return yield* relayRefused;
     }
     // A tunnel opened for an address that never became a link has no one to close it.
-    return yield* linkAt(input, urls).pipe(
+    return yield* linkAt(input, urls, keepLinked).pipe(
       Effect.ensuring(releaseUnlinked(urls.flatMap((url) => relayAddressOf(url) ?? []))),
     );
   });
@@ -919,7 +930,8 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
 
   return PeerLinks.of({
-    link,
+    link: (input) => linkWith(input, false).pipe(Effect.map((result) => result.link)),
+    linkUnlessLinked: (input) => linkWith(input, true),
     list,
     names,
     get,
