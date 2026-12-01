@@ -25,6 +25,8 @@ import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as RcMap from "effect/RcMap";
+import * as Semaphore from "effect/Semaphore";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
@@ -579,22 +581,12 @@ const make = Effect.gen(function* () {
     return { primary, peer: yield* probe(primary, relayUrl), origins };
   });
 
-  const linkAt = Effect.fn("PeerLinks.linkAt")(function* (
+  const linkGates = yield* RcMap.make({ lookup: (_id: EnvironmentId) => Semaphore.make(1) });
+  const saveLink = Effect.fn("PeerLinks.saveLink")(function* (
     input: PeerLinkCreateInput,
-    urls: ReadonlyArray<string>,
+    { primary, peer, origins }: Effect.Success<ReturnType<typeof answeringAt>>,
     keepLinked: boolean,
   ) {
-    // The user picked a machine: link through the addresses that answer as
-    // it, so one that now answers as another never receives the pairing code.
-    const { primary, peer, origins } =
-      input.expectedEnvironmentId === undefined
-        ? yield* answeringAt(urls, input.relayUrl)
-        : yield* answeringAs(
-            urls,
-            input.expectedEnvironmentId,
-            input.expectedLabel ?? input.expectedEnvironmentId,
-            input.relayUrl,
-          );
     const row = yield* readRow(peer.environmentId);
     const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;
     const current =
@@ -675,8 +667,6 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.catch(failStorage));
       return previous;
     }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
-    // Linking again replaces the old token. A racing link may leave its own
-    // behind; it is unused either way.
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
     }
@@ -690,7 +680,27 @@ const make = Effect.gen(function* () {
     return { link: linked, alreadyLinked: false };
   });
 
-  const linkWith = Effect.fn("PeerLinks.link")(function* (
+  const linkAt = Effect.fn("PeerLinks.linkAt")(function* (
+    input: PeerLinkCreateInput,
+    urls: ReadonlyArray<string>,
+    keepLinked: boolean,
+  ) {
+    // The user picked a machine: link through the addresses that answer as
+    // it, so one that now answers as another never receives the pairing code.
+    const target =
+      input.expectedEnvironmentId === undefined
+        ? yield* answeringAt(urls, input.relayUrl)
+        : yield* answeringAs(
+            urls,
+            input.expectedEnvironmentId,
+            input.expectedLabel ?? input.expectedEnvironmentId,
+            input.relayUrl,
+          );
+    const gate = yield* RcMap.get(linkGates, target.peer.environmentId);
+    return yield* gate.withPermits(1)(saveLink(input, target, keepLinked));
+  }, Effect.scoped);
+
+  const linkWith = Effect.fn("PeerLinks.linkWith")(function* (
     input: PeerLinkCreateInput,
     keepLinked: boolean,
   ) {
@@ -930,8 +940,10 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
 
   return PeerLinks.of({
-    link: (input) => linkWith(input, false).pipe(Effect.map((result) => result.link)),
-    linkUnlessLinked: (input) => linkWith(input, true),
+    link: Effect.fn("PeerLinks.link")((input) =>
+      linkWith(input, false).pipe(Effect.map((result) => result.link)),
+    ),
+    linkUnlessLinked: Effect.fn("PeerLinks.linkUnlessLinked")((input) => linkWith(input, true)),
     list,
     names,
     get,

@@ -52,7 +52,7 @@ it.effect("links a file of environments, reports each line, and fails when one d
       const file = NodePath.join(baseDir, "fleet.txt");
       yield* fs.writeFileString(
         file,
-        `# fleet\n${one.url} ${firstCode}\n\n${two.url} not-a-code\n${three.url} ${thirdCode}\n`,
+        `# fleet\n${one.url} ${firstCode}\n${one.url} ${firstCode}\n\n${two.url} not-a-code\n${three.url} ${thirdCode}\n`,
       );
       const link = (from: string) =>
         runCli(["environment", "link", "--from", from, "--access", "auto", "--base-dir", baseDir]);
@@ -75,12 +75,12 @@ it.effect("links a file of environments, reports each line, and fails when one d
       });
 
       const failed = yield* link(file).pipe(Effect.flip);
-      expect(failed).toMatchObject({ _tag: "EnvironmentLinkBatchError", failed: 1, total: 3 });
+      expect(failed).toMatchObject({ _tag: "EnvironmentLinkBatchError", failed: 1, total: 4 });
       const report = (yield* reports).at(-1) ?? "";
       expect(report).toContain(`${one.url}: linked VM 1 (environment-vm-1) with auto access`);
       expect(report).toContain(`${two.url}: code refused: `);
       expect(report).toContain(`${three.url}: linked VM 3 (environment-vm-3) with auto access`);
-      expect(report).toContain("2 of 3 linked.");
+      expect(report).toContain("3 of 4 linked.");
       expect(report).not.toContain(firstCode);
       expect(report).not.toContain("not-a-code");
       expect((yield* one.linkedSessions).length).toBe(1);
