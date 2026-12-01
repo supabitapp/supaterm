@@ -394,7 +394,7 @@ export function isServerNetworkAccessible(input: {
   readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
-  return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
+  return input.authPolicy !== null && (input.directEndpoints?.length ?? 0) > 0;
 }
 
 export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): string {
