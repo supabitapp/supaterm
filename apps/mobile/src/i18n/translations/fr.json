@@ -465,6 +465,8 @@
   "c09ce526c60f71ba": "Tout appareil autorisé par les règles d’accès de votre tailnet peut se connecter.",
   "bb6f7d371555a373": "Seuls les appareils connectés au compte Tailscale de cette machine peuvent s’y connecter.",
   "e6bccf5373764fcd": "Seuls les appareils connectés en tant que {login} peuvent s’y connecter.",
+  "31b2ed8551efd2ce": "{count, plural, =1 {Seuls les appareils connectés au compte Tailscale de cette machine ou à un autre compte peuvent s’y connecter.} other {Seuls les appareils connectés au compte Tailscale de cette machine ou à l’un des {count} autres comptes peuvent s’y connecter.}}",
+  "931a98bc22adf5ad": "{count, plural, =1 {Seuls les appareils connectés en tant que {login} ou avec un autre compte peuvent s’y connecter.} other {Seuls les appareils connectés en tant que {login} ou avec l’un des {count} autres comptes peuvent s’y connecter.}}",
   "baacb594c090d664": "Connecté en tant que {login}",
   "9079b231564e43e0": "Avec les tags {tags}",
   "ad81f8bf20c37051": "La connexion a expiré. Reconnectez-vous.",

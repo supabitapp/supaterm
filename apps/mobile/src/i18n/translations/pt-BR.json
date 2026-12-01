@@ -465,6 +465,8 @@
   "c09ce526c60f71ba": "Qualquer dispositivo permitido pelas regras de acesso da sua tailnet pode se conectar.",
   "bb6f7d371555a373": "Somente dispositivos com login na conta do Tailscale desta máquina podem se conectar.",
   "e6bccf5373764fcd": "Somente dispositivos conectados como {login} podem se conectar.",
+  "31b2ed8551efd2ce": "{count, plural, =1 {Somente dispositivos com login na conta do Tailscale desta máquina ou em outra conta podem se conectar.} other {Somente dispositivos com login na conta do Tailscale desta máquina ou em uma de outras {count} contas podem se conectar.}}",
+  "931a98bc22adf5ad": "{count, plural, =1 {Somente dispositivos conectados como {login} ou com outra conta podem se conectar.} other {Somente dispositivos conectados como {login} ou com uma de outras {count} contas podem se conectar.}}",
   "baacb594c090d664": "Conectado como {login}",
   "9079b231564e43e0": "Tags: {tags}",
   "ad81f8bf20c37051": "O login expirou. Entre novamente.",

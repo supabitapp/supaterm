@@ -15,7 +15,7 @@ import {
   TAILSCALE_DNS_ADMIN_URL,
   tailnetAdmissionDescription,
 } from "@supaterm/client-runtime/tailnet/view";
-import { CheckIcon, CopyIcon, XIcon } from "@supaterm/icons";
+import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -28,18 +28,14 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { tailnetEnvironment } from "~/state/tailnet";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { Badge } from "../ui/badge";
 import { Button, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import {
-  addAllowedTailnetLogin,
   normalizeTailnetHostnameDraft,
-  tailnetControlUrlDraftError,
   tailnetHostnameDraftError,
 } from "./BuiltInTailscaleSettings.logic";
-import { SettingsDisclosure } from "./SettingsDisclosure";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useTailnetView } from "./useTailnetView";
@@ -93,8 +89,6 @@ export function BuiltInTailscaleSettings({
   const lock = (path: string) => managedSettingDenial([policy], [path], m);
   const admissionManaged = lock("tailnet.admission");
   const hostnameManaged = lock("tailnet.hostname");
-  const allowedLoginsManaged = lock("tailnet.allowedLogins");
-  const controlUrlManaged = lock("tailnet.controlUrl");
 
   const startSignIn = async () => {
     if (signIn.phase === "requesting" || !readEnvironmentScope(environmentId, AuthAccessWriteScope))
@@ -275,7 +269,7 @@ export function BuiltInTailscaleSettings({
         <>
           <SettingsRow
             title={gt("Limit access to your Tailscale account")}
-            description={tailnetAdmissionDescription(settings.admission, ownerLogin, m)}
+            description={tailnetAdmissionDescription(settings, ownerLogin, m)}
             managed={admissionManaged}
             control={
               <Switch
@@ -293,44 +287,6 @@ export function BuiltInTailscaleSettings({
             managed={hostnameManaged}
             onCommit={(hostname, restore) => patch({ hostname }, restore)}
           />
-          <SettingsDisclosure title={<T>Advanced</T>}>
-            {settings.admission === "owner" ? (
-              <AllowedLoginsRow
-                allowed={settings.allowedLogins}
-                disabled={!canWrite}
-                managed={allowedLoginsManaged}
-                onChange={(allowedLogins) => patch({ allowedLogins })}
-              />
-            ) : null}
-            <DraftRow
-              title={gt("Control server")}
-              description={gt("Leave empty for Tailscale. Enter a Headscale URL to use your own.")}
-              ariaLabel={gt("Tailscale control server URL")}
-              placeholder="Tailscale"
-              value={settings.controlUrl}
-              validate={(draft) => tailnetControlUrlDraftError(draft, m)}
-              actionLabel={gt("Save")}
-              disabled={!canWrite}
-              managed={controlUrlManaged}
-              onCommit={async (controlUrl, restore) => {
-                if (settings.enabled) {
-                  const confirmed = await requestConfirmDialog(
-                    controlUrl === ""
-                      ? gt(
-                          "Use Tailscale's control server?\nBuilt-in Tailscale restarts, and you may need to sign in again.",
-                        )
-                      : gt(
-                          "Use {controlUrl} as the control server?\nBuilt-in Tailscale restarts, and you may need to sign in again.",
-                          { controlUrl },
-                        ),
-                  );
-                  if (confirmed !== true) return false;
-                }
-                patch({ controlUrl }, restore);
-                return true;
-              }}
-            />
-          </SettingsDisclosure>
         </>
       ) : null}
     </SettingsSection>
@@ -394,147 +350,6 @@ function HostnameRow({
             if (event.key === "Escape") setDraft(null);
           }}
         />
-      }
-    />
-  );
-}
-
-function AllowedLoginsRow({
-  allowed,
-  disabled,
-  managed,
-  onChange,
-}: {
-  readonly allowed: ReadonlyArray<string>;
-  readonly disabled: boolean;
-  readonly managed: string | undefined;
-  readonly onChange: (allowed: ReadonlyArray<string>) => void;
-}) {
-  const gt = useGT();
-  const [draft, setDraft] = useState("");
-  const next = addAllowedTailnetLogin(allowed, draft);
-  const locked = disabled || managed !== undefined;
-  const add = () => {
-    if (next === null || locked) return;
-    onChange(next);
-    setDraft("");
-  };
-  return (
-    <SettingsRow
-      title={gt("Also allow")}
-      description={gt("Other Tailscale accounts that can connect.")}
-      managed={managed}
-      control={
-        <>
-          <Input
-            size="sm"
-            aria-label={gt("Tailscale login to allow")}
-            placeholder="name@example.com"
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={disabled}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") add();
-            }}
-          />
-          <Button size="sm" variant="outline" disabled={disabled || next === null} onClick={add}>
-            <T>Add</T>
-          </Button>
-        </>
-      }
-    >
-      {allowed.length > 0 ? (
-        <ul className="flex flex-wrap gap-1 pb-1.5">
-          {allowed.map((login) => (
-            <li key={login}>
-              <Badge size="control" variant="outline">
-                {login}
-                <Button
-                  size="icon-micro"
-                  variant="ghost-muted"
-                  aria-label={gt("Remove {login}", { login })}
-                  disabled={locked}
-                  onClick={() => onChange(allowed.filter((existing) => existing !== login))}
-                >
-                  <XIcon />
-                </Button>
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </SettingsRow>
-  );
-}
-
-function DraftRow({
-  title,
-  description,
-  ariaLabel,
-  placeholder,
-  value,
-  normalize,
-  validate,
-  actionLabel,
-  disabled,
-  managed,
-  onCommit,
-}: {
-  readonly title: string;
-  readonly description: string;
-  readonly ariaLabel: string;
-  readonly placeholder?: string;
-  readonly value: string;
-  readonly normalize?: (draft: string) => string;
-  readonly validate: (draft: string) => string | null;
-  readonly actionLabel: string;
-  readonly disabled: boolean;
-  readonly managed: string | undefined;
-  readonly onCommit: (value: string, restore: () => void) => Promise<boolean>;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value;
-  const error = draft === null ? null : validate(draft);
-  const changed = draft !== null && draft.trim() !== value;
-  const commit = async () => {
-    if (disabled || !changed || error !== null) return;
-    const committed = shown.trim();
-    if (await onCommit(committed, () => setDraft(committed))) setDraft(null);
-  };
-  return (
-    <SettingsRow
-      title={title}
-      description={description}
-      status={error ? <span className="block text-destructive">{error}</span> : null}
-      managed={managed}
-      control={
-        <>
-          <Input
-            size="sm"
-            aria-label={ariaLabel}
-            placeholder={placeholder}
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={disabled}
-            value={shown}
-            onChange={(event) =>
-              setDraft(normalize ? normalize(event.target.value) : event.target.value)
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void commit();
-            }}
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={disabled || !changed || error !== null}
-            onClick={() => void commit()}
-          >
-            {actionLabel}
-          </Button>
-        </>
       }
     />
   );

@@ -235,10 +235,32 @@ describe("tailnetView", () => {
 
 describe("tailnetAdmissionDescription", () => {
   it.each([
-    ["owner", "ada@example.com", "Only devices signed in as ada@example.com can connect."],
-    ["owner", null, "Only devices signed in to this machine's Tailscale account can connect."],
-    ["tailnet", "ada@example.com", "Any device your tailnet's access rules allow can connect."],
-  ] as const)("describes %s admission", (admission, ownerLogin, description) => {
-    expect(tailnetAdmissionDescription(admission, ownerLogin)).toBe(description);
-  });
+    ["owner", [], "ada@example.com", "Only devices signed in as ada@example.com can connect."],
+    ["owner", [], null, "Only devices signed in to this machine's Tailscale account can connect."],
+    [
+      "owner",
+      ["grace@example.com"],
+      "ada@example.com",
+      "Only devices signed in as ada@example.com or one other account can connect.",
+    ],
+    [
+      "owner",
+      ["grace@example.com", "linus@example.com"],
+      null,
+      "Only devices signed in to this machine's Tailscale account or 2 other accounts can connect.",
+    ],
+    [
+      "tailnet",
+      ["grace@example.com"],
+      "ada@example.com",
+      "Any device your tailnet's access rules allow can connect.",
+    ],
+  ] as const)(
+    "describes %s admission with %j",
+    (admission, allowedLogins, ownerLogin, description) => {
+      expect(tailnetAdmissionDescription({ admission, allowedLogins }, ownerLogin)).toBe(
+        description,
+      );
+    },
+  );
 });

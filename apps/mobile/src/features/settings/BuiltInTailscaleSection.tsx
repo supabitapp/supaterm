@@ -223,7 +223,7 @@ export function BuiltInTailscaleSection({
         <SettingsToggleRow
           label={gt("Limit access to your Tailscale account")}
           description={withReason(
-            tailnetAdmissionDescription(settings.admission, ownerLogin, m),
+            tailnetAdmissionDescription(settings, ownerLogin, m),
             admissionLock,
           )}
           value={settings.admission === "owner"}

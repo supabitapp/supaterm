@@ -26,7 +26,7 @@ export function useCommandPaletteTailnetItems(): ReadonlyArray<CommandPaletteAct
       kind: "action",
       value: "action:tailnet:set-up",
       title: gt("Set up built-in Tailscale"),
-      searchTerms: ["tailscale", "tailnet", "headscale", "remote", "vpn", "sign in"],
+      searchTerms: ["tailscale", "tailnet", "remote", "vpn", "sign in"],
       icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({

@@ -227,9 +227,9 @@ the Tailscale app. It appears in your tailnet as its own device, named
 Devices you connect from still need the Tailscale app. Pairing still decides what
 each device can do; Tailscale only decides who can reach the machine. **Limit
 access to your Tailscale account** is on by default, so only that account can
-reach the machine. Turn it off to let your tailnet's access rules decide. Under
-**Advanced** you can allow other accounts or use your own control server, such as
-Headscale.
+reach the machine. Turn it off to let your tailnet's access rules decide. To use
+your own control server, such as Headscale, run
+`supaterm tailscale on --control-url <url>`.
 
 HTTPS needs MagicDNS and HTTPS certificates turned on for your tailnet; see
 [Tailscale's HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates).

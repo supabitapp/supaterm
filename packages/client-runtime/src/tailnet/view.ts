@@ -1,7 +1,6 @@
 import {
   type ManagedPolicySummary,
   tailnetHostname,
-  type TailnetAdmission,
   type TailnetHttpsState,
   type TailnetOwner,
   type TailnetSettings,
@@ -74,16 +73,32 @@ interface TailnetViewInput {
 }
 
 export function tailnetAdmissionDescription(
-  admission: TailnetAdmission,
+  settings: Pick<TailnetSettings, "admission" | "allowedLogins">,
   ownerLogin: string | null,
   resolve: MFunctionType = mFallback,
 ): string {
-  if (admission === "tailnet") {
+  if (settings.admission === "tailnet") {
     return resolve(msg("Any device your tailnet's access rules allow can connect."));
   }
+  const count = settings.allowedLogins.length;
+  if (count === 0) {
+    return ownerLogin === null
+      ? resolve(msg("Only devices signed in to this machine's Tailscale account can connect."))
+      : resolve(msg("Only devices signed in as {login} can connect.", { login: ownerLogin }));
+  }
   return ownerLogin === null
-    ? resolve(msg("Only devices signed in to this machine's Tailscale account can connect."))
-    : resolve(msg("Only devices signed in as {login} can connect.", { login: ownerLogin }));
+    ? resolve(
+        msg(
+          "{count, plural, =1 {Only devices signed in to this machine's Tailscale account or one other account can connect.} other {Only devices signed in to this machine's Tailscale account or {count} other accounts can connect.}}",
+          { count },
+        ),
+      )
+    : resolve(
+        msg(
+          "{count, plural, =1 {Only devices signed in as {login} or one other account can connect.} other {Only devices signed in as {login} or {count} other accounts can connect.}}",
+          { count, login: ownerLogin },
+        ),
+      );
 }
 
 function ownerDetail(owner: TailnetOwner, resolve: MFunctionType): string {
