@@ -288,6 +288,8 @@ const OVERRIDE_KEYS_OLDER_CLIENTS_OMIT = [
   "threadTitleInstructions",
   "sidebarAutoMarkDoneKeepPullRequests",
   "speechProjectCustomWords",
+  "mcpServers",
+  "disabledSkills",
 ] as const;
 
 function withStoredWorktreeRules(
@@ -362,6 +364,7 @@ export function applyServerSettingsPatch(
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     secretProviders: secretProvidersPatch,
+    mcpServers: mcpServersPatch,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectSettingsOverrideRemovals,
@@ -572,6 +575,10 @@ export function applyServerSettingsPatch(
           ),
         }
       : {}),
+    ...(mcpServersPatch !== undefined
+      ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
+      : {}),
+    ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
     ...(secretProvidersPatch !== undefined
       ? { secretProviders: mergeSettingsEntries(current.secretProviders, secretProvidersPatch) }
       : {}),

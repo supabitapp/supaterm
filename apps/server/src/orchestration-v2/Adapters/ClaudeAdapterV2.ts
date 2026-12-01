@@ -99,6 +99,7 @@ import {
   isRuntimeModeAbove,
   parseGoalCommand,
   type MessageId,
+  mcpServerVariableRecord,
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
@@ -129,6 +130,7 @@ import {
   type ProviderUserInputAnswers,
   type ProviderThreadId,
   type RunId,
+  type ResolvedMcpServer,
   type ThreadId,
 } from "@supaterm/contracts";
 
@@ -2697,7 +2699,7 @@ export function makeClaudeQueryOptions(input: {
           harness: "Claude Code",
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
         }) +
-          (input.mcpServers === undefined
+          (input.mcpServers?.supaterm === undefined
             ? ""
             : SUPATERM_ORCHESTRATION_INSTRUCTIONS +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
@@ -2833,6 +2835,7 @@ export const CLAUDE_READ_ONLY_SUPATERM_MCP_ALLOWED_TOOLS: ReadonlyArray<string> 
   "mcp__supaterm__supaterm_preview_list",
   "mcp__supaterm__supaterm_environment_read",
   "mcp__supaterm__supaterm_environment_links",
+  "mcp__supaterm__supaterm_mcp_servers_read",
   "mcp__supaterm__supaterm_theme_read",
   "mcp__supaterm__html_preview",
   "mcp__supaterm__html_render",
@@ -2855,17 +2858,20 @@ export function claudeMcpQueryOverrides(input: {
 }): {
   readonly allowedTools?: ReadonlyArray<string>;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
+  readonly sdkSettings?: ClaudeSdkSettings;
 } {
   const session = input.mcpSession;
   if (session === undefined) {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
+  const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   const mcpAllowedTools = input.readOnlySandbox
     ? CLAUDE_READ_ONLY_SUPATERM_MCP_ALLOWED_TOOLS
     : [CLAUDE_SUPATERM_MCP_TOOL_WILDCARD];
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
+      ...claudeUserMcpServers(tools.servers),
       supaterm: {
         type: "http",
         url: session.endpoint,
@@ -2875,7 +2881,60 @@ export function claudeMcpQueryOverrides(input: {
         timeout: CLAUDE_SUPATERM_MCP_TOOL_TIMEOUT_MS,
       },
     },
+    ...(tools.disabledSkills.length === 0
+      ? {}
+      : {
+          sdkSettings: {
+            skillOverrides: Object.fromEntries(
+              tools.disabledSkills.map((name) => [name, "off" as const]),
+            ),
+          },
+        }),
   };
+}
+
+function claudeUserMcpServers(
+  servers: ReadonlyArray<ResolvedMcpServer>,
+): NonNullable<ClaudeQueryOptions["mcpServers"]> {
+  return Object.fromEntries(
+    servers.map((server) => [
+      server.name,
+      server.transport.type === "stdio"
+        ? {
+            type: "stdio" as const,
+            command: server.transport.command,
+            args: [...server.transport.args],
+            env: mcpServerVariableRecord(server.transport.env),
+          }
+        : claudeHttpMcpServer(server.transport),
+    ]),
+  );
+}
+
+type ClaudeHttpMcpServer = Extract<
+  NonNullable<ClaudeQueryOptions["mcpServers"]>[string],
+  { type: "http" }
+>;
+
+/**
+ * The CLI reads a pre-registered OAuth client from `oauth` (`claude mcp add --client-id` writes
+ * the same shape), though the SDK's config type does not list it yet.
+ */
+function claudeHttpMcpServer(transport: Extract<ResolvedMcpServer["transport"], { type: "http" }>) {
+  const { oauth } = transport;
+  return {
+    type: "http" as const,
+    url: transport.url,
+    headers: mcpServerVariableRecord(transport.headers),
+    ...(oauth === undefined
+      ? {}
+      : {
+          oauth: {
+            clientId: oauth.clientId,
+            ...(oauth.clientSecret?.value ? { clientSecret: oauth.clientSecret.value } : {}),
+          },
+        }),
+  } as ClaudeHttpMcpServer;
 }
 
 function providerSession(input: {
@@ -3805,6 +3864,18 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
   };
 }
 
+function withThreadSkillSettings(
+  launch: ClaudeSdkSettings | undefined,
+  thread: ClaudeSdkSettings | undefined,
+): ClaudeSdkSettings | undefined {
+  if (launch === undefined || thread === undefined) return launch ?? thread;
+  return {
+    ...launch,
+    ...thread,
+    skillOverrides: { ...launch.skillOverrides, ...thread.skillOverrides },
+  };
+}
+
 const ClaudePromptCacheTtl = Schema.Literals(["5m", "1h"]);
 const decodeClaudePromptCacheTtl = Schema.decodeUnknownOption(ClaudePromptCacheTtl);
 const decodeClaudeSubagentCacheSettings = Schema.decodeUnknownEffect(
@@ -3852,6 +3923,7 @@ export function claudeEffectiveQueryPolicyKey(
   mcpOverrides: {
     readonly allowedTools?: ReadonlyArray<string>;
     readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
+    readonly sdkSettings?: ClaudeSdkSettings;
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
@@ -3865,6 +3937,7 @@ export function claudeEffectiveQueryPolicyKey(
         : { allowedTools: mcpOverrides.allowedTools }),
     }),
     mcpServers: mcpOverrides.mcpServers,
+    sdkSettings: mcpOverrides.sdkSettings,
   });
 }
 
@@ -13603,6 +13676,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
             ));
+          const sdkSettings = withThreadSkillSettings(launchArgSettings, mcpOverrides.sdkSettings);
           const queryOptions = makeClaudeQueryOptions({
             modelSelection: turnInput.modelSelection,
             compiledSelection,
@@ -13617,7 +13691,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               : { workspace: turnInput.runtimePolicy.workspace }),
             attachmentsDir,
             settings: adapterOptions.settings,
-            ...(launchArgSettings === undefined ? {} : { sdkSettings: launchArgSettings }),
+            ...(sdkSettings === undefined ? {} : { sdkSettings }),
             environment: claudeQueryEnvironment(
               adapterOptions.environment,
               turnInput.appThread,

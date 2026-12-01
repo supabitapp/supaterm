@@ -1,7 +1,20 @@
-import { OrchestratorMcpFailure, type ServerSettings } from "@supaterm/contracts";
+import {
+  type McpServerConfig,
+  type McpServerName,
+  type McpServerProjectOverride,
+  type McpServerVariable,
+  OrchestratorMcpFailure,
+  type ProjectId,
+  type SecretRef,
+  type ThreadId,
+  type ServerSettings,
+} from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
+import * as Project from "../../../project/ProjectService.ts";
+import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
 import * as TailnetNode from "../../../tailnet/TailnetNode.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -31,6 +44,201 @@ export function preferences(settings: ServerSettings) {
     },
   };
 }
+type McpServerEntry = McpServerConfig | McpServerProjectOverride;
+
+function mcpServersView(servers: { readonly [name: string]: McpServerEntry }) {
+  const values = (variables: ReadonlyArray<McpServerVariable>) =>
+    Object.fromEntries(
+      variables.map((variable) => [
+        variable.name,
+        variable.sensitive ? { stored: variable.value !== "" } : variable.value,
+      ]),
+    );
+  return {
+    servers: Object.fromEntries(
+      Object.entries(servers).map(([name, { enabled, transport }]) => [
+        name,
+        transport === undefined
+          ? { enabled }
+          : transport.type === "stdio"
+            ? {
+                enabled,
+                command: transport.command,
+                args: transport.args,
+                env: values(transport.env),
+              }
+            : {
+                enabled,
+                url: transport.url,
+                headers: values(transport.headers),
+                ...(transport.oauth === undefined
+                  ? {}
+                  : {
+                      oauth: {
+                        clientId: transport.oauth.clientId,
+                        ...(transport.oauth.clientSecret === undefined
+                          ? {}
+                          : {
+                              clientSecret: transport.oauth.clientSecret.sensitive
+                                ? { stored: transport.oauth.clientSecret.value !== "" }
+                                : transport.oauth.clientSecret.value,
+                            }),
+                      },
+                    }),
+              },
+      ]),
+    ),
+  };
+}
+
+type McpValue =
+  | string
+  | { readonly secretRef: SecretRef; readonly prefix?: string }
+  | { readonly stored: true };
+interface McpServerInput {
+  readonly enabled?: boolean;
+  readonly command?: string;
+  readonly args?: ReadonlyArray<string>;
+  readonly env?: { readonly [name: string]: McpValue };
+  readonly url?: string;
+  readonly headers?: { readonly [name: string]: McpValue };
+  readonly oauth?: { readonly clientId: string; readonly clientSecret?: McpValue };
+}
+const invalid = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function* (
+  server: McpServerInput,
+  existing: McpServerEntry | undefined,
+  threadId: ThreadId | undefined,
+) {
+  if ((server.command === undefined) === (server.url === undefined)) {
+    return yield* invalid("Give either `command` or `url`.");
+  }
+  if (server.command !== undefined && server.headers !== undefined) {
+    return yield* invalid("`headers` go with `url`.");
+  }
+  if (server.url !== undefined && (server.args !== undefined || server.env !== undefined)) {
+    return yield* invalid("`args` and `env` go with `command`.");
+  }
+  if (server.command !== undefined && server.oauth !== undefined) {
+    return yield* invalid("`oauth` goes with `url`.");
+  }
+  const entries = Object.entries(
+    (server.command === undefined ? server.headers : server.env) ?? {},
+  );
+  const transport = existing?.transport;
+  const sameTransport =
+    transport !== undefined && (server.command !== undefined) === (transport.type === "stdio");
+  const stored = new Set(
+    (!sameTransport ? [] : transport.type === "stdio" ? transport.env : transport.headers).flatMap(
+      (variable) => (variable.sensitive && variable.value !== "" ? [variable.name] : []),
+    ),
+  );
+  for (const [name, value] of entries) {
+    if (typeof value === "string") continue;
+    if ("stored" in value && !stored.has(name)) {
+      return yield* invalid(`No secret is stored for ${name}.`);
+    }
+    if ("secretRef" in value && threadId === undefined) {
+      return yield* invalid("A `secretRef` can only be used from the thread that asked for it.");
+    }
+  }
+  const oauthSecret = server.oauth?.clientSecret;
+  const storedOAuthSecret =
+    transport?.type === "http" &&
+    transport.oauth?.clientSecret?.sensitive === true &&
+    transport.oauth.clientSecret.value !== "";
+  if (oauthSecret !== undefined && typeof oauthSecret !== "string") {
+    if ("stored" in oauthSecret && !storedOAuthSecret) {
+      return yield* invalid("No OAuth client secret is stored for this server.");
+    }
+    if ("secretRef" in oauthSecret && threadId === undefined) {
+      return yield* invalid("A `secretRef` can only be used from the thread that asked for it.");
+    }
+  }
+  const secretRequests = yield* SecretRequests.SecretRequests;
+  const variables = yield* Effect.forEach(
+    entries,
+    ([name, value]): Effect.Effect<McpServerVariable, OrchestratorMcpFailure> =>
+      typeof value === "string"
+        ? Effect.succeed({ name, value, sensitive: false })
+        : "stored" in value
+          ? Effect.succeed({ name, value: "", sensitive: true, valueRedacted: true })
+          : secretRequests.consume({ ref: value.secretRef, threadId: threadId! }).pipe(
+              Effect.mapError((error) => invalid(error.message)),
+              Effect.map((secret) => ({
+                name,
+                value: (value.prefix ?? "") + secret,
+                sensitive: true,
+              })),
+            ),
+  );
+  const clientSecret =
+    oauthSecret === undefined
+      ? undefined
+      : typeof oauthSecret === "string"
+        ? { value: oauthSecret, sensitive: false }
+        : "stored" in oauthSecret
+          ? { value: "", sensitive: true, valueRedacted: true }
+          : yield* secretRequests.consume({ ref: oauthSecret.secretRef, threadId: threadId! }).pipe(
+              Effect.mapError((error) => invalid(error.message)),
+              Effect.map((secret) => ({
+                value: (oauthSecret.prefix ?? "") + secret,
+                sensitive: true,
+              })),
+            );
+  const oauth =
+    server.oauth === undefined
+      ? {}
+      : {
+          oauth: {
+            clientId: server.oauth.clientId,
+            ...(clientSecret === undefined ? {} : { clientSecret }),
+          },
+        };
+  return {
+    enabled: server.enabled ?? true,
+    transport:
+      server.command === undefined
+        ? { type: "http" as const, url: server.url!, headers: variables, ...oauth }
+        : {
+            type: "stdio" as const,
+            command: server.command,
+            args: server.args ?? [],
+            env: variables,
+          },
+  } satisfies McpServerConfig;
+});
+
+const projectServerEntry = Effect.fn("EnvironmentToolkit.projectServerEntry")(function* (
+  server: McpServerInput,
+  existing: McpServerProjectOverride | undefined,
+  inherited: McpServerConfig | undefined,
+  threadId: ThreadId | undefined,
+) {
+  if (server.command !== undefined || server.url !== undefined) {
+    return yield* mcpServerConfig(server, existing, threadId);
+  }
+  if (server.args !== undefined || server.env !== undefined || server.headers !== undefined) {
+    return yield* invalid(
+      "Give `command` or `url`, or only `enabled` to switch the environment's.",
+    );
+  }
+  if (inherited === undefined) {
+    return yield* invalid("The environment has no server by that name to switch.");
+  }
+  return { enabled: server.enabled ?? true } satisfies McpServerProjectOverride;
+});
+
+const requireProject = Effect.fn("EnvironmentToolkit.requireProject")(function* (
+  projectId: ProjectId,
+) {
+  const projects = yield* Project.ProjectService;
+  const project = yield* projects.getById(projectId).pipe(Effect.mapError(unavailable));
+  if (Option.isNone(project)) return yield* invalid("The project was not found.");
+});
+
 const access = Effect.gen(function* () {
   const context = yield* readCaller();
   const environment = yield* Environment.ServerEnvironment;
@@ -75,6 +283,57 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
               )
               .pipe(Effect.mapError(unavailable)),
           );
+        });
+        return yield* scope.thread === undefined
+          ? update
+          : executor.withLock(scope.thread.threadId, update);
+      }),
+  ),
+  supaterm_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
+    Effect.gen(function* () {
+      const { settings } = yield* access;
+      const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+      if (projectId === undefined) return mcpServersView(current.mcpServers);
+      yield* requireProject(projectId);
+      return mcpServersView(current.projectSettingsOverrides[projectId]?.mcpServers ?? {});
+    }),
+  ),
+  supaterm_mcp_server_update: McpToolAccess.writesEnvironment(
+    ({ projectId, name, server }, check) =>
+      Effect.gen(function* () {
+        const scope = yield* McpInvocationContext.McpInvocationContext;
+        const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+        const update = Effect.gen(function* () {
+          const { caller } = yield* check;
+          const { settings } = yield* access;
+          const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+          if (projectId !== undefined) {
+            yield* requireProject(projectId);
+            const entry =
+              server === null
+                ? null
+                : yield* projectServerEntry(
+                    server,
+                    current.projectSettingsOverrides[projectId]?.mcpServers?.[name],
+                    current.mcpServers[name],
+                    caller?.id,
+                  );
+            const saved = yield* settings
+              .updateProjectMcpServer(projectId, name, entry)
+              .pipe(Effect.mapError(unavailable));
+            return mcpServersView(saved.projectSettingsOverrides[projectId]?.mcpServers ?? {});
+          }
+          const config =
+            server === null
+              ? null
+              : yield* mcpServerConfig(server, current.mcpServers[name], caller?.id);
+          const patch: { readonly [key in McpServerName]: McpServerConfig | null } = {
+            [name]: config,
+          };
+          const saved = yield* settings
+            .updateSettings({ mcpServers: patch })
+            .pipe(Effect.mapError(unavailable));
+          return mcpServersView(saved.mcpServers);
         });
         return yield* scope.thread === undefined
           ? update
