@@ -75,19 +75,12 @@ export function TimelineMinimap({
 
   const resolvedActiveIndex =
     activeIndex !== null && activeIndex < items.length ? activeIndex : null;
-  const activeItem = resolveTimelineMinimapPreview(
-    resolvedActiveIndex === null ? null : (items[resolvedActiveIndex] ?? null),
-  );
   const navigationInteractive =
     resolveTimelineMinimapNavigationInteractive(hitStripWidth) && !passThrough;
-  const activePreview =
-    activeItem === null || resolvedActiveIndex === null
-      ? null
-      : {
-          item: activeItem,
-          top: resolveTimelineMinimapTopPercent(resolvedActiveIndex, items.length),
-        };
-  const preview = usePresence(activePreview);
+  const preview = usePresence(resolvedActiveIndex);
+  const previewItem =
+    preview.value === null ? null : resolveTimelineMinimapPreview(items[preview.value] ?? null);
+  const activeItem = preview.exiting ? null : previewItem;
   const resolvedCurrentIndex =
     currentIndex !== null && currentIndex >= 0 && currentIndex < items.length ? currentIndex : null;
   const previousItem =
@@ -254,20 +247,22 @@ export function TimelineMinimap({
                 />
               );
             })}
-            {preview.value ? (
+            {preview.value !== null && previewItem ? (
               // Display-only: it overlaps the message column, and the strip keeps tracking beneath it.
               <span
                 className="pointer-events-none absolute left-8 w-80 -translate-y-1/2"
-                style={{ top: `${preview.value.top}%` }}
+                style={{
+                  top: `${resolveTimelineMinimapTopPercent(preview.value, items.length)}%`,
+                }}
               >
                 <span
                   {...preview.props}
                   className="dropdown-glass block origin-left rounded-xl p-3 text-left text-popover-foreground shadow-xl shadow-black/25 transition-[opacity,scale] duration-150 ease-drawer data-enter:starting:scale-98 data-enter:starting:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-100 data-ending-style:ease-in motion-reduce:transition-none"
                 >
                   <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
-                    {preview.value.item.userText ?? <T>User message</T>}
+                    {previewItem.userText ?? <T>User message</T>}
                   </span>
-                  {preview.value.item.assistantText ? (
+                  {previewItem.assistantText ? (
                     <span
                       className="mt-1 max-h-[3.75rem] overflow-hidden text-muted-foreground text-sm leading-5"
                       style={{
@@ -276,7 +271,7 @@ export function TimelineMinimap({
                         WebkitLineClamp: 3,
                       }}
                     >
-                      {preview.value.item.assistantText}
+                      {previewItem.assistantText}
                     </span>
                   ) : null}
                 </span>
