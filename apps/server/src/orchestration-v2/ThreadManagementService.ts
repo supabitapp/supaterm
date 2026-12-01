@@ -43,6 +43,7 @@ import {
   RunId,
   type ScheduledTaskId,
   ThreadId,
+  threadMoveMessageId,
   type TurnItemId,
   isOrchestrationV2RunInProgress,
   OrchestrationV2RunStatus,
@@ -678,6 +679,22 @@ const make = Effect.gen(function* () {
                 }),
               ),
             );
+      case "thread.link-origin.adopt":
+        return orchestrator
+          .getThreadRecords(command.threadId, ["messages"], {
+            messageIds: [threadMoveMessageId(command.threadId)],
+          })
+          .pipe(
+            Effect.flatMap(({ thread, messages }) =>
+              messages[0]?.runId === null && messages[0].linkedSender !== undefined
+                ? assertProviderInstanceEnabled({
+                    projectId: thread.projectId,
+                    commandId: command.commandId,
+                    instanceId: thread.modelSelection.instanceId,
+                  })
+                : Effect.void,
+            ),
+          );
       case "message.dispatch":
         return orchestrator.getThreadRecords(command.threadId, []).pipe(
           Effect.flatMap((projection) =>

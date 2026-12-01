@@ -7,7 +7,6 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
-  threadMoveMessageId,
 } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,7 +45,11 @@ const request = {
   modelSelection,
   runtimeMode: "full-access" as const,
   interactionMode: "default" as const,
-  linkOrigin: { sessionId: "session-laptop", label: "Supaterm · Laptop" },
+  linkOrigin: {
+    sessionId: "session-laptop",
+    label: "Supaterm · Laptop",
+    access: "full-access" as const,
+  },
   messages: history,
   continuationPrompt: "Carry on from where you stopped on the laptop.",
 };
@@ -77,12 +80,9 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuat
                     : Effect.succeed({} as never),
                 ),
               ),
-            getThreadRecords: (threadId) =>
+            getThreadRecords: () =>
               Effect.succeed({
-                runs: [
-                  { id: RunId.make("run:continued"), userMessageId: threadMoveMessageId(threadId) },
-                  { id: RunId.make("run:later"), userMessageId: "message:later" },
-                ],
+                messages: rejectContinuation ? [] : [{ runId: RunId.make("run:continued") }],
               } as never),
           });
         }),

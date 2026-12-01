@@ -160,6 +160,8 @@ shared access declarations, not tool by tool:
   threads and not another link's;
 - it cannot change projects, settings or scheduled tasks, nor use the receiving
   environment's own links;
+- a moved thread can carry provider configuration in its imported checkout. Its continuation waits
+  until a destination user adopts it. Adoption commits the run and its start effect together.
 - its project setup scripts are skipped
   ([`ProjectSetupScriptRunner`](../../apps/server/src/project/ProjectSetupScriptRunner.ts)
   checks every path that runs them), and so are worktree layout commands: in a

@@ -276,6 +276,7 @@ const serveBox = (
       ...served,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       settings: Context.get(core, ServerSettings.ServerSettingsService),
+      threads: Context.get(core, ThreadManagement.ThreadManagementService),
     };
   });
 
@@ -706,12 +707,48 @@ it.live("a thread moved over a limited link stays fenced until its user there ad
       expect(arrived?.access).toBe("auto");
       expect(arrived !== undefined && linkOriginIsFenced(arrived)).toBe(true);
 
-      const adopt = b.orchestrator.dispatch({
+      expect((yield* b.orchestrator.getThreadProjection(moved.threadId)).runs).toHaveLength(0);
+      expect((yield* Ref.get(turns)).filter((turn) => turn.threadId === moved.threadId)).toEqual(
+        [],
+      );
+      const beforeAdoption = yield* b.orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:follow-up-before-adoption"),
+          threadId: moved.threadId,
+          messageId: MessageId.make("message:follow-up"),
+          createdBy: "agent",
+          creationSource: "mcp",
+          text: "Continue",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        })
+        .pipe(Effect.flip);
+      expect(beforeAdoption.message).toContain("adopt");
+      const adopt = b.threads.dispatch({
         type: "thread.link-origin.adopt",
         commandId: CommandId.make("command:adopt"),
         threadId: moved.threadId,
       });
+      const enableProvider = (enabled: boolean) =>
+        b.settings.updateSettings({
+          projectSettingsOverrides: {
+            [ProjectId.make("project:box")]: {
+              providerInstances: { [modelSelection.instanceId]: { enabled } },
+            },
+          },
+        });
+      yield* enableProvider(false);
+      expect((yield* adopt.pipe(Effect.flip)).message).toContain("disabled");
+      expect((yield* origin)?.adopted).toBeUndefined();
+      yield* enableProvider(true);
       yield* adopt;
+      yield* adopt;
+      const continued = yield* idle(b.orchestrator, moved.threadId);
+      expect(continued.runs).toHaveLength(1);
+      const [turn] = (yield* Ref.get(turns)).filter((turn) => turn.threadId === moved.threadId);
+      expect(turn?.text).toContain("LAPTOP_QUESTION");
+      expect(turn?.text).toContain("Continue where it left off.");
       const adopted = yield* origin;
       expect(adopted).toMatchObject({ access: "auto", adopted: true });
       expect(adopted !== undefined && linkOriginIsFenced(adopted)).toBe(false);
