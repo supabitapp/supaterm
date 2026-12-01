@@ -6,7 +6,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { branchNameFromHeadRef } from "../../vcs/gitRefs.ts";
+import { trimAsciiWhitespace } from "@supaterm/contracts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 
 export const MAX_HANDOFF_BUNDLE_BYTES = 50 * 1024 * 1024;
@@ -228,10 +228,8 @@ const make = Effect.gen(function* () {
     }
     const tip = yield* out(input.cwd, ["rev-parse", "HEAD"]);
     yield* requirePortableTree(input.cwd, tip);
-    const branchName = yield* git(input.cwd, ["symbolic-ref", "--quiet", "HEAD"], {
-      allowNonZeroExit: true,
-    });
-    const branch = branchName.exitCode === 0 ? branchNameFromHeadRef(branchName.stdout) : null;
+    const branchName = yield* git(input.cwd, ["branch", "--show-current"]);
+    const branch = trimAsciiWhitespace(branchName.stdout) || null;
     const gitDir = yield* out(input.cwd, ["rev-parse", "--path-format=absolute", "--git-dir"]);
     const indexPath = path.join(gitDir, `supaterm-handoff-index-${input.handoffId}`);
 
