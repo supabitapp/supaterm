@@ -351,7 +351,7 @@ export const withLateConfig = <E, R>(
   launcher: EditorDiscovery,
   tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
   remoteOpenTargets: RemoteOpenTargets.RemoteOpenTargets["Service"],
-  directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve" | "changes">,
+  directEndpointChanges: DirectEndpoints.DirectEndpoints["Service"]["changes"],
 ) => {
   const lateEditorConfig = Stream.fromEffect(launcher.resolveAvailableEditors()).pipe(
     Stream.filter(
@@ -384,10 +384,9 @@ export const withLateConfig = <E, R>(
     Stream.map((targets) => ({ type: "remoteOpenTargetsResolved" as const, targets })),
   );
 
-  const lateDirectEndpoints = Stream.concat(
-    Stream.fromEffect(directEndpoints.resolve()).pipe(Stream.catchCause(() => Stream.empty)),
-    directEndpoints.changes,
-  ).pipe(Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })));
+  const lateDirectEndpoints = directEndpointChanges.pipe(
+    Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
+  );
 
   return Stream.merge(
     liveUpdates,
@@ -1791,9 +1790,7 @@ export const layerWsRpc = (
           remoteOpenTargets: options.deferNetworkDiscovery
             ? Effect.succeed([])
             : remoteOpenTargets.resolveTargets(),
-          directEndpoints: options.deferNetworkDiscovery
-            ? directEndpoints.resolveAvailable()
-            : directEndpoints.resolve(),
+          directEndpoints: directEndpoints.resolve(),
         });
 
         return {
@@ -3329,12 +3326,6 @@ export const layerWsRpc = (
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
-              const directResult = yield* Effect.forkScoped(
-                directEndpoints
-                  .resolve()
-                  .pipe(Effect.catchCause(() => directEndpoints.resolveAvailable())),
-                { startImmediately: true },
-              );
               const config = yield* loadServerConfig({
                 usageLimitsCommand: true,
                 workspaceSnapshotsOnDemand,
@@ -3439,7 +3430,7 @@ export const layerWsRpc = (
                 externalLauncher,
                 directTunnel.advertisements,
                 { resolveTargets: () => Fiber.join(remoteTargets) },
-                { resolve: () => Fiber.join(directResult), changes: directEndpoints.changes },
+                directEndpoints.changes,
               );
               return Stream.concat(
                 rpcInitialItems([

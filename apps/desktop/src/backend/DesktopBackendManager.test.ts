@@ -57,8 +57,6 @@ const baseConfig: DesktopBackendManager.DesktopBackendStartConfig = {
     host: "127.0.0.1",
     desktopBootstrapToken: "token",
     desktopBootstrapSecret: "desktop-secret",
-    tailscaleServeEnabled: false,
-    tailscaleServePort: 443,
     desktopTelemetryFd: 4,
     desktopTelemetryControlFd: 5,
   },
@@ -71,7 +69,6 @@ const baseConfig: DesktopBackendManager.DesktopBackendStartConfig = {
 
 const configWithObservability: DesktopBackendBootstrapValue = {
   ...baseConfig.bootstrap,
-  tailscaleServeEnabled: true,
   desktopTelemetryFd: 4,
   otlpTracesUrl: "http://127.0.0.1:4318/v1/traces",
 };

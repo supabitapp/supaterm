@@ -59,8 +59,6 @@ const readyWslConfig: DesktopBackendManager.DesktopBackendStartConfig = {
     host: "0.0.0.0",
     desktopBootstrapToken: "bootstrap-token",
     desktopBootstrapSecret: "desktop-secret",
-    tailscaleServeEnabled: false,
-    tailscaleServePort: 443,
   },
   bootstrapDelivery: "stdin",
   httpBaseUrl: new URL("http://127.0.0.1:3774"),

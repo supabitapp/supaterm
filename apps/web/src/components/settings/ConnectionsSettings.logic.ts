@@ -130,56 +130,6 @@ export function isQrShareableEndpoint(endpoint: AdvertisedEndpoint): boolean {
   return endpoint.status !== "unavailable" && endpoint.reachability !== "loopback";
 }
 
-/**
- * The row follows the saved Serve flag rather than probe health so a failed
- * probe or a stopped Tailscale never hides the way to turn Serve off.
- */
-export function resolveTailscaleHttpsRow(
-  input: {
-    readonly endpoint: AdvertisedEndpoint | null;
-    readonly serveEnabled: boolean;
-    readonly error?: string | null;
-  },
-  resolve: MessageResolver = m,
-) {
-  const { endpoint, serveEnabled, error } = input;
-  return {
-    description:
-      serveEnabled && endpoint
-        ? endpoint.httpBaseUrl
-        : resolve(
-            msg(
-              "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
-            ),
-          ),
-    status:
-      serveEnabled && (error || endpoint?.status !== "available")
-        ? (error ??
-          resolve(
-            msg(
-              "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
-            ),
-          ))
-        : null,
-  };
-}
-
-export function resolveTailscaleServeBaseUrl(
-  endpoint: Pick<AdvertisedEndpoint, "httpBaseUrl"> | null,
-  port: number,
-  isPortValid: boolean,
-): string | null {
-  if (!endpoint) return null;
-  if (!isPortValid) return endpoint.httpBaseUrl;
-  try {
-    const url = new URL(endpoint.httpBaseUrl);
-    url.port = String(port);
-    return url.toString().replace(/\/$/u, "");
-  } catch {
-    return endpoint.httpBaseUrl;
-  }
-}
-
 export function isWslSettingsRowVisible(input: {
   readonly state: DesktopWslState | null;
   readonly error: string | null;
@@ -438,17 +388,13 @@ export function selectPairingEndpoint(
   );
 }
 
-/** A loopback server advertises a direct endpoint only once its Tailscale Serve URL answers. */
+/** A loopback server advertises a direct endpoint only once built-in Tailscale serves it over HTTPS. */
 export function isServerNetworkAccessible(input: {
   readonly authPolicy: ServerAuthPolicy | null;
   readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
   return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
-}
-
-export function isTailscaleHttpsEndpoint(endpoint: AdvertisedEndpoint): boolean {
-  return endpoint.id.startsWith("tailscale-magicdns:");
 }
 
 export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): string {
@@ -460,9 +406,6 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   }
   if (endpoint.id.startsWith("tailscale-ip:")) {
     return "tailscale:ip:http";
-  }
-  if (isTailscaleHttpsEndpoint(endpoint)) {
-    return "tailscale:magicdns:https";
   }
 
   let scheme = "unknown";

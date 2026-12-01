@@ -1,15 +1,11 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
 import { assert, describe, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -44,11 +40,7 @@ const tailnetNetworkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces = {
   ],
 };
 
-function layerMockSpawner(
-  statusJson: string | (() => string) = "{}",
-  onSpawn?: () => void,
-  exitCode = 0,
-) {
+function layerMockSpawner(statusJson: string | (() => string) = "{}", onSpawn?: () => void) {
   return Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,
     ChildProcessSpawner.make(() =>
@@ -56,7 +48,7 @@ function layerMockSpawner(
         onSpawn?.();
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
-          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           unref: Effect.succeed(Effect.void),
@@ -114,7 +106,6 @@ function layer(input: {
     Layer.provideMerge(input.desktopSettingsLayer ?? DesktopAppSettings.layer),
     Layer.provideMerge(input.managedPolicyLayer ?? DesktopManagedPolicy.layerTest()),
     Layer.provideMerge(NodeFileSystem.layer),
-    Layer.provideMerge(NodeHttpClient.layerUndici),
     Layer.provideMerge(input.spawnerLayer ?? layerMockSpawner()),
     Layer.provideMerge(layerNetwork),
     Layer.provideMerge(DesktopConfig.layerTest(env)),
@@ -158,25 +149,6 @@ const withHarness = <A, E, R>(
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped);
 
 describe("DesktopServerExposure", () => {
-  it.effect("reports a failing Tailscale command only while HTTPS is enabled", () =>
-    withHarness(
-      lanNetworkInterfaces,
-      Effect.gen(function* () {
-        const exposure = yield* DesktopServerExposure.DesktopServerExposure;
-        yield* exposure.configureFromSettings({ port: 4173 });
-        yield* exposure.setTailscaleServeEnabled({ enabled: true });
-        assert.equal(
-          (yield* exposure.getState).tailscaleError,
-          "tailscale status exited with code 1.",
-        );
-        yield* exposure.setTailscaleServeEnabled({ enabled: false });
-        assert.isNull((yield* exposure.getState).tailscaleError);
-      }),
-      {},
-      layerMockSpawner("", undefined, 1),
-    ),
-  );
-
   it.effect("uses cached Tailscale identity to exclude another VPN's pairing address", () => {
     let statusReads = 0;
     return withHarness(
@@ -235,27 +207,20 @@ describe("DesktopServerExposure", () => {
       label: "cannot be used",
       policy: new ManagedPolicyFileError({ path: "/test/policy.json", reason: "it is not JSON" }),
     },
-  ] as const)("starts local-only, Serve off, when a managed policy $label", ({ policy }) =>
+  ] as const)("starts local-only when a managed policy $label", ({ policy }) =>
     withHarness(
       lanNetworkInterfaces,
       Effect.gen(function* () {
         const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
         yield* settings.setServerExposureMode("network-accessible");
-        yield* settings.setTailscaleServe({ enabled: true, port: Option.none() });
 
         const state = yield* serverExposure.configureFromSettings({ port: 4173 });
         assert.equal(state.mode, "local-only");
-        const backendConfig = yield* serverExposure.backendConfig;
-        assert.equal(backendConfig.bindHost, "127.0.0.1");
-        assert.isFalse(backendConfig.tailscaleServeEnabled);
-        yield* serverExposure.setMode("network-accessible");
-        yield* serverExposure.setTailscaleServeEnabled({ enabled: true });
         assert.equal((yield* serverExposure.backendConfig).bindHost, "127.0.0.1");
-        assert.isFalse((yield* serverExposure.backendConfig).tailscaleServeEnabled);
-        const saved = yield* settings.get;
-        assert.equal(saved.serverExposureMode, "network-accessible");
-        assert.isTrue(saved.tailscaleServeEnabled);
+        yield* serverExposure.setMode("network-accessible");
+        assert.equal((yield* serverExposure.backendConfig).bindHost, "127.0.0.1");
+        assert.equal((yield* settings.get).serverExposureMode, "network-accessible");
       }),
       {},
       undefined,
@@ -280,8 +245,6 @@ describe("DesktopServerExposure", () => {
           mode: "network-accessible",
           endpointUrl: "http://192.168.1.20:4173",
           advertisedHost: "192.168.1.20",
-          tailscaleServeEnabled: false,
-          tailscaleServePort: 443,
         });
 
         const backendConfig = yield* serverExposure.backendConfig;
@@ -338,85 +301,6 @@ describe("DesktopServerExposure", () => {
       }),
     );
   });
-
-  it.effect("persists tailscale serve preferences atomically and reports no-op updates", () =>
-    withHarness(
-      emptyNetworkInterfaces,
-      Effect.gen(function* () {
-        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
-        const settings = yield* DesktopAppSettings.DesktopAppSettings;
-
-        yield* settings.load;
-        yield* serverExposure.configureFromSettings({ port: 4173 });
-
-        const changed = yield* serverExposure.setTailscaleServeEnabled({
-          enabled: true,
-          port: 8443,
-        });
-        assert.equal(changed.requiresRelaunch, true);
-        assert.equal(changed.state.tailscaleServeEnabled, true);
-        assert.equal(changed.state.tailscaleServePort, 8443);
-
-        const unchanged = yield* serverExposure.setTailscaleServeEnabled({
-          enabled: true,
-          port: 8443,
-        });
-        assert.equal(unchanged.requiresRelaunch, false);
-
-        const persisted = yield* settings.get;
-        assert.equal(persisted.tailscaleServeEnabled, true);
-        assert.equal(persisted.tailscaleServePort, 8443);
-      }),
-    ),
-  );
-
-  it.effect("keeps a Tailscale Serve change made while a mode change is saving", () =>
-    Effect.gen(function* () {
-      const modeWriteStarted = yield* Deferred.make<void>();
-      const releaseModeWrite = yield* Deferred.make<void>();
-      const settingsLayer = Layer.effect(
-        DesktopAppSettings.DesktopAppSettings,
-        Effect.gen(function* () {
-          const settings = yield* DesktopAppSettings.DesktopAppSettings;
-          return DesktopAppSettings.DesktopAppSettings.of({
-            ...settings,
-            setServerExposureMode: (mode) =>
-              Deferred.succeed(modeWriteStarted, undefined).pipe(
-                Effect.andThen(Deferred.await(releaseModeWrite)),
-                Effect.andThen(settings.setServerExposureMode(mode)),
-              ),
-          });
-        }),
-      ).pipe(Layer.provide(DesktopAppSettings.layerTest()));
-
-      return yield* withHarness(
-        lanNetworkInterfaces,
-        Effect.gen(function* () {
-          const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
-          yield* serverExposure.configureFromSettings({ port: 4173 });
-
-          const modeChange = yield* serverExposure
-            .setMode("network-accessible")
-            .pipe(Effect.forkChild({ startImmediately: true }));
-          yield* Deferred.await(modeWriteStarted);
-          const tailscaleChange = yield* serverExposure
-            .setTailscaleServeEnabled({ enabled: true, port: 8443 })
-            .pipe(Effect.forkChild({ startImmediately: true }));
-          yield* Deferred.succeed(releaseModeWrite, undefined);
-          yield* Fiber.join(modeChange);
-          yield* Fiber.join(tailscaleChange);
-
-          const state = yield* serverExposure.getState;
-          assert.equal(state.mode, "network-accessible");
-          assert.equal(state.tailscaleServeEnabled, true);
-          assert.equal(state.tailscaleServePort, 8443);
-        }),
-        {},
-        undefined,
-        settingsLayer,
-      );
-    }),
-  );
 
   it.effect("keeps LAN and Tailscale endpoints distinct when Tailscale is enumerated first", () =>
     withHarness(
@@ -485,25 +369,15 @@ describe("DesktopServerExposure", () => {
           );
           assert.equal(statusReads, 1);
 
-          for (const [address, dnsName] of [
-            ["100.90.1.2", "desktop.tail.ts.net"],
-            ["100.90.1.3", "desktop.other-tail.ts.net"],
-          ] as const) {
+          for (const address of ["100.90.1.2", "100.90.1.3"]) {
             networkInterfaces.vpn0 = [{ address, family: "IPv4", internal: false }];
-            statusJson = JSON.stringify({
-              Self: { DNSName: `${dnsName}.`, TailscaleIPs: [address] },
-            });
+            statusJson = JSON.stringify({ Self: { TailscaleIPs: [address] } });
             const previousReads = statusReads;
 
             const endpoints = yield* serverExposure.getAdvertisedEndpoints;
             assert.deepEqual(
               endpoints.map((endpoint) => endpoint.httpBaseUrl),
-              [
-                "http://127.0.0.1:4173/",
-                "http://192.168.1.20:4173/",
-                `http://${address}:4173/`,
-                `https://${dnsName}/`,
-              ],
+              ["http://127.0.0.1:4173/", "http://192.168.1.20:4173/", `http://${address}:4173/`],
             );
             assert.equal(statusReads, previousReads + 1);
             assert.deepEqual(yield* serverExposure.getAdvertisedEndpoints, endpoints);

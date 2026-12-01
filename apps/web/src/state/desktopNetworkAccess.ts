@@ -1,7 +1,7 @@
 import type {
   AdvertisedEndpoint,
   DesktopBridge,
-  DesktopServerExposureStatus,
+  DesktopServerExposureState,
 } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -20,7 +20,7 @@ type DesktopNetworkAccessBridge = Pick<
 
 export interface DesktopNetworkAccessSnapshot {
   readonly advertisedEndpoints: ReadonlyArray<AdvertisedEndpoint>;
-  readonly serverExposureState: DesktopServerExposureStatus;
+  readonly serverExposureState: DesktopServerExposureState;
 }
 
 class DesktopNetworkAccessUnavailableError extends Schema.TaggedError<DesktopNetworkAccessUnavailableError>()(

@@ -4,20 +4,10 @@
  * address means a different machine to every client.
  */
 import type { ServerDirectEndpoint, TailnetStatus } from "@supaterm/contracts";
-import {
-  buildTailscaleHttpsBaseUrl,
-  probeTailscaleHttpsEndpoint,
-  readTailscaleStatus,
-} from "@supaterm/tailscale";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
@@ -30,22 +20,14 @@ import {
 } from "@supaterm/shared/hostClassification";
 
 import * as ServerConfig from "../config.ts";
-import * as ServerEnvironment from "./ServerEnvironment.ts";
 import * as TailnetNode from "../tailnet/TailnetNode.ts";
 import { isLoopbackHost } from "../startupAccess.ts";
 
 type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
 
-/**
- * Stays under the config read's own discovery timeout, so a slow `tailscale`
- * CLI drops only the tailnet name and never the LAN addresses.
- */
-const TAILSCALE_ENDPOINT_TIMEOUT = Duration.seconds(3);
-
 export class DirectEndpoints extends Context.Service<
   DirectEndpoints,
   {
-    readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly changes: Stream.Stream<ReadonlyArray<ServerDirectEndpoint>>;
   }
@@ -130,14 +112,10 @@ function tailnetDirectEndpoint(status: TailnetStatus): ServerDirectEndpoint | un
 /** @public */
 export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const httpClient = yield* HttpClient.HttpClient;
   const platform = yield* HostProcess.Platform;
-  const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
   const tailnet = yield* TailnetNode.TailnetNode;
 
-  const servedEndpoint = yield* Ref.make<Option.Option<string>>(Option.none());
-  const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
+  const resolve = Effect.fn("DirectEndpoints.resolve")(function* () {
     const endpoints = [
       ...resolveBoundEndpoints({
         platform,
@@ -146,8 +124,6 @@ export const make = Effect.gen(function* () {
         interfaces: NodeOS.networkInterfaces(),
       }),
     ];
-    const servedUrl = yield* Ref.get(servedEndpoint);
-    if (Option.isSome(servedUrl)) endpoints.push({ kind: "tailnet", httpBaseUrl: servedUrl.value });
     const builtIn = tailnetDirectEndpoint(yield* tailnet.current);
     if (
       builtIn !== undefined &&
@@ -157,43 +133,12 @@ export const make = Effect.gen(function* () {
     return endpoints;
   });
 
-  const resolve = Effect.gen(function* () {
-    // Tailscale Serve forwards to loopback, so it works even for a loopback-only server. The
-    // name is listed only once it answers as this server, since Serve setup can fail without
-    // stopping startup; a slow probe leaves it out rather than holding back the rest.
-    if (config.tailscaleServeEnabled) {
-      const servedUrl = yield* readTailscaleStatus.pipe(
-        Effect.map((status) => status.magicDnsName),
-        Effect.flatMap((magicDnsName) => {
-          if (magicDnsName === null) return Effect.succeed(null);
-          const httpBaseUrl = buildTailscaleHttpsBaseUrl({
-            magicDnsName,
-            servePort: config.tailscaleServePort,
-          });
-          return probeTailscaleHttpsEndpoint({ baseUrl: httpBaseUrl, environmentId }).pipe(
-            Effect.map((reachable) => (reachable ? httpBaseUrl : null)),
-          );
-        }),
-        Effect.timeoutOption(TAILSCALE_ENDPOINT_TIMEOUT),
-        Effect.map(Option.flatMap(Option.fromNullishOr)),
-        Effect.orElseSucceed(() => Option.none<string>()),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
-      );
-      yield* Ref.set(servedEndpoint, servedUrl);
-    }
-    return yield* resolveAvailable();
-  });
-
   return DirectEndpoints.of({
-    resolveAvailable,
-    resolve: Effect.fn("DirectEndpoints.resolve")(function () {
-      return resolve;
-    }),
+    resolve,
     changes: tailnet.changes.pipe(
       Stream.map(tailnetDirectEndpoint),
       Stream.changesWith((left, right) => left?.httpBaseUrl === right?.httpBaseUrl),
-      Stream.mapEffect(() => resolveAvailable()),
+      Stream.mapEffect(() => resolve()),
     ),
   });
 });

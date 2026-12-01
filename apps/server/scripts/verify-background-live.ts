@@ -229,8 +229,6 @@ function startServer() {
       host: "127.0.0.1",
       desktopBootstrapToken: bootstrap,
       desktopBootstrapSecret: bootstrapSecret,
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
     }),
   );
   const ready = Promise.withResolvers<void>();
