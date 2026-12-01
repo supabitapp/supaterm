@@ -394,7 +394,9 @@ export function ThemeLibrary({
                 openThemeEditor({
                   editingThemeId: null,
                   seedThemeId: selected?.id ?? null,
-                  seedName: `${selected?.label ?? STANDARD_THEME_CARDS[0]!.label} copy`,
+                  seedName: gt("{label} copy", {
+                    label: selected?.label ?? STANDARD_THEME_CARDS[0]!.label,
+                  }),
                   initialAppearance: appearance,
                 })
               }
