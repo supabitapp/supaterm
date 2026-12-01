@@ -1,3 +1,5 @@
+import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
+import { linkedThreadRouteParams } from "./linkedThreadSurface";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentThreadState } from "@supaterm/client-runtime/state/threads";
@@ -11,9 +13,34 @@ export type ThreadRouteTarget =
       threadRef: ScopedThreadRef;
     }
   | {
+      kind: "linked";
+      target: Pick<LinkedThreadTarget, "viaEnvironmentId" | "environmentId" | "threadId"> &
+        Partial<Pick<LinkedThreadTarget, "title" | "label">>;
+    }
+  | {
       kind: "draft";
       draftId: DraftId;
     };
+
+export function threadRouteLocation(target: ThreadRouteTarget) {
+  switch (target.kind) {
+    case "server":
+      return {
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(target.threadRef),
+      } as const;
+    case "draft":
+      return {
+        to: "/draft/$draftId",
+        params: buildDraftThreadRouteParams(target.draftId),
+      } as const;
+    case "linked":
+      return {
+        to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
+        params: linkedThreadRouteParams(target.target),
+      } as const;
+  }
+}
 
 type DraftThreadRouteState = {
   environmentId: EnvironmentId;
@@ -108,7 +135,17 @@ export function resolveThreadRouteRef(
 }
 
 export function resolveThreadRouteTarget(
-  params: Partial<Record<"environmentId" | "threadId" | "draftId", string | undefined>>,
+  params: Partial<
+    Record<
+      | "environmentId"
+      | "threadId"
+      | "draftId"
+      | "viaEnvironmentId"
+      | "linkedEnvironmentId"
+      | "linkedThreadId",
+      string | undefined
+    >
+  >,
 ): ThreadRouteTarget | null {
   if (params.environmentId && params.threadId) {
     return {
@@ -117,6 +154,20 @@ export function resolveThreadRouteTarget(
     };
   }
 
+  if (
+    params.viaEnvironmentId?.trim() &&
+    params.linkedEnvironmentId?.trim() &&
+    params.linkedThreadId?.trim()
+  ) {
+    return {
+      kind: "linked",
+      target: {
+        viaEnvironmentId: params.viaEnvironmentId as EnvironmentId,
+        environmentId: params.linkedEnvironmentId as EnvironmentId,
+        threadId: params.linkedThreadId as ThreadId,
+      },
+    };
+  }
   if (!params.draftId) {
     return null;
   }

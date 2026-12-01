@@ -1,3 +1,4 @@
+import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import type { WorkGroupScrollAnchor, MessagesTimelineRow } from "./MessagesTimeline.logic";
@@ -71,7 +72,13 @@ export interface TimelineRowSharedState {
   displayThreadKey?: string;
   onOpenToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
   /** Null where this reader cannot open other threads, so no row offers to. */
-  onOpenThread: ((threadId: OrchestrationV2TurnItem["threadId"]) => void) | null;
+  onOpenThread:
+    | ((
+        threadId: OrchestrationV2TurnItem["threadId"],
+        environmentId?: EnvironmentId,
+        intent?: SideThreadOpenIntent,
+      ) => void)
+    | null;
   workflowOpening: WorkflowOpening | null;
   /** Null where forking is not offered, as in a side chat. */
   onForkFromRun:

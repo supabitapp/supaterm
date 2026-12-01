@@ -51,6 +51,10 @@
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
     },
+    "./thread-row-layout": {
+      "types": "./src/threadRowLayout.ts",
+      "default": "./src/threadRowLayout.ts"
+    },
     "./model-traits": {
       "types": "./src/modelTraits.ts",
       "default": "./src/modelTraits.ts"
@@ -142,6 +146,10 @@
     "./linked-thread": {
       "types": "./src/linkedThread.ts",
       "default": "./src/linkedThread.ts"
+    },
+    "./side-thread": {
+      "types": "./src/sideThread.ts",
+      "default": "./src/sideThread.ts"
     },
     "./scheduled-task-time-zone": {
       "types": "./src/scheduledTaskTimeZone.ts",
@@ -732,6 +740,7 @@
     "@supaterm/shared": "workspace:*",
     "@supaterm/source-control-core": "workspace:*",
     "@supaterm/source-control-definitions": "workspace:*",
+    "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
     "gt-i18n": "1.0.40",
     "jszip": "3.10.1",

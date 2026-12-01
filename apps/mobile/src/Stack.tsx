@@ -95,6 +95,7 @@ import {
 import { ServedNewTaskRouteProvider } from "./features/threads/new-task-flow-provider";
 import { NewTaskRouteScreen } from "./features/threads/NewTaskRouteScreen";
 import { SettingsNavigationRouteScreen } from "./features/settings/SettingsNavigationRouteScreen";
+import { SettingsThreadRowsRouteScreen } from "./features/settings/SettingsThreadRowsRouteScreen";
 import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppearanceRouteScreen";
 import { useAppearancePreferences } from "./features/settings/appearance/AppearancePreferencesProvider";
 import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
@@ -172,6 +173,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   SettingsEnvironmentNew: msg("Add Environment"),
   SettingsArchive: msg("Archive", { $context: "noun, settings page of archived threads" }),
   SettingsNavigation: msg("Navigation tabs"),
+  SettingsThreadRows: msg("Thread rows"),
   SettingsAppearance: msg("Appearance"),
   SettingsProjectGrouping: msg("General"),
   SettingsOrganization: msg("General"),
@@ -295,6 +297,11 @@ const SETTINGS_SCREENS = {
   SettingsNavigation: createNativeStackScreen({
     screen: SettingsNavigationRouteScreen,
     linking: "settings/navigation-tabs",
+    options: settingsPage(),
+  }),
+  SettingsThreadRows: createNativeStackScreen({
+    screen: SettingsThreadRowsRouteScreen,
+    linking: "settings/thread-rows",
     options: settingsPage(),
   }),
   SettingsAppearance: createNativeStackScreen({
@@ -783,6 +790,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadHandoff: createNativeStackScreen({
       screen: ThreadHandoffSheet,
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+    }),
+    // Maximized from the inspector, like ThreadInspectorFullscreen.
+    LinkedThreadFullscreen: createNativeStackScreen({
+      screen: LinkedThreadSheet,
+      options: modalRoute({ header: "glass", itemStyle: "editor", duoMinimize: "onScrollUp" }),
     }),
     GitOverview: createNativeStackScreen({
       screen: GitOverviewSheet,

@@ -21,6 +21,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
+import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { threadOutboxManager } from "./thread-outbox";
 import { createThreadDetailReadiness } from "./thread-detail-readiness";
@@ -38,6 +39,7 @@ const directThreadEnvironment = createThreadEnvironmentAtoms(
   threadFamilies.snapshotAtom,
 );
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
+  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: directThreadEnvironment.snapshotAtom,
 });
@@ -82,6 +84,7 @@ const steadyShells = createSteadyShellAtoms({
  */
 export const steadyShellsHoldingAtom = steadyShells.holdingAtom;
 export const steadyNavigationThreadShellsAtom = createEnvironmentThreadShellAtoms({
+  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: steadyShells.snapshotAtom,
 }).navigationThreadShellsAtom;

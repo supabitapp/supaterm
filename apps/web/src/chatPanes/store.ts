@@ -1,4 +1,4 @@
-import { ScopedThreadRef } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId, ScopedThreadRef } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
@@ -49,6 +49,17 @@ const STORAGE_KEY = "supaterm:chat-panes:v1";
 const MAX_CLOSED_RECORDS = 20;
 
 const PaneTargetSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("linked"),
+    target: Schema.Struct({
+      viaEnvironmentId: EnvironmentId,
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      label: Schema.optionalKey(Schema.String),
+      title: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    }),
+  }),
+
   Schema.Struct({ kind: Schema.Literal("server"), threadRef: ScopedThreadRef }),
   Schema.Struct({ kind: Schema.Literal("draft"), draftId: DraftId }),
 ]);

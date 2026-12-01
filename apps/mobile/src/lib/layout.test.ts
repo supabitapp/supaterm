@@ -158,7 +158,7 @@ describe("deriveWorkspacePaneLayout", () => {
       contentPaneWidth: 1_194,
       supportsAuxiliaryPane: true,
       auxiliaryPaneVisible: true,
-      auxiliaryPaneWidth: 320,
+      auxiliaryPaneWidth: 478,
     });
   });
 
@@ -179,7 +179,7 @@ describe("deriveWorkspacePaneLayout", () => {
       contentPaneWidth: 1_024,
       supportsAuxiliaryPane: true,
       auxiliaryPaneVisible: true,
-      auxiliaryPaneWidth: 260,
+      auxiliaryPaneWidth: 410,
     });
   });
 
@@ -200,7 +200,7 @@ describe("deriveWorkspacePaneLayout", () => {
       contentPaneWidth: 986,
       supportsAuxiliaryPane: true,
       auxiliaryPaneVisible: true,
-      auxiliaryPaneWidth: 276,
+      auxiliaryPaneWidth: 546,
     });
   });
 
@@ -247,6 +247,26 @@ describe("deriveWorkspacePaneLayout", () => {
       expect(viewportWidth - horizontalSafeArea - width).toBeGreaterThanOrEqual(320);
     },
   );
+
+  it("sizes the Android inspector against the workspace and steps the sidebar aside for it", () => {
+    const width = 1_210;
+    const layout = deriveLayout({ width, height: 800 });
+    const panes = (auxiliaryPanePreferredWidth?: number) =>
+      deriveWorkspacePaneLayout({
+        layout,
+        viewportWidth: width,
+        primarySidebarPreferredVisible: true,
+        auxiliaryPanePreferredVisible: true,
+        auxiliaryPanePreferredWidth,
+      });
+
+    expect(panes()).toMatchObject({ auxiliaryPaneWidth: 484, primarySidebarVisible: true });
+    expect(panes(10_000)).toMatchObject({
+      auxiliaryPaneWidth: width * 0.6,
+      primarySidebarVisible: false,
+      primarySidebarSuppressedByAuxiliary: true,
+    });
+  });
 
   it("keeps an explicitly hidden thread sidebar hidden when the file inspector is visible", () => {
     const layout = deriveLayout({ width: 1_024, height: 1_366 });

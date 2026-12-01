@@ -1,10 +1,11 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { ThreadContextRecord, ProjectId } from "@supaterm/contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "@supaterm/icons";
-import type { MouseEvent } from "react";
 
-import { openSideChatBeside } from "~/chatPanes/actions";
+import { openSideThread } from "~/lib/sideThreadNavigation";
+import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
+import { sideThreadKindOf } from "@supaterm/client-runtime/side-thread";
 import {
   useProject,
   useShellOmitsThreads,
@@ -29,6 +30,8 @@ export function ThreadContextChip(props: {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
   const shell = useThreadShell({ environmentId, threadId });
+  const navigate = useNavigate();
+  const trigger = useSideThreadTrigger();
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
     shell === null && props.projectId === undefined && canLookUp
@@ -55,30 +58,34 @@ export function ThreadContextChip(props: {
             kind="thread"
             {...(props.unreadable ? { state: "invalid" as const } : {})}
             render={
-              <Link
-                to="/$environmentId/$threadId"
-                params={{ environmentId, threadId }}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-                  const parentThreadId = shell?.lineage.parentThreadId ?? null;
-                  if (shell?.lineage.sideChat !== true || parentThreadId === null) return;
-                  if (event.button !== 0) return;
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  const target = {
-                    kind: "server",
-                    threadRef: scopeThreadRef(environmentId, threadId),
-                  } as const;
-                  // A side chat opens in a pane beside its parent, not as its own page.
-                  if (
-                    openSideChatBeside(target, {
-                      parentRef: scopeThreadRef(environmentId, parentThreadId),
-                      sideChat: target,
-                    })
-                  ) {
-                    event.preventDefault();
-                  }
-                }}
-                draggable={false}
-              />
+              sideThreadKindOf(shell) ? (
+                <button
+                  type="button"
+                  {...trigger((intent) => {
+                    const threadRef = scopeThreadRef(environmentId, threadId);
+                    const parentId = shell?.lineage.sideChat ? shell.lineage.parentThreadId : null;
+                    openSideThread({
+                      threadRef,
+                      navigate,
+                      intent,
+                      ...(parentId
+                        ? {
+                            pair: {
+                              parentRef: scopeThreadRef(environmentId, parentId),
+                              sideChatRef: threadRef,
+                            },
+                          }
+                        : {}),
+                    });
+                  })}
+                />
+              ) : (
+                <Link
+                  to="/$environmentId/$threadId"
+                  params={{ environmentId, threadId }}
+                  draggable={false}
+                />
+              )
             }
             aria-label={gt("Thread, {title}", { title })}
             data-markdown-copy={props.copyMarkdown}

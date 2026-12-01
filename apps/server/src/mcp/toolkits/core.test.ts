@@ -730,6 +730,21 @@ it.effect("a client caller targets any thread within its ceiling and cannot act 
     expect(pinned.isError).toBe(false);
     expect(pinned.structuredContent).toMatchObject({ sequence: 7 });
 
+    for (const action of ["tag", "untag"]) {
+      const tagged = yield* call(
+        "supaterm_thread_organize",
+        { action, threadId: "other-project-thread", tag: "private" },
+        clientScope("auto"),
+      );
+      expect(tagged.isError).toBe(false);
+      const missingTag = yield* call(
+        "supaterm_thread_organize",
+        { action, threadId: "other-project-thread" },
+        clientScope("auto"),
+      );
+      expect(declaredFailure(missingTag)).toMatchObject({ code: "invalid_request" });
+    }
+
     const aboveCeiling = yield* call(
       "supaterm_thread_organize",
       { action: "pin", threadId: "other-project-thread" },

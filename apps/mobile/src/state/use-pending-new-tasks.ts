@@ -16,7 +16,9 @@ import {
   type ThreadOutboxSendGate,
 } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom, withLaunchingThreads } from "./pending-thread-creation";
+import { threadKey } from "@supaterm/client-runtime/state/entities";
 import { flattenQueuedThreadMessages } from "./thread-outbox-model";
+import { environmentThreadShells } from "./threads";
 import { newTaskComposerDraftsAtom } from "./use-composer-drafts";
 import {
   retryingQueuedMessageIdsAtom,
@@ -87,10 +89,11 @@ export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const draftTasks = useAtomValue(pendingDraftTasksAtom);
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
-  return [
-    ...draftTasks,
-    ...buildPendingQueuedTasks(flattenQueuedThreadMessages(queuedMessagesByThreadKey), sendGate),
-  ];
+  const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
+  const visibleMessages = flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter(
+    (message) => !hiddenKeys.has(threadKey(message)),
+  );
+  return [...draftTasks, ...buildPendingQueuedTasks(visibleMessages, sendGate)];
 }
 
 /** The list's threads, with creations the outbox is sending placed as working. */

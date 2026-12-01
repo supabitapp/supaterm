@@ -14,9 +14,7 @@ function useThreadRouteIds() {
 }
 
 export function useThreadRouteTarget(): ThreadRouteTarget | null {
-  const { environmentId, threadId } = useThreadRouteIds();
-  const draftId = useParams({ strict: false, select: (params) => params.draftId });
-  return resolveThreadRouteTarget({ environmentId, threadId, draftId });
+  return resolveThreadRouteTarget(useParams({ strict: false }));
 }
 
 export function useThreadRouteRef(): ScopedThreadRef | null {

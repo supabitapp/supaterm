@@ -128,6 +128,8 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
       "thread.marked-unread",
       "thread.pinned-messages-updated",
     ];
+    // Older clients skip tag events, so these supersede only each other.
+    const TAG_THREAD_EVENT_TYPE = "thread.tags-updated";
 
     const supersedableThreadEventTypes = new Set(SUPERSEDABLE_THREAD_EVENT_TYPES);
     const readStateThreadEventTypes = new Set(READ_STATE_THREAD_EVENT_TYPES);
@@ -150,6 +152,7 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
       let throughSequence = bounds[0]?.event_sequence ?? 0;
       const retainedThreadIds = new Set<string>();
       const retainedReadStateThreadIds = new Set<string>();
+      const retainedTagThreadIds = new Set<string>();
       // Per key: the lowest sequence seen so far after the newest. It is
       // deleted once an even older event turns up and kept otherwise.
       const oldestCandidateByEntityKey = new Map<string, number | null>();
@@ -218,6 +221,13 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
             ) {
               // A visit carries read state only, so only a newer whole-thread payload covers it.
               obsolete.push(row.sequence);
+            } else if (
+              row.aggregate_kind === "thread" &&
+              row.event_type === TAG_THREAD_EVENT_TYPE
+            ) {
+              if (retainedThreadIds.has(row.stream_id) || retainedTagThreadIds.has(row.stream_id)) {
+                obsolete.push(row.sequence);
+              } else retainedTagThreadIds.add(row.stream_id);
             } else if (
               row.event_type === "thread.pull-request-link-updated" &&
               retainedThreadIds.has(row.stream_id)

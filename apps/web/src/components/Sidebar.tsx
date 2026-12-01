@@ -268,6 +268,7 @@ import { useChatPaneStore } from "../chatPanes/store";
 import { useShallow } from "zustand/react/shallow";
 import { openThreadBeside } from "../chatPanes/actions";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
+import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { SortableThreadRow, type SidebarProviderEntry } from "./sidebar/SidebarThreadRow";
 import {
   draftTerminalLabel,
@@ -304,7 +305,7 @@ function sameSidebarProviderEntries(
 // Threads on non-primary environments resolve their provider entry from their
 // own environment's config: default instance ids are driver slugs, so a flat
 // map would collide across environments.
-const sidebarProviderEntriesAtom = Atom.make((get) => {
+export const sidebarProviderEntriesAtom = Atom.make((get) => {
   const providersByEnvironment = get(environmentPresentations.providersByEnvironmentAtom);
   const derived = deriveProviderEntriesByEnvironment(
     [...get(environmentPresentations.serverConfigsAtom)].map(
@@ -937,6 +938,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const rowLayout = resolveSidebarRowLayout(useClientSettings((s) => s.sidebarRowLayout));
   const threadGrouping = useClientSettings((s) => s.sidebarThreadGrouping);
   const hideOfflineEnvironments = useClientSettings((s) => s.sidebarHideOfflineEnvironments);
   const offlineEnvironmentIds = useOfflineEnvironmentIds();
@@ -3163,6 +3165,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           project={
                             projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
                           }
+                          layout={rowLayout}
                           showProjectIcon={showProjectIcon}
                           projectDisplayName={
                             projectDisplayNameByKey.get(

@@ -1322,3 +1322,4 @@ export * from "./olderDoneThreads.ts";
 export * from "./threadShell.ts";
 export * from "./threadState.ts";
 export * from "./threadMessagePins.ts";
+export * from "./threadTagFilter.ts";

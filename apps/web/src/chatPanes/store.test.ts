@@ -56,15 +56,29 @@ describe("reconcileRoute", () => {
 });
 
 describe("closing and reopening", () => {
-  it("reopens a closed pane on the edge it sat on", () => {
-    store().reconcileRoute(thread("a"), roomy);
-    store().split(layout().focusedPaneId, "right", thread("b"), roomy);
-    expect(store().close(paneOf("b"))).toBe(true);
-    expect(layout().cells).toHaveLength(1);
-    expect(store().reopenClosed(roomy)).toBe(true);
-    expect(orderedPanes(layout()).map((cell) => cell.target)).toEqual([thread("a"), thread("b")]);
-    expect(store().historyMode).toBe("push");
-  });
+  it.each([
+    thread("b"),
+    {
+      kind: "linked",
+      target: {
+        viaEnvironmentId: "env" as EnvironmentId,
+        environmentId: "peer" as EnvironmentId,
+        threadId: "b" as ThreadId,
+      },
+    },
+  ] satisfies ThreadRouteTarget[])(
+    "reopens a closed $kind pane on the edge it sat on",
+    (target) => {
+      store().reconcileRoute(thread("a"), roomy);
+      const opened = store().split(layout().focusedPaneId, "right", target, roomy);
+      expect(opened).not.toBeNull();
+      expect(store().close(opened!)).toBe(true);
+      expect(layout().cells).toHaveLength(1);
+      expect(store().reopenClosed(roomy)).toBe(true);
+      expect(orderedPanes(layout()).map((cell) => cell.target)).toEqual([thread("a"), target]);
+      expect(store().historyMode).toBe("push");
+    },
+  );
 
   it("restores the arrangement that close-others discarded", () => {
     store().reconcileRoute(thread("a"), roomy);

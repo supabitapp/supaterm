@@ -3,17 +3,19 @@ import * as NodeModule from "node:module";
 import * as React from "react";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 const harness = vi.hoisted(() => ({
   dispatch: (_action: unknown) => {},
   getState: (): unknown => undefined,
   getRoute: (): unknown => undefined,
+  inspectorSupported: true,
 }));
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
-  useWorkspacePaneState: () => ({ fileInspector: { supported: true } }),
+  useWorkspacePaneState: () => ({ fileInspector: { supported: harness.inspectorSupported } }),
 }));
 vi.mock("@react-navigation/native", async () => {
   const { createRequire } = await import("node:module");
@@ -28,7 +30,7 @@ vi.mock("@react-navigation/native", async () => {
 });
 
 import { useOpenThreadInspector, useReturnToThread } from "./thread-inspector-navigation";
-import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 const requireNavigation = NodeModule.createRequire(
   NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
@@ -38,7 +40,8 @@ const { StackRouter, StackActions } = requireNavigation("@react-navigation/core"
   StackActions: typeof import("@react-navigation/native").StackActions;
 };
 
-function setup(fromAgents: boolean, fullscreen = false) {
+function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = true) {
+  harness.inspectorSupported = inspectorSupported;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const router = StackRouter({});
   const options = {
@@ -49,6 +52,7 @@ function setup(fromAgents: boolean, fullscreen = false) {
       "ThreadInspectorFullscreen",
       "ThreadReview",
       "GitConfirm",
+      "LinkedThread",
     ],
     routeParamList: {},
     routeGetIdList: {},
@@ -74,14 +78,17 @@ function setup(fromAgents: boolean, fullscreen = false) {
   let openInspector: ReturnType<typeof useOpenThreadInspector>;
   let openLinkedThread: ReturnType<typeof useOpenLinkedThread>;
   let returnToThread: ReturnType<typeof useReturnToThread>;
+  let openLinkedThreadRead: ReturnType<typeof useOpenLinkedThreadRead>;
   function Probe() {
     const open = useOpenThreadInspector();
     const openLinked = useOpenLinkedThread();
     const returnTo = useReturnToThread();
+    const openLinkedRead = useOpenLinkedThreadRead();
     useLayoutEffect(() => {
       openInspector = open;
       openLinkedThread = openLinked;
       returnToThread = returnTo;
+      openLinkedThreadRead = openLinkedRead;
     });
     return null;
   }
@@ -106,6 +113,9 @@ function setup(fromAgents: boolean, fullscreen = false) {
     },
     returnTo(thread: Parameters<typeof returnToThread>[0]) {
       act(() => returnToThread(thread));
+    },
+    openLinkedRead(...input: Parameters<typeof openLinkedThreadRead>) {
+      act(() => openLinkedThreadRead(...input));
     },
     [Symbol.dispose]() {
       act(() => root.unmount());
@@ -167,6 +177,53 @@ it.each([
       params: { ...screen.source, prompt: "retained prompt", inspector },
     });
     expect(screen.state.routes.at(-1)?.params).toMatchObject(thread);
+  },
+);
+
+it.each([
+  { inspectorSupported: true, fromAgents: false },
+  { inspectorSupported: true, fromAgents: true },
+  { inspectorSupported: false, fromAgents: false },
+  { inspectorSupported: false, fromAgents: true },
+])(
+  "opens a linked environment's thread in the inspector where there is one ($inspectorSupported, from Agents $fromAgents)",
+  ({ inspectorSupported, fromAgents }) => {
+    using screen = setup(fromAgents, false, inspectorSupported);
+    const thread = {
+      environmentId: EnvironmentId.make("linked-vm"),
+      threadId: ThreadId.make("there"),
+    };
+    const linked = { viaEnvironmentId: EnvironmentId.make("remote-environment"), label: "fs-17" };
+    screen.openLinkedRead(thread, linked, "Fix the build", {
+      source: screen.source,
+      replace: fromAgents,
+    });
+    if (inspectorSupported) {
+      // Beside the parent, like a subagent or a side chat; the Agents sheet gives way.
+      expect(screen.state.routes.map((route) => route.name)).toEqual(["Home", "Thread"]);
+      expect(screen.state.routes.at(-1)).toMatchObject({
+        key: screen.parentKey,
+        params: {
+          inspector: {
+            type: "linkedThread",
+            ...thread,
+            linked: { ...linked, title: "Fix the build" },
+          },
+        },
+      });
+      return;
+    }
+    // A phone has no inspector: the read-only thread takes the screen, replacing the sheet.
+    expect(screen.state.routes.map((route) => route.name)).toEqual([
+      "Home",
+      "Thread",
+      "LinkedThread",
+    ]);
+    expect(screen.state.routes.at(-1)?.params).toEqual({
+      ...thread,
+      ...linked,
+      title: "Fix the build",
+    });
   },
 );
 
@@ -277,6 +334,8 @@ it("keeps a focused inspector registered across renders and updates its content"
         NavigationContext: navigationContext,
         NavigationRouteContext: routeContext,
       };
+    if (name === "./workspace-presentation-context")
+      return { WorkspaceVisibleRouteContext: React.createContext(null) };
     return {};
   };
   new Function("require", "exports", compiled.code)(load, exports);

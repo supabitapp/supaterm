@@ -233,10 +233,15 @@ describe("optimistic thread creation", () => {
         ],
       ]),
     });
-    const server = createEnvironmentThreadShellAtoms({ catalogValueAtom, snapshotAtom: h.source });
+    const server = createEnvironmentThreadShellAtoms({
+      hiddenThreadTagsAtom: () => Atom.make(null),
+      catalogValueAtom,
+      snapshotAtom: h.source,
+    });
     const sidebar = createEnvironmentThreadShellAtoms({
       catalogValueAtom,
       snapshotAtom: h.creation.snapshotAtom,
+      hiddenThreadTagsAtom: () => Atom.make(null),
     });
     const projectList = sidebar.threadShellsForProjectRefsAtom([
       { environmentId, projectId: v2ThreadShell.projectId },

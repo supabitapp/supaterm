@@ -9,7 +9,8 @@ import type JSZip from "jszip";
 import { terminalOutputPlainText } from "@supaterm/shared/terminalOutput";
 
 import { type OfficeWorkerResult, type NotebookCell } from "./officePreviewProtocol";
-import { PreviewError } from "./previewFailure";
+import { isPreviewError, PreviewError } from "./previewFailure";
+import { officeXmlDecoder } from "./officeArchive";
 
 const TABLE_PREVIEW_MAX_ROWS = 500;
 const TABLE_PREVIEW_MAX_COLUMNS = 50;
@@ -36,7 +37,7 @@ const namespacePrefixes: Record<string, string> = {
   "http://www.idpf.org/2007/opf": "",
   "urn:oasis:names:tc:opendocument:xmlns:container": "",
 };
-function parseXml(source: string): XmlNode {
+export function parseXml(source: string): XmlNode {
   // EPUB XHTML commonly declares an external DTD: discard it without resolving it. Any other
   // declaration is rejected; CDATA, comments and processing instructions pass through untouched.
   let declares = false;
@@ -121,7 +122,7 @@ function parseXml(source: string): XmlNode {
     text: "",
   };
 }
-function find(node: XmlNode, name: string, skip?: string): XmlNode[] {
+export function find(node: XmlNode, name: string, skip?: string): XmlNode[] {
   return node.children.flatMap((child) =>
     child.name === skip
       ? []
@@ -368,9 +369,9 @@ export async function openDocument(
   kind: "odt" | "ods" | "odp",
 ): Promise<OfficeWorkerResult> {
   markupBytes = 0;
-  const source = await archive.file("content.xml")?.async("string");
-  if (!source) throw new PreviewError({ code: "odf-no-content" });
-  const root = parseXml(source);
+  const content = await archive.file("content.xml")?.async("uint8array");
+  if (!content?.length) throw new PreviewError({ code: "odf-no-content" });
+  const root = parseXml(officeXmlDecoder(content).decode(content));
   if (kind === "ods") {
     const tables = find(root, "table:table");
     if (!tables.length || tables.length > 100) throw new PreviewError({ code: "ods-sheet-count" });
@@ -447,6 +448,26 @@ export async function openDocument(
   return { type: "document", navigation: kind === "odp" ? "slide" : "page", pages: rendered };
 }
 export async function openEpub(archive: JSZip): Promise<OfficeWorkerResult> {
+  if (archive.file("META-INF/license.lcpl")) throw new PreviewError({ code: "epub-drm" });
+  const metadata = await archive.file("META-INF/encryption.xml")?.async("string");
+  if (metadata) {
+    let encryption: XmlNode | undefined;
+    try {
+      encryption = parseXml(metadata);
+    } catch (cause) {
+      if (!isPreviewError(cause)) throw cause;
+    }
+    const ns = "{http://www.w3.org/2001/04/xmlenc#}";
+    for (const node of encryption ? find(encryption, ns + "EncryptedData") : []) {
+      const algorithm = find(node, ns + "EncryptionMethod")[0]?.attrs.Algorithm;
+      if (
+        algorithm &&
+        algorithm !== "http://www.idpf.org/2008/embedding" &&
+        algorithm !== "http://ns.adobe.com/pdf/enc#RC"
+      )
+        throw new PreviewError({ code: "epub-drm" });
+    }
+  }
   markupBytes = 0;
   const container = parseXml((await archive.file("META-INF/container.xml")?.async("string")) ?? "");
   const fullPath = find(container, "rootfile")[0]?.attrs["full-path"] ?? "";

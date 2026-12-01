@@ -18,7 +18,7 @@ import { useEnvironments } from "../../state/environments";
 import { useConnectLinkedEnvironment } from "../../state/linkedThread";
 import { threadHandoffEnvironment, useCanMoveThreads } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { linkedThreadRouteParams } from "./LinkedThreadSheet";
+import { linkedThreadRouteParams } from "./linkedThreadRoute";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
 const followTried = new Set<string>();

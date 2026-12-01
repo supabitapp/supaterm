@@ -297,7 +297,9 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
       opening={ctx.workflowOpening}
       environmentId={ctx.activeThreadEnvironmentId}
       onOpenThread={
-        onOpenThread === null ? null : (threadId) => onOpenThread(ThreadId.make(threadId))
+        onOpenThread === null
+          ? null
+          : (threadId, intent) => onOpenThread(ThreadId.make(threadId), undefined, intent)
       }
     />
   ) : isThreadMoveMessage(row.message) ? (

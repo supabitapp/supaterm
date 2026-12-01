@@ -317,6 +317,7 @@ export function applyOrchestrationV2ProjectionEvent(
     // Read state and message pins are not activity: skip the updatedAt bump.
     case "thread.visited":
     case "thread.tool-overrides-updated":
+    case "thread.tags-updated":
     case "thread.marked-unread":
     case "thread.pinned-messages-updated":
       return { ...projection, thread: event.payload };
