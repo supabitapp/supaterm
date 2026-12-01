@@ -1765,12 +1765,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     key={line}
                     className="flex min-h-4 min-w-0 items-center gap-1.5 text-xs text-secondary-label"
                   >
-                    {line === "top" && pinIndicator}
                     {line === "top" && (
-                      <SidebarThreadHostPressureIcon
-                        environmentId={thread.environmentId}
-                        threadId={thread.id}
-                      />
+                      <>
+                        {pinIndicator}
+                        <SidebarThreadHostPressureIcon
+                          environmentId={thread.environmentId}
+                          threadId={thread.id}
+                        />
+                      </>
                     )}
                     {lines[line].map((token) => {
                       const node = nodes.get(token.key);
