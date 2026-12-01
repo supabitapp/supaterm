@@ -1,3 +1,5 @@
+import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isTerminalSubagentStatus,
@@ -39,7 +41,7 @@ function scriptMarkdown(script: string) {
 export function WorkflowOpeningBlock(props: {
   readonly opening: WorkflowOpening;
   readonly environmentId: EnvironmentId;
-  readonly onOpenThread: ((threadId: string) => void) | null;
+  readonly onOpenThread: ((threadId: string, intent: SideThreadOpenIntent) => void) | null;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -113,9 +115,10 @@ function WorkflowMemberRow(props: {
   readonly providerInstanceId: ProviderInstanceId;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly driver: ProviderDriverKind | undefined;
-  readonly onOpenThread: ((threadId: string) => void) | null;
+  readonly onOpenThread: ((threadId: string, intent: SideThreadOpenIntent) => void) | null;
 }) {
   const gt = useGT();
+  const trigger = useSideThreadTrigger();
   const { member, onOpenThread } = props;
   const threadId = member.childThreadId;
   const failed = member.status === "failed";
@@ -142,7 +145,7 @@ function WorkflowMemberRow(props: {
                 type="button"
                 aria-label={gt("Open {title}", { title: member.title })}
                 aria-description={member.status}
-                onClick={() => onOpenThread(threadId)}
+                {...trigger((intent) => onOpenThread(threadId, intent))}
                 className={cn(
                   className,
                   "cursor-pointer transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",

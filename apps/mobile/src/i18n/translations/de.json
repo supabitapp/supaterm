@@ -3979,7 +3979,6 @@
   "fd97bb02b958b003": "Automatisierung",
   "c3a0bf3716afd726": "Bearbeitung im Eingabefeld",
   "9a62f694ba5c35c5": "Thread wird geöffnet…",
-  "bb24a2960c689a20": "Dieser Thread ist im aktuellen mobilen Snapshot nicht verfügbar.",
   "f0765bae34c2159f": "Die angeheftete Nachricht konnte nicht geladen werden",
   "eeed04c879cf7d57": "Prüfe die Verbindung und wähle die angeheftete Nachricht dann erneut aus.",
   "973d9511e4aafa24": "Angeheftete Nachricht nicht gefunden",
@@ -4767,5 +4766,17 @@
   "bded62aa68811f8c": "Layout",
   "f7ca8220d04e4523": "Branch",
   "c511023c0b21cb0a": "Projektname",
-  "8d429e0d56ba1d4f": "Zeilenhöhe"
+  "8d429e0d56ba1d4f": "Zeilenhöhe",
+  "8b07116d3502d01d": "Umgebung nicht hinzugefügt",
+  "01b15b01b63e66c4": "Füge sie hinzu, um diesen Thread zu öffnen.",
+  "8a9fd44539c96376": "{environment} ist ausgeschaltet",
+  "cc4f72bc59354e2e": "Thread nicht gefunden",
+  "ef9ea9003dc0a8db": "Schalte sie ein, um diesen Thread zu öffnen.",
+  "7016fc23e61e3575": "Er wurde vielleicht gelöscht oder ist nicht auf {environment}.",
+  "1acc1aa4f6d58bd2": "Einschalten",
+  "64f95b70a04aef95": "Verbindung zu {environment} wird hergestellt",
+  "d1c609a7014144ce": "{environment} nicht erreichbar",
+  "e23ad820b25becae": "Der Thread wird geöffnet, sobald die Verbindung steht.",
+  "c8d660336f72b272": "Erneuter Versuch…",
+  "2f87ad53db8be9d6": "Dieser Thread ist ausgeblendet."
 }

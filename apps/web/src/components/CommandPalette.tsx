@@ -1594,11 +1594,12 @@ function OpenCommandPaletteDialog(props: {
   if (portForwardItem) actionItems.push(portForwardItem);
   actionItems.push(...tailnetItems);
 
-  const promptLinkTarget = paletteRouteTarget
-    ? paletteRouteTarget.kind === "server"
-      ? paletteRouteTarget.threadRef
-      : paletteRouteTarget.draftId
-    : null;
+  const promptLinkTarget =
+    paletteRouteTarget && paletteRouteTarget.kind !== "linked"
+      ? paletteRouteTarget.kind === "server"
+        ? paletteRouteTarget.threadRef
+        : paletteRouteTarget.draftId
+      : null;
   const promptLinkProjectRef = activeThread ?? activeDraftThread;
   const promptLinkInput =
     promptLinkTarget === null

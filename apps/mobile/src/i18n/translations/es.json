@@ -3973,7 +3973,6 @@
   "fd97bb02b958b003": "Automatización",
   "c3a0bf3716afd726": "Editando en el cuadro de mensaje",
   "9a62f694ba5c35c5": "Abriendo hilo…",
-  "bb24a2960c689a20": "Este hilo no está disponible en la instantánea móvil actual.",
   "f0765bae34c2159f": "No se pudo cargar el mensaje fijado",
   "eeed04c879cf7d57": "Comprueba la conexión y vuelve a seleccionar el mensaje fijado.",
   "973d9511e4aafa24": "No se encontró el mensaje fijado",
@@ -4762,5 +4761,17 @@
   "bded62aa68811f8c": "diseño",
   "f7ca8220d04e4523": "rama",
   "c511023c0b21cb0a": "nombre del proyecto",
-  "8d429e0d56ba1d4f": "altura de fila"
+  "8d429e0d56ba1d4f": "altura de fila",
+  "8b07116d3502d01d": "Entorno no añadido",
+  "01b15b01b63e66c4": "Añádelo para abrir este hilo.",
+  "8a9fd44539c96376": "{environment} está desactivado",
+  "cc4f72bc59354e2e": "Hilo no encontrado",
+  "ef9ea9003dc0a8db": "Actívalo para abrir este hilo.",
+  "7016fc23e61e3575": "Puede estar eliminado o no estar en {environment}.",
+  "1acc1aa4f6d58bd2": "Activar",
+  "64f95b70a04aef95": "Conectando con {environment}",
+  "d1c609a7014144ce": "No se puede acceder a {environment}",
+  "e23ad820b25becae": "El hilo se abre cuando se conecte.",
+  "c8d660336f72b272": "Reintentando…",
+  "2f87ad53db8be9d6": "Este hilo está oculto."
 }

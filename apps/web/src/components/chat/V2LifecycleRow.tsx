@@ -1,8 +1,10 @@
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
+import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
+import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
@@ -75,7 +77,9 @@ export function V2LifecycleRow(props: {
   readonly environmentId: EnvironmentId;
   readonly resourceSummary?: boolean | undefined;
   readonly runs: ReadonlyArray<HandoffTimelineRun>;
-  readonly onOpenThread: ((threadId: ThreadId) => void) | null;
+  readonly onOpenThread:
+    | ((threadId: ThreadId, environmentId?: EnvironmentId, intent?: SideThreadOpenIntent) => void)
+    | null;
 }) {
   const gt = useGT();
   const { item, onOpenThread } = props;
@@ -383,7 +387,9 @@ export function SubagentNotificationLink(props: {
   readonly outcome: OrchestrationV2Notification["outcome"];
   readonly createdAt: string;
   readonly timestampFormat: TimestampFormat;
-  readonly onOpenThread: ((threadId: ThreadId) => void) | null;
+  readonly onOpenThread:
+    | ((threadId: ThreadId, environmentId?: EnvironmentId, intent?: SideThreadOpenIntent) => void)
+    | null;
   readonly fallback: ReactNode;
 }) {
   const gt = useGT();
@@ -446,7 +452,9 @@ function SubagentTimelineLink(props: {
   readonly threadId: ThreadId | null;
   /** The thread in a linked environment that runs this task, when it runs there. */
   readonly remote?: OrchestrationV2RemoteTaskChild | undefined;
-  readonly onOpenThread: ((threadId: ThreadId) => void) | null;
+  readonly onOpenThread:
+    | ((threadId: ThreadId, environmentId?: EnvironmentId, intent?: SideThreadOpenIntent) => void)
+    | null;
   readonly event?: {
     readonly status: OrchestrationV2TurnItem["status"] | null;
     readonly label: string;
@@ -463,12 +471,16 @@ function SubagentTimelineLink(props: {
   const { threadId, onOpenThread } = props;
   // A task in a linked environment opens there, or read-only through this one.
   const remoteOpener = useLinkedThreadOpener(props.parentRef, remote, props.title);
+  const trigger = useSideThreadTrigger();
+  const canOpen = use(SideThreadsOpenContext);
   const open =
-    threadId === null
-      ? (remoteOpener?.open ?? null)
-      : onOpenThread === null
-        ? null
-        : () => onOpenThread(threadId);
+    !canOpen || (threadId !== null && onOpenThread === null)
+      ? null
+      : threadId !== null
+        ? (intent: SideThreadOpenIntent) => onOpenThread?.(threadId, undefined, intent)
+        : (remoteOpener?.open ?? null);
+  // A task on a connected linked environment opens there, on the main screen only.
+  const panel = threadId !== null || remoteOpener?.mode === "linked";
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
   const statusLabel = props.event?.label ?? m(subagentStatusVisual(liveStatus).label);
@@ -553,7 +565,7 @@ function SubagentTimelineLink(props: {
               data-v2-item-type="subagent"
               aria-label={gt("Open {title}", { title: props.title })}
               aria-description={statusLabel}
-              onClick={open}
+              {...trigger(open, { panel })}
               className={cn(
                 className,
                 "cursor-pointer transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",

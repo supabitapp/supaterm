@@ -3974,7 +3974,6 @@
   "fd97bb02b958b003": "Automação",
   "c3a0bf3716afd726": "Editando no editor de mensagens",
   "9a62f694ba5c35c5": "Abrindo thread…",
-  "bb24a2960c689a20": "Esta thread não está disponível no snapshot móvel atual.",
   "f0765bae34c2159f": "Não foi possível carregar a mensagem fixada",
   "eeed04c879cf7d57": "Verifique a conexão e selecione a mensagem fixada novamente.",
   "973d9511e4aafa24": "Mensagem fixada não encontrada",
@@ -4762,5 +4761,17 @@
   "bded62aa68811f8c": "layout",
   "f7ca8220d04e4523": "branch",
   "c511023c0b21cb0a": "nome do projeto",
-  "8d429e0d56ba1d4f": "altura da linha"
+  "8d429e0d56ba1d4f": "altura da linha",
+  "8b07116d3502d01d": "Ambiente não adicionado",
+  "01b15b01b63e66c4": "Adicione-o para abrir esta thread.",
+  "8a9fd44539c96376": "{environment} está desativado",
+  "cc4f72bc59354e2e": "Thread não encontrada",
+  "ef9ea9003dc0a8db": "Ative-o para abrir esta thread.",
+  "7016fc23e61e3575": "Ela pode ter sido excluída ou não estar em {environment}.",
+  "1acc1aa4f6d58bd2": "Ativar",
+  "64f95b70a04aef95": "Conectando a {environment}",
+  "d1c609a7014144ce": "Não foi possível alcançar {environment}",
+  "e23ad820b25becae": "A thread abre quando a conexão for feita.",
+  "c8d660336f72b272": "Tentando novamente…",
+  "2f87ad53db8be9d6": "Esta conversa está oculta."
 }

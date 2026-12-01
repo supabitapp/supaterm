@@ -515,9 +515,10 @@ it.
 You can read a thread on a linked machine without connecting this app to it. Open
 a task that was delegated there from the thread's agents, or a thread link that
 points there, and the thread opens read-only, streamed through the machine you
-are connected to over its link. It follows the thread live. On web and desktop
-it opens as a tab in the right panel, beside the thread you are in, and shows
-the same timeline as any other thread. The mobile app opens it as a sheet.
+are connected to over its link. It follows the thread live. On web and desktop it follows your
+**Settings → Chat → Subagents and side chats** preference. On mobile it opens in
+the inspector when the layout has room, or on its own screen. You can maximize
+an inspector thread and close it to return to the parent.
 
 - The view is marked **Read-only** with both machines' names. To reply, approve
   or stop the thread, choose **Connect to interact**. When the link has full

@@ -5,7 +5,7 @@ import type { ComposerHandleRef } from "../composerHandleContext";
 import { useStableCallback } from "../hooks/useStableCallback";
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";
 import { useChatPaneStore } from "./store";
-import { buildThreadRouteParams, type ThreadRouteTarget } from "../threadRoutes";
+import { threadRouteLocation, type ThreadRouteTarget } from "../threadRoutes";
 
 export interface PaneScope {
   readonly paneId: string;
@@ -78,15 +78,7 @@ export function usePaneThreadNavigation() {
       return;
     }
     const replace = options?.replace ?? false;
-    if (target.kind === "server") {
-      await navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(target.threadRef),
-        replace,
-      });
-    } else {
-      await navigate({ to: "/draft/$draftId", params: { draftId: target.draftId }, replace });
-    }
+    await navigate({ ...threadRouteLocation(target), replace });
   };
 }
 

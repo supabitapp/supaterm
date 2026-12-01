@@ -62,7 +62,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
   };
   const readRouteEnvironmentId = () => {
     const target = readRouteTarget();
-    if (!target) return null;
+    if (!target || target.kind === "linked") return null;
     return target.kind === "server"
       ? target.threadRef.environmentId
       : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);

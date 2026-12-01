@@ -28,6 +28,7 @@ const clientSettings: ClientSettings = {
   browserRecordingFrameRate: 60,
   browserLinkTarget: "app",
   browserAgentOpenTarget: "panel",
+  sideThreadOpenTarget: "main",
   browserProfiles: [{ id: "work", name: "Work", kind: "persistent" }],
   browserDefaultProfileId: "work",
   confirmThreadArchive: true,

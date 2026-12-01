@@ -10670,7 +10670,6 @@
   "dd9b6fa871d8a923": "Time and status",
   "df7ebb6a9956b51f": "Spacer",
   "b80a8d1fe3e144b3": "Choose what sidebar thread cards show, and where.",
-  "4582b12f781b2c61": "Reset sidebar thread rows to default",
   "10dc15fd2475bba0": "Removed {item}.",
   "b38b3e8cd40c1de7": "{item} moved to {line}, position {position} of {count}.",
   "f84e46204b8a094a": "Top",
@@ -10715,5 +10714,17 @@
   "bb1b1c48b259bbf1": "Review the onboarding copy",
   "567338e7c98df1d6": "Upgrade the editor to the new API",
   "055669b2b8da8f6d": "Find out why the sidebar jumps when the window is resized in split view",
-  "6a9f6e062d32e334": "{count, plural, one {# subagent running} other {# subagents running}}"
+  "6a9f6e062d32e334": "{count, plural, one {# subagent running} other {# subagents running}}",
+  "2a1ecf7863e204aa": "Open in side panel",
+  "2906d1220b6a2872": "Open in main view",
+  "fd07b24350a7643f": "a linked environment",
+  "425021487583cf8a": "Open subagents and side chats in",
+  "6dc57547546cbe96": "Subagents and side chats",
+  "ffbc33f6b6ddc689": "Where a click opens a subagent, a side chat, or a thread on a linked environment. {modifier}-click or middle-click opens it in the main view instead.",
+  "7b7062c4b277e235": "Where a click opens a subagent, a side chat, or a thread on a linked environment. {modifier}-click or middle-click opens it in the side panel instead.",
+  "f8062ccf65d4bb2a": "Side panel",
+  "a8072bdf7ae4a288": "Main view",
+  "e79128045796685d": "Side panel",
+  "d81dc62319ba223e": "Main view",
+  "e5e7f5e1fb1f2e4c": "subagent side chat linked thread click right panel side panel main view command ctrl middle click"
 }

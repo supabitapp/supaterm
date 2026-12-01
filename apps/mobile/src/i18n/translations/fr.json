@@ -3974,7 +3974,6 @@
   "fd97bb02b958b003": "Automatisation",
   "c3a0bf3716afd726": "Modification dans la zone de saisie",
   "9a62f694ba5c35c5": "Ouverture du fil…",
-  "bb24a2960c689a20": "Ce fil n’est pas disponible dans l’instantané mobile actuel.",
   "f0765bae34c2159f": "Impossible de charger le message épinglé",
   "eeed04c879cf7d57": "Vérifiez la connexion, puis sélectionnez à nouveau l’épingle.",
   "973d9511e4aafa24": "Message épinglé introuvable",
@@ -4762,5 +4761,17 @@
   "bded62aa68811f8c": "disposition",
   "f7ca8220d04e4523": "branche",
   "c511023c0b21cb0a": "nom du projet",
-  "8d429e0d56ba1d4f": "hauteur de ligne"
+  "8d429e0d56ba1d4f": "hauteur de ligne",
+  "8b07116d3502d01d": "Environnement non ajouté",
+  "01b15b01b63e66c4": "Ajoutez-le pour ouvrir ce fil.",
+  "8a9fd44539c96376": "{environment} est désactivé",
+  "cc4f72bc59354e2e": "Fil introuvable",
+  "ef9ea9003dc0a8db": "Activez-le pour ouvrir ce fil.",
+  "7016fc23e61e3575": "Il a peut-être été supprimé ou n’est pas sur {environment}.",
+  "1acc1aa4f6d58bd2": "Activer",
+  "64f95b70a04aef95": "Connexion à {environment}",
+  "d1c609a7014144ce": "Impossible de joindre {environment}",
+  "e23ad820b25becae": "Le fil s’ouvrira dès la connexion.",
+  "c8d660336f72b272": "Nouvelle tentative…",
+  "2f87ad53db8be9d6": "Ce fil est masqué."
 }

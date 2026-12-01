@@ -3982,7 +3982,6 @@
   "fd97bb02b958b003": "Automation",
   "c3a0bf3716afd726": "Editing in composer",
   "9a62f694ba5c35c5": "Opening thread…",
-  "bb24a2960c689a20": "This thread is not available in the current mobile snapshot.",
   "f0765bae34c2159f": "Could not load the pinned message",
   "eeed04c879cf7d57": "Check the connection, then select the pin again.",
   "973d9511e4aafa24": "Pinned message not found",
@@ -4770,5 +4769,17 @@
   "bded62aa68811f8c": "layout",
   "f7ca8220d04e4523": "branch",
   "c511023c0b21cb0a": "project name",
-  "8d429e0d56ba1d4f": "row height"
+  "8d429e0d56ba1d4f": "row height",
+  "8b07116d3502d01d": "Environment not added",
+  "01b15b01b63e66c4": "Add it to open this thread.",
+  "8a9fd44539c96376": "{environment} is switched off",
+  "cc4f72bc59354e2e": "Thread not found",
+  "ef9ea9003dc0a8db": "Turn it on to open this thread.",
+  "7016fc23e61e3575": "It may be deleted or not on {environment}.",
+  "1acc1aa4f6d58bd2": "Turn on",
+  "64f95b70a04aef95": "Connecting to {environment}",
+  "d1c609a7014144ce": "Can't reach {environment}",
+  "e23ad820b25becae": "The thread opens once it connects.",
+  "c8d660336f72b272": "Retrying…",
+  "2f87ad53db8be9d6": "This thread is hidden."
 }

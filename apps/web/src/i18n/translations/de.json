@@ -10660,7 +10660,6 @@
   "dd9b6fa871d8a923": "Zeit und Status",
   "df7ebb6a9956b51f": "Abstand",
   "b80a8d1fe3e144b3": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
-  "4582b12f781b2c61": "Thread-Zeilen der Seitenleiste auf Standard zurücksetzen",
   "10dc15fd2475bba0": "{item} entfernt.",
   "b38b3e8cd40c1de7": "{item} nach {line} verschoben, Position {position} von {count}.",
   "f84e46204b8a094a": "Oben",
@@ -10705,5 +10704,17 @@
   "bb1b1c48b259bbf1": "Die Onboarding-Texte prüfen",
   "567338e7c98df1d6": "Den Editor auf die neue API umstellen",
   "055669b2b8da8f6d": "Herausfinden, warum die Seitenleiste springt, wenn das Fenster in der geteilten Ansicht skaliert wird",
-  "6a9f6e062d32e334": "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
+  "6a9f6e062d32e334": "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}",
+  "2a1ecf7863e204aa": "In Seitenleiste öffnen",
+  "2906d1220b6a2872": "In Hauptansicht öffnen",
+  "fd07b24350a7643f": "einer verknüpften Umgebung",
+  "425021487583cf8a": "Subagenten und Nebenchats öffnen in",
+  "6dc57547546cbe96": "Subagenten und Nebenchats",
+  "ffbc33f6b6ddc689": "Wo ein Klick einen Subagenten, einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. {modifier}-Klick oder Mittelklick öffnet ihn stattdessen in der Hauptansicht.",
+  "7b7062c4b277e235": "Wo ein Klick einen Subagenten, einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. {modifier}-Klick oder Mittelklick öffnet ihn stattdessen in der Seitenleiste.",
+  "f8062ccf65d4bb2a": "Seitenleiste",
+  "a8072bdf7ae4a288": "Hauptansicht",
+  "e79128045796685d": "Seitenleiste",
+  "d81dc62319ba223e": "Hauptansicht",
+  "e5e7f5e1fb1f2e4c": "subagent nebenchat verknüpfter thread klick rechte leiste seitenleiste hauptansicht befehl strg mittelklick"
 }

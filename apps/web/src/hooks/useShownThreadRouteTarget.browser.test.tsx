@@ -19,7 +19,9 @@ function ShownThread() {
       ? "none"
       : shownTarget.kind === "server"
         ? shownTarget.threadRef.threadId
-        : shownTarget.draftId;
+        : shownTarget.kind === "linked"
+          ? shownTarget.target.threadId
+          : shownTarget.draftId;
   return (
     <>
       <output>{label}</output>

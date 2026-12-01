@@ -67,7 +67,13 @@ function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean
  * follows the redirect it leaves behind. Only the focused pane follows the URL; a background pane
  * changes its own thread, so a draft promoting behind the user never moves the URL.
  */
-export function ThreadRouteView({ target, paneId }: { target: ThreadRouteTarget; paneId: string }) {
+export function ThreadRouteView({
+  target,
+  paneId,
+}: {
+  target: Exclude<ThreadRouteTarget, { kind: "linked" }>;
+  paneId: string;
+}) {
   const navigate = useNavigate();
   // Under Settings or Usage the thread stays mounted but must not move the route.
   const background = use(BackgroundThreadContext);

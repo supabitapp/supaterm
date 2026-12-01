@@ -10664,7 +10664,6 @@
   "dd9b6fa871d8a923": "Tid och status",
   "df7ebb6a9956b51f": "Mellanrum",
   "b80a8d1fe3e144b3": "Välj vad sidofältets trådkort visar och var.",
-  "4582b12f781b2c61": "Återställ sidofältets trådrader till standard",
   "10dc15fd2475bba0": "{item} borttagen.",
   "b38b3e8cd40c1de7": "{item} flyttad till {line}, position {position} av {count}.",
   "f84e46204b8a094a": "Överst",
@@ -10709,5 +10708,17 @@
   "bb1b1c48b259bbf1": "Granska introduktionstexterna",
   "567338e7c98df1d6": "Uppgradera redigeraren till nya API:et",
   "055669b2b8da8f6d": "Ta reda på varför sidofältet hoppar när fönstret ändrar storlek i delad vy",
-  "6a9f6e062d32e334": "{count, plural, one {# subagent körs} other {# subagenter körs}}"
+  "6a9f6e062d32e334": "{count, plural, one {# subagent körs} other {# subagenter körs}}",
+  "2a1ecf7863e204aa": "Öppna i sidopanelen",
+  "2906d1220b6a2872": "Öppna i huvudvyn",
+  "fd07b24350a7643f": "en länkad miljö",
+  "425021487583cf8a": "Öppna subagenter och sidochattar i",
+  "6dc57547546cbe96": "Subagenter och sidochattar",
+  "ffbc33f6b6ddc689": "Var ett klick öppnar en subagent, en sidochatt eller en tråd i en länkad miljö. {modifier}-klick eller mittenklick öppnar den i huvudvyn i stället.",
+  "7b7062c4b277e235": "Var ett klick öppnar en subagent, en sidochatt eller en tråd i en länkad miljö. {modifier}-klick eller mittenklick öppnar den i sidopanelen i stället.",
+  "f8062ccf65d4bb2a": "Sidopanel",
+  "a8072bdf7ae4a288": "Huvudvy",
+  "e79128045796685d": "Sidopanel",
+  "d81dc62319ba223e": "Huvudvy",
+  "e5e7f5e1fb1f2e4c": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick"
 }

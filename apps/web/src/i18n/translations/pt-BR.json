@@ -10656,7 +10656,6 @@
   "dd9b6fa871d8a923": "Tempo e status",
   "df7ebb6a9956b51f": "Espaçador",
   "b80a8d1fe3e144b3": "Escolha o que os cartões de thread da barra lateral mostram e onde.",
-  "4582b12f781b2c61": "Redefinir as linhas de thread da barra lateral para o padrão",
   "10dc15fd2475bba0": "{item} removido.",
   "b38b3e8cd40c1de7": "{item} movido para {line}, posição {position} de {count}.",
   "f84e46204b8a094a": "Topo",
@@ -10701,5 +10700,17 @@
   "bb1b1c48b259bbf1": "Revisar os textos de boas-vindas",
   "567338e7c98df1d6": "Atualizar o editor para a nova API",
   "055669b2b8da8f6d": "Descobrir por que a barra lateral pula ao redimensionar a janela na tela dividida",
-  "6a9f6e062d32e334": "{count, plural, one {# subagente em execução} other {# subagentes em execução}}"
+  "6a9f6e062d32e334": "{count, plural, one {# subagente em execução} other {# subagentes em execução}}",
+  "2a1ecf7863e204aa": "Abrir no painel lateral",
+  "2906d1220b6a2872": "Abrir na visualização principal",
+  "fd07b24350a7643f": "um ambiente vinculado",
+  "425021487583cf8a": "Abrir subagentes e chats paralelos em",
+  "6dc57547546cbe96": "Subagentes e chats paralelos",
+  "ffbc33f6b6ddc689": "Onde um clique abre um subagente, um chat paralelo ou uma thread de um ambiente vinculado. {modifier}-clique ou o clique do meio abre na visualização principal.",
+  "7b7062c4b277e235": "Onde um clique abre um subagente, um chat paralelo ou uma thread de um ambiente vinculado. {modifier}-clique ou o clique do meio abre no painel lateral.",
+  "f8062ccf65d4bb2a": "Painel lateral",
+  "a8072bdf7ae4a288": "Visualização principal",
+  "e79128045796685d": "Painel lateral",
+  "d81dc62319ba223e": "Visualização principal",
+  "e5e7f5e1fb1f2e4c": "subagente chat paralelo thread vinculada clique painel direito painel lateral visualização principal comando ctrl clique do meio"
 }

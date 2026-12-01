@@ -3980,7 +3980,6 @@
   "fd97bb02b958b003": "Automatisering",
   "c3a0bf3716afd726": "Redigerar i inmatningsfältet",
   "9a62f694ba5c35c5": "Öppnar tråden…",
-  "bb24a2960c689a20": "Tråden är inte tillgänglig i den aktuella mobilögonblicksbilden.",
   "f0765bae34c2159f": "Kunde inte läsa in det fästa meddelandet",
   "eeed04c879cf7d57": "Kontrollera anslutningen och välj sedan den fästa punkten igen.",
   "973d9511e4aafa24": "Det fästa meddelandet hittades inte",
@@ -4768,5 +4767,17 @@
   "bded62aa68811f8c": "layout",
   "f7ca8220d04e4523": "gren",
   "c511023c0b21cb0a": "projektnamn",
-  "8d429e0d56ba1d4f": "radhöjd"
+  "8d429e0d56ba1d4f": "radhöjd",
+  "8b07116d3502d01d": "Miljön är inte tillagd",
+  "01b15b01b63e66c4": "Lägg till den för att öppna tråden.",
+  "8a9fd44539c96376": "{environment} är avstängd",
+  "cc4f72bc59354e2e": "Tråden hittades inte",
+  "ef9ea9003dc0a8db": "Slå på den för att öppna tråden.",
+  "7016fc23e61e3575": "Den kan vara borttagen eller inte finnas på {environment}.",
+  "1acc1aa4f6d58bd2": "Slå på",
+  "64f95b70a04aef95": "Ansluter till {environment}",
+  "d1c609a7014144ce": "Kan inte nå {environment}",
+  "e23ad820b25becae": "Tråden öppnas när anslutningen är klar.",
+  "c8d660336f72b272": "Försöker igen…",
+  "2f87ad53db8be9d6": "Den här tråden är dold."
 }

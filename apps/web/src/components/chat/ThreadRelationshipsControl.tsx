@@ -54,7 +54,9 @@ import {
 } from "@supaterm/icons";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { openSideChatBeside } from "../../chatPanes/actions";
+import { openSideThread } from "../../lib/sideThreadNavigation";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
@@ -304,6 +306,7 @@ function RemoteSubagentRow(props: {
     title: props.agent.title ?? gt("Subagent"),
     isSubagent: true,
   });
+  const trigger = useSideThreadTrigger();
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
@@ -316,7 +319,7 @@ function RemoteSubagentRow(props: {
               variant="ghost"
               part="row"
               aria-disabled={opener === null || undefined}
-              onClick={opener?.open}
+              {...(opener && trigger(opener.open, { panel: opener.mode === "linked" }))}
             />
           }
         >
@@ -507,6 +510,7 @@ export function ThreadRelationshipsPanel(props: {
       : null;
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const navigate = useNavigate();
+  const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
   const interruptTurn = useOrchestrationCommand(threadEnvironment.interruptTurn);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
@@ -702,23 +706,22 @@ export function ThreadRelationshipsPanel(props: {
   }
 
   // Idle children can be omitted from the shell; opening one loads its own detail.
-  const openThread = (threadId: ThreadId) => {
+  const openThread = (threadId: ThreadId, intent: SideThreadOpenIntent = "primary") => {
     const threadRef = scopeThreadRef(props.environmentId, threadId);
     const lineage = graph.nodes.get(threadId)?.thread?.lineage;
-    const target = { kind: "server", threadRef } as const;
-    if (
-      lineage?.sideChat === true &&
-      lineage.parentThreadId !== null &&
-      openSideChatBeside(target, {
-        parentRef: scopeThreadRef(props.environmentId, lineage.parentThreadId),
-        sideChat: target,
-      })
-    ) {
-      return;
-    }
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(threadRef),
+    const parentId = lineage?.sideChat === true ? lineage.parentThreadId : null;
+    openSideThread({
+      threadRef,
+      intent,
+      navigate,
+      ...(parentId
+        ? {
+            pair: {
+              parentRef: scopeThreadRef(props.environmentId, parentId),
+              sideChatRef: threadRef,
+            },
+          }
+        : {}),
     });
   };
 
@@ -745,7 +748,7 @@ export function ThreadRelationshipsPanel(props: {
       });
       return;
     }
-    openThread(mergeTargetThreadId);
+    openThread(mergeTargetThreadId, "main");
   };
 
   const stopSubagent = async (
@@ -953,7 +956,7 @@ export function ThreadRelationshipsPanel(props: {
                         size="sm"
                         variant="ghost"
                         part={workflowGroup ? "primary" : "row"}
-                        onClick={() => openThread(threadId)}
+                        {...trigger((intent) => openThread(threadId, intent))}
                       />
                     }
                   >
@@ -972,7 +975,9 @@ export function ThreadRelationshipsPanel(props: {
                     providers={providers}
                     providerEntries={providerEntries}
                     driver={providerDriver}
-                    onOpenThread={(memberThreadId) => openThread(memberThreadId as ThreadId)}
+                    onOpenThread={(memberThreadId, intent) =>
+                      openThread(memberThreadId as ThreadId, intent)
+                    }
                     onStop={canStopWorkflow ? () => void stopWorkflow(agent.id) : undefined}
                     stopping={stoppingId === agent.id}
                     stopDisabled={stoppingId !== null}
@@ -996,7 +1001,7 @@ export function ThreadRelationshipsPanel(props: {
                               variant="ghost"
                               part="primary"
                               aria-label={`${threadTitle} ${threadRelationshipStatusLabel(rowStatus, m)}`}
-                              onClick={() => openThread(threadId)}
+                              {...trigger((intent) => openThread(threadId, intent))}
                             />
                           }
                         >

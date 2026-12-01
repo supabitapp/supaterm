@@ -10655,7 +10655,6 @@
   "dd9b6fa871d8a923": "Heure et statut",
   "df7ebb6a9956b51f": "Espace",
   "b80a8d1fe3e144b3": "Choisissez ce qu’affichent les cartes de fil de la barre latérale, et où.",
-  "4582b12f781b2c61": "Réinitialiser les lignes de fil de la barre latérale",
   "10dc15fd2475bba0": "{item} retiré.",
   "b38b3e8cd40c1de7": "{item} déplacé vers {line}, position {position} sur {count}.",
   "f84e46204b8a094a": "Haut",
@@ -10700,5 +10699,17 @@
   "bb1b1c48b259bbf1": "Relire les textes d'accueil",
   "567338e7c98df1d6": "Passer l'éditeur à la nouvelle API",
   "055669b2b8da8f6d": "Comprendre pourquoi la barre latérale saute quand on redimensionne la fenêtre en vue partagée",
-  "6a9f6e062d32e334": "{count, plural, one {# sous-agent en cours} other {# sous-agents en cours}}"
+  "6a9f6e062d32e334": "{count, plural, one {# sous-agent en cours} other {# sous-agents en cours}}",
+  "2a1ecf7863e204aa": "Ouvrir dans le panneau latéral",
+  "2906d1220b6a2872": "Ouvrir dans la vue principale",
+  "fd07b24350a7643f": "un environnement associé",
+  "425021487583cf8a": "Ouvrir les sous-agents et discussions annexes dans",
+  "6dc57547546cbe96": "Sous-agents et discussions annexes",
+  "ffbc33f6b6ddc689": "Où un clic ouvre un sous-agent, une discussion annexe ou un fil d’un environnement associé. {modifier}-clic ou un clic du milieu l’ouvre plutôt dans la vue principale.",
+  "7b7062c4b277e235": "Où un clic ouvre un sous-agent, une discussion annexe ou un fil d’un environnement associé. {modifier}-clic ou un clic du milieu l’ouvre plutôt dans le panneau latéral.",
+  "f8062ccf65d4bb2a": "Panneau latéral",
+  "a8072bdf7ae4a288": "Vue principale",
+  "e79128045796685d": "Panneau latéral",
+  "d81dc62319ba223e": "Vue principale",
+  "e5e7f5e1fb1f2e4c": "sous-agent discussion annexe fil associé clic panneau droit panneau latéral vue principale commande ctrl clic du milieu"
 }
