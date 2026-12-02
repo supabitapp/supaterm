@@ -29,9 +29,6 @@ While you create a thread, the project, machine, branch, and worktree controls s
 leave when the composer docks after you send the first message. A started thread shows its machine
 and branch in the thread details card.
 
-Turn on **Usage limits** to keep the current model's usage limits below the composer after the
-thread starts. This preference applies to the web and desktop clients.
-
 ## Math
 
 Turn on **Render math** in **Settings → Appearance** to typeset LaTeX in messages and Markdown

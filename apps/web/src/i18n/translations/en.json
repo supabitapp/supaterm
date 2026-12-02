@@ -3024,14 +3024,6 @@
   "6df4c22a9ae17336": "Manage usage",
   "07f5912af296f9ea": "{remaining}% left",
   "3d55c97a8189568e": "{label}: {remaining}% left",
-  "b5e41d7a549c5cc0": [
-    "Resets ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Compacts automatically at about {tokens} tokens.",
   "ef0414bd5af40d0b": "Context for {model} compacts automatically when needed.",
   "e4b9b6e99d9b6da1": "Context compacts automatically when needed.",
@@ -6541,9 +6533,6 @@
   "499dea8545908849": "Applies to menus, dialogs, and the composer.",
   "444007d6dec2c62f": "glass opacity",
   "8d7f3714a5b7e094": "Glass opacity",
-  "d2a9137143581e0c": "Keep usage limits visible below the composer after a thread starts.",
-  "aeae3a74607b5085": "usage limits",
-  "12ad052406c663f5": "Keep usage limits visible in active threads",
   "23f6695d28fd4370": "chat width",
   "4d457bcce0c0e272": "Chat width",
   "81f3a196537bbee0": "Comfortable (default)",
@@ -10097,7 +10086,6 @@
   "2e4033be5b956b57": "typography text grayscale anti aliasing macos thin",
   "6113c17109ee0d57": "latex tex katex equations formulas markdown",
   "7c5f0666ccc3196e": "long lines code blocks diffs file previews",
-  "2ace86d5fdf6c45e": "composer context strip quota rate limits session weekly remaining",
   "f537f91e1ee41d47": "keyboard shortcuts hotkeys commands bindings json",
   "1ba01e7ceed64b95": "window capture screenshot",
   "279b1cceb779ff38": "Include app text",

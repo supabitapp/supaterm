@@ -3025,14 +3025,6 @@
   "6df4c22a9ae17336": "Nutzung verwalten",
   "07f5912af296f9ea": "{remaining} % übrig",
   "3d55c97a8189568e": "{label}: {remaining} % übrig",
-  "b5e41d7a549c5cc0": [
-    "Zurückgesetzt ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Wird bei etwa {tokens} Tokens automatisch komprimiert.",
   "ef0414bd5af40d0b": "Der Kontext für {model} wird bei Bedarf automatisch komprimiert.",
   "e4b9b6e99d9b6da1": "Der Kontext wird bei Bedarf automatisch komprimiert.",
@@ -6531,9 +6523,6 @@
   "499dea8545908849": "Gilt für Menüs, Dialoge und das Eingabefeld.",
   "444007d6dec2c62f": "Glasdeckkraft",
   "8d7f3714a5b7e094": "Glas-Deckkraft",
-  "d2a9137143581e0c": "Nutzungslimits unter dem Eingabefeld sichtbar lassen, nachdem ein Thread gestartet ist.",
-  "aeae3a74607b5085": "Nutzungslimits",
-  "12ad052406c663f5": "Nutzungslimits in aktiven Threads sichtbar lassen",
   "23f6695d28fd4370": "Chatbreite",
   "4d457bcce0c0e272": "Chatbreite",
   "81f3a196537bbee0": "Komfortabel (Standard)",
@@ -10086,7 +10075,6 @@
   "2e4033be5b956b57": "typografie text graustufen kantenglättung macos dünn",
   "6113c17109ee0d57": "latex tex katex gleichungen formeln markdown",
   "7c5f0666ccc3196e": "lange zeilen codeblöcke diffs dateivorschauen umbruch",
-  "2ace86d5fdf6c45e": "eingabefeld kontextleiste kontingent ratenlimits sitzung wöchentlich verbleibend",
   "f537f91e1ee41d47": "tastenkürzel hotkeys befehle tastenzuweisungen json",
   "1ba01e7ceed64b95": "fenster aufnahme bildschirmfoto",
   "279b1cceb779ff38": "App-Text einbeziehen",

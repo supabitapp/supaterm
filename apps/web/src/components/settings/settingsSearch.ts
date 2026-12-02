@@ -945,12 +945,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("long lines code blocks diffs file previews")],
   },
   {
-    id: "usage-limits",
-    title: msg("Usage limits"),
-    to: "/settings/appearance",
-    searchTerms: [msg("composer context strip quota rate limits session weekly remaining")],
-  },
-  {
     id: "keybindings",
     title: msg("Keybindings"),
     to: "/settings/keybindings",

@@ -204,10 +204,9 @@ describe("searchSettings", () => {
       id: "word-wrap",
       to: "/settings/appearance",
     });
-    expect(searchSettings("usage limits")[0]).toMatchObject({
-      id: "usage-limits",
-      to: "/settings/appearance",
-    });
+    expect(searchSettings("usage limits")).toContainEqual(
+      expect.objectContaining({ id: "thread-details-items", to: "/settings/appearance" }),
+    );
   });
 });
 

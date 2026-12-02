@@ -3024,14 +3024,6 @@
   "6df4c22a9ae17336": "Hantera användning",
   "07f5912af296f9ea": "{remaining} % kvar",
   "3d55c97a8189568e": "{label}: {remaining} % kvar",
-  "b5e41d7a549c5cc0": [
-    "Återställs ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Komprimeras automatiskt vid cirka {tokens} token.",
   "ef0414bd5af40d0b": "Kontexten för {model} komprimeras automatiskt vid behov.",
   "e4b9b6e99d9b6da1": "Kontexten komprimeras automatiskt vid behov.",
@@ -6536,9 +6528,6 @@
   "499dea8545908849": "Gäller menyer, dialogrutor och inmatningsfältet.",
   "444007d6dec2c62f": "glasets opacitet",
   "8d7f3714a5b7e094": "Glasopacitet",
-  "d2a9137143581e0c": "Visa användningsgränser under inmatningsfältet även efter att en tråd har startat.",
-  "aeae3a74607b5085": "användningsgränser",
-  "12ad052406c663f5": "Visa användningsgränser i aktiva trådar",
   "23f6695d28fd4370": "chattbredd",
   "4d457bcce0c0e272": "Chattbredd",
   "81f3a196537bbee0": "Bekväm (standard)",
@@ -10091,7 +10080,6 @@
   "2e4033be5b956b57": "typografi text gråskala kantutjämning macos tunn",
   "6113c17109ee0d57": "latex tex katex ekvationer formler markdown",
   "7c5f0666ccc3196e": "långa rader kodblock diffar filförhandsvisningar radbrytning",
-  "2ace86d5fdf6c45e": "inmatning kontextfält kvot gränser session veckovis återstående",
   "f537f91e1ee41d47": "kortkommandon snabbtangenter kommandon tangentbindningar json",
   "1ba01e7ceed64b95": "fönster fånga skärmbild",
   "279b1cceb779ff38": "Ta med apptext",
