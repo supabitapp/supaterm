@@ -28,7 +28,6 @@ import { ComposerSurface } from "./chat/ComposerSurface";
 import { measureRestingComposerControls } from "./chat/restingComposerControlsMeasurement";
 import { resolveRestingComposerControlsNaturalWidth } from "./composerFooterLayout";
 import { EASE_DRAWER } from "~/lib/motion";
-import { cn } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import { useMessages, msg } from "gt-react";
 
@@ -66,7 +65,6 @@ interface BranchToolbarProps {
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   composerControlsHostRef?: (element: HTMLDivElement | null) => void;
-  contextStripVisible?: boolean;
   showEnvironmentIndicator?: boolean;
   canAddToMachine?: boolean;
   /**
@@ -74,8 +72,6 @@ interface BranchToolbarProps {
    * without a project yet still gets a strip holding just this control.
    */
   projectPicker?: ReactNode;
-  contextStripPlacement?: "top" | "bottom";
-  usageMeter?: ReactNode;
 }
 
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
@@ -280,12 +276,9 @@ export const BranchToolbar = memo(function BranchToolbar({
   availableEnvironments,
   onEnvironmentChange,
   composerControlsHostRef,
-  contextStripVisible = true,
   showEnvironmentIndicator = false,
   canAddToMachine = false,
   projectPicker,
-  contextStripPlacement = "bottom",
-  usageMeter,
 }: BranchToolbarProps) {
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
@@ -365,10 +358,7 @@ export const BranchToolbar = memo(function BranchToolbar({
 
   if (!activeProject) {
     return layout === "composer" && projectPicker ? (
-      <ComposerSurface.ContextStrip
-        placement={contextStripPlacement}
-        className={CONTEXT_STRIP_CLASS}
-      >
+      <ComposerSurface.ContextStrip placement="top" className={CONTEXT_STRIP_CLASS}>
         {projectPicker}
       </ComposerSurface.ContextStrip>
     ) : null;
@@ -423,15 +413,9 @@ export const BranchToolbar = memo(function BranchToolbar({
   return (
     <ComposerSurface.ContextStrip
       ref={attachStrip}
-      placement={contextStripPlacement}
+      placement="top"
       data-compact={labelsOverflow ? "" : undefined}
-      className={cn(
-        CONTEXT_STRIP_CLASS,
-        // A non-Git strip with no visible composer controls should occupy no
-        // space, but its host must retain a prospective width so controls can
-        // become visible again when the chat view grows.
-        !contextStripVisible && "pointer-events-none invisible absolute inset-x-0 top-full",
-      )}
+      className={CONTEXT_STRIP_CLASS}
     >
       {projectPicker}
       {showEnvironmentIndicator && availableEnvironments ? (
@@ -498,9 +482,6 @@ export const BranchToolbar = memo(function BranchToolbar({
       ) : null}
 
       {composerControlsHostRef ? (
-        // The host takes whatever the workspace and branch controls leave
-        // over, in both strip layouts, so a collapsed phone composer can show
-        // its model and mode controls wherever they fit.
         <div
           ref={composerControlsHostRef}
           data-composer-context-control
@@ -508,7 +489,6 @@ export const BranchToolbar = memo(function BranchToolbar({
           className="flex min-w-0 flex-1 items-center justify-start overflow-x-clip overflow-y-visible"
         />
       ) : null}
-      {usageMeter}
     </ComposerSurface.ContextStrip>
   );
 });

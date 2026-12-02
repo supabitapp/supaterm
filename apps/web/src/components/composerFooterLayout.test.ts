@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveContextStripLabelsCompact } from "./BranchToolbar.logic";
 import {
   resolveComposerTimelineInset,
-  resolveComposerUsageMeterSlot,
   resolveRestingComposerControlsLayout,
   resolveRestingComposerControlsNaturalWidth,
 } from "./composerFooterLayout";
@@ -90,37 +89,6 @@ describe("resolveRestingComposerControlsLayout hysteresis", () => {
       if (index >= 2) settled.push(`${layout.hiddenCount}:${layout.visible}`);
     }
     expect(new Set(settled).size).toBe(1);
-  });
-});
-
-describe("resolveComposerUsageMeterSlot", () => {
-  const thread = {
-    hasUsageWindows: true,
-    isMobileViewport: false,
-    isDraftHero: false,
-    contextStripMounted: false,
-  };
-
-  it("hides without usage windows, on phones, or without a context strip", () => {
-    expect(resolveComposerUsageMeterSlot({ ...thread, hasUsageWindows: false })).toBeNull();
-    expect(resolveComposerUsageMeterSlot({ ...thread, isMobileViewport: true })).toBeNull();
-    expect(resolveComposerUsageMeterSlot({ ...thread, contextStripMounted: false })).toBeNull();
-  });
-
-  it("keeps a bare row under a draft hero", () => {
-    expect(
-      resolveComposerUsageMeterSlot({
-        ...thread,
-        isDraftHero: true,
-        contextStripMounted: true,
-      }),
-    ).toBe("row");
-  });
-
-  it("shares the strip a docked composer already has", () => {
-    expect(resolveComposerUsageMeterSlot({ ...thread, contextStripMounted: true })).toBe(
-      "context-strip",
-    );
   });
 });
 

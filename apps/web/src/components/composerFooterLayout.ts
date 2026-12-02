@@ -68,23 +68,6 @@ export function resolveComposerTimelineInset(input: {
     : overlayHeight;
 }
 
-type ComposerUsageMeterSlot = "row" | "context-strip";
-
-/**
- * Where the usage meter goes. A new thread shows it in a row under the composer; a started
- * thread shows it in the context strip, so it stays hidden whenever that strip is not mounted.
- */
-export function resolveComposerUsageMeterSlot(input: {
-  hasUsageWindows: boolean;
-  isMobileViewport: boolean;
-  isDraftHero: boolean;
-  contextStripMounted: boolean;
-}): ComposerUsageMeterSlot | null {
-  if (!input.hasUsageWindows || input.isMobileViewport || !input.contextStripMounted) return null;
-  if (input.isDraftHero) return "row";
-  return "context-strip";
-}
-
 export function overlayComposerIsResting(input: {
   composerMounted: boolean;
   composerReportedResting: boolean;

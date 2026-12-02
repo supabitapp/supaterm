@@ -3024,14 +3024,6 @@
   "6df4c22a9ae17336": "Gérer l’utilisation",
   "07f5912af296f9ea": "{remaining} % restant",
   "3d55c97a8189568e": "{label} : {remaining} % restant",
-  "b5e41d7a549c5cc0": [
-    "Réinitialisation ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Compactage automatique vers {tokens} tokens.",
   "ef0414bd5af40d0b": "Le contexte de {model} est compacté automatiquement si nécessaire.",
   "e4b9b6e99d9b6da1": "Le contexte est compacté automatiquement si nécessaire.",
@@ -6530,9 +6522,6 @@
   "499dea8545908849": "S’applique aux menus, aux boîtes de dialogue et à la zone de saisie.",
   "444007d6dec2c62f": "l’opacité du verre",
   "8d7f3714a5b7e094": "Opacité du verre",
-  "d2a9137143581e0c": "Garder les limites d’utilisation visibles sous la zone de saisie après le démarrage d’un fil.",
-  "aeae3a74607b5085": "les limites d’utilisation",
-  "12ad052406c663f5": "Garder les limites d’utilisation visibles dans les fils actifs",
   "23f6695d28fd4370": "la largeur de la discussion",
   "4d457bcce0c0e272": "Largeur de la discussion",
   "81f3a196537bbee0": "Confortable (par défaut)",
@@ -10081,7 +10070,6 @@
   "2e4033be5b956b57": "typographie texte niveaux de gris anticrénelage macos fin",
   "6113c17109ee0d57": "latex tex katex équations formules markdown",
   "7c5f0666ccc3196e": "lignes longues blocs de code diffs aperçus de fichiers",
-  "2ace86d5fdf6c45e": "éditeur bandeau de contexte quota limites de débit session hebdomadaire restant",
   "f537f91e1ee41d47": "raccourcis clavier touches commandes associations json",
   "1ba01e7ceed64b95": "fenêtre capture capture d’écran",
   "279b1cceb779ff38": "Inclure le texte de l’app",

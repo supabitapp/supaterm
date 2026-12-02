@@ -482,13 +482,12 @@ export function useComposerRestingTransition(
     if (overlay) onOverlayHeightChange(overlay.getBoundingClientRect().height);
   }, [isResting, onOverlayHeightChange]);
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- observes composer and body resize to record geometry and retarget a running animation
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- tracks composer position as adjacent banners resize and retargets animation when its body resizes
   useLayoutEffect(() => {
     const element = elementRef.current;
     if (!element) return;
 
     const body = element.querySelector<HTMLElement>('[data-chat-composer-body="true"]');
-    // Rows beside the composer in the overlay, such as the usage row, move it without resizing it.
     const overlay = element.closest<HTMLElement>('[data-chat-composer-overlay="true"]');
     const observed = [element, body, overlay].filter((target) => target !== null);
     return observeResize(observed, (entries) => {

@@ -391,11 +391,13 @@ describe("ClientSettings removed feature settings", () => {
       planModeEnabled: true,
       contextWindowMeterEnabled: true,
       legacySidebarEnabled: true,
+      persistComposerContextStrip: true,
     };
     const decoded = decodeClientSettings(stored);
     expect(decoded).not.toHaveProperty("planModeEnabled");
     expect(decoded).not.toHaveProperty("contextWindowMeterEnabled");
     expect(decoded).not.toHaveProperty("legacySidebarEnabled");
+    expect(decoded).not.toHaveProperty("persistComposerContextStrip");
   });
 });
 

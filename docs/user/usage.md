@@ -150,11 +150,6 @@ current model's limits without leaving the conversation. The result opens above 
 closes when you dismiss it or send your next message. It uses the same snapshot as **Usage → Limits**, so it does not run the agent or refresh
 anything. The command is offered only for providers that appear under **Usage → Limits**.
 
-On wider windows, the composer shows how much of the current model's session, weekly, and monthly
-limits is left, taking the busiest window of each length. After a thread starts, the meter stays
-below the composer only when **Usage limits** is enabled in Settings → Appearance. It reads the same
-snapshot and hides while the composer is collapsed.
-
 To keep them in view in the thread details card on web and desktop, turn on **Usage limits** in
 **Settings → Appearance → Thread details**, or right-click the card. The card then shows how much
 is left in each limit window of the current provider account. Some windows, such as a weekly Opus

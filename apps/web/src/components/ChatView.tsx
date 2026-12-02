@@ -78,7 +78,6 @@ import { usePendingThreadRequestsWithTimerPause } from "./chat/usePendingThreadR
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@supaterm/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
-import { headlineUsageWindows } from "@supaterm/shared/usageLimits";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -87,7 +86,6 @@ import { cancelHeldComposerSend, useComposerSendHeld } from "./chat/preparingCom
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
-import { ComposerUsageMeter } from "./chat/ComposerUsageMeter";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -342,7 +340,6 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import {
   overlayComposerIsResting,
   resolveComposerTimelineInset,
-  resolveComposerUsageMeterSlot,
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
@@ -364,7 +361,6 @@ import {
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
   resolveWorktreeBaseBranch,
-  shouldShowComposerContextStrip,
   shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
@@ -852,7 +848,6 @@ export default function ChatView(props: ChatViewProps) {
   const composerReservedHeightRef = useRef(0);
   const composerExpandedHeightRef = useRef(0);
   const composerRestingRef = useRef(false);
-  const [composerResting, setComposerResting] = useState(false);
   const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
   const [timelineOverflows, setTimelineOverflows] = useState(false);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
@@ -1922,34 +1917,9 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const showDraftProjectPicker = isDraftHeroState && !showProviderSubagentBar && !isSideChat;
-  const composerContextStripPlacement = showDraftProjectPicker ? "top" : "bottom";
-  const composerContextStripInput = {
-    showProjectPicker: showDraftProjectPicker,
-    persistInActiveThreads: settings.persistComposerContextStrip,
-    hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-  };
-  const mountComposerContextStrip = shouldShowComposerContextStrip({
-    ...composerContextStripInput,
-    hostsRestingComposerControls: routeKind === "server",
-  });
   const mountComposerModelStrip =
-    routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
-  const composerUsageWindows = headlineUsageWindows(activeProviderStatus);
-  const composerUsageMeterSlot = resolveComposerUsageMeterSlot({
-    hasUsageWindows: composerUsageWindows.length > 0,
-    isMobileViewport,
-    isDraftHero: isDraftHeroState,
-    contextStripMounted: mountComposerContextStrip,
-  });
-  // A resting composer is a bare input, so the meter's strips close with it.
-  const showComposerContextStrip =
-    shouldShowComposerContextStrip({
-      ...composerContextStripInput,
-      hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
-    }) ||
-    (composerUsageMeterSlot === "context-strip" && !composerResting);
+    routeKind === "server" && !showDraftProjectPicker && !showProviderSubagentBar;
   const showComposerModelStrip = mountComposerModelStrip && restingComposerControlsVisible;
-  const composerUsageMeter = <ComposerUsageMeter windows={composerUsageWindows} />;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2533,7 +2503,6 @@ export default function ChatView(props: ChatViewProps) {
   // observation, so every measurement below sees the flag for its layout.
   const onComposerRestingChange = (resting: boolean) => {
     composerRestingRef.current = resting;
-    setComposerResting(resting);
   };
   const onComposerRestingChangeStable = useStableCallback(onComposerRestingChange);
   const composerTimelineInsetOwnerRef = useRef<{
@@ -3538,7 +3507,7 @@ export default function ChatView(props: ChatViewProps) {
     addFiles: (files) => composerRef.current?.addDroppedFiles(files),
     addFolders: (folders) => composerRef.current?.addDroppedFolders(folders),
   };
-  const composerContextStrip = mountComposerContextStrip ? (
+  const composerContextStrip = showDraftProjectPicker ? (
     <BranchToolbar
       forceNewWorktree={multipleModelSelections !== null}
       ref={branchToolbarRef}
@@ -3547,9 +3516,9 @@ export default function ChatView(props: ChatViewProps) {
       isServerThread={isServerThread}
       environmentId={activeThread.environmentId}
       threadId={activeThread.id}
-      showGitControls={workspaceModesOffered && showDraftProjectPicker}
+      showGitControls={workspaceModesOffered}
       showBranchControls={isGitRepo}
-      showEnvironmentIndicator={showComposerEnvironmentIndicator && showDraftProjectPicker}
+      showEnvironmentIndicator={showComposerEnvironmentIndicator}
       canAddToMachine={canAddProjectToMachine}
       {...(routeKind === "draft" && draftId ? { draftId } : {})}
       onEnvModeChange={onEnvModeChangeStable}
@@ -3576,18 +3545,13 @@ export default function ChatView(props: ChatViewProps) {
       }
       availableEnvironments={logicalProjectEnvironments}
       composerControlsHostRef={setRestingComposerControlsHost}
-      contextStripVisible={showComposerContextStrip}
-      contextStripPlacement={composerContextStripPlacement}
-      usageMeter={composerUsageMeterSlot === "context-strip" ? composerUsageMeter : null}
       projectPicker={
-        showDraftProjectPicker ? (
-          <DraftProjectPicker
-            draftId={draftId}
-            activeProjectRef={activeProjectRef}
-            activeProjectTitle={activeProject?.title ?? null}
-            isSendInFlight={isSendInFlightStable}
-          />
-        ) : null
+        <DraftProjectPicker
+          draftId={draftId}
+          activeProjectRef={activeProjectRef}
+          activeProjectTitle={activeProject?.title ?? null}
+          isSendInFlight={isSendInFlightStable}
+        />
       }
     />
   ) : null;
@@ -3948,13 +3912,7 @@ export default function ChatView(props: ChatViewProps) {
                         }
                       >
                         <ChildThreadApprovals threadRef={activeThreadRef} />
-                        <ComposerSurface.Shell
-                          bottomStrip={
-                            (composerContextStripPlacement === "bottom" &&
-                              showComposerContextStrip) ||
-                            showComposerModelStrip
-                          }
-                        >
+                        <ComposerSurface.Shell bottomStrip={showComposerModelStrip}>
                           <ComposerSurface.Host
                             inert={queuedRunEdit.isSaving}
                             aria-busy={queuedRunEdit.isSaving}
@@ -4056,11 +4014,7 @@ export default function ChatView(props: ChatViewProps) {
                                   isPreparingWorktree={
                                     isPreparingWorktree && !sendQueuesBehindSetup
                                   }
-                                  attachedContextStrip={
-                                    composerContextStripPlacement === "top"
-                                      ? composerContextStrip
-                                      : null
-                                  }
+                                  attachedContextStrip={composerContextStrip}
                                   outboxControl={outboxControl}
                                   bannerItems={
                                     isDraftHeroState || composerBannerItems.length === 0
@@ -4200,15 +4154,9 @@ export default function ChatView(props: ChatViewProps) {
                                   />
                                 </ComposerSurface.ContextStrip>
                               ) : null}
-                              {composerContextStripPlacement === "bottom"
-                                ? composerContextStrip
-                                : null}
                             </div>
                           </div>
                         </ComposerSurface.Shell>
-                        {composerUsageMeterSlot === "row" ? (
-                          <div className="px-3 pt-1">{composerUsageMeter}</div>
-                        ) : null}
                         {isDraftHeroState && composerBannerItems.length > 0 ? (
                           // Out of flow, like the headline, so a notice never moves the centered composer.
                           // Short windows pin the composer to the bottom, where an out-of-flow notice

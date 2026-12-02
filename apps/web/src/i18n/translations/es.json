@@ -3024,14 +3024,6 @@
   "6df4c22a9ae17336": "Gestionar uso",
   "07f5912af296f9ea": "Queda un {remaining}%",
   "3d55c97a8189568e": "{label}: queda un {remaining}%",
-  "b5e41d7a549c5cc0": [
-    "Se restablece ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Se compacta automáticamente hacia los {tokens} tokens.",
   "ef0414bd5af40d0b": "El contexto de {model} se compacta automáticamente cuando hace falta.",
   "e4b9b6e99d9b6da1": "El contexto se compacta automáticamente cuando hace falta.",
@@ -6529,9 +6521,6 @@
   "499dea8545908849": "Se aplica a menús, diálogos y al cuadro de mensaje.",
   "444007d6dec2c62f": "opacidad del cristal",
   "8d7f3714a5b7e094": "Opacidad del cristal",
-  "d2a9137143581e0c": "Mantener los límites de uso visibles bajo el cuadro de mensaje después de que empiece un hilo.",
-  "aeae3a74607b5085": "límites de uso",
-  "12ad052406c663f5": "Mantener los límites de uso visibles en los hilos activos",
   "23f6695d28fd4370": "ancho del chat",
   "4d457bcce0c0e272": "Ancho del chat",
   "81f3a196537bbee0": "Cómodo (predeterminado)",
@@ -10077,7 +10066,6 @@
   "2e4033be5b956b57": "tipografía texto escala de grises antialiasing macos fina",
   "6113c17109ee0d57": "latex tex katex ecuaciones fórmulas markdown",
   "7c5f0666ccc3196e": "líneas largas bloques de código diffs vistas previas de archivos",
-  "2ace86d5fdf6c45e": "editor barra de contexto cuota límites de uso sesión semanal restante",
   "f537f91e1ee41d47": "atajos de teclado teclas rápidas comandos combinaciones json",
   "1ba01e7ceed64b95": "ventana captura captura de pantalla",
   "279b1cceb779ff38": "Incluir el texto de la app",

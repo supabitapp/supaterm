@@ -3024,14 +3024,6 @@
   "6df4c22a9ae17336": "Gerenciar uso",
   "07f5912af296f9ea": "{remaining}% restante",
   "3d55c97a8189568e": "{label}: {remaining}% restante",
-  "b5e41d7a549c5cc0": [
-    "Redefine ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "8520b1297f0efd9b": "Compacta automaticamente em cerca de {tokens} tokens.",
   "ef0414bd5af40d0b": "O contexto do {model} é compactado automaticamente quando necessário.",
   "e4b9b6e99d9b6da1": "O contexto é compactado automaticamente quando necessário.",
@@ -6530,9 +6522,6 @@
   "499dea8545908849": "Aplica-se a menus, caixas de diálogo e ao editor de mensagens.",
   "444007d6dec2c62f": "opacidade do vidro",
   "8d7f3714a5b7e094": "Opacidade do vidro",
-  "d2a9137143581e0c": "Manter os limites de uso visíveis abaixo do editor de mensagens depois que uma thread começa.",
-  "aeae3a74607b5085": "limites de uso",
-  "12ad052406c663f5": "Manter os limites de uso visíveis em threads ativas",
   "23f6695d28fd4370": "largura do chat",
   "4d457bcce0c0e272": "Largura do chat",
   "81f3a196537bbee0": "Confortável (padrão)",
@@ -10082,7 +10071,6 @@
   "2e4033be5b956b57": "tipografia texto tons de cinza antialiasing macos fino",
   "6113c17109ee0d57": "latex tex katex equações fórmulas markdown",
   "7c5f0666ccc3196e": "linhas longas blocos de código diffs pré-visualizações de arquivos",
-  "2ace86d5fdf6c45e": "editor faixa de contexto cota limites de uso sessão semanal restante",
   "f537f91e1ee41d47": "atalhos de teclado teclas de atalho comandos bindings json",
   "1ba01e7ceed64b95": "janela captura captura de tela",
   "279b1cceb779ff38": "Incluir texto do app",

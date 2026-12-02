@@ -27,7 +27,6 @@ import { ProviderDriverKind, type ServerProvider } from "@supaterm/contracts";
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
 import { ensureInlineContextReferences } from "../lib/composerContextReferences";
 import { terminalContextReference } from "../lib/composerContextRecords";
-import { headlineUsageWindows } from "@supaterm/shared/usageLimits";
 import {
   CheckpointScopeId,
   CommandId,
@@ -541,20 +540,10 @@ describe("resolveComposerProviderSelection", () => {
   }
 
   it.each([true, false])(
-    "follows model selections for usage limits only when the started thread supports handoff (%s)",
+    "follows provider selections only when the started thread supports handoff (%s)",
     (supportsProviderSwitchingViaHandoff) => {
-      const original = entry("codex", "codex_work", {
-        usageLimits: {
-          checkedAt: now,
-          windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 20 }],
-        },
-      });
-      const other = entry("claudeAgent", "claude_work", {
-        usageLimits: {
-          checkedAt: now,
-          windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 70 }],
-        },
-      });
+      const original = entry("codex", "codex_work");
+      const other = entry("claudeAgent", "claude_work");
       const entries = [original, other];
       const thread = makeThread({
         modelSelection: { instanceId: original.instanceId, model: "default" },
@@ -582,9 +571,6 @@ describe("resolveComposerProviderSelection", () => {
         const expected = supportsProviderSwitchingViaHandoff ? selected : original;
 
         expect(selectedProviderEntry?.instanceId).toBe(expected.instanceId);
-        expect(headlineUsageWindows(selectedProviderEntry?.snapshot ?? null)).toEqual(
-          headlineUsageWindows(expected.snapshot),
-        );
       }
     },
   );

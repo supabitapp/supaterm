@@ -86,19 +86,6 @@ export function offersWorkspaceModes(input: {
   return !input.isScratchProject && (input.isGitRepo || input.tracksGitRepositories);
 }
 
-export function shouldShowComposerContextStrip(input: {
-  /** A new draft leads the strip with its project picker, project or not. */
-  showProjectPicker: boolean;
-  persistInActiveThreads: boolean;
-  hasActiveProject: boolean;
-  hostsRestingComposerControls: boolean;
-}): boolean {
-  if (input.showProjectPicker) return true;
-  return (
-    input.hasActiveProject && input.persistInActiveThreads && input.hostsRestingComposerControls
-  );
-}
-
 // Hysteresis prevents labels and icons from flapping at the width boundary.
 const CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX = 16;
 

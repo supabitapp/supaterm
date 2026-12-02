@@ -22,7 +22,6 @@ import {
   resolveLockedWorkspaceLabel,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
-  shouldShowComposerContextStrip,
   isBranchHoldCurrent,
   offersWorkspaceModes,
   toBranchActionErrorMessage,
@@ -194,44 +193,6 @@ describe("resolveLocalCheckoutBranchMismatch", () => {
         currentGitBranch: "feature/current",
       }),
     ).toBeNull();
-  });
-});
-
-describe("shouldShowComposerContextStrip", () => {
-  it("keeps the strip for a new draft's project picker without a project", () => {
-    expect(
-      shouldShowComposerContextStrip({
-        showProjectPicker: true,
-        persistInActiveThreads: false,
-        hasActiveProject: false,
-        hostsRestingComposerControls: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("shows an active thread's strip only with the preference and something to host", () => {
-    const input = { showProjectPicker: false, hasActiveProject: true };
-    expect(
-      shouldShowComposerContextStrip({
-        ...input,
-        persistInActiveThreads: false,
-        hostsRestingComposerControls: true,
-      }),
-    ).toBe(false);
-    expect(
-      shouldShowComposerContextStrip({
-        ...input,
-        persistInActiveThreads: true,
-        hostsRestingComposerControls: false,
-      }),
-    ).toBe(false);
-    expect(
-      shouldShowComposerContextStrip({
-        ...input,
-        persistInActiveThreads: true,
-        hostsRestingComposerControls: true,
-      }),
-    ).toBe(true);
   });
 });
 
