@@ -12,6 +12,7 @@ import {
   CHAT_USER_MARKDOWN_REMARK_PLUGINS,
   remarkAssistantInsights,
   remarkEnableOrderedListNumbers,
+  shouldPreserveAssistantLineBreaks,
 } from "./markdownPipeline.ts";
 
 it.each([
@@ -329,6 +330,23 @@ it.each(["", "`"])("groups %j insight fences while preserving surrounding markdo
   expect(JSON.stringify(tree).match(/"href":"https:\/\/example.com"/g)).toHaveLength(2);
   expect(JSON.stringify(tree)).toContain('"tagName":"strong"');
   expect(JSON.stringify(tree)).not.toContain(insightRule);
+});
+
+it("renders an insight after a leading byte-order mark", () => {
+  const plain = insightFence("The note");
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkAssistantInsights)
+    .use(remarkRehype)
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+  for (const markdown of [plain, `\uFEFF${plain}`]) {
+    expect(shouldPreserveAssistantLineBreaks(markdown)).toBe(true);
+    const tree = processor.runSync(processor.parse(markdown), markdown);
+    expect(tree.children.filter((node) => node.type === "element")).toMatchObject([
+      { tagName: "blockquote", properties: { dataAlert: "insight" } },
+    ]);
+    expect(JSON.stringify(tree)).not.toContain(insightRule);
+  }
 });
 
 it.each([

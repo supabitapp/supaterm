@@ -47,6 +47,7 @@ describe("splitMarkdownBlocks", () => {
     "# Setup\n\n# $$ Setup $$\n\n[second](#setup-1)",
     "# Setup\n\n# Setup\n\n[Second setup](#setup-1)",
     "\ufeff# Setup\n\n# Setup\n\n[second](#setup-1)",
+    "Intro\n\n\ufeff★ Insight ───\nThe note\n───",
     "> Setup\n> ===\n\n> Setup\n> ===",
     "# onetwo\n\none\ntwo\n===",
     "# Setup\n\n# &#83;etup\n\n[second](#setup-1)",
