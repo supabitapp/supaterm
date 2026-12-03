@@ -49,9 +49,9 @@ repeated sheet and search dismissal, Duo folding, and that unrelated
 
 ## Enriched Markdown dependency
 
-`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.22.tgz` is upstream's
+`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.23.tgz` is upstream's
 `1.2.0-t3.20` archive from
-[source commit f4d92161](https://github.com/pingdotgg/enriched-markdown/commit/f4d921615e178ceeb600c14caca5c05a0d551048),
+[source commit f770272a](https://github.com/pingdotgg/enriched-markdown/commit/f770272a9e1f0baca5acbcbc5cccdb1304d56139),
 based on `44f1d1342ab2d5eb86c8311557e7a816f25b24cc`. Repack a new revision as
 `1.2.0-supacode.N` the same way as Screens. This base resolves `ui-monospace` to SF Mono
 on iOS itself. A base older than
