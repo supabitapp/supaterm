@@ -65,6 +65,21 @@ describe("delimited file previews", () => {
     const page = { maxRows: 10, maxColumns: 10, maxCellLength: 100, atFileStart: false };
     expect(parseDelimitedPreview("\n1\t2\n", "\t", page).rows).toEqual([[""], ["1", "2"]]);
   });
+  it("detects the delimiter immediately after a record-start closing quote", () => {
+    const sample = 'head;other,notes\r\n"first;value\r\nwith ""quotes""";last,more\r\n';
+    expect(parseDelimitedPreview(sample, ",")).toEqual({
+      rows: [
+        ["head", "other,notes"],
+        ['first;value\r\nwith "quotes"', "last,more"],
+      ],
+      truncated: false,
+    });
+
+    expect(parseDelimitedPreview('head,other;notes\nfoo;"bar";baz,qux\n', ",").rows).toEqual([
+      ["head", "other;notes"],
+      ['foo;"bar";baz', "qux"],
+    ]);
+  });
   describe.each([",", "\t"] as const)("with delimiter %j", (delimiter) => {
     it("preserves a final quoted empty record without requiring a line ending", () => {
       for (const ending of ["", "\n", "\r\n"]) {

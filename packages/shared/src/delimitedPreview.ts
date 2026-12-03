@@ -93,7 +93,9 @@ export function csvPreviewDelimiter(text: string) {
   let record = 0;
   let second = false;
   let quoted = false;
+  let quotedRecordStart = false;
   let fieldStart = true;
+  let recordStart = true;
   let start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   // Blank lines before the header are skipped, as the parser skips them.
   while (text[start] === "\r" || text[start] === "\n") start++;
@@ -102,18 +104,28 @@ export function csvPreviewDelimiter(text: string) {
     if (quoted) {
       if (char !== '"') continue;
       if (text[index + 1] === '"') index++;
-      else quoted = false;
-    } else if (char === '"' && fieldStart) quoted = true;
-    else if (char === "\n" || char === "\r") {
+      else {
+        quoted = false;
+        // A record's first field is quoted under either delimiter, so what follows its close decides.
+        const next = text[index + 1];
+        if (quotedRecordStart && (next === "," || next === ";")) return next;
+        quotedRecordStart = false;
+      }
+    } else if (char === '"' && fieldStart) {
+      quoted = true;
+      quotedRecordStart = recordStart;
+    } else if (char === "\n" || char === "\r") {
       if (record === 1) break;
       if (char === "\r" && text[index + 1] === "\n") index++;
       record = 1;
       fieldStart = true;
+      recordStart = true;
       continue;
     } else if (char === ",") commas[record]!++;
     else if (char === ";") semicolons[record]!++;
     second ||= record === 1;
     fieldStart = char === "," || char === ";";
+    recordStart = false;
   }
   if (semicolons[0]! <= commas[0]!) return ",";
   if (!second) return ";";
