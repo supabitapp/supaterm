@@ -69,6 +69,9 @@ describe("embeddedScripts", () => {
     [`sudo -S -p '' python3 -c 'print(1)'`, "python", "print(1)"],
     [`sudo -h localhost python3 -c 'print(1)'`, "python", "print(1)"],
     [`node --eval="process.exit(0)"`, "javascript", "process.exit(0)"],
+    [`node -p "1 + 2"`, "javascript", "1 + 2"],
+    [`node -p -e "1 + 2"`, "javascript", "1 + 2"],
+    [`node --print --eval "1 + 2"`, "javascript", "1 + 2"],
     [`psql --command='select 1'`, "sql", "select 1"],
     [`mysql -c -e 'select 1'`, "sql", "select 1"],
     [`psql app <<'EOF'\nselect 1;\nEOF`, "sql", "select 1;\n"],
@@ -100,6 +103,7 @@ describe("embeddedScripts", () => {
     ["the file `tee` writes", `tee -a config.json <<EOF\n{}\nEOF`, "json"],
     ["its delimiter", `kubectl apply -f - <<'YAML'\nkind: Pod\nYAML`, "yaml"],
     ["the shell reading it", `bash <<'EOF'\necho hi\nEOF`, "shellscript"],
+    ["Node.js with -p", `node -p <<'EOF'\n1 + 2\nEOF`, "javascript"],
   ])("takes a heredoc's language from %s", (_source, command, language) => {
     expect(scriptsOf(command).map(([lang]) => lang)).toEqual([language]);
   });

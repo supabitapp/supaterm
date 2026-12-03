@@ -34,6 +34,7 @@ interface MappedText {
 interface Interpreter {
   readonly language: string;
   readonly inline: (flag: string) => boolean;
+  readonly optionalInline?: ReadonlySet<string>;
   readonly valueOptions?: ReadonlySet<string>;
   readonly scriptFileOptions?: ReadonlySet<string>;
   readonly stdin: "always" | "without-script-file" | "never";
@@ -95,7 +96,8 @@ const INTERPRETERS: Record<string, Interpreter> = {
   fish: { language: "fish", inline: flagIn("-c", "--command"), stdin: "without-script-file" },
   node: {
     language: "javascript",
-    inline: flagIn("-e", "--eval", "-p", "--print"),
+    inline: flagIn("-e", "--eval", "-pe"),
+    optionalInline: new Set(["-p", "--print"]),
     valueOptions: new Set([
       "-r",
       "--require",
@@ -393,8 +395,12 @@ function interpreterArgs(
         if (value === undefined) index += 1;
         continue;
       }
-      if (interpreter.inline(name)) {
+      const optionalInline = interpreter.optionalInline?.has(name);
+      if (optionalInline || interpreter.inline(name)) {
         const next = args[index + 1];
+        if (optionalInline && value === undefined && (!next || next.value.startsWith("-"))) {
+          continue;
+        }
         if (value !== undefined) scripts.push({ word: arg, inValue: true });
         else if (next) scripts.push(whole(next));
         if (!interpreter.repeatable) return { scripts, scriptFromFile: false };
