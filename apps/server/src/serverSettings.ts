@@ -484,6 +484,25 @@ function readMcpServerSnippets(file: unknown): unknown {
   });
 }
 
+/** Drivers read `config.binaryPath` only, so one written beside `driver` moves into `config`. */
+function readInstanceBinaryPaths(file: unknown): unknown {
+  if (!Predicate.isObject(file) || !Predicate.isObject(file.providerInstances)) return file;
+  const providerInstances = Object.fromEntries(
+    Object.entries(file.providerInstances).map(([id, instance]) => {
+      if (!Predicate.isObject(instance) || typeof instance.binaryPath !== "string") {
+        return [id, instance];
+      }
+      const { binaryPath, ...rest } = instance;
+      const config = rest.config ?? {};
+      if (!Predicate.isObject(config) || Array.isArray(config) || config.binaryPath !== undefined) {
+        return [id, instance];
+      }
+      return [id, { ...rest, config: { ...config, binaryPath } }];
+    }),
+  );
+  return { ...file, providerInstances };
+}
+
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
 
 const PersistedServerSettingsMetadataJson = fromLenientJson(
@@ -806,7 +825,7 @@ const make = Effect.gen(function* () {
       const decoded = Exit.isFailure(parsed)
         ? parsed
         : decodePersistedServerSettingsExit(
-            managed.withDefaults(readMcpServerSnippets(parsed.value)),
+            managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
           );
       if (decoded._tag === "Failure") {
         const metadata = decodePersistedServerSettingsMetadataJsonExit(raw);
