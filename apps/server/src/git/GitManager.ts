@@ -3941,6 +3941,7 @@ export const make = Effect.gen(function* () {
             cwd,
             branch: localPullRequestBranch,
             targetCommit: target.commitSha,
+            deferSubmoduleCheckout: true,
             resetWhenHeadCommit: publishedHead ? headCommit : upstreamCommitBeforeFetch,
           })
           .pipe(Effect.map((result) => result.onTarget));

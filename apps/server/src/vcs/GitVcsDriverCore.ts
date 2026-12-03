@@ -6946,13 +6946,19 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }
 
         const lockedIndex = { GIT_INDEX_FILE: lockPath };
+        const allowRecursiveReset = !isAncestor && !input.deferSubmoduleCheckout;
         const checkout = (from: string, to: string) =>
           executeGit(
             "GitVcsDriver.refreshCheckedOutBranch.move",
             input.cwd,
-            // A two-way merge refuses to overwrite edits racing our cleanliness check. Submodules
-            // are left to the caller: `submodule.recurse` would fail on one the head just added.
-            ["read-tree", "-m", "-u", "--no-recurse-submodules", from, to],
+            [
+              "read-tree",
+              "-m",
+              "-u",
+              ...(allowRecursiveReset ? [] : ["--no-recurse-submodules"]),
+              from,
+              to,
+            ],
             {
               env: lockedIndex,
               // Killing a slow checkout partway through strands a half-updated working tree.
