@@ -1378,7 +1378,7 @@ export function withVisibleControlCharacters(text: string): string {
 function withoutShellWrapper(command: string): string {
   const trimmed = command.trim();
   const split = splitFirstShellCommand(trimmed);
-  if (split.remainingCommand !== null) return trimmed;
+  if (split.remainingCommand !== null || split.separator !== null) return trimmed;
   const tokens = tokenizeShellCommand(trimmed);
   const executable = tokens?.[0]?.split(/[\\/]/u).at(-1);
   const program = executable?.replace(/\.exe$/iu, "");
