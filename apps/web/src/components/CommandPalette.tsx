@@ -2232,6 +2232,7 @@ function OpenCommandPaletteDialog(props: {
     const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
       input.rawCwd,
       input.currentProjectCwd,
+      input.platform,
     )}`;
     const pending = addProjectSubmission.current;
     if (pending?.key === key && pending.isCurrentView()) return;
@@ -2392,7 +2393,11 @@ function OpenCommandPaletteDialog(props: {
     if (!browseEnvironmentId) return;
     if (workspaceFolder !== null) {
       if (workspaceFolderSubmitting.current || !rawCwd.trim()) return;
-      const path = resolveProjectPathForDispatch(rawCwd, currentProjectCwdForBrowse);
+      const path = resolveProjectPathForDispatch(
+        rawCwd,
+        currentProjectCwdForBrowse,
+        browseEnvironmentPlatform,
+      );
       if (path.length === 0) return;
       const paletteAtSubmit = useCommandPaletteStore.getState();
       const isCurrent = () => useCommandPaletteStore.getState() === paletteAtSubmit;
