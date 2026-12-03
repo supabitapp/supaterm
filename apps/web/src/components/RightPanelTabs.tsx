@@ -50,6 +50,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -118,6 +119,8 @@ export interface RightPanelTabsProps {
   getShortcutContext: () => ShortcutMatchContext;
   layoutControls?: ReactNode;
   surfaces: readonly RightPanelSurface[];
+  /** Remounts the tab list per thread, so a drag cannot drop into the next thread's tabs. */
+  threadKey?: string | null;
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
   pendingSurfaceIds: ReadonlySet<string>;
@@ -839,10 +842,18 @@ function SortableTabList(props: {
   children: ReactNode;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const mounted = useRef(false);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const surfaceIds = props.surfaces.map((surface) => surface.id);
   const { onMove, surfaces } = props;
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
+    if (!mounted.current || !over || active.id === over.id) return;
     const toIndex = surfaces.findIndex((surface) => surface.id === over.id);
     if (toIndex >= 0) onMove?.(String(active.id), toIndex);
   };
@@ -1410,7 +1421,11 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
           data-right-panel-tab-list
         >
           <div className="flex h-full w-max min-w-full items-center gap-1">
-            <SortableTabList surfaces={props.surfaces} onMove={props.onMoveSurface}>
+            <SortableTabList
+              key={props.threadKey}
+              surfaces={props.surfaces}
+              onMove={props.onMoveSurface}
+            >
               {props.surfaces.map((surface) => {
                 const previewTabId = previewTabIdOf(surface, props.previewSessions);
                 const favicon = previewFaviconOf(

@@ -3558,6 +3558,7 @@ export default function ChatView(props: ChatViewProps) {
 
   const rightPanelProps = {
     open: rightPanelOpen,
+    threadKey: activeThreadKey,
     maximized: rightPanelMaximized,
     keybindings,
     getShortcutContext: getShortcutContextStable,
