@@ -1,5 +1,6 @@
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { CHAT_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -143,6 +144,23 @@ describe("copying rendered Markdown links", () => {
       });
     },
   );
+
+  it("keeps a trailing period in a destination its label repeats exactly", () => {
+    const url = "https://example.com/end.";
+    const container = document.createElement("div");
+    container.innerHTML = `<p><a href="${url}">${url}</a></p>`;
+    const range = document.createRange();
+    range.selectNodeContents(container.firstChild!);
+    const copied = serializeRenderedMarkdownFragment(range.cloneContents());
+    const pasted = restorePastedMarkdownLinks(url, container.innerHTML);
+    const chatMarkdown = unified().use(remarkParse).use(CHAT_MARKDOWN_REMARK_PLUGINS);
+    for (const markdown of [copied, pasted]) {
+      expect(chatMarkdown.parse(markdown).children[0]).toMatchObject({
+        type: "paragraph",
+        children: [{ type: "link", url }],
+      });
+    }
+  });
 });
 
 describe("copying rendered Markdown tables", () => {
