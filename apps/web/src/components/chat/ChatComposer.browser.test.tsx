@@ -15,6 +15,7 @@ import { userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
+import { buildComposerPromptHistoryEntries } from "./composerPromptHistory";
 
 // The real layer positions itself from the composer's on-screen rect, which a test page lacks.
 vi.mock("./ComposerCommandMenuLayer", () => ({
@@ -47,7 +48,7 @@ function composerProps(
     activeThread: undefined,
     activeThreadShell: null,
     activeThreadRuns: [],
-    promptHistoryEntries: [],
+    readPromptHistory: () => ({ entries: [], earlier: null }),
     isLocalDraftThread: false,
     forceExpandedOnMobile: false,
     projectSelectionRequired: false,
@@ -234,5 +235,50 @@ describe("ChatComposer handle", () => {
     const renamed = { ...mentioned, title: "Fix the signup flow" };
     await act(async () => store.setReferenceContexts(THREAD_REF, [renamed]));
     expect(composerRef.current!.getSendContext().referenceContexts).toEqual([renamed]);
+  });
+});
+
+describe("ChatComposer prompt history", () => {
+  it("loads earlier pages until ArrowUp reaches a prompt, then keeps recalling from them", async () => {
+    const composerRef = createRef<ChatComposerHandle | null>();
+    const threadRef = scopeThreadRef(ENVIRONMENT_ID, ThreadId.make("prompt-history-thread"));
+    const pages = [
+      [{ id: "m1", role: "user" as const, text: "first prompt" }],
+      [
+        { id: "m2", role: "user" as const, text: "second prompt" },
+        { id: "a2", role: "assistant" as const, text: "reply" },
+      ],
+      [{ id: "a3", role: "assistant" as const, text: "latest reply" }],
+    ];
+    let loaded = 1;
+    const load = vi.fn(async () => {
+      loaded += 1;
+    });
+    const readPromptHistory = () => ({
+      entries: buildComposerPromptHistoryEntries(pages.slice(-loaded).flat()),
+      earlier: loaded < pages.length ? { cursor: `page-${loaded}`, load } : null,
+    });
+    await using screen = await render(
+      <ChatComposer
+        {...composerProps(composerRef)}
+        composerDraftTarget={threadRef}
+        routeThreadRef={threadRef}
+        activeThreadId={threadRef.threadId}
+        readPromptHistory={readPromptHistory}
+      />,
+    );
+    const editor = screen.getByTestId("composer-editor");
+
+    await act(async () => composerRef.current!.focusAtEnd());
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.element(editor).toHaveTextContent("second prompt");
+    expect(load).toHaveBeenCalledOnce();
+
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.element(editor).toHaveTextContent("first prompt");
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(editor).toHaveTextContent("second prompt");
   });
 });

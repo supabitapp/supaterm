@@ -213,10 +213,10 @@ Supaterm does not keep the reply, so the agent is told the reference is unavaila
 
 Press `ArrowUp` in an empty composer to bring back the last prompt you sent in this thread. Press
 `ArrowUp` again to go further back, and `ArrowDown` to come forward. Moving forward past the newest
-prompt clears the composer. Recall walks the prompts loaded in the thread. Attachments, terminal
-context, and other extras from the original message are not restored, only the text you typed. A
-composer that holds an attachment or a picked element does not count as empty. While messages are
-queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead.
+prompt clears the composer. On web and desktop, older prompts load as you reach them. Attachments,
+terminal context, and other extras from the original message are not restored, only the text you
+typed. A composer that holds an attachment or a picked element does not count as empty. While
+messages are queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead.
 
 When the composer has text, the arrow keys move the caret as usual. Recall takes over only while
 the text is an unedited recalled prompt, with the caret on the first visual line for `ArrowUp` or
