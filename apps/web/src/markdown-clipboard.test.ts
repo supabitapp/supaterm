@@ -245,6 +245,16 @@ describe("serializeRenderedMarkdownFragment", () => {
     expect(paragraph).toMatchObject({ type: "paragraph", children: [{ type: "text", value }] });
   });
 
+  it.each(["Type &copy; for the sign", "Use &#35; or &amp; here"])(
+    "copies a literal character reference that the chat shows as text: %s",
+    (value) => {
+      const container = new FakeElement("DIV").append(new FakeText(value));
+      const paragraph = userMarkdown.parse(serializeRenderedMarkdownFragment(asNode(container)))
+        .children[0];
+      expect(paragraph).toMatchObject({ type: "paragraph", children: [{ type: "text", value }] });
+    },
+  );
+
   // Pull request comments read raw HTML, both in the editor preview and on the forge.
   it.each([
     "Literal <em>not emphasized</em> here",

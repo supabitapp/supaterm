@@ -221,9 +221,10 @@ function serializeDetails(details: Element): string {
 }
 
 // Prose that would read as inline Markdown once pasted back: a backslash before punctuation,
-// backticks, brackets, tag or autolink starts, and emphasis or strikethrough runs (user remark-gfm
-// sets singleTilde: false).
-const INLINE_MARKDOWN = /\\(?=[!-/:-@[-`{-~\n]|$)|[`[\]]|<(?=[A-Za-z/!?])|\*+|_+|~{2,}/g;
+// backticks, brackets, tag or autolink starts, character references, and emphasis or strikethrough
+// runs (user remark-gfm sets singleTilde: false).
+const INLINE_MARKDOWN =
+  /\\(?=[!-/:-@[-`{-~\n]|$)|[`[\]]|<(?=[A-Za-z/!?])|&(?=#?[A-Za-z0-9]+;)|\*+|_+|~{2,}/g;
 const ESCAPED_PUNCTUATION = /\\([!-/:-@[-`{-~])/g;
 
 /** Escapes rendered prose so it parses back to the same text, leaving runs that cannot open or close. */
