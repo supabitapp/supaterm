@@ -4,6 +4,7 @@ import {
   type WorktreeRepositoryChoice,
 } from "@supaterm/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import { trimAsciiWhitespace } from "@supaterm/contracts";
 import { FolderGitIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { Fragment, memo, useState } from "react";
@@ -162,7 +163,10 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
                 <MenuSearchInput
                   value={baseBranch}
                   onChange={(event) =>
-                    setWorktreeBaseBranch(props.project, event.currentTarget.value.trim())
+                    setWorktreeBaseBranch(
+                      props.project,
+                      trimAsciiWhitespace(event.currentTarget.value),
+                    )
                   }
                   placeholder={gt("Each repository's default branch")}
                   aria-label={gt("Base branch")}
