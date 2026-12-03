@@ -245,6 +245,18 @@ describe("serializeRenderedMarkdownFragment", () => {
     expect(paragraph).toMatchObject({ type: "paragraph", children: [{ type: "text", value }] });
   });
 
+  // Pull request comments read raw HTML, both in the editor preview and on the forge.
+  it.each([
+    "Literal <em>not emphasized</em> here",
+    "Keep <!-- note -->, <br/> and <?pi?> or a < b<c",
+  ])("copies literal tags that a pull request comment shows as text: %s", (value) => {
+    const container = new FakeElement("DIV").append(new FakeText(value));
+    const paragraph = unified()
+      .use(remarkParse)
+      .parse(serializeRenderedMarkdownFragment(asNode(container))).children[0];
+    expect(paragraph).toMatchObject({ type: "paragraph", children: [{ type: "text", value }] });
+  });
+
   it.each([
     ["*", "EM", "word", "emphasis"],
     ["\\", "CODE", "value", "inlineCode"],
