@@ -1,8 +1,10 @@
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
-import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { type PullRequestListSort } from "../components/pullRequest/pullRequestListPreferences";
+import {
+  boundPullRequestFilterText,
+  type PullRequestListSort,
+} from "../components/pullRequest/pullRequestListPreferences";
 import { SORT_OPTIONS } from "../components/pullRequest/pullRequestListOptions";
 import { type PullRequestsSearch } from "../components/pullRequest/usePullRequestListView";
 import { PullRequestsPage } from "../components/pullRequest/PullRequestsPage";
@@ -18,7 +20,7 @@ function pullRequestSearchLabels(raw: unknown): PullRequestsSearch["labels"] {
   const seen = new Set<string>();
   for (const rawValue of values) {
     if (typeof rawValue !== "string") continue;
-    const value = rawValue.trim().slice(0, 200);
+    const value = boundPullRequestFilterText(rawValue.trim());
     const key = value.toLowerCase();
     if (value.length === 0 || seen.has(key)) continue;
     labels.push(value);
@@ -50,7 +52,9 @@ export const Route = createFileRoute("/_chat/pull-requests")({
     ...(typeof raw.environmentId === "string" && raw.environmentId
       ? { environmentId: raw.environmentId as EnvironmentId }
       : {}),
-    ...(typeof raw.host === "string" && raw.host ? { host: raw.host.slice(0, 200) } : {}),
+    ...(typeof raw.host === "string" && raw.host.trim()
+      ? { host: boundPullRequestFilterText(raw.host.trim()) }
+      : {}),
     ...(typeof raw.selectedProjectId === "string" && raw.selectedProjectId
       ? { selectedProjectId: raw.selectedProjectId as ProjectId }
       : {}),
@@ -61,10 +65,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
       ? { selectedEnvironmentId: raw.selectedEnvironmentId as EnvironmentId }
       : {}),
     // Always include free-text keys to override numeric values in the parent route's unvalidated search.
-    q:
-      typeof raw.q === "string" && raw.q
-        ? raw.q.slice(0, splitsSurrogatePair(raw.q, 200) ? 199 : 200)
-        : undefined,
+    q: typeof raw.q === "string" && raw.q ? boundPullRequestFilterText(raw.q) : undefined,
     ...(raw.draft === "only" || raw.draft === "hide" ? { draft: raw.draft } : {}),
     ...(raw.review === "approved" ||
     raw.review === "changes-requested" ||
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
     ...(raw.checks === "passing" || raw.checks === "failing" ? { checks: raw.checks } : {}),
     author:
       typeof raw.author === "string" && raw.author.trim()
-        ? raw.author.trim().slice(0, 200)
+        ? boundPullRequestFilterText(raw.author.trim())
         : undefined,
     labels: pullRequestSearchLabels(raw.labels),
   }),
