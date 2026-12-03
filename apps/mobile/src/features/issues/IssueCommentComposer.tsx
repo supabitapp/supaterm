@@ -20,6 +20,7 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -69,6 +70,12 @@ export function IssueCommentComposer(props: {
     messages,
   );
   const showsDictation = presentation.statusKind === "active";
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   const canSend =
     props.blocked === null && !posting && !voice.blocksSubmission && draft.trim().length > 0;
 
@@ -154,6 +161,7 @@ export function IssueCommentComposer(props: {
             />
             {voice.isAvailable && !showsDictation ? (
               <ComposerDictationStartAction
+                ref={dictationStartRef}
                 state={voice.state}
                 isAvailable={voice.isAvailable}
                 disabled={posting}
@@ -177,7 +185,7 @@ export function IssueCommentComposer(props: {
           />
         ) : null}
         {showsDictation ? (
-          <ComposerDictationToolbar showsDictation>
+          <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
             <View className="h-11 flex-row items-center">
               <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
               <ComposerDictationStatus
@@ -187,6 +195,7 @@ export function IssueCommentComposer(props: {
                 presentation={presentation}
               />
               <ComposerDictationPrimaryAction
+                ref={dictationFinishRef}
                 state={voice.state}
                 presentation={presentation}
                 isAvailable={voice.isAvailable}

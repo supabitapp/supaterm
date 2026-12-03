@@ -124,6 +124,7 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -594,6 +595,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     : COMPACT_SURFACE_INSET;
   const showsCompactDictation = isVoiceInputPresented && !isExpanded;
   const isToolbarVisible = isExpanded || isVoiceInputPresented;
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
       environmentId: props.environmentId,
@@ -794,6 +801,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       style={isExpanded && voiceInput.isAvailable ? { minWidth: 88 } : undefined}
     >
       <ComposerDictationStartAction
+        ref={dictationStartRef}
         size={rowControlSize}
         state={voiceInput.state}
         isAvailable={voiceInput.isAvailable}
@@ -1208,6 +1216,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           >
             <ComposerDictationToolbar
               showsDictation={isVoiceInputPresented}
+              onShown={focusFinish}
+              onHidden={focusStart}
               visible={isToolbarVisible}
             >
               <ComposerToolbarRow
@@ -1259,6 +1269,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   draftAction
                 ) : (
                   <ComposerDictationPrimaryAction
+                    ref={dictationFinishRef}
                     size={rowControlSize}
                     state={voiceInput.state}
                     presentation={voicePresentation}

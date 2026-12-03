@@ -43,6 +43,7 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -177,6 +178,12 @@ export function QuestionAttachments(props: {
       )
       .finally(preparation.finish);
   });
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   if (!selectedThread || key === null || props.question.allowCustomAnswer === false) return null;
   const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
@@ -282,6 +289,7 @@ export function QuestionAttachments(props: {
         {voice.isAvailable && !showsDictation ? (
           <View className="absolute right-1 bottom-[5px]">
             <ComposerDictationStartAction
+              ref={dictationStartRef}
               state={voice.state}
               isAvailable={voice.isAvailable}
               disabled={props.disabled}
@@ -299,7 +307,7 @@ export function QuestionAttachments(props: {
         onDismiss={voice.cancel}
       />
       {showsDictation ? (
-        <ComposerDictationToolbar showsDictation>
+        <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
           <View className="h-11 flex-row items-center">
             <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
             <ComposerDictationStatus
@@ -309,6 +317,7 @@ export function QuestionAttachments(props: {
               presentation={presentation}
             />
             <ComposerDictationPrimaryAction
+              ref={dictationFinishRef}
               state={voice.state}
               presentation={presentation}
               isAvailable={voice.isAvailable}
