@@ -972,6 +972,12 @@ it("links complete absolute paths in prose and skips shortened ones", () => {
     "/tmp/x.md:3",
   ]);
   expect(
+    links("See /Users/me/app/foo.ts#L10-L20. and /Users/me/app/Makefile#L10 or /tmp/a.ts#L4C2"),
+  ).toEqual(["/Users/me/app/foo.ts#L10-L20", "/Users/me/app/Makefile#L10", "/tmp/a.ts#L4C2"]);
+  expect(
+    links("/Users/me/a.ts#intro /Users/me/#L10 /tmp/a#b.ts#L1 /tmp/a?b.ts#L1 /tmp/a.ts#L0"),
+  ).toEqual([]);
+  expect(
     links(
       '<a title="</a>" href="https://example.com">/tmp/notes.md</a> and **<a href="x">/tmp/a.md</a>**',
     ),
