@@ -11,6 +11,7 @@ import {
   inlineCodeFilePathCandidate,
   parseMarkdownFileLink,
 } from "@supaterm/shared/markdownLinks";
+import { isWindowsAbsolutePath } from "@supaterm/shared/path";
 import { hasRightToLeftLetter, textDirection } from "@supaterm/shared/textDirection";
 
 export { markdownWithAuthoredWindowsPaths };
@@ -87,7 +88,9 @@ function attribute(tag: string, name: string): string | null {
 }
 
 function markdownDestination(url: string): string {
-  return `<${url.replace(/&/g, "\\&").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/\|/g, "%7C").replace(/\n/g, "")}>`;
+  const normalized = url.replace(/\n/g, "");
+  const escaped = normalized.replace(/&/g, isWindowsAbsolutePath(normalized) ? "&amp;" : "\\&");
+  return `<${escaped.replace(/</g, "%3C").replace(/>/g, "%3E").replace(/\|/g, "%7C")}>`;
 }
 
 const ANCHOR_TAG = /^<\/?a[\s/>]/i;

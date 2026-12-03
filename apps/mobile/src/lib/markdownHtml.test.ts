@@ -420,13 +420,19 @@ describe("Windows paths in native Markdown", () => {
   it("keeps backslashes in Windows image and link destinations", async () => {
     const image = String.raw`C:\work\.supaterm\_build\shot.png`;
     const link = String.raw`\\server\share\.supaterm\notes.md`;
+    const ampLeaf = String.raw`C:\work\&report.pdf`;
+    const htmlAmpLeaf = String.raw`C:\work\&report.png`;
+    const htmlLeadingNewlineAmp = String.raw`C:\work\a&b.png`;
     const markdown = [
       `![shot](${image} "Shot")`,
       String.raw`![paren](C:\a\)b.png)`,
       `[notes](<${link}>)`,
+      `[Report](${ampLeaf})`,
       `<img src="${image}">`,
       String.raw`![amp](C:\R&D\.supaterm\a&amp;b.png)`,
       String.raw`<img src="C:\R&amp;D\.supaterm\b.png">`,
+      String.raw`<img src="C:\work\&amp;report.png">`,
+      `<img src="\n${String.raw`C:\work\a&amp;b.png`}">`,
       "> ![quoted](\n> " + image + ")",
     ].join("\n\n");
 
@@ -442,8 +448,26 @@ describe("Windows paths in native Markdown", () => {
     const paren = String.raw`C:\a\)b.png`;
     const amp = String.raw`C:\R&D\.supaterm\a&b.png`;
     const htmlAmp = String.raw`C:\R&D\.supaterm\b.png`;
-    expect(urls).toEqual([image, paren, link, image, amp, htmlAmp, image]);
-    expect(markdownImageSources(markdown)).toEqual([image, paren, amp, htmlAmp]);
+    expect(urls).toEqual([
+      image,
+      paren,
+      link,
+      ampLeaf,
+      image,
+      amp,
+      htmlAmp,
+      htmlAmpLeaf,
+      htmlLeadingNewlineAmp,
+      image,
+    ]);
+    expect(markdownImageSources(markdown)).toEqual([
+      image,
+      paren,
+      amp,
+      htmlAmp,
+      htmlAmpLeaf,
+      htmlLeadingNewlineAmp,
+    ]);
   });
 });
 
