@@ -542,9 +542,12 @@ export const make = Effect.gen(function* () {
     return Option.isNone(row) ? Option.none() : Option.some(yield* hydrate(row.value));
   });
 
-  // Once project settings are folded, actions resolve from Settings only, where the app's editor saves them.
-  const saveScripts = (projectId: ProjectId, scripts: ProjectCreateInput["scripts"]) =>
-    scripts === undefined
+  // Once project settings are folded, actions and the project's model resolve from Settings only.
+  const saveProjectSettings = (
+    projectId: ProjectId,
+    input: Pick<ProjectCreateInput, "scripts" | "defaultModelSelection">,
+  ) =>
+    input.scripts === undefined && input.defaultModelSelection == null
       ? Effect.void
       : serverSettings.getSettings.pipe(
           // A patch replaces the project's whole entry, so its other overrides are carried over.
@@ -553,7 +556,10 @@ export const make = Effect.gen(function* () {
               projectSettingsOverrides: {
                 [projectId]: {
                   ...projectSettingsOverrides[projectId],
-                  defaultProjectScripts: scripts,
+                  ...(input.scripts === undefined ? {} : { defaultProjectScripts: input.scripts }),
+                  ...(input.defaultModelSelection == null
+                    ? {}
+                    : { defaultModelSelection: input.defaultModelSelection }),
                 },
               },
             }),
@@ -590,11 +596,17 @@ export const make = Effect.gen(function* () {
           projectId: input.projectId,
           title: input.title,
           workspaceRoot,
+          ...(input.defaultModelSelection === undefined
+            ? {}
+            : { defaultModelSelection: input.defaultModelSelection }),
           ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
           trackedFolders,
         },
         undefined,
-        saveScripts(input.projectId, input.scripts),
+        saveProjectSettings(input.projectId, {
+          scripts: input.scripts,
+          defaultModelSelection: input.defaultModelSelection,
+        }),
       );
       yield* projectEnrichment.invalidate([workspaceRoot]);
       return yield* readCommitted(input.projectId);
@@ -678,7 +690,7 @@ export const make = Effect.gen(function* () {
           );
           return { ...command, trackedFolders };
         }),
-        saveScripts(input.projectId, input.scripts),
+        saveProjectSettings(input.projectId, { scripts: input.scripts }),
       );
       if (workspaceRoot !== previousRoot || input.faviconPath !== undefined) {
         yield* projectEnrichment.invalidate([previousRoot, workspaceRoot]);
