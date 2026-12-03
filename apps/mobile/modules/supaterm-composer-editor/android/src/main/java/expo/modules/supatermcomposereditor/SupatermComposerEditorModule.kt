@@ -37,9 +37,12 @@ internal object SupatermComposerClipboard {
           !selected.contains(it)
       }
     )
-    if (selected.isEmpty()) return null
-    payload.put("records", JSONArray(selected))
-    return java.net.URLEncoder.encode(payload.toString(), "UTF-8").replace("+", "%20")
+    return if (selected.isEmpty()) {
+      null
+    } else {
+      payload.put("records", JSONArray(selected))
+      java.net.URLEncoder.encode(payload.toString(), "UTF-8").replace("+", "%20")
+    }
   }
 
   private fun htmlWithFragment(existingHtml: String?, text: String, encoded: String): String =
