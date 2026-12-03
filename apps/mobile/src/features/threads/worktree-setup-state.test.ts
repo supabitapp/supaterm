@@ -6,6 +6,7 @@ import {
   finishWorktreeSetupExit,
   nextWorktreeSetupPresence,
   resolveWorktreeSetupSnapshot,
+  worktreeSetupCardMode,
 } from "./worktree-setup-state";
 
 const threadId = ThreadId.make("setup-thread");
@@ -98,6 +99,12 @@ describe("mobile worktree setup handoff", () => {
       ).toBeNull();
     },
   );
+
+  it("keeps handed-off running setup in view when no Working fold carries its chip", () => {
+    expect(worktreeSetupCardMode(running, true, true)).toBeNull();
+    expect(worktreeSetupCardMode(running, true, false)).toBe("card");
+    expect(worktreeSetupCardMode({ ...running, phase: "done" }, true, false)).toBeNull();
+  });
 
   it("does not carry a previous thread's progress across navigation", () => {
     const otherId = ThreadId.make("other-thread");
