@@ -41,6 +41,10 @@ describe("textDirection", () => {
       "This long English sentence describes the technology sector in the U.S. هذه جملة عربية. وهذه جملة عربية أخرى.",
       "rtl",
     ],
+    ["sentences split by fullwidth question marks", "שלום! This is English？ مرحبا", "rtl"],
+    ["sentences split by fullwidth exclamation marks", "שלום! This is English！ مرحبا", "rtl"],
+    ["sentences split by fullwidth full stops", "שלום! This is English． مرحبا", "rtl"],
+    ["an abbreviation with fullwidth dots", "שלום! Try an Arabic greeting, i．e． مرحبا", "ltr"],
   ])("reads %s", (_, text, direction) => {
     expect(textDirection(text)).toBe(direction);
   });
