@@ -3821,6 +3821,13 @@ export const make = Effect.gen(function* () {
         return null;
       });
 
+      const settledHeadSha =
+        pullRequest.state !== "open" &&
+        pullRequestSummary.headSha !== undefined &&
+        isCommitSha(pullRequestSummary.headSha)
+          ? pullRequestSummary.headSha
+          : null;
+
       // Claim the branch before refreshing, but initialize submodules only after selecting its head.
       const refreshNewWorktree = Effect.fn("refreshNewWorktree")(function* (cwd: string) {
         const upstreamCommitBeforeFetch = yield* gitCore
@@ -3859,6 +3866,21 @@ export const make = Effect.gen(function* () {
                   }),
               ),
             ),
+          ),
+          // A settled request's recorded head only confirms a checkout already there; never move to it.
+          Effect.catch((error) =>
+            settledHeadSha === null
+              ? Effect.fail(error)
+              : Effect.all([
+                  gitCore.resolveCommit({ cwd, revision: settledHeadSha }),
+                  gitCore.resolveCommit({ cwd, revision: "HEAD" }),
+                ]).pipe(
+                  Effect.filterOrFail(
+                    ([recorded, head]) => recorded.commitSha === head.commitSha,
+                    () => error,
+                  ),
+                  Effect.map(([recorded]) => recorded),
+                ),
           ),
         );
         const { commitSha: headCommit } = yield* gitCore.resolveCommit({ cwd, revision: "HEAD" });
@@ -3962,12 +3984,6 @@ export const make = Effect.gen(function* () {
         };
       }
 
-      const settledHeadSha =
-        pullRequest.state !== "open" &&
-        pullRequestSummary.headSha !== undefined &&
-        isCommitSha(pullRequestSummary.headSha)
-          ? pullRequestSummary.headSha
-          : null;
       const settledHeadCommit =
         settledHeadSha === null
           ? null
