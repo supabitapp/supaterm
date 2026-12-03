@@ -4,6 +4,7 @@ import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
 import { revertCodexThread } from "../../provider/CodexThreadRevert.ts";
 import { historyResponseItems } from "@supaterm/provider-core/server/handoffBudget";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
+import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
 import {
   mcpToolPresentation,
   type McpToolPresentation,
@@ -7003,6 +7004,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 // A slow sample for an earlier turn must not replace a newer turn's prediction.
                 text === null ||
                 text.trim().startsWith("Delegated task") ||
+                repeatsAttachmentPrompt(context.input, text.trim()) ||
                 latestSampledTurnByNativeThread.get(nativeThreadId) !== nativeTurnId
                   ? Effect.void
                   : emitProviderEvent({

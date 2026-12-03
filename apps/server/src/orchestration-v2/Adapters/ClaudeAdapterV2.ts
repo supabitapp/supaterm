@@ -5,6 +5,7 @@ import {
   toolOutputImages,
 } from "@supaterm/shared/toolOutput";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
+import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
   dynamicToolTitle,
@@ -11123,7 +11124,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (message.type === "prompt_suggestion") {
             // It follows the turn's result; once the next turn starts, the user has moved on.
             const settled = settledTurnByNativeThread.get(liveQuery.nativeThreadId);
-            if (settled === undefined || (yield* Ref.get(activeTurn)) !== null) return;
+            if (
+              settled === undefined ||
+              (yield* Ref.get(activeTurn)) !== null ||
+              repeatsAttachmentPrompt(settled.input, message.suggestion.trim())
+            )
+              return;
             yield* emitProviderEvent({
               type: "prompt_suggestion.updated",
               driver: CLAUDE_PROVIDER,
