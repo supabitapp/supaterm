@@ -20,6 +20,8 @@ import { PaneScopeProvider, usePaneInputOwner } from "../../chatPanes/paneScope"
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useChatShortcuts } from "./useChatShortcuts";
 import { startThreadOverlayRetention } from "./threadOverlayRetention";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { openThreadWorkspaceDialog, threadWorkspaceDialogAtom } from "~/state/threadWorkspace";
 import { useThreadFind } from "./useThreadFind";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
@@ -872,23 +874,27 @@ describe("find in split panes", () => {
     expect(paneFind(b)).toMatchObject({ open: true, query: "thread" });
   });
 
-  it("closes find in a thread once no route or pane shows it", async () => {
+  it("closes find and the workspace dialog in a thread once no route or pane shows it", async () => {
     setup();
     await using resources = new AsyncDisposableStack();
+    resources.defer(() => appAtomRegistry.set(threadWorkspaceDialogAtom, null));
     const { paneA, visit } = await renderSplit(resources);
     await act(() => {
       openThreadFind(scopedThreadKey({ environmentId: a, threadId }));
       openThreadFind(scopedThreadKey({ environmentId: b, threadId }));
+      openThreadWorkspaceDialog({ environmentId: a, threadId }, "project");
     });
 
     await visit("/settings");
     expect(paneFind(a).open).toBe(true);
     expect(paneFind(b).open).toBe(true);
+    expect(appAtomRegistry.get(threadWorkspaceDialogAtom)).not.toBeNull();
 
     await visit(threadPath(b));
     await act(() => useChatPaneStore.getState().close(paneA));
     expect(paneFind(a).open).toBe(false);
     expect(paneFind(b).open).toBe(true);
+    expect(appAtomRegistry.get(threadWorkspaceDialogAtom)).toBeNull();
 
     await visit("/pull-requests");
     expect(paneFind(b).open).toBe(false);
