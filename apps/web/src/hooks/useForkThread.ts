@@ -6,8 +6,10 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type RunId, type ThreadId } from "@supaterm/contracts";
+import { msg } from "gt-react";
 import { useState } from "react";
 
+import { m } from "../i18n/messages";
 import { newThreadId } from "../lib/utils";
 import { waitForThreadShell } from "../state/entities";
 import { useEnvironment } from "../state/environments";
@@ -46,7 +48,7 @@ export function useForkThread(
       const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
       const result = await forkFromRun({
         environmentId,
-        input: { ...source, targetThreadId, title: `${title} fork` },
+        input: { ...source, targetThreadId, title: m(msg("{title} fork", { title })) },
       });
       if (result._tag === "Failure") {
         if (isAtomCommandInterrupted(result)) return;
