@@ -1,5 +1,4 @@
 import { contextMenuSourceOf } from "../contextMenuSource";
-import { pipe } from "effect/Function";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 
 import { pullRequestDetailToVcsStatus } from "@supaterm/client-runtime/state/pull-requests";
@@ -27,7 +26,6 @@ import {
   pullRequestListLines,
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestChains,
-  visibleThreadPullRequests,
   type ThreadPullRequestBadge,
 } from "@supaterm/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
@@ -449,7 +447,7 @@ function PullRequestBadge({
         onOpenList();
       }
     : onOpenPullRequest;
-  const hasLinkedPullRequests = visibleThreadPullRequests(pullRequests).length > 0;
+  const hasLinkedPullRequests = pullRequests.some((link) => link.source !== "stack-dismissed");
   const onContextMenu =
     url === undefined
       ? undefined
@@ -525,11 +523,7 @@ export function ThreadPullRequestsMiniList({
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenPullRequest?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
 }) {
-  const lines = pipe(
-    visibleThreadPullRequests(pullRequests),
-    resolveThreadPullRequestChains,
-    pullRequestListLines,
-  );
+  const lines = pullRequestListLines(resolveThreadPullRequestChains(pullRequests));
   if (lines.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1">
