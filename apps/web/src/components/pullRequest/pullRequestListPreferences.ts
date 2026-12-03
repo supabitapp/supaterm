@@ -44,6 +44,7 @@ const DEFAULT_PULL_REQUEST_LIST_PREFERENCES = {
 } as const satisfies PullRequestListPreferences;
 
 const TEXT_MAX = 200;
+const LABELS_MAX = 10;
 const BoundedPreference = Schema.String.check(Schema.isMaxLength(TEXT_MAX));
 const filterTextGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -68,7 +69,7 @@ export const PullRequestListPreferencesSchema = Schema.Struct({
   review: PullRequestListFilters.fields.review,
   checks: PullRequestListFilters.fields.checks,
   author: Schema.optional(BoundedPreference),
-  labels: Schema.optional(Schema.Array(BoundedPreference).check(Schema.isMaxLength(10))),
+  labels: Schema.optional(Schema.Array(BoundedPreference).check(Schema.isMaxLength(LABELS_MAX))),
   sort: Schema.optional(PullRequestListSort),
 });
 
@@ -92,13 +93,15 @@ export function pullRequestListPreferences(
     state: search.state,
     ...(search.environmentId ? { environmentId: search.environmentId } : {}),
     ...(search.projectId ? { projectId: search.projectId } : {}),
-    ...(search.host ? { host: search.host } : {}),
-    ...(search.q ? { q: search.q } : {}),
+    ...(search.host ? { host: boundPullRequestFilterText(search.host) } : {}),
+    ...(search.q ? { q: boundPullRequestFilterText(search.q) } : {}),
     ...(search.draft ? { draft: search.draft } : {}),
     ...(search.review ? { review: search.review } : {}),
     ...(search.checks ? { checks: search.checks } : {}),
-    ...(search.author ? { author: search.author } : {}),
-    ...(search.labels && search.labels.length > 0 ? { labels: search.labels } : {}),
+    ...(search.author ? { author: boundPullRequestFilterText(search.author) } : {}),
+    ...(search.labels?.length
+      ? { labels: search.labels.slice(0, LABELS_MAX).map(boundPullRequestFilterText) }
+      : {}),
     ...(search.sort && search.sort !== "ready" ? { sort: search.sort } : {}),
   };
 }
@@ -127,7 +130,7 @@ export function writePullRequestListPreferences(
   try {
     resolvePreferenceStorage(storage)?.setItem(
       PULL_REQUEST_LIST_PREFERENCES_STORAGE_KEY,
-      JSON.stringify(preferences),
+      JSON.stringify(pullRequestListPreferences(preferences)),
     );
   } catch {}
 }
