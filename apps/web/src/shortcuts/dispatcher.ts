@@ -2,6 +2,7 @@ import { KeybindingCommand, type ResolvedKeybindingsConfig } from "@supaterm/con
 import * as Schema from "effect/Schema";
 
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../components/chat/composerFocusRedirect";
+import { isContextMenuOpen } from "../contextMenuFallback";
 import {
   resolveChatShortcutCommand,
   resolveShortcutCommand,
@@ -103,7 +104,10 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
 ]);
 
 function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
-  return BLOCKED_BY_OPEN_LAYER.has(command) && document.querySelector(OPEN_LAYER_SELECTOR) !== null;
+  return (
+    BLOCKED_BY_OPEN_LAYER.has(command) &&
+    (isContextMenuOpen() || document.querySelector(OPEN_LAYER_SELECTOR) !== null)
+  );
 }
 
 function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {

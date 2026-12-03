@@ -1,6 +1,7 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { dismissContextMenu, showContextMenuFallback } from "../contextMenuFallback";
 import {
   type CommandInvocation,
   dispatchMenuAction,
@@ -208,6 +209,25 @@ describe("command dispatcher", () => {
     expect(pressed.map((event) => event.defaultPrevented)).toEqual(
       entries.map(([, command]) => !blocked || command === "chat.new"),
     );
+  });
+
+  it("leaves the right panel alone while a context menu is open", async () => {
+    const toggle = vi.fn();
+    using stack = new DisposableStack();
+    stack.defer(
+      registerCommands(
+        { "rightPanel.toggle": toggle },
+        { keybindings: () => bindings([["b", "rightPanel.toggle"]]) },
+      ),
+    );
+    const menu = showContextMenuFallback([{ id: "close", label: "Close" }]);
+    try {
+      press("b");
+      expect(toggle).not.toHaveBeenCalled();
+    } finally {
+      dismissContextMenu();
+      await menu;
+    }
   });
 
   it("routes a menu action to its newest handler", () => {
