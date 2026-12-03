@@ -369,3 +369,28 @@ it.each([
   expect(scopes.addProject).toHaveBeenCalledTimes(row.adds);
   await expect.element(input).not.toBeInTheDocument();
 });
+
+it("keeps a workspace folder picker open when an earlier project add finishes", async () => {
+  setup();
+  const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(added.promise);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByRole("combobox").fill("/workspace/new-project");
+  await userEvent.keyboard("{Enter}");
+  expect(scopes.addProject).toHaveBeenCalledOnce();
+
+  const thread = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread-to-repair"));
+  await act(() => openThreadWorkspaceDialog(thread, "project-directory"));
+  const picker = page.getByPlaceholder("Choose a workspace folder");
+  await picker.fill("/workspace/recovery");
+
+  await act(async () => {
+    added.resolve({ _tag: "Success", value: undefined });
+    await added.promise;
+  });
+
+  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+  await expect.element(picker).toHaveValue("/workspace/recovery");
+});

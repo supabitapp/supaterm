@@ -2243,7 +2243,7 @@ function OpenCommandPaletteDialog(props: {
     addProjectSubmission.current = submission;
     const isLatest = () => addProjectSubmission.current === submission;
     await addProjectForEnvironment(input, () => {
-      if (isLatest()) setOpen(false);
+      if (isLatest() && submission.isCurrentView()) setOpen(false);
     }).finally(() => {
       if (isLatest()) addProjectSubmission.current = null;
     });
