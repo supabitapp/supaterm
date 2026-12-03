@@ -4,10 +4,18 @@ import { cn } from "~/lib/utils";
 import { POPUP_MOTION_CLASS } from "./popup-styles";
 
 import { renderClosingPositioner } from "./closing-positioner";
+import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
-const Popover = PopoverPrimitive.Root;
+function Popover<Payload = unknown>(props: PopoverPrimitive.Root.Props<Payload>) {
+  const actionsRef = usePopupActionsRef(props.actionsRef);
+  return (
+    <PopupActionsProvider value={actionsRef}>
+      <PopoverPrimitive.Root {...props} actionsRef={actionsRef} />
+    </PopupActionsProvider>
+  );
+}
 
 function PopoverTrigger({ className, children, ...props }: PopoverPrimitive.Trigger.Props) {
   return (
@@ -66,6 +74,8 @@ function PopoverPopup({
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
   return (
     <PopoverPrimitive.Portal keepMounted={keepMounted}>
+      {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
+      {keepMounted ? null : <OpenPopupRegistration />}
       {touchBackdrop ? (
         <PopoverPrimitive.Backdrop
           className="fixed inset-0 z-[130] hidden pointer-coarse:block"
