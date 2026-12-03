@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { WORKTREE_SETUP_EXIT_MS, type WorktreeSetupCardProps } from "./worktree-setup-card";
+import { WORKTREE_SETUP_EXIT_MS } from "./worktree-setup-card";
 import {
   finishWorktreeSetupExit,
   nextWorktreeSetupPresence,
+  type WorktreeSetupCardProps,
   type WorktreeSetupPresence,
 } from "./worktree-setup-state";
 
