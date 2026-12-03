@@ -245,7 +245,7 @@ function toSystemEvent(
   }
   if (text.startsWith("changed title")) {
     // GitLab marks the new title with its own inline-diff braces.
-    return { kind: "renamed", detail: trimmed(/\{\+(.+)\+\}/.exec(text)?.[1]) };
+    return { kind: "renamed", detail: trimmed(/\{\+(.+)\+\}/s.exec(text)?.[1]) };
   }
   return null;
 }
