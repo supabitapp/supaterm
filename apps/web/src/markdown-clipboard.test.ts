@@ -401,6 +401,31 @@ describe("serializeRenderedMarkdownFragment", () => {
     );
   });
 
+  it("keeps both items when copying a list that starts at the nine-digit marker limit", () => {
+    const list = new FakeElement("OL", [], { start: "999999999" }).append(
+      new FakeElement("LI").append(new FakeText("first")),
+      new FakeElement("LI").append(new FakeText("second")),
+    );
+    const copied = serializeRenderedMarkdownFragment(asNode(new FakeElement("DIV").append(list)));
+    const item = (value: string) => ({
+      type: "listItem",
+      children: [{ type: "paragraph", children: [{ type: "text", value }] }],
+    });
+    expect(userMarkdown.parse(copied).children).toMatchObject([
+      { type: "list", ordered: true, start: 999999999, children: [item("first"), item("second")] },
+    ]);
+  });
+
+  it("keeps the shown numbers when copying items past the nine-digit marker limit", () => {
+    const list = new FakeElement("OL", [], { start: "1000000000" }).append(
+      new FakeElement("LI").append(new FakeText("second")),
+      new FakeElement("LI").append(new FakeText("third")),
+    );
+    expect(serializeRenderedMarkdownFragment(asNode(new FakeElement("DIV").append(list)))).toBe(
+      "1000000000. second\n1000000001. third",
+    );
+  });
+
   it("keeps a bare list item that sits alongside the code block", () => {
     const container = new FakeElement("DIV").append(
       new FakeElement("UL").append(new FakeElement("LI")),
