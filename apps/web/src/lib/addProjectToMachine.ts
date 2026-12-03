@@ -16,7 +16,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjectClonesAtom } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
-import { msg, plural, part } from "gt-react";
+import { msg, plural, part, type Msg } from "gt-react";
 import { m } from "../i18n/messages";
 
 /** Matches the server's read cap: a larger file would arrive truncated. */
@@ -83,7 +83,12 @@ function waitForClone(environmentId: EnvironmentId, projectId: ProjectId, stopOn
 
 export type ProjectFileCopy =
   | { readonly phase: "copying" }
-  | { readonly phase: "failed"; readonly title: string; readonly failures: ReadonlyArray<string> };
+  | {
+      readonly phase: "failed";
+      /** A `msg()`, resolved where it is shown so it follows the UI language. */
+      readonly title: string | Msg;
+      readonly failures: ReadonlyArray<string>;
+    };
 
 /** Ignored-file copies still owed to a cloned project, keyed by its scoped project key. */
 const useFileCopies = create<{ copies: Readonly<Record<string, ProjectFileCopy>> }>(() => ({

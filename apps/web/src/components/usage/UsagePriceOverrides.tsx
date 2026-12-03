@@ -46,14 +46,18 @@ import {
   type UsagePriceTarget,
   type UsagePriceWriteResult,
 } from "./usagePriceTargets";
-import { msg, T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
 
 const managedByMsg = (policy: ManagedPolicySummary | undefined) => {
   const lock = managedSettingLock([policy], ["usagePriceOverrides", "usageModelAliases"]);
   return lock === undefined ? null : msg`Managed by ${{ organization: lock.organization }}.`;
 };
 
-const priceTargetsAtom = Atom.make((get): readonly UsagePriceTarget[] =>
+type UnresolvedPriceTarget = Omit<UsagePriceTarget, "unavailable"> & {
+  readonly unavailable: string | Msg | null;
+};
+
+const priceTargetsAtom = Atom.make((get): readonly UnresolvedPriceTarget[] =>
   [...get(environmentPresentations.presentationsAtom)].map(([environmentId, environment]) => {
     const settings = get(serverEnvironment.settingsValueAtom(environmentId));
     const session = get(environmentSession.sessionStateAtom(environmentId));
@@ -112,9 +116,10 @@ export function UsagePriceOverrides({
 }) {
   const messages = useMessages();
   const gt = useGT();
-  const environments = useAtomValue(priceTargetsAtom).map((target) =>
-    target.unavailable === null ? target : { ...target, unavailable: messages(target.unavailable) },
-  );
+  const environments = useAtomValue(priceTargetsAtom).map((target): UsagePriceTarget => ({
+    ...target,
+    unavailable: messages(target.unavailable),
+  }));
   const [selectedIds, setSelectedIds] = useState(initialSelectedEnvironmentIds);
   const selected = environments.filter(
     (environment) => selectedIds === null || selectedIds.has(environment.environmentId),

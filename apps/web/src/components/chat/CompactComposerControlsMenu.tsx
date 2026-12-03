@@ -14,13 +14,13 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, type Msg } from "gt-react";
 
 export const CompactComposerControlsMenu = memo(function CompactComposerControlsMenu(props: {
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<{
     readonly mode: RuntimeMode;
-    readonly label: string;
+    readonly label: string | Msg;
     readonly disabledReason?: string;
   }>;
   keybindings: ResolvedKeybindingsConfig;

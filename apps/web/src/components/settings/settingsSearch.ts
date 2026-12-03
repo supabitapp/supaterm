@@ -1530,7 +1530,7 @@ export function isSettingsSearchScopeAvailable(
 
 export function searchableSetting(id: SettingsSearchItemId): {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
 } {
   const { id: anchorId, title } = SEARCH_ITEMS_BY_ID.get(id)!;
   return { id: anchorId, title };
@@ -1596,7 +1596,7 @@ export function searchSettings(
         // The labels as displayed, so search also works in the active language.
         normalizeSearchText(translate(item.title)),
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
-        ...(item.searchTerms ?? []).map(normalizeSearchText),
+        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mFallback(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];

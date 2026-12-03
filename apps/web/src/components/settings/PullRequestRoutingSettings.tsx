@@ -25,8 +25,9 @@ const options: ReadonlyArray<{ value: PullRequestRoutingPermission; label: strin
 ];
 
 const SUMMARY_LABELS = {
-  "read-write": msg("{environments} read and act"),
-  read: msg("{environments} read PRs"),
+  "read-write": ({ environments }: { environments: string }) =>
+    msg`${{ environments }} read and act`,
+  read: ({ environments }: { environments: string }) => msg`${{ environments }} read PRs`,
 } as const;
 
 function summarizePullRequestRouting(
@@ -41,9 +42,11 @@ function summarizePullRequestRouting(
     return labels.length === 0
       ? []
       : [
-          resolve(SUMMARY_LABELS[permission], {
-            environments: labels.map((entry) => entry.label).join(", "),
-          }),
+          resolve(
+            SUMMARY_LABELS[permission]({
+              environments: labels.map((entry) => entry.label).join(", "),
+            }),
+          ),
         ];
   });
   return groups.length === 0 ? null : groups.join(" · ");

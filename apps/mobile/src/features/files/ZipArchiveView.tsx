@@ -1,4 +1,5 @@
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
+import { Marked } from "@supaterm/client-runtime/errors";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import {
   ARCHIVE_ENTRY_MAX_BYTES,
@@ -74,7 +75,7 @@ interface ZipArchive {
 
 const ZipFailure = Schema.Struct({
   title: Schema.String,
-  detail: Schema.String,
+  detail: Marked,
   retry: Schema.Boolean,
 });
 type ZipFailure = typeof ZipFailure.Type;

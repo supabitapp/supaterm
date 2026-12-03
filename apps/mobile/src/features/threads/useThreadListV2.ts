@@ -3,6 +3,7 @@ import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { OlderDoneScope } from "@supaterm/client-runtime/state/threads";
 import type { EnvironmentId } from "@supaterm/contracts";
+import { useMessages } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -15,7 +16,6 @@ import {
   threadListInboxReturns,
   threadListV2LayoutTime,
 } from "./threadListV2";
-import { keepMarked } from "../../i18n/messages";
 
 /**
  * Screens' select handlers read the content-only key set; a fresh one per list rebuild gave
@@ -75,6 +75,8 @@ export function useThreadListV2(input: {
   readonly doneShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
 }) {
+  // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
+  const messages = useMessages();
   const { threads } = input;
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
@@ -220,7 +222,7 @@ export function useThreadListV2(input: {
         queuedThreadKeys: input.queuedThreadKeys,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,
         ...(olderDoneState === undefined ? {} : { olderDoneState }),
-        resolve: keepMarked,
+        resolve: messages,
       }),
     [
       layout,
@@ -235,6 +237,7 @@ export function useThreadListV2(input: {
       input.queuedThreadKeys,
       input.shelfPreferencesLoaded,
       olderDoneState,
+      messages,
     ],
   );
   return { layout, items, contentOnlyThreadKeys, olderDoneShelf };

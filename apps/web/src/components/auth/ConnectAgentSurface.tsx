@@ -25,12 +25,12 @@ import { Input } from "../ui/input";
 import { RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { m } from "~/i18n/messages";
 
 export const accessConfig: Record<
   AuthMcpClientAccess,
-  { readonly label: string; readonly description: string; readonly icon: IconComponent }
+  { readonly label: string | Msg; readonly description: string; readonly icon: IconComponent }
 > = {
   "read-only": {
     label: msg("Read only"),

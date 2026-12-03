@@ -329,6 +329,7 @@ export function CommandPalette(props: {
       .filter((match) => match.source === "user" || match.source === "assistant")
       .map((match) => [scopedThreadKey(match.environmentId, match.threadId), match]),
   );
+  // oxlint-disable-next-line react/preserve-manual-memoization -- GT's Babel plugin lowers these tagged templates before React Compiler; reactCompilerCoverage.test.ts checks the real compile
   const items = useMemo(() => {
     const actions: CommandPaletteItem[] = [
       {
@@ -579,6 +580,7 @@ export function CommandPalette(props: {
     triageEnvironmentId,
     gt,
   ]);
+  // oxlint-disable-next-line react/preserve-manual-memoization -- reads `items`, whose memo oxlint misjudges for the reason above
   const rankedMessageKeys = useMemo(() => {
     const subjectByKey = new Map(
       items.flatMap((item) => (item.threadSearch ? [[item.key, item.threadSearch] as const] : [])),

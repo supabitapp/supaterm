@@ -178,7 +178,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`feedback`,
   ],
 } satisfies Partial<Record<SettingsPageTarget, readonly (string | Msg)[]>>;
-const termsById: ReadonlyMap<string, readonly string[]> = new Map(
+const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );
 // Someone who switched to a language they cannot read looks for its name in either language.

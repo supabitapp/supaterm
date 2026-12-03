@@ -76,6 +76,7 @@ export function compileLikeMetro(
     babelrc: false,
     configFile: false,
     cwd: mobileRoot,
+    plugins: babelConfig.plugins,
     presets,
     caller: metroCaller,
     code: false,

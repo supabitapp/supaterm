@@ -12,7 +12,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
 import { m, type MessageResolver } from "../i18n/messages";
-import { msg } from "gt-react";
+import { msg, part, plural, type Msg } from "gt-react";
 
 type UndoOptions = {
   action: "Done" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
@@ -31,23 +31,33 @@ type UndoNotice = {
 export const useThreadUndoNotice = create<{ notice: UndoNotice | null }>(() => ({ notice: null }));
 
 const SUMMARY = {
-  Done: msg("Marked {count, plural, one {{count} thread} other {{count} threads}} as Done"),
-  Snoozed: msg("Snoozed {count, plural, one {{count} thread} other {{count} threads}}"),
-  Unpinned: msg("Unpinned {count, plural, one {{count} thread} other {{count} threads}}"),
-  Archived: msg("Archived {count, plural, one {{count} thread} other {{count} threads}}"),
-  Discarded: msg("Discarded {count, plural, one {{count} draft} other {{count} drafts}}"),
-} satisfies Record<UndoOptions["action"], string>;
+  Done: ({ count }: { count: number }) =>
+    msg`Marked ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })} as Done`,
+  Snoozed: ({ count }: { count: number }) =>
+    msg`Snoozed ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Unpinned: ({ count }: { count: number }) =>
+    msg`Unpinned ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Archived: ({ count }: { count: number }) =>
+    msg`Archived ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Discarded: ({ count }: { count: number }) =>
+    msg`Discarded ${plural({ count }, { one: part`${{ count }} draft`, other: part`${{ count }} drafts` })}`,
+} satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;
 
 const UNDONE = {
-  Done: msg("Undid mark done of {count, plural, one {{count} thread} other {{count} threads}}"),
-  Snoozed: msg("Undid snooze of {count, plural, one {{count} thread} other {{count} threads}}"),
-  Unpinned: msg("Undid unpin of {count, plural, one {{count} thread} other {{count} threads}}"),
-  Archived: msg("Undid archive of {count, plural, one {{count} thread} other {{count} threads}}"),
-  Discarded: msg("Undid discard of {count, plural, one {{count} draft} other {{count} drafts}}"),
-} satisfies Record<UndoOptions["action"], string>;
+  Done: ({ count }: { count: number }) =>
+    msg`Undid mark done of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Snoozed: ({ count }: { count: number }) =>
+    msg`Undid snooze of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Unpinned: ({ count }: { count: number }) =>
+    msg`Undid unpin of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Archived: ({ count }: { count: number }) =>
+    msg`Undid archive of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  Discarded: ({ count }: { count: number }) =>
+    msg`Undid discard of ${plural({ count }, { one: part`${{ count }} draft`, other: part`${{ count }} drafts` })}`,
+} satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;
 
 export function threadUndoNoticeSummary(notice: Pick<UndoNotice, "action" | "count">): string {
-  return m(SUMMARY[notice.action], { count: notice.count });
+  return m(SUMMARY[notice.action]({ count: notice.count }));
 }
 
 /** Components pass `useMessages()` so the label follows a language switch. */

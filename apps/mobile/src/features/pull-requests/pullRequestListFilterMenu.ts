@@ -1,4 +1,4 @@
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -35,10 +35,12 @@ const SORTS = {
   oldest: msg("Oldest updated"),
 };
 const resolveOptions = <Key extends string>(
-  options: Readonly<Record<Key, string>>,
+  options: Readonly<Record<Key, string | Msg>>,
   resolve: MessageResolver,
 ) =>
-  Object.fromEntries(Object.entries<string>(options).map(([key, title]) => [key, resolve(title)]));
+  Object.fromEntries(
+    Object.entries<string | Msg>(options).map(([key, title]) => [key, resolve(title)]),
+  );
 const id = (field: string, value: string) => JSON.stringify([field, value]);
 function choices(field: string, options: Readonly<Record<string, string>>, selected: string) {
   return Object.entries(options).map(([value, title]) => ({

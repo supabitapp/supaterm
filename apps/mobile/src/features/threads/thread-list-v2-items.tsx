@@ -115,7 +115,7 @@ import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { THREAD_LIST_MOTION_DURATION } from "./thread-list-motion";
 import { ThreadListWorkingStatus } from "./thread-list-working-status";
 import { resolveThreadListV2RowStatusLabel } from "./thread-list-row-status";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 
 /**
  * Thread List v2 renders one flat native list: rich edge-to-edge rows for
@@ -167,13 +167,15 @@ const READY_STATUS_LABEL: StatusLabel = {
   iconTintClassName: "accent-adaptive-emerald-700-300",
 };
 
-const MARK_DONE_MENU_ACTION: MenuAction = {
+type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
+
+const MARK_DONE_MENU_ACTION: UnresolvedMenuAction = {
   id: "mark-done",
   title: msg("Mark as Done"),
   image: "checkmark",
 };
 
-const CARD_MENU_ACTIONS: MenuAction[] = [
+const CARD_MENU_ACTIONS: UnresolvedMenuAction[] = [
   MARK_DONE_MENU_ACTION,
   {
     id: "delete",
@@ -183,7 +185,7 @@ const CARD_MENU_ACTIONS: MenuAction[] = [
   },
 ];
 
-const SLIM_MENU_ACTIONS: MenuAction[] = [
+const SLIM_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "reopen",
     title: msg({ context: "verb, thread action" })`Reopen`,
@@ -197,7 +199,7 @@ const SLIM_MENU_ACTIONS: MenuAction[] = [
   },
 ];
 
-const SNOOZED_MENU_ACTIONS: MenuAction[] = [
+const SNOOZED_MENU_ACTIONS: UnresolvedMenuAction[] = [
   { id: "unsnooze", title: msg("Wake thread"), image: "clock" },
   {
     id: "delete",
@@ -208,7 +210,7 @@ const SNOOZED_MENU_ACTIONS: MenuAction[] = [
 ];
 
 // Archive is available before the environment config loads.
-const LEGACY_MENU_ACTIONS: MenuAction[] = [
+const LEGACY_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "archive",
     title: msg({ context: "verb, thread action" })`Archive`,
@@ -405,31 +407,36 @@ type ThreadListV2ShelfHeaderProps = {
 const SHELF_COPY = {
   active: {
     label: msg({ context: "thread list section" })`Active`,
-    count: msg("{count, plural, one {{count} active thread} other {{count} active threads}}"),
+    count: ({ count }: { count: number }) =>
+      msg`${plural({ count }, { one: part`${{ count }} active thread`, other: part`${{ count }} active threads` })}`,
     collapse: msg("Collapses the active threads."),
     expand: msg("Expands the active threads."),
   },
   pinned: {
     label: msg({ context: "thread list section" })`Pinned`,
-    count: msg("{count, plural, one {{count} pinned thread} other {{count} pinned threads}}"),
+    count: ({ count }: { count: number }) =>
+      msg`${plural({ count }, { one: part`${{ count }} pinned thread`, other: part`${{ count }} pinned threads` })}`,
     collapse: msg("Collapses the pinned threads."),
     expand: msg("Expands the pinned threads."),
   },
   working: {
     label: msg({ context: "thread list section" })`Working`,
-    count: msg("{count, plural, one {{count} working thread} other {{count} working threads}}"),
+    count: ({ count }: { count: number }) =>
+      msg`${plural({ count }, { one: part`${{ count }} working thread`, other: part`${{ count }} working threads` })}`,
     collapse: msg("Collapses the working threads."),
     expand: msg("Expands the working threads."),
   },
   snoozed: {
     label: msg({ context: "thread list section" })`Snoozed`,
-    count: msg("{count, plural, one {{count} snoozed thread} other {{count} snoozed threads}}"),
+    count: ({ count }: { count: number }) =>
+      msg`${plural({ count }, { one: part`${{ count }} snoozed thread`, other: part`${{ count }} snoozed threads` })}`,
     collapse: msg("Collapses the snoozed threads."),
     expand: msg("Expands the snoozed threads."),
   },
   done: {
     label: msg({ context: "thread list section" })`Done`,
-    count: msg("{count, plural, one {{count} done thread} other {{count} done threads}}"),
+    count: ({ count }: { count: number }) =>
+      msg`${plural({ count }, { one: part`${{ count }} done thread`, other: part`${{ count }} done threads` })}`,
     collapse: msg("Collapses the done threads."),
     expand: msg("Expands the done threads."),
   },
@@ -450,7 +457,7 @@ function ThreadListV2ShelfHeader(
         expanded: props.expanded,
         disabled: props.disabled,
         onToggle: props.onToggle,
-        accessibilityLabel: m(copy.count, { count: props.count }),
+        accessibilityLabel: m(copy.count({ count: props.count })),
         accessibilityHint: m(props.expanded ? copy.collapse : copy.expand),
       }}
     />
@@ -569,7 +576,7 @@ export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(pro
   );
 });
 
-const PENDING_TASK_MENU_ACTIONS: MenuAction[] = [
+const PENDING_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "delete",
     title: msg({ context: "verb, thread action" })`Delete`,
@@ -578,7 +585,7 @@ const PENDING_TASK_MENU_ACTIONS: MenuAction[] = [
   },
 ];
 
-const DRAFT_TASK_MENU_ACTIONS: MenuAction[] = [
+const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "delete",
     title: msg({ context: "verb, discards the draft" })`Discard`,
@@ -1164,6 +1171,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : ([] as const),
     [m, props.snoozePresets, snoozePresetClock.now, swipeActions.secondary],
   );
+  // oxlint-disable-next-line react/preserve-manual-memoization -- GT's Babel plugin lowers these tagged templates before React Compiler; reactCompilerCoverage.test.ts checks the real compile
   const snoozePresetActions = useMemo<MenuAction[]>(
     () => [
       ...snoozePresets.map((preset) => ({
@@ -1231,6 +1239,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     threadCanStartHandoff(thread.handoff) &&
     thread.archivedAt === null;
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
+  // oxlint-disable-next-line react/preserve-manual-memoization -- GT's Babel plugin lowers these tagged templates before React Compiler; reactCompilerCoverage.test.ts checks the real compile
   const titleMenuItems = useMemo<MenuAction[]>(
     () => [
       {
@@ -1269,6 +1278,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       m,
     ],
   );
+  // oxlint-disable-next-line react/preserve-manual-memoization -- GT's Babel plugin lowers these tagged templates before React Compiler; reactCompilerCoverage.test.ts checks the real compile
   const menuActions = useMemo<MenuAction[]>(() => {
     const nested = Platform.OS === "ios";
     const localized = (action: UnresolvedMenuAction): MenuAction => ({

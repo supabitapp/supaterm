@@ -1,4 +1,4 @@
-import { getReactI18nCache, GTProvider } from "gt-react-native";
+import { initializeGT } from "gt-react-native/testing";
 import { act, createContext, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
@@ -64,20 +64,11 @@ vi.mock("./settings-environment-filter", () => ({
 import { WorkspaceSettingsList } from "./SettingsRouteScreen";
 
 it("lists its pages in the language the shipped catalog translates them to", async () => {
-  getReactI18nCache().updateTranslations({
-    de: Object.fromEntries(
-      Object.entries(de).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-    ),
-  });
+  initializeGT({ defaultLocale: "en", locale: "de", translations: { de } });
+  using _english = { [Symbol.dispose]: () => initializeGT({ defaultLocale: "en" }) };
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <GTProvider locale="de">
-        <WorkspaceSettingsList />
-      </GTProvider>,
-    ),
-  );
+  await act(async () => root.render(<WorkspaceSettingsList />));
   expect(Array.from(container.querySelectorAll("li"), (row) => row.textContent)).toEqual([
     "Umgebungen",
     "Allgemein",

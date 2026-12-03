@@ -16,7 +16,6 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
-import { GTProvider } from "gt-react";
 import { createRef, Profiler, useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -91,7 +90,6 @@ import "~/index.css";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 
 import { act, render as renderUi } from "../../../test/render";
-import de from "../../i18n/translations/de.json";
 import { threadEnvironment } from "../../state/threads";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { ToastProvider } from "../ui/toast";
@@ -316,20 +314,7 @@ it("announces the queued count in German", async () => {
       attachments: [],
     })),
   };
-  await using screen = await renderUi(
-    <GTProvider
-      locale="de"
-      translations={{
-        de: Object.fromEntries(
-          Object.entries(de).filter(
-            (entry): entry is [string, string] => typeof entry[1] === "string",
-          ),
-        ),
-      }}
-    >
-      <QueuedRunsControl {...baseProps} />
-    </GTProvider>,
-  );
+  await using screen = await renderUi(<QueuedRunsControl {...baseProps} />, { locale: "de" });
 
   expect(screen.container.querySelector("[aria-live]")?.textContent).toBe("2 eingereiht");
 });
