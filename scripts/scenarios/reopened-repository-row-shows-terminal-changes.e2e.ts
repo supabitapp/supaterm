@@ -72,9 +72,8 @@ test(
           }
           if (!watched.has(this)) {
             watched.add(this);
-            this.addEventListener("message", (event) => {
-              if (typeof event.data !== "string") return;
-              for (const response of [JSON.parse(event.data)].flat()) {
+            window.readSocketFrames(this, (frame) => {
+              for (const response of [JSON.parse(frame)].flat()) {
                 if (
                   response?._tag === "Exit" &&
                   subscriptions.delete(String(response.requestId)) &&
@@ -88,8 +87,10 @@ test(
           return send.call(this, data);
         };
       });
-      await supaterm.open();
-      await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
+      // Thread details show only for a started thread, not a draft.
+      await supaterm.open(
+        await supaterm.thread({ project, title: "Library", messages: ["Start"] }),
+      );
       const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
       const repositories = screen.getByRole("button", "Other repositories...", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();

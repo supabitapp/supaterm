@@ -21,8 +21,10 @@ test(
       );
       const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
       if (!projectId) throw new Error("The fixture project was not added.");
-      await supaterm.open();
-      await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
+      // Thread details show only for a started thread, not a draft.
+      await supaterm.open(
+        await supaterm.thread({ project, title: "Git init", messages: ["Start"] }),
+      );
       const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
       const initialize = screen.getByRole("button", "Initialize Git", { exact: true });
