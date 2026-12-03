@@ -55,11 +55,13 @@ do {
   let navigation = UINavigationController(rootViewController: screen)
   screen.view.addSubview(view)
   navigation.view.addSubview(screen.view)
-  let blocker = view.editor.gestureRecognizers?.first { $0 is ComposerBackGestureBlocker }
-  check(blocker != nil, "The composer must install its back-gesture blocker")
-  check(blocker!.shouldBeRequiredToFail(by: navigation.interactivePopGestureRecognizer!),
+  guard let blocker = view.editor.gestureRecognizers?.first(where: { $0 is ComposerBackGestureBlocker }),
+        let backGesture = navigation.interactivePopGestureRecognizer else {
+    fatalError("The composer and navigation controller must install their back gesture recognizers")
+  }
+  check(blocker.shouldBeRequiredToFail(by: backGesture),
         "The edge back gesture must wait for drags in the composer")
-  check(blocker!.delegate?.gestureRecognizerShouldBegin?(blocker!) == false,
+  check(blocker.delegate?.gestureRecognizerShouldBegin?(blocker) == false,
         "An unfocused composer must not hold back the back gesture")
 }
 
