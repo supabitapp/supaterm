@@ -393,8 +393,12 @@ export function PullRequestMetaRow({
   );
 }
 
+// Right-panel tabs unmount when switched away, so section open state outlives the component.
+const openSections = new LRUCache<boolean>(256, 64 * 1024);
+
 export function PullRequestSection({
   title,
+  openKey,
   defaultOpen = true,
   keepMounted = false,
   revealCount = 0,
@@ -402,6 +406,7 @@ export function PullRequestSection({
   children,
 }: {
   title: string;
+  openKey?: string;
   defaultOpen?: boolean;
   keepMounted?: boolean;
   /** Reopens the section each time a link reveals it. */
@@ -410,13 +415,16 @@ export function PullRequestSection({
   children: ReactNode;
 }) {
   // A reveal opens at once: the opening animation would move what was just scrolled to.
-  const [open, setOpen] = useState<boolean | "revealed">(
-    revealCount > 0 ? "revealed" : defaultOpen,
+  const [open, setOpen] = useState<boolean | "revealed">(() =>
+    openKey === undefined ? defaultOpen : (openSections.get(openKey) ?? defaultOpen),
   );
-  const [seenRevealCount, setSeenRevealCount] = useState(revealCount);
+  const [seenRevealCount, setSeenRevealCount] = useState(0);
   if (revealCount !== seenRevealCount) {
     setSeenRevealCount(revealCount);
-    setOpen("revealed");
+    if (revealCount > seenRevealCount) {
+      if (openKey !== undefined) openSections.set(openKey, true, 8 + openKey.length * 2);
+      setOpen("revealed");
+    }
   }
   const headingRef = useRef<HTMLDivElement>(null);
   const setOpenWithScrollAnchor = (nextOpen: boolean) => {
@@ -435,6 +443,7 @@ export function PullRequestSection({
         if (target !== null) scroller.scrollTop = target;
       }
     }
+    if (openKey !== undefined) openSections.set(openKey, nextOpen, 8 + openKey.length * 2);
     setOpen(nextOpen);
   };
   return (
@@ -995,6 +1004,7 @@ export function PullRequestSummaryTab({
 
       <PullRequestSection
         key={`description:${detail.url}`}
+        openKey={`${environmentId}:${detail.url}:description`}
         title={gt("Description")}
         keepMounted
         revealCount={descriptionReveals}
@@ -1045,6 +1055,7 @@ export function PullRequestSummaryTab({
 
       <PullRequestSection
         key={`checks:${detail.url}`}
+        openKey={`${environmentId}:${detail.url}:checks`}
         title={gt("Checks", { $context: "CI checks section" })}
         defaultOpen={false}
         revealCount={checksReveals}
@@ -1118,6 +1129,8 @@ export function PullRequestSummaryTab({
       </PullRequestSection>
 
       <PullRequestSection
+        key={`comments:${detail.url}`}
+        openKey={`${environmentId}:${detail.url}:comments`}
         title={gt("Comments ({count})", { count: detail.commentCount })}
         actions={
           <div className="flex shrink-0 items-center gap-1">
