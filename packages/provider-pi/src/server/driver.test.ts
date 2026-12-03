@@ -60,6 +60,9 @@ const makePiSpawner = Effect.fnUntraced(function* (
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(999_999_999),
         exitCode: version ? Effect.succeed(ChildProcessSpawner.ExitCode(0)) : Effect.never,
+        exitStatus: version
+          ? Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) })
+          : Effect.never,
         isRunning: Effect.succeed(!version),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),

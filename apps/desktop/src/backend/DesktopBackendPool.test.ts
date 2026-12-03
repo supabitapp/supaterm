@@ -69,6 +69,10 @@ const makeFakeBackendProcess = Effect.fn("test.makeFakeBackendProcess")(function
           getInputFd: () => Sink.drain,
           getOutputFd: () => Stream.empty,
           exitCode: Deferred.await(exited),
+          exitStatus: Effect.map(Deferred.await(exited), (code) => ({
+            _tag: "Exited",
+            code,
+          })),
           isRunning: Effect.sync(() => running),
           kill: () => exit,
           unref: Effect.succeed(Effect.void),
@@ -291,6 +295,10 @@ const makeUpdateMarkerFixture = () =>
             stderr: Stream.empty,
             all: Stream.empty,
             exitCode: Deferred.await(exited),
+            exitStatus: Effect.map(Deferred.await(exited), (code) => ({
+              _tag: "Exited",
+              code,
+            })),
             isRunning: Effect.succeed(true),
             kill: () => exit,
             stdin: Sink.drain,
@@ -531,6 +539,10 @@ describe("DesktopBackendPool", () => {
                   stderr: Stream.empty,
                   all: Stream.empty,
                   exitCode: Deferred.await(exited),
+                  exitStatus: Effect.map(Deferred.await(exited), (code) => ({
+                    _tag: "Exited",
+                    code,
+                  })),
                   isRunning: Effect.succeed(true),
                   kill: () => exit,
                   stdin: Sink.drain,
