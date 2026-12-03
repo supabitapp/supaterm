@@ -1091,10 +1091,8 @@ export function PullRequestDetailPanel({
           { term: changeRequestTermKind(terminology) },
         ),
       ),
-      data: {
-        onClose: () => {
-          cancelled = true;
-        },
+      onClose: () => {
+        cancelled = true;
       },
     });
     const projectRef = scopeProjectRef(
