@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { SOCKET_FRAME_PART_PREFIX } from "@supaterm/shared/socketFrameParts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,6 +12,7 @@ test(
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     const project = await supaterm.project("demo");
+    const thread = await supaterm.thread({ project, title: "Commit", messages: ["Start"] });
     const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
     await git("config", "user.name", "Scenario");
     await git("config", "user.email", "scenario@example.invalid");
@@ -21,7 +23,7 @@ test(
       }),
     );
 
-    await browser.addInitScript(() => {
+    await browser.addInitScript((partPrefix) => {
       const listen = WebSocket.prototype.addEventListener;
       WebSocket.prototype.addEventListener = function (
         this: WebSocket,
@@ -33,12 +35,16 @@ test(
           return listen.call(this, type, listener, options);
         }
         let completedRequest: string | undefined;
+        let inParts = false;
         return listen.call(
           this,
           type,
           (event: Event) => {
             const { data } = event as MessageEvent;
-            const messages = typeof data === "string" ? [JSON.parse(data)].flat() : [];
+            // Parts of a split frame pass through: the client joins them, and none is a whole message.
+            const part = typeof data === "string" && (inParts || data.startsWith(partPrefix));
+            inParts = typeof data === "string" && data.startsWith(partPrefix);
+            const messages = typeof data === "string" && !part ? [JSON.parse(data)].flat() : [];
             // Let the client handle the real result while holding back the stream's closing reply.
             if (
               messages.some(
@@ -71,9 +77,9 @@ test(
           options,
         );
       } as typeof WebSocket.prototype.addEventListener;
-    });
+    }, SOCKET_FRAME_PART_PREFIX);
 
-    await supaterm.open("/");
+    await supaterm.open(thread);
     const actions = screen.getByRole("button", "Git action options");
     await actions.tap();
     await screen.getByRole("menuitem", "Commit", { exact: true }).tap();
