@@ -17,6 +17,7 @@ export interface ChatCanvasMeasurements {
   readonly maxChatWidth: number;
   readonly maxHtmlPreviewWidth: number;
   readonly minChatWidth: number;
+  readonly detailsCardWidth: number;
   readonly composerHeight: number;
   readonly timelineGutter: number;
   readonly findBar: ChatCanvasFindBar | null;
@@ -36,6 +37,7 @@ const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
+  detailsCardWidth: 264,
   composerHeight: 0,
   timelineGutter: 0,
   findBar: null,
@@ -52,6 +54,7 @@ const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) 
   a.maxChatWidth === b.maxChatWidth &&
   a.maxHtmlPreviewWidth === b.maxHtmlPreviewWidth &&
   a.minChatWidth === b.minChatWidth &&
+  a.detailsCardWidth === b.detailsCardWidth &&
   a.composerHeight === b.composerHeight &&
   a.timelineGutter === b.timelineGutter &&
   sameFindBar(a.findBar, b.findBar);
@@ -103,6 +106,7 @@ export function resolveChatCanvasModel({
   const preferredDetailsCard = resolveThreadDetailsCardLayout({
     container,
     narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+    width: measurements.detailsCardWidth,
     lane,
     frame: null,
   });
@@ -142,6 +146,7 @@ export function resolveChatCanvasModel({
   const detailsCardPlacement = resolveThreadDetailsCardLayout({
     container,
     narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+    width: measurements.detailsCardWidth,
     lane,
     frame: layout.frame,
     overlapsDetailsCard: layout.overlapsDetailsCard,
