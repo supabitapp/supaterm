@@ -498,12 +498,14 @@ export const ThreadPinnedMessage = Schema.Struct({
 export type ThreadPinnedMessage = typeof ThreadPinnedMessage.Type;
 
 /**
- * Search ranking input. `score` is an open count that halves every two weeks as
- * of `openedAt`; `picks` are recent palette queries that picked the thread,
- * lowercased, newest first. Times are epoch milliseconds because ranking does arithmetic.
+ * Search ranking input. `openedAt` is the latest open time for recency sorting.
+ * `score` is an open count that halves every two weeks as of `scoredAt ?? openedAt`;
+ * `picks` are recent palette queries that picked the thread, lowercased, newest first.
+ * Times are epoch milliseconds because ranking does arithmetic.
  */
 export const OrchestrationV2ThreadOpens = Schema.Struct({
   openedAt: Schema.Finite,
+  scoredAt: Schema.optional(Schema.Finite),
   score: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
   picks: Schema.Array(
     Schema.Struct({ query: Schema.String.check(Schema.isMaxLength(32)), at: Schema.Finite }),
