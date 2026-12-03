@@ -23,7 +23,7 @@ import {
   SettingsIcon,
   UserIcon,
 } from "@supaterm/icons";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ComposerSlashCommand, ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { cn } from "~/lib/utils";
@@ -87,6 +87,8 @@ export type ComposerCommandItem =
   | ComposerModelItem
   | ComposerEnvironmentItem;
 
+const HIDDEN_BY_MODAL = '[aria-hidden="true"], [inert]';
+
 export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   listId: string;
   items: ComposerCommandItem[];
@@ -101,6 +103,13 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   const gt = useGT();
   const m = useMessages();
   const listRef = useRef<HTMLDivElement>(null);
+  const highlightScrollTopRef = useRef<number | null>(null);
+  const [descriptionDismissed, setDescriptionDismissed] = useState(false);
+  const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
+  if (highlightedItemId !== props.activeItemId) {
+    setHighlightedItemId(props.activeItemId);
+    setDescriptionDismissed(false);
+  }
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- scrolls the highlighted menu item's DOM node into view
   useLayoutEffect(() => {
@@ -109,7 +118,31 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       `[data-composer-item-id="${CSS.escape(props.activeItemId)}"]`,
     );
     el?.scrollIntoView({ block: "nearest" });
+    highlightScrollTopRef.current =
+      el?.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? null;
   }, [props.activeItemId]);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- focus leaving the composer must close the portaled tooltip too
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const doc = list.ownerDocument;
+    const owner = `[aria-controls="${CSS.escape(props.listId)}"]`;
+    const isOwn = (node: EventTarget | null) =>
+      node instanceof Element && (list.contains(node) || node.closest(owner) !== null);
+    const ac = new AbortController();
+    const onFocusIn = (event: FocusEvent) => {
+      if (!isOwn(event.target) || list.closest(HIDDEN_BY_MODAL)) return;
+      const vp = list.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+      if (!vp || vp.scrollTop === highlightScrollTopRef.current) setDescriptionDismissed(false);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (isOwn(event.target) && !isOwn(event.relatedTarget)) setDescriptionDismissed(true);
+    };
+    doc.addEventListener("focusin", onFocusIn, { capture: true, signal: ac.signal });
+    doc.addEventListener("focusout", onFocusOut, { capture: true, signal: ac.signal });
+    return () => ac.abort();
+  }, [props.listId]);
 
   return (
     <Command
@@ -143,6 +176,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   triggerKind={props.triggerKind}
                   resolvedTheme={props.resolvedTheme}
                   isActive={props.activeItemId === item.id}
+                  descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
                   onHighlight={props.onHighlightedItemChange}
                   onSelect={props.onSelect}
                 />
@@ -180,6 +214,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   triggerKind: ComposerTriggerKind | null;
   resolvedTheme: "light" | "dark";
   isActive: boolean;
+  descriptionDismissed: boolean;
   onHighlight: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
 }) {
@@ -261,7 +296,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             props.item.label
           )}
         </span>
-        <Tooltip open={descriptionTruncated}>
+        <Tooltip open={descriptionTruncated && !props.descriptionDismissed}>
           <TooltipTrigger
             tabIndex={-1}
             render={
