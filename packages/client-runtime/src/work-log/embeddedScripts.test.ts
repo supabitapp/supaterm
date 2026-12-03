@@ -78,6 +78,13 @@ describe("embeddedScripts", () => {
     expect(scriptsOf(command)).toEqual([[language, script, expect.any(String)]]);
   });
 
+  it("finds every -e script in a multi-line osascript command", () => {
+    expect(scriptsOf(`osascript -e 'tell application "Finder"' -e 'activate'`)).toEqual([
+      ["applescript", 'tell application "Finder"', 'tell application "Finder"'],
+      ["applescript", "activate", "activate"],
+    ]);
+  });
+
   it.each([[`psql -c 'select 1' -c 'select 2'`], [`sqlite3 app.db "select 1" "select 2"`]])(
     "finds every statement a SQL shell runs: %s",
     (command) => {
