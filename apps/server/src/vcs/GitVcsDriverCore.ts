@@ -6946,7 +6946,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }
 
         const lockedIndex = { GIT_INDEX_FILE: lockPath };
-        const allowRecursiveReset = !isAncestor && !input.deferSubmoduleCheckout;
+        const honorSubmoduleRecursion = !input.deferSubmoduleCheckout;
         const checkout = (from: string, to: string) =>
           executeGit(
             "GitVcsDriver.refreshCheckedOutBranch.move",
@@ -6955,7 +6955,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               "read-tree",
               "-m",
               "-u",
-              ...(allowRecursiveReset ? [] : ["--no-recurse-submodules"]),
+              ...(honorSubmoduleRecursion ? [] : ["--no-recurse-submodules"]),
               from,
               to,
             ],
