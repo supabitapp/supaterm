@@ -219,11 +219,11 @@ export interface ComposerPromptEditorProps {
   onPageScrollRelease?: () => void;
   onCitationSubmitAndSend?: () => boolean;
   /**
-   * Called when a new controlled value replaces the document while a citation
-   * comment is unsaved. The comment is saved into `replacedValue`, giving
+   * Called when a new controlled value or a draft switch replaces the document while a citation
+   * comment is unsaved. The comment is saved into `draftKey`'s `replacedValue`, giving
    * `savedValue`, so the owner of `replacedValue` can keep it.
    */
-  onCitationDraftSave?: (replacedValue: string, savedValue: string) => void;
+  onCitationDraftSave?: (replacedValue: string, savedValue: string, draftKey: string) => void;
   onPaste: (
     event: React.ClipboardEvent<HTMLElement>,
     readClipboard: (plainTextOnly: boolean) => PastedComposerClipboard,
@@ -1030,6 +1030,7 @@ function ComposerPromptEditorTiptapInner(
   const [openCitation, setOpenCitation] = useState<OpenCitationComment | null>(null);
   const citationDraftRef = useRef<{ key: string; comment: string } | null>(null);
   const [isEmpty, setIsEmpty] = useState(value.length === 0);
+  const draftKey = props.draftKey ?? "";
   const answeringQuestion = props.answeringQuestion === true;
   const appliedAnsweringRef = useRef(answeringQuestion);
   const draftSetAsideRef = useRef<EditorState | null>(null);
@@ -1680,35 +1681,38 @@ function ComposerPromptEditorTiptapInner(
   // A question or approval swaps the controlled value while a citation comment
   // is open. Its node view unmounts with the old document, so save the comment
   // the way dismissing the popover would, and hand the saved value back.
-  const saveCitationDraft = useEffectEvent((current: TiptapEditor, replacedValue: string) => {
-    const draft = citationDraftRef.current;
-    citationDraftRef.current = null;
-    if (!draft || !onCitationDraftSave) return;
-    const [target] = findChildren(
-      current.state.doc,
-      (node) => node.type.name === "composer-citation" && node.attrs.citeKey === draft.key,
-    );
-    if (!target) return;
-    const { node, pos } = target;
-    const citation = node.attrs.citation as AssistantCitation;
-    const dismissal = resolveAssistantCitationCommentDismissal({
-      reason: "none",
-      draft: draft.comment,
-      savedComment: citation.comment,
-    });
-    if (dismissal.kind !== "commit") return;
-    const next = withAssistantCitationComment(citation, dismissal.comment);
-    current.view.dispatch(
-      current.state.tr
+  const saveCitationDraft = useEffectEvent(
+    (current: TiptapEditor, replaced: string, key: string, keepsState = false) => {
+      const draft = citationDraftRef.current;
+      citationDraftRef.current = null;
+      if (!draft || !onCitationDraftSave) return;
+      const [target] = findChildren(
+        current.state.doc,
+        (node) => node.type.name === "composer-citation" && node.attrs.citeKey === draft.key,
+      );
+      if (!target) return;
+      const { node, pos } = target;
+      const citation = node.attrs.citation as AssistantCitation;
+      const dismissal = resolveAssistantCitationCommentDismissal({
+        reason: "none",
+        draft: draft.comment,
+        savedComment: citation.comment,
+      });
+      if (dismissal.kind !== "commit") return;
+      const next = withAssistantCitationComment(citation, dismissal.comment);
+      const tr = current.state.tr
         .setNodeMarkup(pos, undefined, {
           ...node.attrs,
           citation: next,
           source: serializeAssistantCitation(next),
         })
-        .setMeta("addToHistory", false),
-    );
-    onCitationDraftSave(replacedValue, serializeEditorDoc(current.state.doc).value);
-  });
+        .setMeta("addToHistory", false);
+      // Only a state set aside for later needs the comment applied. Otherwise the document is
+      // replaced next, and dispatching would run the update handlers against the outgoing one.
+      if (keepsState) current.view.dispatch(tr);
+      onCitationDraftSave(replaced, serializeEditorDoc(tr.doc).value, key);
+    },
+  );
 
   // The one place the controlled value reaches the editor. Imperative handlers compare against
   // the committed value, so it is recorded here even before the editor exists.
@@ -1758,7 +1762,7 @@ function ComposerPromptEditorTiptapInner(
       const setAside = draftSetAsideRef.current;
       draftSetAsideRef.current = null;
       if (answeringQuestion) {
-        saveCitationDraft(editor, previousSnapshot.value);
+        saveCitationDraft(editor, previousSnapshot.value, draftKey, true);
         draftSetAsideRef.current = editor.state;
       }
       citationRequestRef.current = null;
@@ -1781,7 +1785,7 @@ function ComposerPromptEditorTiptapInner(
         if (replacements.length > 0) replaceSkillChips(editor, replacements);
       }
     } else if (previousSnapshot.value !== value) {
-      saveCitationDraft(editor, previousSnapshot.value);
+      saveCitationDraft(editor, previousSnapshot.value, draftKey);
       editor.commands.setContent(
         buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
         {
@@ -1826,6 +1830,7 @@ function ComposerPromptEditorTiptapInner(
     cursor,
     editor,
     answeringQuestion,
+    draftKey,
     expandEditorCursor,
     initialExpandedCursor,
     literalText,
@@ -1833,6 +1838,18 @@ function ComposerPromptEditorTiptapInner(
     skillLabelFor,
     value,
   ]);
+
+  // Moving between drafts remounts this editor, so an open comment is saved into the draft it
+  // leaves before this editor goes.
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- saves an open citation comment into the outgoing draft when the editor unmounts
+  useLayoutEffect(
+    () => () => {
+      if (editor && !editor.isDestroyed) {
+        saveCitationDraft(editor, snapshotRef.current.value, draftKey);
+      }
+    },
+    [draftKey, editor],
+  );
 
   // Reconcile loaded or switched provider skills without rebuilding citation node views.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- replaces skill chip nodes in the Tiptap document when the provider skill list loads or changes
