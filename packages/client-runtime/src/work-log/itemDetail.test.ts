@@ -132,10 +132,18 @@ describe("tool text output formatting", () => {
     expect(turnItemOutputText(toolItem({ content: [{ type: "text", text }] }))).toBe(text);
   });
 
+  it.each(['{"total":2,"1":"a","0":"b"}', '{"10":1,"9":2}'])(
+    "keeps %j as returned when stringifying would reorder its keys",
+    (text) => {
+      expect(turnItemOutputText(toolItem({ content: [{ type: "text", text }] }))).toBe(text);
+    },
+  );
+
   it.each([
     '{"id":42,"note":"12345678901234567890"}',
     '[{"port":80},{"port":443,"note":"port"}]',
     '{"ratio":0.1234567890123456789}',
+    '{"2":1,"10":2,"a":3}',
   ])("still pretty-prints %j", (text) => {
     expect(turnItemOutputText(toolItem({ content: [{ type: "text", text }] }))).toBe(
       JSON.stringify(JSON.parse(text), null, 2),
