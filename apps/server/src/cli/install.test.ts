@@ -211,6 +211,7 @@ it.layer(NodeServices.layer)("supaterm install", (it) => {
         yield* offer(false, { args: ["status", "--json"] });
         yield* offer(false, { args: ["up", "--yes"] });
         yield* offer(false, { args: ["status", "--json=true"] });
+        yield* offer(false, { args: ["auth", "session", "issue", "--token-only"] });
         const globalBin = path.join(root, "global-bin");
         yield* fs.makeDirectory(globalBin);
         yield* fs.writeFileString(path.join(globalBin, "supaterm"), "");
