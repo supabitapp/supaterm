@@ -11,6 +11,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -547,9 +548,16 @@ export const OpenCodeDriver: ProviderDriver<
         makePendingOpenCodeProvider(settings.provider).pipe(Effect.map(stampIdentity)),
       checkProvider,
       checkUsageLimits,
-      enrichSnapshot: ({ settings, snapshot, publishSnapshot }) => {
+      awaitEnrichmentOnRefresh: true,
+      enrichSnapshot: Effect.fn("enrichSnapshot")(function ({
+        settings,
+        snapshot,
+        publishSnapshot,
+        signalEnriched,
+      }) {
         let enriched = snapshot;
         let catalog: ReadonlyArray<OpenCode2Model> | undefined;
+        let advisoryReady = false;
         // Each publication replaces the whole snapshot, so both sources publish their combination.
         const publishing = Semaphore.makeUnsafe(1);
         const publish = publishing.withPermit(
@@ -573,17 +581,29 @@ export const OpenCodeDriver: ProviderDriver<
               Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
               Effect.flatMap((enrichedSnapshot) => {
                 enriched = enrichedSnapshot;
+                advisoryReady = true;
                 return publish;
               }),
+              Effect.onExit((exit) =>
+                Exit.hasInterrupts(exit)
+                  ? Effect.void
+                  : Effect.suspend(() => {
+                      const shouldPublishCatalog = !advisoryReady && catalog !== undefined;
+                      advisoryReady = true;
+                      return shouldPublishCatalog
+                        ? publish.pipe(Effect.andThen(signalEnriched))
+                        : signalEnriched;
+                    }),
+              ),
             ),
             Stream.runForEach(catalogWatch.changes, (listed) => {
               catalog = listed;
-              return publish;
+              return advisoryReady ? publish : Effect.void;
             }),
           ],
           { concurrency: "unbounded", discard: true },
         );
-      },
+      }),
     }).pipe(
       Effect.mapError(
         (cause) =>
