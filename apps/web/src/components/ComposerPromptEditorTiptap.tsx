@@ -16,9 +16,9 @@ import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tip
 import { Paragraph } from "@tiptap/extension-paragraph";
 import StarterKit from "@tiptap/starter-kit";
 import { newlineInCode, splitBlockKeepMarks } from "@tiptap/pm/commands";
-import { isHistoryTransaction } from "@tiptap/pm/history";
+import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import {
-  type EditorState,
+  EditorState,
   NodeSelection,
   Plugin,
   PluginKey,
@@ -173,6 +173,8 @@ export interface ComposerPromptEditorHandle {
 
 export interface ComposerPromptEditorProps {
   draftKey?: string;
+  /** The value is a question answer that temporarily replaces the draft. */
+  answeringQuestion?: boolean;
   value: string;
   cursor: number;
   richTextEnabled?: boolean;
@@ -1028,6 +1030,9 @@ function ComposerPromptEditorTiptapInner(
   const [openCitation, setOpenCitation] = useState<OpenCitationComment | null>(null);
   const citationDraftRef = useRef<{ key: string; comment: string } | null>(null);
   const [isEmpty, setIsEmpty] = useState(value.length === 0);
+  const answeringQuestion = props.answeringQuestion === true;
+  const appliedAnsweringRef = useRef(answeringQuestion);
+  const draftSetAsideRef = useRef<EditorState | null>(null);
 
   const citationCommentActions = {
     openComment: openCitation,
@@ -1711,7 +1716,10 @@ function ComposerPromptEditorTiptapInner(
   useLayoutEffect(() => {
     latestValueRef.current = value;
     if (!editor) return;
-    const initialSelection = !hasAppliedControlledSelectionRef.current;
+    // A question answer borrows this draft's editor; a fresh state keeps undo out of the draft.
+    const answerSwapped = appliedAnsweringRef.current !== answeringQuestion;
+    appliedAnsweringRef.current = answeringQuestion;
+    const initialSelection = !hasAppliedControlledSelectionRef.current || answerSwapped;
     hasAppliedControlledSelectionRef.current = true;
     const normalizedCursor = clampEditorCursor(value, cursor);
     const previousSnapshot = snapshotRef.current;
@@ -1742,8 +1750,37 @@ function ComposerPromptEditorTiptapInner(
 
     isApplyingControlledUpdateRef.current = true;
     const pendingCitation =
-      citationRequestRef.current?.value === value ? citationRequestRef.current : null;
-    if (previousSnapshot.value !== value) {
+      !answerSwapped && citationRequestRef.current?.value === value
+        ? citationRequestRef.current
+        : null;
+    if (answerSwapped) {
+      // The draft's state, with its undo history, returns after the answer.
+      const setAside = draftSetAsideRef.current;
+      draftSetAsideRef.current = null;
+      if (answeringQuestion) {
+        saveCitationDraft(editor, previousSnapshot.value);
+        draftSetAsideRef.current = editor.state;
+      }
+      citationRequestRef.current = null;
+      citationDraftRef.current = null;
+      const restoresDraft = setAside !== null && serializeEditorDoc(setAside.doc).value === value;
+      editor.view.updateState(
+        restoresDraft
+          ? setAside.reconfigure({ plugins: editor.state.plugins })
+          : EditorState.create({
+              doc: editor.schema.nodeFromJSON(
+                buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
+              ),
+              plugins: editor.state.plugins,
+            }),
+      );
+      if (restoresDraft) {
+        // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        const replacements = skillChipReplacements(editor.state.doc, skillLabelFor);
+        if (replacements.length > 0) replaceSkillChips(editor, replacements);
+      }
+    } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value);
       editor.commands.setContent(
         buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
@@ -1788,6 +1825,7 @@ function ComposerPromptEditorTiptapInner(
     clampEditorCursor,
     cursor,
     editor,
+    answeringQuestion,
     expandEditorCursor,
     initialExpandedCursor,
     literalText,
