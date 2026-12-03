@@ -2821,6 +2821,19 @@ export const make = Effect.gen(function* () {
     });
   });
 
+  /** The worktree found for a named head can change branch before each read of its status. */
+  const requireHeadBranch = Effect.fn("GitManager.requireHeadBranch")(function* (
+    input: { readonly cwd: string; readonly headBranch?: string | undefined },
+    branch: string | null,
+  ) {
+    if (input.headBranch === undefined || input.headBranch === branch) return;
+    return yield* new GitManagerError({
+      operation: "createPullRequest",
+      cwd: input.cwd,
+      detail: `${input.headBranch} is no longer checked out at ${input.cwd}. No pull request was opened. Try again.`,
+    });
+  });
+
   const openPrFromBranch = Effect.fn("openPrFromBranch")(function* <E>(
     cwd: string,
     fallbackBranch: string | null,
@@ -2834,10 +2847,12 @@ export const make = Effect.gen(function* () {
       readonly baseRef: string;
       readonly headBranch: string;
     }) => Effect.Effect<{ readonly title: string; readonly body: string }, E>,
+    expectedBranch?: string,
   ) {
     const provider = yield* sourceControlProvider(cwd);
     const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
     const details = yield* gitCore.statusDetails(cwd);
+    yield* requireHeadBranch({ cwd, headBranch: expectedBranch }, details.branch);
     const branch = details.branch ?? fallbackBranch;
     if (!branch) {
       return yield* new GitManagerError({
@@ -2965,7 +2980,8 @@ export const make = Effect.gen(function* () {
     fallbackBranch: string | null,
     threadId: ThreadId | undefined,
     emit: GitActionProgressEmitter,
-    pushRemoteRef?: { readonly remoteName: string; readonly upstreamRef: string },
+    pushRemoteRef: { readonly remoteName: string; readonly upstreamRef: string } | undefined,
+    expectedBranch: string | undefined,
   ) =>
     openPrFromBranch(
       cwd,
@@ -3008,6 +3024,7 @@ export const make = Effect.gen(function* () {
             projectId: settings.projectId,
           });
         }),
+      expectedBranch,
     );
 
   const createPullRequest: GitManager["Service"]["createPullRequest"] = Effect.fn(
@@ -4233,7 +4250,14 @@ export const make = Effect.gen(function* () {
               })
               .pipe(
                 Effect.tap(() => Ref.set(currentPhase, Option.some("push"))),
-                Effect.flatMap(() => pushCurrentBranch(input.cwd, currentBranch, stepBranch)),
+                Effect.flatMap(() =>
+                  pushCurrentBranch(
+                    input.cwd,
+                    currentBranch,
+                    // The request is opened for the pushed branch, so push it by name.
+                    stepBranch ?? (wantsPr ? (currentBranch ?? undefined) : undefined),
+                  ),
+                ),
               )
           : { status: "skipped_not_requested" as const };
 
@@ -4256,6 +4280,8 @@ export const make = Effect.gen(function* () {
                     "pushRemote" in push && push.pushRemote && push.upstreamBranch
                       ? { remoteName: push.pushRemote, upstreamRef: push.upstreamBranch }
                       : undefined,
+                    // The push sent this branch, so the request must not follow a later checkout.
+                    currentBranch ?? undefined,
                   ),
                 ),
               )
