@@ -1,3 +1,5 @@
+import * as NodeZlib from "node:zlib";
+
 import { expect, it, vi } from "vite-plus/test";
 
 import {
@@ -5,6 +7,22 @@ import {
   type BinaryWorkerRequest,
   type BinaryWorkerResult,
 } from "./binaryPreviewProtocol";
+
+async function startWorker() {
+  const worker = new EventTarget();
+  let receive = (_result: BinaryWorkerResult) => {};
+  vi.stubGlobal(
+    "self",
+    Object.assign(worker, { postMessage: (result: BinaryWorkerResult) => receive(result) }),
+  );
+  vi.resetModules();
+  await import("./binaryPreview.worker");
+  return (input: BinaryWorkerRequest) =>
+    new Promise<BinaryWorkerResult>((resolve) => {
+      receive = resolve;
+      worker.dispatchEvent(new MessageEvent("message", { data: input }));
+    });
+}
 
 it.each([ARCHIVE_ENTRY_MAX_BYTES, ARCHIVE_ENTRY_MAX_BYTES + 1])(
   "only copies previewable TAR payloads with a %i-byte entry",
@@ -47,20 +65,8 @@ it.each([ARCHIVE_ENTRY_MAX_BYTES, ARCHIVE_ENTRY_MAX_BYTES + 1])(
       offset += 512 + Math.ceil(entry.bytes.length / 512) * 512;
     }
 
-    const worker = new EventTarget();
-    let receive = (_result: BinaryWorkerResult) => {};
-    vi.stubGlobal(
-      "self",
-      Object.assign(worker, { postMessage: (result: BinaryWorkerResult) => receive(result) }),
-    );
     try {
-      vi.resetModules();
-      await import("./binaryPreview.worker");
-      const request = (input: BinaryWorkerRequest) =>
-        new Promise<BinaryWorkerResult>((resolve) => {
-          receive = resolve;
-          worker.dispatchEvent(new MessageEvent("message", { data: input }));
-        });
+      const request = await startWorker();
       using copies = vi.spyOn(Uint8Array.prototype, "slice");
       expect(
         await request({ type: "open", kind: "archive", name: "mixed.tar", bytes: bytes.buffer }),
@@ -104,3 +110,83 @@ it.each([ARCHIVE_ENTRY_MAX_BYTES, ARCHIVE_ENTRY_MAX_BYTES + 1])(
     }
   },
 );
+
+it("opens a gzip file made of several members, as `cat a.gz b.gz > c.gz` writes it", async () => {
+  const bytes = Buffer.concat([NodeZlib.gzipSync("first\n"), NodeZlib.gzipSync("second\n")]);
+  try {
+    const request = await startWorker();
+    expect(
+      await request({
+        type: "open",
+        kind: "archive",
+        name: "joined.gz",
+        bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      }),
+    ).toEqual({
+      type: "archive",
+      entries: [{ path: "joined", size: 13, directory: false, modified: null }],
+    });
+    const entry = await request({ type: "entry", path: "joined" });
+    if (entry.type !== "entry") throw new Error(`Expected entry, got ${entry.type}`);
+    expect(new TextDecoder().decode(entry.bytes)).toBe("first\nsecond\n");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("opens joined gzip members when the first one's data holds a gzip header byte run", async () => {
+  const bytes = Buffer.concat([
+    NodeZlib.gzipSync(Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x0a]), { level: 0 }),
+    NodeZlib.gzipSync("second\n"),
+  ]);
+  try {
+    const request = await startWorker();
+    expect(
+      await request({
+        type: "open",
+        kind: "archive",
+        name: "run.gz",
+        bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      }),
+    ).toEqual({
+      type: "archive",
+      entries: [{ path: "run", size: 12, directory: false, modified: null }],
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("bounds the decodes spent on gzip header byte runs without limiting real members", async () => {
+  let decoders = 0;
+  vi.stubGlobal(
+    "DecompressionStream",
+    class extends DecompressionStream {
+      constructor(format: CompressionFormat) {
+        super(format);
+        decoders++;
+      }
+    },
+  );
+  const open = async (name: string, bytes: Buffer<ArrayBuffer>) =>
+    (await startWorker())({
+      type: "open",
+      kind: "archive",
+      name,
+      bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    });
+  try {
+    const members = Array.from({ length: 20 }, (_, index) => NodeZlib.gzipSync(`${index}`));
+    expect(await open("many.gz", Buffer.concat(members))).toMatchObject({
+      type: "archive",
+      entries: [{ path: "many", size: 30 }],
+    });
+    decoders = 0;
+    const runs = Buffer.alloc(3000).map((_, index) => [0x1f, 0x8b, 0x08][index % 3]!);
+    const crafted = Buffer.concat([NodeZlib.gzipSync(runs, { level: 0 }), members[0]!]);
+    expect(await open("crafted.gz", crafted)).toMatchObject({ type: "error" });
+    expect(decoders).toBeLessThan(20);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
