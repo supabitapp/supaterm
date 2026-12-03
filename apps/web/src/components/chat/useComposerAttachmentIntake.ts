@@ -446,7 +446,9 @@ export function useComposerAttachmentIntake(input: {
       return;
     }
     void confirmation.then((confirmed) => {
-      if (confirmed) remove();
+      if (!confirmed) return;
+      remove();
+      composerEditorRef.current?.focus();
     });
   };
 
