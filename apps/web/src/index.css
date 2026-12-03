@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Resizing writes this every frame. Only the toggling rule below opts into inheriting it. */
+@property --resizable-panel-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
 /* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
@@ -21,7 +28,12 @@
   transition: flex-grow var(--panel-animation-duration) var(--ease-drawer);
 }
 
+[data-panel][data-panel-toggling] > * {
+  --resizable-panel-width: inherit;
+}
+
 [data-panel][data-panel-toggling] > * > * {
+  --resizable-panel-width: inherit;
   min-width: var(--resizable-panel-width);
 }
 
