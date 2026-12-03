@@ -117,6 +117,29 @@ const withProjectService = <A, E>(
 const readProjects = (baseDir: string) =>
   withProjectService(baseDir, (projects) => projects.snapshot);
 
+it.effect.each([
+  { basename: "deps ", name: "deps" },
+  { basename: "   ", name: "folder" },
+])("tracks the exact absolute folder with basename $basename", ({ basename, name }) =>
+  Effect.gen(function* () {
+    if ((yield* HostProcess.Platform) === "win32") return;
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    const baseDir = NodePath.join(cwd, "state");
+    const workspaceRoot = NodePath.join(cwd, "proj");
+    const trackedPath = NodePath.join(cwd, basename);
+    yield* fs.makeDirectory(workspaceRoot);
+    yield* fs.makeDirectory(NodePath.join(cwd, "deps"));
+    yield* fs.makeDirectory(trackedPath);
+
+    yield* runCli(["project", "add", "--base-dir", baseDir, "--track", trackedPath, workspaceRoot]);
+
+    const project = (yield* readProjects(baseDir)).projects[0];
+    if (!project) return assert.fail("Expected the project to be stored.");
+    assert.deepEqual(project.trackedFolders, [{ path: trackedPath, name }]);
+  }).pipe(Effect.provide(layerCliRuntime)),
+);
+
 it.effect(
   "adds, renames, and removes projects, and tracks folders on add, through the V2 project CLI domain",
   () =>
