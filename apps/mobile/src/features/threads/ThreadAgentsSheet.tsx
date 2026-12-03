@@ -27,7 +27,11 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { SubagentStopButton } from "./SubagentStopButton";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import { subagentThreadTarget, type SubagentThreadTarget } from "./threadAgentsPresentation";
+import {
+  orderAgentsSheetRows,
+  subagentThreadTarget,
+  type SubagentThreadTarget,
+} from "./threadAgentsPresentation";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -97,7 +101,7 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
           <T>No agents in this turn.</T>
         </Text>
       ) : (
-        subagents.map((subagent, index) => {
+        orderAgentsSheetRows(subagents).map((subagent, index) => {
           const group = workflowGroups.get(subagent.id);
           return group === undefined ? (
             <AgentRow

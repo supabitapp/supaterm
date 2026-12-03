@@ -17,6 +17,7 @@ import type {
   ServerProvider,
   ThreadId,
 } from "@supaterm/contracts";
+import { copySorted } from "@supaterm/shared/Array";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { resolveSelectableModel } from "@supaterm/shared/model";
 import { msg } from "gt-react-native";
@@ -26,6 +27,16 @@ import { m, type MessageResolver } from "../../i18n/messages";
 const PROMPT_TITLE_LIMIT = 80;
 
 export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
+
+export function orderAgentsSheetRows<T extends Pick<OrchestrationV2Subagent, "status">>(
+  subagents: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  return copySorted(
+    subagents,
+    (left, right) =>
+      Number(isActiveSubagentStatus(right.status)) - Number(isActiveSubagentStatus(left.status)),
+  );
+}
 
 export interface SubagentRowPresentation {
   readonly title: string;
