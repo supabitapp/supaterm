@@ -67,6 +67,13 @@ describe("embeddedScripts", () => {
     [`node -C development -e 'console.log(1)'`, "javascript", "console.log(1)"],
     [`node --title 'build job' -e 'console.log(42)'`, "javascript", "console.log(42)"],
     [`node --inspect-port 9234 -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [
+      `node --disable-warning ExperimentalWarning -e 'console.log(42)'`,
+      "javascript",
+      "console.log(42)",
+    ],
+    [`node --unhandled-rejections strict -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [`node --redirect-warnings /dev/null -e 'console.log(42)'`, "javascript", "console.log(42)"],
     [`ruby -e 'puts 1'`, "ruby", "puts 1"],
     [`ruby -I lib -e 'puts 1'`, "ruby", "puts 1"],
     [`perl -E 'say 1'`, "perl", "say 1"],
