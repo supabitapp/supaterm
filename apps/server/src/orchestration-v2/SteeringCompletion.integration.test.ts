@@ -2339,29 +2339,30 @@ const restartCompletionWake = Effect.fn("restartCompletionWake")(function* (
   const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
   const sink = yield* EventSink.EventSinkV2;
   const threadId = yield* harness.startFirstTurn;
-  const watchRun = (runId: string, status: string) =>
-    orchestrator.streamDomainEvents.pipe(
-      Stream.filter(
-        (event) =>
-          event.type === "run.updated" &&
-          event.payload.id === runId &&
-          event.payload.status === status,
-      ),
+  const watchEvent = Effect.fn("test.watchCompletionWakeEvent")(function* (
+    matches: (event: OrchestrationV2DomainEvent) => boolean,
+  ) {
+    const afterSequence = yield* sink.latestSequence({ threadId });
+    return yield* sink.stream({ threadId, afterSequence }).pipe(
+      Stream.filter(({ event }) => matches(event)),
       Stream.take(1),
       Stream.runDrain,
       Effect.forkScoped,
     );
+  });
+  const watchRun = (runId: string, status: string) =>
+    watchEvent(
+      (event) =>
+        event.type === "run.updated" &&
+        event.payload.id === runId &&
+        event.payload.status === status,
+    );
   const watchTurnRunning = (ordinal: number) =>
-    orchestrator.streamDomainEvents.pipe(
-      Stream.filter(
-        (event) =>
-          event.type === "provider-turn.updated" &&
-          event.payload.status === "running" &&
-          event.payload.ordinal === ordinal,
-      ),
-      Stream.take(1),
-      Stream.runDrain,
-      Effect.forkScoped,
+    watchEvent(
+      (event) =>
+        event.type === "provider-turn.updated" &&
+        event.payload.status === "running" &&
+        event.payload.ordinal === ordinal,
     );
   const finishTurn = (turn: ProviderAdapter.ProviderAdapterV2TurnInput) =>
     Effect.gen(function* () {
@@ -2478,16 +2479,11 @@ const restartCompletionWake = Effect.fn("restartCompletionWake")(function* (
   // The child's finished run is what finalizes its task in the parent.
   const completeTask = (taskId: NodeId) =>
     Effect.gen(function* () {
-      const finalized = yield* orchestrator.streamDomainEvents.pipe(
-        Stream.filter(
-          (event) =>
-            event.type === "subagent.updated" &&
-            event.payload.id === taskId &&
-            event.payload.status === "completed",
-        ),
-        Stream.take(1),
-        Stream.runDrain,
-        Effect.forkScoped,
+      const finalized = yield* watchEvent(
+        (event) =>
+          event.type === "subagent.updated" &&
+          event.payload.id === taskId &&
+          event.payload.status === "completed",
       );
       const childThreadId = childThreadOf(taskId);
       const childRunId = RunId.make(`run:child:${taskId}`);

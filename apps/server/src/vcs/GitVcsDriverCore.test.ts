@@ -2166,6 +2166,39 @@ describe("pullCurrentBranch", () => {
       });
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.effect("refreshes initialized submodules on a rewritten branch when Git recurses", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const source = yield* makeTmpDir();
+      const cwd = yield* makeTmpDir();
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      yield* initRepoWithCommit(source);
+      yield* git(cwd, ["submodule", "add", NodeURL.pathToFileURL(source).href, "shared"]);
+      yield* git(cwd, ["commit", "-m", "add submodule"]);
+      yield* git(cwd, ["switch", "-c", "new-head"]);
+      const submodule = path.join(cwd, "shared");
+      yield* git(submodule, ["commit", "--allow-empty", "-m", "advance submodule"]);
+      const submoduleHead = yield* git(submodule, ["rev-parse", "HEAD"]);
+      yield* git(cwd, ["commit", "-am", "advance gitlink"]);
+      const targetCommit = yield* git(cwd, ["rev-parse", "HEAD"]);
+      yield* git(cwd, ["config", "submodule.recurse", "true"]);
+      yield* git(cwd, ["switch", initialBranch]);
+      yield* git(cwd, ["commit", "--allow-empty", "-m", "old published head"]);
+      const resetWhenHeadCommit = yield* git(cwd, ["rev-parse", "HEAD"]);
+
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const refreshed = yield* driver.refreshCheckedOutBranch({
+        cwd,
+        targetCommit,
+        resetWhenHeadCommit,
+      });
+
+      assert.isTrue(refreshed.onTarget);
+      assert.equal(yield* git(submodule, ["rev-parse", "HEAD"]), submoduleHead);
+      assert.equal(yield* git(cwd, ["status", "--porcelain"]), "");
+    }).pipe(withGitFileProtocol, Effect.provide(layerTest)),
+  );
 });
 
 it.effect.each(["a Supaterm branch creation", "an external worktree addition"] as const)(

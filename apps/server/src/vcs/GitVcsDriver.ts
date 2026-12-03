@@ -264,6 +264,7 @@ export interface GitRefreshCheckedOutBranchInput {
   targetCommit: string;
   /** Branch the caller expects checked out; another branch switched in meanwhile is left alone. */
   branch?: string | undefined;
+  deferSubmoduleCheckout?: boolean;
   /**
    * Commit the checkout is allowed to be hard-reset away from: the upstream commit read before
    * the fetch. HEAD sitting there means the checkout holds no work of its own.
