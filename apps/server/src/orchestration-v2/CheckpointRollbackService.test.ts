@@ -799,6 +799,8 @@ const seedRollbackHistory = Effect.gen(function* () {
   const deletedRefs: CheckpointId[] = [];
   const discardedRepositoryOrdinals: number[] = [];
   const committed: OrchestrationV2DomainEvent[] = [];
+  // Stands in for the folder lock a running turn-end capture holds.
+  const cleanupLock = { wait: Effect.void };
   const serviceLayer = layerCheckpointRollbackService.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -812,13 +814,21 @@ const seedRollbackHistory = Effect.gen(function* () {
               );
             }),
           deleteStaleRefs: ({ checkpoints }) =>
-            Effect.sync(() => {
-              deletedRefs.push(...checkpoints.map((checkpoint) => checkpoint.id));
-            }),
+            Effect.suspend(() => cleanupLock.wait).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  deletedRefs.push(...checkpoints.map((checkpoint) => checkpoint.id));
+                }),
+              ),
+            ),
           discardRepositorySnapshots: ({ ordinals }) =>
-            Effect.sync(() => {
-              discardedRepositoryOrdinals.push(...ordinals);
-            }),
+            Effect.suspend(() => cleanupLock.wait).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  discardedRepositoryOrdinals.push(...ordinals);
+                }),
+              ),
+            ),
         }),
         Layer.mock(EventSink.EventSinkV2)({
           write: ({ events }) =>
@@ -876,6 +886,7 @@ const seedRollbackHistory = Effect.gen(function* () {
     discardedRepositoryOrdinals,
     repositoryScopeId,
     committed,
+    cleanupLock,
   };
 });
 
@@ -952,6 +963,34 @@ it.layer(ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMe
         );
         assert.deepEqual(history.discardedRepositoryOrdinals, [3, 4, 5, 6]);
       }),
+    );
+
+    it.effect(
+      "commits a rewind to an earlier prompt while its ref cleanup waits on a capture",
+      () =>
+        Effect.gen(function* () {
+          const history = yield* seedRollbackHistory;
+          const cleanupStarted = yield* Deferred.make<void>();
+          const captureDone = yield* Deferred.make<void>();
+          history.cleanupLock.wait = Deferred.succeed(cleanupStarted, undefined).pipe(
+            Effect.andThen(Deferred.await(captureDone)),
+          );
+
+          const rollback = yield* Effect.forkChild(history.rollback(2, false));
+          yield* Deferred.await(cleanupStarted);
+
+          assert.sameMembers(
+            history.committed
+              .filter((event) => event.type === "run.updated")
+              .map((event) => event.payload.status === "rolled_back" && event.payload.id),
+            [3, 4, 5, 6].map(history.runId),
+          );
+          assert.deepEqual(history.deletedRefs, []);
+
+          yield* Deferred.succeed(captureDone, undefined);
+          yield* Fiber.join(rollback);
+          assert.sameMembers(history.deletedRefs, [3, 4, 5, 6].map(history.checkpointId));
+        }),
     );
 
     it.effect("rewinds the conversation to a run whose snapshot capture failed", () =>
