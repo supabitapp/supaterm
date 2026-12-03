@@ -57,6 +57,8 @@ describe("embeddedScripts", () => {
     [`deno eval --config deno.json 'console.log(1)'`, "typescript", "console.log(1)"],
     [`psql -f schema.sql -c 'select 1'`, "sql", "select 1"],
     [`node -C development -e 'console.log(1)'`, "javascript", "console.log(1)"],
+    [`node --title 'build job' -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [`node --inspect-port 9234 -e 'console.log(42)'`, "javascript", "console.log(42)"],
     [`ruby -e 'puts 1'`, "ruby", "puts 1"],
     [`ruby -I lib -e 'puts 1'`, "ruby", "puts 1"],
     [`perl -E 'say 1'`, "perl", "say 1"],
