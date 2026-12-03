@@ -76,6 +76,7 @@ import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { closeOpenPopups } from "./ui/open-popups";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -766,22 +767,25 @@ export function BranchToolbarBranchSelector({
           value={itemValue}
           onClick={() => selectPickerItem(itemValue)}
         >
-          <div className="flex min-w-0 items-center gap-2 py-1">
-            <SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="flex min-w-0 flex-col items-start">
+          <PickerRowContent
+            className="my-1"
+            icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+            title={
               <span className="max-w-full truncate font-medium">
                 {gt(
                   "Checkout {term, select, mr {merge request} cr {change request} other {pull request}}",
                   { term: changeRequestTermKind(sourceControlPresentation.terminology) },
                 )}
               </span>
-              {prReference ? (
+            }
+            description={
+              prReference ? (
                 <span className="flex max-w-full text-muted-foreground text-xs">
                   <MiddleTruncate value={prReference} />
                 </span>
-              ) : null}
-            </span>
-          </div>
+              ) : undefined
+            }
+          />
         </ComboboxItem>
       );
     }
