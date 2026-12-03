@@ -39,6 +39,7 @@ import { useEnvironment } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment } from "../../types";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { Button, InlineButton } from "../ui/button";
 import { toastManager } from "../ui/toast";
@@ -503,7 +504,12 @@ function QueuedMessage(props: {
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
             {props.previewText ? (
-              <p className="whitespace-pre-wrap wrap-anywhere">{props.previewText}</p>
+              <p
+                className="whitespace-pre-wrap wrap-anywhere"
+                dir={markdownProseDirection(props.previewText)}
+              >
+                {props.previewText}
+              </p>
             ) : null}
           </div>
         ) : null}

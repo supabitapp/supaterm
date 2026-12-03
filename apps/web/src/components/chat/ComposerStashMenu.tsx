@@ -7,6 +7,7 @@ import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTo
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { RelativeTime } from "../RelativeTime";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { type PromptStashEntry } from "../../promptStashStore";
 import { InlineConfirmIcon, InlineConfirmTooltip } from "../InlineConfirm";
 import { Button } from "../ui/button";
@@ -331,7 +332,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 <ComposerBanner.Content>
                   <button
                     type="button"
-                    className="min-w-0 flex-1 cursor-pointer truncate text-left text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                    className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                    dir={markdownProseDirection(stashEntrySnippet(entry, messages))}
                     data-stash-restore={entry.id}
                     aria-label={gt("Restore stashed prompt: {snippet}", {
                       snippet: stashEntrySnippet(entry, messages),
