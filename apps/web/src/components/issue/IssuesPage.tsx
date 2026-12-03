@@ -107,7 +107,8 @@ import { issueEnvironment, useIssueList } from "~/state/issues";
 import { useDebouncedValue } from "~/state/queries";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import type { MessageResolver } from "~/i18n/messages";
+import type { MessageResolver, Unresolved } from "~/i18n/messages";
+import { resolveFilterOptions } from "~/components/pullRequest/pullRequestListOptions";
 
 export interface IssuesSearch extends IssueListPreferences {
   readonly selectedEnvironmentId?: EnvironmentId | undefined;
@@ -123,14 +124,14 @@ const STATE_TABS = [
   { value: "open", label: msg({ context: "issue state" })`Open`, Icon: IssueGlyph.issue },
   { value: "closed", label: msg({ context: "issue state" })`Closed`, Icon: CircleCheckIcon },
   { value: "all", label: msg({ context: "issue filter" })`All`, Icon: LayersIcon },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueListState>>;
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListState>>>;
 
 const INVOLVEMENT_TABS = [
   { value: "all", label: msg({ context: "issue filter" })`Everyone`, Icon: UsersIcon },
   { value: "assigned", label: msg("Assigned to me"), Icon: UserCheckIcon },
   { value: "authored", label: msg("Opened by me"), Icon: PenLineIcon },
   { value: "mentioned", label: msg("Mentioning me"), Icon: AtSignIcon },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueInvolvement>>;
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueInvolvement>>>;
 
 const SORT_OPTIONS = [
   { value: "updated", label: msg("Recently updated"), Icon: ClockIcon },
@@ -139,7 +140,7 @@ const SORT_OPTIONS = [
     label: msg({ context: "sort order" })`Newest`,
     Icon: SortDescendingIcon,
   },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueListSort>>;
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListSort>>>;
 
 const PAGE_SIZE = 50;
 const EMPTY_SET: ReadonlySet<string> = new Set();
@@ -156,13 +157,6 @@ function getShortcutContext() {
     isWeb: !isElectron,
     isDesktop: isElectron,
   };
-}
-
-function resolveFilterOptions<Option extends { readonly label: string }>(
-  options: ReadonlyArray<Option>,
-  resolve: MessageResolver,
-): Option[] {
-  return options.map((option) => ({ ...option, label: resolve(option.label) }));
 }
 
 function hostOptionsFor(

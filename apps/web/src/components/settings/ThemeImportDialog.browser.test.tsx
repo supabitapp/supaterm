@@ -458,30 +458,26 @@ it("names an oversized file in a batch import in the UI language", async () => {
 });
 
 it("names a duplicated theme in the UI language", async () => {
-  const translations = await getTranslationsSnapshot("de");
-  using _locale = {
+  using _editor = {
     [Symbol.dispose]() {
       useThemeEditorStore.getState().closeThemeEditor();
-      // GTProvider leaves its locale in a cookie; this sets it back to English.
-      initializeI18n(() => {});
     },
   };
   await using _screen = await render(
-    <GTProvider locale="de" translations={translations}>
-      <ThemeLibrary
-        appearanceMode="dark"
-        customThemes={[]}
-        initialAppearance="dark"
-        isImportOpen={false}
-        onImportOpenChange={() => {}}
-        refreshTheme={() => {}}
-        setAppearanceMode={() => true}
-        setTheme={() => true}
-        setThemeHalf={() => true}
-        theme="dark"
-        themeHalves={null}
-      />
-    </GTProvider>,
+    <ThemeLibrary
+      appearanceMode="dark"
+      customThemes={[]}
+      initialAppearance="dark"
+      isImportOpen={false}
+      onImportOpenChange={() => {}}
+      refreshTheme={() => {}}
+      setAppearanceMode={() => true}
+      setTheme={() => true}
+      setThemeHalf={() => true}
+      theme="dark"
+      themeHalves={null}
+    />,
+    { locale: "de" },
   );
 
   await page.getByRole("button", { name: "Weitere Aktionen für das dunkle Design" }).click();

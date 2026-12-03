@@ -36,11 +36,11 @@ export interface CustomModelDraft {
   readonly descriptors: ReadonlyArray<EditorDescriptor>;
 }
 
-export interface DescriptorPreset {
+export interface DescriptorPreset<Label = string> {
   readonly id: string;
-  readonly label: string;
+  readonly label: Label;
   readonly type: "select" | "boolean";
-  readonly choices?: ReadonlyArray<{ id: string; label: string; isDefault?: boolean }>;
+  readonly choices?: ReadonlyArray<{ id: string; label: Label; isDefault?: boolean }>;
 }
 
 const EFFORT_CHOICES = [
@@ -51,7 +51,7 @@ const EFFORT_CHOICES = [
 ] as const;
 
 export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
-  Record<ProviderDriverKind, ReadonlyArray<DescriptorPreset>>
+  Record<ProviderDriverKind, ReadonlyArray<DescriptorPreset<string | Msg>>>
 > = {
   [ProviderDriverKind.make("codex")]: [
     {

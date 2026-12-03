@@ -21,25 +21,22 @@ import {
   deviceStreamMessage,
   type DeviceStreamConfiguration,
 } from "./device-stream-document";
-import { decodeOptions, msg, useGT } from "gt-react-native";
+import { isMarked, type Marked } from "@supaterm/client-runtime/errors";
+import { msg, useGT } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 
-/** Resolves a status detail the WebView left marked, including marked variables inside it. */
-function streamDetailText(detail: string, resolve: MessageResolver): string {
-  const options = decodeOptions(detail);
-  if (typeof options?.$_source !== "string") return detail;
-  const { $_source: source, ...variables } = options;
-  return resolve(
-    source,
-    Object.fromEntries(
-      Object.entries(variables).map(([key, value]) => [
-        key,
-        typeof value === "string" && !key.startsWith("$")
-          ? streamDetailText(value, resolve)
-          : value,
+/** Resolves a status detail the WebView left marked, including marked values inside it. */
+function streamDetailText(detail: Marked, resolve: MessageResolver): string {
+  if (typeof detail === "string") return detail;
+  return resolve({
+    ...detail,
+    values: Object.fromEntries(
+      Object.entries(detail.values).map(([name, value]) => [
+        name,
+        typeof value === "object" && isMarked(value) ? streamDetailText(value, resolve) : value,
       ]),
     ),
-  );
+  });
 }
 
 export interface DeviceStreamRef {

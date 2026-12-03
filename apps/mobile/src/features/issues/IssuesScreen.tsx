@@ -68,13 +68,13 @@ const SORTS = {
 } as const satisfies Record<IssueListSort, string | Msg>;
 
 function choices<Value extends string>(
-  options: Readonly<Record<Value, string>>,
+  options: Readonly<Record<Value, string | Msg>>,
   selected: Value,
   resolve: MessageResolver,
   /** Prefixes the ids, for a menu that holds more than one set of choices. */
   field?: string,
 ) {
-  return (Object.entries(options) as Array<[Value, string]>).map(([id, title]) => ({
+  return (Object.entries(options) as Array<[Value, string | Msg]>).map(([id, title]) => ({
     id: field ? `${field}:${id}` : id,
     title: resolve(title),
     state: id === selected ? ("on" as const) : ("off" as const),
