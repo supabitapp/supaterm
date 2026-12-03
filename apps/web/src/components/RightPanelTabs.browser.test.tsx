@@ -288,3 +288,29 @@ describe("device tab rename", () => {
     expect(onRenameDevice).toHaveBeenCalledExactlyOnceWith(DEVICE_SURFACE.id, "日本語");
   });
 });
+
+describe("empty panel launcher", () => {
+  it("stops taking surface shortcuts once the panel starts closing", async () => {
+    const onAddFiles = vi.fn();
+    const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
+    const tabs = (open: boolean) => (
+      <RightPanelTabs
+        {...props}
+        open={open}
+        surfaces={[]}
+        activeSurfaceId={null}
+        onAddFiles={onAddFiles}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+    await using screen = await render(tabs(true));
+    await userEvent.keyboard("f");
+    expect(onAddFiles).toHaveBeenCalledTimes(1);
+
+    await screen.rerender(tabs(false));
+    await userEvent.keyboard("f");
+    expect(onAddFiles).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[data-surface-launcher-keys]")).toBeNull();
+  });
+});

@@ -335,6 +335,7 @@ function SurfaceRunningDot(props: { readonly className: string }) {
 }
 
 function RightPanelEmptyState(props: {
+  open: boolean;
   onAddBrowser: () => void;
   onAddBrowserInProfile: (profileId: string) => void;
   browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -425,6 +426,7 @@ function RightPanelEmptyState(props: {
 
   const isPaneInputOwner = usePaneInputOwner();
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!props.open) return;
     if (!isPaneInputOwner()) return;
     const action = surfaceShortcutActionForKey(availableActions, event);
     if (!action) return;
@@ -489,7 +491,9 @@ function RightPanelEmptyState(props: {
       tabIndex={0}
       onKeyDown={handleKeyDown}
       aria-label={gt("Open a surface")}
-      data-surface-launcher-keys={availableActions.map((action) => action.shortcut).join("")}
+      data-surface-launcher-keys={
+        props.open ? availableActions.map((action) => action.shortcut).join("") : undefined
+      }
       className={cn(
         "scrollbar-gutter-both flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 outline-none",
         "pb-(--workspace-topbar-height)",
@@ -1616,6 +1620,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
+            open={props.open ?? true}
             onAddBrowser={props.onAddBrowser}
             onAddBrowserInProfile={props.onAddBrowserInProfile}
             browserProfiles={browserProfiles}
