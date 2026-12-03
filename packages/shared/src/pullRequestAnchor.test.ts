@@ -12,6 +12,16 @@ const gitlab = "https://gitlab.com/group/repo/-/merge_requests/7";
 const forgejo = "https://codeberg.org/owner/repo/pulls/7";
 
 const url = "https://github.com/owner/repo/pull/7";
+it("treats note_<id> as a timeline anchor only on GitLab merge requests", () => {
+  expect(parsePullRequestAnchor(`${gitlab}#note_123`)).toEqual({
+    kind: "timeline",
+    anchor: "note_123",
+  });
+  expect(parsePullRequestAnchor(`${url}#note_123`)).toEqual({
+    kind: "summary",
+    anchor: "note_123",
+  });
+});
 it.each(["discussion_r123", "r123", "discussion-diff-123R5-L9", "discussion-diff-123"])(
   "resolves review comment alias %s",
   (hash) => {
@@ -27,7 +37,6 @@ it.each([
   "issuecomment-123",
   "commitcomment-123",
   "event-123",
-  "note_123",
   "comment-123",
 ])("preserves timeline anchor %s", (anchor) => {
   expect(parsePullRequestAnchor(`${url}#${anchor}`)).toEqual({ kind: "timeline", anchor });
