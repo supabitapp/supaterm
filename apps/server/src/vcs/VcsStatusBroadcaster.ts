@@ -623,6 +623,7 @@ export const make = Effect.gen(function* () {
   const readRemoteStatus = Effect.fn("VcsStatusBroadcaster.readRemoteStatus")(function* (
     cwd: string,
     options?: Parameters<GitWorkflowService.GitWorkflowService["Service"]["remoteStatus"]>[1],
+    poll = false,
   ) {
     const branch = yield* workflow.currentBranch(cwd);
     // GitManager's remote TTL cache is keyed by cwd, not the checked-out branch.
@@ -639,10 +640,20 @@ export const make = Effect.gen(function* () {
       remote?.hasUpstream && latest?.remote !== previousRemote && latest?.remote?.branch === branch
         ? yield* workflow.upstreamDivergence(cwd)
         : null;
+    // Lets open branch pickers reload once a background fetch has moved refs.
+    const refsRevision =
+      (poll ? yield* workflow.readRefsGeneration(cwd) : null) ??
+      previousRemote?.value?.refsRevision;
     const value =
-      remote && refreshed?.refName === branch
-        ? { ...remote, aheadCount: refreshed.aheadCount, behindCount: refreshed.behindCount }
-        : remote;
+      remote === null
+        ? remote
+        : {
+            ...remote,
+            ...(refreshed?.refName === branch
+              ? { aheadCount: refreshed.aheadCount, behindCount: refreshed.behindCount }
+              : {}),
+            ...(refsRevision === undefined ? {} : { refsRevision }),
+          };
     const currentBranch = yield* workflow.currentBranch(cwd);
     const cached = yield* getCachedStatus(cwd);
     if (branch !== currentBranch || cached?.local?.value.refName !== currentBranch) {
@@ -716,12 +727,14 @@ export const make = Effect.gen(function* () {
       readonly policyCwds?: ReadonlyArray<string>;
       /** Refs seen by this caller's last local read; skips the re-read while they hold. */
       readonly refsAtLocalRead?: Ref.Ref<string | null>;
+      readonly poll?: boolean;
     },
   ) {
     return yield* withRemoteWriteLock(
       cwd,
       Effect.gen(function* () {
-        const remoteRead = yield* readRemoteStatus(cwd, options);
+        const { poll, ...remoteOptions } = options ?? {};
+        const remoteRead = yield* readRemoteStatus(cwd, remoteOptions, poll);
         const pulled =
           options?.refreshUpstream === false
             ? null
@@ -881,6 +894,7 @@ export const make = Effect.gen(function* () {
         refreshUpstream: !Duration.isZero(configuredInterval),
         policyCwds: [...demandCwds.keys()],
         refsAtLocalRead: refsAtLocalReadRef,
+        poll: true,
       }).pipe(Effect.exit);
       if (Exit.isSuccess(exit)) {
         yield* Ref.set(needsInitialRefreshRef, false);

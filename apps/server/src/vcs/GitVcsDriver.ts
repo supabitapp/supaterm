@@ -388,6 +388,8 @@ export class GitVcsDriver extends Context.Service<
     ) => Effect.Effect<GitRemoteStatusDetails, GitCommandError>;
     /** Refs, HEAD and shallow boundaries. Null on read failure. */
     readonly readLocalStatusRefSnapshot: (cwd: string) => Effect.Effect<string | null>;
+    /** Changes whenever the repository's refs may have moved, including by a background fetch. */
+    readonly readRefsGeneration: (cwd: string) => Effect.Effect<number | null>;
     /** Includes worktree paths. Accepts an existing local status ref snapshot to avoid re-reading refs. */
     readonly readRefSnapshot: (cwd: string, refs?: string) => Effect.Effect<string | null>;
     readonly prepareCommitContext: (

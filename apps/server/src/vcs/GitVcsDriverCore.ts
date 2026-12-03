@@ -1639,6 +1639,16 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           fetchCwd,
           ["-c", "fetch.unpackLimit=1", ...fetchArgs("--quiet")],
           options(sealedObjects),
+        ).pipe(
+          // A fetch may have moved some refs before returning an error. A repository nobody has
+          // listed refs for has no snapshot to replace, so it takes no snapshot cache slot.
+          Effect.ensuring(
+            Effect.suspend(() =>
+              listRefsEpochByCommonDir.has(gitCommonDir)
+                ? invalidateListRefsSnapshots(gitCommonDir, currentListRefsGeneration(gitCommonDir))
+                : Effect.sync(() => bumpListRefsGeneration(gitCommonDir)),
+            ),
+          ),
         );
       }),
       (privateObjects) =>
@@ -2055,6 +2065,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ? yield* fileSystem.readFileString(shallowPath)
         : "";
       return `${result.stdout}\0${symbolicHead.stdout}\0${shallow}`;
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  const readRefsGeneration: GitVcsDriver.GitVcsDriver["Service"]["readRefsGeneration"] = Effect.fn(
+    "GitVcsDriver.readRefsGeneration",
+  )(
+    function* (cwd) {
+      const repositoryPaths = yield* resolveRepositoryPaths(cwd);
+      return repositoryPaths === null
+        ? null
+        : currentListRefsGeneration(repositoryPaths.gitCommonDir);
     },
     Effect.orElseSucceed(() => null),
   );
@@ -7301,6 +7323,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetailsLocal,
     statusDetailsRemote,
     readLocalStatusRefSnapshot,
+    readRefsGeneration,
     readRefSnapshot,
     prepareCommitContext,
     commit: Effect.fnUntraced(function* (cwd, subject, body, options) {
