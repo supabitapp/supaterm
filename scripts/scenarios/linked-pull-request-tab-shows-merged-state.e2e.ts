@@ -163,8 +163,17 @@ test(
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Linked items L", { exact: true }).tap();
     await screen.getByRole("link", new RegExp(`^#42 ${title}`)).tap();
-    const mergedIcon = browser.locator('[data-active-tab="true"] svg.lucide-git-merge');
     await screen.getByText("Merged", { exact: true }).waitFor();
+    // The detail's Merged badge draws the merged glyph, which carries no name of its own.
+    const mergedGlyph = await browser.evaluate(
+      () =>
+        [...document.querySelectorAll("svg")]
+          .find((svg) => svg.parentElement?.textContent?.trim() === "Merged")
+          ?.querySelector("path")
+          ?.getAttribute("d") ?? null,
+    );
+    if (mergedGlyph === null) throw new Error("The detail has no Merged badge glyph.");
+    const mergedIcon = browser.locator(`[data-active-tab="true"] svg path[d="${mergedGlyph}"]`);
     await mergedIcon.waitFor({ timeout: 3_000 }).catch(() => {});
     await app.screenshot("merged-pr-detail-and-tab");
     const tabShowsMerged = await mergedIcon.isVisible();

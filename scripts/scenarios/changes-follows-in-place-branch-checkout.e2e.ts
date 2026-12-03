@@ -50,9 +50,7 @@ test(
     await screen.getByRole("button", /^(Expand|Collapse) first-topic\.txt$/).waitFor();
 
     await screen.getByRole("button", "Toggle thread details panel", { exact: true }).tap();
-    const branch = browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-      .first();
+    const branch = browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first();
     await branch.tap();
     await screen.getByRole("option", "second-topic", { exact: true }).tap();
     // The picker stays disabled until the checkout returns, so Git has switched once it is enabled.

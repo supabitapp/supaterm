@@ -108,7 +108,11 @@ test(
       await setCleanup(true);
       await supaterm.open("/settings/maintenance");
       const deleteNow = screen.getByRole("button", "Delete now", { exact: true });
-      await deleteNow.tap();
+      const runCleanup = async () => {
+        await deleteNow.tap();
+        await screen.getByRole("button", "Confirm delete", { exact: true }).tap();
+      };
+      await runCleanup();
       await screen.getByText(/Cleanup failed on/).waitFor();
       await deleteNow.waitFor();
       await runPromise(
@@ -129,7 +133,7 @@ test(
           ),
         ),
       );
-      await deleteNow.tap();
+      await runCleanup();
       await expect.poll(() => exists(worktree), { timeout: 15_000 }).toBe(false);
       await deleteNow.waitFor();
       await app.screenshot("merged-worktree-cleanup-after-retry");

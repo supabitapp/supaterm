@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // `test` for web scenarios: e2e's web test plus `supaterm`, which seeds state and opens the signed-in
 // app. `supaterm-mobile.ts` is the same for the iOS app.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -13,6 +14,7 @@ import {
   WsRpcGroup,
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { SOCKET_FRAME_PART_PREFIX } from "@supaterm/shared/socketFrameParts";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -331,9 +333,34 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+declare global {
+  interface Window {
+    /** Calls `listener` with each whole text frame `socket` receives, its parts joined. */
+    readSocketFrames: (socket: WebSocket, listener: (frame: string) => void) => void;
+  }
+}
+
+/** Runs in the page: the server splits a long frame into parts, each but the last prefixed. */
+function installSocketFrameReader(partPrefix: string) {
+  window.readSocketFrames = (socket, listener) => {
+    let pending = "";
+    socket.addEventListener("message", (event) => {
+      if (typeof event.data !== "string") return;
+      if (event.data.startsWith(partPrefix)) {
+        pending += event.data.slice(partPrefix.length);
+        return;
+      }
+      const frame = pending + event.data;
+      pending = "";
+      listener(frame);
+    });
+  };
+}
+
 export const test = base.extend<{ supaterm: Supaterm }>({
   supaterm: async ({ app, browser }, use) => {
     const { state, cleanup } = makeState(SCENARIO_HOME);
+    await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
       open: async (target = "/") => {

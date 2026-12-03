@@ -12,7 +12,7 @@ import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 test(
   "A file inside the workspace opens in the right panel from a tracked repository diff",
   WEB,
-  async ({ supaterm, app, browser, screen }) => {
+  async ({ supaterm, app, screen }) => {
     const project = await supaterm.project("demo", { ".gitignore": "/api/\n" });
     const repository = `${project}/api`;
     const file = "api-notes.txt";
@@ -75,7 +75,7 @@ test(
     await screen.getByRole("menuitemradio", "Uncommitted", { exact: true }).tap();
     await screen.getByRole("button", /^Repository:/).tap();
     await screen.getByRole("menuitemradio", "api", { exact: true }).tap();
-    await browser.locator("[data-title]").filter({ hasText: file }).click();
+    await screen.getByRole("button", `Open ${file}`, { exact: true }).tap();
 
     await app.screenshot("right-panel-after-opening-tracked-file");
     await expect(screen.getByRole("button", `Close ${file}`, { exact: true })).toBeVisible();

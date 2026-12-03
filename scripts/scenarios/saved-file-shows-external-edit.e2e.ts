@@ -28,16 +28,7 @@ test(
         }
         if (!watched.has(this)) {
           watched.add(this);
-          // The server splits a long frame into parts, each but the last prefixed with U+001E.
-          let pending = "";
-          this.addEventListener("message", (event) => {
-            if (typeof event.data !== "string") return;
-            if (event.data.startsWith("\u001e")) {
-              pending += event.data.slice(1);
-              return;
-            }
-            const frame = pending + event.data;
-            pending = "";
+          window.readSocketFrames(this, (frame) => {
             for (const message of [JSON.parse(frame)].flat()) {
               const tag = message?._tag === "Exit" ? tags.get(String(message.requestId)) : null;
               if (tag?.startsWith("projects.")) log.push(`${tag}:${message.exit._tag}`);

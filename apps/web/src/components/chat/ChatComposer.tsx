@@ -4099,12 +4099,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}
-      {showComposerAttachAction ? (
-        <ComposerAttachInput
-          ref={composerAttachInputRef}
-          onPickFiles={addComposerAttachmentsAndFocus}
-        />
-      ) : null}
       <div className="relative">
         <ComposerSurface.Main
           ref={composerMainSurfaceRef}
