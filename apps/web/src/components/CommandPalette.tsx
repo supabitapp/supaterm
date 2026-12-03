@@ -661,7 +661,10 @@ function OpenCommandPaletteDialog(props: {
   const [addProjectDraftId] = useState(() =>
     props.openIntent?.kind === "add-project" ? (props.openIntent.draftId ?? null) : null,
   );
-  const moveDraftToAddedProject = async (project: EnvironmentProject): Promise<boolean> => {
+  const moveDraftToAddedProject = async (
+    project: EnvironmentProject,
+    isCurrent?: () => boolean,
+  ): Promise<boolean> => {
     if (addProjectDraftId === null) return false;
     const moved = await moveWrittenDraftToProject({
       draftId: addProjectDraftId,
@@ -675,12 +678,15 @@ function OpenCommandPaletteDialog(props: {
       )?.serverConfig,
     });
     if (!moved) return false;
-    await navigate({ to: "/draft/$draftId", params: { draftId: addProjectDraftId } });
+    if (isCurrent?.() !== false) {
+      await navigate({ to: "/draft/$draftId", params: { draftId: addProjectDraftId } });
+    }
     return true;
   };
   const openAddedProject = async (
     projectRef: ScopedProjectRef,
     created?: Project,
+    isCurrent?: () => boolean,
   ): Promise<void> => {
     // Project defaults read the synced record, but a lagging shell must not strand the draft.
     const synced =
@@ -690,8 +696,9 @@ function OpenCommandPaletteDialog(props: {
       (addProjectDraftId === null || created === undefined
         ? null
         : { ...created, environmentId: projectRef.environmentId });
-    if (project !== null && (await moveDraftToAddedProject(project))) return;
-    await handleNewThread(projectRef);
+    if (isCurrent?.() === false) return;
+    if (project !== null && (await moveDraftToAddedProject(project, isCurrent))) return;
+    if (isCurrent?.() !== false) await handleNewThread(projectRef);
   };
   const createNewProject = useNewProject(openAddedProject);
   const cloneLookupGeneration = useRef(0);
@@ -2242,13 +2249,16 @@ function OpenCommandPaletteDialog(props: {
     const submission = { key, isCurrentView: () => useCommandPaletteStore.getState() === palette };
     addProjectSubmission.current = submission;
     const isLatest = () => addProjectSubmission.current === submission;
-    await addProjectForEnvironment(input, () => {
-      if (isLatest() && submission.isCurrentView()) setOpen(false);
-    }).finally(() => {
-      if (isLatest()) addProjectSubmission.current = null;
-    });
+    await addProjectForEnvironment(input, () => isLatest() && submission.isCurrentView()).finally(
+      () => {
+        if (isLatest()) addProjectSubmission.current = null;
+      },
+    );
   };
-  const addProjectForEnvironment = async (input: AddProjectInput, closeProjectView: () => void) => {
+  const addProjectForEnvironment = async (input: AddProjectInput, isCurrent: () => boolean) => {
+    const closeProjectView = () => {
+      if (isCurrent()) setOpen(false);
+    };
     const environment = environments.find(
       (candidate) => candidate.environmentId === input.environmentId,
     );
@@ -2301,10 +2311,11 @@ function OpenCommandPaletteDialog(props: {
           input: { projectId: existing.id, archived: false },
         }).then((result) => reportProjectFailure(gt`Failed to unarchive project`, result));
       }
-      if (await moveDraftToAddedProject(existing)) {
+      if (await moveDraftToAddedProject(existing, isCurrent)) {
         closeProjectView();
         return;
       }
+      if (!isCurrent()) return;
       const latestThread = getLatestThreadForProject(
         threads.filter((thread) => thread.environmentId === existing.environmentId),
         existing.id,
@@ -2372,8 +2383,13 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
+    if (!isCurrent()) return;
     const navigationResult = await settlePromise(() =>
-      openAddedProject(scopeProjectRef(input.environmentId, projectId), createResult.value),
+      openAddedProject(
+        scopeProjectRef(input.environmentId, projectId),
+        createResult.value,
+        isCurrent,
+      ),
     );
     if (navigationResult._tag === "Failure") {
       const error = squashAtomCommandFailure(navigationResult);
