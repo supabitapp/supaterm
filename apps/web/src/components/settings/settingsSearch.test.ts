@@ -408,6 +408,7 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/chat", "voice-language")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-transcription")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-input")).toBe("/settings/voice");
+    expect(movedSettingsPath("/settings/integrations", "toString")).toBe("/settings/browser");
   });
 
   it("leaves current pages alone", () => {
@@ -415,6 +416,9 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/general", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "auto-resume-limited-threads")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "toString")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "constructor")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "__proto__")).toBeNull();
     expect(movedSettingsPath("/settings/projects", "project-defaults")).toBeNull();
     expect(movedSettingsPath("/settings/connections", "remote-environments")).toBeNull();
     expect(movedSettingsPath("/settings/appearance", "theme")).toBeNull();
