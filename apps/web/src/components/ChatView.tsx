@@ -1802,7 +1802,7 @@ export default function ChatView(props: ChatViewProps) {
     serverProjection,
     activityRun: activeActivityRun,
     sendQueuesBehindSetup,
-    followUpSent: timelineMessages.filter((message) => message.role === "user").length > 1,
+    userMessages: timelineMessages.filter((message) => message.role === "user"),
   });
   const onCancelWorktreeSetupStable = useStableCallback(() => void cancelWorktreeSetup());
   const [dockedDraftHeroThreadKey, setDockedDraftHeroThreadKey] = useState<string | null>(null);

@@ -39,7 +39,7 @@ export function useWorktreeSetup(input: {
   readonly activityRun: Thread["latestRun"] | null;
   // A send the server queues behind the setup run, or the outbox behind the pending task.
   readonly sendQueuesBehindSetup: boolean;
-  readonly followUpSent: boolean;
+  readonly userMessages: ReadonlyArray<{ readonly id: string; readonly createdAt: string }>;
 }) {
   const {
     routeThreadRef,
@@ -49,7 +49,7 @@ export function useWorktreeSetup(input: {
     serverProjection,
     activityRun,
     sendQueuesBehindSetup,
-    followUpSent,
+    userMessages,
   } = input;
   const cancelWorktreeSetup = useAtomCommand(vcsEnvironment.cancelWorktreeSetup, {
     reportFailure: false,
@@ -112,7 +112,7 @@ export function useWorktreeSetup(input: {
     live: liveSnapshot,
     recorded: null,
     runs: serverProjection?.runs ?? [],
-    followUpSent,
+    userMessages,
   });
   // Sends wait for the agent handoff, not the setup script, so a follow-up is never held behind a
   // slow install. The starting session stands in until the first snapshot arrives.
