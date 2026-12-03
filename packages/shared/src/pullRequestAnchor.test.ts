@@ -12,6 +12,12 @@ const gitlab = "https://gitlab.com/group/repo/-/merge_requests/7";
 const forgejo = "https://codeberg.org/owner/repo/pulls/7";
 
 const url = "https://github.com/owner/repo/pull/7";
+const githubDigest = "a".repeat(64);
+
+it("keeps the Diff A heading in the summary", () => {
+  expect(parsePullRequestAnchor(`${url}#diff-a`)).toEqual({ kind: "summary", anchor: "diff-a" });
+});
+
 it("treats note_<id> as a timeline anchor only on GitLab merge requests", () => {
   expect(parsePullRequestAnchor(`${gitlab}#note_123`)).toEqual({
     kind: "timeline",
@@ -91,8 +97,8 @@ it("handles encoded hashes and rejects invalid line numbers and URLs", () => {
     kind: "timeline",
     anchor: "discussion_r123",
   });
-  expect(parsePullRequestAnchor(`${url}#diff-abcR0`)).toBeNull();
-  expect(parsePullRequestAnchor(`${url}#diff-abcR9999999999999999999`)).toBeNull();
+  expect(parsePullRequestAnchor(`${url}#diff-${githubDigest}R0`)).toBeNull();
+  expect(parsePullRequestAnchor(`${url}#diff-${githubDigest}R9999999999999999999`)).toBeNull();
   const sha = "c".repeat(40);
   for (const anchor of [
     `${sha}_0_0`,
@@ -169,7 +175,13 @@ it.each([
   [`${gitlab}/commits`, "commits"],
   [`${gitlab}/pipelines`, "checks"],
 ] as const)("keeps unknown and missing hashes in the tab %s names", (path, kind) => {
-  for (const hash of ["", "#unknown", "#diff-abcR0", "#diff-abcR9999999999999999999", "#%ZZ"]) {
+  for (const hash of [
+    "",
+    "#unknown",
+    `#diff-${githubDigest}R0`,
+    `#diff-${githubDigest}R9999999999999999999`,
+    "#%ZZ",
+  ]) {
     expect(parsePullRequestAnchor(`${path}${hash}`)).toEqual({ kind });
   }
   expect(parsePullRequestAnchor(`${path}#issuecomment-123`)).toEqual({
