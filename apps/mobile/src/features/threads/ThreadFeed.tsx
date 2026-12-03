@@ -343,7 +343,7 @@ import {
   resolveWorkspaceFilePath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
-import { waitForThreadShellReady } from "./threadForkNavigation";
+import { waitForThreadShellReady, watchShownPage } from "./threadForkNavigation";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { useFileChipShare } from "./useFileChipShare";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -594,6 +594,7 @@ function AssistantForkButton(props: {
       disabled={busy}
       onPress={() => {
         const targetThreadId = ThreadId.make(uuidv4());
+        const stillOnSourcePage = watchShownPage();
         setBusy(true);
         void Haptics.selectionAsync();
         void forkFromRun({
@@ -625,6 +626,7 @@ function AssistantForkButton(props: {
               );
               return;
             }
+            if (!stillOnSourcePage()) return;
             selectDetail({
               name: "Thread",
               params: { environmentId: props.environmentId, threadId: targetThreadId },
