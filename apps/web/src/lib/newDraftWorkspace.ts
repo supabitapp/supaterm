@@ -11,12 +11,14 @@ import { flushSync } from "react-dom";
 
 import {
   composerDraftHasUserContent,
+  composerTargetKey,
   type DraftId,
   type DraftSessionState,
   type DraftThreadEnvMode,
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { hasActiveVoiceInput } from "~/speech/voiceInputSession";
 import { readProject, readThreadShells } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
 import { readUnloadedThreadCount } from "~/state/olderDoneShelf";
@@ -312,8 +314,9 @@ export function moveDraftToProject(input: {
 }
 
 /**
- * Moves a draft the user wrote in to a project added for it. An empty draft stays: moving it
- * would replace the project's own draft and strand browser tabs on it.
+ * Moves a draft with content or active dictation to a project added for it. An empty draft with
+ * no active dictation stays: moving it would replace the project's own draft and strand browser
+ * tabs on it.
  */
 export async function moveWrittenDraftToProject(input: {
   readonly draftId: DraftId;
@@ -322,7 +325,12 @@ export async function moveWrittenDraftToProject(input: {
   readonly serverConfig: DraftServerConfig;
 }): Promise<boolean> {
   const store = useComposerDraftStore.getState();
-  if (!composerDraftHasUserContent(store.getComposerDraft(input.draftId))) return false;
+  if (
+    !composerDraftHasUserContent(store.getComposerDraft(input.draftId)) &&
+    !hasActiveVoiceInput(composerTargetKey(input.draftId))
+  ) {
+    return false;
+  }
   const before = store.getDraftSession(input.draftId);
   const workspace = await resolveNewDraftWorkspace(
     scopeProjectRef(input.project.environmentId, input.project.id),
