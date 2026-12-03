@@ -283,6 +283,20 @@ describe("document preview contents", () => {
     );
   });
 
+  it("starts a new RTF page at a paragraph with page break before", () => {
+    // Writer and Word save a paragraph style's "page break before" as \pagebb on the paragraph.
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi\pard\plain\pagebb First\par\pard\plain Same\par\pard\plain\pagebb Second\par}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages.map((page) => page.html.replaceAll(/<[^>]*>/g, ""))).toEqual([
+      "FirstSame",
+      "Second",
+    ]);
+  });
+
   it("shows LibreOffice superscript and subscript runs raised or lowered with \\up and \\dn", () => {
     // LibreOffice Writer writes x² and H₂O as \up and \dn with an \updnprop destination, not \super.
     const source = String.raw`{\rtf1\ansi{\pard x}{{\*\updnprop8000}\up8
