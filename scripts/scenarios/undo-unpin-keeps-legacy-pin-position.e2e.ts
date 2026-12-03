@@ -43,7 +43,8 @@ test(
 
     await supaterm.open(arranged);
     const olderRow = browser.locator(`li[data-thread-item$=":${older.threadId}"]`);
-    const unpin = olderRow.getByRole("button", "Unpin thread", { exact: true });
+    // The pin indicator and the hover action both unpin.
+    const unpin = olderRow.getByRole("button", "Unpin thread", { exact: true }).first();
     await unpin.tap();
     await unpin.waitFor({ state: "detached" });
     await screen.getByRole("button", /undo/i).tap();
