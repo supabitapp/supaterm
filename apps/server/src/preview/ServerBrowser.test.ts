@@ -1559,6 +1559,39 @@ it.effect("a first still that never returns does not stall the tab's later captu
   ).pipe(Effect.provide(layer)),
 );
 
+// A desktop host leaves one frame unacked, so a hold per frame would be the whole frame interval.
+it.effect("acks a viewer's screencast frames at an even pace instead of holding each one", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { browser, tabId } = yield* ready;
+      const viewer = yield* browser.attachViewer(viewerInput(tabId, false));
+      const session = contexts[0]!.sessions.at(-1)!;
+      session.send.mockClear();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      for (const sessionId of [1, 2, 3]) {
+        session.emit("Page.screencastFrame", { data: "", sessionId, metadata: {} });
+      }
+      // The viewer's first still is a frame too; the emitted ones carry no image.
+      const frames = yield* Stream.fromQueue(viewer.output).pipe(
+        Stream.filter((output) => output._tag === "frame"),
+        Stream.filter((frame) => frame.data.byteLength === 0),
+        Stream.take(3),
+        Stream.runCollect,
+      );
+      for (const frame of frames) yield* Effect.forkScoped(frame.ack);
+      const acks = () =>
+        session.send.mock.calls.filter(([method]) => method === "Page.screencastFrameAck").length;
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+      expect(acks()).toBe(1);
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
+      expect(acks()).toBe(2);
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
+      expect(acks()).toBe(3);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.effect("keeps a tab's zoom when its viewer resizes", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -1622,6 +1655,10 @@ it.effect(
           text: "typed",
         });
         expect(page.setViewportSize).toHaveBeenCalledWith({ width: 390, height: 844 });
+        yield* operator.input({ type: "text", text: `${"a".repeat(9_998)}🇺🇸` });
+        expect(contexts[0]!.sessions.at(-1)!.send).toHaveBeenLastCalledWith("Input.insertText", {
+          text: "a".repeat(9_998),
+        });
         yield* operator.input({ type: "releaseControl" });
       }),
     ).pipe(Effect.provide(layer)),
@@ -1899,10 +1936,13 @@ it.effect("reports a pending dialog without evaluating the page and resolves it 
         Effect.sync(() => resolvedEvaluation.resolve({ result: { value: true } })),
       );
       yield* Effect.promise(() => started.promise);
+      // The 4,000-character cap falls between the halves of the emoji, and of the flag.
+      const message = `Delete row?${" ".repeat(3_988)}😀`;
+      const defaultValue = `Delete row?${" ".repeat(3_987)}🇺🇸`;
       const dialog = {
         type: () => "confirm",
-        message: () => "Delete row?",
-        defaultValue: () => "",
+        message: () => message,
+        defaultValue: () => defaultValue,
         accept: vi.fn(async () => {
           resolvedEvaluation.resolve({ result: { value: true } });
         }),
@@ -1916,7 +1956,11 @@ it.effect("reports a pending dialog without evaluating the page and resolves it 
         operation: "status",
         input: {},
       });
-      expect(status.dialog).toMatchObject({ type: "confirm", message: "Delete row?" });
+      expect(status.dialog).toMatchObject({
+        type: "confirm",
+        message: message.slice(0, 3_999),
+        defaultValue: defaultValue.slice(0, 3_998),
+      });
       expect(page.title).not.toHaveBeenCalled();
       expect(dialog.dismiss).not.toHaveBeenCalled();
       const reuse = yield* broker

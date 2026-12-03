@@ -4,7 +4,7 @@ import type {
   PullRequestReviewGuideStop,
 } from "@supaterm/contracts";
 import { msg, mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function stepTourPosition(current: number, delta: 1 | -1, stopCount: number): number {
   return Math.max(Math.min(current + delta, stopCount - 1), 0);
@@ -19,10 +19,7 @@ export function stopFilePaths(stop: PullRequestReviewGuideStop): ReadonlyArray<s
   ];
 }
 
-export function stopSubline(
-  stop: PullRequestReviewGuideStop,
-  resolve: MFunctionType = mFallback,
-): string {
+export function stopSubline(stop: PullRequestReviewGuideStop, resolve: M = mFallback): string {
   const count = stopFilePaths(stop).length;
   if (count === 0) return resolve(msg("Context, no code"));
   return count === 1 ? "1 file" : `${count} files`;

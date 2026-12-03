@@ -63,7 +63,7 @@ import {
   type EnvironmentThreadStatus,
 } from "./threadState.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 const THREAD_SUBSCRIPTION_RETRY_DELAY = "250 millis";
 
@@ -87,7 +87,7 @@ const THREAD_ERRORS: ReadonlySet<string> = new Set([
  * messages from the server or another error stay as they are.
  * @public
  */
-export function threadErrorText(error: string, resolve: MFunctionType = mFallback): string {
+export function threadErrorText(error: string, resolve: M = mFallback): string {
   return THREAD_ERRORS.has(error) ? resolve(error) : error;
 }
 

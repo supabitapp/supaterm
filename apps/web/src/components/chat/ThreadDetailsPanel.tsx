@@ -230,7 +230,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {show.environment || show.openIn || show.scripts ? (
                 <ThreadDetailsSection
                   headingId="thread-details-workspace-heading"
-                  title={gt("Workspace")}
+                  title={gt`Workspace`}
                   separated={false}
                   showHeading={false}
                 >
@@ -280,7 +280,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {show.branch || show.pullRequests || show.git || show.repositories ? (
                 <ThreadDetailsSection
                   headingId="thread-details-version-control-heading"
-                  title={gt("Version Control")}
+                  title={gt`Version Control`}
                   showHeading={false}
                   separated={density === "full"}
                 >

@@ -16,6 +16,7 @@ export const MAX_STASH_IMAGE_DATA_URL_CHARS = 1_300_000;
 export const MAX_COMPRESSIBLE_SOURCE_BYTES = 50 * 1024 * 1024;
 const MAX_HEIC_DECODE_PIXELS = 64_000_000;
 const MAX_HEIC_METADATA_BYTES = 1024 * 1024;
+const MAX_HEIC_TOP_LEVEL_BOXES = 64;
 const QUALITY_STEPS = [0.92, 0.85, 0.78, 0.68] as const;
 const FALLBACK_SCALE_STEPS = [0.75, 0.55] as const;
 const HEIC_IMAGE_MIME_TYPE = /^image\/hei(?:c|f)$/i;
@@ -133,7 +134,18 @@ type HeicMetadataResult =
 
 async function readHeicMetadata(file: File): Promise<HeicMetadataResult> {
   const unreadable = { ok: false, reason: "unreadable" } as const;
-  const metadata = await file.slice(0, MAX_HEIC_METADATA_BYTES).arrayBuffer();
+  // Top-level boxes such as `free` or `mdat` can precede `meta`, so skip their payloads unread.
+  let metaOffset = 0;
+  for (let boxes = 0; boxes < MAX_HEIC_TOP_LEVEL_BOXES && metaOffset + 8 <= file.size; boxes++) {
+    const header = new DataView(await file.slice(metaOffset, metaOffset + 16).arrayBuffer());
+    if (header.getUint32(4) === 0x6d657461) break;
+    const extended = header.getUint32(0) === 1;
+    if (extended && header.byteLength < 16) return unreadable;
+    const size = extended ? Number(header.getBigUint64(8)) : header.getUint32(0);
+    if (size < (extended ? 16 : 8) || size > file.size - metaOffset) return unreadable;
+    metaOffset += size;
+  }
+  const metadata = await file.slice(metaOffset, metaOffset + MAX_HEIC_METADATA_BYTES).arrayBuffer();
   const view = new DataView(metadata);
   const meta = findHeicMetadataBox(view, 0, view.byteLength, 0x6d657461);
   if (!meta || meta.payloadOffset + 4 > meta.endOffset) return unreadable;
@@ -233,6 +245,8 @@ const JPEG_ICC_SIGNATURE = "ICC_PROFILE\0";
 
 function jpegIsDisplayP3(bytes: Uint8Array, view: DataView): boolean {
   const segments: Uint8Array[] = [];
+  let count = 0;
+  let found = 0;
   for (let offset = 2; offset + 4 <= bytes.length && bytes[offset] === 0xff;) {
     const marker = bytes[offset + 1]!;
     if (marker === 0xda || marker === 0xd9) break;
@@ -240,12 +254,25 @@ function jpegIsDisplayP3(bytes: Uint8Array, view: DataView): boolean {
     const end = offset + 2 + length;
     if (length < 2 || end > bytes.length) break;
     const signature = String.fromCharCode(...bytes.subarray(offset + 4, offset + 16));
-    if (marker === 0xe2 && signature === JPEG_ICC_SIGNATURE) {
-      segments.push(bytes.subarray(offset + 18, end));
+    if (marker === 0xe2 && end > offset + 18 && signature === JPEG_ICC_SIGNATURE) {
+      // ICC.1 Annex B.4 allows chunks in any order; place each by its 1-based sequence number.
+      const sequence = bytes[offset + 16]!;
+      const total = bytes[offset + 17]!;
+      if (
+        sequence >= 1 &&
+        sequence <= total &&
+        (count === 0 || total === count) &&
+        !segments[sequence - 1]
+      ) {
+        count = total;
+        segments[sequence - 1] = bytes.subarray(offset + 18, end);
+        found += 1;
+        if (found === count) break;
+      }
     }
     offset = end;
   }
-  if (segments.length === 0) return false;
+  if (count === 0 || found < count) return false;
   const profile = new Uint8Array(segments.reduce((total, segment) => total + segment.length, 0));
   let offset = 0;
   for (const segment of segments) {

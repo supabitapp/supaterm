@@ -896,6 +896,88 @@ describe("AcpRegistryAdapterV2", () => {
       }).pipe(Effect.provide(layerTest)),
     );
 
+    it.effect("applies the selected provider before checking the model it offers", () => {
+      const providerOption = (currentValue: string) => ({
+        id: "provider",
+        name: "Provider",
+        category: "_provider",
+        type: "select",
+        currentValue,
+        options: ["default", "extended"].map((value) => ({ value, name: value })),
+      });
+      const modelOption = (currentValue: string, values: ReadonlyArray<string>) => ({
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue,
+        options: values.map((value) => ({ value, name: value })),
+      });
+      const passModel = "extended/fast-model";
+      const freeModel = "default/vision-model";
+      const passCatalog = [passModel, freeModel];
+      return openWithStoredPicks({
+        setup: {
+          configOptions: [providerOption("default"), modelOption(freeModel, [freeModel])],
+        },
+        storedModel: passModel,
+        storedOptions: [{ id: "provider", value: "extended" }],
+        pickFrames: [
+          outbound("session/set_config_option", {
+            sessionId: "agent-session",
+            configId: "provider",
+            value: "extended",
+          }),
+          answer("session/set_config_option", {
+            configOptions: [providerOption("extended"), modelOption(freeModel, passCatalog)],
+          }),
+          outbound("session/set_config_option", {
+            sessionId: "agent-session",
+            configId: "model",
+            value: passModel,
+          }),
+          answer("session/set_config_option", {
+            configOptions: [providerOption("extended"), modelOption(passModel, passCatalog)],
+          }),
+        ],
+      }).pipe(Effect.provide(layerTest));
+    });
+
+    it.effect("rejects a model the selected provider still does not offer", () => {
+      const providerOption = (currentValue: string) => ({
+        id: "provider",
+        name: "Provider",
+        category: "_provider",
+        type: "select",
+        currentValue,
+        options: ["default", "extended"].map((value) => ({ value, name: value })),
+      });
+      const freeModelOption = {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "free",
+        options: [{ value: "free", name: "free" }],
+      };
+      return openWithStoredPicks({
+        setup: { configOptions: [providerOption("default"), freeModelOption] },
+        storedModel: "bogus",
+        storedOptions: [{ id: "provider", value: "extended" }],
+        rejectedModel: "bogus",
+        pickFrames: [
+          outbound("session/set_config_option", {
+            sessionId: "agent-session",
+            configId: "provider",
+            value: "extended",
+          }),
+          answer("session/set_config_option", {
+            configOptions: [providerOption("extended"), freeModelOption],
+          }),
+        ],
+      }).pipe(Effect.provide(layerTest));
+    });
+
     const modelOption = (id: string, currentValue: string, grouped = false) => ({
       id,
       name: "Model",

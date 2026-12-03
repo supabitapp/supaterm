@@ -12,21 +12,21 @@ import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoi
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { ComposerSettingsSection } from "./ThreadSettingsSections";
-import { msg, T, useGT, useMessages, Var } from "gt-react-native";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 
 const FOLLOW_UP_OPTIONS: ReadonlyArray<{
   readonly behavior: FollowUpBehavior;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
     behavior: "queue",
-    label: msg("Queue", { $context: "verb, follow-up behavior" }),
+    label: msg({ context: "verb, follow-up behavior" })`Queue`,
     description: msg("Your message waits and runs after the current turn finishes."),
   },
   {
     behavior: "steer",
-    label: msg("Steer", { $context: "verb, follow-up behavior" }),
+    label: msg({ context: "verb, follow-up behavior" })`Steer`,
     description: msg("Your message reaches the agent right away, changing what it is working on."),
   },
 ];
@@ -50,7 +50,7 @@ export function SettingsFollowUpRouteScreen() {
       contentContainerClassName="gap-3 px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
-      <SettingsSection title={gt("While the agent is running")}>
+      <SettingsSection title={gt`While the agent is running`}>
         {FOLLOW_UP_OPTIONS.map((option, index) => (
           <SettingsChoiceRow
             key={option.behavior}
@@ -75,5 +75,5 @@ export function SettingsFollowUpRouteScreen() {
     </ScrollView>
   );
 
-  return <SettingsScreen title={gt("Chat")}>{content}</SettingsScreen>;
+  return <SettingsScreen title={gt`Chat`}>{content}</SettingsScreen>;
 }

@@ -1,4 +1,4 @@
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number];
@@ -25,11 +25,11 @@ export function navigationCustomizationAvailable(
   return registeredSections > 4;
 }
 
-export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string>> = {
-  threads: msg("Threads", { $context: "navigation tab, list of chat threads" }),
-  pullRequests: msg("Pulls", { $context: "navigation tab, pull requests" }),
-  issues: msg("Issues", { $context: "navigation tab, issues from an issue tracker" }),
-  usage: msg("Usage", { $context: "navigation tab, provider usage limits" }),
+export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
+  threads: msg({ context: "navigation tab, list of chat threads" })`Threads`,
+  pullRequests: msg({ context: "navigation tab, pull requests" })`Pulls`,
+  issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
+  usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
 };
 
 function isNavigationTab(value: unknown): value is NavigationTab {

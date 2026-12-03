@@ -2,7 +2,7 @@ import type { EnvironmentMachineKind } from "@supaterm/contracts";
 import { CloudIcon, type IconProps, LaptopIcon, MonitorIcon, ServerIcon } from "@supaterm/icons";
 import { useId, type FunctionComponent, type SVGProps } from "react";
 import { LinuxIcon } from "./Icons";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 // Read once per renderer, not per icon: long environment lists do no native IPC work.
 const nativeMachineIcons =
@@ -76,11 +76,11 @@ const ICON_BY_KIND: Record<EnvironmentMachineKind, FunctionComponent<IconProps>>
   "mac-studio": MacStudioIcon,
 };
 
-export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string> = {
+export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string | Msg> = {
   server: msg("Server"),
   cloud: msg("Cloud VM"),
   linux: msg("Linux/WSL"),
-  desktop: msg("Desktop"),
+  desktop: msg({ context: "machine type" })`Desktop`,
   laptop: msg("Laptop"),
   "mac-mini": "Mac mini",
   "mac-studio": "Mac Studio",

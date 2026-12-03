@@ -9,18 +9,25 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 internal object SupatermComposerClipboard {
-  fun write(context: Context, text: String, fragment: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+  private val htmlOpenTagRegex = Regex("<html(?=[\\s>])", RegexOption.IGNORE_CASE)
+  private val htmlFragmentAttrRegex =
+    Regex(
+      """^(?:\s*<!DOCTYPE[^>]*>)?\s*<(?:html|div|pre)\b[^>]*""" +
+        """\bdata-supaterm-context-fragment=(?:"[^"]+"|'[^']+')""",
+      RegexOption.IGNORE_CASE
+    )
+
+  private fun hasContextFragmentAttribute(html: String): Boolean =
+    htmlFragmentAttrRegex.containsMatchIn(html)
+
+  private fun filterFragment(text: String, fragment: String): String? {
     val payload = try {
       JSONObject(fragment)
     } catch (_: Exception) {
       null
     }
     val records = payload?.optJSONArray("records")
-    if (payload == null || records == null) {
-      clipboard.setPrimaryClip(ClipData.newPlainText("supaterm", text))
-      return
-    }
+    if (payload == null || records == null) return null
     val all = (0 until records.length()).map { records.getJSONObject(it) }
     val selected = all.filter { text.contains("/${it.optString("contextId")})") }.toMutableList()
     val screenshots = selected.map { it.optString("screenshotContextId") }.toSet()
@@ -30,22 +37,54 @@ internal object SupatermComposerClipboard {
           !selected.contains(it)
       }
     )
-    payload.put("records", JSONArray(selected))
-    val encoded = java.net.URLEncoder.encode(payload.toString(), "UTF-8").replace("+", "%20")
-    val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    clipboard.setPrimaryClip(
-      if (selected.isEmpty()) {
-        ClipData.newPlainText(
-          "supaterm",
-          text
-        )
-      } else {
-        ClipData.newHtmlText(
-          "supaterm",
-          text,
-          "<pre data-supaterm-context-fragment=\"$encoded\">$escaped</pre>"
-        )
+    return if (selected.isEmpty()) {
+      null
+    } else {
+      payload.put("records", JSONArray(selected))
+      java.net.URLEncoder.encode(payload.toString(), "UTF-8").replace("+", "%20")
+    }
+  }
+
+  private fun htmlWithFragment(existingHtml: String?, text: String, encoded: String): String =
+    when {
+      existingHtml.isNullOrEmpty() -> {
+        val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        "<pre data-supaterm-context-fragment=\"$encoded\">$escaped</pre>"
       }
+      hasContextFragmentAttribute(existingHtml) -> existingHtml
+      else -> {
+        val match = htmlOpenTagRegex.find(existingHtml)
+        if (match != null) {
+          existingHtml.replaceRange(
+            match.range,
+            "${match.value} data-supaterm-context-fragment=\"$encoded\""
+          )
+        } else {
+          "<div data-supaterm-context-fragment=\"$encoded\">$existingHtml</div>"
+        }
+      }
+    }
+
+  fun write(context: Context, text: String, fragment: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val encoded = filterFragment(text, fragment)
+    clipboard.setPrimaryClip(
+      if (encoded == null) {
+        ClipData.newPlainText("supaterm", text)
+      } else {
+        ClipData.newHtmlText("supaterm", text, htmlWithFragment(null, text, encoded))
+      }
+    )
+  }
+
+  fun attach(context: Context, text: String, fragment: String, expectedText: String? = null) {
+    val encoded = filterFragment(text, fragment) ?: return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = clipboard.primaryClip
+    val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
+    if (item?.text?.toString() != (expectedText ?: text)) return
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText("supaterm", text, htmlWithFragment(item.htmlText, text, encoded))
     )
   }
 
@@ -68,6 +107,19 @@ class SupatermComposerEditorModule : Module() {
 
     AsyncFunction("writeContextClipboard") { text: String, fragment: String ->
       SupatermComposerClipboard.write(requireNotNull(appContext.reactContext), text, fragment)
+    }
+
+    AsyncFunction("attachContextClipboard") {
+        text: String,
+        fragment: String,
+        expectedText: String?
+      ->
+      SupatermComposerClipboard.attach(
+        requireNotNull(appContext.reactContext),
+        text,
+        fragment,
+        expectedText
+      )
     }
 
     View(SupatermComposerEditorView::class) {

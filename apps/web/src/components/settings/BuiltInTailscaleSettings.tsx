@@ -74,7 +74,7 @@ export function BuiltInTailscaleSettings({
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt("Could not copy the Tailscale address"),
+        title: gt`Could not copy the Tailscale address`,
         description: error.message,
       }),
   });
@@ -109,7 +109,7 @@ export function BuiltInTailscaleSettings({
               phase: "failed",
               message: failureMessage(
                 squashAtomCommandFailure(result),
-                gt("Could not start Tailscale sign-in. Try again."),
+                gt`Could not start Tailscale sign-in. Try again.`,
               ),
             },
       );
@@ -120,7 +120,7 @@ export function BuiltInTailscaleSettings({
       pending?.close();
       setSignIn({
         phase: "failed",
-        message: gt("Tailscale returned a sign-in link that is not a web address."),
+        message: gt`Tailscale returned a sign-in link that is not a web address.`,
       });
       return;
     }
@@ -133,16 +133,15 @@ export function BuiltInTailscaleSettings({
     setSignIn(
       opened._tag === "Success"
         ? { phase: "browser" }
-        : { phase: "failed", message: gt("Could not open the Tailscale sign-in page.") },
+        : { phase: "failed", message: gt`Could not open the Tailscale sign-in page.` },
     );
   };
 
   const signOut = async () => {
     if (signingOut) return;
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Sign out of Tailscale?\nThis machine leaves your tailnet. Devices using its Tailscale address lose access until you sign in again.",
-      ),
+      gt`Sign out of Tailscale?
+This machine leaves your tailnet. Devices using its Tailscale address lose access until you sign in again.`,
       { variant: "destructive" },
     );
     if (confirmed !== true || !readEnvironmentScope(environmentId, AuthAccessWriteScope)) return;
@@ -152,8 +151,8 @@ export function BuiltInTailscaleSettings({
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
-        title: gt("Could not sign out of Tailscale"),
-        description: failureMessage(squashAtomCommandFailure(result), gt("Try again.")),
+        title: gt`Could not sign out of Tailscale`,
+        description: failureMessage(squashAtomCommandFailure(result), gt`Try again.`),
       });
     }
   };
@@ -161,7 +160,7 @@ export function BuiltInTailscaleSettings({
   const accountAction =
     view.account?.action === "sign-in" && canSignIn ? (
       <Button size="sm" disabled={signIn.phase === "requesting"} onClick={() => void startSignIn()}>
-        {signIn.phase === "requesting" ? gt("Opening Tailscale…") : gt("Sign in…")}
+        {signIn.phase === "requesting" ? gt`Opening Tailscale…` : gt`Sign in…`}
       </Button>
     ) : view.account?.action === "sign-out" && canSignOut ? (
       <Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()}>
@@ -175,7 +174,7 @@ export function BuiltInTailscaleSettings({
       data-tailnet-environment={environmentId}
     >
       <SettingsRow
-        title={gt("Serve over Tailscale")}
+        title={gt`Serve over Tailscale`}
         description={view.summary}
         managed={view.serveManaged}
         status={
@@ -188,7 +187,7 @@ export function BuiltInTailscaleSettings({
             checked={settings.enabled}
             disabled={!canWrite || (!available && !settings.enabled)}
             onCheckedChange={(enabled) => patch({ enabled })}
-            aria-label={gt("Serve over built-in Tailscale")}
+            aria-label={gt`Serve over built-in Tailscale`}
           />
         }
       />
@@ -232,7 +231,7 @@ export function BuiltInTailscaleSettings({
       ) : null}
       {view.kind === "running" ? (
         <SettingsRow
-          title={gt("Address", { $context: "network address of this machine" })}
+          title={gt({ context: "network address of this machine" })`Address`}
           description={
             <>
               <span className="block select-text">{view.address ?? view.dnsName}</span>
@@ -261,7 +260,7 @@ export function BuiltInTailscaleSettings({
               <Button
                 size="icon-sm"
                 variant="outline"
-                aria-label={isCopied ? gt("Copied") : gt("Copy Tailscale address")}
+                aria-label={isCopied ? gt`Copied` : gt`Copy Tailscale address`}
                 onClick={() => copyToClipboard(view.address ?? "", undefined)}
               >
                 {isCopied ? <CheckIcon /> : <CopyIcon />}
@@ -273,7 +272,7 @@ export function BuiltInTailscaleSettings({
       {available ? (
         <>
           <SettingsRow
-            title={gt("Limit access to your Tailscale account")}
+            title={gt`Limit access to your Tailscale account`}
             description={tailnetAdmissionDescription(settings, ownerLogin, m)}
             managed={admissionManaged}
             control={
@@ -281,7 +280,7 @@ export function BuiltInTailscaleSettings({
                 checked={settings.admission === "owner"}
                 disabled={!canWrite}
                 onCheckedChange={(owner) => patch({ admission: owner ? "owner" : "tailnet" })}
-                aria-label={gt("Limit access to your Tailscale account")}
+                aria-label={gt`Limit access to your Tailscale account`}
               />
             }
           >
@@ -294,7 +293,7 @@ export function BuiltInTailscaleSettings({
                       <Button
                         size="icon-micro"
                         variant="ghost-muted"
-                        aria-label={gt("Remove {login}", { login })}
+                        aria-label={gt`Remove ${{ login }}`}
                         disabled={allowedLoginsLocked}
                         onClick={() =>
                           patch({
@@ -351,10 +350,8 @@ function HostnameRow({
     }
     if (running) {
       const confirmed = await requestConfirmDialog(
-        gt(
-          "Rename this machine to {next}?\nBuilt-in Tailscale restarts with a new address. Saved routes that use {value} stop working.",
-          { next, value },
-        ),
+        gt`Rename this machine to ${{ next }}?
+Built-in Tailscale restarts with a new address. Saved routes that use ${{ value }} stop working.`,
       );
       if (confirmed !== true) return;
     }
@@ -363,14 +360,14 @@ function HostnameRow({
   };
   return (
     <SettingsRow
-      title={gt("Machine name")}
+      title={gt`Machine name`}
       description={m(TAILNET_MACHINE_NAME_DESCRIPTION)}
       status={error ? <span className="block text-destructive">{error}</span> : null}
       managed={managed}
       control={
         <Input
           size="sm"
-          aria-label={gt("Tailscale machine name")}
+          aria-label={gt`Tailscale machine name`}
           autoCapitalize="none"
           spellCheck={false}
           disabled={disabled}

@@ -34,11 +34,7 @@ export function agentControlledBrowserCloseConfirmation(
     ].join("\n");
   }
   return [
-    m(
-      msg("Close {count} browsers while the agent is using them?", {
-        count: activeBrowserCount,
-      }),
-    ),
+    m(msg`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`),
     m(
       msg(
         "The agent is actively controlling these browsers. Closing them may interrupt the current browser actions.",

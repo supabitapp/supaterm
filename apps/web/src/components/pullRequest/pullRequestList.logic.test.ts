@@ -16,6 +16,7 @@ import {
   findProjectForRepository,
   findScopedProject,
   mergePullRequestLists,
+  samePullRequestListCursors,
   pullRequestEntryKey,
   pullRequestListAnsweredEmpty,
   groupPullRequestsByInvolvement,
@@ -431,6 +432,23 @@ describe("remembered pull request list controls", () => {
       writePullRequestListPreferences({ involvement: "all", state: "open" }, denied),
     ).not.toThrow();
   });
+
+  it("keeps every control when long text is remembered", () => {
+    const storage = makeStorage();
+    const [long, kept] = [`${"a".repeat(198)}🇺🇸 rest`, "a".repeat(198)];
+    const labels = Array.from({ length: 11 }, (_, index) => `label-${index}`);
+    const text = (value: string) => ({ host: value, q: value, author: value });
+    const controls = { involvement: "authored", state: "merged" } as const;
+    writePullRequestListPreferences(
+      { ...controls, ...text(long), labels: [long, ...labels] },
+      storage,
+    );
+    expect(readPullRequestListPreferences(storage)).toEqual({
+      ...controls,
+      ...text(kept),
+      labels: [kept, ...labels.slice(0, 9)],
+    });
+  });
 });
 
 const ENV_1 = "env-1" as EnvironmentId;
@@ -591,6 +609,27 @@ describe("merging the environments' own listings", () => {
         detail: null,
       },
     ]);
+  });
+
+  it("tells a continuation answered with the cursors it asked with from one that moved on", () => {
+    const asked = { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "b" } };
+
+    expect(
+      samePullRequestListCursors(
+        { [ENV_1]: { "github.com acme/web": "b", "github.com acme/docs": "a" } },
+        asked,
+      ),
+    ).toBe(true);
+    expect(samePullRequestListCursors({ [ENV_1]: { "github.com acme/docs": "a" } }, asked)).toBe(
+      false,
+    );
+    expect(
+      samePullRequestListCursors(
+        { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "c" } },
+        asked,
+      ),
+    ).toBe(false);
+    expect(samePullRequestListCursors(asked, null)).toBe(false);
   });
 
   it("keeps continuations from every project batch on the same environment", () => {

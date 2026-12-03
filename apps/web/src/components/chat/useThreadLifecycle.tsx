@@ -625,10 +625,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           icon={<ClockSnoozeIcon />}
           label={
             snoozeWake && snoozeWake !== "now"
-              ? gt("Snoozed, {remaining} left", { remaining: snoozeWake })
-              : gt("Snoozed", { $context: "thread status" })
+              ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
+              : gt({ context: "thread status" })`Snoozed`
           }
-          actionLabel={isUnsnoozing ? gt("Waking...") : gt("Wake now")}
+          actionLabel={isUnsnoozing ? gt`Waking...` : gt`Wake now`}
           actionDisabled={!canOperateThread || isUnsnoozing}
           onAction={() => void handleUnsnoozeActiveThreadStable()}
         />
@@ -638,18 +638,18 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         icon={<CircleCheckIcon />}
         label={
           activeDoneAt
-            ? gt("Done {time}", { time: formatRelativeTimeLabel(activeDoneAt, nowMs) })
-            : gt("Done", { $context: "thread status" })
+            ? gt`Done ${{ time: formatRelativeTimeLabel(activeDoneAt, nowMs) }}`
+            : gt({ context: "thread status" })`Done`
         }
-        actionLabel={isReopening ? gt("Reopening...") : gt("Reopen")}
+        actionLabel={isReopening ? gt`Reopening...` : gt`Reopen`}
         actionDisabled={!canOperateThread || isReopening}
         onAction={() => void handleReopenActiveThreadStable()}
       />
     ) : activeThreadWokeVisible ? (
       <ThreadStatusLine
         icon={<ClockSnoozeIcon />}
-        label={gt("Woke from snooze")}
-        actionLabel={gt("Dismiss")}
+        label={gt`Woke from snooze`}
+        actionLabel={gt`Dismiss`}
         onAction={acknowledgeActiveThreadWokeStable}
       />
     ) : null;
@@ -677,7 +677,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       }
       if (markDoneAndAdvance(activeThreadRef)) return;
       void markThreadDone(activeThreadRef).then(
-        toastThreadActionFailure(gt("Failed to mark thread as Done")),
+        toastThreadActionFailure(gt`Failed to mark thread as Done`),
       );
     },
     "thread.pin": ({ event }) => {

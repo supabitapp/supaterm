@@ -57,12 +57,13 @@ Leave the field blank to use the managed runtime, or a compatible executable on
 
 ## Update the managed runtime
 
-In web or desktop provider settings, choose **Update Antigravity** when an update
-is available. Supaterm checks Google's CLI release channel while provider update checks
+An outdated managed runtime updates with your other providers from the sidebar **Update**
+button (see [Updating](updating.md)). In web or desktop provider settings, you can also choose
+**Update Antigravity** when an update is available. Supaterm checks Google's CLI release channel while provider update checks
 are enabled. Installing or reinstalling also checks that channel. Updates keep
 your profile and existing runtime available if the new release fails validation.
 
-Supaterm needs Antigravity 1.5 or newer and recommends 1.5.12 or newer. Sessions do not
+Supaterm needs Antigravity 1.5 or newer and recommends 1.5.22 or newer. Sessions do not
 start on an older runtime: update the managed runtime here, or update the executable
 a custom binary path or `PATH` points at. You may need to sign in again after
 updating from a runtime older than 1.5. Threads already running finish with their
@@ -107,6 +108,12 @@ Skills for every project go in `~/.gemini/config/skills` or
 on its own; to share a folder like that one, list it in `~/.gemini/config/skills.json`
 (or a project's `.agents/skills.json`), and Supaterm shows the skills it declares,
 honoring `inherits`, `include_only`, and `exclude`.
+
+MCP servers in `~/.gemini/config/mcp_config.json` are available in Antigravity threads.
+A new session waits up to 5 seconds for them to start before the first turn, so a broken
+server delays it. While that file lists servers,
+Antigravity does not write titles or commit messages, so Supaterm uses another provider
+for them when one is ready.
 
 Antigravity receives images and audio directly, and reads PDFs and text files as
 documents. Other attachments, including videos, are passed as a saved file path for
@@ -156,8 +163,9 @@ Supaterm does not support Antigravity goal status, pause, resume, or clear comma
 ## Check access and troubleshoot
 
 Open **Usage > Limits** to see the remaining Gemini and shared Claude/GPT allowances
-for Google sign-ins. Each group has separate five-hour and weekly limits and reset
-times. Limits refresh with provider status and include usage outside Supaterm.
+for Google sign-ins. Supaterm reads them with `agy usage`, which needs Antigravity 1.5.22
+or newer. Each group has separate five-hour and weekly limits and reset times. Limits
+refresh with provider status, at most every five minutes, and include usage outside Supaterm.
 
 A server restart keeps your Google sign-in. The provider shows the saved account
 until a session, a refresh, or a sign-out reports something new.

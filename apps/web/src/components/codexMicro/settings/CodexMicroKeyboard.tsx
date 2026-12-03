@@ -101,8 +101,8 @@ function AgentKey({
       id={view.key}
       label={
         view.label
-          ? gt("Agent key {number}: {label}", { number: view.number, label: view.label })
-          : gt("Agent key {number}", { number: view.number })
+          ? gt`Agent key ${{ number: view.number }}: ${{ label: view.label }}`
+          : gt`Agent key ${{ number: view.number }}`
       }
       hint={[status, hint].filter(Boolean).join(" · ") || undefined}
       pressed={pressed}
@@ -141,10 +141,7 @@ function ActionKey({
   return (
     <KeyboardKey
       id={slot}
-      label={gt("{keycap} keycap: {action}", {
-        keycap: keycap.label,
-        action: codexMicroActionLabel(resolveCodexMicroSlotAction(keySlot), m),
-      })}
+      label={gt`${{ keycap: keycap.label }} keycap: ${{ action: codexMicroActionLabel(resolveCodexMicroSlotAction(keySlot), m) }}`}
       pressed={pressed}
       className={cn(
         "rounded-xl border-border/70 bg-card text-foreground/80",
@@ -219,7 +216,7 @@ export function CodexMicroKeyboard({
     <div className="grid grid-cols-4 gap-2 rounded-2xl border border-border/60 bg-muted/60 p-2.5 shadow-xs/5">
       <KeyboardKey
         id="knob"
-        label={gt("Knob: {mode}", { mode: knobLabel })}
+        label={gt`Knob: ${{ mode: knobLabel }}`}
         pressed={pressedKey === "knob"}
         className="w-14 rounded-full border-border/70 bg-background"
         onSelect={onSelect}
@@ -229,8 +226,8 @@ export function CodexMicroKeyboard({
       {agentKeys.slice(0, 2).map(agentKey)}
       <KeyboardKey
         id="stick"
-        label={gt("Analog stick")}
-        hint={gt("Choose what each direction triggers")}
+        label={gt`Analog stick`}
+        hint={gt`Choose what each direction triggers`}
         pressed={pressedKey === "stick"}
         className="w-14 rounded-xl border-border/70 bg-muted"
         onSelect={onSelect}

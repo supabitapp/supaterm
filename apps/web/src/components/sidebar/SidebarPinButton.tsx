@@ -25,18 +25,18 @@ export function SidebarPinButton({
     pinned && confirmThreadUnpin
       ? confirm.bind("unpin", onUnpin)
       : { onClick: pinned ? onUnpin : onPin };
-  const label = pinned ? gt("Unpin thread") : gt("Pin thread");
+  const label = pinned ? gt`Unpin thread` : gt`Pin thread`;
   return (
     <InlineConfirmTooltip
       armed={armed}
       required={pinned && confirmThreadUnpin}
       tip={label}
-      armedTip={gt("Click again to unpin")}
+      armedTip={gt`Click again to unpin`}
       shortcut={shortcut}
       render={
         <button
           type="button"
-          aria-label={armed ? gt("Confirm unpin") : label}
+          aria-label={armed ? gt`Confirm unpin` : label}
           {...target}
           onClick={(event) => {
             event.preventDefault();

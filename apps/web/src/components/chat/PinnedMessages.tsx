@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import type { ThreadPinnedMessage } from "@supaterm/contracts";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { PinIcon, PinOffIcon } from "@supaterm/icons";
@@ -34,7 +34,7 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
   const pinned = ctx.pinnedItemIds.has(projectedItem.sourceItemId);
   if (ctx.onTogglePinnedMessage === null) return null;
   const onToggle = ctx.onTogglePinnedMessage;
-  const label = pinned ? gt("Unpin message") : gt("Pin message");
+  const label = pinned ? gt`Unpin message` : gt`Pin message`;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -85,10 +85,7 @@ export function PinnedMessagesMenu({
                   variant="ghost-muted"
                   size="sm"
                   className="shrink-0 [-webkit-app-region:no-drag]"
-                  aria-label={gt(
-                    "{count, plural, one {{count} pinned message} other {{count} pinned messages}}",
-                    { count: pins.length },
-                  )}
+                  aria-label={gt`${plural({ count: pins.length }, { one: part`${{ count: pins.length }} pinned message`, other: part`${{ count: pins.length }} pinned messages` })}`}
                 />
               }
             />
@@ -119,10 +116,10 @@ export function PinnedMessagesMenu({
                   <span aria-hidden className="mt-[9px] h-0.5 w-3 shrink-0 rounded-full bg-info" />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="line-clamp-2 text-sm break-words">
-                      {pin.preview === "" ? gt("Message with attachments") : pin.preview}
+                      {pin.preview === "" ? gt`Message with attachments` : pin.preview}
                     </span>
                     <span className="text-muted-foreground text-xs tabular-nums">
-                      {pin.role === "user" ? gt("You · {time}", { time: sentAt }) : sentAt}
+                      {pin.role === "user" ? gt`You · ${{ time: sentAt }}` : sentAt}
                     </span>
                   </span>
                 </button>
@@ -135,7 +132,7 @@ export function PinnedMessagesMenu({
                             type="button"
                             size="icon-xs"
                             variant="ghost-muted"
-                            aria-label={gt("Unpin message")}
+                            aria-label={gt`Unpin message`}
                             onClick={() => onUnpin(pin)}
                           />
                         }

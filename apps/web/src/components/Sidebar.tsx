@@ -176,6 +176,7 @@ import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../state/olderDoneSh
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import {
   buildThreadRouteParams,
@@ -277,7 +278,7 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import { m } from "../i18n/messages";
-import { msg, useGT, T, useMessages } from "gt-react";
+import { msg, useGT, T, useMessages, plural, part } from "gt-react";
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -338,10 +339,9 @@ const NO_HIDDEN_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
 // Done-tail paging: recent history is the common lookup; the deep tail
 // stays behind an explicit Show more.
-const THREAD_NAVIGATION_COMMANDS: ReadonlyArray<KeybindingCommand> = [
+const THREAD_TRAVERSAL_COMMANDS: ReadonlyArray<KeybindingCommand> = [
   "thread.previous",
   "thread.next",
-  ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
 const DONE_TAIL_INITIAL_COUNT = 10;
 const DONE_TAIL_PAGE_COUNT = 25;
@@ -837,7 +837,7 @@ function useSidebarLookups() {
     projectGroups.map((project) => [project.projectKey, project] as const),
   );
   const projectScopeItems = [
-    { value: "all", label: gt("All", { $context: "project scope filter, every project" }) },
+    { value: "all", label: gt({ context: "project scope filter, every project" })`All` },
     ...pickableProjectGroups(projectGroups).map((project) => ({
       value: project.projectKey,
       label: project.displayName,
@@ -978,8 +978,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy path"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to copy path`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     },
@@ -990,8 +990,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy branch"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to copy branch`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     },
@@ -1001,8 +1001,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy thread ID"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to copy thread ID`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
     },
@@ -1155,6 +1155,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
+  // An unsent draft lists no row but is still a route, so returning to the
+  // previous thread counts as a new route; null is left for Settings' gap.
+  const routeRevealKey =
+    routeRowThreadKey === null && routeTarget?.kind === "draft"
+      ? `draft:${routeTarget.draftId}`
+      : routeRowThreadKey;
+
   const delegatedUnderParent = useDelegatedUnderParent();
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
@@ -1162,11 +1169,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // already lists the row; the active row's ref callback scrolls to it.
   const { widensScope: revealWidensScope } = resolveSidebarRouteReveal({
     reveal: routeReveal,
-    routeKey: routeRowThreadKey,
+    routeKey: routeRevealKey,
     routeKeyInPlace,
     scope: chosenScope,
     delegatedUnderParent,
-    findThread: (key) => threads.find((candidate) => threadShellKey(candidate) === key),
+    // An unsent draft's key names no thread, so it never scans the list.
+    findThread: (key) =>
+      key === routeRowThreadKey
+        ? threads.find((candidate) => threadShellKey(candidate) === key)
+        : undefined,
   });
   const sidebarScope = revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope;
   const {
@@ -1190,7 +1201,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedEnvironmentScopeId,
     setPersistedProjectScopeKeys,
   ]);
-  const revealActiveRow = useActiveRowReveal(routeReveal, routeRowThreadKey, routeKeyInPlace);
+  const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const scopeKey =
     scopedEnvironmentId === null && projectScopeKeys.length === 0
       ? null
@@ -1468,7 +1479,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const trimmed = title.trim();
       setRenamingThreadRef(null);
       if (trimmed.length === 0) {
-        toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+        toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
         return;
       }
       if (trimmed === originalTitle) return;
@@ -1481,8 +1492,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to rename thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Failed to rename thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -1534,19 +1545,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const orderedKeys = orderedThreadKeysRef.current;
     const doneKeys = doneThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
-    const currentIndex = orderedKeys.indexOf(threadKey);
-    const nextCardKey =
+    const anchorKey = routeThreadKey === threadKey ? routeRowThreadKey : null;
+    const currentIndex = orderedKeys.indexOf(anchorKey ?? threadKey);
+    const nextCardRefs =
       currentIndex === -1
-        ? null
-        : ([...orderedKeys.slice(currentIndex + 1), ...orderedKeys.slice(0, currentIndex)].find(
-            (key) => !doneKeys.has(key) && !snoozedKeys.has(key) && !coParkingKeys?.has(key),
-          ) ?? null);
-    const nextThread = nextCardKey ? threadByKeyRef.current.get(nextCardKey) : null;
-    return nextThread
-      ? () => navigateToThread(scopeThreadRef(nextThread.environmentId, nextThread.id))
-      : shell
-        ? () => void handleNewThread(scopeProjectRef(shell.environmentId, shell.projectId))
-        : () => void router.navigate({ to: "/" });
+        ? []
+        : [...orderedKeys.slice(currentIndex + 1), ...orderedKeys.slice(0, currentIndex)].flatMap(
+            (key) => {
+              const thread = threadByKeyRef.current.get(key);
+              return thread &&
+                !doneKeys.has(key) &&
+                !snoozedKeys.has(key) &&
+                !coParkingKeys?.has(key)
+                ? [scopeThreadRef(thread.environmentId, thread.id)]
+                : [];
+            },
+          );
+    return () => {
+      // Another client can delete, mark done or snooze a candidate while the park is pending.
+      const now = new Date().toISOString();
+      const nextRef = nextCardRefs.find((ref) => {
+        const thread = readThreadShell(ref);
+        return (
+          thread !== null && thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now })
+        );
+      });
+      if (nextRef) navigateToThread(nextRef);
+      else if (shell) void handleNewThread(scopeProjectRef(shell.environmentId, shell.projectId));
+      else void router.navigate({ to: "/" });
+    };
   };
 
   const attemptMarkDone = (
@@ -1569,8 +1596,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Failed to mark thread as Done"),
-              description: error instanceof Error ? error.message : gt("An error occurred."),
+              title: gt`Failed to mark thread as Done`,
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
             }),
           );
         }
@@ -1593,8 +1620,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
+  const attemptMarkDoneStable = useStableCallback(attemptMarkDone);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level markDoneAndAdvance registry
-  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDone), [attemptMarkDone]);
+  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDoneStable), [attemptMarkDoneStable]);
   // Navigation skips threads marked done in this batch, since they all leave together. Pinned and
   // snoozed rows ARE included: marking done clears the pin and the snooze, so they park too.
   const markThreadsDone = (threadKeys: readonly string[]) => {
@@ -1613,8 +1641,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to reopen thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Failed to reopen thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -1628,8 +1656,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to wake thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Failed to wake thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -1717,7 +1745,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     restoreDragScroll();
     const threads = contextDragThreads();
     const title =
-      threadByKeyRef.current.get(contextDragKeyRef.current ?? "")?.title.trim() || gt("Thread");
+      threadByKeyRef.current.get(contextDragKeyRef.current ?? "")?.title.trim() || gt`Thread`;
     moveThreadContextDragGhost(
       point,
       { title, count: threads.length },
@@ -1814,8 +1842,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to pin thread"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Failed to pin thread`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -1823,11 +1851,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const attemptUnpin = (threadRef: ScopedThreadRef) =>
     void confirmAndUnpinThread(threadRef).then((result) =>
-      toastThreadActionFailure(gt("Failed to unpin thread"), result),
+      toastThreadActionFailure(gt`Failed to unpin thread`, result),
     );
   const attemptUnpinWithoutDialog = (threadRef: ScopedThreadRef) =>
     void unpinThread(threadRef).then((result) =>
-      toastThreadActionFailure(gt("Failed to unpin thread"), result),
+      toastThreadActionFailure(gt`Failed to unpin thread`, result),
     );
 
   const handleGroupDragStart = () => {
@@ -2125,7 +2153,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             stackedThreadToast({
               type: "error",
               title,
-              description: error instanceof Error ? error.message : gt("An error occurred."),
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
             }),
           );
         }
@@ -2136,7 +2164,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           markingDoneThreadKeysRef.current.add(activeKey);
           const navigateAfterMarkDone = planForwardNavigation(activeKey);
           if (navigateAfterMarkDone) departRouteThread(activeKey);
-          const done = await run(markThreadDone(threadRef), gt("Failed to mark thread as Done"));
+          const done = await run(markThreadDone(threadRef), gt`Failed to mark thread as Done`);
           markingDoneThreadKeysRef.current.delete(activeKey);
           if (
             done &&
@@ -2153,17 +2181,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         case "move-active":
-          if (plan.unpin && !(await run(unpinThread(threadRef), gt("Failed to unpin thread"))))
+          if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
             return;
-          if (plan.reopen && !(await run(reopenThread(threadRef), gt("Failed to reopen thread"))))
+          if (plan.reopen && !(await run(reopenThread(threadRef), gt`Failed to reopen thread`)))
             return;
-          if (plan.unsnooze) await run(unsnoozeThread(threadRef), gt("Failed to wake thread"));
+          if (plan.unsnooze) await run(unsnoozeThread(threadRef), gt`Failed to wake thread`);
           return;
         case "pin":
           if (
             !(await run(
               pinThread(threadRef, plan.orderKey === undefined ? {} : { orderKey: plan.orderKey }),
-              gt("Failed to pin thread"),
+              gt`Failed to pin thread`,
             ))
           )
             return;
@@ -2181,7 +2209,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               scopeThreadRef(thread.environmentId, thread.id),
               assignment.orderKey,
             ),
-            gt("Failed to reorder pinned threads"),
+            gt`Failed to reorder pinned threads`,
           ))
         )
           return;
@@ -2237,9 +2265,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Failed to snooze thread"),
+              title: gt`Failed to snooze thread`,
               description:
-                outcome.error instanceof Error ? outcome.error.message : gt("An error occurred."),
+                outcome.error instanceof Error ? outcome.error.message : gt`An error occurred.`,
             }),
           );
           return;
@@ -2310,14 +2338,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               : []),
             {
               id: "mark-done",
-              label: gt("Mark as Done ({count})", { count: String(count) }),
+              label: gt`Mark as Done (${{ count: String(count) }})`,
               disabled: markingDoneThreads.length === 0 || !canOperateThreads(markingDoneThreads),
             },
             ...(canSnoozeSelection
               ? [
                   {
                     id: "snooze",
-                    label: gt("Snooze ({count})", { count }),
+                    label: gt`Snooze (${{ count }})`,
                     disabled: !canOperateThreads(selectedThreads),
                     children: [
                       ...snoozePresets.map((preset) => ({
@@ -2328,7 +2356,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       })),
                       {
                         id: "snooze:custom",
-                        label: gt("Custom…"),
+                        label: gt`Custom…`,
                         separatorBefore: snoozePresets.length > 0,
                         disabled: !canOperateThreads(selectedThreads),
                       },
@@ -2346,10 +2374,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   },
                 ]
               : []),
-            { id: "mark-unread", label: gt("Mark unread ({count})", { count }) },
+            { id: "mark-unread", label: gt`Mark unread (${{ count }})` },
             {
               id: "delete",
-              label: gt("Delete ({count})", { count }),
+              label: gt`Delete (${{ count }})`,
               destructive: true,
               disabled: !canOperateThreads(selectedThreads),
             },
@@ -2408,13 +2436,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 type: "error",
                 title:
                   snoozedThreadRefs.length > 0
-                    ? gt(
-                        "{count, plural, one {Failed to snooze {count} thread} other {Failed to snooze {count} threads}}",
-                        { count: failures.length },
-                      )
-                    : gt("Failed to snooze threads"),
+                    ? gt`${plural({ count: failures.length }, { one: part`Failed to snooze ${{ count: failures.length }} thread`, other: part`Failed to snooze ${{ count: failures.length }} threads` })}`
+                    : gt`Failed to snooze threads`,
                 description:
-                  firstError instanceof Error ? firstError.message : gt("An error occurred."),
+                  firstError instanceof Error ? firstError.message : gt`An error occurred.`,
               }),
             );
           }
@@ -2500,9 +2525,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to delete threads"),
-            description:
-              firstError instanceof Error ? firstError.message : gt("An error occurred."),
+            title: gt`Failed to delete threads`,
+            description: firstError instanceof Error ? firstError.message : gt`An error occurred.`,
           }),
         );
       }
@@ -2630,6 +2654,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
                 hasCompletedRun: thread.latestRun?.completedAt != null,
+                canMoveWorkspace:
+                  thread.lineage.relationshipToParent !== "subagent" &&
+                  threadCanStartHandoff(thread.handoff) &&
+                  readCanMoveThreadWorkspace(threadRef.environmentId),
                 canContinueElsewhere:
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
@@ -2705,8 +2733,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("Could not create thread"),
-                  description: error instanceof Error ? error.message : gt("An error occurred."),
+                  title: gt`Could not create thread`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
                 }),
               );
             }
@@ -2732,7 +2760,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             if (result._tag === "Success") {
               toastManager.add({
                 type: "success",
-                title: gt("Project created"),
+                title: gt`Project created`,
                 description: thread.title,
               });
             } else if (!isAtomCommandInterrupted(result)) {
@@ -2740,8 +2768,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("Could not turn thread into a project"),
-                  description: error instanceof Error ? error.message : gt("An error occurred."),
+                  title: gt`Could not turn thread into a project`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
                 }),
               );
             }
@@ -2758,8 +2786,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("Failed to update automatic completion"),
-                  description: error instanceof Error ? error.message : gt("An error occurred."),
+                  title: gt`Failed to update automatic completion`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
                 }),
               );
             }
@@ -2767,6 +2795,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "rename":
             startThreadRename(threadRef, thread.title);
+            return;
+          case "move-workspace":
+            openThreadWorkspaceDialog(threadRef, "project");
             return;
           case "continue-elsewhere":
             openThreadHandoffDialog(threadRef);
@@ -2790,8 +2821,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("Path unavailable"),
-                  description: gt("This thread does not have a workspace path to copy."),
+                  title: gt`Path unavailable`,
+                  description: gt`This thread does not have a workspace path to copy.`,
                 }),
               );
               return;
@@ -2812,7 +2843,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "archive": {
             if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt('Archive thread "{title}"?', { title: thread.title })),
+                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
             }
@@ -2828,9 +2859,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: didArchive
-                    ? gt("Thread archived, but navigation failed")
-                    : gt("Failed to archive thread"),
-                  description: error instanceof Error ? error.message : gt("An error occurred."),
+                    ? gt`Thread archived, but navigation failed`
+                    : gt`Failed to archive thread`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
                 }),
               );
               return;
@@ -2853,8 +2884,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("Failed to delete thread"),
-                  description: error instanceof Error ? error.message : gt("An error occurred."),
+                  title: gt`Failed to delete thread`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
                 }),
               );
               return;
@@ -2899,22 +2930,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return { terminalOpen, previewOpen };
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers thread traversal and jump commands with the dispatcher for the sidebar's lifetime
-  useEffect(
-    () =>
+  useEffect(() => {
+    const scope = (commands: ReadonlyArray<KeybindingCommand>, capture: boolean) =>
       registerCommands(
         Object.fromEntries(
-          THREAD_NAVIGATION_COMMANDS.map((command) => [
+          commands.map((command) => [
             command,
             (invocation: CommandInvocation) => navigateForCommand(command, invocation),
           ]),
         ),
         {
+          capture,
           when: () => !isCommandPaletteOpen() && !isModelPickerOpen(),
           context: () => readRoutePanelsOpen(),
         },
-      ),
-    [],
-  );
+      );
+    // Traversal runs before a focused editor can consume the key. Jumps wait for the
+    // bubble phase, so a focused widget that uses the same keys keeps them.
+    const disposers = [
+      scope(THREAD_TRAVERSAL_COMMANDS, true),
+      scope(THREAD_JUMP_KEYBINDING_COMMANDS, false),
+    ];
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  }, []);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
@@ -3024,11 +3064,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <span>
                     {doneCount > 0
                       ? scopedProjectGroups.length > 1
-                        ? gt("No active threads in these projects")
-                        : gt("No active threads in {scope}", { scope: scopeLabel })
+                        ? gt`No active threads in these projects`
+                        : gt`No active threads in ${{ scope: scopeLabel }}`
                       : scopedProjectGroups.length > 1
-                        ? gt("No threads in these projects yet")
-                        : gt("No threads in {scope} yet", { scope: scopeLabel })}
+                        ? gt`No threads in these projects yet`
+                        : gt`No threads in ${{ scope: scopeLabel }} yet`}
                   </span>
                   <button
                     type="button"
@@ -3040,8 +3080,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     {scopedProjectGroups.length > 0
-                      ? gt("Show all projects")
-                      : gt("Show all environments")}
+                      ? gt`Show all projects`
+                      : gt`Show all environments`}
                   </button>
                 </>
               ) : (
@@ -3185,7 +3225,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRenaming={renamingThreadKey === threadKey}
                           renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
                           onContextMenu={handleThreadContextMenu}
-                          onMarkDone={attemptMarkDone}
+                          onMarkDone={attemptMarkDoneStable}
                           onActionSweepStart={startActionSweep}
                           onReopen={attemptReopen}
                           onSnooze={attemptSnooze}
@@ -3251,11 +3291,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 marker="pinned-header"
                                 label={
                                   pinnedShelfVisible
-                                    ? gt("Pinned", { $context: "sidebar section" })
-                                    : gt("Pinned ({count})", {
-                                        count: pinnedThreads.length.toLocaleString(),
-                                        $context: "sidebar section",
-                                      })
+                                    ? gt({ context: "sidebar section" })`Pinned`
+                                    : gt({
+                                        context: "sidebar section",
+                                      })`Pinned (${{ count: pinnedThreads.length.toLocaleString() }})`
                                 }
                                 dragging={from !== null}
                                 isDropTarget={dragTargetSection === "pinned"}
@@ -3269,7 +3308,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarDragBoundary
                                 key="pinned-header"
                                 marker="pinned-header"
-                                label={gt("Pinned", { $context: "sidebar section" })}
+                                label={gt({ context: "sidebar section" })`Pinned`}
                                 visible={from !== null}
                                 isDropTarget={dragTargetSection === "pinned"}
                               />
@@ -3295,7 +3334,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarDragBoundary
                               key="pinned-divider"
                               marker="pinned-divider"
-                              label={gt("Active", { $context: "sidebar section" })}
+                              label={gt({ context: "sidebar section" })`Active`}
                               persistent={pinnedThreads.length > 0 && inboxCount > 0}
                               visible={from !== null}
                               isDropTarget={dragTargetSection === "active"}
@@ -3307,7 +3346,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionPlaceholder
                               key="active-placeholder"
                               marker="active-placeholder"
-                              label={gt("Active", { $context: "sidebar section" })}
+                              label={gt({ context: "sidebar section" })`Active`}
                               showHint={
                                 from !== null &&
                                 (inboxCount === 0 ||
@@ -3328,11 +3367,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               className="mt-auto"
                               label={
                                 workingShelfExpanded
-                                  ? gt("Working", { $context: "sidebar section" })
-                                  : gt("Working ({count})", {
-                                      count: String(workingThreads.length),
-                                      $context: "sidebar section",
-                                    })
+                                  ? gt({ context: "sidebar section" })`Working`
+                                  : gt({
+                                      context: "sidebar section",
+                                    })`Working (${{ count: String(workingThreads.length) }})`
                               }
                               toggle={{
                                 expanded: workingShelfExpanded,
@@ -3350,11 +3388,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               className={cn(!showWorkingShelf && "mt-auto")}
                               label={
                                 snoozedShelfExpanded
-                                  ? gt("Snoozed", { $context: "sidebar section" })
-                                  : gt("Snoozed ({count})", {
-                                      count: String(snoozedThreads.length),
-                                      $context: "sidebar section",
-                                    })
+                                  ? gt({ context: "sidebar section" })`Snoozed`
+                                  : gt({
+                                      context: "sidebar section",
+                                    })`Snoozed (${{ count: String(snoozedThreads.length) }})`
                               }
                               toggle={{
                                 expanded: snoozedShelfExpanded,
@@ -3378,11 +3415,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="done-header"
                               label={
                                 doneShelfExpanded
-                                  ? gt("Done", { $context: "sidebar section" })
-                                  : gt("Done ({count})", {
-                                      count: doneCount.toLocaleString(),
-                                      $context: "sidebar section",
-                                    })
+                                  ? gt({ context: "sidebar section" })`Done`
+                                  : gt({
+                                      context: "sidebar section",
+                                    })`Done (${{ count: doneCount.toLocaleString() }})`
                               }
                               dragging={from !== null}
                               isDropTarget={dragTargetSection === "done"}
@@ -3399,7 +3435,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionPlaceholder
                               key="done-placeholder"
                               marker="done-placeholder"
-                              label={gt("Done", { $context: "sidebar section" })}
+                              label={gt({ context: "sidebar section" })`Done`}
                               showHint={
                                 from !== null &&
                                 (renderedDoneThreads.length === 0 ||
@@ -3426,21 +3462,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onClick={() => {
                           if (olderDoneShelf.loading) return;
                           olderDoneShelf.retry();
-                          showMoreDone();
+                          // A failed page was already counted when it was first asked for.
+                          if (!olderDoneShelf.failed) showMoreDone();
                         }}
                         className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground/55 hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default"
                       >
                         <PlusIcon aria-hidden className="size-4 shrink-0" />
                         {olderDoneShelf.loading
-                          ? gt("Loading")
+                          ? gt`Loading`
                           : olderDoneShelf.failed
-                            ? gt("Could not load older threads. Retry")
-                            : gt(
-                                "{count, plural, one {Show {count} more} other {Show {count} more}}",
-                                {
-                                  count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT),
-                                },
-                              )}
+                            ? gt`Could not load older threads. Retry`
+                            : gt`${plural({ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }, { one: part`Show ${{ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }} more`, other: part`Show ${{ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }} more` })}`}
                       </button>
                     </li>
                   ) : null}

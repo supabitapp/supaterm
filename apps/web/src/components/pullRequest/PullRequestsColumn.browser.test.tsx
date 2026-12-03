@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { observeKeyDown } from "../../shortcuts/dispatcher";
-import { PullRequestSearchInput } from "./PullRequestListFilters";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { PullRequestFiltersMenu, PullRequestSearchInput } from "./PullRequestListFilters";
 import { PullRequestsColumn } from "./PullRequestsColumn";
 
 import "~/index.css";
@@ -36,14 +37,14 @@ function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElemen
   );
 }
 
-function dispatchFindShortcut() {
+function dispatchFindShortcut(target: EventTarget = window) {
   const event = new KeyboardEvent("keydown", {
     key: "f",
     ctrlKey: true,
     bubbles: true,
     cancelable: true,
   });
-  window.dispatchEvent(event);
+  target.dispatchEvent(event);
   return event;
 }
 
@@ -60,6 +61,46 @@ describe("PullRequestsColumn find shortcut", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Search pull requests" }))
       .toHaveFocus();
+  });
+
+  it("ignores Cmd/Ctrl+F while a dialog is open", async () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    await using screen = await render(
+      <>
+        {createColumn(false, scrollRef)}
+        <div role="dialog">
+          <input aria-label="View name" />
+        </div>
+      </>,
+    );
+    const dialogInput = screen.getByRole("textbox", { name: "View name" });
+    await userEvent.click(dialogInput);
+    expect(dispatchFindShortcut(dialogInput.element()).defaultPrevented).toBe(false);
+    await expect.element(dialogInput).toHaveFocus();
+  });
+
+  it("ignores Cmd/Ctrl+F while a menu is open", async () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    await using screen = await render(
+      <>
+        {createColumn(false, scrollRef)}
+        <Menu>
+          <MenuTrigger>Sort</MenuTrigger>
+          <MenuPopup>
+            <MenuItem>Newest</MenuItem>
+          </MenuPopup>
+        </Menu>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+    const menu = page.getByRole("menu");
+    await expect.element(menu).toHaveFocus();
+
+    expect(dispatchFindShortcut(menu.element()).defaultPrevented).toBe(false);
+    await expect.element(menu).toHaveFocus();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Search pull requests" }))
+      .not.toHaveFocus();
   });
 });
 
@@ -158,5 +199,106 @@ describe("PullRequestsColumn condensed search", () => {
     await expect
       .element(page.getByRole("button", { name: "Search pull requests" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("PullRequestFiltersMenu keyboard focus", () => {
+  it("focuses Author and Labels search inputs when opened from the keyboard", async () => {
+    const onFilters = vi.fn();
+    const Icon = () => null;
+    await using screen = await render(
+      <PullRequestFiltersMenu
+        state="open"
+        stateOptions={[{ value: "open", label: "Open", Icon }]}
+        onState={() => {}}
+        involvement="all"
+        involvementOptions={[{ value: "all", label: "All", Icon }]}
+        onInvolvement={() => {}}
+        filters={{}}
+        onFilters={onFilters}
+        authorOptions={[
+          { actor: { login: "alice", name: null, avatarUrl: null }, count: 1, mergedCount: 0 },
+          { actor: { login: "julius", name: null, avatarUrl: null }, count: 2, mergedCount: 2 },
+        ]}
+        labelOptions={[
+          { name: "bug", color: "d73a4a", count: 3 },
+          { name: "docs", color: "0075ca", count: 1 },
+        ]}
+        optionScope={[]}
+        host={undefined}
+        hostOptions={[]}
+        onHost={() => {}}
+        server={undefined}
+        serverOptions={[]}
+        onServer={() => {}}
+        projects={[]}
+        projectId={undefined}
+        projectEnvironmentId={undefined}
+        unavailable={new Map()}
+        onProject={() => {}}
+      />,
+      { router: false },
+    );
+
+    const filtersButton = screen.getByRole("button", { name: "Filters" });
+    filtersButton.element().focus();
+    await expect.element(filtersButton).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    const authorTrigger = page.getByRole("menuitem", { name: /Author/ });
+    const labelsTrigger = page.getByRole("menuitem", { name: /Labels/ });
+    await expect.element(authorTrigger).toBeVisible();
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await expect.element(authorTrigger).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    const authorSearch = page.getByPlaceholder("Search authors");
+    await expect.element(authorSearch).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(authorSearch).not.toBeInTheDocument();
+    await expect.element(authorTrigger).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(authorSearch).toHaveFocus();
+    await userEvent.keyboard("jul");
+    await expect.element(page.getByRole("menuitemradio", { name: /julius/ })).toBeVisible();
+    await expect
+      .element(page.getByRole("menuitemradio", { name: /alice/ }))
+      .not.toBeInTheDocument();
+
+    await userEvent.keyboard("{ArrowLeft}");
+    await vi.waitFor(() => {
+      expect((authorSearch.element() as HTMLInputElement).selectionStart).toBe(2);
+    });
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    await vi.waitFor(() => {
+      expect(onFilters).toHaveBeenLastCalledWith({ author: "julius" });
+    });
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(authorTrigger).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(labelsTrigger).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    const labelsSearch = page.getByPlaceholder("Search labels");
+    await expect.element(labelsSearch).toHaveFocus();
+    await userEvent.keyboard("docs");
+    await expect.element(page.getByRole("menuitemcheckbox", { name: /docs/ })).toBeVisible();
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: /bug/ }))
+      .not.toBeInTheDocument();
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await vi.waitFor(() => {
+      expect(onFilters).toHaveBeenLastCalledWith({ labels: [["docs"]] });
+    });
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(labelsTrigger).toHaveFocus();
   });
 });

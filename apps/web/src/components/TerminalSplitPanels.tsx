@@ -84,7 +84,7 @@ export function TerminalSplitPanels({
         <Fragment key={terminalId}>
           {index > 0 && (
             <ResizableHandle
-              aria-label={gt("Resize terminals")}
+              aria-label={gt`Resize terminals`}
               onDoubleClick={resetLayout}
               onPointerUp={onDividerRelease}
             />
@@ -96,7 +96,7 @@ export function TerminalSplitPanels({
                 index > 0 && (direction === "vertical" ? "border-t" : "border-l"),
                 terminalId === activeTerminalId ? "border-border" : "border-border/70",
               )}
-              onPointerDown={() => {
+              onPointerDownCapture={() => {
                 if (terminalId !== activeTerminalId) onActiveTerminalChange(terminalId);
               }}
             >

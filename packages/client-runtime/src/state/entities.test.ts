@@ -22,6 +22,33 @@ import { canSnooze, effectiveSnoozed } from "./threadSnooze.ts";
 const environmentId = EnvironmentId.make("environment-v2");
 
 describe("V2 client presentation", () => {
+  it("stops showing the branch pull request once it is unlinked", () => {
+    const branchPullRequest = {
+      projectId: v2ThreadShell.projectId,
+      repository: "supabitapp/supaterm",
+      number: 7,
+      url: "https://github.com/supabitapp/supaterm/pull/7",
+    };
+    const link = {
+      host: "github.com",
+      repository: "supabitapp/supaterm",
+      number: 7,
+      url: branchPullRequest.url,
+      source: "manual" as const,
+      linkedAt: "2026-06-20T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    };
+    const shell = (source: "manual" | "stack-dismissed") =>
+      presentThreadShell(environmentId, {
+        ...v2ThreadShell,
+        branchPullRequest,
+        pullRequests: [{ ...link, source }],
+      });
+    expect(shell("manual").branchPullRequest).toEqual(branchPullRequest);
+    expect(shell("stack-dismissed").branchPullRequest).toBeNull();
+  });
+
   it("an async question allows snooze and wakes an older snooze", () => {
     const runId = RunId.make("run-async-question");
     const running = {

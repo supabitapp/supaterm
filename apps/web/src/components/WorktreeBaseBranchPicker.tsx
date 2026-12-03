@@ -1,9 +1,10 @@
 import type { EnvironmentId } from "@supaterm/contracts";
 import { ChevronDownIcon, GitBranchIcon } from "@supaterm/icons";
-import { useState } from "react";
+import type { AsyncResult } from "effect/reactivity";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { usePaginatedBranches } from "../state/queries";
-import { useEnvironmentQuery } from "../state/query";
+import { useEnvironmentQuery, useEnvironmentQuerySelector } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
@@ -12,6 +13,9 @@ import { MiddleTruncate } from "./ui/middle-truncate";
 import { Button } from "./ui/button";
 import { ComboboxTrigger } from "./ui/combobox";
 import { useGT, useMessages } from "gt-react";
+
+const hasStatusSnapshot = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
+  result._tag !== "Initial";
 
 export function WorktreeBaseBranchPicker({
   environmentId,
@@ -36,9 +40,25 @@ export function WorktreeBaseBranchPicker({
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  if (disabled && open) {
+    setOpen(false);
+    setQuery("");
+  }
   const refreshLocalStatusForPicker = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
     reportFailure: false,
   });
+  // Status events carry the refs revision, so a fetch while the menu is open reloads its refs.
+  const statusReady = useEnvironmentQuerySelector(
+    open && cwd !== null ? vcsEnvironment.status({ environmentId, input: { cwd } }) : null,
+    hasStatusSnapshot,
+  );
+  const reconcileRefs = useEffectEvent(() => {
+    if (cwd !== null) void refreshLocalStatusForPicker({ environmentId, input: { cwd } });
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a fetch before the status stream's first snapshot becomes its baseline, so reconcile refs once that snapshot exists
+  useEffect(() => {
+    if (statusReady) reconcileRefs();
+  }, [statusReady]);
   const branches = usePaginatedBranches(
     {
       environmentId,
@@ -74,20 +94,14 @@ export function WorktreeBaseBranchPicker({
   const statusText =
     branches.error ??
     (branches.isPending && branches.data === null
-      ? gt("Loading refs...")
+      ? gt`Loading refs...`
       : branches.isFetchingNextPage
-        ? gt("Loading more refs...")
+        ? gt`Loading more refs...`
         : hasNextPage
-          ? gt("Showing {shown} of {total} refs", {
-              shown: branches.refs.length.toLocaleString(),
-              total: (branches.data?.totalCount ?? branches.refs.length).toLocaleString(),
-            })
+          ? gt`Showing ${{ shown: branches.refs.length.toLocaleString() }} of ${{ total: (branches.data?.totalCount ?? branches.refs.length).toLocaleString() }} refs`
           : null);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (next && !open && cwd !== null) {
-      void refreshLocalStatusForPicker({ environmentId, input: { cwd } });
-    }
     if (!next) setQuery("");
   };
   return (
@@ -97,7 +111,7 @@ export function WorktreeBaseBranchPicker({
       value={value || null}
       query={query}
       onQueryChange={setQuery}
-      open={open && !disabled}
+      open={open}
       onOpenChange={handleOpenChange}
       onSelectItem={(name) => {
         onValueChange(name);

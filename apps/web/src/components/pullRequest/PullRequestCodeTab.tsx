@@ -153,7 +153,7 @@ import {
   usePullRequestReviewStore,
   type PendingReviewComment,
 } from "./pullRequestReviewStore";
-import { msg, T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages, plural, select, part } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { m } from "~/i18n/messages";
 
@@ -337,8 +337,8 @@ function FileViewedToggle({
         <Checkbox
           aria-label={
             stale
-              ? gt("Changed", { $context: "file changed since viewed" })
-              : gt("Viewed", { $context: "file marked as viewed" })
+              ? gt({ context: "file changed since viewed" })`Changed`
+              : gt({ context: "file marked as viewed" })`Viewed`
           }
           checked={viewed}
           onCheckedChange={(next, details) =>
@@ -450,7 +450,7 @@ function PullRequestCodeTab({
 }) {
   const messages = useMessages();
   const gt = useGT();
-  const fixFindingLabel = requestedFixFindingLabel ?? gt("Fix in a thread");
+  const fixFindingLabel = requestedFixFindingLabel ?? gt`Fix in a thread`;
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   // Initialize the shared tokenizer and workers while the diff request is still pending.
@@ -1159,7 +1159,7 @@ function PullRequestCodeTab({
             </Button>
           </>
         ) : diffQuery.isPending ? (
-          gt("Loading more files...")
+          gt`Loading more files...`
         ) : null}
       </div>
     );
@@ -1172,7 +1172,7 @@ function PullRequestCodeTab({
         size="icon-micro"
         variant="ghost-muted"
         aria-expanded={!collapsed}
-        aria-label={collapsed ? gt("Expand diff") : gt("Collapse diff")}
+        aria-label={collapsed ? gt`Expand diff` : gt`Collapse diff`}
         className="mr-1"
         onClick={(event) => {
           event.stopPropagation();
@@ -1375,11 +1375,11 @@ function PullRequestCodeTab({
           rangeLabel={`${draft.path}:${getReviewPositionAnchor(draft.position).line}`}
           text=""
           completionScope={canCommentOnLines ? completionScope : null}
-          submitLabel={canCommentOnLines ? gt("Add to review") : gt("Add to agent")}
+          submitLabel={canCommentOnLines ? gt`Add to review` : gt`Add to agent`}
           {...(canCommentOnLines && onAddToAgentSelection
             ? {
                 secondaryAction: {
-                  label: gt("Add to agent"),
+                  label: gt`Add to agent`,
                   onAction: (text: string) =>
                     finishSelection(draft, text, (comment) =>
                       onAddToAgentSelection({ comment, request: text }),
@@ -1417,7 +1417,7 @@ function PullRequestCodeTab({
   );
 
   const selectedCommit = orderedCommits.find((entry) => entry.oid === commit);
-  const scopeLabel = selectedCommit ? selectedCommit.messageHeadline : gt("All commits");
+  const scopeLabel = selectedCommit ? selectedCommit.messageHeadline : gt`All commits`;
   const changeIgnoreWhitespace = (next: boolean) => {
     setIgnoreWhitespace(next);
     setDraft(null);
@@ -1432,7 +1432,7 @@ function PullRequestCodeTab({
             <DropdownMenuTrigger
               render={<Button size="xs" variant="secondary" />}
               className="min-w-0 max-w-64 shrink-[999]"
-              aria-label={gt("Diff scope: {scope}", { scope: scopeLabel })}
+              aria-label={gt`Diff scope: ${{ scope: scopeLabel }}`}
             >
               <span className="truncate">{scopeLabel}</span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
@@ -1469,10 +1469,13 @@ function PullRequestCodeTab({
                   onClick={() => setVisibleCommitCount((count) => count + COMMIT_PAGE_SIZE)}
                 >
                   <span className="text-muted-foreground">
-                    {gt(
-                      "{count, plural, one {Show more ({count} left)} other {Show more ({count} left)}}",
+                    {gt`${plural(
                       { count: orderedCommits.length - visibleCommitCount },
-                    )}
+                      {
+                        one: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
+                        other: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
+                      },
+                    )}`}
                   </span>
                 </DropdownMenuItem>
               ) : null}
@@ -1481,17 +1484,12 @@ function PullRequestCodeTab({
         ) : null}
         <PullRequestMetaLine>
           <span className="shrink-0 tabular-nums">
-            {gt("{count, plural, one {{count} file} other {{count} files}}", {
-              count: files.length,
-            })}
+            {gt`${plural({ count: files.length }, { one: part`${{ count: files.length }} file`, other: part`${{ count: files.length }} files` })}`}
             {nextCursor === null ? "" : "+"}
           </span>
           {hiddenTestFileCount > 0 ? (
             <Button type="button" size="xs" variant="link" onClick={() => setHideTestFiles(false)}>
-              {gt(
-                "{count, plural, one {{count} test file hidden} other {{count} test files hidden}}",
-                { count: hiddenTestFileCount },
-              )}
+              {gt`${plural({ count: hiddenTestFileCount }, { one: part`${{ count: hiddenTestFileCount }} test file hidden`, other: part`${{ count: hiddenTestFileCount }} test files hidden` })}`}
             </Button>
           ) : null}
           {filesViewed.enabled && files.length > 0 ? (
@@ -1501,14 +1499,14 @@ function PullRequestCodeTab({
               </span>
               <span className="truncate">
                 {viewedFilesStore === "environment"
-                  ? gt("viewed in {app}", { app: APP_BASE_NAME })
+                  ? gt`viewed in ${{ app: APP_BASE_NAME }}`
                   : "viewed"}
               </span>
               {viewedFilesStore === "environment" ? (
                 <Tooltip>
                   <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
                     <InfoIcon
-                      aria-label={gt("These ticks are kept here, not on the host")}
+                      aria-label={gt`These ticks are kept here, not on the host`}
                       className="text-muted-foreground size-3.5"
                     />
                   </TooltipTrigger>
@@ -1525,7 +1523,7 @@ function PullRequestCodeTab({
                 <Tooltip>
                   <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
                     <TriangleAlertIcon
-                      aria-label={gt("Your ticks could not be read")}
+                      aria-label={gt`Your ticks could not be read`}
                       className="size-3.5 text-warning-foreground"
                     />
                   </TooltipTrigger>
@@ -1541,7 +1539,7 @@ function PullRequestCodeTab({
                 <Tooltip>
                   <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
                     <TriangleAlertIcon
-                      aria-label={gt("This count covers only part of the change")}
+                      aria-label={gt`This count covers only part of the change`}
                       className="size-3.5 text-warning-foreground"
                     />
                   </TooltipTrigger>
@@ -1559,7 +1557,7 @@ function PullRequestCodeTab({
             <Tooltip>
               <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
                 <TriangleAlertIcon
-                  aria-label={gt("Some of this diff was not shown")}
+                  aria-label={gt`Some of this diff was not shown`}
                   className="size-3.5 text-warning-foreground"
                 />
               </TooltipTrigger>
@@ -1575,7 +1573,7 @@ function PullRequestCodeTab({
             <Tooltip>
               <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
                 <MessageSquareOffIcon
-                  aria-label={gt("Line comments are written from the whole change")}
+                  aria-label={gt`Line comments are written from the whole change`}
                   className="size-3.5"
                 />
               </TooltipTrigger>
@@ -1596,7 +1594,7 @@ function PullRequestCodeTab({
                 <DropdownMenuTrigger
                   render={<Button size="icon-sm" variant="ghost" />}
                   className="@lg:hidden"
-                  aria-label={gt("Diff options")}
+                  aria-label={gt`Diff options`}
                 />
               }
             >
@@ -1643,7 +1641,7 @@ function PullRequestCodeTab({
               render={
                 <Toggle
                   aria-label={
-                    ignoreWhitespace ? gt("Show whitespace changes") : gt("Hide whitespace changes")
+                    ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
                   }
                   variant="ghost"
                   size="sm"
@@ -1655,11 +1653,11 @@ function PullRequestCodeTab({
               <PilcrowIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {ignoreWhitespace ? gt("Show whitespace changes") : gt("Hide whitespace changes")}
+              {ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
             </TooltipPopup>
           </Tooltip>
           <ToggleGroup
-            aria-label={gt("Diff layout")}
+            aria-label={gt`Diff layout`}
             className="shrink-0"
             variant="segmented"
             value={[diffLayout]}
@@ -1670,10 +1668,10 @@ function PullRequestCodeTab({
               }
             }}
           >
-            <Toggle aria-label={gt("Stacked diff view")} value="stacked">
+            <Toggle aria-label={gt`Stacked diff view`} value="stacked">
               <RowsIcon className="size-3.5" />
             </Toggle>
-            <Toggle aria-label={gt("Split diff view")} value="split">
+            <Toggle aria-label={gt`Split diff view`} value="split">
               <ColumnsIcon className="size-3.5" />
             </Toggle>
           </ToggleGroup>
@@ -1682,7 +1680,7 @@ function PullRequestCodeTab({
               render={
                 <Toggle
                   aria-label={
-                    wordWrap ? gt("Disable diff line wrapping") : gt("Enable diff line wrapping")
+                    wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
                   }
                   variant="ghost"
                   size="sm"
@@ -1696,7 +1694,7 @@ function PullRequestCodeTab({
               <WrapTextIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {wordWrap ? gt("Disable line wrapping") : gt("Enable line wrapping")}
+              {wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
             </TooltipPopup>
           </Tooltip>
         </div>
@@ -1708,7 +1706,7 @@ function PullRequestCodeTab({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={allFilesCollapsed ? gt("Expand all files") : gt("Collapse all files")}
+                  aria-label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
                   onClick={toggleAllFiles}
                 />
               }
@@ -1716,7 +1714,7 @@ function PullRequestCodeTab({
               <Icon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {allFilesCollapsed ? gt("Expand all files") : gt("Collapse all files")}
+              {allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
             </TooltipPopup>
           </Tooltip>
         ) : null}
@@ -1725,7 +1723,7 @@ function PullRequestCodeTab({
             <TooltipTrigger
               render={
                 <Toggle
-                  aria-label={gt("Hide test files")}
+                  aria-label={gt`Hide test files`}
                   variant="ghost"
                   size="sm"
                   pressed={hideTestFiles}
@@ -1736,7 +1734,7 @@ function PullRequestCodeTab({
               <FlaskIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {hideTestFiles ? gt("Show test files") : gt("Hide test files")}
+              {hideTestFiles ? gt`Show test files` : gt`Hide test files`}
             </TooltipPopup>
           </Tooltip>
         ) : null}
@@ -1745,7 +1743,7 @@ function PullRequestCodeTab({
             <TooltipTrigger
               render={
                 <Toggle
-                  aria-label={fileTreeOpen ? gt("Hide file tree") : gt("Show file tree")}
+                  aria-label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
                   variant="ghost"
                   size="sm"
                   pressed={fileTreeOpen}
@@ -1756,7 +1754,7 @@ function PullRequestCodeTab({
               <FolderTreeIcon className="size-3.5" />
             </TooltipTrigger>
             <TooltipPopup side="top">
-              {fileTreeOpen ? gt("Hide file tree") : gt("Show file tree")}
+              {fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
             </TooltipPopup>
           </Tooltip>
         ) : null}
@@ -1851,10 +1849,14 @@ function PullRequestCodeTab({
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
   const diffLoading = (
     <DiffPanelLoadingState
-      label={gt(
-        "Loading {term, select, mr {merge request} cr {change request} other {pull request}} diff...",
+      label={gt`Loading ${select(
         { term },
-      )}
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )} diff...`}
     />
   );
   if (diffQuery.isPending && loadedSlices.length === 0) {
@@ -1880,11 +1882,8 @@ function PullRequestCodeTab({
     return withToolbar(
       <p className="px-4 py-5 text-sm text-muted-foreground">
         {commit === null
-          ? gt(
-              "This {term, select, mr {merge request} cr {change request} other {pull request}} has no file changes.",
-              { term },
-            )
-          : gt("This commit has no file changes.")}
+          ? gt`This ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} has no file changes.`
+          : gt`This commit has no file changes.`}
       </p>,
     );
   }
@@ -1912,8 +1911,8 @@ function PullRequestCodeTab({
               <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-xs text-muted-foreground">
                 <span>
                   {nextCursor === null
-                    ? gt("Conversations not on the current diff")
-                    : gt("Conversations not on the diff loaded so far")}
+                    ? gt`Conversations not on the current diff`
+                    : gt`Conversations not on the diff loaded so far`}
                 </span>
                 <ChevronRightIcon
                   aria-hidden
@@ -1923,9 +1922,13 @@ function PullRequestCodeTab({
                   {orphanThreads.length}
                 </span>
                 <span className="sr-only">
-                  {gt("{count, plural, one {{count} conversation} other {{count} conversations}}", {
-                    count: orphanThreads.length,
-                  })}
+                  {gt`${plural(
+                    { count: orphanThreads.length },
+                    {
+                      one: part`${{ count: orphanThreads.length }} conversation`,
+                      other: part`${{ count: orphanThreads.length }} conversations`,
+                    },
+                  )}`}
                 </span>
               </CollapsibleTrigger>
             </h2>
@@ -2025,13 +2028,7 @@ function PullRequestCodeTab({
         }
         explorer={
           <DiffFileTree
-            ariaLabel={gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number} files",
-              {
-                term,
-                number: detail.number,
-              },
-            )}
+            ariaLabel={gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number: detail.number }} files`}
             entries={fileTreeEntries}
             onSelectFile={revealFile}
             footer={
@@ -2046,10 +2043,10 @@ function PullRequestCodeTab({
                     onClick={diffQuery.error !== null ? () => diffQuery.refresh() : loadNextSlice}
                   >
                     {diffQuery.error !== null
-                      ? gt("Retry")
+                      ? gt`Retry`
                       : diffQuery.isPending
-                        ? gt("Loading more files...")
-                        : gt("Load more files")}
+                        ? gt`Loading more files...`
+                        : gt`Load more files`}
                   </Button>
                 </div>
               )
@@ -2077,10 +2074,10 @@ function WithheldFileNotice({
       <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0 text-warning" />
       <span>
         {status === "error"
-          ? gt("Couldn't load this diff.")
+          ? gt`Couldn't load this diff.`
           : status === "empty"
-            ? gt("No text diff for this file.")
-            : gt("Diff too large to display.")}
+            ? gt`No text diff for this file.`
+            : gt`Diff too large to display.`}
       </span>
       {onLoad === undefined || status === "empty" ? null : (
         <Button
@@ -2089,11 +2086,7 @@ function WithheldFileNotice({
           disabled={status === "loading"}
           onClick={() => onLoad(path)}
         >
-          {status === "loading"
-            ? gt("Loading...")
-            : status === "error"
-              ? gt("Retry")
-              : gt("Load diff")}
+          {status === "loading" ? gt`Loading...` : status === "error" ? gt`Retry` : gt`Load diff`}
         </Button>
       )}
     </div>

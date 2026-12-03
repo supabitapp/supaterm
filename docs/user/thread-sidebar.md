@@ -87,6 +87,24 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+### Move a thread to another project
+
+Choose **Move to project…** from an idle thread's menu or from the command palette
+to move it to another project on the same machine, or to **No project**. The thread
+keeps its conversation and link, and its next message runs in the new project's
+folder. Files stay where they are. To bring a thread back, move it again.
+
+If a turn fails because the thread's folder no longer exists, Supaterm stops
+sending and shows the missing path at the end of the conversation. Restore the
+folder and choose **Check again**, or pick a recovery:
+
+- **Change project folder** opens a folder picker on the thread's machine and points
+  the project at the folder you choose. Every thread working in the project folder
+  follows it. For a thread in a missing worktree, **Choose folder** changes only
+  that thread's folder.
+- **Continue without project** moves only this thread to a new empty folder, as
+  if it had started without a project.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work. On web and desktop, the
@@ -222,6 +240,7 @@ Press `Escape` while dragging to cancel.
 By default, environments mark inactive threads as Done after seven days and mark threads whose
 pull request merged as Done. Turn off **Automatically mark merged threads as Done** to keep merged
 threads in the active list. A closed pull request can also mark an idle thread as Done. An empty thread's inactivity counts from when it was created.
+A snoozed thread is not marked Done for inactivity until it wakes, but a merged or closed pull request still marks it Done.
 Pins, work in progress, pending questions or approvals, running monitors, pull request watches,
 and background work the agent is waiting on prevent automatic completion. An open pull request does not prevent inactivity
 completion unless you turn on **Keep threads with an open PR**, but an old closed or merged pull request does not mark work as Done if you
@@ -276,7 +295,9 @@ or recently rank higher, and for three weeks the thread you last picked for a
 query ranks higher when you type that query again. Threads whose messages
 contain all your words appear below, under **In messages**, and open at the
 matching message. Message search needs at least one word of three or more
-letters, or two for Chinese, Japanese, and Korean. On mobile, the thread list
+letters, or two for Chinese, Japanese, and Korean. Put the whole search in double
+quotes, such as `"missing position files"`, to find a phrase in that word order.
+Phrase search ignores capitalization and differences in spacing. On mobile, the thread list
 search also lists message matches and opens them at the matching message; on an
 iPad with a keyboard, `Cmd+K` opens the same palette.
 
@@ -447,7 +468,7 @@ several selected threads together. Choose **Wake thread** to bring a thread back
 **Mark as Done** to move it straight to the Done shelf. On mobile, both appear when you swipe a
 snoozed thread or open its menu.
 
-A snoozed thread keeps working and stays hidden until its wake time, even while
-its agent wakes itself for background work. It comes back early for an approval,
-a new question, a failed run, or a message or answer you send. You can snooze an existing
-question and answer when the thread wakes; the question stays unanswered.
+A snoozed thread keeps working in the background. It comes back early for an
+approval, a new question, a failed run, or a message or answer you send.
+[Automatic completion](#mark-finished-work-as-done) can move it to Done before the wake time.
+You can snooze an existing question and answer when the thread wakes.

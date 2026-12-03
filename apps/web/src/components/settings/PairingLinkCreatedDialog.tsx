@@ -44,13 +44,13 @@ export function PairingLinkCreatedDialog({
     onError: () =>
       toastManager.add({
         type: "error",
-        title: gt("Could not copy"),
-        description: gt("Select and copy the value shown above."),
+        title: gt`Could not copy`,
+        description: gt`Select and copy the value shown above.`,
       }),
   });
   const isLink = result?.kind === "link";
-  const copyLabel = isLink ? gt("Copy link") : gt("Copy code");
-  const valueLabel = isLink ? gt("Pairing link") : gt("Pairing code");
+  const copyLabel = isLink ? gt`Copy link` : gt`Copy code`;
+  const valueLabel = isLink ? gt`Pairing link` : gt`Pairing code`;
 
   return (
     <Dialog
@@ -66,8 +66,8 @@ export function PairingLinkCreatedDialog({
           </DialogTitle>
           <DialogDescription>
             {result?.qrShareable
-              ? gt("Scan the QR code or open the link on your other device to connect.")
-              : gt("Use this one-time link or code on a device that can reach this environment.")}
+              ? gt`Scan the QR code or open the link on your other device to connect.`
+              : gt`Use this one-time link or code on a device that can reach this environment.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -79,7 +79,7 @@ export function PairingLinkCreatedDialog({
                   size={192}
                   level="M"
                   marginSize={2}
-                  title={gt("Pairing link QR code")}
+                  title={gt`Pairing link QR code`}
                 />
               </div>
               <figcaption className="text-center text-xs text-muted-foreground">
@@ -89,7 +89,7 @@ export function PairingLinkCreatedDialog({
           ) : null}
           <label className="block space-y-2">
             <span className="block text-xs font-medium">
-              {result?.qrShareable ? gt("Or copy the pairing link") : valueLabel}
+              {result?.qrShareable ? gt`Or copy the pairing link` : valueLabel}
             </span>
             <Textarea
               aria-label={valueLabel}
@@ -120,7 +120,7 @@ export function PairingLinkCreatedDialog({
             }}
           >
             {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-            <span aria-live="polite">{isCopied ? gt("Copied") : copyLabel}</span>
+            <span aria-live="polite">{isCopied ? gt`Copied` : copyLabel}</span>
           </Button>
         </DialogFooter>
       </DialogPopup>

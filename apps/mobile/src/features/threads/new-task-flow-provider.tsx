@@ -1,5 +1,6 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
+import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import * as Dialog from "../../components/ui/Dialog";
 import { CommonActions, useNavigation } from "@react-navigation/native";
@@ -189,6 +190,7 @@ type NewTaskFlowContextValue = {
   readonly tracksGitRepositories: boolean;
   /** The project's tracked Git folders; null while they load. */
   readonly worktreeRepositoryChoices: ReadonlyArray<WorktreeRepositoryChoice> | null;
+  readonly refreshWorktreeRepositoryChoices: () => void;
   readonly worktreeRepositorySelection: WorktreeRepositorySelection;
   readonly setWorktreeRepositories: (repositoryPaths: ReadonlyArray<string>) => void;
   readonly canChooseWorkspace: boolean;
@@ -455,7 +457,7 @@ function useNewTaskFlowValue(
     return {
       environmentId: editingPendingTask.environmentId,
       id: creation.projectId,
-      title: creation.projectTitle ?? gt("Unknown project"),
+      title: creation.projectTitle ?? gt`Unknown project`,
       workspaceRoot: creation.projectCwd ?? "",
       repositoryIdentity: null,
       defaultModelSelection: editingPendingTask.modelSelection ?? null,
@@ -550,8 +552,11 @@ function useNewTaskFlowValue(
   });
   const knownIsGitRepo = projectGitStatus.data?.isRepo ?? projectBranches.data?.isRepo ?? null;
   const isGitRepo = knownIsGitRepo ?? true;
-  const { choices: worktreeRepositoryChoices, tracksGitRepositories } =
-    useWorktreeRepositoryChoices(selectedProject, instance.served);
+  const {
+    choices: worktreeRepositoryChoices,
+    tracksGitRepositories,
+    refresh: refreshWorktreeRepositoryChoices,
+  } = useWorktreeRepositoryChoices(selectedProject, instance.served);
   const projectSettings = projectDefaults.projectSettings;
   const canChooseWorkspace = !isScratchDraft;
   const defaultWorkspaceMode: WorkspaceMode = projectDefaults.defaultWorkspaceMode;
@@ -672,12 +677,11 @@ function useNewTaskFlowValue(
     if (!option) {
       return;
     }
-    const selection = withRememberedModelOptions(
-      options ? { ...option.selection, options } : option.selection,
-    );
-    updateComposerDraftSettings(selectedProjectDraftKey, {
-      modelSelection: selection,
-    });
+    const selection = options
+      ? { ...option.selection, options }
+      : withRememberedModelOptions(option.selection);
+    rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+    updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
     setStickyComposerModelSelection(selection);
   };
   const setSelectedModelOptions = (options: ReadonlyArray<ProviderOptionSelection> | undefined) => {
@@ -1213,6 +1217,16 @@ function useNewTaskFlowValue(
     return result;
   })();
 
+  const offersNoRepositoryChoice =
+    workspaceMode === "worktree" && worktreeRepositoryChoices?.length === 0;
+  const refreshRepositoryChoices = useEffectEvent(refreshWorktreeRepositoryChoices);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered or the app returns, as a repository may have had its first commit since
+  useEffect(() => {
+    if (!offersNoRepositoryChoice) return;
+    refreshRepositoryChoices();
+    return subscribeAppActive(() => refreshRepositoryChoices());
+  }, [offersNoRepositoryChoice]);
+
   return {
     projectScopes,
     selectedEnvironmentId,
@@ -1222,6 +1236,7 @@ function useNewTaskFlowValue(
     isGitRepoKnown: knownIsGitRepo !== null,
     tracksGitRepositories,
     worktreeRepositoryChoices,
+    refreshWorktreeRepositoryChoices,
     worktreeRepositorySelection,
     setWorktreeRepositories,
     canChooseWorkspace,

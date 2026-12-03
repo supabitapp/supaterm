@@ -4,7 +4,7 @@ import {
   type HostPressureLevel,
   worstHostPressureLevel,
 } from "@supaterm/contracts";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
@@ -49,31 +49,29 @@ export function ThreadDetailsMachineLoad({
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
-      title={gt("Machine load")}
+      title={gt`Machine load`}
       showHeading={false}
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         <UsageRow
-          label={gt("CPU", { $context: "machine load row label" })}
+          label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percent(snapshot.cpuUtilization)}
           tone={cpuTone}
           value={
             snapshot.cpuUtilization === null
-              ? gt("Unavailable")
+              ? gt`Unavailable`
               : `${percent(snapshot.cpuUtilization)}%`
           }
           tooltip={
             <span className="text-foreground">
               {cpuTone === null
-                ? gt("{count, plural, one {{count} CPU} other {{count} CPUs}}", {
-                    count: snapshot.cpuCount,
-                  })
-                : gt("Work waits for a free CPU or for the disk, so agents run slowly.")}
+                ? gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`
+                : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
             </span>
           }
         />
         <UsageRow
-          label={gt("Memory", { $context: "machine load row label" })}
+          label={gt({ context: "machine load row label" })`Memory`}
           fill={
             snapshot.totalMemoryBytes > 0 ? percent(usedMemory / snapshot.totalMemoryBytes) : null
           }
@@ -82,22 +80,20 @@ export function ThreadDetailsMachineLoad({
           tooltip={
             <span className="text-foreground">
               {pressure?.memory === undefined || pressure.memory === "none"
-                ? gt("{available} available", {
-                    available: formatBytes(snapshot.availableMemoryBytes),
-                  })
-                : gt("Agents keep waiting while the system frees up memory.")}
+                ? gt`${{ available: formatBytes(snapshot.availableMemoryBytes) }} available`
+                : gt`Agents keep waiting while the system frees up memory.`}
             </span>
           }
         />
         {diskFree !== null && diskTotal !== null && diskTotal > 0 ? (
           <UsageRow
-            label={gt("Disk", { $context: "machine load row label" })}
+            label={gt({ context: "machine load row label" })`Disk`}
             fill={percent((diskTotal - diskFree) / diskTotal)}
             tone={toneOf(pressure?.disk)}
-            value={gt("{free} free", { free: formatBytes(diskFree) })}
+            value={gt`${{ free: formatBytes(diskFree) }} free`}
             tooltip={
               <span className="text-foreground">
-                {gt("Where Supaterm keeps its data and worktrees")}
+                {gt`Where Supaterm keeps its data and worktrees`}
               </span>
             }
           />
@@ -127,7 +123,7 @@ function UsageRow({
         render={
           <div
             tabIndex={0}
-            aria-label={gt("{label}: {value}", { label, value })}
+            aria-label={gt`${{ label }}: ${{ value }}`}
             className="col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 focus-visible:outline-ring"
           />
         }

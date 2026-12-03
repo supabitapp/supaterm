@@ -58,7 +58,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     }
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt("Could not move the thread."));
+    setError(failure instanceof Error ? failure.message : gt`Could not move the thread.`);
   };
 
   const options = targets.data?.options ?? [];
@@ -91,7 +91,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       ) : null}
       {targets.data === null ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          {targets.error ?? gt("Asking linked machines…")}
+          {targets.error ?? gt`Asking linked machines…`}
         </Text>
       ) : options.length === 0 ? (
         <Text className="pt-4 text-sm text-foreground-muted">
@@ -117,7 +117,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
             >
               <Text className="text-base font-supaterm-bold text-foreground">
                 {starting === option.environmentId
-                  ? gt("Moving to {machine}…", { machine: option.label })
+                  ? gt`Moving to ${{ machine: option.label }}…`
                   : option.label}
               </Text>
               {option.reason === null ? null : (
@@ -130,7 +130,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       {project.picker}
       {needsProject && picked !== undefined && (project.clone || project.projectId) ? (
         <Button
-          label={project.clone ? gt("Add project and move") : gt("Move")}
+          label={project.clone ? gt`Add project and move` : gt`Move`}
           tone="primary"
           disabled={starting !== null || outboxWaiting}
           onPress={() => {

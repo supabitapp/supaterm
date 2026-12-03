@@ -60,6 +60,7 @@ export interface ProjectCreateInput extends ProjectCreatePayload {
 }
 
 export interface ProjectUpdateInput extends ProjectUpdatePayload {
+  readonly expectedMissingWorkspaceRoot?: string;
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
   /** Added to, and removed by path from, the list the project has when the update commits. */
@@ -542,22 +543,40 @@ export const make = Effect.gen(function* () {
     return Option.isNone(row) ? Option.none() : Option.some(yield* hydrate(row.value));
   });
 
-  // Once project settings are folded, actions resolve from Settings only, where the app's editor saves them.
-  const saveScripts = (projectId: ProjectId, scripts: ProjectCreateInput["scripts"]) =>
-    scripts === undefined
+  // Once project settings are folded, project defaults resolve from Settings only, where the app's editor saves them.
+  const saveProjectSettings = (
+    projectId: ProjectId,
+    input: Pick<
+      ProjectUpdateInput,
+      "scripts" | "defaultModelSelection" | "defaultThreadEnvMode" | "autoPull"
+    >,
+  ) =>
+    input.scripts === undefined &&
+    input.defaultModelSelection === undefined &&
+    input.defaultThreadEnvMode === undefined &&
+    input.autoPull === undefined
       ? Effect.void
       : serverSettings.getSettings.pipe(
           // A patch replaces the project's whole entry, so its other overrides are carried over.
-          Effect.flatMap(({ projectSettingsOverrides }) =>
-            serverSettings.updateSettings({
-              projectSettingsOverrides: {
-                [projectId]: {
-                  ...projectSettingsOverrides[projectId],
-                  defaultProjectScripts: scripts,
-                },
-              },
-            }),
-          ),
+          Effect.flatMap(({ projectSettingsOverrides }) => {
+            const entry = {
+              ...projectSettingsOverrides[projectId],
+              ...(input.scripts === undefined ? {} : { defaultProjectScripts: input.scripts }),
+              ...(input.defaultModelSelection == null
+                ? {}
+                : { defaultModelSelection: input.defaultModelSelection }),
+              ...(input.defaultThreadEnvMode == null
+                ? {}
+                : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
+              ...(input.autoPull === undefined ? {} : { defaultAutoPull: input.autoPull }),
+            };
+            // A cleared project default inherits the machine's setting again.
+            if (input.defaultModelSelection === null) delete entry.defaultModelSelection;
+            if (input.defaultThreadEnvMode === null) delete entry.defaultThreadEnvMode;
+            return serverSettings.updateSettings({
+              projectSettingsOverrides: { [projectId]: entry },
+            });
+          }),
           Effect.asVoid,
           Effect.mapError(
             (cause) =>
@@ -590,11 +609,17 @@ export const make = Effect.gen(function* () {
           projectId: input.projectId,
           title: input.title,
           workspaceRoot,
+          ...(input.defaultModelSelection === undefined
+            ? {}
+            : { defaultModelSelection: input.defaultModelSelection }),
           ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
           trackedFolders,
         },
         undefined,
-        saveScripts(input.projectId, input.scripts),
+        saveProjectSettings(input.projectId, {
+          scripts: input.scripts,
+          defaultModelSelection: input.defaultModelSelection,
+        }),
       );
       yield* projectEnrichment.invalidate([workspaceRoot]);
       return yield* readCommitted(input.projectId);
@@ -646,6 +671,29 @@ export const make = Effect.gen(function* () {
         command,
         Effect.fnUntraced(function* (current) {
           if (current === undefined || current.deletedAt !== null) return command;
+          if (input.expectedMissingWorkspaceRoot !== undefined) {
+            const root = yield* fileSystem.stat(current.workspaceRoot).pipe(
+              Effect.map((stat) => (stat.type === "Directory" ? "present" : "missing")),
+              Effect.catch((error) =>
+                Effect.succeed(error.reason._tag === "NotFound" ? "missing" : "unreadable"),
+              ),
+            );
+            if (root === "unreadable") {
+              return yield* new ProjectInvalidError({
+                projectId: input.projectId,
+                detail: `Could not check the project directory: ${current.workspaceRoot}`,
+              });
+            }
+            if (
+              current.workspaceRoot !== input.expectedMissingWorkspaceRoot ||
+              root === "present"
+            ) {
+              return yield* new ProjectInvalidError({
+                projectId: input.projectId,
+                detail: "The project directory is available. Reopen the thread and try again.",
+              });
+            }
+          }
           const root = command.workspaceRoot ?? current.workspaceRoot;
           // Moving the project's folder re-checks the folders it keeps tracking.
           const untracked = new Set(
@@ -678,7 +726,7 @@ export const make = Effect.gen(function* () {
           );
           return { ...command, trackedFolders };
         }),
-        saveScripts(input.projectId, input.scripts),
+        saveProjectSettings(input.projectId, input),
       );
       if (workspaceRoot !== previousRoot || input.faviconPath !== undefined) {
         yield* projectEnrichment.invalidate([previousRoot, workspaceRoot]);

@@ -29,9 +29,7 @@ function statusDescription(status: RelayHostStatus, resolve: MessageResolver = m
     case "registered":
       return name === null
         ? resolve(msg("Connected. Paired clients can reach this host from anywhere."))
-        : resolve(
-            msg("Connected as {name}. Paired clients can reach this host from anywhere.", { name }),
-          );
+        : resolve(msg`Connected as ${{ name }}. Paired clients can reach this host from anywhere.`);
     case "superseded":
       return resolve(
         msg(
@@ -86,14 +84,12 @@ export function PublicRelaySettings({
       description={
         relayDenial ??
         (enabled && status ? m(statusDescription(status, m)) : null) ??
-        gt(
-          "Connect your other devices from anywhere with end-to-end encryption. Turn it on, then use Add device below.",
-        )
+        gt`Connect your other devices from anywhere with end-to-end encryption. Turn it on, then use Add device below.`
       }
       managed={relayDenial ?? managedSettingDenial([policy], ["publicRelayEnabled"], m)}
       control={
         <Switch
-          aria-label={gt("Enable Encrypted Relay")}
+          aria-label={gt`Enable Encrypted Relay`}
           disabled={disabled}
           checked={enabled}
           onCheckedChange={(publicRelayEnabled) => update({ publicRelayEnabled })}

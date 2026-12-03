@@ -7,6 +7,9 @@ channel, so a nightly app does not offer to update a stable server unless the
 server is too old to connect. To switch it, run
 `supaterm update --channel nightly` on its host.
 
+The desktop app checks for its own updates shortly after it opens, about once an hour
+while it runs, and after your computer wakes from sleep.
+
 ## Update everything at once
 
 The update button at the bottom of the sidebar updates every connected machine

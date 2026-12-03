@@ -67,7 +67,7 @@ export function DeviceWorkspace(props: {
         if (isDeviceScreenshotError(cause) && cause.status === 401)
           refreshDeviceHubAccess(props.environmentId);
         setScreenshotError(
-          cause instanceof Error ? cause.message : gt("Screenshot capture failed. Try again."),
+          cause instanceof Error ? cause.message : gt`Screenshot capture failed. Try again.`,
         );
       })
       .finally(() => {

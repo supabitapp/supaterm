@@ -64,7 +64,7 @@ function useLocalPlayback(source: LocalVideoPreviewSource): PlaybackState {
   const { attachment } = source;
   const preview = useLocalAttachmentPreview(attachment);
   const { uri } = preview;
-  const error = preview.error ? preview.error.message || gt("Could not load this video.") : null;
+  const error = preview.error ? preview.error.message || gt`Could not load this video.` : null;
   const mimeType = videoMimeType(attachment) ?? attachment.mimeType;
   return {
     uri,
@@ -129,7 +129,7 @@ function OpenVideoPreviewModal(props: {
         <MediaPreviewHeader
           title={props.name}
           media={mediaActions}
-          closeAccessibilityLabel={gt("Close video")}
+          closeAccessibilityLabel={gt`Close video`}
           onClose={props.onRequestClose}
         />
         {playback.uri === null && !playback.unavailable ? (
@@ -159,13 +159,13 @@ function OpenVideoPreviewModal(props: {
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Save or share video")}
+          accessibilityLabel={gt`Save or share video`}
           disabled={playback.uri === null || mediaActions.sharing}
           onPress={mediaActions.share}
           className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
         >
           <AppText className="font-supaterm-medium text-base text-white">
-            {mediaActions.sharing ? gt("Opening share sheet...") : gt("Save or share video")}
+            {mediaActions.sharing ? gt`Opening share sheet...` : gt`Save or share video`}
           </AppText>
         </Pressable>
       </View>

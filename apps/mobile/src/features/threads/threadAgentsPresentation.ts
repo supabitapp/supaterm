@@ -17,6 +17,7 @@ import type {
   ServerProvider,
   ThreadId,
 } from "@supaterm/contracts";
+import { copySorted } from "@supaterm/shared/Array";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { resolveSelectableModel } from "@supaterm/shared/model";
 import { msg } from "gt-react-native";
@@ -26,6 +27,16 @@ import { m, type MessageResolver } from "../../i18n/messages";
 const PROMPT_TITLE_LIMIT = 80;
 
 export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
+
+export function orderAgentsSheetRows<T extends Pick<OrchestrationV2Subagent, "status">>(
+  subagents: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  return copySorted(
+    subagents,
+    (left, right) =>
+      Number(isActiveSubagentStatus(right.status)) - Number(isActiveSubagentStatus(left.status)),
+  );
+}
 
 export interface SubagentRowPresentation {
   readonly title: string;
@@ -103,19 +114,19 @@ function rowStatusLabel(
   switch (status) {
     case "pending":
     case "running":
-      return resolve(msg("Working", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Working`);
     case "waiting":
-      return resolve(msg("Waiting", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Waiting`);
     case "idle":
-      return resolve(msg("Idle", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Idle`);
     case "completed":
-      return resolve(msg("Completed", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Completed`);
     case "failed":
-      return resolve(msg("Failed", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Failed`);
     case "cancelled":
-      return resolve(msg("Cancelled", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Cancelled`);
     case "interrupted":
-      return resolve(msg("Interrupted", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Interrupted`);
   }
 }
 
@@ -174,7 +185,7 @@ export function workflowRail(
       title:
         items.length === 0
           ? resolve(msg("Agents"))
-          : resolve(msg("Other", { $context: "group of agents outside any workflow phase" })),
+          : resolve(msg({ context: "group of agents outside any workflow phase" })`Other`),
       members: group.unphasedMembers,
     });
   }

@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import stylesheet from "~/index.css?inline";
 import { act, render, type Screen } from "../../../test/render";
 import { PreviewPanelShell } from "./PreviewPanelShell";
 
@@ -164,5 +165,26 @@ describe("PreviewPanelShell focus", () => {
     await screen.rerender(<Workspace open={false} />);
 
     await expect.element(screen.getByRole("button", { name: "Toggle right panel" })).toHaveFocus();
+  });
+});
+
+describe("resizable panel width", () => {
+  it("keeps the dragged width off descendants until the panel toggles", async () => {
+    const styles = document.createElement("style");
+    styles.textContent = stylesheet;
+    document.head.append(styles);
+    using _styles = { [Symbol.dispose]: () => styles.remove() };
+    await using screen = await render(
+      <div data-panel="" style={{ "--resizable-panel-width": "400px" } as CSSProperties}>
+        <div>
+          <div role="region" aria-label="Panel content" />
+        </div>
+      </div>,
+    );
+    const content = screen.getByRole("region", { name: "Panel content" }).element();
+    expect(getComputedStyle(content).getPropertyValue("--resizable-panel-width")).toBe("0px");
+
+    content.parentElement!.parentElement!.setAttribute("data-panel-toggling", "");
+    expect(getComputedStyle(content).minWidth).toBe("400px");
   });
 });

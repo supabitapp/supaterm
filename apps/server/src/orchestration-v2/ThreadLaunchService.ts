@@ -265,6 +265,16 @@ export class ThreadLaunchService extends Context.Service<
       projectId: ProjectId,
       repositories?: ReadonlyArray<{ readonly path: string }>,
     ) => Effect.Effect<boolean>;
+    /** True only when the project's folder is known not to be a Git repository. */
+    readonly isPlainFolderProject: (projectId: ProjectId) => Effect.Effect<boolean>;
+    /**
+     * The repositories a worktree child gets in a project with several: those of the task folder
+     * at `parentWorktreePath`, else the default choice. Fails when that leaves none of them.
+     */
+    readonly childWorktreeRepositories: (input: {
+      readonly projectId: ProjectId;
+      readonly parentWorktreePath: string | null;
+    }) => Effect.Effect<ReadonlyArray<{ readonly path: string }> | undefined, TaskFolderError>;
     readonly retryPreparation: (
       input: ThreadLaunchPreparationInput,
     ) => Effect.Effect<
@@ -521,18 +531,24 @@ const make = Effect.gen(function* () {
       });
   });
 
-  const isNonGitProject: ThreadLaunchService["Service"]["isNonGitProject"] = Effect.fn(
-    "ThreadLaunchService.isNonGitProject",
-  )(function* (projectId, repositories) {
+  const isPlainFolderProject: ThreadLaunchService["Service"]["isPlainFolderProject"] = Effect.fn(
+    "ThreadLaunchService.isPlainFolderProject",
+  )(function* (projectId) {
     const project = yield* projects
       .getById(projectId)
       .pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isNone(project)) return false;
     // Unlike `git.repositoryRoot`, this fails on a repository Git cannot read, which is not "no repository".
-    const rootIsRepository = yield* checkpointStore
-      .isGitRepository(project.value.workspaceRoot)
-      .pipe(Effect.orElseSucceed(() => true));
-    if (rootIsRepository) return false;
+    return yield* checkpointStore.isGitRepository(project.value.workspaceRoot).pipe(
+      Effect.map((isRepository) => !isRepository),
+      Effect.orElseSucceed(() => false),
+    );
+  });
+
+  const isNonGitProject: ThreadLaunchService["Service"]["isNonGitProject"] = Effect.fn(
+    "ThreadLaunchService.isNonGitProject",
+  )(function* (projectId, repositories) {
+    if (!(yield* isPlainFolderProject(projectId))) return false;
     // A plain folder holding repositories still gets a worktree, as a task folder. Named
     // repositories that are gone fail the plan, so the choice is kept rather than dropped.
     return yield* taskFolders.plan({ projectId, repositories }).pipe(
@@ -1824,10 +1840,27 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const childWorktreeRepositories: ThreadLaunchService["Service"]["childWorktreeRepositories"] =
+    Effect.fn("ThreadLaunchService.childWorktreeRepositories")(function* (input) {
+      const parentFolder =
+        input.parentWorktreePath === null
+          ? null
+          : yield* taskFolders.find(input.parentWorktreePath);
+      const repositories = parentFolder?.repositories.map((repository) => ({
+        path: repository.repositoryPath,
+      }));
+      yield* TaskFolders.requireSomeRepository(
+        yield* taskFolders.plan({ projectId: input.projectId, repositories }),
+      );
+      return repositories;
+    });
+
   return ThreadLaunchService.of({
     launch,
     checkWorktreeBase,
     isNonGitProject,
+    isPlainFolderProject,
+    childWorktreeRepositories,
     retryPreparation,
     prepareRun,
   });

@@ -12,7 +12,7 @@ import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
 import { ListChoiceRow as SettingsChoiceRow } from "../../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingTextDrafts } from "./useSettingTextDrafts";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 
 const MODES = {
   static: {
@@ -27,15 +27,13 @@ const MODES = {
   },
   semantic: {
     label: msg("Semantic prefix"),
-    description: msg("Let the model choose {examples}, or another prefix.", {
-      examples: "feat/, fix/, refactor/",
-    }),
+    description: msg`Let the model choose ${{ examples: "feat/, fix/, refactor/" }}, or another prefix.`,
   },
   custom: {
     label: msg("Custom instructions"),
     description: msg("Generate the complete name with no added prefix or suffix."),
   },
-} satisfies Record<BranchNamingChoice, { label: string; description: string }>;
+} satisfies Record<BranchNamingChoice, { label: string; description: string | Msg }>;
 
 export function BranchNamingSettings(props: {
   mode: BranchNamingMode | null;
@@ -57,7 +55,7 @@ export function BranchNamingSettings(props: {
       : branchNamingChoiceOf(props.mode, props.prefixFromRepository);
   return (
     <SettingsSection
-      title={gt("Worktree branch naming")}
+      title={gt`Worktree branch naming`}
       trailing={
         choice === null ? (
           <Text className="text-xs text-foreground-muted">
@@ -80,18 +78,14 @@ export function BranchNamingSettings(props: {
       {choice === "static" ? (
         <View className="gap-2 px-4 py-3">
           <Text className="text-sm text-foreground-muted">
-            {gt("Use {short} or {slash} for {example}. Leave empty for no prefix.", {
-              short: "supaterm",
-              slash: "supaterm/",
-              example: "supaterm/add-search",
-            })}
+            {gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: "supaterm/add-search" }}. Leave empty for no prefix.`}
           </Text>
           <AppTextInput
             key={props.prefix}
-            accessibilityLabel={gt("Branch prefix")}
+            accessibilityLabel={gt`Branch prefix`}
             onChangeText={(text) => edit("branchNamePrefix", text)}
             defaultValue={props.prefix ?? ""}
-            placeholder={props.prefix === null ? gt("Mixed") : gt("No prefix")}
+            placeholder={props.prefix === null ? gt`Mixed` : gt`No prefix`}
             editable={!props.disabled.prefix}
             autoCapitalize="none"
             autoCorrect={false}
@@ -107,15 +101,13 @@ export function BranchNamingSettings(props: {
           </Text>
           <AppTextInput
             key={props.instructions}
-            accessibilityLabel={gt("Branch naming instructions")}
+            accessibilityLabel={gt`Branch naming instructions`}
             onChangeText={(text) => edit("branchNameInstructions", text)}
             defaultValue={props.instructions ?? ""}
             placeholder={
               props.instructions === null
-                ? gt("Mixed. Enter instructions for all selected targets.")
-                : gt("Use {prefix} followed by the issue ID and a short description.", {
-                    prefix: "julius/",
-                  })
+                ? gt`Mixed. Enter instructions for all selected targets.`
+                : gt`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`
             }
             editable={!props.disabled.instructions}
             multiline

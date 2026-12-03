@@ -103,13 +103,13 @@ import {
 /** JS day-of-week (0 = Sunday) rendered Monday-first, matching how people read a week. */
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 const WEEKDAY_SHORT = [
-  msg("Su", { $context: "two-letter weekday abbreviation" }),
-  msg("Mo", { $context: "two-letter weekday abbreviation" }),
-  msg("Tu", { $context: "two-letter weekday abbreviation" }),
-  msg("We", { $context: "two-letter weekday abbreviation" }),
-  msg("Th", { $context: "two-letter weekday abbreviation" }),
-  msg("Fr", { $context: "two-letter weekday abbreviation" }),
-  msg("Sa", { $context: "two-letter weekday abbreviation" }),
+  msg({ context: "two-letter weekday abbreviation" })`Su`,
+  msg({ context: "two-letter weekday abbreviation" })`Mo`,
+  msg({ context: "two-letter weekday abbreviation" })`Tu`,
+  msg({ context: "two-letter weekday abbreviation" })`We`,
+  msg({ context: "two-letter weekday abbreviation" })`Th`,
+  msg({ context: "two-letter weekday abbreviation" })`Fr`,
+  msg({ context: "two-letter weekday abbreviation" })`Sa`,
 ] as const;
 
 // Thread ids are trimmed, so the leading space keeps this from matching one.
@@ -236,10 +236,10 @@ function ScheduledTaskRepositories({
         )}
       >
         {selection.unavailable.length > 0
-          ? gt("Runs fail until each unavailable repository is back or unchecked.")
+          ? gt`Runs fail until each unavailable repository is back or unchecked.`
           : selection.needsChoice
-            ? gt("Choose the repositories each run works on.")
-            : gt("Each gets its own worktree on the run's branch.")}
+            ? gt`Choose the repositories each run works on.`
+            : gt`Each gets its own worktree on the run's branch.`}
       </p>
     </div>
   );
@@ -287,10 +287,10 @@ function ScheduledTaskDestination({
   const thread = useScheduledTaskThread(environmentId, threadId);
   const currentLabel =
     ref !== null
-      ? thread?.title.trim() || gt("Thread {threadId}", { threadId: ref.threadId })
+      ? thread?.title.trim() || gt`Thread ${{ threadId: ref.threadId }}`
       : threadMode === "new_thread"
-        ? gt("New thread each run")
-        : gt("Started by the first run");
+        ? gt`New thread each run`
+        : gt`Started by the first run`;
   const shells = useThreadShells(open);
   // Mounts older done threads matching the query, which shells may leave out.
   useThreadSearch(open && projectId ? [environmentId] : [], query, {
@@ -315,20 +315,16 @@ function ScheduledTaskDestination({
   };
   const detail =
     threadMode === "new_thread"
-      ? gt("Each run starts a new thread with the workspace and model below.")
+      ? gt`Each run starts a new thread with the workspace and model below.`
       : ref === null
         ? threadMode === "continue"
-          ? gt(
-              "The first run starts a thread with the workspace and model below. Later runs continue that conversation.",
-            )
-          : gt(
-              "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
-            )
+          ? gt`The first run starts a thread with the workspace and model below. Later runs continue that conversation.`
+          : gt`The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.`
         : threadMode === "continue"
-          ? gt("Each run continues this conversation, in its workspace and with its current model.")
-          : gt("Each run starts a fresh session in this thread, without earlier runs' context.");
+          ? gt`Each run continues this conversation, in its workspace and with its current model.`
+          : gt`Each run starts a fresh session in this thread, without earlier runs' context.`;
   return (
-    <Field label={gt("Destination")} htmlFor="scheduled-task-destination">
+    <Field label={gt`Destination`} htmlFor="scheduled-task-destination">
       {onThreadModeChange ? (
         <Select
           value={threadMode}
@@ -372,7 +368,7 @@ function ScheduledTaskDestination({
                 ? "scheduled-task-destination-thread"
                 : "scheduled-task-destination"
             }
-            aria-label={onThreadModeChange ? gt("Destination thread") : undefined}
+            aria-label={onThreadModeChange ? gt`Destination thread` : undefined}
             disabled={disabled}
             render={<Button variant="outline" size="sm" />}
             className="w-full justify-between"
@@ -383,8 +379,8 @@ function ScheduledTaskDestination({
           </ComboboxTrigger>
           <ComboboxPopup align="start" side="bottom" className="w-80">
             <ComboboxSearchInput
-              aria-label={gt("Search threads")}
-              placeholder={gt("Search all threads...")}
+              aria-label={gt`Search threads`}
+              placeholder={gt`Search all threads...`}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -396,10 +392,10 @@ function ScheduledTaskDestination({
                 <ComboboxItem key={value} index={index} value={value}>
                   <span className="block truncate">
                     {value === NEW_THREAD_DESTINATION
-                      ? gt("New thread each run")
+                      ? gt`New thread each run`
                       : value === threadId
                         ? currentLabel
-                        : threads.find((row) => row.id === value)?.title || gt("Untitled thread")}
+                        : threads.find((row) => row.id === value)?.title || gt`Untitled thread`}
                   </span>
                 </ComboboxItem>
               ))}
@@ -571,7 +567,7 @@ export function AutomationEditorDialog({
       !projects.some((project) => project.id === selectedProjectId) ||
       selection === null
     ) {
-      reportFailure(gt("Automation is incomplete"), gt("Add a title, prompt, project, and model."));
+      reportFailure(gt`Automation is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
     const schedule = scheduleFromDraft(draft);
@@ -584,23 +580,18 @@ export function AutomationEditorDialog({
       schedule.type === "interval" &&
       (!Number.isSafeInteger(schedule.everyMs) || schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS)
     ) {
-      reportFailure(gt("Invalid interval"), gt("Enter an interval of at least one minute."));
+      reportFailure(gt`Invalid interval`, gt`Enter an interval of at least one minute.`);
       return;
     }
     if (schedule.type === "once" && !offersOnce) {
       reportFailure(
-        gt("Once is not available here"),
-        gt(
-          "This environment runs an older Supaterm. Update it to schedule a one-time task, or pick another schedule.",
-        ),
+        gt`Once is not available here`,
+        gt`This environment runs an older Supaterm. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }
     if (draft.workspaceMode === "existing_worktree" && !draft.existingWorktreePath.trim()) {
-      reportFailure(
-        gt("Checkout path is required"),
-        gt("Enter the path of the checkout to run in."),
-      );
+      reportFailure(gt`Checkout path is required`, gt`Enter the path of the checkout to run in.`);
       return;
     }
     const workspaceStrategy = scheduledTaskWorkspaceStrategy({
@@ -637,7 +628,7 @@ export function AutomationEditorDialog({
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt("Could not save automation"), squashAtomCommandFailure(result));
+        reportFailure(gt`Could not save automation`, squashAtomCommandFailure(result));
       }
       return;
     }
@@ -677,7 +668,7 @@ export function AutomationEditorDialog({
                 <T>Reconnect this environment before saving.</T>
               </p>
             ) : null}
-            <Field label={gt("Runs on")} htmlFor="scheduled-task-environment">
+            <Field label={gt`Runs on`} htmlFor="scheduled-task-environment">
               <Select
                 value={environmentId}
                 disabled={task !== null || saving}
@@ -704,7 +695,7 @@ export function AutomationEditorDialog({
                         className="size-4 shrink-0"
                       />
                       <span className="min-w-0 truncate">
-                        {environment?.label ?? gt("Unavailable environment")}
+                        {environment?.label ?? gt`Unavailable environment`}
                       </span>
                     </span>
                   </SelectValue>
@@ -751,10 +742,10 @@ export function AutomationEditorDialog({
                 <T>This automation no longer exists.</T>
               </p>
             ) : null}
-            <Field label={gt("Name")} htmlFor="scheduled-task-title">
+            <Field label={gt`Name`} htmlFor="scheduled-task-title">
               <Input
                 id="scheduled-task-title"
-                placeholder={gt("e.g. Check for Sentry issues")}
+                placeholder={gt`e.g. Check for Sentry issues`}
                 value={draft.title}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, title: event.target.value }))
@@ -787,7 +778,7 @@ export function AutomationEditorDialog({
             />
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={gt("Project")} htmlFor="scheduled-task-project">
+              <Field label={gt`Project`} htmlFor="scheduled-task-project">
                 <Select
                   value={selectedProjectId}
                   onValueChange={(projectId) =>
@@ -795,7 +786,7 @@ export function AutomationEditorDialog({
                   }
                 >
                   <SelectTrigger size="sm" id="scheduled-task-project">
-                    <SelectValue placeholder={gt("Select a project")}>
+                    <SelectValue placeholder={gt`Select a project`}>
                       {selectedProject?.title}
                     </SelectValue>
                   </SelectTrigger>
@@ -819,7 +810,7 @@ export function AutomationEditorDialog({
                 </Select>
               </Field>
 
-              <Field label={gt("Workspace")} htmlFor="scheduled-task-workspace">
+              <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
                 <Select
                   value={draft.workspaceMode}
                   onValueChange={(value) =>
@@ -845,7 +836,7 @@ export function AutomationEditorDialog({
             </div>
 
             {draft.workspaceMode === "worktree" ? (
-              <Field label={gt("Base branch")} htmlFor="scheduled-task-base-ref">
+              <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
                 <WorktreeBaseBranchPicker
                   key={`${environmentId}:${selectedProjectId}`}
                   id="scheduled-task-base-ref"
@@ -869,7 +860,7 @@ export function AutomationEditorDialog({
               />
             ) : null}
             {draft.workspaceMode === "existing_worktree" ? (
-              <Field label={gt("Checkout path")} htmlFor="scheduled-task-checkout">
+              <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
                 <Input
                   id="scheduled-task-checkout"
                   value={draft.existingWorktreePath}
@@ -887,11 +878,11 @@ export function AutomationEditorDialog({
               </Field>
             ) : null}
 
-            <Field label={gt("Prompt")} htmlFor="scheduled-task-prompt">
+            <Field label={gt`Prompt`} htmlFor="scheduled-task-prompt">
               <Textarea
                 id="scheduled-task-prompt"
                 className="max-h-64 overflow-y-auto"
-                placeholder={gt("What should the agent do each time this runs?")}
+                placeholder={gt`What should the agent do each time this runs?`}
                 value={draft.prompt}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, prompt: event.target.value }))
@@ -899,7 +890,7 @@ export function AutomationEditorDialog({
               />
             </Field>
 
-            <Field label={gt("Model")}>
+            <Field label={gt`Model`}>
               <div className="flex flex-wrap items-center gap-1.5">
                 <ProviderModelPicker
                   environmentId={environmentId}
@@ -954,7 +945,7 @@ export function AutomationEditorDialog({
                   <T>Schedule</T>
                 </Label>
                 <ToggleGroup
-                  aria-label={gt("Schedule type")}
+                  aria-label={gt`Schedule type`}
                   value={[draft.scheduleMode]}
                   onValueChange={(values) => {
                     const mode = values[0];
@@ -1021,7 +1012,7 @@ export function AutomationEditorDialog({
                       multiple
                       variant="outline"
                       size="sm"
-                      aria-label={gt("Days to run")}
+                      aria-label={gt`Days to run`}
                       value={[...draft.weekdays].map(String)}
                       onValueChange={(values) => {
                         if (values.length === 0) return;

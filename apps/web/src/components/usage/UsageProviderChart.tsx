@@ -208,10 +208,15 @@ function UsageChartPlot({
   readonly formatTooltipPeriod: (period: string) => string;
   readonly children: React.ReactNode;
 }) {
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // The pointer's x as a fraction of the plot, so a period change re-derives the hovered bucket.
+  const [hoverFraction, setHoverFraction] = useState<number | null>(null);
   const plotRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const hoverPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverIndex =
+    hoverFraction === null || periods.length === 0
+      ? null
+      : Math.min(periods.length - 1, Math.floor(hoverFraction * periods.length));
 
   const positionTooltip = () => {
     const plot = plotRef.current;
@@ -257,10 +262,9 @@ function UsageChartPlot({
     if (bounds.width === 0) return;
     const localX = Math.min(bounds.width, Math.max(0, event.clientX - bounds.left));
     const localY = Math.min(bounds.height, Math.max(0, event.clientY - bounds.top));
-    const index = Math.floor((localX / bounds.width) * periods.length);
     hoverPositionRef.current = { x: localX, y: localY };
     positionTooltip();
-    setHoverIndex(Math.min(periods.length - 1, Math.max(0, index)));
+    setHoverFraction(localX / bounds.width);
   };
 
   const hoveredPeriod = hoverIndex === null ? undefined : periods[hoverIndex];
@@ -272,7 +276,7 @@ function UsageChartPlot({
       onMouseMove={handleMove}
       onMouseLeave={() => {
         hoverPositionRef.current = null;
-        setHoverIndex(null);
+        setHoverFraction(null);
       }}
     >
       <svg
@@ -353,11 +357,11 @@ export function UsageProviderChart({
   const ariaLabel =
     resolution === "hour"
       ? metric === "tokens"
-        ? gt("Hourly processed tokens by provider")
-        : gt("Hourly cost by provider")
+        ? gt`Hourly processed tokens by provider`
+        : gt`Hourly cost by provider`
       : metric === "tokens"
-        ? gt("Daily processed tokens by provider")
-        : gt("Daily cost by provider");
+        ? gt`Daily processed tokens by provider`
+        : gt`Daily cost by provider`;
 
   if (resolution === "day" && periods.length >= CALENDAR_MIN_DAYS) {
     return (
@@ -379,8 +383,8 @@ export function UsageProviderChart({
           <>
             <span aria-hidden className="w-3 border-t border-dashed border-muted-foreground" />
             {resolution === "hour"
-              ? gt("{value} hourly average", { value: format(average) })
-              : gt("{value} daily average", { value: format(average) })}
+              ? gt`${{ value: format(average) }} hourly average`
+              : gt`${{ value: format(average) }} daily average`}
           </>
         ) : null}
       </div>
@@ -483,7 +487,7 @@ export function UsageProviderChart({
           <caption>{ariaLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">{resolution === "hour" ? gt("Hour") : gt("Day")}</th>
+              <th scope="col">{resolution === "hour" ? gt`Hour` : gt`Day`}</th>
               {providers.map((provider) => (
                 <th key={provider} scope="col">
                   {PROVIDER_PRESENTATION[provider].label}

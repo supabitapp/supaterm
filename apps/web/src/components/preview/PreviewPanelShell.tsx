@@ -43,7 +43,7 @@ export function PreviewPanelShell(props: {
 }) {
   const gt = useGT();
   const maximized = use(MaximizedContext);
-  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt("Workspace panel"));
+  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Workspace panel`);
   const hostRef = useRef<HTMLDivElement>(null);
   const returnedFocus = useRef(false);
   const focusOrigin = useRef<HTMLElement | null>(null);

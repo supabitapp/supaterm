@@ -5,13 +5,13 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
 import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { WorkLogRow } from "./WorkLog";
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 
 const APPROVAL_PRESENTATION = {
   command: {
     icon: "terminal",
     label: msg("Command approval"),
-    detailLabel: msg("Command", { $context: "noun, shell command awaiting approval" }),
+    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
   },
   "file-change": {
     icon: "square-pen",
@@ -31,7 +31,7 @@ const APPROVAL_PRESENTATION = {
   },
 } satisfies Record<
   PendingApproval["requestKind"],
-  { icon: WorkEntryIconName; label: string; detailLabel: string }
+  { icon: WorkEntryIconName; label: string; detailLabel: string | Msg }
 >;
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({

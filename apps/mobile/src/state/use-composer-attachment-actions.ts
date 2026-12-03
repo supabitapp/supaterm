@@ -48,7 +48,11 @@ export function useComposerAttachmentActions(props: {
       );
       return { rejected: 0, duplicates: [] };
     }
-    return appendComposerDraftAttachments(key, attachments, { appendReference: true, insertion });
+    return appendComposerDraftAttachments(key, attachments, {
+      appendReference: true,
+      skipImageReferencesWithoutText: true,
+      insertion,
+    });
   };
   // A picker may finish after its draft was discarded or the composer moved off it.
   const withDraftOperation = async <T>(key: string, work: (signal: AbortSignal) => Promise<T>) => {
@@ -65,9 +69,7 @@ export function useComposerAttachmentActions(props: {
       ...(error ? [error] : []),
       ...(rejected
         ? [
-            gt("You can attach up to {max} attachments per message.", {
-              max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-            }),
+            gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
           ]
         : []),
       ...(skipped ? [skipped] : []),
@@ -121,7 +123,7 @@ export function useComposerAttachmentActions(props: {
       try {
         const result = await convertPastedImagesToAttachments({ uris });
         const appended = await append(key, signal, result.attachments, insertion);
-        report(gt("Could not paste images"), result.error, appended);
+        report(gt`Could not paste images`, result.error, appended);
         if (signal.aborted) return false;
         if (result.error) return false;
         if (appended.rejected > 0) return false;
@@ -155,7 +157,7 @@ export function useComposerAttachmentActions(props: {
           ...paste.selection,
         });
         if (appended.rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);
-        report(gt("Could not attach pasted text"), null, appended);
+        report(gt`Could not attach pasted text`, null, appended);
       } catch (error) {
         Dialog.alert(
           m(msg("Could not attach pasted text")),

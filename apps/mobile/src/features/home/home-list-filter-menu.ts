@@ -78,7 +78,7 @@ export function buildHomeListFilterMenu(
 
   items.push({
     type: "submenu",
-    title: resolve(msg("Grouping", { $context: "filter menu heading" })),
+    title: resolve(msg({ context: "filter menu heading" })`Grouping`),
     items: THREAD_GROUPING_OPTIONS.map((option) => ({
       type: "action",
       id: `grouping:${option.value}`,
@@ -90,11 +90,11 @@ export function buildHomeListFilterMenu(
 
   items.push({
     type: "submenu",
-    title: resolve(msg("Environment", { $context: "filter menu heading" })),
+    title: resolve(msg({ context: "filter menu heading" })`Environment`),
     items: [
       {
         type: "action",
-        id: "environment:all",
+        id: "all-environments",
         title: resolve(msg("All environments")),
         subtitle: resolve(msg("Show threads from every environment")),
         state: props.selectedEnvironmentId === null ? "on" : "off",
@@ -112,7 +112,7 @@ export function buildHomeListFilterMenu(
       })),
       {
         type: "action",
-        id: "environment:hide-offline",
+        id: "hide-offline-environments",
         title: resolve(msg("Hide offline environments")),
         state: props.hideOfflineEnvironments ? "on" : "off",
         onPress: () => props.onHideOfflineEnvironmentsChange(!props.hideOfflineEnvironments),
@@ -123,7 +123,7 @@ export function buildHomeListFilterMenu(
   if (props.projects.length > 0) {
     items.push({
       type: "submenu",
-      title: resolve(msg("Project", { $context: "filter menu heading" })),
+      title: resolve(msg({ context: "filter menu heading" })`Project`),
       items: [
         {
           type: "action",

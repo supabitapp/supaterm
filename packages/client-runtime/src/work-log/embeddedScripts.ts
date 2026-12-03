@@ -34,6 +34,7 @@ interface MappedText {
 interface Interpreter {
   readonly language: string;
   readonly inline: (flag: string) => boolean;
+  readonly optionalInline?: ReadonlySet<string>;
   readonly valueOptions?: ReadonlySet<string>;
   readonly scriptFileOptions?: ReadonlySet<string>;
   readonly stdin: "always" | "without-script-file" | "never";
@@ -92,11 +93,43 @@ const INTERPRETERS: Record<string, Interpreter> = {
   dash: SHELL,
   ash: SHELL,
   ksh: SHELL,
-  fish: { language: "fish", inline: flagIn("-c", "--command"), stdin: "without-script-file" },
+  fish: {
+    language: "fish",
+    inline: flagIn("-c", "--command"),
+    valueOptions: new Set([
+      "-C",
+      "--init-command",
+      "-d",
+      "--debug",
+      "-D",
+      "--debug-stack-frames",
+      "-o",
+      "--debug-output",
+      "-p",
+      "--profile",
+      "--profile-startup",
+      "-f",
+      "--features",
+    ]),
+    stdin: "without-script-file",
+  },
   node: {
     language: "javascript",
-    inline: flagIn("-e", "--eval", "-p", "--print"),
-    valueOptions: new Set(["-r", "--require", "--import", "--loader", "-C", "--conditions"]),
+    inline: flagIn("-e", "--eval", "-pe"),
+    optionalInline: new Set(["-p", "--print"]),
+    valueOptions: new Set([
+      "-r",
+      "--require",
+      "--import",
+      "--loader",
+      "-C",
+      "--conditions",
+      "--title",
+      "--inspect-port",
+      "--disable-warning",
+      "--unhandled-rejections",
+      "--redirect-warnings",
+    ]),
     stdin: "without-script-file",
   },
   bun: { language: "typescript", inline: flagIn("-e", "--eval", "-p", "--print"), stdin: "never" },
@@ -120,6 +153,7 @@ const INTERPRETERS: Record<string, Interpreter> = {
     inline: flagIn("-e"),
     valueOptions: new Set(["-l", "-s"]),
     stdin: "without-script-file",
+    repeatable: true,
   },
   pwsh: {
     language: "powershell",
@@ -148,7 +182,28 @@ INTERPRETERS.mariadb = INTERPRETERS.mysql!;
 
 const PROGRAM_WRAPPERS: Record<string, ReadonlySet<string>> = {
   env: new Set(["-u", "--unset", "-C", "--chdir"]),
-  sudo: new Set(["-u", "--user", "-g", "--group", "-C", "-D", "--chdir"]),
+  sudo: new Set([
+    "-u",
+    "--user",
+    "-g",
+    "--group",
+    "-C",
+    "--close-from",
+    "-D",
+    "--chdir",
+    "-p",
+    "--prompt",
+    "-h",
+    "--host",
+    "-r",
+    "--role",
+    "-t",
+    "--type",
+    "-T",
+    "--command-timeout",
+    "-R",
+    "--chroot",
+  ]),
   nice: new Set(["-n", "--adjustment"]),
   nohup: new Set(),
   exec: new Set(["-a"]),
@@ -362,8 +417,12 @@ function interpreterArgs(
         if (value === undefined) index += 1;
         continue;
       }
-      if (interpreter.inline(name)) {
+      const optionalInline = interpreter.optionalInline?.has(name);
+      if (optionalInline || interpreter.inline(name)) {
         const next = args[index + 1];
+        if (optionalInline && value === undefined && (!next || next.value.startsWith("-"))) {
+          continue;
+        }
         if (value !== undefined) scripts.push({ word: arg, inValue: true });
         else if (next) scripts.push(whole(next));
         if (!interpreter.repeatable) return { scripts, scriptFromFile: false };

@@ -29,7 +29,11 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { steadyNavigationThreadShellsAtom, steadyShellsHoldingAtom } from "../../state/threads";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
-import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../../state/olderDoneShelf";
+import {
+  showMoreOlderDone,
+  useOlderDoneShelf,
+  useOlderDoneShelfGrowth,
+} from "../../state/olderDoneShelf";
 import {
   pendingThreadOrderAtom,
   threadDropBusyAtom,
@@ -146,15 +150,13 @@ function DragHandle(props: DragHandleProps) {
         collapsable={false}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel={gt("Reorder {title}", { title: props.title })}
-        accessibilityHint={gt(
-          "Move up and Move down reorder within this section. Other actions move between sections.",
-        )}
+        accessibilityLabel={gt`Reorder ${{ title: props.title }}`}
+        accessibilityHint={gt`Move up and Move down reorder within this section. Other actions move between sections.`}
         accessibilityState={{ disabled: props.disabled }}
         accessibilityActions={[
           ...props.sectionActions,
-          ...(props.canMoveUp ? [{ name: "decrement", label: gt("Move up") }] : []),
-          ...(props.canMoveDown ? [{ name: "increment", label: gt("Move down") }] : []),
+          ...(props.canMoveUp ? [{ name: "decrement", label: gt`Move up` }] : []),
+          ...(props.canMoveDown ? [{ name: "increment", label: gt`Move down` }] : []),
         ]}
         onAccessibilityAction={({ nativeEvent }) => {
           if (props.disabled) return;
@@ -420,9 +422,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
             <SafeAreaView style={{ flex: 1 }}>
               <SheetHeader
                 presentation="inline"
-                title={gt("Arrange threads")}
+                title={gt`Arrange threads`}
                 onClose={props.onClose}
-                accessibilityLabel={gt("Close arrange threads")}
+                accessibilityLabel={gt`Close arrange threads`}
               />
               <Text className="px-5 pb-3 text-sm text-foreground-muted">
                 <T>Drag to reorder, pin, or mark as Done. Changes save when you drop.</T>
@@ -548,21 +550,20 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                           <Pressable
                             disabled={olderDoneShelf.loading}
                             className="flex-1 justify-center self-stretch"
-                            onPress={() => {
-                              olderDoneShelf.retry();
-                              setDoneVisibleCount(
-                                (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
-                              );
-                            }}
+                            onPress={() =>
+                              showMoreOlderDone(olderDoneShelf, () =>
+                                setDoneVisibleCount(
+                                  (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
+                                ),
+                              )
+                            }
                           >
                             <Text className="text-sm text-foreground-muted">
                               {olderDoneShelf.loading
-                                ? gt("Loading", { $context: "older threads are loading" })
+                                ? gt({ context: "older threads are loading" })`Loading`
                                 : olderDoneShelf.failed
-                                  ? gt("Could not load older threads. Retry")
-                                  : gt("Show more ({count} Done hidden)", {
-                                      count: doneCount - visibleDone.length,
-                                    })}
+                                  ? gt`Could not load older threads. Retry`
+                                  : gt`Show more (${{ count: doneCount - visibleDone.length }} Done hidden)`}
                             </Text>
                           </Pressable>
                         ) : (

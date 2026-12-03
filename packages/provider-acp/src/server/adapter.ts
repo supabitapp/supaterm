@@ -116,6 +116,7 @@ import {
 } from "./clientTerminals.ts";
 import {
   ACP_EMPTY_OPTION_VALUE,
+  ACP_LITERAL_EMPTY_OPTION_VALUE,
   ACP_SESSION_MODE_OPTION_ID,
   flattenSelectChoices,
 } from "./sessionConfig.ts";
@@ -625,6 +626,11 @@ export interface AcpAdapterV2Flavor {
   readonly steersWithPrompt?: (
     initializeResult: AcpSessionRuntime.AcpSessionRuntimeStartResult["initializeResult"],
   ) => boolean;
+  /**
+   * `_meta` that marks a `steersWithPrompt` prompt as a steer while the turn's prompt is open.
+   * An agent that refuses it with -32600 (its turn ended first) gets the steer as a plain prompt.
+   */
+  readonly steerPromptMeta?: NonNullable<EffectAcpSchema.PromptRequest["_meta"]>;
   /**
    * Native fork from an earlier turn. `nativeTurnId` reads the agent's id for a running
    * turn's prompt, which the turn keeps as its native ref; forking from that turn sends
@@ -8438,7 +8444,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           unsetOptionDefaults: NonNullable<ModelSelection["options"]> = [],
         ) {
           yield* Ref.set(activeSelection, null);
-          yield* validateModelSelection(modelSelection);
           const requestedModel = flavor.resolveModelId?.(modelSelection) ?? modelSelection.model;
           // Invalid params is the agent refusing the value, and the runtime
           // raises the same code when the session's model option does not offer
@@ -8448,54 +8453,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             error._tag === "AcpRequestError" && error.code === -32602
               ? new AcpModelSelectionError({ model: modelSelection.model, cause: error })
               : error;
-          let appliedModel: string | undefined;
-          if (flavor.applyModelSelection !== undefined) {
-            appliedModel = yield* flavor
-              .applyModelSelection({
-                runtime,
-                startResult,
-                modelSelection,
-              })
-              .pipe(Effect.mapError(rejectedModel));
-          } else if (requestedModel.length > 0) {
-            // Stored catalog choices can expire; explicitly configured custom IDs
-            // are validated by the agent instead.
-            const isCustomModel = flavor.customModels?.includes(requestedModel) === true;
-            const modelOption = findModelConfigOption(yield* runtime.getConfigOptions);
-            const modelState = startResult.sessionSetupResult.models;
-            if (modelOption?.type === "select") {
-              if (
-                isCustomModel ||
-                flattenSelectChoices(modelOption.options).some(
-                  (choice) => choice.value === requestedModel,
-                )
-              ) {
-                yield* runtime
-                  .setConfigOption(modelOption.id, requestedModel, {
-                    resendCurrentValue: flavor.alwaysSetModel === true,
-                  })
-                  .pipe(Effect.mapError(rejectedModel));
-                appliedModel = requestedModel;
-              }
-            } else if (
-              modelState != null &&
-              (isCustomModel ||
-                modelState.availableModels.some((model) => model.modelId === requestedModel))
-            ) {
-              if (modelState.currentModelId !== requestedModel) {
-                yield* runtime.setSessionModel(requestedModel).pipe(Effect.mapError(rejectedModel));
-              }
-              appliedModel = requestedModel;
-            }
-          }
-          if (appliedModel !== undefined) {
-            const applied = appliedModel;
-            yield* Ref.update(activeSessionSetup, (setup) => {
-              if (setup === null) {
-                return setup;
-              }
-              const models = setup.sessionSetupResult.models;
-              if (models == null || models.currentModelId === applied) {
+          const recordAppliedModel = (applied: string) =>
+            Ref.update(activeSessionSetup, (setup) => {
+              const models = setup?.sessionSetupResult.models;
+              if (setup === null || models == null || models.currentModelId === applied) {
                 return setup;
               }
               return {
@@ -8506,6 +8467,64 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 },
               };
             });
+          // Returns false when the live catalog does not offer the model yet.
+          const applyCatalogModel = Effect.fnUntraced(function* () {
+            // Stored catalog choices can expire; explicitly configured custom IDs
+            // are validated by the agent instead.
+            const isCustomModel = flavor.customModels?.includes(requestedModel) === true;
+            const modelOption = findModelConfigOption(yield* runtime.getConfigOptions);
+            const modelState = startResult.sessionSetupResult.models;
+            if (modelOption?.type === "select") {
+              if (
+                !isCustomModel &&
+                !flattenSelectChoices(modelOption.options).some(
+                  (choice) => choice.value === requestedModel,
+                )
+              ) {
+                return false;
+              }
+              yield* runtime
+                .setConfigOption(modelOption.id, requestedModel, {
+                  resendCurrentValue: flavor.alwaysSetModel === true,
+                })
+                .pipe(Effect.mapError(rejectedModel));
+            } else if (
+              modelState != null &&
+              (isCustomModel ||
+                modelState.availableModels.some((model) => model.modelId === requestedModel))
+            ) {
+              if (modelState.currentModelId !== requestedModel) {
+                yield* runtime.setSessionModel(requestedModel).pipe(Effect.mapError(rejectedModel));
+              }
+            } else {
+              return false;
+            }
+            yield* recordAppliedModel(requestedModel);
+            return true;
+          });
+          let modelPending = false;
+          if (flavor.applyModelSelection !== undefined) {
+            const applied = yield* flavor
+              .applyModelSelection({
+                runtime,
+                startResult,
+                modelSelection,
+              })
+              .pipe(Effect.mapError(rejectedModel));
+            if (applied !== undefined) yield* recordAppliedModel(applied);
+          } else if (requestedModel.length > 0 && !(yield* applyCatalogModel())) {
+            // The catalog can follow another picked option (a provider switch), so retry the
+            // model after those apply. Without one, reject before changing the agent's settings.
+            const liveOptions = yield* runtime.getConfigOptions;
+            modelPending = (modelSelection.options ?? []).some((selection) =>
+              liveOptions.some(
+                (option) =>
+                  option.id === selection.id &&
+                  option.category !== "mode" &&
+                  option.category !== "collaboration_mode",
+              ),
+            );
+            if (!modelPending) yield* validateModelSelection(modelSelection);
           }
           const configOptions = yield* runtime.getConfigOptions;
           // A picked mode applies only when the flavor places it within the bound; an unknown mode
@@ -8545,7 +8564,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               return [
                 selection.value === ACP_EMPTY_OPTION_VALUE
                   ? { ...selection, value: "" }
-                  : selection,
+                  : selection.value === ACP_LITERAL_EMPTY_OPTION_VALUE
+                    ? { ...selection, value: ACP_EMPTY_OPTION_VALUE }
+                    : selection,
               ];
             },
           );
@@ -8604,6 +8625,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     : Effect.fail(error),
               }),
             );
+          }
+          // An option such as a provider switch can change which models the agent offers.
+          if (modelPending && !(yield* applyCatalogModel())) {
+            yield* validateModelSelection(modelSelection);
           }
           for (const selection of flavor.sessionConfigForPolicy?.(runtimePolicy) ?? []) {
             const option = (yield* runtime.getConfigOptions).find(
@@ -10316,7 +10341,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   // The steer prompt carries the turn on, also past a prompt that already settled.
                   const released = context.foregroundIdle;
                   context.foregroundIdle = yield* Deferred.make<void>();
-                  if (yield* Deferred.isDone(context.promptWireSettled)) {
+                  const previousPromptSettled = yield* Deferred.isDone(context.promptWireSettled);
+                  if (previousPromptSettled) {
                     context.promptWireSettled = yield* Deferred.make<void, never>();
                   }
                   context.promptSettled = false;
@@ -10338,16 +10364,40 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     ).pipe(Effect.forkIn(sessionScope));
                   }
                   const releasedForSteer = context.foregroundIdle;
+                  // Once the open prompt has settled, the steer goes out as a plain prompt.
+                  const steerMeta = previousPromptSettled ? undefined : flavor.steerPromptMeta;
                   yield* followPrompt(
                     context,
                     (superseded) =>
                       sendPromptWhenIdle(
                         context,
                         () =>
-                          runtime.prompt(
-                            { prompt: steerPrompt },
-                            { dispatched, released: releasedForSteer },
-                          ),
+                          runtime
+                            .prompt(
+                              {
+                                prompt: steerPrompt,
+                                ...(steerMeta === undefined ? {} : { _meta: steerMeta }),
+                              },
+                              { dispatched, released: releasedForSteer },
+                            )
+                            .pipe(
+                              // The turn ended before it took the steer, so it starts the next
+                              // prompt, unless Stop or a later steer came first.
+                              Effect.catchIf(
+                                (error) =>
+                                  steerMeta !== undefined &&
+                                  error._tag === "AcpRequestError" &&
+                                  error.code === -32600 &&
+                                  !context.interrupted &&
+                                  !context.finalized &&
+                                  !superseded(),
+                                () =>
+                                  runtime.prompt(
+                                    { prompt: steerPrompt },
+                                    { dispatched, released: releasedForSteer },
+                                  ),
+                              ),
+                            ),
                         superseded,
                       ),
                     {

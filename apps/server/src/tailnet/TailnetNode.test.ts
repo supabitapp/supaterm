@@ -82,6 +82,9 @@ const setup = Effect.fn(function* (options: {
         stderr: Stream.empty,
         all: Stream.empty,
         exitCode: Deferred.await(process.exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
+        exitStatus: Deferred.await(process.exit).pipe(
+          Effect.map((code) => ({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) })),
+        ),
         isRunning: Effect.succeed(true),
         kill: () => Deferred.succeed(process.killed, undefined).pipe(Effect.asVoid),
         stdin: Sink.forEach((chunk: Uint8Array) =>

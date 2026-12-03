@@ -63,6 +63,10 @@ const THREAD_PALETTE_COMMANDS: Record<
     icon: MessageSquarePlusIcon,
     searchTerms: ["new thread", "branch", "worktree", "same"],
   },
+  "move-workspace": {
+    icon: FolderIcon,
+    searchTerms: ["move", "project", "workspace", "folder", "no project"],
+  },
   "continue-elsewhere": {
     icon: MonitorIcon,
     searchTerms: ["continue", "move", "machine", "thread"],

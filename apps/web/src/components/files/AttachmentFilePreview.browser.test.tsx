@@ -57,7 +57,7 @@ import JSZip from "jszip";
 import { boundedZip } from "@supaterm/client-runtime/zip/bounded-zip";
 import BinaryViewer from "./BinaryViewer";
 import { decodeImagePreview } from "./decodeImagePreview";
-import type { BinaryWorkerResult } from "./binaryPreviewProtocol";
+import { ARCHIVE_ENTRY_MAX_BYTES, type BinaryWorkerResult } from "./binaryPreviewProtocol";
 import type { TextPreviewResult } from "./largeTextProtocol";
 
 // Real worker imports and WASM initialization can exceed waitFor's default second
@@ -210,15 +210,15 @@ describe("bounded binary previews", () => {
     }
   });
 
-  it("names archive folders whose paths have leading or repeated slashes", async () => {
-    const bytes = new Uint8Array(2048);
+  it("names archive folders whose paths have leading slashes, repeated slashes or ./", async () => {
+    const bytes = new Uint8Array(3584);
     const write = (offset: number, value: string) =>
       bytes.set(new TextEncoder().encode(value), offset);
-    const member = (offset: number, name: string, content: string) => {
+    const member = (offset: number, name: string, content: string, type = "0") => {
       write(offset, name);
       write(offset + 124, content.length.toString(8).padStart(11, "0") + "\0");
       bytes.fill(32, offset + 148, offset + 156);
-      write(offset + 156, "0");
+      write(offset + 156, type);
       write(
         offset + 148,
         bytes
@@ -231,6 +231,10 @@ describe("bounded binary previews", () => {
     };
     member(0, "/a//hello.txt", "nested hello");
     member(1024, "a/hello.txt", "plain hello");
+    // `tar cf x.tar .` names every member from "./"; `tar cf x.tar a/./dot.txt` keeps the inner one.
+    member(2048, "./a/./dot.txt", "dot hello");
+    // ...and starts with a directory member for the root itself, named ".".
+    member(3072, ".", "", "5");
     const src = URL.createObjectURL(new Blob([bytes]));
     try {
       await using screen = await render(<BinaryViewer src={src} name="paths.tar" kind="archive" />);
@@ -243,19 +247,115 @@ describe("bounded binary previews", () => {
       const preview = () => screen.container.querySelector("pre")?.textContent;
       await vi.waitFor(() => expect(rows()).toEqual(["a"]), 10_000);
       await act(() => buttons()[0]!.click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
-      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() => expect(rows()).toEqual(["dot.txt", "hello.txt", "hello.txt"]));
+      await act(() => buttons()[1]!.click());
       await vi.waitFor(() => expect(preview()).toContain("nested hello"), 10_000);
       await act(() => back().click());
-      await act(() => buttons()[1]!.click());
+      await act(() => buttons()[2]!.click());
       await vi.waitFor(() => expect(preview()).toContain("plain hello"), 10_000);
       await act(() => back().click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
+      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() => expect(preview()).toContain("dot hello"), 10_000);
+      await act(() => back().click());
+      await vi.waitFor(() => expect(rows()).toEqual(["dot.txt", "hello.txt", "hello.txt"]));
       const parent = () =>
         screen.container.querySelector<HTMLButtonElement>('[aria-label="Parent folder"]')!;
       await act(() => parent().click());
       expect(parent().disabled).toBe(true);
       expect(rows()).toEqual(["a"]);
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("keeps the archive listing after a dismissed member fails to open", async () => {
+    const size = ARCHIVE_ENTRY_MAX_BYTES + 512;
+    const header = new Uint8Array(512);
+    const encode = (value: string) => new TextEncoder().encode(value);
+    header.set(encode("large.txt"));
+    header.set(encode(size.toString(8).padStart(11, "0") + "\0"), 124);
+    header.fill(32, 148, 156);
+    header.set(encode("0"), 156);
+    const checksum = header.reduce((sum, byte) => sum + byte, 0);
+    header.set(encode(checksum.toString(8).padStart(6, "0") + "\0 "), 148);
+    const src = URL.createObjectURL(new Blob([header, new Uint8Array(size + 1024)]));
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="large.tar" kind="archive" />);
+      const member = screen.getByRole("button", { name: "large.txt" });
+      await expect.element(member).toBeVisible();
+      const postMessage = Worker.prototype.postMessage;
+      let openMember: (() => Promise<BinaryWorkerResult>) | undefined;
+      using _hold = vi.spyOn(Worker.prototype, "postMessage").mockImplementation(function (
+        this: Worker,
+        message: { type: string },
+        options?: StructuredSerializeOptions,
+      ) {
+        if (message.type !== "entry") {
+          postMessage.call(this, message, options);
+          return;
+        }
+        openMember = () =>
+          new Promise((resolve) => {
+            this.addEventListener("message", (event) => resolve(event.data), { once: true });
+            postMessage.call(this, message, options);
+          });
+      });
+
+      await member.click();
+      await screen.getByRole("button", { name: "Back to archive" }).click();
+      if (!openMember) throw new Error("Missing archive member request");
+      expect(await act(openMember)).toMatchObject({ code: "archive-entry-too-large" });
+      expect(screen.getByRole("alert").query()?.textContent ?? "").not.toContain(
+        "Entry previews are limited to 10 MB.",
+      );
+      expect(screen.getByRole("table", { name: "Archive entries" }).query()).not.toBeNull();
+      const back = screen.getByRole("button", { name: "Back to archive" });
+      await member.click();
+      await act(async () => {
+        await openMember?.();
+        back.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      await member.click();
+      await act(openMember);
+      await expect
+        .element(screen.getByRole("alert"))
+        .toHaveTextContent("Entry previews are limited to 10 MB.");
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("keeps keyboard focus inside an archive preview when opening a folder", async () => {
+    const bytes = await new JSZip()
+      .file("docs/notes.txt", "hello")
+      .generateAsync({ type: "arraybuffer" });
+    const src = URL.createObjectURL(new Blob([bytes]));
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="focus.zip" kind="archive" />);
+      const docs = screen.getByRole("button", { name: "docs" });
+      await expect.element(docs).toBeVisible();
+      (docs.element() as HTMLElement).focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.element(screen.getByRole("button", { name: "Parent folder" })).toHaveFocus();
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("lists the payload of a gzip file named ..gz", async () => {
+    const gzip = new Blob(["sample\n"]).stream().pipeThrough(new CompressionStream("gzip"));
+    const src = URL.createObjectURL(await new Response(gzip).blob());
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="..gz" kind="archive" />);
+      const buttons = () => [
+        ...screen.container.querySelectorAll<HTMLButtonElement>("tbody button"),
+      ];
+      await vi.waitFor(() => expect(buttons().map((b) => b.textContent)).toEqual(["."]), 10_000);
+      await act(() => buttons()[0]!.click());
+      await vi.waitFor(
+        () => expect(screen.container.querySelector("pre")?.textContent).toContain("sample"),
+        10_000,
+      );
     } finally {
       URL.revokeObjectURL(src);
     }
@@ -797,7 +897,10 @@ describe("large text preview recovery", () => {
         <LargeTextViewer src={src} name="latin.txt" delimiter={null} />,
       );
       await vi.waitFor(
-        () => expect(screen.container.querySelector('[role="alert"]')).not.toBeNull(),
+        () =>
+          expect(screen.container.querySelector('[role="alert"]')?.textContent).toContain(
+            "This file is not UTF-8 text.",
+          ),
         10_000,
       );
     } finally {
@@ -1095,6 +1198,27 @@ describe("large text preview recovery", () => {
       10_000,
     );
     expect(screen.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("shows quoted CSV column headers on the first paint after a BOM and blank line", async () => {
+    using _worker = stubGlobal(
+      "Worker",
+      class extends EventTarget {
+        postMessage = vi.fn();
+        terminate = vi.fn();
+      },
+    );
+    await using screen = await render(
+      <div className="flex h-64 w-[600px]">
+        <LargeTextViewer
+          name="inventory.csv"
+          text={'\uFEFF\r\n"Item, name",Quantity\r\nBolts,30\r\n'}
+          delimiter=","
+        />
+      </div>,
+    );
+    await expect.element(screen.getByRole("columnheader", { name: "Item, name" })).toBeVisible();
+    await expect.element(screen.getByRole("columnheader", { name: "Quantity" })).toBeVisible();
   });
 
   it("reloads a partial page when the indexed row count grows", async () => {
@@ -2273,6 +2397,78 @@ it("keeps an unchanged workspace HTML page loaded across commands and renews its
   minted("data:text/html,edited", "two", expiresAt + 90 * 60_000);
   await screen.rerender(preview("fourth"));
   expect(shownSrc(screen)).toMatch(/^data:text\/html,edited/);
+});
+
+function planningPdf(
+  titles = ["Quarterly outlook", "Delivery milestones", "Budget and risks"],
+  firstHeight = 140,
+  pageHeight = 792,
+) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${titles.length} /Kids [${titles.map((_, index) => `${3 + index * 2} 0 R`).join(" ")}] >>`,
+  ];
+  const font = 3 + titles.length * 2;
+  for (const [index, title] of titles.entries()) {
+    const text = `/GS1 gs BT /F1 24 Tf 30 ${index === 0 ? 70 : 700} Td ${index === 0 ? "(Quarter) Tj /F2 24 Tf (ly outlook) Tj" : `(${title}) Tj`} ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 ${index === 0 ? firstHeight : pageHeight}] /Rotate ${index === 2 ? 90 : 0} /Resources << /Font << /F1 ${font} 0 R /F2 ${font + 1} 0 R >> /ExtGState << /GS1 << /TR << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 2 >> >> >> >> /Contents ${4 + index * 2} 0 R >>`,
+      `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    );
+  }
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  let source = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(source.length);
+    source += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = source.length;
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets
+    .slice(1)
+    .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
+    .join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([source], { type: "application/pdf" });
+}
+
+it("retries a failed workspace PDF with a URL renewed after the retry", async () => {
+  const { WorkspaceBrowserPreview } = await import("./FilePreviewPanel");
+  using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(false);
+  const expired = URL.createObjectURL(planningPdf());
+  URL.revokeObjectURL(expired);
+  const renewed = URL.createObjectURL(planningPdf());
+  const preview = (src: string) => {
+    assetUrlState.mockReturnValue({
+      _tag: "Success",
+      url: `${src}#preview`,
+      fileRevision: "same-file",
+      expiresAt: Number.MAX_SAFE_INTEGER,
+    });
+    const environmentId = EnvironmentId.make("test");
+    return (
+      <WorkspaceBrowserPreview
+        environmentId={environmentId}
+        threadRef={{ environmentId, threadId: ThreadId.make("pdf-renewal") }}
+        draft={false}
+        absolutePath="/repo/planning.pdf"
+        workspaceRoot="/repo"
+        title="Planning PDF"
+        workspaceMutationId={null}
+      />
+    );
+  };
+  try {
+    await using screen = await render(preview(expired));
+    const retry = screen.getByRole("button", { name: "Try again", exact: true });
+    await expect.element(retry).toBeVisible();
+    await retry.click();
+    await expect.element(retry).toBeVisible();
+    await screen.rerender(preview(renewed));
+    await expect.element(screen.getByText("1 / 3 pages")).toBeVisible();
+  } finally {
+    URL.revokeObjectURL(renewed);
+  }
 });
 
 const failureText = (result: OfficeWorkerResult) =>

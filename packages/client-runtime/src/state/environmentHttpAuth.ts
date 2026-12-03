@@ -5,9 +5,10 @@ import {
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClientError } from "effect/http";
 
 import type { PreparedConnection, PreparedHttpAuthorization } from "../connection/model.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
   executeEnvironmentHttpRequest,
@@ -77,6 +78,47 @@ interface EnvironmentHttpRequestInput<
   }) => Effect.Effect<A, E, R>;
 }
 
+const HTTP_ORIGIN_REPORT_TIMEOUT_MS = 5_000;
+
+function isHttpOriginTransportFailure(error: RemoteEnvironmentRequestError): boolean {
+  return (
+    error._tag === "RemoteEnvironmentAuthTimeoutError" ||
+    (error._tag === "RemoteEnvironmentAuthFetchError" &&
+      HttpClientError.isHttpClientError(error.cause) &&
+      error.cause.reason._tag === "TransportError")
+  );
+}
+
+/** Asks the supervisor still using `failed`'s origin to check it, so a stale route gets replaced. */
+const reportHttpOriginTransportFailure = Effect.fnUntraced(function* (failed: PreparedConnection) {
+  const checkForSupervisor = (candidate: EnvironmentSupervisor.EnvironmentSupervisor["Service"]) =>
+    candidate.target.environmentId === failed.environmentId &&
+    candidate.checkHttpOrigin !== undefined
+      ? SubscriptionRef.get(candidate.prepared).pipe(
+          Effect.flatMap((current) =>
+            Option.isSome(current) && current.value.httpBaseUrl === failed.httpBaseUrl
+              ? (candidate.checkHttpOrigin ?? Effect.void)
+              : Effect.void,
+          ),
+        )
+      : Effect.void;
+  const supervisor = yield* Effect.serviceOption(EnvironmentSupervisor.EnvironmentSupervisor);
+  if (Option.isSome(supervisor) && supervisor.value.target.environmentId === failed.environmentId) {
+    return yield* checkForSupervisor(supervisor.value);
+  }
+  const registry = yield* Effect.serviceOption(EnvironmentRegistry.EnvironmentRegistry);
+  if (Option.isNone(registry) || typeof registry.value.run !== "function") return;
+  yield* Effect.forkDetach(
+    registry.value
+      .run(
+        failed.environmentId,
+        EnvironmentSupervisor.EnvironmentSupervisor.pipe(Effect.flatMap(checkForSupervisor)),
+      )
+      .pipe(Effect.timeoutOption(HTTP_ORIGIN_REPORT_TIMEOUT_MS), Effect.ignore),
+    { startImmediately: true },
+  );
+});
+
 export const executeAuthenticatedEnvironmentHttpRequest = Effect.fn(
   "clientRuntime.state.executeAuthenticatedEnvironmentHttpRequest",
 )(function* <Group extends Parameters<typeof makeEnvironmentHttpApiGroupClient>[1], A, E, R>(
@@ -107,6 +149,11 @@ export const executeAuthenticatedEnvironmentHttpRequest = Effect.fn(
           new RemoteEnvironmentAuthTimeoutError({ requestUrl, timeoutMs: input.timeoutMs }),
         ),
     }),
+    Effect.tapError((error) =>
+      isHttpOriginTransportFailure(error)
+        ? reportHttpOriginTransportFailure(input.prepared)
+        : Effect.void,
+    ),
   );
 });
 

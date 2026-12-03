@@ -24,6 +24,7 @@ import { pullRequestComposerContext } from "../../lib/composerContext";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
@@ -97,8 +98,9 @@ export function usePullRequestThreads(
   const navigation = useNavigation();
   const pending = useRef(false);
   const previousPrompts = useRef(new Map<string, string>());
+  const openExistingThread = useOpenThread();
   const openThread = (thread: LinkedThread) => {
-    openThreadRoute({ environmentId: params.environmentId, threadId: thread.id });
+    openExistingThread({ environmentId: params.environmentId, threadId: thread.id });
   };
   const openThreadRoute = (destination: ReactNavigation.RootParamList["Thread"]) => {
     navigation.dispatch(StackActions.push("Thread", destination));
@@ -171,7 +173,7 @@ export function usePullRequestThreads(
           },
         )
       )
-        throw new Error(gt("Remove some context from this thread's draft, then try again."));
+        throw new Error(gt`Remove some context from this thread's draft, then try again.`);
       const withContext = getComposerDraftSnapshot(draftKey);
       setComposerDraftText(
         draftKey,
@@ -186,7 +188,7 @@ export function usePullRequestThreads(
       if (thread) openThread(thread);
       else
         openThreadRoute({
-          draft: { draftId: draftKey, title: gt("Ask about #{number}", { number: pr.number }) },
+          draft: { draftId: draftKey, title: gt`Ask about #${{ number: pr.number }}` },
         });
     });
     pending.current = false;
@@ -194,8 +196,8 @@ export function usePullRequestThreads(
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Couldn't open a thread"),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Couldn't open a thread`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
     }
   };

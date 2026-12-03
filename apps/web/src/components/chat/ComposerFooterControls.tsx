@@ -64,7 +64,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
               <ComposerSelectControl
                 data-composer-shortcut="composer.mode"
                 size={size}
-                aria-label={gt("Runtime mode")}
+                aria-label={gt`Runtime mode`}
               />
             }
           >

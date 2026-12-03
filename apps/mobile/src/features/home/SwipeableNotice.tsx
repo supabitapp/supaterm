@@ -91,7 +91,7 @@ export function SwipeableNotice(props: {
             accessible
             accessibilityRole="alert"
             accessibilityLabel={props.label}
-            accessibilityActions={[{ name: "dismiss", label: gt("Dismiss") }]}
+            accessibilityActions={[{ name: "dismiss", label: gt`Dismiss` }]}
             onAccessibilityAction={props.onDismiss}
             pointerEvents="none"
             style={StyleSheet.absoluteFill}

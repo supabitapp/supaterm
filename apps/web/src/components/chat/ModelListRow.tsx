@@ -71,9 +71,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
           {props.showNewBadge ? (
             <span
               className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
-              aria-label={gt("New model")}
+              aria-label={gt`New model`}
             >
-              {gt("New", { $context: "badge on a newly added model" })}
+              {gt({ context: "badge on a newly added model" })`New`}
             </span>
           ) : null}
           {props.unavailable ? (
@@ -114,7 +114,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
                   event.stopPropagation();
                 }}
                 disabled={Boolean(props.disabledReason)}
-                aria-label={props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
+                aria-label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
               >
                 <StarIcon
                   weight={props.isFavorite ? "fill" : "regular"}
@@ -124,7 +124,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
             }
           />
           <TooltipPopup side="top" align="center">
-            {props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
+            {props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
           </TooltipPopup>
         </Tooltip>
         {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}

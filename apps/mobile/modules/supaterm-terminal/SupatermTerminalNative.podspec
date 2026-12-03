@@ -13,9 +13,8 @@ Pod::Spec.new do |s|
   s.platforms = { :ios => '16.1' }
   s.source = { :path => '.' }
   s.source_files = 'ios/**/*.{h,m,mm,swift}'
-  s.vendored_frameworks = 'Vendor/libghostty/GhosttyKit.xcframework'
-  s.frameworks = 'IOSurface', 'Metal', 'MetalKit', 'QuartzCore', 'UIKit'
-  s.libraries = 'c++', 'z'
+  s.vendored_frameworks = 'Vendor/libghostty-vt/ghostty-vt.xcframework'
+  s.frameworks = 'UIKit'
   s.swift_version = '5.9'
   s.dependency 'ExpoModulesCore'
 end

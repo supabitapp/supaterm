@@ -2,7 +2,7 @@ import "~/index.css";
 
 import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
@@ -201,6 +201,54 @@ function panel(activeSurface: RightPanelSurface) {
   return <RightPanelTabs {...props} />;
 }
 
+it("shows scroll arrows only when the panel tabs and add button cannot fit", async () => {
+  const files: RightPanelSurface[] = ["architecture", "configuration", "implementation"].map(
+    (section) => ({
+      id: `file:${section}`,
+      kind: "file",
+      relativePath: `workspace-${section}-notes.txt`,
+      revealLine: null,
+      revealRequestId: 0,
+    }),
+  );
+  const container = document.createElement("div");
+  container.style.cssText = "width: 320px; height: 200px; display: flex";
+  await using screen = await render(
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      mode="embedded"
+      surfaces={[DIFF_SURFACE, ...files]}
+    >
+      {null}
+    </RightPanelTabs>,
+    { container },
+  );
+  const arrows = screen.getByRole("group", { name: "Scroll panel tabs" });
+  const addButton = screen.getByRole("button", { name: "Add panel surface" }).element();
+  const viewport = screen.container.querySelector<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]',
+  )!;
+  await expect.element(arrows).toBeVisible();
+
+  const stripWidth =
+    arrows.element().getBoundingClientRect().right - viewport.getBoundingClientRect().left;
+  const fitWidth = container.clientWidth + viewport.scrollWidth - stripWidth;
+  container.style.width = `${fitWidth + 3}px`;
+  await expect.element(arrows).not.toBeInTheDocument();
+
+  const visibleBounds = viewport.getBoundingClientRect();
+  for (const element of [...viewport.querySelectorAll("[data-active-tab]"), addButton]) {
+    const bounds = element.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(visibleBounds.left);
+    expect(bounds.right).toBeLessThanOrEqual(visibleBounds.right);
+  }
+
+  container.style.width = `${fitWidth - 3}px`;
+  await expect.element(arrows).toBeVisible();
+  container.style.width = `${fitWidth + 3}px`;
+  await expect.element(arrows).not.toBeInTheDocument();
+});
+
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
 // uncancelled button 3/4 mouseup.
 function releaseThumbButton(
@@ -258,6 +306,39 @@ const DEVICE_SURFACE: RightPanelSurface = {
 };
 
 describe("device tab rename", () => {
+  it("shows its tooltip and renames from the tab's padding, not only its label", async () => {
+    const onCloseSurface = vi.fn();
+    const props = panel(DEVICE_SURFACE).props as RightPanelTabsProps;
+    await using screen = await render(
+      <RightPanelTabs
+        {...props}
+        surfaces={[DEVICE_SURFACE]}
+        onRenameDevice={() => {}}
+        onCloseSurface={onCloseSurface}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    const tab = screen
+      .getByRole("button", { name: "Phone", exact: true })
+      .element()
+      .closest("[data-active-tab]")!;
+    const { width } = tab.getBoundingClientRect();
+
+    await userEvent.hover(tab, { position: { x: 2, y: 12 } });
+    await expect.element(page.getByText("Device host · iOS")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Close Phone" }));
+    expect(onCloseSurface).toHaveBeenCalledOnce();
+
+    await userEvent.dblClick(tab, { position: { x: 2, y: 12 } });
+    await expect.element(screen.getByRole("textbox", { name: "Device tab name" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.dblClick(tab, { position: { x: width - 2, y: 12 } });
+    await expect.element(screen.getByRole("textbox", { name: "Device tab name" })).toBeVisible();
+  });
+
   it("keeps the editor open on an Enter that confirms an IME candidate", async () => {
     const onRenameDevice = vi.fn();
     const props = panel(DEVICE_SURFACE).props as RightPanelTabsProps;
@@ -286,5 +367,31 @@ describe("device tab rename", () => {
     await userEvent.fill(input, "日本語");
     await userEvent.keyboard("{Enter}");
     expect(onRenameDevice).toHaveBeenCalledExactlyOnceWith(DEVICE_SURFACE.id, "日本語");
+  });
+});
+
+describe("empty panel launcher", () => {
+  it("stops taking surface shortcuts once the panel starts closing", async () => {
+    const onAddFiles = vi.fn();
+    const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
+    const tabs = (open: boolean) => (
+      <RightPanelTabs
+        {...props}
+        open={open}
+        surfaces={[]}
+        activeSurfaceId={null}
+        onAddFiles={onAddFiles}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+    await using screen = await render(tabs(true));
+    await userEvent.keyboard("f");
+    expect(onAddFiles).toHaveBeenCalledTimes(1);
+
+    await screen.rerender(tabs(false));
+    await userEvent.keyboard("f");
+    expect(onAddFiles).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[data-surface-launcher-keys]")).toBeNull();
   });
 });

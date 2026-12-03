@@ -83,7 +83,7 @@ export function CommandOutputPanel(props: {
           <T>Loading output…</T>
         </div>
       );
-    const label = data.running ? props.waitingLabel : gt("No output.");
+    const label = data.running ? props.waitingLabel : gt`No output.`;
     return label === undefined ? null : <div className="text-muted-foreground italic">{label}</div>;
   }
   // Parsed after the layout effect, the last hook, so the compiler caches it on text and theme.

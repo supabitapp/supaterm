@@ -1,7 +1,7 @@
 // @effect-diagnostics globalTimers:off - The stream owns this browser control queue and its timeout.
 import type { DeviceScreenSize } from "./stream.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type DuoPose = "closed" | "book" | "open" | "laptop" | "tent";
 export type DuoOrientation =
@@ -55,7 +55,7 @@ export function createDuoControl(options: {
   send: (request: { requestId: number; command: DuoCommand }) => boolean;
   onChange: (state: DuoControlState) => void;
   timeoutMs?: number;
-  resolve?: MFunctionType;
+  resolve?: M;
 }) {
   const resolve = options.resolve ?? mFallback;
   let nextId = 1;

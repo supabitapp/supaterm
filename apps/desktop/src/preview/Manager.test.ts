@@ -6,6 +6,7 @@ import type {
   DesktopPreviewRecordingInputEvent,
   PreviewAnnotationPayload,
   PreviewAnnotationRect,
+  PreviewForwardedShortcut,
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { parseKeybindingShortcut } from "@supaterm/shared/keybindings";
@@ -649,13 +650,9 @@ describe("PreviewManager", () => {
         yield* fs.writeFileString(sources[0]!, "first download");
         yield* fs.writeFileString(sources[1]!, "second download");
         const checked = yield* Deferred.make<void>();
-        const finished = makeChangeSignal();
+        const copies: Effect.Effect<void>[] = [];
         let probes = 0;
-        let completions = 0;
-        using _reveal = vi.spyOn(shell, "showItemInFolder").mockImplementation(() => {
-          completions += 1;
-          finished.notify();
-        });
+        using _reveal = vi.spyOn(shell, "showItemInFolder").mockImplementation(() => {});
         const raceTarget = `${downloads}/${existing ? "report (1).txt" : "report.txt"}`;
         const exists = (target: string) =>
           Effect.gen(function* () {
@@ -680,7 +677,10 @@ describe("PreviewManager", () => {
                 loadFailed: () => {},
                 humanStartedDownload: () => true,
                 agentLedPage: () => false,
-                placeDownload: () => true,
+                placeDownload: (_source, item, copy) => {
+                  if (copy) copies.push(copy(item.getSavePath(), item.getFilename()));
+                  return true;
+                },
               }),
               Layer.mock(PreviewPasskeys.PreviewPasskeys)({
                 configure: Effect.void,
@@ -694,7 +694,6 @@ describe("PreviewManager", () => {
         const listener = previewSession.on.mock.calls[0]![1] as (
           event: unknown,
           item: {
-            once: (event: string, done: (event: unknown, state: string) => void) => void;
             getFilename: () => string;
             getSavePath: () => string;
           },
@@ -704,14 +703,14 @@ describe("PreviewManager", () => {
           listener(
             {},
             {
-              once: (_event, done) => done({}, "completed"),
               getFilename: () => "report.txt",
               getSavePath: () => source,
             },
             {},
           );
         }
-        yield* finished.until(() => completions === 2);
+        expect(copies).toHaveLength(sources.length);
+        yield* Effect.all(copies, { concurrency: "unbounded", discard: true });
         const names = yield* fs.readDirectory(downloads);
         expect(names.toSorted()).toEqual(
           existing
@@ -932,6 +931,52 @@ describe("PreviewManager", () => {
           ["preview:thumb-press", "up", 5, 5, 4],
         ]);
       }),
+    ),
+  );
+
+  effectIt.effect.each([
+    [null, "sidebar.toggle"],
+    ["shift+İ", "rightPanel.toggle"],
+    ["shift+'", "rightPanel.toggle"],
+  ] as const)("forwards Turkish Q Shift+i with competing shortcut %s", ([competing, expected]) =>
+    withManager(
+      (manager) =>
+        Effect.gen(function* () {
+          const preview = makeFaviconWebContents();
+          const send = vi.fn();
+          Object.assign(preview.webContents, {
+            hostWebContents: { isDestroyed: () => false, send },
+          });
+          fromId.mockReturnValue(preview.webContents);
+          yield* manager.createTab("tab_dotted_i");
+          yield* manager.registerWebview("tab_dotted_i", 42);
+          const shortcuts: PreviewForwardedShortcut[] = [
+            { shortcut: parseKeybindingShortcut("shift+i")!, command: "sidebar.toggle" },
+          ];
+          if (competing) {
+            shortcuts.push({
+              shortcut: parseKeybindingShortcut(competing)!,
+              command: "rightPanel.toggle",
+            });
+          }
+          yield* manager.setForwardedShortcuts(shortcuts);
+          const preventDefault = vi.fn();
+          preview.listeners.get("before-input-event")!(
+            { preventDefault } as never,
+            {
+              type: "keyDown",
+              key: "İ",
+              code: "Quote",
+              shift: true,
+              alt: false,
+              control: false,
+              meta: false,
+            } as never,
+          );
+          expect(send).toHaveBeenCalledExactlyOnceWith("desktop:menu-action", expected);
+          expect(preventDefault).toHaveBeenCalledOnce();
+        }),
+      "linux",
     ),
   );
 

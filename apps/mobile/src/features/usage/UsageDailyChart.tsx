@@ -94,10 +94,7 @@ export function UsageDailyChart({
         accessibilityLabel={[
           peak === undefined
             ? undefined
-            : gt("Highest {period}, {total}", {
-                period: formatPeriod(peak.day),
-                total: format(peak.total),
-              }),
+            : gt`Highest ${{ period: formatPeriod(peak.day) }}, ${{ total: format(peak.total) }}`,
           average > 0 ? `average ${format(average)}` : undefined,
         ]
           .filter(Boolean)

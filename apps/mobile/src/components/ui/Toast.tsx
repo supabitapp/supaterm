@@ -94,14 +94,14 @@ export function Toast(props: ToastProps) {
         {inlineAction && action ? <View className="self-center">{action}</View> : null}
         {props.onExpandedChange ? (
           <IconButton
-            accessibilityLabel={gt("Details")}
+            accessibilityLabel={gt`Details`}
             icon={props.expanded ? "chevron.down" : "chevron.up"}
             onPress={() => props.onExpandedChange?.(!props.expanded)}
           />
         ) : null}
         {props.onDismiss ? (
           <IconButton
-            accessibilityLabel={gt("Dismiss message")}
+            accessibilityLabel={gt`Dismiss message`}
             icon="xmark"
             onPress={props.onDismiss}
           />

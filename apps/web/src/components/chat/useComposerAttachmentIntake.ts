@@ -89,7 +89,9 @@ export function useComposerAttachmentIntake(input: {
   readonly countReservedAttachments: () => number;
   readonly addComposerImage: (image: ComposerImageAttachment) => string[];
   readonly addComposerImagesToDraft: (images: ComposerImageAttachment[]) => string[];
-  readonly addComposerFilesToDraft: (files: ComposerFileAttachment[]) => string[];
+  readonly addComposerFilesToDraft: (files: ComposerFileAttachment[]) => {
+    readonly addedIds: ReadonlyArray<string>;
+  };
   readonly removeComposerImageFromDraft: (imageId: string) => void;
   readonly exitImage: AttachmentExits<ComposerImageAttachment>["exit"];
   readonly insertAttachmentReferences: (
@@ -193,16 +195,11 @@ export function useComposerAttachmentIntake(input: {
         replacedReattachMarkerIds.add(matchingReattachMarker.id);
       }
       if (!matchingReattachMarker && reservedCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-        error = gt("You can attach up to {max} files per message.", {
-          max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-        });
+        error = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`;
         continue;
       }
       if (attachmentKind === "unsupported-image") {
-        error = gt(
-          "''{name}'' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.",
-          { name: file.name },
-        );
+        error = gt`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`;
         continue;
       }
       if (attachmentKind === "image") {
@@ -241,7 +238,7 @@ export function useComposerAttachmentIntake(input: {
     setThreadError(threadId, error);
     let insertedAny = false;
     if (acceptedFiles.length > 0) {
-      const storedIds = new Set(addComposerFilesToDraft(acceptedFiles));
+      const storedIds = new Set(addComposerFilesToDraft(acceptedFiles).addedIds);
       const storedFiles = acceptedFiles.filter((file) => storedIds.has(file.id));
       if (storedFiles.length > 0) {
         insertedAny = insertAttachmentReferences(
@@ -253,12 +250,9 @@ export function useComposerAttachmentIntake(input: {
         const attached = storedFiles[0]!;
         toastManager.add({
           type: "info",
-          title: m(msg("Large paste attached as {name}", { name: attached.name })),
+          title: m(msg`Large paste attached as ${{ name: attached.name }}`),
           description: m(
-            msg("{size} · Use {shortcut} to keep a large paste inline.", {
-              size: formatAttachmentSize(attached.sizeBytes),
-              shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V",
-            }),
+            msg`${{ size: formatAttachmentSize(attached.sizeBytes) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
           ),
           data: { hideCopyButton: true },
         });
@@ -391,10 +385,7 @@ export function useComposerAttachmentIntake(input: {
     if (unrestoredImageNames.length > 0) {
       completionErrors.push(
         m(
-          msg("{names} could not be restored: the composer is at its {limit}-attachment limit.", {
-            names: unrestoredImageNames.join(", "),
-            limit: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-          }),
+          msg`${{ names: unrestoredImageNames.join(", ") }} could not be restored: the composer is at its ${{ limit: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}-attachment limit.`,
         ),
       );
     }
@@ -430,13 +421,10 @@ export function useComposerAttachmentIntake(input: {
     }
     const confirmation = requestConfirmDialog(
       image?.name != null
-        ? gt(
-            "Remove {name} from the message?\nIt is referenced in your text; removing it also removes every reference.",
-            { name: image.name },
-          )
-        : gt(
-            "Remove this image from the message?\nIt is referenced in your text; removing it also removes every reference.",
-          ),
+        ? gt`Remove ${{ name: image.name }} from the message?
+It is referenced in your text; removing it also removes every reference.`
+        : gt`Remove this image from the message?
+It is referenced in your text; removing it also removes every reference.`,
       { variant: "destructive" },
     );
     if (!confirmation) {
@@ -444,7 +432,9 @@ export function useComposerAttachmentIntake(input: {
       return;
     }
     void confirmation.then((confirmed) => {
-      if (confirmed) remove();
+      if (!confirmed) return;
+      remove();
+      composerEditorRef.current?.focus();
     });
   };
 

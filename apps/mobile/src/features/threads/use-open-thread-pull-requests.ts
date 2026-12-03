@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, select } from "gt-react-native";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -30,16 +30,22 @@ export function useOpenThreadPullRequests() {
     }).then((opened) => {
       if (!opened)
         Dialog.alert(
-          gt(
-            "{term, select, mr {Unable to open MR} cr {Unable to open change request} other {Unable to open PR}}",
+          gt`${select(
             { term: changeRequestTermKind(pr.changeRequest) },
-          ),
-          gt(
-            "{term, select, mr {The merge request could not be opened.} cr {The change request could not be opened.} other {The pull request could not be opened.}}",
             {
-              term: changeRequestTermKind(pr.changeRequest),
+              mr: "Unable to open MR",
+              cr: "Unable to open change request",
+              other: "Unable to open PR",
             },
-          ),
+          )}`,
+          gt`${select(
+            { term: changeRequestTermKind(pr.changeRequest) },
+            {
+              mr: "The merge request could not be opened.",
+              cr: "The change request could not be opened.",
+              other: "The pull request could not be opened.",
+            },
+          )}`,
         );
     });
   };

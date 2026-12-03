@@ -159,11 +159,8 @@ export function SourceControlTokenSettings({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             {savedHosts.length === 0
-              ? gt("No token saved; the server uses {envVar} or the {cliName} login.", {
-                  envVar: credentials.tokenEnvVar,
-                  cliName: credentials.cliName,
-                })
-              : gt("Saved for {hosts}.", { hosts: savedHosts.join(", ") })}
+              ? gt`No token saved; the server uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
+              : gt`Saved for ${{ hosts: savedHosts.join(", ") }}.`}
           </p>
           <div className="flex shrink-0 gap-2">
             {isSaved ? (

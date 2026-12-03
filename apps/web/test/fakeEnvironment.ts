@@ -7,6 +7,7 @@ import {
   EventId,
   ExecutionEnvironmentDescriptor,
   MessageId,
+  NodeId,
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadBoundedSnapshot,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -14,7 +15,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   RunId,
-  type RuntimeRequestId,
+  RuntimeRequestId,
   ServerConfig,
   type ServerConfigStreamEvent,
   ThreadId,
@@ -249,6 +250,46 @@ export function threadWithHistory(name: string, turns: number): FakeThread {
     );
   }
   return { id, title: `Thread ${name}`, runs, items };
+}
+
+export function threadWithQuestion(name: string, question: string): FakeThread {
+  const thread = threadWithHistory(name, 1);
+  const requestId = RuntimeRequestId.make(`${name}-request`);
+  return {
+    ...thread,
+    items: [
+      ...thread.items,
+      {
+        ...base(thread.id, RunId.make(`${name}-run-0`), `${name}-question`, 2),
+        type: "user_input_request",
+        requestId,
+        responseMode: "message",
+        questions: [
+          {
+            id: "choice",
+            header: "Choice",
+            question,
+            required: true,
+            allowCustomAnswer: false,
+            options: [{ label: "Continue", value: "continue", description: "Resume work" }],
+          },
+        ],
+      },
+    ],
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make(`${name}-node`),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: AT,
+        resolvedAt: null,
+      },
+    ],
+  };
 }
 
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
@@ -513,6 +554,15 @@ export const fakeDriver = {
 export type FakeDriver = typeof fakeDriver;
 
 const realFetch = globalThis.fetch;
+// The app polls for its environment from import, before a test installs one. Hold that
+// first discovery until then, so it neither asks the dev server nor waits for the next poll.
+let releaseFirstDiscovery = () => {};
+const firstInstall = new Promise<void>((resolve) => (releaseFirstDiscovery = resolve));
+globalThis.fetch = (input, init) =>
+  new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
+  "/.well-known/supaterm/environment"
+    ? firstInstall.then(() => globalThis.fetch(input, init))
+    : realFetch(input, init);
 const encodedDescriptor = Schema.encodeSync(ExecutionEnvironmentDescriptor)(
   Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor)(descriptor),
 );
@@ -575,6 +625,7 @@ export function installFakeEnvironment(
     if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
     return realFetch(input, init);
   };
+  releaseFirstDiscovery();
   return {
     [Symbol.dispose]: () => {
       globalThis.fetch = realFetch;
@@ -602,6 +653,17 @@ export async function emitTerminalMetadata(event: TerminalMetadataStreamEvent): 
 /** Whether the app holds a live subscription to the thread, so events reach it. */
 export function isThreadSubscribed(threadId: ThreadId): boolean {
   return threadSubscribers.has(threadId);
+}
+
+export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
+  const previous = handlers[method];
+  handlers[method] = handler;
+  return {
+    [Symbol.dispose]: () => {
+      if (previous) handlers[method] = previous;
+      else delete handlers[method];
+    },
+  };
 }
 
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */

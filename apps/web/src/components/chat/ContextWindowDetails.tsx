@@ -57,7 +57,7 @@ export function ContextWindowDetails(props: {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(normalizedPercentage)}
-          aria-label={gt("Context window usage")}
+          aria-label={gt`Context window usage`}
         >
           <div
             className="h-full rounded-full transition-[translate,background-color] duration-500 ease-out motion-reduce:transition-none"

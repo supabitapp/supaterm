@@ -90,10 +90,12 @@ export async function loadCitedHistory(input: {
   }
 }
 
-/** A response is cited by its message id, an HTML render or sent message by its item id. */
+/** A response is cited by its message id, an HTML render, sent message or plan by its item id. */
 const isCited = (candidate: TimelineEntry | MessagesTimelineRow, messageId: string) =>
   (candidate.kind === "message" && candidate.message.id === messageId) ||
-  ((candidate.kind === "html-render" || candidate.kind === "sent-message") &&
+  ((candidate.kind === "html-render" ||
+    candidate.kind === "sent-message" ||
+    candidate.kind === "proposed-plan") &&
     candidate.id === messageId);
 
 /** Where the citation stands for the rows the timeline currently shows. */
@@ -135,7 +137,7 @@ export function citedThreadSnapshot(input: {
     return input.error === null ? null : { message: null, hasMoreHistory: false, loadFailed: true };
   }
   // Older pages merge into the visible turn items, not the message list. As in history
-  // paging, a message matches by its message id and an HTML render or sent message by its item id.
+  // paging, a message matches by its message id and an HTML render, sent message or plan by its item id.
   const item = input.thread.projection.visibleTurnItems.find(({ item }) =>
     item.type === "assistant_message" || item.type === "user_message"
       ? item.messageId === input.messageId
@@ -143,6 +145,7 @@ export function citedThreadSnapshot(input: {
   )?.item;
   const citable =
     item?.type === "assistant_message" ||
+    item?.type === "proposed_plan" ||
     (item?.type === "dynamic_tool" &&
       item.status === "completed" &&
       (htmlRenderFromToolItem(item) !== undefined || sentMessageFromToolItem(item) !== undefined));

@@ -46,15 +46,13 @@ export function WelcomePairing({
     }
     if (isAtomCommandInterrupted(result)) return;
     const cause = squashAtomCommandFailure(result);
-    setErrorMessage(cause instanceof Error ? cause.message : gt("Pairing failed."));
+    setErrorMessage(cause instanceof Error ? cause.message : gt`Pairing failed.`);
   };
 
   return (
-    <WelcomeShell subtitle={gt("Connect the computer you want to work on.")}>
+    <WelcomeShell subtitle={gt`Connect the computer you want to work on.`}>
       <div className="mt-10 border-t border-border/60">
-        <WelcomeSection
-          title={gt("Computer", { $context: "section heading, the machine to pair" })}
-        >
+        <WelcomeSection title={gt({ context: "section heading, the machine to pair" })`Computer`}>
           <form
             className="space-y-3 py-2"
             onSubmit={(event) => {
@@ -108,8 +106,8 @@ export function WelcomePairing({
                 </CollapsibleTrigger>
                 <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
                   {isPairing
-                    ? gt("Pairing...")
-                    : gt("Pair", { $context: "verb, pairs with a computer" })}
+                    ? gt`Pairing...`
+                    : gt({ context: "verb, pairs with a computer" })`Pair`}
                 </Button>
               </div>
               <CollapsiblePanel>

@@ -397,7 +397,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
           title:
             result.value.status === "skipped_up_to_date"
               ? m(msg("Already up to date"))
-              : m(msg("Pulled latest on {branch}", { branch: result.value.refName })),
+              : m(msg`Pulled latest on ${{ branch: result.value.refName }}`),
         });
         return result;
       },
@@ -417,6 +417,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
           action: input.action,
           ...(input.commitMessage ? { commitMessage: input.commitMessage } : {}),
           ...(input.featureBranch ? { featureBranch: input.featureBranch } : {}),
+          ...(input.expectedBranch !== undefined ? { expectedBranch: input.expectedBranch } : {}),
           ...(input.filePaths?.length ? { filePaths: [...input.filePaths] } : {}),
           threadId: thread.id,
           ...(input.onProgress ? { onProgress: input.onProgress } : {}),

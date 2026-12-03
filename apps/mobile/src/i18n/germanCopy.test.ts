@@ -1,20 +1,15 @@
-import { getReactI18nCache } from "gt-react-native";
+import { initializeGT } from "gt-react-native/testing";
 import { describe, expect, it } from "vite-plus/test";
 
 import { discussionCommentCountLabel } from "../features/pull-requests/pullRequestDiffComments";
 import { resolveThreadListV2SnoozeMenuSelection } from "../features/threads/threadListV2";
 import { relativeTime } from "../lib/time";
-import { m, setActiveLocale } from "./messages";
+import { m } from "./messages";
 import de from "./translations/de.json";
 
 function inGerman() {
-  getReactI18nCache().updateTranslations({
-    de: Object.fromEntries(
-      Object.entries(de).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-    ),
-  });
-  setActiveLocale("de");
-  return { [Symbol.dispose]: () => setActiveLocale("en") };
+  initializeGT({ defaultLocale: "en", locale: "de", translations: { de } });
+  return { [Symbol.dispose]: () => initializeGT({ defaultLocale: "en" }) };
 }
 
 describe("German catalog", () => {

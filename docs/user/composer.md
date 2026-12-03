@@ -180,6 +180,10 @@ thread or from the page's full-screen view. On web and desktop, annotating from 
 you to the thread, and quoting needs a page published by this version or later. Older pages can be
 quoted on mobile only.
 
+A proposed plan can be quoted the same way. On web and desktop, expand the plan first; selecting
+the quote later expands it again. On mobile, long-press the plan's text, select, and choose
+**Annotate**.
+
 Select the quote in a draft or sent message to return to its source. A quote from a page returns
 to that page. If the source is unavailable or has changed, the saved quote remains readable.
 
@@ -213,10 +217,10 @@ Supaterm does not keep the reply, so the agent is told the reference is unavaila
 
 Press `ArrowUp` in an empty composer to bring back the last prompt you sent in this thread. Press
 `ArrowUp` again to go further back, and `ArrowDown` to come forward. Moving forward past the newest
-prompt clears the composer. Recall walks the prompts loaded in the thread. Attachments, terminal
-context, and other extras from the original message are not restored, only the text you typed. A
-composer that holds an attachment or a picked element does not count as empty. While messages are
-queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead.
+prompt clears the composer. On web and desktop, older prompts load as you reach them. Attachments,
+terminal context, and other extras from the original message are not restored, only the text you
+typed. A composer that holds an attachment or a picked element does not count as empty. While
+messages are queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead.
 
 When the composer has text, the arrow keys move the caret as usual. Recall takes over only while
 the text is an unedited recalled prompt, with the caret on the first visual line for `ArrowUp` or
@@ -419,6 +423,11 @@ To name one of your other machines, type `@` followed by part of its name. The c
 agent which machine you mean, so a prompt like "run the suite on @vps" works there once the
 machine is [linked](./remote-access.md#link-another-environment), and asks you to link it when it
 is not.
+
+To point the agent at another project's folder, type `@` followed by part of the project's
+name and pick it. Projects on the thread's machine are offered with their full paths, even when
+they sit outside the current workspace. The thread keeps its own workspace, and the agent's file
+access permissions still apply.
 
 To name a model for the agent, type `@` followed by part of the model or provider name, such as
 `@opus` or `@gpt`, and pick it from the list. A mention ends at a space, so join words with `:`,

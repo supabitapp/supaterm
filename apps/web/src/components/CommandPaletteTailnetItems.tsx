@@ -25,7 +25,7 @@ export function useCommandPaletteTailnetItems(): ReadonlyArray<CommandPaletteAct
     items.push({
       kind: "action",
       value: "action:tailnet:set-up",
-      title: gt("Set up built-in Tailscale"),
+      title: gt`Set up built-in Tailscale`,
       searchTerms: ["tailscale", "tailnet", "remote", "vpn", "sign in"],
       icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -42,7 +42,7 @@ export function useCommandPaletteTailnetItems(): ReadonlyArray<CommandPaletteAct
     items.push({
       kind: "action",
       value: "action:tailnet:copy-address",
-      title: gt("Copy Tailscale address"),
+      title: gt`Copy Tailscale address`,
       description: view.dnsName,
       searchTerms: ["tailscale", "tailnet", "address", "url", "copy", "ts.net"],
       icon: <CopyIcon className={ITEM_ICON_CLASS} />,
@@ -55,7 +55,7 @@ export function useCommandPaletteTailnetItems(): ReadonlyArray<CommandPaletteAct
     items.push({
       kind: "action",
       value: "action:tailnet:turn-off",
-      title: gt("Turn off built-in Tailscale"),
+      title: gt`Turn off built-in Tailscale`,
       searchTerms: ["tailscale", "tailnet", "disable", "stop", "off"],
       icon: <PowerIcon className={ITEM_ICON_CLASS} />,
       run: async () => {

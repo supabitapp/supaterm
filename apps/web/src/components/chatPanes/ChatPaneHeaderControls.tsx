@@ -27,7 +27,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Previous pane")}
+            aria-label={gt`Previous pane`}
             onClick={() => store().focusAdjacent(-1)}
           >
             <ChevronLeftIcon />
@@ -38,7 +38,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Next pane")}
+            aria-label={gt`Next pane`}
             onClick={() => store().focusAdjacent(1)}
           >
             <ChevronRightIcon />
@@ -50,7 +50,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
             render={
               <button
                 type="button"
-                aria-label={gt("Move pane")}
+                aria-label={gt`Move pane`}
                 className="inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
                 onPointerDown={(event) => startPaneDrag(event.nativeEvent, paneId, title)}
               />

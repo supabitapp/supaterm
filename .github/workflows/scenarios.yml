@@ -40,6 +40,12 @@ jobs:
           playwright: scripts/node_modules/playwright-core
       - name: Install video encoder
         run: node scripts/node_modules/playwright-core/cli.js install ffmpeg
+      # Some runners restrict unprivileged user namespaces, so the server's browser sandbox cannot start.
+      - name: Allow the server browser's sandbox
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
       - name: Run scenarios
         run: vp run scenarios --target web
       - name: Upload results

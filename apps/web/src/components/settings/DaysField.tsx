@@ -78,9 +78,9 @@ export function DaysField({
       }}
     >
       <NumberFieldGroup>
-        <NumberFieldDecrement aria-label={gt("Decrease {label}", { label })} />
+        <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
         <NumberFieldInput
-          aria-label={gt("{label} in days", { label })}
+          aria-label={gt`${{ label }} in days`}
           size={5}
           className="w-auto grow-0 text-right"
           onBlur={() => {
@@ -103,7 +103,7 @@ export function DaysField({
         <span aria-hidden="true" className="self-center pr-2 text-xs">
           <T context="unit after a number field">days</T>
         </span>
-        <NumberFieldIncrement aria-label={gt("Increase {label}", { label })} />
+        <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
       </NumberFieldGroup>
     </NumberField>
   );

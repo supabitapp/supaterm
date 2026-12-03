@@ -3,7 +3,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { usePreparingComposerImages } from "./preparingComposerImages";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -14,11 +14,14 @@ function HeldComposerSendStatus({ draftTarget }: { readonly draftTarget: Compose
   const preparingCount = usePreparingComposerImages(composerTargetKey(draftTarget)).length;
   const label =
     preparingCount > 0
-      ? gt(
-          "{count, plural, one {Sending once image is ready} other {Sending once {count} images are ready}}",
+      ? gt`${plural(
           { count: preparingCount },
-        )
-      : gt("Sending message");
+          {
+            one: "Sending once image is ready",
+            other: part`Sending once ${{ count: preparingCount }} images are ready`,
+          },
+        )}`
+      : gt`Sending message`;
   return <span aria-live="polite">{label}</span>;
 }
 

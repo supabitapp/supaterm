@@ -7,6 +7,7 @@ import {
   pullRequestReactionName,
   pullRequestReactionTooltip,
   pullRequestReactionsSignature,
+  retainPendingPullRequestReactions,
 } from "@supaterm/client-runtime/pull-request-reactions";
 import type {
   PullRequestComment,
@@ -47,21 +48,27 @@ export function ReactionPills(props: {
   // Keyed by what the host last reported, so a refresh that lands the change drops the overlay.
   const [pending, setPending] = useState({ signature: "", values: EMPTY_PENDING });
   const signature = pullRequestReactionsSignature(props.reactions);
-  const values = pending.signature === signature ? pending.values : EMPTY_PENDING;
+  let values = pending.values;
+  if (pending.signature !== signature && values.size > 0) {
+    values = retainPendingPullRequestReactions(props.reactions, values);
+    setPending({ signature, values });
+  }
   const shown = applyPendingPullRequestReactions(props.reactions, values);
   const toggle = async (content: PullRequestReactionContent, reacted: boolean) => {
     void Haptics.selectionAsync();
     const entry: PendingPullRequestReaction = { reacted };
     setPending({ signature, values: new Map([...values, [content, entry]]) });
-    if (!(await props.onReact(content, reacted))) {
-      setPending((current) => {
-        if (current.values.get(content) !== entry) return current;
-        const next = new Map(current.values);
-        next.delete(content);
-        return { signature: current.signature, values: next };
-      });
+    const saved = await props.onReact(content, reacted);
+    setPending((current) => {
+      if (current.values.get(content) !== entry) return current;
+      const next = new Map(current.values);
+      if (saved) next.set(content, { ...entry, saved });
+      else next.delete(content);
+      return { signature: current.signature, values: next };
+    });
+    if (!saved) {
       playOutcomeHaptic(false);
-      Dialog.alert(gt("Couldn't save the reaction"), gt("Try again in a moment."));
+      Dialog.alert(gt`Couldn't save the reaction`, gt`Try again in a moment.`);
       return;
     }
     props.onChanged?.();
@@ -91,7 +98,7 @@ export function ReactionPills(props: {
       ))}
       {props.canReact ? (
         <Menu
-          accessibilityLabel={gt("Add a reaction")}
+          accessibilityLabel={gt`Add a reaction`}
           actions={PULL_REQUEST_REACTION_ORDER.map((content) => ({
             id: content,
             title: `${pullRequestReactionEmoji(content)}  ${pullRequestReactionName(content, messages)}`,
@@ -190,7 +197,7 @@ export function PullRequestCommentFooter(props: {
       {canEdit && editableKind !== null ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Edit comment")}
+          accessibilityLabel={gt`Edit comment`}
           onPress={() => {
             props.onEdit?.();
             navigation.navigate("PullRequestEdit", {

@@ -69,13 +69,13 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
 
   const environmentItems = [
     ...(onAutoEnvironment
-      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt("Auto balance") }]
+      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt`Auto balance` }]
       : []),
     ...availableEnvironments.map((env) => ({
       value: environmentValue(env.environmentId),
       label: env.label,
     })),
-    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt("Add to another machine") }] : []),
+    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
   const filteredEnvironmentItems = environmentItems.filter((item) =>
     hostFilter.contains(item.label, query),
@@ -121,14 +121,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
         />
         <ComposerContextLabel displayMode={displayMode}>
-          {activeEnvironment?.label ?? gt("Run on")}
+          {activeEnvironment?.label ?? gt`Run on`}
         </ComposerContextLabel>
       </span>
     );
     return (
       <Tooltip>
         <TooltipTrigger render={lockedRow} />
-        <TooltipPopup>{activeEnvironment?.label ?? gt("Run on")}</TooltipPopup>
+        <TooltipPopup>{activeEnvironment?.label ?? gt`Run on`}</TooltipPopup>
       </Tooltip>
     );
   }
@@ -160,7 +160,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             <ThreadDetailsComboboxControl
               panel={displayMode === "panel"}
               className="min-w-0 max-w-full"
-              aria-label={gt("Run on")}
+              aria-label={gt`Run on`}
               data-composer-shortcut="composer.host"
               data-composer-context-control
             />
@@ -182,11 +182,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             />
           )}
           <ComposerContextLabel displayMode={displayMode}>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
+            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
           </ComposerContextLabel>
         </TooltipTrigger>
         <TooltipPopup shortcut={hostShortcut}>
-          {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
+          {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
         </TooltipPopup>
       </Tooltip>
       <ComboboxPopup
@@ -199,8 +199,8 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       >
         <ComboboxSearchInput
           autoFocus
-          aria-label={gt("Search hosts")}
-          placeholder={gt("Search hosts...")}
+          aria-label={gt`Search hosts`}
+          placeholder={gt`Search hosts...`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

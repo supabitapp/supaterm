@@ -24,17 +24,17 @@ allowBuilds:
   # Ships N-API prebuilds; the install script would only fall back to node-gyp.
   node-hid: false
   node-pty: true
-  "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.21.tgz": true
+  "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.23.tgz": true
   sharp: true
   utf-8-validate: false
 
 catalog:
-  "@effect/atom-react": 4.1.5
-  "@effect/graphql-generator": 4.1.5
-  "@effect/openapi-generator": 4.1.5
-  "@effect/platform-node": 4.1.5
-  "@effect/platform-node-shared": 4.1.5
-  "@effect/vitest": 4.1.5
+  "@effect/atom-react": 4.2.0
+  "@effect/graphql-generator": 4.2.0
+  "@effect/openapi-generator": 4.2.0
+  "@effect/platform-node": 4.2.0
+  "@effect/platform-node-shared": 4.2.0
+  "@effect/vitest": 4.2.0
   "@legendapp/list": 3.7.3
   "@noble/hashes": 1.8.0
   "@pierre/diffs": 1.7.0-beta.4
@@ -46,7 +46,7 @@ catalog:
   "@types/react": ~19.3.0
   "@types/react-dom": ~19.3.0
   "@types/ws": 8.18.2
-  effect: 4.1.5
+  effect: 4.2.0
   jose: 6.2.12
   lightningcss: 1.33.0
   react: 19.3.0
@@ -80,13 +80,13 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-win32-arm64@0.67.1"
   - "@effect/tsgo-win32-x64@0.67.1"
   - "@effect/tsgo@0.67.1"
-  - "@effect/atom-react@4.1.5"
-  - "@effect/graphql-generator@4.1.5"
-  - "@effect/openapi-generator@4.1.5"
-  - "@effect/platform-node-shared@4.1.5"
-  - "@effect/platform-node@4.1.5"
-  - "@effect/vitest@4.1.5"
-  - effect@4.1.5
+  - "@effect/atom-react@4.2.0"
+  - "@effect/graphql-generator@4.2.0"
+  - "@effect/openapi-generator@4.2.0"
+  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/platform-node@4.2.0"
+  - "@effect/vitest@4.2.0"
+  - effect@4.2.0
   - "@legendapp/list@3.7.3"
   - "@anthropic-ai/claude-agent-sdk@0.3.321"
   - expo-image-picker@58.0.10
@@ -112,6 +112,21 @@ minimumReleaseAgeExclude:
   - "@opencode/schema@2.0.28"
   - "@muse-code/sdk@1.4.6"
   - "@expo/package-manager@1.14.2"
+  - "@generaltranslation/api@0.7.0-samsara.4"
+  - "@generaltranslation/auth@0.1.0-samsara.3"
+  - "@generaltranslation/compiler@2.0.0-samsara.14"
+  - "@generaltranslation/format@1.0.0-samsara.13"
+  - "@generaltranslation/icu@1.0.0-samsara.11"
+  - "@generaltranslation/python-extractor@1.0.0-samsara.8"
+  - "@generaltranslation/react-core@12.0.0-samsara.15"
+  - "@generaltranslation/supported-locales@2.1.49-samsara.6"
+  - "@generaltranslation/svelte-extractor@1.0.0-samsara.15"
+  - "@generaltranslation/vue-extractor@1.0.0-samsara.7"
+  - generaltranslation@10.0.0-samsara.14
+  - gt-i18n@2.0.0-samsara.15
+  - gt-react-native@12.0.0-samsara.15
+  - gt-react@12.0.0-samsara.15
+  - gt@3.0.0-samsara.16
   - "@react-native/babel-plugin-codegen@0.88.0"
   - "@react-native/babel-preset@0.88.0"
   - "@react-native/codegen@0.88.0"
@@ -125,7 +140,6 @@ minimumReleaseAgeExclude:
 overrides:
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
-  gt-react-native: 11.4.18
   react-native-image-viewing: 0.2.2
   mdast-util-math: 3.0.0
   micromark-extension-llm-math: 3.1.1-20250610
@@ -235,7 +249,6 @@ packageExtensions:
       "@react-navigation/core": ^7.21.2
 
 patchedDependencies:
-  gt-react-native@11.4.18: patches/gt-react-native@11.4.18.patch
   react-native-image-viewing@0.2.2: patches/react-native-image-viewing@0.2.2.patch
   mdast-util-math@3.0.0: patches/mdast-util-math@3.0.0.patch
   micromark-extension-llm-math@3.1.1-20250610: patches/micromark-extension-llm-math@3.1.1-20250610.patch
@@ -272,16 +285,16 @@ patchedDependencies:
   # Android: a nested WebView hands a vertical drag to its scrolling parent at the page's edge.
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
   # Code blocks start with their lines wrapped; the header toggle unwraps a block.
-  react-native-enriched-markdown@1.2.0-supacode.21: patches/react-native-enriched-markdown@1.2.0-supacode.21.patch
+  react-native-enriched-markdown@1.2.0-supacode.23: patches/react-native-enriched-markdown@1.2.0-supacode.23.patch
   # Android: a Compose host that requests layout in a mount (a new screen's app bar) is laid out
   # before that frame is drawn, instead of a frame later.
   expo-modules-core@58.0.30: patches/expo-modules-core@58.0.30.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
-  "@effect/platform-node-shared@4.1.5": patches/@effect__platform-node-shared@4.1.5.patch
-  # A SQL transaction or savepoint provides its context without copying every service twice.
-  effect@4.1.5: patches/effect@4.1.5.patch
+  "@effect/platform-node-shared@4.2.0": patches/@effect__platform-node-shared@4.2.0.patch
+  # The MCP Events extension (SEP-3415) on effect/ai, until Effect ships it.
+  effect@4.2.0: patches/effect@4.2.0.patch
   # Electron net requests never emit "socket", so upstream's idle timeout never fires and a
   # stalled update download hangs forever.
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch

@@ -58,7 +58,7 @@ import { Label } from "./ui/label";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, Var, plural, part } from "gt-react";
 
 interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
@@ -222,7 +222,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const submit = async () => {
     if (!project || !target || submitting) return;
     if (destinationPath.trim().length === 0) {
-      setError(gt("Choose a folder on the other machine."));
+      setError(gt`Choose a folder on the other machine.`);
       return;
     }
     setSubmitting(true);
@@ -259,7 +259,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt("Could not start the clone."));
+      setError(cause instanceof Error ? cause.message : gt`Could not start the clone.`);
       setSubmitting(false);
     }
     releaseToastHold();
@@ -299,7 +299,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     kind={resolveEnvironmentMachineKind(source?.serverConfig ?? null)}
                     className="size-3.5 shrink-0"
                   />
-                  <span className="truncate">{source?.label ?? gt("This machine")}</span>
+                  <span className="truncate">{source?.label ?? gt`This machine`}</span>
                 </span>
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
                   <MiddleTruncate value={project?.workspaceRoot ?? ""} />
@@ -314,10 +314,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 </span>
                 <span>
                   {selectedFiles.size === 0
-                    ? gt("no files")
-                    : gt("{count, plural, one {+ {count} file} other {+ {count} files}}", {
-                        count: selectedFiles.size,
-                      })}
+                    ? gt`no files`
+                    : gt`${plural(
+                        { count: selectedFiles.size },
+                        {
+                          one: part`+ ${{ count: selectedFiles.size }} file`,
+                          other: part`+ ${{ count: selectedFiles.size }} files`,
+                        },
+                      )}`}
                 </span>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
@@ -329,7 +333,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     }}
                     items={targets.map((t) => ({ value: t.environmentId, label: t.label }))}
                   >
-                    <SelectTrigger size="sm" aria-label={gt("Machine to add the project to")}>
+                    <SelectTrigger size="sm" aria-label={gt`Machine to add the project to`}>
                       {target ? (
                         <EnvironmentMachineIcon kind={target.machine} className="size-3.5" />
                       ) : null}
@@ -351,7 +355,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     {target ? (
                       <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
-                    <span className="truncate">{target?.label ?? gt("No machine available")}</span>
+                    <span className="truncate">{target?.label ?? gt`No machine available`}</span>
                   </span>
                 )}
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
@@ -366,7 +370,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </Label>
               {sshUrl && httpsUrl ? (
                 <ToggleGroup
-                  aria-label={gt("Clone protocol")}
+                  aria-label={gt`Clone protocol`}
                   value={protocol ? [protocol] : []}
                   onValueChange={(next) => {
                     const value = next[0];
@@ -385,8 +389,8 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-path`}>
                 {target
-                  ? gt("Folder on {machine}", { machine: target.label })
-                  : gt("Folder on the other machine")}
+                  ? gt`Folder on ${{ machine: target.label }}`
+                  : gt`Folder on the other machine`}
               </Label>
               <Input
                 id={`${id}-path`}
@@ -408,16 +412,13 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   {copyable.length > 0 ? (
                     <>
                       <span className="text-muted-foreground text-xs">
-                        {gt("{selected} of {total}", {
-                          selected: selectedFiles.size,
-                          total: allIgnoredFiles.data?.files.length ?? 0,
-                        })}
+                        {gt`${{ selected: selectedFiles.size }} of ${{ total: allIgnoredFiles.data?.files.length ?? 0 }}`}
                         {selectedBytes > 0 ? ` · ${formatBytes(selectedBytes)}` : ""}
                       </span>
                       <Button type="button" variant="ghost" size="xs" onClick={toggleShownFiles}>
                         {allCopyableSelected
-                          ? gt("None", { $context: "select no files" })
-                          : gt("All", { $context: "select all files" })}
+                          ? gt({ context: "select no files" })`None`
+                          : gt({ context: "select all files" })`All`}
                       </Button>
                     </>
                   ) : null}
@@ -426,8 +427,8 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   <Input
                     size="sm"
                     type="search"
-                    aria-label={gt("Search ignored files")}
-                    placeholder={gt("Search ignored files")}
+                    aria-label={gt`Search ignored files`}
+                    placeholder={gt`Search ignored files`}
                     value={fileQuery}
                     maxLength={256}
                     onChange={(event) => setFileQuery(event.target.value)}
@@ -444,10 +445,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 ) : files.length === 0 ? (
                   <p className="text-muted-foreground text-xs">
                     {!ignoredFiles.isSuccess
-                      ? gt("Finding ignored files…")
+                      ? gt`Finding ignored files…`
                       : searching
-                        ? gt("No ignored files match.")
-                        : gt("No ignored files to copy.")}
+                        ? gt`No ignored files match.`
+                        : gt`No ignored files to copy.`}
                   </p>
                 ) : (
                   <div className="max-h-52 overflow-y-auto rounded-md border">
@@ -465,16 +466,20 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 {ignoredFiles.data?.truncated ? (
                   <p className="text-muted-foreground text-xs">
                     {canSearchFiles
-                      ? gt(
-                          "{count, plural, one {Showing the first {count} files. Search to find the rest.} other {Showing the first {count} files. Search to find the rest.}}",
-                          {
-                            count: files.length,
-                          },
-                        )
-                      : gt(
-                          "{count, plural, one {Showing the first {count} files.} other {Showing the first {count} files.}}",
+                      ? gt`${plural(
                           { count: files.length },
-                        )}
+                          {
+                            one: part`Showing the first ${{ count: files.length }} files. Search to find the rest.`,
+                            other: part`Showing the first ${{ count: files.length }} files. Search to find the rest.`,
+                          },
+                        )}`
+                      : gt`${plural(
+                          { count: files.length },
+                          {
+                            one: part`Showing the first ${{ count: files.length }} files.`,
+                            other: part`Showing the first ${{ count: files.length }} files.`,
+                          },
+                        )}`}
                   </p>
                 ) : null}
                 <p className="text-muted-foreground text-xs">
@@ -497,8 +502,8 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             <Button type="submit" disabled={unavailable || submitting} className="min-w-0 shrink">
               <span className="truncate">
                 {submitting
-                  ? gt("Starting…")
-                  : gt("Clone to {machine}", { machine: target?.label ?? "machine" })}
+                  ? gt`Starting…`
+                  : gt`Clone to ${{ machine: target?.label ?? "machine" }}`}
               </span>
             </Button>
           </DialogFooter>
@@ -555,7 +560,7 @@ function IgnoredFileRow({
       />
       <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-        {tooLarge ? gt("Over 1 MB") : formatBytes(file.byteLength)}
+        {tooLarge ? gt`Over 1 MB` : formatBytes(file.byteLength)}
       </span>
     </label>
   );

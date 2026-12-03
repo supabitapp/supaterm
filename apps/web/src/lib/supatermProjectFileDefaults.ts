@@ -6,6 +6,7 @@ import {
 } from "@supaterm/contracts";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
 import {
@@ -30,6 +31,9 @@ function toSupatermProjectFile(
   return parseSupatermProjectFile(data.contents);
 }
 
+// Matches the destination read bound used when a draft changes project or machine.
+const REFRESH_WAIT_MS = 5_000;
+
 /**
  * Imperative counterpart to `useSupatermProjectFileState`, with optimistic writes overlaid as
  * `useProjectFileQuery` renders them. Missing, truncated, or invalid files resolve to null. Without
@@ -47,22 +51,30 @@ export async function readSupatermProjectFile(
       .phase === "connected";
   // Opening a new offline thread must not wait on a filesystem RPC. Reuse any
   // cached project defaults; otherwise the normal project/server defaults apply.
-  const result =
-    connected || signal !== undefined
-      ? await executeAtomQuery(appAtomRegistry, query, {
-          reportDefect: false,
-          reportFailure: false,
-          signal,
-        })
-      : appAtomRegistry.get(query);
+  if (!connected && signal === undefined) {
+    return toSupatermProjectFile(
+      environmentId,
+      workspaceRoot,
+      AsyncResult.getOrElse(appAtomRegistry.get(query), () => null),
+    );
+  }
+  // A refresh that fails, or stalls on a reconnecting host, keeps the last file read.
+  const lastRead = Option.getOrNull(AsyncResult.value(appAtomRegistry.get(query)));
+  const refreshWait = AbortSignal.timeout(REFRESH_WAIT_MS);
+  const result = await executeAtomQuery(appAtomRegistry, query, {
+    reportDefect: false,
+    reportFailure: false,
+    signal:
+      lastRead === null ? signal : AbortSignal.any(signal ? [signal, refreshWait] : [refreshWait]),
+  });
   return toSupatermProjectFile(
     environmentId,
     workspaceRoot,
-    AsyncResult.getOrElse(result, () => null),
+    result._tag === "Success" ? result.value : lastRead,
   );
 }
 
-/** The project's supaterm.json from an earlier read, or `undefined` when none has loaded yet. */
+/** The project's settled supaterm.json, or `undefined` while none has loaded or a refresh is in flight. */
 export function peekSupatermProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,
@@ -70,7 +82,7 @@ export function peekSupatermProjectFile(
   const result = appAtomRegistry.get(
     getProjectFileQueryAtom(environmentId, workspaceRoot, SUPATERM_PROJECT_FILE_NAME),
   );
-  return AsyncResult.isSuccess(result)
+  return AsyncResult.isSuccess(result) && !result.waiting
     ? toSupatermProjectFile(environmentId, workspaceRoot, result.value)
     : undefined;
 }

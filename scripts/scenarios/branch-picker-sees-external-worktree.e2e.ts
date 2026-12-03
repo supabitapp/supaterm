@@ -29,9 +29,8 @@ test(
         }
         if (!watched.has(this)) {
           watched.add(this);
-          this.addEventListener("message", (event) => {
-            if (typeof event.data !== "string") return;
-            for (const response of [JSON.parse(event.data)].flat()) {
+          window.readSocketFrames(this, (frame) => {
+            for (const response of [JSON.parse(frame)].flat()) {
               if (
                 response?._tag === "Exit" &&
                 response.exit?._tag === "Success" &&

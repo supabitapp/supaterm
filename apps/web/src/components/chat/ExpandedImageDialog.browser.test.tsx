@@ -294,6 +294,7 @@ describe("ExpandedImageDialog", () => {
     expect([...new Uint8Array(await saved.slice(0, 8).arrayBuffer())]).toEqual([
       137, 80, 78, 71, 13, 10, 26, 10,
     ]);
+    await expect.element(page.getByRole("button", { name: "Draw on image" })).toHaveFocus();
   });
 
   it.each([

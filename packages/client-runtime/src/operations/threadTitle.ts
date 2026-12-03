@@ -4,7 +4,7 @@ import { replaceComposerContextReferences } from "@supaterm/shared/composerConte
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
 import { truncate } from "@supaterm/shared/String";
 import { msg, mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export interface ThreadTitleSeedInput {
   readonly text: string;
@@ -17,14 +17,11 @@ function normalizeTitleSeed(value: string): string {
   return assistantCitationsToPlainText(value).trim().replace(/\s+/gu, " ").normalize("NFC");
 }
 
-function attachedImagesTitle(count: number, resolve: MFunctionType): string {
+function attachedImagesTitle(count: number, resolve: M): string {
   return count === 1 ? resolve(msg("Attached image")) : resolve(msg("Attached images"));
 }
 
-export function threadTitleTextFromPrompt(
-  value: string,
-  resolve: MFunctionType = mFallback,
-): string {
+export function threadTitleTextFromPrompt(value: string, resolve: M = mFallback): string {
   const imageIds = new Set<string>();
   const prose = replaceComposerContextReferences(value, (reference) => {
     if (reference.kind === "image") {
@@ -39,10 +36,7 @@ export function threadTitleTextFromPrompt(
   );
 }
 
-export function deriveThreadTitleSeed(
-  input: ThreadTitleSeedInput,
-  resolve: MFunctionType = mFallback,
-): string {
+export function deriveThreadTitleSeed(input: ThreadTitleSeedInput, resolve: M = mFallback): string {
   const text = threadTitleTextFromPrompt(input.text, resolve);
   if (text.length > 0) {
     return truncate(text);
@@ -55,7 +49,7 @@ export function deriveThreadTitleSeed(
 
   const attachmentName = normalizeTitleSeed(input.attachments[0]?.name ?? "");
   if (attachmentName.length > 0) {
-    return truncate(resolve(msg("File: {name}", { name: attachmentName })));
+    return truncate(resolve(msg`File: ${{ name: attachmentName }}`));
   }
 
   for (const label of input.fallbackLabels ?? []) {

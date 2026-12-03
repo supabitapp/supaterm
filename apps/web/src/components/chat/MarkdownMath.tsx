@@ -42,6 +42,8 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
           ? "chat-markdown-math-display my-[0.65rem] block in-[.chat-markdown-table-container]:max-w-none in-[.chat-markdown-table-container]:overflow-visible"
           : "inline-block max-w-full align-middle whitespace-nowrap wrap-normal break-normal in-[.chat-markdown-table-container]:max-w-none in-[.chat-markdown-table-container]:overflow-visible"
       }
+      // An inherited rtl direction lays KaTeX's inline boxes out backwards.
+      dir={props.display ? undefined : "ltr"}
       data-markdown-math={props.display ? "display" : "inline"}
       data-markdown-copy={props.display ? `${source}\n\n` : source}
       role={props.focusable === false ? undefined : "group"}
@@ -49,8 +51,8 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
         props.focusable === false
           ? undefined
           : props.display
-            ? gt("Display equation")
-            : gt("Inline equation")
+            ? gt`Display equation`
+            : gt`Inline equation`
       }
     >
       <span
@@ -61,8 +63,8 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
           !scrollable
             ? undefined
             : props.display
-              ? gt("Scroll display equation")
-              : gt("Scroll inline equation")
+              ? gt`Scroll display equation`
+              : gt`Scroll inline equation`
         }
       >
         <span

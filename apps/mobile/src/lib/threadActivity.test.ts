@@ -33,6 +33,7 @@ import {
   messageFoldRunId,
   threadFeedActivityIsVisible,
   threadFeedCompactionIdleAges,
+  threadFeedEntryMatchesSource,
   type ThreadFeedActivity,
   type ThreadFeedCache,
   type ThreadFeedEntry,
@@ -141,6 +142,11 @@ it("keeps historical plan detail accessible from its paged turn item", () => {
     "message",
   ]);
   expect(presented[2]).toMatchObject({ activities: [{ projectedItem: { item } }] });
+  expect(presented.findIndex((entry) => threadFeedEntryMatchesSource(entry, item.id))).toBe(2);
+  expect(presented.some((entry) => threadFeedEntryMatchesSource(entry, "missing-plan"))).toBe(
+    false,
+  );
+  expect(messageFoldRunId(entries, item.id, presented)).toBe(runId);
 });
 
 it("shows only the structured path in expanded mobile read details", () => {
@@ -570,6 +576,19 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
+  it("hides a withdrawn reply after its replacement completes", () => {
+    const reply = assistantMessage();
+    const withdrawn: OrchestrationV2TurnItem = {
+      ...reply,
+      ...base("item-draft", "2026-06-20T00:00:02.000Z", 1),
+      messageId: MessageId.make("message-draft"),
+      status: "cancelled",
+      text: "",
+    };
+    const feed = buildThreadFeed([projected(withdrawn, 0), projected(reply, 1)]);
+    expect(feed).toMatchObject([{ type: "message", message: { text: "Done" } }]);
+  });
+
   it("keeps async answers in question history instead of user bubbles", () => {
     const requestId = RuntimeRequestId.make("question");
     const question: OrchestrationV2TurnItem = {

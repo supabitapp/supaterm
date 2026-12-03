@@ -206,6 +206,8 @@ const isUndefinedNotification = Effect.fnUntraced(function* (
   );
 });
 
+const isInputRequired = Schema.is(McpSchema.InputRequired);
+
 // Session tokens are `<payload>.<signature>`; registry tokens are a bare base64url secret.
 const looksLikeProviderToken = (token: string) => token.length > 0 && !token.includes(".");
 
@@ -1026,7 +1028,7 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
           return yield* options.handle(payload).pipe(
             Effect.onExit((exit) => {
               if (thread === undefined) return Effect.void;
-              if (exit._tag === "Success" && exit.value instanceof McpSchema.InputRequired) {
+              if (exit._tag === "Success" && isInputRequired(exit.value)) {
                 return Effect.void;
               }
               if (exit._tag === "Failure" && Cause.hasInterruptsOnly(exit.cause)) {

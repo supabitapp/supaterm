@@ -14,7 +14,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
-import { revisionedQuery } from "~/state/revisionedQuery";
+import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
 import { msg, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -278,7 +278,7 @@ export function useProjectFileQuery(
         ? null
         : canReadFiles
           ? isMissing && !optimisticFile
-            ? m(msg("''{path}'' does not exist.", { path: relativePath }))
+            ? m(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, m)
           : (fileAccess.error ?? m(msg("This connection cannot read host files."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),

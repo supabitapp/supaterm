@@ -1,4 +1,5 @@
 import { useCanMoveThreads } from "../../state/threadHandoff";
+import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
@@ -96,9 +97,7 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "palettePrevious",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
-const ROW_HEIGHT = 50;
-// The "In messages" label above the first message match; server results always come last.
-const SECTION_LABEL_HEIGHT = 26;
+const ROW_MIN_HEIGHT = 50;
 
 const ACTION_ICONS: Record<string, AppSymbolName> = {
   newTask: "square.and.pencil",
@@ -138,96 +137,100 @@ function PaletteRow(props: {
     ? "text-thread-selected-foreground-muted"
     : "text-foreground-muted";
   const m = useMessages();
+  const detail = props.searchMatch ? (
+    <ThreadSearchMatchExcerpt
+      match={props.searchMatch}
+      query={props.searchQuery}
+      selected={props.selected}
+      compact
+    />
+  ) : props.item.matchHint ? (
+    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
+      {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
+      {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
+        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-supaterm-bold")}>
+          {part.text}
+        </Text>
+      ))}
+    </Text>
+  ) : props.item.detail ? (
+    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
+      {props.item.detail}
+    </Text>
+  ) : null;
+
   return (
     <RowPressable
       accessibilityRole="button"
       interactionOpacity={props.selected ? 0 : 1}
       accessibilityState={{ selected: props.selected }}
       onPress={props.onSelect}
-      className={
-        props.selected
-          ? "mx-2 flex-row items-center gap-3 rounded-xl bg-thread-selected px-3"
-          : "mx-2 flex-row items-center gap-3 rounded-xl px-3"
-      }
-      style={{ height: ROW_HEIGHT }}
+      className={cn(
+        "mx-2 flex-row items-center gap-3 rounded-xl px-3 py-1",
+        props.selected && "bg-thread-selected",
+      )}
+      style={{ minHeight: ROW_MIN_HEIGHT }}
     >
-      <View className="w-7 items-center">
-        {props.item.project ? (
-          <ProjectFavicon
-            environmentId={props.item.project.environmentId}
-            faviconPath={props.item.project.faviconPath}
-            projectIcon={props.item.project.projectIcon}
-            projectTitle={props.item.project.title}
-            size={20}
-            workspaceRoot={props.item.project.workspaceRoot}
-          />
-        ) : (
-          <SymbolView
-            name={itemIcon(props.item)}
-            size={20}
-            tintColorClassName={
-              props.selected ? "accent-thread-selected-foreground" : "accent-icon"
-            }
-          />
-        )}
-      </View>
-      <View className="flex-1">
-        <View className="flex-row items-baseline gap-2">
-          <Text numberOfLines={1} className={cn("shrink text-base", foregroundClassName)}>
-            {props.item.titleRanges?.length
-              ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
-                  <Text
-                    key={part.start}
-                    className={cn("text-base", part.highlighted && "font-supaterm-bold")}
-                  >
-                    {part.text}
-                  </Text>
-                ))
-              : props.item.title}
-          </Text>
-          {/* The second line shows the snippet or hint, so keep where the thread
-              lives, unless the hint already names it. */}
-          {(props.searchMatch ||
-            (props.item.matchHint &&
-              props.item.matchHint.field !== "project" &&
-              props.item.matchHint.field !== "environment")) &&
-          props.item.detail ? (
-            <Text
-              numberOfLines={1}
-              className={cn("max-w-[45%] shrink-0 text-sm", mutedForegroundClassName)}
-            >
-              {props.item.detail}
+      <View className="min-w-0 flex-1">
+        <View className="flex-row items-center">
+          <View className="w-10 shrink-0 items-center pe-3">
+            {props.item.project ? (
+              <ProjectFavicon
+                environmentId={props.item.project.environmentId}
+                faviconPath={props.item.project.faviconPath}
+                projectIcon={props.item.project.projectIcon}
+                projectTitle={props.item.project.title}
+                size={20}
+                workspaceRoot={props.item.project.workspaceRoot}
+              />
+            ) : (
+              <SymbolView
+                name={itemIcon(props.item)}
+                size={20}
+                tintColorClassName={
+                  props.selected ? "accent-thread-selected-foreground" : "accent-icon"
+                }
+              />
+            )}
+          </View>
+          <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
+            <Text numberOfLines={1} className={cn("shrink text-base", foregroundClassName)}>
+              {props.item.titleRanges?.length
+                ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
+                    <Text
+                      key={part.start}
+                      className={cn("text-base", part.highlighted && "font-supaterm-bold")}
+                    >
+                      {part.text}
+                    </Text>
+                  ))
+                : props.item.title}
             </Text>
-          ) : null}
-        </View>
-        {props.searchMatch ? (
-          <ThreadSearchMatchExcerpt
-            match={props.searchMatch}
-            query={props.searchQuery}
-            selected={props.selected}
-            compact
-          />
-        ) : props.item.matchHint ? (
-          <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-            {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
-            {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
+            {/* The second line shows the snippet or hint, so keep where the thread
+              lives, unless the hint already names it. */}
+            {(props.searchMatch ||
+              (props.item.matchHint &&
+                props.item.matchHint.field !== "project" &&
+                props.item.matchHint.field !== "environment")) &&
+            props.item.detail ? (
               <Text
-                key={part.start}
-                className={cn("text-sm", part.highlighted && "font-supaterm-bold")}
+                numberOfLines={1}
+                className={cn("max-w-[45%] shrink-0 text-sm", mutedForegroundClassName)}
               >
-                {part.text}
+                {props.item.detail}
               </Text>
-            ))}
-          </Text>
-        ) : props.item.detail ? (
-          <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-            {props.item.detail}
-          </Text>
-        ) : null}
+            ) : null}
+          </View>
+        </View>
+        {detail ? <View className="ps-10">{detail}</View> : null}
       </View>
       {props.index < 9 ? (
         <NativeText
-          className={cn("w-8 shrink-0 text-right text-sm tabular-nums", mutedForegroundClassName)}
+          numberOfLines={1}
+          className={cn(
+            "min-w-8 shrink-0 text-right text-sm tabular-nums",
+            mutedForegroundClassName,
+          )}
         >
           ⌘{props.index + 1}
         </NativeText>
@@ -279,7 +282,8 @@ export function CommandPalette(props: {
   const { width, height } = useWindowDimensions();
   // The palette floats above every column, so it keeps itself inside the window's side insets
   // and to one side of a book fold.
-  const bounds = deriveBottomControlInsets(useNativeLayoutMetrics());
+  const layout = useNativeLayoutMetrics();
+  const bounds = deriveBottomControlInsets(layout);
   const searchEnvironmentIds = useMemo(
     () =>
       environments
@@ -319,66 +323,68 @@ export function CommandPalette(props: {
     triageEnvironmentId !== null &&
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
+  const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
   const contentMatchByKey = new Map(
     search.matches
       .filter((match) => match.source === "user" || match.source === "assistant")
       .map((match) => [scopedThreadKey(match.environmentId, match.threadId), match]),
   );
+  // oxlint-disable-next-line react/preserve-manual-memoization -- GT's Babel plugin lowers these tagged templates before React Compiler; reactCompilerCoverage.test.ts checks the real compile
   const items = useMemo(() => {
     const actions: CommandPaletteItem[] = [
       {
         key: "newTask",
         kind: "action",
-        title: gt("New thread in…"),
+        title: gt`New thread in…`,
         searchTerms: ["new task", "chat", "create", "project"],
         run: () => runCommand("newTask"),
       },
       {
         key: "addProject",
         kind: "action",
-        title: gt("Add project"),
+        title: gt`Add project`,
         searchTerms: ["folder", "clone", "repository", "git"],
         run: () => navigation.navigate("AddProject"),
       },
       {
         key: "settings",
         kind: "action",
-        title: gt("Open settings"),
+        title: gt`Open settings`,
         searchTerms: ["preferences", "configuration"],
         run: () => selectTab("settings"),
       },
       {
         key: "appearance",
         kind: "action",
-        title: gt("Appearance"),
+        title: gt`Appearance`,
         searchTerms: ["theme", "colors", "dark", "light"],
         run: () => openSettings(navigation, "SettingsAppearance"),
       },
       {
         key: "environments",
         kind: "action",
-        title: gt("Manage environments"),
+        title: gt`Manage environments`,
         searchTerms: ["connections", "server", "remote"],
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
       {
         key: "scheduledTasks",
         kind: "action",
-        title: gt("Scheduled tasks"),
+        title: gt`Scheduled tasks`,
         searchTerms: ["schedule", "automations", "recurring"],
         run: () => openSettings(navigation, "SettingsScheduledTasks"),
       },
       {
         key: "usage",
         kind: "action",
-        title: gt("Usage", { $context: "command, opens usage settings" }),
+        title: gt({ context: "command, opens usage settings" })`Usage`,
         searchTerms: ["limits", "accounts", "quota"],
         run: () => openSettings(navigation, "SettingsUsage"),
       },
       {
         key: "archive",
         kind: "action",
-        title: gt("Archived threads"),
+        title: gt`Archived threads`,
         searchTerms: ["restore", "history"],
         run: () => openSettings(navigation, "SettingsArchive"),
       },
@@ -387,12 +393,9 @@ export function CommandPalette(props: {
       actions.push({
         key: "sendFeedback",
         kind: "action",
-        title: gt("Send feedback"),
+        title: gt`Send feedback`,
         // Mobile has no triage hero, so name the machine before it starts.
-        detail: gt("On {environment}", {
-          environment:
-            savedConnectionsById[triageEnvironmentId]?.environmentLabel ?? "this machine",
-        }),
+        detail: gt`On ${{ environment: savedConnectionsById[triageEnvironmentId]?.environmentLabel ?? "this machine" }}`,
         searchTerms: ["feedback", "report", "bug", "issue", "triage", "debug", "help", "support"],
         run: () => void startTriage(triageEnvironmentId),
       });
@@ -407,7 +410,7 @@ export function CommandPalette(props: {
       actions.unshift({
         key: "newThread",
         kind: "action",
-        title: gt("New thread in {project}", { project: activeProject.title }),
+        title: gt`New thread in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
         run: () =>
           selectDetail({
@@ -425,10 +428,10 @@ export function CommandPalette(props: {
     }
     if (activeThreadRef) {
       const threadActions = [
-        ["files", gt("Go to file"), ["open", "files", "browse", "search"]],
-        ["terminal", gt("Open terminal"), ["shell", "console"]],
-        ["review", gt("Review changes"), ["diff", "git", "pull request"]],
-        ["copyThreadReference", gt("Copy PR link or thread"), ["reference", "clipboard"]],
+        ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
+        ["terminal", gt`Open terminal`, ["shell", "console"]],
+        ["review", gt`Review changes`, ["diff", "git", "pull request"]],
+        ["copyThreadReference", gt`Copy PR link or thread`, ["reference", "clipboard"]],
       ] as const;
       actions.push(
         ...threadActions.map(([command, title, searchTerms]) => ({
@@ -443,7 +446,7 @@ export function CommandPalette(props: {
         actions.push({
           key: "forkThread",
           kind: "action",
-          title: gt("Fork thread"),
+          title: gt`Fork thread`,
           searchTerms: ["branch", "conversation", "duplicate"],
           run: () => runCommand("forkThread"),
         });
@@ -452,9 +455,25 @@ export function CommandPalette(props: {
         actions.push({
           key: "sideChat",
           kind: "action",
-          title: gt("Start side chat"),
+          title: gt`Start side chat`,
           searchTerms: ["side chat", "btw", "aside", "question"],
           run: sideChat.openDraft,
+        });
+      }
+      if (
+        canMoveWorkspace &&
+        activeThread != null &&
+        activeThread.lineage.relationshipToParent !== "subagent" &&
+        threadCanStartHandoff(activeThread.handoff) &&
+        threadRuntimeCanArchive(activeThread.runtime)
+      ) {
+        actions.push({
+          key: "moveWorkspace",
+          kind: "action",
+          title: gt`Move to project…`,
+          searchTerms: ["move", "project", "workspace", "folder"],
+          run: () =>
+            navigation.navigate("ThreadWorkspace", { ...activeThreadRef, mode: "project" }),
         });
       }
       if (
@@ -466,7 +485,7 @@ export function CommandPalette(props: {
         actions.push({
           key: "continueElsewhere",
           kind: "action",
-          title: gt("Continue on another machine"),
+          title: gt`Continue on another machine`,
           searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
           run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
         });
@@ -481,10 +500,7 @@ export function CommandPalette(props: {
       kind: "project",
       project,
       title: project.title,
-      detail: gt("New thread · {environment}", {
-        environment:
-          savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId,
-      }),
+      detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
       searchTerms: [project.workspaceRoot, "new thread", "project"],
       run: () =>
         selectDetail({
@@ -516,7 +532,7 @@ export function CommandPalette(props: {
         return {
           key: scopedThreadKey(thread.environmentId, thread.id),
           kind: "thread",
-          title: thread.title || gt("Untitled thread"),
+          title: thread.title || gt`Untitled thread`,
           detail: [project?.title, environment].filter(Boolean).join(" · "),
           searchTerms: [],
           threadSearch: threadSearchSubject(
@@ -552,6 +568,7 @@ export function CommandPalette(props: {
     canTriage,
     canMoveThreads,
     environments.length,
+    canMoveWorkspace,
     navigation,
     projects,
     runCommand,
@@ -563,6 +580,7 @@ export function CommandPalette(props: {
     triageEnvironmentId,
     gt,
   ]);
+  // oxlint-disable-next-line react/preserve-manual-memoization -- reads `items`, whose memo oxlint misjudges for the reason above
   const rankedMessageKeys = useMemo(() => {
     const subjectByKey = new Map(
       items.flatMap((item) => (item.threadSearch ? [[item.key, item.threadSearch] as const] : [])),
@@ -699,11 +717,15 @@ export function CommandPalette(props: {
           <KeyboardAvoidingView
             behavior="padding"
             className="flex-1 items-center justify-center py-4"
-            style={{ paddingLeft: 16 + bounds.left, paddingRight: 16 + bounds.right }}
+            style={{
+              paddingTop: Math.max(16, layout?.safeArea.top ?? 0),
+              paddingLeft: 16 + bounds.left,
+              paddingRight: 16 + bounds.right,
+            }}
           >
             <Pressable
               className="absolute inset-0 bg-backdrop"
-              accessibilityLabel={gt("Close command palette")}
+              accessibilityLabel={gt`Close command palette`}
               onPress={() => close()}
             />
             <GlassSurface
@@ -714,11 +736,12 @@ export function CommandPalette(props: {
               style={{
                 width: Math.min(600, width - 32 - bounds.left - bounds.right),
                 height: Math.min(520, height - 80),
+                flexShrink: 1,
                 borderRadius: 20,
               }}
             >
               <View className="px-3 pb-2.5 pt-3.5">
-                <View className="h-[38px] flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
+                <View className="min-h-[38px] flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
                   <SymbolView
                     name="magnifyingglass"
                     size={15}
@@ -727,13 +750,13 @@ export function CommandPalette(props: {
                   />
                   <TextInput
                     ref={inputRef}
-                    accessibilityLabel={gt("Search commands, projects, and threads")}
-                    placeholder={gt("Search commands, projects, and threads…")}
+                    accessibilityLabel={gt`Search commands, projects, and threads`}
+                    placeholder={gt`Search commands, projects, and threads…`}
                     placeholderTextColorClassName="accent-placeholder"
                     autoCorrect={false}
                     autoCapitalize="none"
                     clearButtonMode="while-editing"
-                    className="h-[34px] flex-1 px-0 py-0 font-sans text-base text-foreground"
+                    className="min-h-[34px] flex-1 px-0 py-0 font-sans text-base text-foreground"
                     value={query}
                     onChangeText={(value) => {
                       setQuery(value);
@@ -763,18 +786,16 @@ export function CommandPalette(props: {
                 }}
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(item) => item.key}
-                getFixedItemSize={(_, index) =>
-                  ROW_HEIGHT + (index === firstMessageIndex ? SECTION_LABEL_HEIGHT : 0)
-                }
+                estimatedItemSize={ROW_MIN_HEIGHT}
                 recycleItems
                 contentContainerStyle={{ paddingBottom: 8 }}
                 ListEmptyComponent={
                   <Text className="p-5 text-center text-foreground-muted">
                     {search.isPending
-                      ? gt("Searching…")
+                      ? gt`Searching…`
                       : search.failed
-                        ? gt("Couldn't search messages")
-                        : gt("No results")}
+                        ? gt`Couldn't search messages`
+                        : gt`No results`}
                   </Text>
                 }
                 // Message results from slower environments may still arrive below.
@@ -790,7 +811,7 @@ export function CommandPalette(props: {
                     {index === firstMessageIndex ? (
                       <Text
                         className="px-5 pt-2 text-xs text-foreground-muted"
-                        style={{ height: SECTION_LABEL_HEIGHT }}
+                        style={{ minHeight: 26 }}
                       >
                         <T>In messages</T>
                       </Text>

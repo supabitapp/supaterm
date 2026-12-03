@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useRef, type ReactNode } from "react";
 
 import {
@@ -35,10 +35,7 @@ export function RunShellCommandDialog({
       <AlertDialogPopup initialFocus={runButtonRef} finalFocus={() => !ranRef.current}>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {gt(
-              "{count, plural, one {Run {count} lines in terminal?} other {Run {count} lines in terminal?}}",
-              { count: lineCount },
-            )}
+            {gt`${plural({ count: lineCount }, { one: part`Run ${{ count: lineCount }} lines in terminal?`, other: part`Run ${{ count: lineCount }} lines in terminal?` })}`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             <T>Review the script before running it in this thread's terminal.</T>

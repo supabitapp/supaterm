@@ -6,7 +6,9 @@ import {
 } from "@supaterm/contracts";
 import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@supaterm/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
-import { decodeMsg } from "gt-react";
+import { mFallback } from "gt-react";
+
+import ja from "../../i18n/translations/ja.json";
 
 import {
   filterAvailableSettingsSearchItems,
@@ -190,6 +192,22 @@ describe("searchSettings", () => {
     }
   });
 
+  it("finds the shared dictionary by its displayed Japanese heading", () => {
+    const japanese: Record<string, string> = {
+      "Shared dictionary": ja["4cc78a4b83d91915"],
+      "speech voice transcription vocabulary shared dictionary team environment glossary":
+        ja["85ee6e84044167f7"],
+    };
+
+    expect(
+      searchSettings(
+        "共有辞書",
+        SETTINGS_SEARCH_ITEMS,
+        (message) => japanese[mFallback(message)] ?? mFallback(message),
+      ).map((item) => item.id),
+    ).toContain("speech-project-dictionary");
+  });
+
   it("keeps catalog result ids unique", () => {
     const ids = SETTINGS_SEARCH_ITEMS.map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -330,7 +348,7 @@ describe("source control host search items", () => {
 
   it("lists a host by its label, its keywords, and its settings fields", () => {
     const items = sourceControlHostSearchItems([UNKNOWN_SOURCE_CONTROL_CLIENT, definition]);
-    expect(items.map((item) => decodeMsg(item.title))).toEqual(["Example credentials"]);
+    expect(items.map((item) => mFallback(item.title))).toEqual(["Example credentials"]);
     expect(searchSettings("sample apitoken", items).map((item) => item.id)).toEqual([
       sourceControlHostSettingsSearchId("example"),
     ]);
@@ -350,7 +368,7 @@ describe("source control host search items", () => {
         },
       },
     ]);
-    expect(items.map((item) => decodeMsg(item.title))).toEqual(["Example accounts and token"]);
+    expect(items.map((item) => mFallback(item.title))).toEqual(["Example accounts and token"]);
     expect(searchSettings("ex switch accounts", items)).toHaveLength(1);
   });
 
@@ -390,6 +408,7 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/chat", "voice-language")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-transcription")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-input")).toBe("/settings/voice");
+    expect(movedSettingsPath("/settings/integrations", "toString")).toBe("/settings/browser");
   });
 
   it("leaves current pages alone", () => {
@@ -397,6 +416,9 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/general", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "auto-resume-limited-threads")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "toString")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "constructor")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "__proto__")).toBeNull();
     expect(movedSettingsPath("/settings/projects", "project-defaults")).toBeNull();
     expect(movedSettingsPath("/settings/connections", "remote-environments")).toBeNull();
     expect(movedSettingsPath("/settings/appearance", "theme")).toBeNull();

@@ -180,14 +180,14 @@ export function CodexMicroKeycapDialog({
           <Input
             type="search"
             value={query}
-            aria-label={gt("Search keycaps")}
-            placeholder={gt("Search keycaps")}
+            aria-label={gt`Search keycaps`}
+            placeholder={gt`Search keycaps`}
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
           <ScrollArea scrollFade className="max-h-80">
             <div
               role="group"
-              aria-label={gt("Keycaps")}
+              aria-label={gt`Keycaps`}
               className="grid grid-cols-4 gap-2 p-0.5 sm:grid-cols-6"
             >
               {keycaps.map((entry) => (
@@ -221,10 +221,8 @@ export function CodexMicroKeycapDialog({
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   {keycap.defaultAction
-                    ? gt("Keycap default: {action}", {
-                        action: codexMicroActionLabel(keycap.defaultAction, m),
-                      })
-                    : gt("No default action")}
+                    ? gt`Keycap default: ${{ action: codexMicroActionLabel(keycap.defaultAction, m) }}`
+                    : gt`No default action`}
                 </p>
               </div>
               <Select
@@ -236,7 +234,7 @@ export function CodexMicroKeycapDialog({
                 <SelectTrigger
                   size="sm"
                   className="w-full sm:w-56"
-                  aria-label={gt("Assigned action")}
+                  aria-label={gt`Assigned action`}
                 >
                   <SelectValue>{choiceLabel(choice, selection?.action, m)}</SelectValue>
                 </SelectTrigger>
@@ -277,9 +275,9 @@ export function CodexMicroKeycapDialog({
                 <Input
                   value={text}
                   maxLength={MAX_TEXT_LENGTH}
-                  aria-label={gt("Text to insert")}
+                  aria-label={gt`Text to insert`}
                   aria-describedby="codex-micro-insert-text-hint"
-                  placeholder={gt("Text to insert")}
+                  placeholder={gt`Text to insert`}
                   onChange={(event) => setText(event.currentTarget.value)}
                 />
                 <p id="codex-micro-insert-text-hint" className="text-xs text-muted-foreground">

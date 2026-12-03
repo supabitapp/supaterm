@@ -17,6 +17,7 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@supaterm/client-runtime/work-log/command-label";
+import { userInputRequestQuestions } from "@supaterm/client-runtime/work-log/user-input";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -146,18 +147,18 @@ export function ThreadWorkLogDetail(props: {
       ? turnItemOutputText(shownItem)
       : fetchedItem
         ? (turnItemOutputText(fetchedItem) ??
-          (outputImages.length > 0 || viewedImagePath ? null : gt("No output.")))
+          (outputImages.length > 0 || viewedImagePath ? null : gt`No output.`))
         : fetchedDetail.error
-          ? gt("Couldn't load output: {error}", { error: fetchedDetail.error })
+          ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
           : row.fetchesDetail
             ? fetchedDetail.data
-              ? gt("Output is no longer available.")
-              : gt("Loading output…")
+              ? gt`Output is no longer available.`
+              : gt`Loading output…`
             : null;
   const exitLine =
     failedExitCode === null ? null : (
       <Text className="mt-1.5 font-mono text-2xs leading-normal text-danger-foreground">
-        {gt("exit {code}", { code: failedExitCode, $context: "failed command exit status" })}
+        {gt({ context: "failed command exit status" })`exit ${{ code: failedExitCode }}`}
       </Text>
     );
   return (
@@ -166,6 +167,7 @@ export function ThreadWorkLogDetail(props: {
         <QuestionAnswerHistory
           environmentId={props.environmentId}
           answer={row.workEntry.questionAnswer}
+          questions={userInputRequestQuestions(row.projectedItem.item)}
         />
       ) : null}
       {viewedImagePath ? (

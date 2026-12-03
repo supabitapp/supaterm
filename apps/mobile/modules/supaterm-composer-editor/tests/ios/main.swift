@@ -48,6 +48,23 @@ func makeEditor(_ value: String, tokensJson: String = "[]") -> SupatermComposerE
   return view
 }
 
+// The stack's back gesture waits on drags in the composer, and only while it has focus.
+do {
+  let view = makeEditor("hello")
+  let screen = UIViewController()
+  let navigation = UINavigationController(rootViewController: screen)
+  screen.view.addSubview(view)
+  navigation.view.addSubview(screen.view)
+  guard let blocker = view.editor.gestureRecognizers?.first(where: { $0 is ComposerBackGestureBlocker }),
+        let backGesture = navigation.interactivePopGestureRecognizer else {
+    fatalError("The composer and navigation controller must install their back gesture recognizers")
+  }
+  check(blocker.shouldBeRequiredToFail(by: backGesture),
+        "The edge back gesture must wait for drags in the composer")
+  check(blocker.delegate?.gestureRecognizerShouldBegin?(blocker) == false,
+        "An unfocused composer must not hold back the back gesture")
+}
+
 // A send clears the draft after an autocorrection the parent had not received yet.
 do {
   let view = makeEditor("hello wrold")

@@ -127,6 +127,7 @@ const MODEL_IDS: Record<number, string> = {
   1418: "gemini-4-argon",
   1419: "gemini-4-argon",
   1537: "gemini-pro-orchestrator-neon",
+  1681: "gemini-pro-orchestrator-argon",
 };
 
 // Effort and routing variants share the base model's price.
@@ -141,7 +142,7 @@ export const antigravityRateModel = (model: string) => {
       ? "gemini-3.7-flash"
       : model === "gemini-pro-orchestrator-neon"
         ? "gemini-4-neon"
-        : model === "gemini-pro-orchestrator-g1-pro"
+        : model === "gemini-pro-orchestrator-argon" || model === "gemini-pro-orchestrator-g1-pro"
           ? "gemini-4-argon"
           : base === "gemini-3-flash"
             ? "gemini-3-flash-preview"

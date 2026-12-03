@@ -66,13 +66,8 @@ export function UpdateTrackSwitchDialog({
             {AsyncResult.isFailure(release)
               ? npmReleaseFailureMessage(release.cause, messages)
               : AsyncResult.isSuccess(release)
-                ? gt(
-                    "Could not find the latest {label} release in this environment's npm registry.",
-                    {
-                      label,
-                    },
-                  )
-                : gt("Checking releases…")}
+                ? gt`Could not find the latest ${{ label }} release in this environment's npm registry.`
+                : gt`Checking releases…`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -137,7 +132,7 @@ function SwitchPlan({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not switch to {label}", { label }),
+          title: gt`Could not switch to ${{ label }}`,
           description,
         }),
       );
@@ -171,11 +166,8 @@ function SwitchPlan({
                   !acceptsTrackSwitchRelease(downloadedVersion, release.channel, release.version)
                 ) {
                   reportError(
-                    gt("Could not install update"),
-                    gt("This app downloaded {downloaded}, not {version} or newer.", {
-                      downloaded: downloadedVersion ?? "nothing",
-                      version: release.version,
-                    }),
+                    gt`Could not install update`,
+                    gt`This app downloaded ${{ downloaded: downloadedVersion ?? "nothing" }}, not ${{ version: release.version }} or newer.`,
                   );
                   return false;
                 }
@@ -194,25 +186,25 @@ function SwitchPlan({
     <UpdateEverythingDialog
       open
       onOpenChange={(open) => !open && !checking && onClose()}
-      title={gt("Switch to {label}?", { label })}
+      title={gt`Switch to ${{ label }}?`}
       version={release.version}
       providerCount={0}
       rows={everything.rows}
       notes={[
         ...(idle.note === null ? [] : [idle.note]),
         ...(crossesLocal && updatesOff
-          ? [gt("This app's updates are off here, so reinstall it yourself to switch.")]
+          ? [gt`This app's updates are off here, so reinstall it yourself to switch.`]
           : []),
         ...(switchesLocal && isMacPlatform(navigator.platform)
-          ? [gt("If Supaterm does not reopen after it restarts, open it again.")]
+          ? [gt`If Supaterm does not reopen after it restarts, open it again.`]
           : []),
       ]}
       restarts={everything.restarts}
-      confirmLabel={checking ? gt("Checking…") : gt("Switch to {label}", { label })}
+      confirmLabel={checking ? gt`Checking…` : gt`Switch to ${{ label }}`}
       busy={checking}
       disabledReason={
         switchesLocal && localBlocked !== null
-          ? gt("This app cannot switch: {reason}.", { reason: localBlocked })
+          ? gt`This app cannot switch: ${{ reason: localBlocked }}.`
           : idle.disabledReason
       }
       onConfirm={() => void run()}

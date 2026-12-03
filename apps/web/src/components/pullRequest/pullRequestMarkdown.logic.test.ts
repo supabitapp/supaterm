@@ -1,12 +1,20 @@
 import { changeRequestReferenceAutolinker } from "@supaterm/client-runtime/pull-request-markdown";
+import {
+  CHAT_MARKDOWN_REHYPE_PLUGINS,
+  CHAT_MARKDOWN_REMARK_PLUGINS,
+} from "@supaterm/shared/markdownPipeline";
+import type { Element, Root as HastRoot } from "hast";
 import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   pullRequestCommentPreview,
+  pullRequestFootnotePlugins,
   pullRequestMarkdownPlugins,
   remarkPullRequestAutolinks,
+  splitPullRequestBody,
 } from "./pullRequestMarkdown.logic";
 
 type Node = {
@@ -64,6 +72,83 @@ describe("pullRequestMarkdownPlugins", () => {
       (node.type === "inlineCode" ? `\`${node.value}\`` : (node.value ?? "")) +
       (node.children ?? []).map(text).join("");
     expect(text(tree)).toBe("Ship it 🎉 👍 `:tada:`");
+  });
+});
+
+describe("splitPullRequestBody", () => {
+  it("numbers footnotes across lifted video once, from one trailing section", () => {
+    const body = [
+      "See[^a].",
+      "https://example.com/demo.mp4",
+      "    npm test",
+      "Also[^b] and[^a] [docs](https://example.com).",
+      "> [^a]: First note",
+      "- [^b]: Second note",
+    ].join("\n\n");
+    const segments = splitPullRequestBody(body);
+    expect(segments.map((segment) => [segment.kind, segment.footnotes])).toEqual([
+      ["markdown", "omit"],
+      ["attachment", undefined],
+      ["markdown", "omit-seeded"],
+      ["markdown", "only"],
+    ]);
+    const rendered = segments.map((segment) => {
+      if (segment.kind !== "markdown") return { anchors: [], text: "", codes: 0 };
+      const processor = unified()
+        .use(remarkParse)
+        .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+        .use(pullRequestFootnotePlugins(undefined, segment.footnotes!))
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
+        .freeze();
+      const tree = processor.runSync(processor.parse(segment.text), segment.text) as HastRoot;
+      const anchors: Array<[unknown, unknown]> = [];
+      let text = "";
+      let codes = 0;
+      const visit = (node: HastRoot | Element) => {
+        for (const child of node.children) {
+          if (child.type === "text") text += child.value;
+          if (child.type !== "element") continue;
+          if (child.tagName === "a") anchors.push([child.properties.id, child.properties.href]);
+          if (child.tagName === "pre") codes += 1;
+          visit(child);
+        }
+      };
+      visit(tree);
+      return { anchors, text, codes };
+    });
+    expect(rendered[0]!.anchors).toEqual([
+      ["user-content-user-content-fnref-a", "#user-content-fn-a"],
+    ]);
+    expect(rendered[0]!.text.trim()).toBe("See1.");
+    expect(rendered[2]!.anchors).toEqual([
+      ["user-content-user-content-fnref-b", "#user-content-fn-b"],
+      ["user-content-user-content-fnref-a-2", "#user-content-fn-a"],
+      [undefined, "https://example.com"],
+    ]);
+    expect(rendered[2]!.text).toContain("npm test");
+    expect(rendered[2]!.codes).toBe(1);
+    expect(rendered[2]!.text).toContain("Also2 and1");
+    expect(rendered[3]!.anchors.map(([, href]) => href)).toEqual([
+      "#user-content-fnref-a",
+      "#user-content-fnref-a-2",
+      "#user-content-fnref-b",
+    ]);
+    expect(rendered[3]!.text).toContain("First note");
+    expect(rendered[3]!.text).toContain("Second note");
+    expect(rendered[3]!.text).not.toContain("See");
+
+    const after = segments[2];
+    const offset =
+      after?.kind === "markdown" ? after.sourceOffset + after.text.indexOf("Also") : -1;
+    expect(offset).toBe(body.indexOf("Also"));
+  });
+
+  it("renders a body whose footnote seeds pass the budget as one document", () => {
+    const body = Array.from({ length: 400 }, () => "x[^a][^a][^a]\n\nhttps://example.com/demo.mp4")
+      .concat("[^a]: note")
+      .join("\n\n");
+    expect(splitPullRequestBody(body).map((segment) => segment.kind)).toEqual(["markdown"]);
   });
 });
 

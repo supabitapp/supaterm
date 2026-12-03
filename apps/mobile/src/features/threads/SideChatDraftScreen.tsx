@@ -57,7 +57,7 @@ export function SideChatDraftRouteScreen() {
 
   return (
     <View className="flex-1 bg-screen">
-      <AppBar title={gt("Side chat")} onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Side chat`} onBack={() => navigation.goBack()} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -67,15 +67,11 @@ export function SideChatDraftRouteScreen() {
           <Text className="text-sm text-foreground-muted">
             {disabledReason ??
               (parent
-                ? gt("Ask about “{title}” without adding to it. It keeps working while you ask.", {
-                    title: parent.title,
-                  })
-                : gt(
-                    "Ask about “this thread” without adding to it. It keeps working while you ask.",
-                  ))}
+                ? gt`Ask about “${{ title: parent.title }}” without adding to it. It keeps working while you ask.`
+                : gt`Ask about “this thread” without adding to it. It keeps working while you ask.`)}
           </Text>
           <TextInput
-            accessibilityLabel={gt("Side chat message")}
+            accessibilityLabel={gt`Side chat message`}
             value={text}
             onChangeText={setText}
             autoFocus
@@ -83,12 +79,12 @@ export function SideChatDraftRouteScreen() {
             scrollEnabled
             textAlignVertical="top"
             readOnly={sending}
-            placeholder={gt("Ask a side question")}
+            placeholder={gt`Ask a side question`}
             placeholderTextColorClassName="accent-foreground-muted"
             className="max-h-60 min-h-28 rounded-2xl bg-card p-3 font-sans text-base text-foreground"
           />
           <Button
-            label={gt("Send", { $context: "verb, button" })}
+            label={gt({ context: "verb, button" })`Send`}
             tone="primary"
             fullWidth
             loading={sending}

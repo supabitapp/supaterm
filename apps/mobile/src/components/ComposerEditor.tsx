@@ -129,8 +129,8 @@ export function ComposerEditor({
       }
       if (!insertComposerDraftContext(draftKey, result, insertion)) {
         Dialog.alert(
-          gt("Could not paste context"),
-          gt("Remove some attachments or context items from the draft, then paste again."),
+          gt`Could not paste context`,
+          gt`Remove some attachments or context items from the draft, then paste again.`,
         );
         return;
       }
@@ -145,8 +145,8 @@ export function ComposerEditor({
         );
       if (warnings.length > 0)
         Dialog.alert(
-          gt("Some context is unavailable"),
-          [...warnings, gt("Those references are marked unavailable.")].join("\n\n"),
+          gt`Some context is unavailable`,
+          [...warnings, gt`Those references are marked unavailable.`].join("\n\n"),
         );
     });
     operation.finish();
@@ -154,8 +154,8 @@ export function ComposerEditor({
     if (AsyncResult.isFailure(settled) && !signal.aborted) {
       const error = squashAtomCommandFailure(settled);
       Dialog.alert(
-        gt("Could not paste context"),
-        error instanceof Error ? error.message : gt("Try copying again."),
+        gt`Could not paste context`,
+        error instanceof Error ? error.message : gt`Try copying again.`,
       );
     }
   };
@@ -248,7 +248,7 @@ export function ComposerEditor({
             selectedReference?.label ??
             selectedSkill?.displayName ??
             selectedSkill?.name ??
-            gt("Skill", { $context: "agent skill" })
+            gt({ context: "agent skill" })`Skill`
           }
           record={
             record ??

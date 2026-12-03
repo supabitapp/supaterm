@@ -31,8 +31,8 @@ import {
 } from "@supaterm/client-runtime/supatermToolSummary";
 
 import { supatermToolSentence } from "./supatermToolSentences.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part, n } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
 
@@ -73,17 +73,16 @@ export function contextCompactionTokenCounts(
   return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
 }
 
-export function contextCompactionLabel(
-  item: CompactionLabelItem,
-  resolve: MFunctionType = mFallback,
-): string {
+export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
   if (item.status === "cancelled" || item.status === "interrupted")
     return resolve(msg("Context compaction stopped"));
   if (isOrchestrationV2WorkActive(item.status)) return resolve(msg("Compacting context"));
   const tokens = contextCompactionTokenCounts(item);
   return tokens
-    ? resolve(msg("Context compacted {before} → {after} tokens", tokens))
+    ? resolve(
+        msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
+      )
     : resolve(msg("Context compacted"));
 }
 
@@ -186,7 +185,7 @@ function resolveSupatermMcpToolPresentation(
   definition: SupatermMcpToolDefinition | null,
   status: string | undefined,
   data?: unknown,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (!definition) return null;
   const detail = definition.labels[3];
@@ -234,12 +233,14 @@ function resolveSupatermMcpToolPresentation(
     sentence === undefined
       ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
       : pullRequestNumber !== null && sentence.changeRequest !== undefined
-        ? resolve(sentence.changeRequest, {
-            status: statusKey,
-            changeRequest: shortLabel,
-            number: String(pullRequestNumber),
-          })
-        : resolve(sentence.detail, { status: statusKey });
+        ? resolve(
+            sentence.changeRequest({
+              status: statusKey,
+              changeRequest: shortLabel,
+              number: String(pullRequestNumber),
+            }),
+          )
+        : resolve(sentence.detail({ status: statusKey }));
   return {
     displayName,
     icon: definition.icon,
@@ -257,7 +258,7 @@ export function liveActivityToolStatus(status: string | undefined, presentTense:
 
 export function genericCommandStatusLabel(
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   return resolve(
     status === "inProgress"
@@ -280,7 +281,7 @@ export function commandlessCommandLabel(
     "itemType" | "command" | "toolTitle" | "label" | "structuredPayload"
   >,
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (entry.itemType !== "command_execution" || entry.command?.trim()) return null;
   // The provider's own title, before a client substitutes its fallback.
@@ -298,7 +299,7 @@ export function resolveWorkEntryToolPresentation(
     "label" | "toolTitle" | "toolData" | "toolLifecycleStatus" | "structuredPayload"
   >,
   fallbackStatus?: "inProgress" | "completed",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   const definition = resolveSupatermMcpToolDefinition(
     workEntryToolName(entry),
@@ -565,82 +566,67 @@ function toolGroupActionCount(
 }
 
 // `#` keeps the locale's digit grouping, as the English label always had.
-function toolGroupActionLabel(
-  action: ToolGroupAction,
-  count: number,
-  resolve: MFunctionType,
-): string {
+function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M): string {
   switch (action) {
     case "link-pr":
       return resolve(
-        msg("{count, plural, one {Linked # pull request} other {Linked # pull requests}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`Linked ${n} pull request`, other: part`Linked ${n} pull requests` })}`,
       );
     case "unlink-pr":
       return resolve(
-        msg("{count, plural, one {Unlinked # pull request} other {Unlinked # pull requests}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`Unlinked ${n} pull request`, other: part`Unlinked ${n} pull requests` })}`,
       );
     case "watch-pr":
       return resolve(
-        msg("{count, plural, one {Watching # pull request} other {Watching # pull requests}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`Watching ${n} pull request`, other: part`Watching ${n} pull requests` })}`,
       );
     case "unwatch-pr":
       return resolve(
-        msg(
-          "{count, plural, one {Stopped watching # pull request} other {Stopped watching # pull requests}}",
-          { count },
-        ),
+        msg`${plural({ count }, { one: part`Stopped watching ${n} pull request`, other: part`Stopped watching ${n} pull requests` })}`,
       );
     case "list-prs":
       return resolve(
-        msg(
-          "{count, plural, =1 {Checked linked pull requests} other {Checked linked pull requests # times}}",
-          { count },
-        ),
+        msg`${plural({ count }, { "=1": "Checked linked pull requests", other: part`Checked linked pull requests ${n} times` })}`,
       );
     case "read":
-      return resolve(msg("{count, plural, one {Read # file} other {Read # files}}", { count }));
+      return resolve(
+        msg`${plural({ count }, { one: part`Read ${n} file`, other: part`Read ${n} files` })}`,
+      );
     case "edit":
       return resolve(
-        msg("{count, plural, one {Changed # file} other {Changed # files}}", { count }),
+        msg`${plural({ count }, { one: part`Changed ${n} file`, other: part`Changed ${n} files` })}`,
       );
     case "command":
-      return resolve(msg("{count, plural, one {Ran # command} other {Ran # commands}}", { count }));
+      return resolve(
+        msg`${plural({ count }, { one: part`Ran ${n} command`, other: part`Ran ${n} commands` })}`,
+      );
     case "thread-create":
       return resolve(
-        msg("{count, plural, one {Created # thread} other {Created # threads}}", { count }),
+        msg`${plural({ count }, { one: part`Created ${n} thread`, other: part`Created ${n} threads` })}`,
       );
     case "device":
       return resolve(
-        msg(
-          "{count, plural, one {Used device controls # time} other {Used device controls # times}}",
-          { count },
-        ),
+        msg`${plural({ count }, { one: part`Used device controls ${n} time`, other: part`Used device controls ${n} times` })}`,
       );
     case "browser":
       return resolve(
-        msg("{count, plural, one {Used browser # time} other {Used browser # times}}", { count }),
+        msg`${plural({ count }, { one: part`Used browser ${n} time`, other: part`Used browser ${n} times` })}`,
       );
     case "search":
       return resolve(
-        msg("{count, plural, one {Searched the web # time} other {Searched the web # times}}", {
-          count,
-        }),
+        msg`${plural({ count }, { one: part`Searched the web ${n} time`, other: part`Searched the web ${n} times` })}`,
       );
     case "code-search":
       return resolve(
-        msg("{count, plural, one {Searched code # time} other {Searched code # times}}", { count }),
+        msg`${plural({ count }, { one: part`Searched code ${n} time`, other: part`Searched code ${n} times` })}`,
       );
     case "other":
-      return resolve(msg("{count, plural, one {Used # tool} other {Used # tools}}", { count }));
+      return resolve(
+        msg`${plural({ count }, { one: part`Used ${n} tool`, other: part`Used ${n} tools` })}`,
+      );
     case "update":
       return resolve(
-        msg("{count, plural, one {Received # update} other {Received # updates}}", { count }),
+        msg`${plural({ count }, { one: part`Received ${n} update`, other: part`Received ${n} updates` })}`,
       );
   }
 }
@@ -706,7 +692,7 @@ function summaryActionPriority(action: ToolGroupAction | SupatermMcpToolSummaryA
 
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): {
   summary: string;
   hasFailure: boolean;
@@ -716,8 +702,8 @@ export function summarizeToolGroup(
     return {
       summary:
         entries.length === 1
-          ? resolve(msg("Thought", { $context: "noun, a reasoning step" }))
-          : resolve(msg("Thought (×{count})", { count: entries.length.toLocaleString() })),
+          ? resolve(msg({ context: "noun, a reasoning step" })`Thought`)
+          : resolve(msg`Thought (×${{ count: entries.length.toLocaleString() }})`),
       hasFailure: false,
     };
   }

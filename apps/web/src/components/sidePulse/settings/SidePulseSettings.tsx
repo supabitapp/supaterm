@@ -10,7 +10,7 @@ import {
   type SidePulseSettings as SidePulseSettingsValue,
 } from "@supaterm/contracts";
 import { sidePulseEffectUsesColor, sidePulseLightColor } from "@supaterm/shared/sidePulsePrograms";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { useDesktopDeviceState } from "../../../hooks/useDesktopDeviceState";
@@ -46,7 +46,7 @@ const DEFAULT_DESCRIPTION = msg("Show what your agents are doing on SidePulse Pr
 
 const LIGHTS: ReadonlyArray<{
   readonly state: SidePulseLedState;
-  readonly title: string;
+  readonly title: string | Msg;
   readonly description: string;
 }> = [
   {
@@ -56,33 +56,33 @@ const LIGHTS: ReadonlyArray<{
   },
   {
     state: "working",
-    title: msg("Working", { $context: "SidePulse light state" }),
+    title: msg({ context: "SidePulse light state" })`Working`,
     description: msg("An agent is running"),
   },
   {
     state: "done",
-    title: msg("Done", { $context: "SidePulse light state" }),
+    title: msg({ context: "SidePulse light state" })`Done`,
     description: msg("An agent finished with a reply you have not seen"),
   },
   {
     state: "idle",
-    title: msg("Idle", { $context: "SidePulse light state" }),
+    title: msg({ context: "SidePulse light state" })`Idle`,
     description: msg("Nothing needs you"),
   },
 ];
 
-const EFFECT_LABELS: Readonly<Record<SidePulseEffect, string>> = {
-  solid: msg("Solid", { $context: "SidePulse light effect" }),
-  breathe: msg("Breathe", { $context: "SidePulse light effect" }),
-  pulse: msg("Pulse", { $context: "SidePulse light effect" }),
-  heartbeat: msg("Heartbeat", { $context: "SidePulse light effect" }),
-  glow: msg("Glow", { $context: "SidePulse light effect" }),
-  roll: msg("Roll", { $context: "SidePulse light effect" }),
-  ripple: msg("Ripple", { $context: "SidePulse light effect" }),
-  scanner: msg("Scanner", { $context: "SidePulse light effect" }),
-  twinkle: msg("Twinkle", { $context: "SidePulse light effect" }),
-  rainbow: msg("Rainbow", { $context: "SidePulse light effect" }),
-  spectrum: msg("Spectrum", { $context: "SidePulse light effect" }),
+const EFFECT_LABELS: Readonly<Record<SidePulseEffect, string | Msg>> = {
+  solid: msg({ context: "SidePulse light effect" })`Solid`,
+  breathe: msg({ context: "SidePulse light effect" })`Breathe`,
+  pulse: msg({ context: "SidePulse light effect" })`Pulse`,
+  heartbeat: msg({ context: "SidePulse light effect" })`Heartbeat`,
+  glow: msg({ context: "SidePulse light effect" })`Glow`,
+  roll: msg({ context: "SidePulse light effect" })`Roll`,
+  ripple: msg({ context: "SidePulse light effect" })`Ripple`,
+  scanner: msg({ context: "SidePulse light effect" })`Scanner`,
+  twinkle: msg({ context: "SidePulse light effect" })`Twinkle`,
+  rainbow: msg({ context: "SidePulse light effect" })`Rainbow`,
+  spectrum: msg({ context: "SidePulse light effect" })`Spectrum`,
 };
 
 const DEFAULTS = DEFAULT_CLIENT_SETTINGS.sidePulse;
@@ -179,10 +179,9 @@ function SidePulseLightRow({
       resetAction={
         customized ? (
           <SettingResetButton
-            label={gt("{name} light", {
-              name: title,
-              $context: "setting name in a reset button label",
-            })}
+            label={gt({
+              context: "setting name in a reset button label",
+            })`${{ name: title }} light`}
             onClick={() => save({ effect: DEFAULTS.effects[light.state], color: null })}
           />
         ) : null
@@ -197,7 +196,7 @@ function SidePulseLightRow({
           <SidePulseLedPreview ledState={light.state} settings={shown} fallbackColor={color} />
           {sidePulseEffectUsesColor(effect) ? (
             <SidePulseColorPicker
-              label={gt("{name} color", { name: title })}
+              label={gt`${{ name: title }} color`}
               color={color}
               custom={settings.colors[light.state] !== null}
               onPreview={setDraftColor}
@@ -211,7 +210,7 @@ function SidePulseLightRow({
             <span aria-hidden className="size-8 shrink-0 sm:size-7" />
           )}
           <EffectSelect
-            label={gt("{name} effect", { name: title })}
+            label={gt`${{ name: title }} effect`}
             effect={effect}
             onChange={(next) => save({ effect: next })}
           />
@@ -229,7 +228,7 @@ function connectionSummary(
   const defaultDescription = resolve(DEFAULT_DESCRIPTION);
   if (!enabled) {
     return {
-      label: resolve(msg("Off", { $context: "SidePulse is turned off" })),
+      label: resolve(msg({ context: "SidePulse is turned off" })`Off`),
       description: defaultDescription,
       tone: "muted",
     };
@@ -277,7 +276,7 @@ function connectionSummary(
     };
   }
   return {
-    label: resolve(msg("Connected", { $context: "device connection status" })),
+    label: resolve(msg({ context: "device connection status" })`Connected`),
     description: defaultDescription,
     tone: "success",
   };
@@ -381,7 +380,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="sidepulse-connection" title={gt("Connection")}>
+      <SettingsSection id="sidepulse-connection" title={gt`Connection`}>
         <SettingsRow
           {...searchableSetting("sidepulse-enabled")}
           description={summary.description}
@@ -395,7 +394,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
               ) : null}
               <Switch
                 checked={settings.enabled}
-                aria-label={gt("Enable SidePulse")}
+                aria-label={gt`Enable SidePulse`}
                 onCheckedChange={(checked) => void updateSidePulseSettings({ enabled: checked })}
               />
             </>
@@ -403,7 +402,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
         />
         <SettingsRow
           {...searchableSetting("sidepulse-brightness")}
-          description={gt("Adjusts the brightness of every SidePulse animation")}
+          description={gt`Adjusts the brightness of every SidePulse animation`}
           aria-disabled={!settings.enabled || undefined}
           control={
             <BrightnessSlider
@@ -416,7 +415,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
         />
         {isMacHost ? <SidePulseEjectGuardRow bridge={bridge} /> : null}
       </SettingsSection>
-      <SettingsSection id="sidepulse-lights" title={gt("Lights")}>
+      <SettingsSection id="sidepulse-lights" title={gt`Lights`}>
         {LIGHTS.map((light) => (
           <SidePulseLightRow
             key={light.state}

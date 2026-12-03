@@ -46,14 +46,14 @@ import {
 } from "./composerContextReferences";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
-import { normalizeElementContextSelection } from "./elementContext";
+import { clampPageTitle, clampPageUrl, normalizeElementContextSelection } from "./elementContext";
 import {
   formatTerminalContextLabel,
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import { msg } from "gt-react";
+import { msg, select } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
@@ -89,17 +89,16 @@ function diffRangeLabel(
   }
   if (end === undefined) {
     return before
-      ? resolve(msg("L{start} (before)", { $context: "line in the old version of a diff" }), {
-          start,
-        })
+      ? resolve(msg({ context: "line in the old version of a diff" })`L${{ start }} (before)`)
       : `L${start}`;
   }
   return before
     ? resolve(
-        msg("L{start} to L{end} (before)", { $context: "line range in the old version of a diff" }),
-        { start, end },
+        msg({
+          context: "line range in the old version of a diff",
+        })`L${{ start }} to L${{ end }} (before)`,
       )
-    : resolve(msg("L{start} to L{end}", { $context: "line range in a diff" }), { start, end });
+    : resolve(msg({ context: "line range in a diff" })`L${{ start }} to L${{ end }}`);
 }
 
 export function reviewCommentContextLabel(
@@ -157,36 +156,58 @@ export function pullRequestContextKindLabel(
     switch (state) {
       case null:
         return resolve(
-          msg("{term, select, mr {Merge request} cr {Change request} other {Pull request}}"),
-          variables,
+          msg`${select(
+            { term: variables.term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )}`,
         );
       case "open":
         return resolve(
-          msg(
-            "{term, select, mr {Open merge request} cr {Open change request} other {Open pull request}}",
-          ),
-          variables,
+          msg`${select(
+            { term: variables.term },
+            {
+              mr: "Open merge request",
+              cr: "Open change request",
+              other: "Open pull request",
+            },
+          )}`,
         );
       case "draft":
         return resolve(
-          msg(
-            "{term, select, mr {Draft merge request} cr {Draft change request} other {Draft pull request}}",
-          ),
-          variables,
+          msg`${select(
+            { term: variables.term },
+            {
+              mr: "Draft merge request",
+              cr: "Draft change request",
+              other: "Draft pull request",
+            },
+          )}`,
         );
       case "merged":
         return resolve(
-          msg(
-            "{term, select, mr {Merged merge request} cr {Merged change request} other {Merged pull request}}",
-          ),
-          variables,
+          msg`${select(
+            { term: variables.term },
+            {
+              mr: "Merged merge request",
+              cr: "Merged change request",
+              other: "Merged pull request",
+            },
+          )}`,
         );
       case "closed":
         return resolve(
-          msg(
-            "{term, select, mr {Closed merge request} cr {Closed change request} other {Closed pull request}}",
-          ),
-          variables,
+          msg`${select(
+            { term: variables.term },
+            {
+              mr: "Closed merge request",
+              cr: "Closed change request",
+              other: "Closed pull request",
+            },
+          )}`,
         );
     }
   }
@@ -399,8 +420,8 @@ export function previewAnnotationContextRecord(
       "preview-annotation",
     ),
     annotationId: annotation.id,
-    pageUrl: annotation.pageUrl,
-    pageTitle: annotation.pageTitle,
+    pageUrl: clampPageUrl(annotation.pageUrl),
+    pageTitle: clampPageTitle(annotation.pageTitle),
     comment: clampContextText(
       annotation.comment.trim(),
       COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,

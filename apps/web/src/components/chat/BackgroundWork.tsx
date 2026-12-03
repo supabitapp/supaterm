@@ -98,13 +98,13 @@ export function BackgroundTaskOutputPopover({ handle }: { handle: BackgroundTask
             side="top"
             align="start"
             width="xl"
-            aria-label={gt("Output: {label}", { label: payload.label })}
+            aria-label={gt`Output: ${{ label: payload.label }}`}
           >
             <div className="mb-2 flex items-baseline justify-between gap-3 text-xs">
               <span className="min-w-0 font-medium break-words">
                 {payload.command !== undefined &&
                 commandDisplayText(payload.command) === payload.label
-                  ? gt("Command", { $context: "a background shell command" })
+                  ? gt({ context: "a background shell command" })`Command`
                   : payload.label}
               </span>
               <span className="shrink-0 text-muted-foreground">
@@ -127,7 +127,7 @@ export function BackgroundTaskOutputPopover({ handle }: { handle: BackgroundTask
                   environmentId: payload.environmentId,
                   input: { threadId: payload.threadId, taskId: payload.taskId },
                 })}
-                waitingLabel={gt("No output yet.")}
+                waitingLabel={gt`No output yet.`}
               />
             </div>
           </PopoverPopup>

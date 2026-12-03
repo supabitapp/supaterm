@@ -3,7 +3,7 @@ import type {
   WorkspaceShellStatus,
   WorkspaceState,
 } from "../../state/workspaceModel";
-import { msg } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -41,16 +41,9 @@ function workspaceConnectionStatusLabel(
     case "connecting": {
       const [environment, ...others] = phase.environments;
       return others.length === 0
-        ? resolve(
-            msg("Reconnecting to {environment}", {
-              environment: environment.environmentLabel,
-            }),
-          )
+        ? resolve(msg`Reconnecting to ${{ environment: environment.environmentLabel }}`)
         : resolve(
-            msg(
-              "{count, plural, one {Reconnecting {count} environment} other {Reconnecting {count} environments}}",
-              { count: phase.environments.length },
-            ),
+            msg`${plural({ count: phase.environments.length }, { one: part`Reconnecting ${{ count: phase.environments.length }} environment`, other: part`Reconnecting ${{ count: phase.environments.length }} environments` })}`,
           );
     }
     case "connected":

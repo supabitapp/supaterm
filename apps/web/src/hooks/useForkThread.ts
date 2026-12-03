@@ -6,8 +6,11 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type RunId, type ThreadId } from "@supaterm/contracts";
+import { useRouter } from "@tanstack/react-router";
+import { msg } from "gt-react";
 import { useState } from "react";
 
+import { m } from "../i18n/messages";
 import { newThreadId } from "../lib/utils";
 import { waitForThreadShell } from "../state/entities";
 import { useEnvironment } from "../state/environments";
@@ -24,6 +27,7 @@ export function useForkThread(
   disabled = false,
 ) {
   const openThread = usePaneThreadNavigation();
+  const router = useRouter();
   const environmentId = thread?.environmentId ?? null;
   const threadId = thread?.id ?? null;
   const title = thread?.title ?? "";
@@ -42,11 +46,12 @@ export function useForkThread(
     pendingForks.add(key);
     setBusy(true);
     const settled = await settlePromise(async () => {
+      const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
       const targetThreadId = newThreadId();
       const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
       const result = await forkFromRun({
         environmentId,
-        input: { ...source, targetThreadId, title: `${title} fork` },
+        input: { ...source, targetThreadId, title: m(msg`${{ title }} fork`) },
       });
       if (result._tag === "Failure") {
         if (isAtomCommandInterrupted(result)) return;
@@ -57,6 +62,8 @@ export function useForkThread(
           "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
         );
       }
+      // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
+      if (router.latestLocation.pathname !== sourcePathname) return;
       await openThread({ kind: "server", threadRef: targetThreadRef });
     });
     pendingForks.delete(key);

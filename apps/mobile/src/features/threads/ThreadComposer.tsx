@@ -65,7 +65,7 @@ import {
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
-import { useProject, useVisibleThreadShells } from "../../state/entities";
+import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
@@ -124,6 +124,7 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -224,7 +225,7 @@ const COMPOSER_ATTACHMENT_ENTERING =
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
 
 const FOLLOW_UP_ACTION_LABEL = {
-  queue: msg("Queue", { $context: "verb, send after the current turn" }),
+  queue: msg({ context: "verb, send after the current turn" })`Queue`,
   steer: msg("Steer now"),
   restart: msg("Restart turn"),
 } as const;
@@ -266,7 +267,7 @@ function SendActionButton(props: {
   );
   return (
     <Menu
-      accessibilityLabel={gt("Choose how to send this message")}
+      accessibilityLabel={gt`Choose how to send this message`}
       shouldOpenOnLongPress
       preservesKeyboard
       onOpenMenu={() => {
@@ -372,6 +373,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const gt = useGT();
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
+  const projects = useProjects();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
@@ -532,8 +534,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onShowUsageLimits(report);
     if (!report) {
       Dialog.alert(
-        gt("Usage limits unavailable"),
-        gt("This provider does not currently report limits."),
+        gt`Usage limits unavailable`,
+        gt`This provider does not currently report limits.`,
       );
     }
     return report !== null;
@@ -541,6 +543,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const mentionableEnvironments = useMentionableEnvironments();
   const composerMenu = useComposerCommandMenu({
+    projects,
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
@@ -567,7 +570,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
-    label: props.selectedThread.title || gt("Untitled thread"),
+    label: props.selectedThread.title || gt`Untitled thread`,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     selection: composerMenu.selection,
     hidden: props.hidden,
@@ -594,6 +597,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     : COMPACT_SURFACE_INSET;
   const showsCompactDictation = isVoiceInputPresented && !isExpanded;
   const isToolbarVisible = isExpanded || isVoiceInputPresented;
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
       environmentId: props.environmentId,
@@ -606,9 +615,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const contextImports = useAtomValue(composerContextImportsAtom);
   const sendBlockedReason =
-    (queuedEdit?.saving === true ? gt("Saving…") : null) ??
+    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     props.sendBlockedReason ??
-    (pendingPastedTextAttachmentCount > 0 ? gt("Attaching pasted text") : null) ??
+    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
   const canSubmitDraft =
     (props.canOperateThread || props.connectionState !== "connected") &&
@@ -695,7 +704,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     }
     const sideChatCommand = resolveSideChatCommand(draftMessage, sideChat.disabledReason);
     if (sideChatCommand.kind === "refuse") {
-      Dialog.alert(gt("Side chat not started"), sideChatCommand.reason);
+      Dialog.alert(gt`Side chat not started`, sideChatCommand.reason);
       return;
     }
     if (sideChatCommand.kind === "start") {
@@ -794,6 +803,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       style={isExpanded && voiceInput.isAvailable ? { minWidth: 88 } : undefined}
     >
       <ComposerDictationStartAction
+        ref={dictationStartRef}
         size={rowControlSize}
         state={voiceInput.state}
         isAvailable={voiceInput.isAvailable}
@@ -804,7 +814,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       {showStopAction ? (
         <ComposerActionButton
           size={rowControlSize}
-          accessibilityLabel={gt("Stop agent")}
+          accessibilityLabel={gt`Stop agent`}
           disabled={!props.canOperateThread}
           icon="stop.fill"
           variant="danger"
@@ -816,7 +826,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ) : showResumeAction ? (
         <ComposerActionButton
           size={rowControlSize}
-          accessibilityLabel={gt("Resume thread")}
+          accessibilityLabel={gt`Resume thread`}
           disabled={resumingQueue || !props.canOperateThread}
           icon="play"
           variant="primary"
@@ -827,7 +837,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ) : showSuggestionAction ? (
         <ComposerActionButton
           size={rowControlSize}
-          accessibilityLabel={gt("Use suggested prompt")}
+          accessibilityLabel={gt`Use suggested prompt`}
           disabled={isSubmissionLocked}
           icon="text.bubble"
           variant="primary"
@@ -906,7 +916,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         ) : null}
         {modelUnavailable ? (
           <Button
-            label={gt("Model unavailable. Open model settings.")}
+            label={gt`Model unavailable. Open model settings.`}
             tone="text"
             onPress={openSettings}
           />
@@ -1112,8 +1122,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       insertPaste();
                     } else {
                       Dialog.alert(
-                        gt("Pasted text is too large for this message"),
-                        gt("Remove some text or an attachment, then paste again."),
+                        gt`Pasted text is too large for this message`,
+                        gt`Remove some text or an attachment, then paste again.`,
                       );
                     }
                     return;
@@ -1208,6 +1218,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           >
             <ComposerDictationToolbar
               showsDictation={isVoiceInputPresented}
+              onShown={focusFinish}
+              onHidden={focusStart}
               visible={isToolbarVisible}
             >
               <ComposerToolbarRow
@@ -1259,6 +1271,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   draftAction
                 ) : (
                   <ComposerDictationPrimaryAction
+                    ref={dictationFinishRef}
                     size={rowControlSize}
                     state={voiceInput.state}
                     presentation={voicePresentation}

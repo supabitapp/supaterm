@@ -12,7 +12,7 @@ import {
   routeHttpBaseUrl,
 } from "./routes.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type EnvironmentConnectionPhase =
   | "available"
@@ -81,35 +81,33 @@ export function presentConnectionState(
 
 export function connectionStatusText(
   connection: EnvironmentConnectionPresentation,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   switch (connection.phase) {
     case "available":
-      return resolve(msg("Available", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Available`);
     case "offline":
-      return resolve(msg("Offline", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Offline`);
     case "connecting":
       return resolve(msg("Connecting..."));
     case "reconnecting":
       return connection.error
-        ? resolve(
-            msg("Failed to connect. Reconnecting... Reason: {error}", { error: connection.error }),
-          )
+        ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error: connection.error }}`)
         : resolve(msg("Reconnecting..."));
     case "connected":
-      return resolve(msg("Connected", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Connected`);
     case "unsupported":
       return resolve(msg("Client not supported"));
     case "error":
       return connection.error
-        ? resolve(msg("Connection failed. Reason: {error}", { error: connection.error }))
+        ? resolve(msg`Connection failed. Reason: ${{ error: connection.error }}`)
         : resolve(msg("Connection failed"));
   }
 }
 
 export function connectionStatusTitle(
   connection: EnvironmentConnectionPresentation,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (connection.phase === "reconnecting" && connection.error) {
     return resolve(msg("Failed to connect. Reconnecting..."));
@@ -162,9 +160,9 @@ export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): stri
   }
 }
 
-export function connectionAddressLabel(url: string, resolve: MFunctionType = mFallback): string {
+export function connectionAddressLabel(url: string, resolve: M = mFallback): string {
   const name = relayName(url);
-  return name === null ? url : resolve(msg("Relay · {name}", { name }));
+  return name === null ? url : resolve(msg`Relay · ${{ name }}`);
 }
 
 export function environmentConnectionAddress(
@@ -173,7 +171,7 @@ export function environmentConnectionAddress(
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectedTarget?: ConnectionTarget | null;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (input.entry.enabled && input.connectionState === "connected" && input.connectedTarget) {
     const activeId = connectionRouteId(input.connectedTarget);

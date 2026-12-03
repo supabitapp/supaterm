@@ -2,19 +2,39 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@supaterm/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  EnvironmentId,
+  ThreadId,
+} from "@supaterm/contracts";
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { filesystemEnvironment } from "../state/filesystem";
+import { projectEnvironment } from "../state/projects";
+import { openThreadWorkspaceDialog } from "../state/threadWorkspace";
+import { retainThreadOverlays } from "./chat/threadOverlayRetention";
 
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
   sourceControl: undefined as unknown,
+  hasRemote: false,
+  browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
+  moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
+  addProject: vi.fn(),
+  openProject: vi.fn(),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
+  scopes.hasRemote = false;
+  scopes.browse.mockClear();
+  scopes.moveWorkspace.mockClear();
+  scopes.addProject.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
+  scopes.openProject.mockReset().mockResolvedValue(undefined);
 };
 const githubAvailable = {
   versionControlSystems: [],
@@ -61,7 +81,7 @@ vi.mock("../hooks/useHandleNewThread", () => ({
     activeDraftThread: null,
     activeThread: null,
     defaultProjectRef: null,
-    handleNewThread: async () => undefined,
+    handleNewThread: scopes.openProject,
   }),
   useNewThreadHandler: () => async () => undefined,
 }));
@@ -69,11 +89,19 @@ vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestU
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
 vi.mock("../state/use-atom-command", () => ({
   // The add-project destination step starts a clone and follows its project id.
-  useAtomCommand: () => async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+  useAtomCommand: (command: unknown) =>
+    command === projectEnvironment.moveThreadWorkspace
+      ? scopes.moveWorkspace
+      : command === projectEnvironment.create
+        ? scopes.addProject
+        : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
-  useAtomQueryRunner: () => async () => ({ _tag: "Success", value: { folders: [] } }),
+  useAtomQueryRunner: (family: unknown) =>
+    family === filesystemEnvironment.browse
+      ? scopes.browse
+      : async () => ({ _tag: "Success", value: { folders: [] } }),
 }));
 vi.mock("./CommandPaletteTailnetItems", () => ({ useCommandPaletteTailnetItems: () => [] }));
 vi.mock("../state/environments", async (original) => ({
@@ -91,6 +119,20 @@ vi.mock("../state/environments", async (original) => ({
           newProjectsRoot: "/workspace/",
         },
       },
+      ...(scopes.hasRemote
+        ? [
+            {
+              environmentId: "remote",
+              label: "Build machine",
+              connection: { phase: "connected" },
+              entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
+              serverConfig: {
+                environment: { platform: { os: "linux" }, capabilities: {} },
+                settings: { addProjectBaseDirectory: "/remote/" },
+              },
+            },
+          ]
+        : []),
     ],
   }),
   usePrimaryEnvironmentId: () => "local",
@@ -128,11 +170,50 @@ vi.mock("../state/filesystem", async (original) => ({
 }));
 vi.mock("../state/query", async (original) => ({
   ...(await original<typeof import("../state/query")>()),
-  useEnvironmentQuery: () => ({ data: scopes.sourceControl, isLoading: false }),
+  useEnvironmentQuery: (atom: unknown) => {
+    const remoteBrowse = (partialPath: string) =>
+      filesystemEnvironment.browse({
+        environmentId: EnvironmentId.make("remote"),
+        input: { partialPath },
+      });
+    const data =
+      scopes.hasRemote && atom === remoteBrowse("/remote/")
+        ? { parentPath: "/remote", entries: [{ name: "app", fullPath: "/remote/app" }] }
+        : scopes.hasRemote && atom === remoteBrowse("/remote/app/")
+          ? { parentPath: "/remote/app", entries: [] }
+          : scopes.sourceControl;
+    return { data, isLoading: false, isPending: false };
+  },
 }));
 vi.mock("./settings/useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => [],
 }));
+
+it("browses and updates the project on the thread's remote machine", async () => {
+  setup();
+  scopes.hasRemote = true;
+  const thread = scopeThreadRef(EnvironmentId.make("remote"), ThreadId.make("thread-to-repair"));
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openThreadWorkspaceDialog(thread, "project-directory"));
+  const input = page.getByRole("combobox");
+  await expect.element(input).toHaveValue("/remote/");
+  await expect.element(page.getByRole("button", { name: /^Use folder/ })).toBeEnabled();
+  await page.getByText("app", { exact: true }).click();
+  await expect.element(input).toHaveValue("/remote/app/");
+  expect(scopes.browse).toHaveBeenCalledWith({
+    environmentId: thread.environmentId,
+    input: { partialPath: "/remote/app/" },
+  });
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).not.toBeInTheDocument();
+  expect(scopes.moveWorkspace).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      threadId: thread.threadId,
+      target: { type: "project-directory", path: "/remote/app" },
+    },
+  });
+});
 
 // The real palette and Base UI input must agree that confirming composition is typing.
 describe.each(["repository", "folder", "destination"] as const)("add-project %s", (step) => {
@@ -250,4 +331,92 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "false");
   await option.click();
   await expect.element(option).toHaveAttribute("aria-checked", "true");
+});
+
+it.each([
+  { second: "a held Enter", path: "/workspace/next", repeat: true, adds: 1 },
+  { second: "a corrected path", path: "/workspace/right", repeat: false, adds: 2 },
+])("closes after the newest folder add following $second", async (row) => {
+  setup();
+  const first = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  const second = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  const input = page.getByRole("combobox");
+  await input.fill("/workspace/next");
+  await userEvent.keyboard("{Enter}");
+  if (row.path !== "/workspace/next") await input.fill(row.path);
+  await act(() =>
+    input.element().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        repeat: row.repeat,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  await act(async () => {
+    first.resolve({ _tag: "Success", value: undefined });
+    await first.promise;
+  });
+  if (row.adds === 2) {
+    expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+    expect(scopes.openProject).not.toHaveBeenCalled();
+    await act(async () => {
+      second.resolve({ _tag: "Success", value: undefined });
+      await second.promise;
+    });
+  }
+  expect(scopes.addProject).toHaveBeenCalledTimes(row.adds);
+  expect(scopes.openProject).toHaveBeenCalledOnce();
+  await expect.element(input).not.toBeInTheDocument();
+});
+
+it("stays on the view the user went back to when an earlier folder add replies", async () => {
+  setup();
+  const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(added.promise);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByRole("combobox").fill("/workspace/next");
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("combobox").fill("");
+  await act(async () => {
+    added.resolve({ _tag: "Success", value: undefined });
+    await added.promise;
+  });
+
+  expect(scopes.addProject).toHaveBeenCalledOnce();
+  expect(scopes.openProject).not.toHaveBeenCalled();
+  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+});
+
+it("keeps a workspace folder picker open when an earlier project add finishes", async () => {
+  setup();
+  const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(added.promise);
+  scopes.openProject.mockImplementation(async () => retainThreadOverlays(new Set()));
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByRole("combobox").fill("/workspace/new-project");
+  await userEvent.keyboard("{Enter}");
+  expect(scopes.addProject).toHaveBeenCalledOnce();
+
+  const thread = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread-to-repair"));
+  await act(() => openThreadWorkspaceDialog(thread, "project-directory"));
+  const picker = page.getByPlaceholder("Choose a workspace folder");
+  await picker.fill("/workspace/recovery");
+
+  await act(async () => {
+    added.resolve({ _tag: "Success", value: undefined });
+    await added.promise;
+  });
+
+  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+  await expect.element(picker).toHaveValue("/workspace/recovery");
 });

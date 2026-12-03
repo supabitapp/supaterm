@@ -1,14 +1,24 @@
 import { act, type ReactElement } from "react";
 import { create } from "react-test-renderer";
+import type { GTOptions } from "gt-react-native";
 import { expect, it, vi } from "vite-plus/test";
 
 import { MobileEnrichedMarkdownText } from "./EnrichedMarkdownText";
 import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
 
-vi.mock("gt-react-native", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("gt-react-native")>()),
-  useGT: () => (text: string) => `[de] ${text}`,
-}));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  type Tag = (strings: TemplateStringsArray, ...values: unknown[]) => string;
+  // Marks each label, so the test sees that it went through gt.
+  const mark =
+    (tag: Tag): Tag =>
+    (strings, ...values) =>
+      `[de] ${tag(strings, ...values)}`;
+  const markedGT = (first: TemplateStringsArray | GTOptions, ...values: unknown[]) =>
+    "raw" in first ? mark(sourceGT as Tag)(first, ...values) : mark(sourceGT(first) as Tag);
+  return { ...gt, useGT: () => markedGT };
+});
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   Share: { share: vi.fn() },
@@ -22,6 +32,7 @@ vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => (
 }));
 vi.mock("../components/ui/Menu", () => ({ Menu: "Menu" }));
 vi.mock("../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));
+vi.mock("../lib/composerContextClipboard", () => ({ attachComposerContextClipboard: vi.fn() }));
 vi.mock("../lib/enrichedLinkPresentation", () => ({
   ENRICHED_INLINE_FILE_LINK_REGEX: /(?!)/,
   enrichedSkillLinkRegex: () => null,

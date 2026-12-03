@@ -35,7 +35,7 @@ export function SidebarSnoozeButton({
               render={
                 <button
                   type="button"
-                  aria-label={gt("Snooze thread")}
+                  aria-label={gt`Snooze thread`}
                   onClick={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}
                   onPointerDown={(event) => event.stopPropagation()}

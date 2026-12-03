@@ -46,7 +46,7 @@ export function SettingsProviderAccountsRouteScreen() {
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
   return (
-    <SettingsScreen title={gt("Providers")} menus={[environmentMenu]}>
+    <SettingsScreen title={gt`Providers`} menus={[environmentMenu]}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -71,10 +71,7 @@ export function SettingsProviderAccountsRouteScreen() {
                     <T>Limited permissions</T>
                   </Text>
                   <Text className="text-sm text-foreground-muted">
-                    {gt(
-                      "This session can view {environment}''s providers but can't change their settings.",
-                      { environment: environment.label },
-                    )}
+                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
                   </Text>
                 </View>
               ) : (
@@ -227,42 +224,42 @@ function ProviderAccount({
   function signInLabels() {
     if (pending)
       return {
-        label: gt("Working…"),
-        accessibilityLabel: gt("Working on {provider} sign-in", { provider: name }),
+        label: gt`Working…`,
+        accessibilityLabel: gt`Working on ${{ provider: name }} sign-in`,
       };
     if (signedIn)
       return {
-        label: gt("Change account"),
-        accessibilityLabel: gt("Change {provider} account", { provider: name }),
+        label: gt`Change account`,
+        accessibilityLabel: gt`Change ${{ provider: name }} account`,
       };
     if (state?.phase === "failed" || state?.phase === "cancelled")
       return {
-        label: gt("Retry sign-in"),
-        accessibilityLabel: gt("Retry {provider} sign-in", { provider: name }),
+        label: gt`Retry sign-in`,
+        accessibilityLabel: gt`Retry ${{ provider: name }} sign-in`,
       };
     if (usesCredentials)
       return {
-        label: gt("Connect"),
-        accessibilityLabel: gt("Connect to {provider}", { provider: name }),
+        label: gt`Connect`,
+        accessibilityLabel: gt`Connect to ${{ provider: name }}`,
       };
     return {
-      label: gt("Sign in"),
-      accessibilityLabel: gt("Sign in to {provider}", { provider: name }),
+      label: gt`Sign in`,
+      accessibilityLabel: gt`Sign in to ${{ provider: name }}`,
     };
   }
   function accountDescription() {
     if (active) return state.message;
-    if (!provider.enabled) return gt("Enable in web or desktop Settings → Providers.");
+    if (!provider.enabled) return gt`Enable in web or desktop Settings → Providers.`;
     if (!provider.installed)
-      return gt("Install on this environment in web or desktop Settings → Providers.");
-    if (auth.error) return gt("Couldn’t load account status.");
-    if (loading) return isDiscovering ? gt("Finding sign-in methods…") : gt("Loading account…");
+      return gt`Install on this environment in web or desktop Settings → Providers.`;
+    if (auth.error) return gt`Couldn’t load account status.`;
+    if (loading) return isDiscovering ? gt`Finding sign-in methods…` : gt`Loading account…`;
     if (state?.phase === "failed" || state?.phase === "cancelled") return state.message;
-    if (signedIn) return gt("Signed in.");
-    if (needsExternalSetup) return gt("Follow the provider’s setup guide to sign in.");
-    if (choosingMethod) return gt("Choose how to sign in below.");
-    if (usesCredentials) return gt("Connect to load models.");
-    return gt("Not signed in.");
+    if (signedIn) return gt`Signed in.`;
+    if (needsExternalSetup) return gt`Follow the provider’s setup guide to sign in.`;
+    if (choosingMethod) return gt`Choose how to sign in below.`;
+    if (usesCredentials) return gt`Connect to load models.`;
+    return gt`Not signed in.`;
   }
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
@@ -275,9 +272,7 @@ function ProviderAccount({
     if (result._tag === "Success") return true;
     if (!isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
-      setError(
-        failure instanceof Error ? failure.message : gt("Could not update provider sign-in."),
-      );
+      setError(failure instanceof Error ? failure.message : gt`Could not update provider sign-in.`);
     }
     return false;
   }
@@ -336,17 +331,17 @@ function ProviderAccount({
     <Button {...signInLabels()} disabled={disabled} loading={pending} onPress={chooseMethod} />
   ) : loading ? (
     <AppActivityIndicator
-      accessibilityLabel={gt("Loading {provider} account", { provider: name })}
+      accessibilityLabel={gt`Loading ${{ provider: name }} account`}
       colorClassName="accent-icon"
     />
   ) : !active && unavailable ? (
     <Text className="text-sm text-foreground-muted">
-      {provider.enabled ? gt("Not installed") : gt("Disabled", { $context: "provider status" })}
+      {provider.enabled ? gt`Not installed` : gt({ context: "provider status" })`Disabled`}
     </Text>
   ) : !active && auth.error ? (
     <Button
-      label={gt("Retry")}
-      accessibilityLabel={gt("Retry loading {provider} account", { provider: name })}
+      label={gt`Retry`}
+      accessibilityLabel={gt`Retry loading ${{ provider: name }} account`}
       onPress={auth.refresh}
     />
   ) : null;
@@ -394,10 +389,10 @@ function ProviderAccount({
                 {interaction.output.replace(TERMINAL_CONTROL_SEQUENCE, "")}
               </Text>
             </ScrollView>
-            {field("input", gt("Terminal response"), true)}
+            {field("input", gt`Terminal response`, true)}
             <SettingsActionRow
               icon="arrow.up"
-              label={gt("Send response")}
+              label={gt`Send response`}
               disabled={disabled}
               onPress={() => {
                 void send({
@@ -421,7 +416,7 @@ function ProviderAccount({
             ))}
             <SettingsActionRow
               icon="person.crop.circle"
-              label={gt("Connect")}
+              label={gt`Connect`}
               disabled={disabled}
               onPress={() => {
                 void send({
@@ -443,10 +438,10 @@ function ProviderAccount({
             <Text className="text-sm text-foreground-muted">
               <T>If the browser can’t open the final page, paste its full address below.</T>
             </Text>
-            {field("callback", gt("Return URL"), false)}
+            {field("callback", gt`Return URL`, false)}
             <SettingsActionRow
               icon="arrow.right"
-              label={gt("Continue")}
+              label={gt`Continue`}
               disabled={disabled || !values.callback?.trim()}
               onPress={() => {
                 if (!state?.flowId) return;
@@ -483,10 +478,7 @@ function ProviderAccount({
               key={method.id}
               icon="person.crop.circle"
               label={method.name}
-              accessibilityLabel={gt("Sign in to {provider} with {method}", {
-                provider: name,
-                method: method.name,
-              })}
+              accessibilityLabel={gt`Sign in to ${{ provider: name }} with ${{ method: method.name }}`}
               disabled={disabled}
               onPress={() => {
                 setChoosingMethod(false);
@@ -507,11 +499,8 @@ function ProviderAccount({
               key={`remove:${method.id}`}
               icon="trash"
               tone="danger"
-              label={gt("Remove incomplete {method}", { method: method.name })}
-              accessibilityLabel={gt("Remove incomplete {provider} connection {method}", {
-                provider: name,
-                method: method.name,
-              })}
+              label={gt`Remove incomplete ${{ method: method.name }}`}
+              accessibilityLabel={gt`Remove incomplete ${{ provider: name }} connection ${{ method: method.name }}`}
               disabled={disabled || !canRemoveMethod}
               onPress={() => {
                 setChoosingMethod(false);
@@ -529,8 +518,8 @@ function ProviderAccount({
           ))}
           <SettingsActionRow
             icon="xmark"
-            label={gt("Cancel")}
-            accessibilityLabel={gt("Cancel {provider} sign-in", { provider: name })}
+            label={gt`Cancel`}
+            accessibilityLabel={gt`Cancel ${{ provider: name }} sign-in`}
             onPress={() => setChoosingMethod(false)}
           />
         </View>
@@ -538,8 +527,8 @@ function ProviderAccount({
       {url ? (
         <SettingsActionRow
           icon="globe"
-          label={gt("Open sign-in page")}
-          accessibilityLabel={gt("Open {provider} sign-in page", { provider: name })}
+          label={gt`Open sign-in page`}
+          accessibilityLabel={gt`Open ${{ provider: name }} sign-in page`}
           disabled={disabled}
           onPress={() => {
             void (async () => {
@@ -553,27 +542,27 @@ function ProviderAccount({
               )
                 return;
               if (!(await tryOpenExternalUrl(url, "provider-auth")))
-                setError(gt("Could not open the sign-in page."));
-            })().catch(() => setError(gt("Could not open the sign-in page.")));
+                setError(gt`Could not open the sign-in page.`);
+            })().catch(() => setError(gt`Could not open the sign-in page.`));
           }}
         />
       ) : null}
       {needsExternalSetup && provider.setup?.documentationUrl ? (
         <SettingsActionRow
           icon="globe"
-          label={gt("Open docs")}
-          accessibilityLabel={gt("Open {provider} setup docs", { provider: name })}
+          label={gt`Open docs`}
+          accessibilityLabel={gt`Open ${{ provider: name }} setup docs`}
           onPress={() => {
             void tryOpenExternalUrl(provider.setup!.documentationUrl!).then((opened) => {
-              if (!opened) setError(gt("Could not open the provider docs."));
+              if (!opened) setError(gt`Could not open the provider docs.`);
             });
           }}
         />
       ) : active && state?.flowId ? (
         <SettingsActionRow
           icon="xmark"
-          label={gt("Cancel sign-in")}
-          accessibilityLabel={gt("Cancel {provider} sign-in", { provider: name })}
+          label={gt`Cancel sign-in`}
+          accessibilityLabel={gt`Cancel ${{ provider: name }} sign-in`}
           disabled={disabled}
           onPress={() => {
             void run(() =>
@@ -591,24 +580,21 @@ function ProviderAccount({
       {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
         <SettingsActionRow
           icon="person.crop.circle"
-          label={gt("Sign out")}
-          accessibilityLabel={gt("Sign out of {provider}", { provider: name })}
+          label={gt`Sign out`}
+          accessibilityLabel={gt`Sign out of ${{ provider: name }}`}
           tone="danger"
           disabled={disabled || state === null}
           onPress={() =>
             Dialog.alert(
-              gt("Sign out?"),
-              gt(
-                "Running threads sharing this sign-in on {environment} will stop. Thread history is kept.",
-                { environment: environment.label },
-              ),
+              gt`Sign out?`,
+              gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
               [
                 {
-                  text: gt("Cancel"),
+                  text: gt`Cancel`,
                   style: "cancel",
                 },
                 {
-                  text: gt("Sign out"),
+                  text: gt`Sign out`,
                   style: "destructive",
                   onPress: () => {
                     void run(() => logout(target));
@@ -637,7 +623,7 @@ function ProviderAccountEmail({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[name, status, revealed ? email : null].filter(Boolean).join(", ")}
-      accessibilityHint={revealed ? gt("Hides the account email") : gt("Reveals the account email")}
+      accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
       onPress={() => setRevealed((value) => !value)}
       className="min-h-[44px] justify-center"
     >

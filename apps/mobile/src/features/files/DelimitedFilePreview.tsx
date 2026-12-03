@@ -13,7 +13,7 @@ export function DelimitedFilePreview(props: {
     <ScrollView className="flex-1">
       {props.table.truncated ? (
         <FilePreviewNotice>
-          {gt("Table limited to the first 100 rows and 30 columns. Source shows the rest.")}
+          {gt`Table limited to the first 100 rows and 30 columns. Source shows the rest.`}
         </FilePreviewNotice>
       ) : null}
       <ScrollView horizontal>

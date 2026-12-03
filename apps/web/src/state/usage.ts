@@ -238,10 +238,7 @@ export function useUsage(
       ? lastAnswered
       : null;
 
-  const shown =
-    answeredCount > 0
-      ? { window: input, merged }
-      : (kept ?? (isPending ? null : { window: input, merged }));
+  const shown = isPending ? kept : { window: input, merged };
 
   return {
     merged,

@@ -149,7 +149,7 @@ function handleToastDismissClick(
 function CopyErrorButton({ text }: { text: string }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "error-message" });
-  const label = isCopied ? gt("Copied error") : gt("Copy error");
+  const label = isCopied ? gt`Copied error` : gt`Copy error`;
 
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (
@@ -184,8 +184,8 @@ function ToastExpandableSection({
 }) {
   const [open, setOpen] = useState(false);
   const gt = useGT();
-  const expandLabel = labels.expand ?? gt("Show details");
-  const collapseLabel = labels.collapse ?? gt("Hide details");
+  const expandLabel = labels.expand ?? gt`Show details`;
+  const collapseLabel = labels.collapse ?? gt`Hide details`;
 
   const Icon = open ? ChevronUpIcon : ChevronDownIcon;
   return (
@@ -236,8 +236,8 @@ function ToastDescriptionAndExpandable({
     );
   }
 
-  const expandLabel = labels.expand ?? gt("Show details");
-  const collapseLabel = labels.collapse ?? gt("Hide details");
+  const expandLabel = labels.expand ?? gt`Show details`;
+  const collapseLabel = labels.collapse ?? gt`Hide details`;
 
   const toggle = () => setOpen((v) => !v);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -564,6 +564,14 @@ function ThreadToastVisibleAutoDismiss({
   return null;
 }
 
+const consumeToastEscape: NonNullable<Toast.Root.Props["onKeyDown"]> = (event) => {
+  if (event.key !== "Escape" || !event.currentTarget.contains(document.activeElement)) return;
+  if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229)
+    return event.preventBaseUIHandler();
+  event.preventDefault();
+  event.nativeEvent.stopPropagation();
+};
+
 function ToastProvider({ children, position = "top-right", ...props }: ToastProviderProps) {
   return (
     <Toast.Provider toastManager={toastManager} {...props}>
@@ -666,6 +674,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               )}
               data-position={position}
               key={toast.id}
+              onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
               style={
                 {
                   "--toast-index": visibleIndex,
@@ -687,7 +696,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               />
               <div className={toastCornerDismissClass}>
                 <button
-                  aria-label={gt("Dismiss notification")}
+                  aria-label={gt`Dismiss notification`}
                   className={toastCornerOrbClass}
                   data-slot="toast-close"
                   onClick={() =>
@@ -776,6 +785,7 @@ function AnchoredToasts() {
                     tooltipStyle ? "rounded-md" : "rounded-lg",
                   )}
                   data-slot="toast-popup"
+                  onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
                   toast={toast}
                 >
                   {tooltipStyle ? (
@@ -786,7 +796,7 @@ function AnchoredToasts() {
                     <>
                       <div className={toastCornerDismissClass}>
                         <button
-                          aria-label={gt("Dismiss notification")}
+                          aria-label={gt`Dismiss notification`}
                           className={toastCornerOrbClass}
                           data-slot="toast-close"
                           onClick={() =>

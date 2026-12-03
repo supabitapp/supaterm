@@ -27,6 +27,7 @@ import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
 } from "@supaterm/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { Atom } from "effect/reactivity";
 import type { RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -45,6 +46,7 @@ import {
   releaseDraftAttachments,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import {
   buildMessageContext,
   takeReplyFromText,
@@ -307,10 +309,12 @@ export function useQueuedRunEdit(input: {
     const target = queuedRunEditDraftId(routeThreadRef, request.runId);
     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
     const context = message?.context;
-    const { text, reply } = takeReplyFromText(
+    const taken = takeReplyFromText(
       stripAttachmentOnlyBootstrapPrompt(request.text),
       context?.records ?? [],
     );
+    const { reply } = taken;
+    const text = restoreTrailingTokenSpace(taken.text, collectComposerPromptInlineTokens);
     const referenced = new Set(collectInlineContextIds(text));
     const store = useComposerDraftStore.getState();
     store.clearComposerContent(target);
@@ -391,8 +395,8 @@ export function useQueuedRunEdit(input: {
                     ? m(msg("Your unsaved edit was kept in the composer."))
                     : m(msg("Your unsaved edit was discarded."))
                   : recovery === "kept"
-                    ? m(msg("Your unsaved edit in “{title}” was kept in the composer.", { title }))
-                    : m(msg("Your unsaved edit in “{title}” was discarded.", { title })),
+                    ? m(msg`Your unsaved edit in “${{ title }}” was kept in the composer.`)
+                    : m(msg`Your unsaved edit in “${{ title }}” was discarded.`),
             }),
           );
         },
@@ -485,9 +489,7 @@ export function useQueuedRunEdit(input: {
       setThreadError(
         editing.threadId,
         m(
-          msg("A message can have at most {max} attachments.", {
-            max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-          }),
+          msg`A message can have at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments.`,
         ),
       );
       return;

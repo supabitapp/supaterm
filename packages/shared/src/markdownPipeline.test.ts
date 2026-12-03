@@ -12,6 +12,7 @@ import {
   CHAT_USER_MARKDOWN_REMARK_PLUGINS,
   remarkAssistantInsights,
   remarkEnableOrderedListNumbers,
+  shouldPreserveAssistantLineBreaks,
 } from "./markdownPipeline.ts";
 
 it.each([
@@ -329,6 +330,23 @@ it.each(["", "`"])("groups %j insight fences while preserving surrounding markdo
   expect(JSON.stringify(tree).match(/"href":"https:\/\/example.com"/g)).toHaveLength(2);
   expect(JSON.stringify(tree)).toContain('"tagName":"strong"');
   expect(JSON.stringify(tree)).not.toContain(insightRule);
+});
+
+it("renders an insight after a leading byte-order mark", () => {
+  const plain = insightFence("The note");
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkAssistantInsights)
+    .use(remarkRehype)
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+  for (const markdown of [plain, `\uFEFF${plain}`]) {
+    expect(shouldPreserveAssistantLineBreaks(markdown)).toBe(true);
+    const tree = processor.runSync(processor.parse(markdown), markdown);
+    expect(tree.children.filter((node) => node.type === "element")).toMatchObject([
+      { tagName: "blockquote", properties: { dataAlert: "insight" } },
+    ]);
+    expect(JSON.stringify(tree)).not.toContain(insightRule);
+  }
 });
 
 it.each([
@@ -910,11 +928,16 @@ it("moves a <picture>'s color-scheme sources onto its <img>, which the renderer 
         '<picture><source media="(prefers-color-scheme: dark)" srcset="https://example.com/a\u00a0b.png 2x"><img src="https://example.com/light.png"></picture>',
         "",
         '<picture><source media="(prefers-color-scheme: light)" srcset=" \thttps://example.com/\u00a0light\u00a0v2.png,\thttps://example.com/2x.png 2x"><img src="https://example.com/dark.png"></picture>',
+        "",
+        '<picture><source media=" \t(prefers-color-scheme: dark) " srcset="/dark.png"><img src="/base.png"></picture>',
       ].join("\n"),
     ),
   ) as Node;
 
   expect(tags(tree)).toEqual([
+    "picture",
+    "img",
+    "p",
     "picture",
     "img",
     "p",
@@ -939,6 +962,7 @@ it("moves a <picture>'s color-scheme sources onto its <img>, which the renderer 
       src: "https://example.com/dark.png",
       dataLightSrc: "https://example.com/\u00a0light\u00a0v2.png",
     },
+    { src: "/base.png", dataDarkSrc: "/dark.png" },
   ]);
 });
 
@@ -965,6 +989,12 @@ it("links complete absolute paths in prose and skips shortened ones", () => {
   expect(links("Served at /index.html; GET /api/users.json; see /tmp/x.md:3.")).toEqual([
     "/tmp/x.md:3",
   ]);
+  expect(
+    links("See /Users/me/app/foo.ts#L10-L20. and /Users/me/app/Makefile#L10 or /tmp/a.ts#L4C2"),
+  ).toEqual(["/Users/me/app/foo.ts#L10-L20", "/Users/me/app/Makefile#L10", "/tmp/a.ts#L4C2"]);
+  expect(
+    links("/Users/me/a.ts#intro /Users/me/#L10 /tmp/a#b.ts#L1 /tmp/a?b.ts#L1 /tmp/a.ts#L0"),
+  ).toEqual([]);
   expect(
     links(
       '<a title="</a>" href="https://example.com">/tmp/notes.md</a> and **<a href="x">/tmp/a.md</a>**',

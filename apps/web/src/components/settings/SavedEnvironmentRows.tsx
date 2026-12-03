@@ -50,7 +50,7 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
-import { useGT, msg, T, useMessages } from "gt-react";
+import { useGT, msg, T, useMessages, type Msg } from "gt-react";
 
 type SavedBackendListRowProps = {
   readonly initialRoutesOpen?: boolean;
@@ -62,11 +62,11 @@ type SavedBackendListRowProps = {
 };
 
 export function savedBackendStatus(environment: EnvironmentPresentation): {
-  readonly text: string;
+  readonly text: string | Msg;
   readonly tone: "muted" | "warning" | "error";
 } {
   if (!environment.entry.enabled && environment.connection.phase !== "unsupported")
-    return { text: msg("Off", { $context: "environment switched off" }), tone: "muted" };
+    return { text: msg({ context: "environment switched off" })`Off`, tone: "muted" };
   const { connection } = environment;
   switch (connection.phase) {
     case "connected":
@@ -114,7 +114,7 @@ export function SavedBackendListRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not copy trace ID"),
+          title: gt`Could not copy trace ID`,
           description: error.message,
         }),
       );
@@ -128,17 +128,15 @@ export function SavedBackendListRow({
     onCopy: ({ url }) => {
       toastManager.add({
         type: "success",
-        title: gt("MCP URL copied"),
-        description: gt("Add it to an agent, e.g. claude mcp add --transport http supaterm {url}", {
-          url,
-        }),
+        title: gt`MCP URL copied`,
+        description: gt`Add it to an agent, e.g. claude mcp add --transport http supaterm ${{ url }}`,
       });
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not copy MCP URL"),
+          title: gt`Could not copy MCP URL`,
           description: error.message,
         }),
       );
@@ -165,7 +163,7 @@ export function SavedBackendListRow({
   const subtitleText = [
     environmentTransportLabel(environment, undefined, m),
     // The headline below names the failure in full.
-    diagnosis ? null : resumingServerUpdate ? gt("Restarting") : m(status.text),
+    diagnosis ? null : resumingServerUpdate ? gt`Restarting` : m(status.text),
     enabled && versionMismatch ? serverVersion : null,
   ]
     .filter((value): value is string => value !== null)
@@ -182,13 +180,11 @@ export function SavedBackendListRow({
       ? (environment.connection.error ?? connectionStatusText(environment.connection, messages))
       : enabled
         ? connectionStatusText(environment.connection, messages)
-        : gt("Switched off")
+        : gt`Switched off`
   }${
     versionMismatch
-      ? gt("\nUpdate available: {serverVersion} → {clientVersion}", {
-          serverVersion: versionMismatch.serverVersion,
-          clientVersion: versionMismatch.clientVersion,
-        })
+      ? gt`
+Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`
       : ""
   }`;
 
@@ -207,7 +203,7 @@ export function SavedBackendListRow({
                 !resumingServerUpdate && status.tone === "warning" && "text-warning-foreground",
               )}
             >
-              {resumingServerUpdate ? gt("Restarting") : m(status.text)}
+              {resumingServerUpdate ? gt`Restarting` : m(status.text)}
             </span>
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="start">
@@ -309,7 +305,7 @@ export function SavedBackendListRow({
             serverLabel={`${environment.label} server`}
             fromVersion={serverVersion ?? undefined}
             targetVersion={APP_VERSION}
-            label={serverUpdateState.status === "failed" ? gt("Retry update") : gt("Update")}
+            label={serverUpdateState.status === "failed" ? gt`Retry update` : gt`Update`}
           />
         ) : null}
         {showUpdateAction ? (
@@ -320,7 +316,7 @@ export function SavedBackendListRow({
             installation={environment.serverConfig?.environment.capabilities.serverInstallation}
             desktopAppUpdate={supportsDesktopAppUpdate(environment.serverConfig)}
             targetVersion={versionMismatch.clientVersion}
-            label={serverUpdateState.status === "failed" ? gt("Retry update") : gt("Update")}
+            label={serverUpdateState.status === "failed" ? gt`Retry update` : gt`Update`}
             appearance="icon"
           />
         ) : null}
@@ -331,7 +327,7 @@ export function SavedBackendListRow({
             aria-expanded={routesOpen}
             onClick={() => setRoutesOpen((open) => !open)}
           >
-            {routeCount === 1 ? gt("Routes") : `${routeCount} routes`}
+            {routeCount === 1 ? gt`Routes` : `${routeCount} routes`}
             <ChevronRightIcon aria-hidden className={cn("size-3", routesOpen && "rotate-90")} />
           </Button>
           <Button
@@ -354,13 +350,13 @@ export function SavedBackendListRow({
                   size="sm"
                   checked={enabled}
                   disabled={isRemoving || blocked}
-                  aria-label={`${enabled ? gt("Switch off") : gt("Switch on")} ${environment.label}`}
+                  aria-label={`${enabled ? gt`Switch off` : gt`Switch on`} ${environment.label}`}
                   onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
                 />
               }
             />
             <TooltipPopup side="top">
-              {blocked ? gt("Client not supported") : enabled ? gt("Switch off") : gt("Switch on")}
+              {blocked ? gt`Client not supported` : enabled ? gt`Switch off` : gt`Switch on`}
             </TooltipPopup>
           </Tooltip>
           <Menu>
@@ -371,7 +367,7 @@ export function SavedBackendListRow({
                   variant="ghost-muted"
                   size="icon-xs"
                   disabled={isRemoving}
-                  aria-label={gt("More actions for {label}", { label: environment.label })}
+                  aria-label={gt`More actions for ${{ label: environment.label }}`}
                 />
               }
             >
@@ -388,7 +384,7 @@ export function SavedBackendListRow({
               />
               <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
                 <RouteIcon />
-                {routesOpen ? gt("Hide routes") : gt("Routes")}
+                {routesOpen ? gt`Hide routes` : gt`Routes`}
               </MenuItem>
               {mcpUrl ? (
                 <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
@@ -402,7 +398,7 @@ export function SavedBackendListRow({
               ) : null}
               <MenuSeparator />
               <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
-                {isRemoving ? gt("Removing…") : gt("Remove from this device…")}
+                {isRemoving ? gt`Removing…` : gt`Remove from this device…`}
               </MenuItem>
             </MenuPopup>
           </Menu>
@@ -424,7 +420,7 @@ export function EmptyRemoteEnvironments() {
           <T>No saved remote environments</T>
         </EmptyTitle>
         <EmptyDescription>
-          {gt("Click “Add environment” to pair another environment.")}
+          {gt`Click “Add environment” to pair another environment.`}
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

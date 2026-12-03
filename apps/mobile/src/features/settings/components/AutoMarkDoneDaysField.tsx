@@ -1,4 +1,4 @@
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 import {
   MAX_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
@@ -18,9 +18,9 @@ export function AutoMarkDoneDaysField(props: AutoMarkDoneDaysFieldProps) {
       {...props}
       min={MIN_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS}
       max={MAX_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS}
-      label={gt("Days before automatically marking as Done")}
+      label={gt`Days before automatically marking as Done`}
       formatValue={(value) =>
-        gt("{count, plural, one {{count} day} other {{count} days}}", { count: value })
+        gt`${plural({ count: value }, { one: part`${{ count: value }} day`, other: part`${{ count: value }} days` })}`
       }
     />
   );

@@ -120,7 +120,7 @@ export function SnapShotSettings() {
   };
   const refreshState = () =>
     refreshDesktopSnapShotState(registry, (error) =>
-      reportSetupError(gt("Couldn't check capture setup"), error),
+      reportSetupError(gt`Couldn't check capture setup`, error),
     );
   const [candidate, setCandidate] = useState<SnapShotShortcut>(settings.snapShotShortcut);
   const [latestShortcutCheck, setShortcutCheck] = useState<ShortcutCheck>({
@@ -152,10 +152,10 @@ export function SnapShotSettings() {
   const soundSelection = settings.snapShotPlaySound ? settings.snapShotSound : "off";
   const soundLabel =
     soundSelection === "off"
-      ? gt("Off", { $context: "snapshot sound turned off" })
+      ? gt({ context: "snapshot sound turned off" })`Off`
       : soundSelection === "soft-pop"
-        ? gt("Whoosh (Default)")
-        : gt("Click", { $context: "name of a camera-shutter sound" });
+        ? gt`Whoosh (Default)`
+        : gt({ context: "name of a camera-shutter sound" })`Click`;
 
   const setup = async (action: DesktopSnapShotSetupAction) => {
     if (!bridge || setupBusy) return;
@@ -176,8 +176,8 @@ export function SnapShotSettings() {
     if (result._tag === "Failure") {
       reportSetupError(
         action === "retry-shortcut"
-          ? gt("Couldn't open shortcut permissions")
-          : gt("Couldn't complete capture setup"),
+          ? gt`Couldn't open shortcut permissions`
+          : gt`Couldn't complete capture setup`,
         Cause.squash(result.cause),
       );
     }
@@ -198,7 +198,7 @@ export function SnapShotSettings() {
       await updateClientSettings(patch);
       return await refreshState();
     } catch (error) {
-      reportSetupError(gt("Couldn't save capture settings"), error);
+      reportSetupError(gt`Couldn't save capture settings`, error);
     }
   };
 
@@ -208,7 +208,7 @@ export function SnapShotSettings() {
         await bridge?.requestSnapShotPermissions(true);
       await save({ snapShotIncludeAccessibility: includeAccessibility });
     } catch (error) {
-      reportSetupError(gt("Couldn't allow app text capture"), error);
+      reportSetupError(gt`Couldn't allow app text capture`, error);
     }
   };
 
@@ -231,7 +231,7 @@ export function SnapShotSettings() {
         savedShortcut,
         availability: {
           available: false,
-          message: error instanceof Error ? error.message : gt("Could not check this shortcut."),
+          message: error instanceof Error ? error.message : gt`Could not check this shortcut.`,
         },
       });
     }
@@ -261,21 +261,19 @@ export function SnapShotSettings() {
   });
 
   const shortcutStatus = recording
-    ? gt("Press your shortcut. Esc cancels.")
+    ? gt`Press your shortcut. Esc cancels.`
     : candidateConflict
-      ? gt('Supaterm already uses this for "{command}".', {
-          command: commandLabel(candidateConflict, messages),
-        })
+      ? gt`Supaterm already uses this for "${{ command: commandLabel(candidateConflict, messages) }}".`
       : shortcutCheck.status === "checking"
-        ? gt("Checking shortcut…")
+        ? gt`Checking shortcut…`
         : shortcutCheck.availability
           ? shortcutCheck.availability.available
-            ? gt("Ready to save.")
+            ? gt`Ready to save.`
             : shortcutCheck.availability.message
           : state?.mode === "portal" &&
               !state.shortcutLabel &&
               isModifierPairShortcut(displayShortcut)
-            ? gt("Try a shortcut such as Ctrl+Shift+2.")
+            ? gt`Try a shortcut such as Ctrl+Shift+2.`
             : snapShotShortcutStatus(state, messages);
 
   const openSetup = async (requested: CaptureSetupStep | "resume" = "resume") => {
@@ -326,7 +324,7 @@ export function SnapShotSettings() {
     });
     setSetupBusy(false);
     if (verified._tag === "Success") return verified.value;
-    reportSetupError(gt("Couldn't verify capture access"), Cause.squash(verified.cause));
+    reportSetupError(gt`Couldn't verify capture access`, Cause.squash(verified.cause));
     return false;
   };
 
@@ -346,7 +344,7 @@ export function SnapShotSettings() {
       setWizard(null);
     });
     if (closed._tag === "Failure") {
-      reportSetupError(gt("Couldn't close capture setup"), Cause.squash(closed.cause));
+      reportSetupError(gt`Couldn't close capture setup`, Cause.squash(closed.cause));
     }
     setSetupBusy(false);
   };
@@ -360,7 +358,7 @@ export function SnapShotSettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="snap-shot" title={gt("SnapShots")}>
+      <SettingsSection id="snap-shot" title={gt`SnapShots`}>
         <SettingsUnavailableGroup message={unavailableMessage}>
           <SettingsRow
             {...searchableSetting("snap-shot-enabled")}
@@ -368,7 +366,7 @@ export function SnapShotSettings() {
             status={
               bridge
                 ? setupBusy && !wizard
-                  ? gt("Updating capture settings…")
+                  ? gt`Updating capture settings…`
                   : refreshError
                     ? `${refreshError.title}. ${refreshError.message}`
                     : snapShotStatus(state, settings.snapShotEnabled, messages)
@@ -390,7 +388,7 @@ export function SnapShotSettings() {
                 <Switch
                   checked={settings.snapShotEnabled || Boolean(wizard)}
                   disabled={!captureAvailable || setupBusy}
-                  aria-label={gt("Enable snapshots")}
+                  aria-label={gt`Enable snapshots`}
                   onCheckedChange={(checked) => {
                     if (!checked) void save({ snapShotEnabled: false });
                     else if (state?.windows) void save({ snapShotEnabled: true });
@@ -404,7 +402,7 @@ export function SnapShotSettings() {
             <>
               <SettingsRow
                 {...searchableSetting("snap-shot-accessibility")}
-                description={gt("Include text and controls when the app makes them available.")}
+                description={gt`Include text and controls when the app makes them available.`}
                 status={snapShotAccessibilityUnavailableMessage(state, messages)}
                 control={
                   <Switch
@@ -416,7 +414,7 @@ export function SnapShotSettings() {
                       !captureAvailable ||
                       Boolean(snapShotAccessibilityUnavailableMessage(state, messages))
                     }
-                    aria-label={gt("Include app text in snapshots")}
+                    aria-label={gt`Include app text in snapshots`}
                     onCheckedChange={(checked) => void saveIncludeAccessibility(checked)}
                   />
                 }
@@ -425,8 +423,8 @@ export function SnapShotSettings() {
                 {...searchableSetting("snap-shot-shortcut")}
                 description={
                   state?.linuxBackend === "picker"
-                    ? gt("Choose a window to capture from any app.")
-                    : gt("Capture the window you're using without switching apps.")
+                    ? gt`Choose a window to capture from any app.`
+                    : gt`Capture the window you're using without switching apps.`
                 }
                 status={managedShortcut ? undefined : shortcutStatus}
                 control={
@@ -449,7 +447,7 @@ export function SnapShotSettings() {
                             disabled={!canSaveShortcut || setupBusy}
                             onClick={() => void saveShortcut()}
                           >
-                            {setupBusy ? gt("Saving…") : gt("Save")}
+                            {setupBusy ? gt`Saving…` : gt`Save`}
                           </Button>
                           <Button
                             size="xs"
@@ -483,23 +481,23 @@ export function SnapShotSettings() {
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-sound")}
-                description={gt("Choose the sound played when capture starts.")}
+                description={gt`Choose the sound played when capture starts.`}
                 control={
                   <Menu>
                     <MenuTrigger
-                      aria-label={gt("Snapshot sound: {sound}", { sound: soundLabel })}
+                      aria-label={gt`Snapshot sound: ${{ sound: soundLabel }}`}
                       render={<SelectButton size="sm" />}
                       className="w-auto min-w-0"
                       disabled={!captureAvailable}
                     >
                       {soundSelection === "off" ? (
-                        gt("Off", { $context: "snapshot sound turned off" })
+                        gt({ context: "snapshot sound turned off" })`Off`
                       ) : soundSelection === "soft-pop" ? (
                         <T>
                           Whoosh <span className="text-muted-foreground">(Default)</span>
                         </T>
                       ) : (
-                        gt("Click", { $context: "name of a camera-shutter sound" })
+                        gt({ context: "name of a camera-shutter sound" })`Click`
                       )}
                     </MenuTrigger>
                     <MenuPopup align="end">
@@ -510,7 +508,7 @@ export function SnapShotSettings() {
                         value={soundSelection}
                       >
                         <MenuRadioItem closeOnClick value="off">
-                          {gt("Off", { $context: "snapshot sound turned off" })}
+                          {gt({ context: "snapshot sound turned off" })`Off`}
                         </MenuRadioItem>
                         <div className={soundOptionRowClassName}>
                           <MenuRadioItem closeOnClick value="soft-pop">
@@ -519,7 +517,7 @@ export function SnapShotSettings() {
                             </T>
                           </MenuRadioItem>
                           <MenuItem
-                            aria-label={gt("Play Whoosh")}
+                            aria-label={gt`Play Whoosh`}
                             closeOnClick={false}
                             onClick={() => playSnapShotSound("soft-pop")}
                           >
@@ -528,10 +526,10 @@ export function SnapShotSettings() {
                         </div>
                         <div className={soundOptionRowClassName}>
                           <MenuRadioItem closeOnClick value="camera-shutter">
-                            {gt("Click", { $context: "name of a camera-shutter sound" })}
+                            {gt({ context: "name of a camera-shutter sound" })`Click`}
                           </MenuRadioItem>
                           <MenuItem
-                            aria-label={gt("Play Click")}
+                            aria-label={gt`Play Click`}
                             closeOnClick={false}
                             onClick={() => playSnapShotSound("camera-shutter")}
                           >
@@ -545,26 +543,26 @@ export function SnapShotSettings() {
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-flash")}
-                description={gt("Show a gentle cue on the captured window.")}
+                description={gt`Show a gentle cue on the captured window.`}
                 status={feedbackUnavailable}
                 control={
                   <Switch
                     checked={!feedbackUnavailable && settings.snapShotFlash}
                     disabled={!captureAvailable || Boolean(feedbackUnavailable)}
-                    aria-label={gt("Flash captured window")}
+                    aria-label={gt`Flash captured window`}
                     onCheckedChange={(checked) => void save({ snapShotFlash: checked })}
                   />
                 }
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-animations")}
-                description={gt("Animate captured windows into your draft.")}
+                description={gt`Animate captured windows into your draft.`}
                 status={feedbackUnavailable}
                 control={
                   <Switch
                     checked={!feedbackUnavailable && settings.snapShotAnimations}
                     disabled={!captureAvailable || Boolean(feedbackUnavailable)}
-                    aria-label={gt("Animate snapshots")}
+                    aria-label={gt`Animate snapshots`}
                     onCheckedChange={(checked) => void save({ snapShotAnimations: checked })}
                   />
                 }

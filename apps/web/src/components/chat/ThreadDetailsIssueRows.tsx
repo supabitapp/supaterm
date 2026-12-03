@@ -21,7 +21,7 @@ import {
 import { PullRequestActorLabel } from "../pullRequest/pullRequestPresentation";
 import { ThreadDetailsControl, ThreadDetailsMoreButton } from "./ThreadDetailsControl";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 
 function LinkedIssueRow({
   link,
@@ -47,7 +47,7 @@ function LinkedIssueRow({
     href: link.url,
     target: "_blank",
     rel: "noopener noreferrer",
-    "aria-label": gt("Issue {key}: {title}", { key: link.displayKey, title }),
+    "aria-label": gt`Issue ${{ key: link.displayKey }}: ${{ title }}`,
     onClick: (event: MouseEvent<HTMLElement>) => {
       event.stopPropagation();
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -69,9 +69,13 @@ function LinkedIssueRow({
     detail !== null && detail.commentCount > 0 ? (
       <span
         role="img"
-        aria-label={gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-          count: detail.commentCount,
-        })}
+        aria-label={gt`${plural(
+          { count: detail.commentCount },
+          {
+            one: part`${{ count: detail.commentCount }} comment`,
+            other: part`${{ count: detail.commentCount }} comments`,
+          },
+        )}`}
         className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
       >
         <MessageSquareIcon aria-hidden className="size-3" />

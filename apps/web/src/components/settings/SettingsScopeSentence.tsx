@@ -27,7 +27,7 @@ export function SettingsScopeSentence() {
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
   return (
     <ScopeSentence
-      lead={gt("Applying settings for")}
+      lead={gt`Applying settings for`}
       value={scope.search}
       scope={scope.scope}
       singleEnvironment={scope.singleEnvironment}

@@ -15,6 +15,7 @@ describe("commandProgramName", () => {
   it.each([
     ["sudo -u root pnpm test", "pnpm"],
     ["zsh script.sh -c 'git status'", "zsh"],
+    ["bash - -c 'git status'", "bash"],
     ["my-shell -c 'git status'", "my-shell"],
     ["$HOME/.bun/bin/bun test", "bun"],
   ])("preserves ordinary programs and actual shell launches: %s", (command, program) => {
@@ -115,6 +116,15 @@ describe("commandProgramName", () => {
   });
 
   it.each([
+    ["echo ${a:- #1}", "echo"],
+    ["x=${a:-$( # '\n printf hi\n) #1} # comment; npm test\ngit status", "git"],
+    ["x=${a:-<( # '\n printf hi\n) #1}; git status", "git"],
+    ["x=${a:-$(printf %s }) #1}; git status", "git"],
+  ])("keeps hashes inside unquoted parameter expansions: %j", (command, program) => {
+    expect(commandProgramName(command)).toBe(program);
+  });
+
+  it.each([
     [">/tmp/log && npm test", "npm"],
     ["cd /tmp && 2>& 1 node app.js", "node"],
     ["cd /tmp && {output}>/tmp/log deno test", "deno"],
@@ -145,6 +155,12 @@ describe("commandProgramName", () => {
     ].join(";");
 
     expect(commandProgramName(command)).toBeNull();
+  });
+});
+
+describe("commandDisplayText with trailing shell separators", () => {
+  it.each(["bash -c 'echo hi'&", "bash -c 'echo hi';"])("keeps the wrapper in %s", (input) => {
+    expect(commandDisplayText(input)).toBe(input);
   });
 });
 

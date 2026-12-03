@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Resizing writes this every frame. Only the toggling rule below opts into inheriting it. */
+@property --resizable-panel-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
 /* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
@@ -21,7 +28,12 @@
   transition: flex-grow var(--panel-animation-duration) var(--ease-drawer);
 }
 
+[data-panel][data-panel-toggling] > * {
+  --resizable-panel-width: inherit;
+}
+
 [data-panel][data-panel-toggling] > * > * {
+  --resizable-panel-width: inherit;
   min-width: var(--resizable-panel-width);
 }
 
@@ -103,7 +115,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   /* App layer order: the bottom terminal drawer (45, above the timeline minimap),
      docked sheets, a desktop page shown in the right panel sheet (47, see
      RightPanelSheet.tsx), then the floating preview player (47–49, see
-     previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up). */
+     previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up), including the
+     thread details card when it opens as a popover and the composer suggestion menu. */
   --z-sheet: 46;
   --glass-blur: 12px;
   --glass-opacity: 80%;
@@ -653,6 +666,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   ::before,
   ::after {
     outline-offset: -2px;
+  }
+  /* Base UI's modal backdrop takes no className; below popups (z-130) but above sticky headers. */
+  [data-base-ui-inert]:has(+ [data-slot$="-positioner"]) {
+    z-index: 129;
   }
   :where([data-slot="menu-popup"], [data-slot="select-popup"], [data-slot="popover-popup"]):focus,
   :where(
@@ -1549,6 +1566,17 @@ code,
 /* The drawer caps itself to the window; in a split it must also fit its pane. */
 [data-chat-pane][data-split="true"] [data-thread-terminal-drawer][data-terminal-owner="drawer"] {
   max-height: 75%;
+}
+
+/* A no-drag scroll strip already covers its own visible box. Resetting its
+   descendants stops Electron 44 from inheriting or collecting unclipped no-drag
+   rects for scrolled tabs over adjacent drag regions. */
+.drag-region [data-drag-region-clipped-no-drag] {
+  -webkit-app-region: no-drag;
+}
+
+.drag-region [data-drag-region-clipped-no-drag] * {
+  -webkit-app-region: initial;
 }
 
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */

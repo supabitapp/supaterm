@@ -5,7 +5,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { FileSurfaceFailure, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
 import { PREVIEW_PAGE_ROWS, type TextPreviewResult } from "./largeTextProtocol";
 import VirtualTablePreview from "./VirtualTablePreview";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 import { previewFailureText } from "./previewFailureMessages";
 
@@ -260,19 +260,10 @@ export default function LargeTextViewer(props: {
         {!meta.complete
           ? null
           : props.delimiter
-            ? `${gt("{count, plural, one {{formatted} row} other {{formatted} rows}}", {
-                count: rowCount,
-                formatted: rowCount.toLocaleString(),
-              })} · ${gt("{count, plural, one {{formatted} column} other {{formatted} columns}}", {
-                count: columnCount,
-                formatted: columnCount.toLocaleString(),
-              })}`
-            : gt("{count, plural, one {{formatted} line} other {{formatted} lines}}", {
-                count: meta.count,
-                formatted: meta.count.toLocaleString(),
-              })}
+            ? `${gt`${plural({ count: rowCount }, { one: part`${{ formatted: rowCount.toLocaleString() }} row`, other: part`${{ formatted: rowCount.toLocaleString() }} rows` })}`} · ${gt`${plural({ count: columnCount }, { one: part`${{ formatted: columnCount.toLocaleString() }} column`, other: part`${{ formatted: columnCount.toLocaleString() }} columns` })}`}`
+            : gt`${plural({ count: meta.count }, { one: part`${{ formatted: meta.count.toLocaleString() }} line`, other: part`${{ formatted: meta.count.toLocaleString() }} lines` })}`}
         {meta.complete && meta.sizeBytes !== undefined
-          ? ` · ${meta.sizeBytes === 0 ? gt("0 bytes") : formatAttachmentSize(meta.sizeBytes)}`
+          ? ` · ${meta.sizeBytes === 0 ? gt`0 bytes` : formatAttachmentSize(meta.sizeBytes)}`
           : null}
       </div>
       {!meta.complete ? (

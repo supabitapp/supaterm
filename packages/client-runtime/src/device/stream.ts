@@ -12,7 +12,7 @@ import { createCanvasFrameSink, type DeviceFrameSink } from "./frame.ts";
 import { type DeviceHubAccess, withDeviceHubQuery } from "./hubAccess.ts";
 import type { DevicePlatform } from "@supaterm/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type DeviceStreamStatus = "connecting" | "streaming" | "error";
 
@@ -405,7 +405,7 @@ export function createDeviceStreamClient(
   target: DeviceStreamTarget,
   output: HTMLCanvasElement | DeviceFrameSink,
   events: DeviceStreamEvents,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): DeviceStreamClient {
   const { access, platform, deviceId } = target;
   const sink = "present" in output ? output : createCanvasFrameSink(output);
@@ -802,9 +802,7 @@ export function createDeviceStreamClient(
                   setStatus(
                     "error",
                     resolve(
-                      msg("This browser cannot decode the Duo panel's {codec} stream.", {
-                        codec: avcCodecString(chunk.payload),
-                      }),
+                      msg`This browser cannot decode the Duo panel's ${{ codec: avcCodecString(chunk.payload) }} stream.`,
                     ),
                   );
                 else fallBackToMjpeg();
@@ -1040,9 +1038,7 @@ export function createDeviceStreamClient(
       // 409: another viewer is still negotiating with this simulator.
       if (!response.ok)
         return retry(
-          resolve(
-            msg("Device stream offer failed ({status}). Retrying…", { status: response.status }),
-          ),
+          resolve(msg`Device stream offer failed (${{ status: response.status }}). Retrying…`),
         );
       const answer = decodeWebRtcAnswer(await response.json());
       if (!isCurrent()) return;

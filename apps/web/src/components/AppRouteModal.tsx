@@ -134,7 +134,7 @@ export function AppRouteModalClose() {
       <TooltipTrigger
         render={
           <DialogPrimitive.Close
-            aria-label={gt("Close")}
+            aria-label={gt`Close`}
             render={<Button size="icon-sm" variant="ghost" />}
           />
         }

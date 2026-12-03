@@ -96,11 +96,11 @@ function LicenseNoticeRow({
           </CollapsibleTrigger>
           {entry.sourceUrl ? (
             <Button
-              aria-label={gt("View project source for {name}", { name: entry.name })}
+              aria-label={gt`View project source for ${{ name: entry.name }}`}
               className="me-3 shrink-0 sm:me-4"
               render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
               size="icon-micro"
-              title={gt("Project source")}
+              title={gt`Project source`}
               variant="ghost-muted"
             >
               <ExternalLinkIcon aria-hidden className="size-3" />
@@ -133,10 +133,7 @@ function LicenseCount({
     <p className="whitespace-nowrap text-xs font-normal text-muted-foreground tabular-nums">
       {filteredCount === totalCount
         ? `${String(totalCount)} notices`
-        : gt("{filtered} of {total}", {
-            filtered: String(filteredCount),
-            total: String(totalCount),
-          })}
+        : gt`${{ filtered: String(filteredCount) }} of ${{ total: String(totalCount) }}`}
     </p>
   );
 }
@@ -165,7 +162,7 @@ function LicenseHeaderAction({
           <TooltipTrigger
             render={
               <Button
-                aria-label={gt("Search open-source licenses")}
+                aria-label={gt`Search open-source licenses`}
                 onClick={() => onSearchOpenChange(true)}
                 size="icon-micro"
                 type="button"
@@ -193,7 +190,7 @@ function LicenseHeaderAction({
           <SearchIcon aria-hidden className="size-3" />
         </InputGroupAddon>
         <InputGroupInput
-          aria-label={gt("Search open-source licenses")}
+          aria-label={gt`Search open-source licenses`}
           autoFocus
           onBlur={() => {
             if (query.length === 0) onSearchOpenChange(false);
@@ -209,7 +206,7 @@ function LicenseHeaderAction({
             onQueryChange("");
             onSearchOpenChange(false);
           }}
-          placeholder={gt("Search licenses")}
+          placeholder={gt`Search licenses`}
           size="sm"
           type="search"
           value={query}
@@ -250,7 +247,7 @@ export function OpenSourceLicensesPanel() {
   const errorMessage =
     result._tag === "Failure" && !result.waiting
       ? Option.match(Cause.findErrorOption(result.cause), {
-          onNone: () => gt("The license manifest could not load."),
+          onNone: () => gt`The license manifest could not load.`,
           onSome: (error) => error.message,
         })
       : null;
@@ -258,7 +255,7 @@ export function OpenSourceLicensesPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection
-        title={gt("Third-party notices")}
+        title={gt`Third-party notices`}
         headerAction={
           manifest ? (
             <LicenseHeaderAction

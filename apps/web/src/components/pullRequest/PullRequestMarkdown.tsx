@@ -16,7 +16,11 @@ import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
 import ChatMarkdown from "../ChatMarkdown";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
-import { splitPullRequestBody, type PullRequestBodySegment } from "./pullRequestMarkdown.logic";
+import {
+  pullRequestFootnotePlugins,
+  splitPullRequestBody,
+  type PullRequestBodySegment,
+} from "./pullRequestMarkdown.logic";
 import { T, useGT, Var } from "gt-react";
 
 export const PullRequestMarkdownContext = createContext<{
@@ -60,7 +64,7 @@ function PullRequestHostVideo({
     <MediaVideoPlayer
       src={src === null ? null : src + markdownImageSourceFragment(url)}
       originalUrl={url}
-      label={gt("Pull request video")}
+      label={gt`Pull request video`}
       className="w-full"
       videoClassName="rounded-lg border border-border/60"
       onRetry={refreshAssetUrl}
@@ -129,7 +133,16 @@ function PullRequestBodySegmentView({
         threadRef={threadRef}
         pullRequestPanelRef={threadRef ?? listPanelRef}
         environmentId={environmentId}
-        {...(context ? { extraRemarkPlugins: context.remarkPlugins } : {})}
+        {...(segment.kind === "markdown" && segment.footnotes
+          ? {
+              extraRemarkPlugins: pullRequestFootnotePlugins(
+                context?.remarkPlugins,
+                segment.footnotes,
+              ),
+            }
+          : context
+            ? { extraRemarkPlugins: context.remarkPlugins }
+            : {})}
         lineBreaks={lineBreaks}
         sourceControlMedia
         sourceControlMediaRepository={repository}
@@ -164,7 +177,7 @@ function PullRequestBodySegmentView({
         key={`${segment.id}:${segment.url}`}
         src={segment.url}
         originalUrl={segment.url}
-        label={gt("Pull request video")}
+        label={gt`Pull request video`}
         className="w-full"
         videoClassName="rounded-lg border border-border/60"
       />

@@ -240,4 +240,48 @@ describe("chat route commands", () => {
     expect(pressMod("f").defaultPrevented).toBe(false);
     expect(actions).toEqual([]);
   });
+
+  it("leaves Find unclaimed on Diff but routes it to Files and Browser on a thread", () => {
+    const { router } = routerAt([
+      ...CHAT,
+      {
+        routeId: "/_chat/$environmentId/$threadId",
+        pathname: "/local/thread-1",
+        params: { environmentId: "local", threadId: "thread-1" },
+      },
+    ]);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    const actions: PreviewAction[] = [];
+    stack.defer(subscribePreviewAction((action) => actions.push(action)));
+    const panel = document.createElement("div");
+    panel.setAttribute("data-preview-panel-mode", "inline");
+    const tab = document.createElement("button");
+    tab.textContent = "Diff";
+    const files = document.createElement("div");
+    files.setAttribute("data-panel-find-responder", "");
+    files.hidden = true;
+    panel.append(tab, files);
+    document.body.append(panel);
+    stack.defer(() => panel.remove());
+    tab.focus();
+
+    expect(pressMod("f").defaultPrevented).toBe(false);
+    expect(actions).toEqual([]);
+
+    tab.textContent = "Files";
+    files.hidden = false;
+    expect(pressMod("f").defaultPrevented).toBe(true);
+    expect(actions.splice(0)).toEqual(["find"]);
+
+    files.hidden = true;
+    const browser = document.createElement("div");
+    browser.setAttribute("data-preview-view", "");
+    browser.tabIndex = 0;
+    panel.append(browser);
+    browser.focus();
+
+    expect(pressMod("f").defaultPrevented).toBe(true);
+    expect(actions).toEqual(["find"]);
+  });
 });

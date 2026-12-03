@@ -20,6 +20,7 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -69,6 +70,12 @@ export function IssueCommentComposer(props: {
     messages,
   );
   const showsDictation = presentation.statusKind === "active";
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   const canSend =
     props.blocked === null && !posting && !voice.blocksSubmission && draft.trim().length > 0;
 
@@ -88,18 +95,18 @@ export function IssueCommentComposer(props: {
   const audienceMenu =
     props.audiences && props.blocked === null ? (
       <Menu
-        title={gt("Comment audience")}
+        title={gt`Comment audience`}
         style={{ flexShrink: 1, minWidth: 0 }}
         actions={[
           {
             id: "internal",
-            title: gt("Internal note"),
+            title: gt`Internal note`,
             state: audience === "internal" ? "on" : "off",
             attributes: { disabled: posting || voice.blocksSubmission },
           },
           {
             id: "public",
-            title: gt("Reply to customer"),
+            title: gt`Reply to customer`,
             state: audience === "public" ? "on" : "off",
             attributes: { disabled: posting || voice.blocksSubmission },
           },
@@ -112,7 +119,7 @@ export function IssueCommentComposer(props: {
       >
         <View pointerEvents="none">
           <ComposerInlineControl
-            label={audience === "internal" ? gt("Internal note") : gt("Reply to customer")}
+            label={audience === "internal" ? gt`Internal note` : gt`Reply to customer`}
           />
         </View>
       </Menu>
@@ -137,7 +144,7 @@ export function IssueCommentComposer(props: {
         ) : (
           <View className="flex-row items-end">
             <TextInput
-              accessibilityLabel={gt("Add a comment")}
+              accessibilityLabel={gt`Add a comment`}
               value={draft}
               onChangeText={changeDraft}
               selection={selection}
@@ -148,12 +155,13 @@ export function IssueCommentComposer(props: {
               multiline
               scrollEnabled
               textAlignVertical="top"
-              placeholder={gt("Leave a comment")}
+              placeholder={gt`Leave a comment`}
               placeholderTextColorClassName="accent-foreground-muted"
               className="max-h-40 min-h-11 min-w-0 flex-1 py-2.5 font-sans text-base text-foreground"
             />
             {voice.isAvailable && !showsDictation ? (
               <ComposerDictationStartAction
+                ref={dictationStartRef}
                 state={voice.state}
                 isAvailable={voice.isAvailable}
                 disabled={posting}
@@ -162,7 +170,7 @@ export function IssueCommentComposer(props: {
               />
             ) : null}
             <ComposerActionButton
-              accessibilityLabel={posting ? gt("Posting comment") : gt("Post comment")}
+              accessibilityLabel={posting ? gt`Posting comment` : gt`Post comment`}
               icon="arrow.up"
               variant="primary"
               disabled={!canSend}
@@ -177,7 +185,7 @@ export function IssueCommentComposer(props: {
           />
         ) : null}
         {showsDictation ? (
-          <ComposerDictationToolbar showsDictation>
+          <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
             <View className="h-11 flex-row items-center">
               <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
               <ComposerDictationStatus
@@ -187,6 +195,7 @@ export function IssueCommentComposer(props: {
                 presentation={presentation}
               />
               <ComposerDictationPrimaryAction
+                ref={dictationFinishRef}
                 state={voice.state}
                 presentation={presentation}
                 isAvailable={voice.isAvailable}

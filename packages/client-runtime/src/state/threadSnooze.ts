@@ -3,8 +3,8 @@ import * as DateTime from "effect/DateTime";
 import { DEFAULT_SNOOZE_PRESETS, type SnoozePresetSetting } from "@supaterm/contracts/settings";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, select, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 interface SnoozeRunLike {
   readonly turnId?: unknown;
@@ -213,7 +213,7 @@ export interface SnoozePreset {
 export interface SnoozePresetOptions {
   readonly presets?: ReadonlyArray<SnoozePresetSetting>;
   readonly formatTime?: (date: Date) => string;
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }
 
 function snoozeTimeOfDayLabel(date: Date): string {
@@ -230,21 +230,19 @@ function addSnoozeDays(base: Date, days: number): Date {
 }
 
 /** "3 hours", "90 minutes", "2 days": the largest unit that divides evenly. */
-function formatSnoozeDuration(minutes: number, resolve: MFunctionType): string {
+function formatSnoozeDuration(minutes: number, resolve: M): string {
   if (minutes % (24 * 60) === 0) {
     return resolve(
-      msg("{count, plural, one {{count} day} other {{count} days}}", {
-        count: minutes / (24 * 60),
-      }),
+      msg`${plural({ count: minutes / (24 * 60) }, { one: part`${{ count: minutes / (24 * 60) }} day`, other: part`${{ count: minutes / (24 * 60) }} days` })}`,
     );
   }
   if (minutes % 60 === 0) {
     return resolve(
-      msg("{count, plural, one {{count} hour} other {{count} hours}}", { count: minutes / 60 }),
+      msg`${plural({ count: minutes / 60 }, { one: part`${{ count: minutes / 60 }} hour`, other: part`${{ count: minutes / 60 }} hours` })}`,
     );
   }
   return resolve(
-    msg("{count, plural, one {{count} minute} other {{count} minutes}}", { count: minutes }),
+    msg`${plural({ count: minutes }, { one: part`${{ count: minutes }} minute`, other: part`${{ count: minutes }} minutes` })}`,
   );
 }
 
@@ -258,15 +256,9 @@ function snoozePresetDaysAhead(
 }
 
 /** Labels follow the actual day gap, so a Monday option on a Sunday reads "Tomorrow". */
-function snoozePresetLabel(
-  setting: SnoozePresetSetting,
-  daysAhead: number,
-  resolve: MFunctionType,
-): string {
+function snoozePresetLabel(setting: SnoozePresetSetting, daysAhead: number, resolve: M): string {
   if (setting.kind === "after") {
-    return resolve(
-      msg("In {duration}", { duration: formatSnoozeDuration(setting.minutes, resolve) }),
-    );
+    return resolve(msg`In ${{ duration: formatSnoozeDuration(setting.minutes, resolve) }}`);
   }
   if (daysAhead === 0) {
     const hour = Number(setting.time.slice(0, 2));
@@ -280,16 +272,10 @@ function snoozePresetLabel(
   if (isNextWeekPreset(setting)) return resolve(msg("Next week"));
   return daysAhead === 7
     ? resolve(
-        msg(
-          "{day, select, monday {Next Monday} tuesday {Next Tuesday} wednesday {Next Wednesday} thursday {Next Thursday} friday {Next Friday} saturday {Next Saturday} other {Next Sunday}}",
-          { day: setting.day },
-        ),
+        msg`${select({ day: setting.day }, { monday: "Next Monday", tuesday: "Next Tuesday", wednesday: "Next Wednesday", thursday: "Next Thursday", friday: "Next Friday", saturday: "Next Saturday", other: "Next Sunday" })}`,
       )
     : resolve(
-        msg(
-          "{day, select, monday {Monday} tuesday {Tuesday} wednesday {Wednesday} thursday {Thursday} friday {Friday} saturday {Saturday} other {Sunday}}",
-          { day: setting.day },
-        ),
+        msg`${select({ day: setting.day }, { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", other: "Sunday" })}`,
       );
 }
 
@@ -307,7 +293,7 @@ export function resolveSnoozePreset(
   setting: SnoozePresetSetting,
   now: Date,
   formatTime: (date: Date) => string = snoozeTimeOfDayLabel,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): SnoozePreset | null {
   let wake: Date;
   let daysAhead = 0;
@@ -369,7 +355,7 @@ export function pickSnoozePreset(input: {
   readonly now: Date;
   readonly presets?: ReadonlyArray<SnoozePresetSetting>;
   readonly formatTime?: (date: Date) => string;
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }): SnoozePreset | undefined {
   const original = input.shown.find((preset) => preset.id === input.id);
   const ahead =
@@ -385,20 +371,20 @@ export function pickSnoozePreset(input: {
 export function snoozeWakeLabel(
   snoozedUntil: string,
   options: { readonly now: string },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const wakeMs = Date.parse(snoozedUntil);
   const nowMs = Date.parse(options.now);
-  const now = () => resolve(msg("now", { $context: "a snoozed thread wakes now" }));
+  const now = () => resolve(msg({ context: "a snoozed thread wakes now" })`now`);
   if (Number.isNaN(wakeMs) || Number.isNaN(nowMs)) return now();
   if (wakeMs <= nowMs) return now();
   // Count clock minutes: callers pass a minute-floored or live `now`, and durations keep seconds.
   const minutes = Math.max(1, Math.floor(wakeMs / 60_000) - Math.floor(nowMs / 60_000));
-  if (minutes < 60) return resolve(msg("{minutes}m", { minutes: String(minutes) }));
+  if (minutes < 60) return resolve(msg`${{ minutes: String(minutes) }}m`);
   if (minutes < 24 * 60) {
-    return resolve(msg("{hours}h", { hours: String(Math.ceil(minutes / 60)) }));
+    return resolve(msg`${{ hours: String(Math.ceil(minutes / 60)) }}h`);
   }
-  return resolve(msg("{days}d", { days: String(Math.ceil(minutes / (24 * 60))) }));
+  return resolve(msg`${{ days: String(Math.ceil(minutes / (24 * 60))) }}d`);
 }
 
 export type CustomSnoozeInput =

@@ -19,8 +19,8 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
   if (!creation) return null;
   const status =
     entry.status === "failed"
-      ? gt("Could not start")
-      : gt("Pending", { $context: "a new thread waiting to start" });
+      ? gt`Could not start`
+      : gt({ context: "a new thread waiting to start" })`Pending`;
   return (
     <li className="list-none">
       <button

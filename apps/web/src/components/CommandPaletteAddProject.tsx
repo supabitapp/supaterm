@@ -9,10 +9,10 @@ import { type ReactNode, useState } from "react";
 
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
-import { CommandPaletteTitleIcon } from "./CommandPaletteResults";
 import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
 import { MiddleTruncate } from "./ui/middle-truncate";
+import { PickerRowContent } from "./ui/picker-row-content";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { T, useGT, Var } from "gt-react";
@@ -105,7 +105,7 @@ export function NewProjectPublishHostPicker(props: {
           if (kind !== null) props.onValueChange(kind);
         }}
       >
-        <SelectTrigger size="xs" variant="ghost" aria-label={gt("Host for the new repository")}>
+        <SelectTrigger size="xs" variant="ghost" aria-label={gt`Host for the new repository`}>
           <SelectValue>
             {(kind: SourceControlProviderKind) => sourceControlClients.get(kind).label}
           </SelectValue>
@@ -135,32 +135,31 @@ export function NewProjectSummary(props: {
   const named = props.name.length > 0;
   return (
     <div className="p-2 pb-0">
-      <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
-        <CommandPaletteTitleIcon>
-          <FolderGitIcon className={ITEM_ICON_CLASS} />
-        </CommandPaletteTitleIcon>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-foreground text-sm">
-            {named ? props.name : gt("New project")}
-          </span>
-          <span className="flex min-w-0 gap-1 text-muted-foreground/85 text-xs">
-            <span className="shrink-0">
-              {named ? (
-                <T context="followed by the new project's folder">Creates</T>
-              ) : (
-                <T context="followed by the folder new projects go in">Goes in</T>
+      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
+        <PickerRowContent
+          variant="palette"
+          icon={<FolderGitIcon className={ITEM_ICON_CLASS} />}
+          title={<span className="truncate">{named ? props.name : gt`New project`}</span>}
+          description={
+            <span className="flex min-w-0 gap-1 text-muted-foreground/85 text-xs">
+              <span className="shrink-0">
+                {named ? (
+                  <T context="followed by the new project's folder">Creates</T>
+                ) : (
+                  <T context="followed by the folder new projects go in">Goes in</T>
+                )}
+              </span>
+              <MiddleTruncate value={(named ? props.pathPreview : props.projectsRoot) ?? ""} />
+              {props.environmentLabel === null ? null : (
+                <span className="max-w-[40%] shrink-0 truncate">
+                  <T>
+                    on <Var>{props.environmentLabel}</Var>
+                  </T>
+                </span>
               )}
             </span>
-            <MiddleTruncate value={(named ? props.pathPreview : props.projectsRoot) ?? ""} />
-            {props.environmentLabel === null ? null : (
-              <span className="max-w-[40%] shrink-0 truncate">
-                <T>
-                  on <Var>{props.environmentLabel}</Var>
-                </T>
-              </span>
-            )}
-          </span>
-        </span>
+          }
+        />
       </div>
     </div>
   );
@@ -176,16 +175,17 @@ export function RemoteRepositorySummary(props: {
       <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
         <T>Repository</T>
       </div>
-      <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
-        <CommandPaletteTitleIcon>
-          {remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
-        </CommandPaletteTitleIcon>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-foreground text-sm">{props.title}</span>
-          <span className="flex min-w-0 text-muted-foreground/85 text-xs">
-            <MiddleTruncate value={props.description} />
-          </span>
-        </span>
+      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
+        <PickerRowContent
+          variant="palette"
+          icon={remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
+          title={<span className="truncate">{props.title}</span>}
+          description={
+            <span className="flex min-w-0 text-muted-foreground/85 text-xs">
+              <MiddleTruncate value={props.description} />
+            </span>
+          }
+        />
       </div>
     </div>
   );

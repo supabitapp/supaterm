@@ -1,13 +1,13 @@
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { PullRequestListControls } from "./pullRequestList";
 
 const STATES = {
-  open: msg("Open", { $context: "pull request state filter" }),
-  closed: msg("Closed", { $context: "pull request state filter" }),
-  merged: msg("Merged", { $context: "pull request state filter" }),
+  open: msg({ context: "pull request state filter" })`Open`,
+  closed: msg({ context: "pull request state filter" })`Closed`,
+  merged: msg({ context: "pull request state filter" })`Merged`,
   all: msg("All states"),
 };
 const INVOLVEMENT = {
@@ -18,15 +18,15 @@ const INVOLVEMENT = {
 const DRAFTS = { all: msg("All drafts"), only: msg("Drafts only"), hide: msg("Hide drafts") };
 const REVIEWS = {
   all: msg("All reviews"),
-  approved: msg("Approved", { $context: "review status filter" }),
+  approved: msg({ context: "review status filter" })`Approved`,
   "changes-requested": msg("Changes requested"),
   "review-required": msg("Review required"),
   none: msg("No reviews"),
 };
 const CHECKS = {
   all: msg("All checks"),
-  passing: msg("Passing", { $context: "CI checks filter" }),
-  failing: msg("Failing", { $context: "CI checks filter" }),
+  passing: msg({ context: "CI checks filter" })`Passing`,
+  failing: msg({ context: "CI checks filter" })`Failing`,
 };
 const CHECKS_TITLES = { passing: msg("Passing checks"), failing: msg("Failing checks") };
 const SORTS = {
@@ -35,10 +35,12 @@ const SORTS = {
   oldest: msg("Oldest updated"),
 };
 const resolveOptions = <Key extends string>(
-  options: Readonly<Record<Key, string>>,
+  options: Readonly<Record<Key, string | Msg>>,
   resolve: MessageResolver,
 ) =>
-  Object.fromEntries(Object.entries<string>(options).map(([key, title]) => [key, resolve(title)]));
+  Object.fromEntries(
+    Object.entries<string | Msg>(options).map(([key, title]) => [key, resolve(title)]),
+  );
 const id = (field: string, value: string) => JSON.stringify([field, value]);
 function choices(field: string, options: Readonly<Record<string, string>>, selected: string) {
   return Object.entries(options).map(([value, title]) => ({
@@ -182,14 +184,14 @@ export function createPullRequestListFilterMenu(
       id: "drafts",
       title: value.filters.draft
         ? resolve(DRAFTS[value.filters.draft])
-        : resolve(msg("Drafts", { $context: "filter menu" })),
+        : resolve(msg({ context: "filter menu" })`Drafts`),
       subactions: choices("draft", resolveOptions(DRAFTS, resolve), value.filters.draft ?? "all"),
     },
     {
       id: "reviews",
       title: value.filters.review
         ? resolve(REVIEWS[value.filters.review])
-        : resolve(msg("Reviews", { $context: "filter menu" })),
+        : resolve(msg({ context: "filter menu" })`Reviews`),
       subactions: choices(
         "review",
         resolveOptions(REVIEWS, resolve),
@@ -200,7 +202,7 @@ export function createPullRequestListFilterMenu(
       id: "checks",
       title: value.filters.checks
         ? resolve(CHECKS_TITLES[value.filters.checks])
-        : resolve(msg("Checks", { $context: "filter menu" })),
+        : resolve(msg({ context: "filter menu" })`Checks`),
       subactions: choices("checks", resolveOptions(CHECKS, resolve), value.filters.checks ?? "all"),
     },
     {
@@ -209,7 +211,7 @@ export function createPullRequestListFilterMenu(
         props.projects.find(
           (project) =>
             project.id === value.projectId && project.environmentId === value.projectEnvironmentId,
-        )?.title ?? resolve(msg("Project", { $context: "filter menu" })),
+        )?.title ?? resolve(msg({ context: "filter menu" })`Project`),
       subactions: choices(
         "project",
         Object.fromEntries([
@@ -242,7 +244,7 @@ export function createPullRequestListFilterMenu(
   const actions: MenuProps["actions"] = [
     {
       id: "environment",
-      title: resolve(msg("Environment", { $context: "filter menu" })),
+      title: resolve(msg({ context: "filter menu" })`Environment`),
       subactions: choices(
         "environment",
         Object.fromEntries([
@@ -254,17 +256,17 @@ export function createPullRequestListFilterMenu(
     },
     {
       id: "state",
-      title: resolve(msg("State", { $context: "filter menu" })),
+      title: resolve(msg({ context: "filter menu" })`State`),
       subactions: choices("state", resolveOptions(STATES, resolve), value.state),
     },
     {
       id: "involvement",
-      title: resolve(msg("Involvement", { $context: "filter menu" })),
+      title: resolve(msg({ context: "filter menu" })`Involvement`),
       subactions: choices("involvement", resolveOptions(INVOLVEMENT, resolve), value.involvement),
     },
     {
       id: "labels",
-      title: resolve(msg("Labels", { $context: "filter menu" })),
+      title: resolve(msg({ context: "filter menu" })`Labels`),
       subactions: [
         {
           id: id("search", "labels"),
@@ -289,7 +291,7 @@ export function createPullRequestListFilterMenu(
     },
     {
       id: "author",
-      title: resolve(msg("Author", { $context: "filter menu" })),
+      title: resolve(msg({ context: "filter menu" })`Author`),
       subactions: [
         {
           id: id("search", "authors"),
@@ -300,7 +302,7 @@ export function createPullRequestListFilterMenu(
           "author",
           Object.fromEntries([
             ["", resolve(msg("All authors"))],
-            ["me", resolve(msg("Me", { $context: "author filter, the current user" }))],
+            ["me", resolve(msg({ context: "author filter, the current user" })`Me`)],
             ...authors.map((login) => [login, login]),
           ]),
           author ?? "",

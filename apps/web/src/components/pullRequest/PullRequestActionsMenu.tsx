@@ -60,7 +60,7 @@ import { PullRequestGlyph } from "./pullRequestIcons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { changeRequestTermKind } from "./changeRequestTerm";
-import { Branch, msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, select, Select } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 function deleteBranchHint(
@@ -71,10 +71,7 @@ function deleteBranchHint(
   if (!connected) return resolve(msg("Reconnect to delete this branch"));
   if (armed) return resolve(msg("Local branches and worktrees are not changed"));
   return resolve(
-    msg("{branch} in {repository}", {
-      branch: detail.headBranch,
-      repository: detail.headRepositoryNameWithOwner ?? detail.repository,
-    }),
+    msg`${{ branch: detail.headBranch }} in ${{ repository: detail.headRepositoryNameWithOwner ?? detail.repository }}`,
   );
 }
 
@@ -119,7 +116,7 @@ export function PullRequestMergeMenuItems({
           ) : (
             <PullRequestGlyph.draft className="size-3.5" />
           )}
-          {isDraft ? gt("Ready for review") : gt("Convert to draft")}
+          {isDraft ? gt`Ready for review` : gt`Convert to draft`}
         </MenuItem>
       ) : null}
       {actions.showsMergeNow ? (
@@ -128,7 +125,7 @@ export function PullRequestMergeMenuItems({
           disabled={actionPending}
         >
           <PullRequestGlyph.merged className="size-3.5" />
-          {confirm.armed === "merge" ? gt("Confirm merge") : gt("Merge now")}
+          {confirm.armed === "merge" ? gt`Confirm merge` : gt`Merge now`}
         </MenuItem>
       ) : null}
       {actions.showsAutoMerge ? (
@@ -140,9 +137,7 @@ export function PullRequestMergeMenuItems({
           disabled={actionPending}
         >
           <PullRequestGlyph.merged className="size-3.5" />
-          {confirm.armed === "enable-auto-merge"
-            ? gt("Confirm auto-merge")
-            : gt("Enable auto-merge")}
+          {confirm.armed === "enable-auto-merge" ? gt`Confirm auto-merge` : gt`Enable auto-merge`}
         </MenuItem>
       ) : null}
       {actions.showsDisableAutoMerge ? (
@@ -320,14 +315,8 @@ export function PullRequestActionsMenu({
                 <Button
                   aria-label={
                     refreshing
-                      ? gt(
-                          "Refreshing {term, select, mr {merge request} cr {change request} other {pull request}}",
-                          { term: changeRequestTermKind(terminology) },
-                        )
-                      : gt(
-                          "More {term, select, mr {merge request} cr {change request} other {pull request}} actions",
-                          { term: changeRequestTermKind(terminology) },
-                        )
+                      ? gt`Refreshing ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`
+                      : gt`More ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`
                   }
                   size="icon-xs"
                   variant="ghost-muted"
@@ -344,14 +333,8 @@ export function PullRequestActionsMenu({
         />
         <TooltipPopup>
           {refreshing
-            ? gt(
-                "Refreshing {term, select, mr {merge request} cr {change request} other {pull request}}",
-                { term: changeRequestTermKind(terminology) },
-              )
-            : gt(
-                "More {term, select, mr {merge request} cr {change request} other {pull request}} actions",
-                { term: changeRequestTermKind(terminology) },
-              )}
+            ? gt`Refreshing ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`
+            : gt`More ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
         </TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" side="bottom">
@@ -370,19 +353,25 @@ export function PullRequestActionsMenu({
         <MenuItem disabled={handoff !== null} onClick={askAboutPullRequest}>
           <MessageCircleQuestionIcon className="mt-1 size-3.5 shrink-0 self-start" />
           <span className="flex min-w-0 flex-col">
-            <span>{handoff === "ask" ? gt("Opening...") : gt("Ask a question")}</span>
+            <span>{handoff === "ask" ? gt`Opening...` : gt`Ask a question`}</span>
             <span className="text-xs text-muted-foreground">
               {attachesToComposer
-                ? gt(
-                    "Adds the {term, select, mr {merge request} cr {change request} other {pull request}} to this thread's composer.",
+                ? gt`Adds the ${select(
                     { term: changeRequestTermKind(terminology) },
-                  )
-                : gt(
-                    "Opens a thread that knows which {term, select, mr {merge request} cr {change request} other {pull request}} you mean.",
                     {
-                      term: changeRequestTermKind(terminology),
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
                     },
-                  )}
+                  )} to this thread's composer.`
+                : gt`Opens a thread that knows which ${select(
+                    { term: changeRequestTermKind(terminology) },
+                    {
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
+                    },
+                  )} you mean.`}
             </span>
           </span>
         </MenuItem>
@@ -391,10 +380,15 @@ export function PullRequestActionsMenu({
           <span className="flex min-w-0 flex-col">
             <span>
               {handoff === "explain"
-                ? gt("Opening...")
-                : gt("Explain this {term, select, mr {MR} cr {change request} other {PR}}", {
-                    term: changeRequestTermKind(terminology),
-                  })}
+                ? gt`Opening...`
+                : gt`Explain this ${select(
+                    { term: changeRequestTermKind(terminology) },
+                    {
+                      mr: "MR",
+                      cr: "change request",
+                      other: "PR",
+                    },
+                  )}`}
             </span>
             <span className="text-xs text-muted-foreground">
               <T>A walk through the diff and what to read closely.</T>
@@ -403,16 +397,16 @@ export function PullRequestActionsMenu({
         </MenuItem>
         <MenuItem disabled={handoff !== null || !canFixFindings} onClick={startFixFindings}>
           <HammerIcon className="size-3.5" />
-          {handoff === "findings" ? gt("Preparing...") : handoffLabels.fixFindings}
+          {handoff === "findings" ? gt`Preparing...` : handoffLabels.fixFindings}
         </MenuItem>
         {canWriteGuide ? (
           <MenuItem disabled={guideRunning} onClick={writeGuide}>
             <ScrollTextIcon className="size-3.5" />
             {guideRunning
-              ? gt("Writing guide...")
+              ? gt`Writing guide...`
               : !guideWritten
-                ? gt("Write guide")
-                : gt("Rewrite guide")}
+                ? gt`Write guide`
+                : gt`Rewrite guide`}
           </MenuItem>
         ) : null}
         {pickableEnvironments.length > 0 ? (
@@ -431,7 +425,7 @@ export function PullRequestActionsMenu({
               checked={maintainerCanModify === true}
               disabled={!canSaveMaintainerEdits}
               closeOnClick={false}
-              aria-label={gt("Allow edits from maintainers")}
+              aria-label={gt`Allow edits from maintainers`}
               aria-describedby={maintainerEditsHintId}
               onCheckedChange={(value) => void saveMaintainerEdits(value)}
             >
@@ -475,9 +469,14 @@ export function PullRequestActionsMenu({
             copyReference(
               detail.url,
               resolve(
-                msg("Failed to copy {term, select, mr {MR} cr {change request} other {PR}} link", {
-                  term: changeRequestTermKind(terminology),
-                }),
+                msg`Failed to copy ${select(
+                  { term: changeRequestTermKind(terminology) },
+                  {
+                    mr: "MR",
+                    cr: "change request",
+                    other: "PR",
+                  },
+                )} link`,
               ),
             )
           }
@@ -493,10 +492,14 @@ export function PullRequestActionsMenu({
             copyReference(
               `#${reference.number}`,
               resolve(
-                msg(
-                  "Failed to copy {term, select, mr {MR} cr {change request} other {PR}} number",
+                msg`Failed to copy ${select(
                   { term: changeRequestTermKind(terminology) },
-                ),
+                  {
+                    mr: "MR",
+                    cr: "change request",
+                    other: "PR",
+                  },
+                )} number`,
               ),
             )
           }
@@ -504,9 +507,9 @@ export function PullRequestActionsMenu({
           <CopyIcon className="size-3.5" />
           <T>
             Copy{" "}
-            <Branch branch={changeRequestTermKind(terminology)} mr="MR" cr="change request">
+            <Select value={changeRequestTermKind(terminology)} mr="MR" cr="change request">
               PR
-            </Branch>{" "}
+            </Select>{" "}
             number
           </T>
           <MenuShortcut>
@@ -523,11 +526,8 @@ export function PullRequestActionsMenu({
             >
               <PullRequestGlyph.closed className="size-3.5" />
               {confirm.armed === "close"
-                ? gt("Confirm close")
-                : gt(
-                    "Close {term, select, mr {merge request} cr {change request} other {pull request}}",
-                    { term: changeRequestTermKind(terminology) },
-                  )}
+                ? gt`Confirm close`
+                : gt`Close ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
             </MenuItem>
           </>
         ) : detail.state === "closed" && can("reopen") ? (
@@ -537,13 +537,13 @@ export function PullRequestActionsMenu({
               <PullRequestGlyph.reopen className="size-3.5" />
               <T>
                 Reopen{" "}
-                <Branch
-                  branch={changeRequestTermKind(terminology)}
+                <Select
+                  value={changeRequestTermKind(terminology)}
                   mr="merge request"
                   cr="change request"
                 >
                   pull request
-                </Branch>
+                </Select>
               </T>
             </MenuItem>
           </>
@@ -555,7 +555,7 @@ export function PullRequestActionsMenu({
               disabled={actionPending}
             >
               <RotateCcwIcon className="size-3.5" />
-              {confirm.armed === "revert" ? gt("Confirm revert") : gt("Revert changes")}
+              {confirm.armed === "revert" ? gt`Confirm revert` : gt`Revert changes`}
             </MenuItem>
           </>
         ) : null}
@@ -574,12 +574,12 @@ export function PullRequestActionsMenu({
               </span>
               <span className="flex min-w-0 flex-col items-start">
                 {pendingAction === "delete-branch" ? (
-                  gt("Deleting branch...")
+                  gt`Deleting branch...`
                 ) : (
                   <InlineConfirmLabel
                     armed={confirm.armed === "delete-branch"}
-                    idle={gt("Delete branch")}
-                    confirm={gt("Confirm delete")}
+                    idle={gt`Delete branch`}
+                    confirm={gt`Confirm delete`}
                   />
                 )}
                 <span className="max-w-full truncate text-xs text-muted-foreground">

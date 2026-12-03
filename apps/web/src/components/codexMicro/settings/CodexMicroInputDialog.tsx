@@ -1,6 +1,6 @@
 import type { CodexMicroAction } from "@supaterm/contracts";
 import type { IconComponent } from "@supaterm/icons";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, type Msg } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -18,7 +18,7 @@ import { CodexMicroActionPicker } from "./CodexMicroActionPicker";
 
 export interface CodexMicroInputRow<Value extends string> {
   readonly value: Value;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly assignLabel: string;
   readonly icon: IconComponent;
 }
@@ -98,7 +98,7 @@ export function CodexMicroInputDialog<Value extends string>({
               key={selected}
               label={assignLabel}
               selected={getAction(selected)}
-              clearLabel={gt("Clear assignment")}
+              clearLabel={gt`Clear assignment`}
               onSelect={(action) => onAssign(selected, action)}
             />
           </div>

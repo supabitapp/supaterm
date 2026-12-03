@@ -38,7 +38,7 @@ export function environmentTransportLabel(
     const activeId = connectionRouteId(activeTarget);
     const active = routes.find((route) => connectionRouteId(route.target) === activeId);
     if (active !== undefined)
-      return resolve(msg("via {route}", { route: connectionRouteLabelText(active, resolve) }));
+      return resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
   }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
   if (

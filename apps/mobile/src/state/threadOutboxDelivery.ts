@@ -498,10 +498,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
         setThreadComposerError(
           threadKey,
           m(
-            msg(
-              "Remove attachments from the draft before restoring this message. Messages can contain at most {max} attachments.",
-              { max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS },
-            ),
+            msg`Remove attachments from the draft before restoring this message. Messages can contain at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments.`,
           ),
           queuedMessage.messageId,
         );
@@ -1189,10 +1186,7 @@ export function createThreadOutboxDelivery(): {
         return yield* restoreQueuedMessage(
           persistedMessage,
           m(
-            msg(
-              "The {label} worktree has local changes and could not update to the {label} head. Resolve them before trying again.",
-              { label: shortLabel },
-            ),
+            msg`The ${{ label: shortLabel }} worktree has local changes and could not update to the ${{ label: shortLabel }} head. Resolve them before trying again.`,
           ),
         );
       }

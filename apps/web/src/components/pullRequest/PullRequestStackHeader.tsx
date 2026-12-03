@@ -23,7 +23,7 @@ export function PullRequestStackHeader({
         {notice ? (
           <Tooltip>
             <TooltipTrigger render={<span role="status" className="text-xs font-normal" />}>
-              {stale ? gt("May be stale") : gt("Refreshing…")}
+              {stale ? gt`May be stale` : gt`Refreshing…`}
             </TooltipTrigger>
             <TooltipPopup>{notice}</TooltipPopup>
           </Tooltip>

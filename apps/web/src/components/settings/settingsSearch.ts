@@ -19,7 +19,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
-import { decodeMsg, msg, useMessages } from "gt-react";
+import { msg, useMessages, mFallback, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export type SettingsPath =
@@ -58,10 +58,10 @@ export type SettingsSearchScope =
 
 export interface SettingsSearchItem {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
   readonly to: SettingsPath;
   readonly targetId?: string;
-  readonly searchTerms?: ReadonlyArray<string>;
+  readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
@@ -214,19 +214,13 @@ export function sourceControlHostSearchItems(
       {
         id: sourceControlHostSettingsSearchId(definition.kind),
         title: credentials
-          ? msg("{label} accounts and token", { label: definition.label })
-          : msg("{label} credentials", { label: definition.label }),
+          ? msg`${{ label: definition.label }} accounts and token`
+          : msg`${{ label: definition.label }} credentials`,
         to: "/settings/source-control" as const,
         searchTerms: [
           credentials
-            ? msg(
-                "{names} {cli} account login user host switch multiple accounts disable sign in token personal access token pat api key credential",
-                { names, cli: credentials.cliName },
-              )
-            : msg("{names} {fields} token credentials sign in", {
-                names,
-                fields: Object.keys(definition.settings.fields).join(" "),
-              }),
+            ? msg`${{ names }} ${{ cli: credentials.cliName }} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
+            : msg`${{ names }} ${{ fields: Object.keys(definition.settings.fields).join(" ") }} token credentials sign in`,
         ],
         environmentOnly: true,
         scope: "environment-defaults" as const,
@@ -672,6 +666,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/voice",
     scope: "project-defaults",
     searchTerms: [
+      msg("Shared dictionary"),
       msg("speech voice transcription vocabulary shared dictionary team environment glossary"),
     ],
   },
@@ -1124,9 +1119,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open pull requests in Supaterm"),
     to: "/settings/diffs",
     searchTerms: [
-      msg("pr commit links {hosts} browser external click default pull request view panel", {
-        hosts: SOURCE_CONTROL_HOST_LABELS,
-      }),
+      msg`pr commit links ${{ hosts: SOURCE_CONTROL_HOST_LABELS }} browser external click default pull request view panel`,
     ],
   },
   {
@@ -1152,9 +1145,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "project-defaults",
     searchTerms: [
-      msg("pull request {hosts} squash co-authored-by attribution claude codex generated", {
-        hosts: SOURCE_CONTROL_HOST_LABELS,
-      }),
+      msg`pull request ${{ hosts: SOURCE_CONTROL_HOST_LABELS }} squash co-authored-by attribution claude codex generated`,
     ],
   },
   {
@@ -1177,9 +1168,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "environment-defaults",
     searchTerms: [
-      msg("version control git {hosts} hosting integrations credentials scan server environment", {
-        hosts: SOURCE_CONTROL_HOST_TERMS,
-      }),
+      msg`version control git ${{ hosts: SOURCE_CONTROL_HOST_TERMS }} hosting integrations credentials scan server environment`,
     ],
   },
   {
@@ -1381,10 +1370,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Pull request sharing"),
     to: "/settings/connections",
     searchTerms: [
-      msg(
-        "pull request routing trusted environments shared credentials permissions read actions source control {hosts}",
-        { hosts: SOURCE_CONTROL_HOST_LABELS },
-      ),
+      msg`pull request routing trusted environments shared credentials permissions read actions source control ${{ hosts: SOURCE_CONTROL_HOST_LABELS }}`,
     ],
   },
   {
@@ -1441,10 +1427,10 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/archived": "project-defaults",
 };
 
-const RENAMED_SETTINGS_PATHS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/integrations": "/settings/browser",
-  "/settings/storage": "/settings/maintenance",
-};
+const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["/settings/integrations", "/settings/browser"],
+  ["/settings/storage", "/settings/maintenance"],
+]);
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
@@ -1452,20 +1438,20 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/threads",
   "/settings/source-control",
   "/settings/connections",
-  ...Object.keys(RENAMED_SETTINGS_PATHS),
+  ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
-const MOVED_SECTION_ANCHORS: Readonly<Record<string, SettingsPath>> = {
-  "authorized-clients": "/settings/access",
-  threads: "/settings/threads",
-  "voice-input": "/settings/voice",
-  "voice-language": "/settings/voice",
-  "voice-transcription": "/settings/voice",
-  devices: "/settings/devices",
-  composer: "/settings/chat",
-  review: "/settings/diffs",
-  about: "/settings/about",
-};
+const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["authorized-clients", "/settings/access"],
+  ["threads", "/settings/threads"],
+  ["voice-input", "/settings/voice"],
+  ["voice-language", "/settings/voice"],
+  ["voice-transcription", "/settings/voice"],
+  ["devices", "/settings/devices"],
+  ["composer", "/settings/chat"],
+  ["review", "/settings/diffs"],
+  ["about", "/settings/about"],
+]);
 
 /** Where an old settings link now lives. Its anchor finds the page its row moved to. */
 export function movedSettingsPath(pathname: string, hash: string): SettingsPath | null {
@@ -1475,7 +1461,7 @@ export function movedSettingsPath(pathname: string, hash: string): SettingsPath 
     ? (items.find((item) => item.id === hash) ?? items.find((item) => item.targetId === hash))
     : undefined;
   const to =
-    anchored?.to ?? MOVED_SECTION_ANCHORS[hash] ?? RENAMED_SETTINGS_PATHS[pathname] ?? null;
+    anchored?.to ?? MOVED_SECTION_ANCHORS.get(hash) ?? RENAMED_SETTINGS_PATHS.get(pathname) ?? null;
   return to === pathname ? null : to;
 }
 
@@ -1544,7 +1530,7 @@ export function isSettingsSearchScopeAvailable(
 
 export function searchableSetting(id: SettingsSearchItemId): {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
 } {
   const { id: anchorId, title } = SEARCH_ITEMS_BY_ID.get(id)!;
   return { id: anchorId, title };
@@ -1595,7 +1581,7 @@ export function settingsForThisPlatform(
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
-  translate: (message: string) => string = (message) => message,
+  translate: (message: string | Msg) => string = mFallback,
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
@@ -1603,14 +1589,14 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(decodeMsg(item.title));
+      const title = normalizeSearchText(mFallback(item.title));
       const fields = [
         title,
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
         // The labels as displayed, so search also works in the active language.
         normalizeSearchText(translate(item.title)),
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
-        ...(item.searchTerms ?? []).map(normalizeSearchText),
+        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mFallback(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];

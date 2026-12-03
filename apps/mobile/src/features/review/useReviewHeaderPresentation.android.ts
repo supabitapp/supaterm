@@ -6,13 +6,13 @@ export function useReviewHeaderPresentation(
 ): ReturnType<typeof useIosReviewHeaderPresentation> {
   const gt = useGT();
   return {
-    title: gt("Review changes"),
-    subtitle: props.androidSubtitle || gt("Select a diff"),
+    title: gt`Review changes`,
+    subtitle: props.androidSubtitle || gt`Select a diff`,
     gitMenu: null,
     menuIcon: "ellipsis.circle",
     refreshAction: {
       id: "refresh",
-      title: gt("Refresh current diff"),
+      title: gt`Refresh current diff`,
       icon: "arrow.clockwise",
       disabled: !props.selectedSection || props.selectedSection.isLoading,
       onPress: () => {

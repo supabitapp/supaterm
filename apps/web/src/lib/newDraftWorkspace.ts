@@ -11,12 +11,14 @@ import { flushSync } from "react-dom";
 
 import {
   composerDraftHasUserContent,
+  composerTargetKey,
   type DraftId,
   type DraftSessionState,
   type DraftThreadEnvMode,
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { hasActiveVoiceInput } from "~/speech/voiceInputSession";
 import { readProject, readThreadShells } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
 import { readUnloadedThreadCount } from "~/state/olderDoneShelf";
@@ -312,17 +314,25 @@ export function moveDraftToProject(input: {
 }
 
 /**
- * Moves a draft the user wrote in to a project added for it. An empty draft stays: moving it
- * would replace the project's own draft and strand browser tabs on it.
+ * Moves a draft with content or active dictation to a project added for it. An empty draft with
+ * no active dictation stays: moving it would replace the project's own draft and strand browser
+ * tabs on it.
  */
 export async function moveWrittenDraftToProject(input: {
   readonly draftId: DraftId;
   readonly project: Project;
   readonly logicalProjectKey: string;
   readonly serverConfig: DraftServerConfig;
+  /** Whether the caller still wants the move once the project file has loaded. */
+  readonly isWanted?: () => boolean;
 }): Promise<boolean> {
   const store = useComposerDraftStore.getState();
-  if (!composerDraftHasUserContent(store.getComposerDraft(input.draftId))) return false;
+  if (
+    !composerDraftHasUserContent(store.getComposerDraft(input.draftId)) &&
+    !hasActiveVoiceInput(composerTargetKey(input.draftId))
+  ) {
+    return false;
+  }
   const before = store.getDraftSession(input.draftId);
   const workspace = await resolveNewDraftWorkspace(
     scopeProjectRef(input.project.environmentId, input.project.id),
@@ -333,5 +343,6 @@ export async function moveWrittenDraftToProject(input: {
   if (after?.projectId !== before?.projectId || after?.environmentId !== before?.environmentId) {
     return false;
   }
+  if (input.isWanted?.() === false) return false;
   return moveDraftToProject({ ...input, workspace });
 }

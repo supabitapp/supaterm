@@ -2,10 +2,10 @@ import { formatPercent } from "@supaterm/shared/usageFormat";
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { useMessages } from "gt-react";
+import { useMessages, type Msg } from "gt-react";
 
 export interface ShareSegment {
-  readonly label: string;
+  readonly label: string | Msg;
   readonly value: number;
   readonly color: string;
 }
@@ -35,7 +35,7 @@ export function UsageShareBar({
       {/* The legend below carries every figure; the bar's tooltips are pointer-only. */}
       <div aria-hidden className="flex h-2 gap-0.5">
         {visible.map((segment) => (
-          <Tooltip key={segment.label}>
+          <Tooltip key={m(segment.label)}>
             <TooltipTrigger
               render={
                 <div
@@ -52,7 +52,7 @@ export function UsageShareBar({
       </div>
       <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {visible.map((segment) => (
-          <li key={segment.label} className="flex items-center gap-1.5">
+          <li key={m(segment.label)} className="flex items-center gap-1.5">
             <span
               aria-hidden
               className="size-2 rounded-xs"

@@ -8,7 +8,7 @@ import type {
   ThreadId,
 } from "@supaterm/contracts";
 import { LinkIcon, UnlinkIcon, MessageSquareIcon } from "@supaterm/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -25,7 +25,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 /**
@@ -65,6 +65,7 @@ export function IssueThreadLinks({
   }
   const [pending, setPending] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const linkedHere = (thread?.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key));
   const changeLink = async (threadId: ThreadId, remove: boolean) => {
@@ -103,11 +104,8 @@ export function IssueThreadLinks({
   const linkedThreads = (relations.data ?? lastRelations)?.threads ?? [];
   const linkedThreadsLabel =
     linkedThreads.length > 0
-      ? gt(
-          "{count, plural, one {Linked from {count} thread} other {Linked from {count} threads}}",
-          { count: linkedThreads.length },
-        )
-      : gt("Linked threads");
+      ? gt`${plural({ count: linkedThreads.length }, { one: part`Linked from ${{ count: linkedThreads.length }} thread`, other: part`Linked from ${{ count: linkedThreads.length }} threads` })}`
+      : gt`Linked threads`;
   // A failed read shows "?" and falls back to searching threads for the issue's link.
   const relationsKnown = (relations.data ?? lastRelations) !== null;
   return (
@@ -135,7 +133,7 @@ export function IssueThreadLinks({
             }
           />
           <TooltipPopup>
-            {gt("{label}. Search in the command palette.", { label: linkedThreadsLabel })}
+            {gt`${{ label: linkedThreadsLabel }}. Search in the command palette.`}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -144,9 +142,10 @@ export function IssueThreadLinks({
           <TooltipTrigger
             render={
               <Button
+                ref={triggerRef}
                 size="icon-xs"
                 variant="ghost"
-                aria-label={linkedHere ? gt("Unlink from thread") : gt("Link to thread")}
+                aria-label={linkedHere ? gt`Unlink from thread` : gt`Link to thread`}
                 aria-pressed={thread === null ? undefined : linkedHere}
                 disabled={pending}
                 onClick={() => {
@@ -166,7 +165,7 @@ export function IssueThreadLinks({
             {linkedHere ? (
               <T>Unlink from this thread</T>
             ) : thread === null ? (
-              gt("Link to thread")
+              gt`Link to thread`
             ) : (
               <T>Link to this thread</T>
             )}
@@ -175,7 +174,7 @@ export function IssueThreadLinks({
       ) : null}
       {pickerOpen ? (
         <Dialog open onOpenChange={setPickerOpen}>
-          <DialogPopup className="max-w-md" showCloseButton={false}>
+          <DialogPopup className="max-w-md" finalFocus={triggerRef} showCloseButton={false}>
             <DialogTitle className="sr-only">
               <T>Link issue to a thread</T>
             </DialogTitle>

@@ -35,7 +35,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentScope } from "../../state/session";
 import { uuidv4 } from "../../lib/uuid";
-import { waitForThreadShellReady } from "../threads/threadForkNavigation";
+import { waitForThreadShellReady, watchShownPage } from "../threads/threadForkNavigation";
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
 import { startNewTaskAction } from "../threads/start-new-task-action";
@@ -186,13 +186,14 @@ export function HardwareKeyboardCommandProvider({
         const { environmentId } = activeThreadRef;
         const targetThreadId = ThreadId.make(uuidv4());
         const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
+        const stillOnSourcePage = watchShownPage();
         forkInFlight.current = true;
         void forkFromRun({
           environmentId,
           input: {
             ...source,
             targetThreadId,
-            title: `${activeThread.title} fork`,
+            title: m(msg`${{ title: activeThread.title }} fork`),
             creationSource: "mobile",
           },
         })
@@ -214,6 +215,7 @@ export function HardwareKeyboardCommandProvider({
               );
               return;
             }
+            if (!stillOnSourcePage()) return;
             navigation.dispatch(
               selectWorkspaceDetail({
                 name: "Thread",

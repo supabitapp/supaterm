@@ -35,7 +35,7 @@ export function BrightnessSlider({
         {value}%
       </output>
       <input
-        aria-label={gt("Brightness")}
+        aria-label={gt`Brightness`}
         className="settings-slider min-w-0 flex-1"
         disabled={disabled}
         id={id}

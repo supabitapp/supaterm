@@ -16,7 +16,6 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
-import { GTProvider } from "gt-react";
 import { createRef, Profiler, useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -91,7 +90,6 @@ import "~/index.css";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 
 import { act, render as renderUi } from "../../../test/render";
-import de from "../../i18n/translations/de.json";
 import { threadEnvironment } from "../../state/threads";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { ToastProvider } from "../ui/toast";
@@ -316,20 +314,7 @@ it("announces the queued count in German", async () => {
       attachments: [],
     })),
   };
-  await using screen = await renderUi(
-    <GTProvider
-      locale="de"
-      translations={{
-        de: Object.fromEntries(
-          Object.entries(de).filter(
-            (entry): entry is [string, string] => typeof entry[1] === "string",
-          ),
-        ),
-      }}
-    >
-      <QueuedRunsControl {...baseProps} />
-    </GTProvider>,
-  );
+  await using screen = await renderUi(<QueuedRunsControl {...baseProps} />, { locale: "de" });
 
   expect(screen.container.querySelector("[aria-live]")?.textContent).toBe("2 eingereiht");
 });
@@ -596,4 +581,27 @@ it("tells the user why Send now was rejected", async () => {
 
   await page.getByRole("button", { name: "Send now" }).click();
   await vi.waitFor(() => expect(page.getByText(reason).element()).toBeVisible());
+});
+
+it("lays out mixed Hebrew and English queued text from right to left", async () => {
+  setup();
+  const text = "PR נפתח עם תיקון חשוב.";
+  state.workflow = {
+    activeRun: null,
+    queuedRuns: [
+      { run: { id: "run:queued", userMessageId: "message:queued" }, text, attachments: [] },
+    ],
+  };
+
+  await using _screen = await renderQueue();
+
+  const preview = page.getByText(text, { exact: true }).element();
+  const textNode = preview.firstChild!;
+  const range = document.createRange();
+  range.setStart(textNode, 0);
+  range.setEnd(textNode, 2);
+  const openingWord = range.getBoundingClientRect();
+  range.setStart(textNode, text.length - 1);
+  range.setEnd(textNode, text.length);
+  expect(range.getBoundingClientRect().right).toBeLessThan(openingWord.left);
 });

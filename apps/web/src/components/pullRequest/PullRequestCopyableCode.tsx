@@ -61,7 +61,7 @@ export function PullRequestCopyableCode({
         </span>
       </TooltipTrigger>
       <TooltipPopup variant="code" side={tooltipSide}>
-        {`${isCopied ? gt("Copied") : copyLabel}: ${value}`}
+        {`${isCopied ? gt`Copied` : copyLabel}: ${value}`}
       </TooltipPopup>
     </Tooltip>
   );

@@ -31,6 +31,7 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -231,6 +232,9 @@ export function useThreadActionMenu(input: {
         if (toast) toastManager.add(toast);
         return;
       }
+      case "move-workspace":
+        openThreadWorkspaceDialog(threadRef, "project");
+        return;
       case "continue-elsewhere":
         openThreadHandoffDialog(threadRef);
         return;
@@ -282,7 +286,7 @@ export function useThreadActionMenu(input: {
       case "archive": {
         if (confirmThreadArchive) {
           const confirmed = await settlePromise(() =>
-            api.dialogs.confirm(m(msg('Archive thread "{title}"?', { title: thread.title }))),
+            api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
           );
           if (confirmed._tag === "Failure" || !confirmed.value) return;
         }
@@ -350,6 +354,10 @@ export function useThreadActionMenu(input: {
           isRunning: !threadRuntimeCanArchive(thread.runtime),
           hasCompletedRun: thread.latestRun?.completedAt != null,
           snoozePresets,
+          canMoveWorkspace:
+            thread.lineage.relationshipToParent !== "subagent" &&
+            threadCanStartHandoff(thread.handoff) &&
+            readCanMoveThreadWorkspace(thread.environmentId),
           canContinueElsewhere:
             threadCanStartHandoff(thread.handoff) && readCanMoveThreads(thread.environmentId),
           canTurnIntoProject: canTurnThreadIntoProject(

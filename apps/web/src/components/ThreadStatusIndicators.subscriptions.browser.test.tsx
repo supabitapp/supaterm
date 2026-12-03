@@ -1,4 +1,9 @@
-import { ThreadId, type ThreadPullRequestLink, type VcsStatusResult } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  ThreadId,
+  type ThreadPullRequestLink,
+  type VcsStatusResult,
+} from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -125,6 +130,8 @@ it("right-clicking the PR badge opens the pull request's menu instead of the row
       <ThreadPullRequestBadgeControl
         render={<InlineButton tone="link" />}
         badge={resolveThreadPullRequestBadge(pullRequests)}
+        environmentId={EnvironmentId.make("environment")}
+        projectId={null}
         pullRequests={pullRequests}
         number={7}
         url="https://github.com/example/repo/pull/7"

@@ -10,6 +10,10 @@ import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import { stripAttachmentOnlyBootstrapPrompt } from "@supaterm/shared/composerContextReferences";
 import {
+  collectComposerInlineTokens,
+  restoreTrailingTokenSpace,
+} from "@supaterm/shared/composerInlineTokens";
+import {
   makeQueuedRunEditStore,
   resolveQueuedEditExit,
   type QueuedRunsAtom,
@@ -143,7 +147,10 @@ export function beginQueuedRunEdit(
   // The composer moves off the thread draft, so a paste or pick still running for it is dropped.
   abortComposerDraftOperations(threadKey);
   const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-  const originalText = stripAttachmentOnlyBootstrapPrompt(edit.originalText);
+  const originalText = restoreTrailingTokenSpace(
+    stripAttachmentOnlyBootstrapPrompt(edit.originalText),
+    collectComposerInlineTokens,
+  );
   clearComposerDraft(draftKey);
   setComposerDraftText(draftKey, originalText);
   if (edit.modelSelection && !edit.followsThreadSelection)

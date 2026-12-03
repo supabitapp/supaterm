@@ -37,6 +37,7 @@ import {
 import { draftFlowRoute, pruneNewTaskFlowStates } from "./new-task-flow-state";
 
 const transport = vi.hoisted(() => ({
+  restoreModelOptions: vi.fn((value: unknown) => value),
   openScratch: vi.fn(),
   prepareTriage: vi.fn(),
   navigate: vi.fn(),
@@ -137,7 +138,7 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
 }));
 vi.mock("../../state/use-model-option-memory", () => ({
   rememberModelOptions: () => {},
-  withRememberedModelOptions: (selection: unknown) => selection,
+  withRememberedModelOptions: transport.restoreModelOptions,
 }));
 vi.mock("../../state/pending-task-editor-writes", () => ({
   capturePendingTaskEditorWriteBaseline: () => Promise.resolve(0),
@@ -797,4 +798,15 @@ describe("new-task environment switching", () => {
     expect(flow.selectedProject).toBe(repositoryProject);
     expect(readDraft(originalDraft).project?.environmentId).toBe(firstEnvironment);
   });
+});
+
+it("saves the effort chosen in the picker over the previously remembered effort", async () => {
+  const options = [{ id: "reasoningEffort", value: "high" }];
+  const selection = { instanceId: provider.instanceId, model: "gpt-5.4" };
+  transport.restoreModelOptions.mockReturnValueOnce({
+    ...selection,
+    options: [{ id: "reasoningEffort", value: "low" }],
+  });
+  await act(() => flow.setSelectedModelKey(`${provider.instanceId}:gpt-5.4`, options));
+  expect(readDraft(flow.draftKey!).modelSelection).toEqual({ ...selection, options });
 });

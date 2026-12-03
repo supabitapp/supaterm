@@ -1,17 +1,14 @@
 import type { ProjectScript } from "@supaterm/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 /** @public */
-export function projectScriptMenuLabel(
-  script: ProjectScript,
-  resolve: MFunctionType = mFallback,
-): string {
+export function projectScriptMenuLabel(script: ProjectScript, resolve: M = mFallback): string {
   const name = script.name;
   if (script.runOnWorktreeCreate && script.runOnDone) {
-    return resolve(msg("{name} (setup, on done)", { name }));
+    return resolve(msg`${{ name }} (setup, on done)`);
   }
-  if (script.runOnWorktreeCreate) return resolve(msg("{name} (setup)", { name }));
-  if (script.runOnDone) return resolve(msg("{name} (on done)", { name }));
+  if (script.runOnWorktreeCreate) return resolve(msg`${{ name }} (setup)`);
+  if (script.runOnDone) return resolve(msg`${{ name }} (on done)`);
   return name;
 }

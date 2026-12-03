@@ -291,15 +291,15 @@ export function ThreadMcpApp(props: {
       commands: () => latest.current,
       confirmTool: ({ name, title, arguments: args }) =>
         confirm(
-          m(msg("Allow {server} to run {tool}?", { server: app.server, tool: title ?? name })),
+          m(msg`Allow ${{ server: app.server }} to run ${{ tool: title ?? name }}?`),
           JSON.stringify(args, null, 2),
-          m(msg("Allow", { $context: "verb, confirm button" })),
+          m(msg({ context: "verb, confirm button" })`Allow`),
         ),
       confirmDownload: (files) =>
         confirm(
-          m(msg("Save a file from {server}?", { server: app.server })),
+          m(msg`Save a file from ${{ server: app.server }}?`),
           files.map((file) => file.name).join(", "),
-          m(msg("Save", { $context: "verb, confirm button" })),
+          m(msg({ context: "verb, confirm button" })`Save`),
         ),
       saveFile: async ({ name, mimeType, bytes }) => {
         const shared = await shareGeneratedAttachment({
@@ -323,9 +323,9 @@ export function ThreadMcpApp(props: {
       openLink: async (url) => {
         if (
           !(await confirm(
-            m(msg("Open a link from {server}?", { server: app.server })),
+            m(msg`Open a link from ${{ server: app.server }}?`),
             url,
-            m(msg("Open", { $context: "verb, opens a link" })),
+            m(msg({ context: "verb, opens a link" })`Open`),
           ))
         ) {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
@@ -337,9 +337,9 @@ export function ThreadMcpApp(props: {
       sendMessage: async (text) => {
         if (
           !(await confirm(
-            m(msg("Send this message from {server}?", { server: app.server })),
+            m(msg`Send this message from ${{ server: app.server }}?`),
             text,
-            m(msg("Send", { $context: "verb, sends the message" })),
+            m(msg({ context: "verb, sends the message" })`Send`),
           ))
         ) {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
@@ -460,7 +460,7 @@ export function ThreadMcpApp(props: {
         </Text>
         <View className="items-center">
           <Button
-            label={gt("Show app")}
+            label={gt`Show app`}
             tone="secondary"
             onPress={() => {
               setDocumentKey((value) => value + 1);

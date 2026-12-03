@@ -37,8 +37,8 @@ export function SettingsClientStorageRouteScreen() {
   const confirm = useInlineConfirm<"all">();
   const summary = AsyncResult.isSuccess(summaryResult) ? summaryResult.value : null;
   const clearAllLabel = summary
-    ? gt("Clear {size}", { size: formatBytes(summary.payloadBytes) })
-    : gt("Clear caches");
+    ? gt`Clear ${{ size: formatBytes(summary.payloadBytes) }}`
+    : gt`Clear caches`;
   const environmentSummaries = useMemo(
     () =>
       [...(summary?.environments ?? [])].sort((left, right) => {
@@ -50,7 +50,7 @@ export function SettingsClientStorageRouteScreen() {
   );
 
   return (
-    <SettingsScreen title={gt("Client Storage")}>
+    <SettingsScreen title={gt`Client Storage`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -58,7 +58,7 @@ export function SettingsClientStorageRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt("Environment caches")}>
+        <SettingsSection title={gt`Environment caches`}>
           {AsyncResult.isFailure(summaryResult) ? (
             <View className="items-center gap-2 px-6 py-8">
               <SymbolView
@@ -135,10 +135,10 @@ export function SettingsClientStorageRouteScreen() {
         </SettingsSection>
 
         <View className="gap-3">
-          <SettingsSection title={gt("Actions")}>
+          <SettingsSection title={gt`Actions`}>
             <SettingsActionRow
               icon="trash"
-              label={confirm.armed === "all" ? gt("Confirm clearing all caches") : clearAllLabel}
+              label={confirm.armed === "all" ? gt`Confirm clearing all caches` : clearAllLabel}
               tone="danger"
               disabled={isClearing || !summary || summary.recordCount === 0}
               loading={isClearing}
@@ -180,12 +180,8 @@ function CacheEnvironmentRow(props: {
         label={props.environmentLabel}
         description={
           armed
-            ? gt("Confirm clearing cache for {environment}", {
-                environment: props.environmentLabel,
-              })
-            : gt("Clear {size} of cached data", {
-                size: formatBytes(props.environment.payloadBytes),
-              })
+            ? gt`Confirm clearing cache for ${{ environment: props.environmentLabel }}`
+            : gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }} of cached data`
         }
         tone="danger"
         disabled={props.disabled}

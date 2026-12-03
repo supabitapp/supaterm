@@ -121,7 +121,7 @@ function MarkdownCodeBlockTitleContent({
         render={
           <span
             className="inline-flex shrink-0 rounded-sm"
-            aria-label={gt("Language: {language}", { language })}
+            aria-label={gt`Language: ${{ language }}`}
           />
         }
       >
@@ -175,13 +175,12 @@ export function MarkdownCodeBlock({
         cause,
       ),
   });
-  const wrapLabel = wrapped ? gt("Disable line wrap") : gt("Wrap lines");
-  const copyLabel = copied ? gt("Copied") : gt("Copy code");
+  const wrapLabel = wrapped ? gt`Disable line wrap` : gt`Wrap lines`;
+  const copyLabel = copied ? gt`Copied` : gt`Copy code`;
   const command = code.trim();
   if (confirmingCommand !== null && confirmingCommand !== command) setConfirmingCommand(null);
   const lineCount = command.split("\n").length;
-  const runLabel =
-    lineCount > 1 ? gt("Run {lineCount} lines in terminal", { lineCount }) : gt("Run in terminal");
+  const runLabel = lineCount > 1 ? gt`Run ${{ lineCount }} lines in terminal` : gt`Run in terminal`;
   const canRun =
     onRunShellCommand !== undefined &&
     !isStreaming &&
@@ -238,7 +237,7 @@ export function MarkdownCodeBlock({
         <span
           className="flex items-center gap-0.5"
           role="toolbar"
-          aria-label={gt("Code block actions")}
+          aria-label={gt`Code block actions`}
         >
           {canWrap ? (
             <Tooltip>

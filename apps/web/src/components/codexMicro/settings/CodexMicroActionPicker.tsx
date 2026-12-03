@@ -39,8 +39,8 @@ export function CodexMicroActionPicker({
   return (
     <Command mode="none" value={query} onValueChange={setQuery} aria-label={label}>
       <CommandInput
-        placeholder={gt("Search actions")}
-        aria-label={gt("{label}: search actions", { label })}
+        placeholder={gt`Search actions`}
+        aria-label={gt`${{ label }}: search actions`}
       />
       <CommandList className="max-h-64 overflow-y-auto">
         {showClear ? (

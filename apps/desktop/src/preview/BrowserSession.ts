@@ -470,19 +470,16 @@ export const make = Effect.gen(function* BrowserSessionMake() {
             defaultId: 1,
             cancelId: 1,
             signal: dismiss.signal,
-            message: m(msg("{host} has an untrusted certificate"), { host }),
+            message: m(msg`${{ host }} has an untrusted certificate`),
             detail: [
               m(reason),
               "",
-              m(msg("Issued to: {name}"), {
-                name: promptCertificateName(certificate.subjectName),
-              }),
-              m(msg("Issued by: {name}"), { name: promptCertificateName(certificate.issuerName) }),
-              m(msg("Valid: {start} – {end}"), {
-                start: promptCertificateDate(certificate.validStart),
-                end: promptCertificateDate(certificate.validExpiry),
-              }),
-              m(msg("Fingerprint: {fingerprint}"), { fingerprint: approval.fingerprint }),
+              m(msg`Issued to: ${{ name: promptCertificateName(certificate.subjectName) }}`),
+              m(msg`Issued by: ${{ name: promptCertificateName(certificate.issuerName) }}`),
+              m(
+                msg`Valid: ${{ start: promptCertificateDate(certificate.validStart) }} – ${{ end: promptCertificateDate(certificate.validExpiry) }}`,
+              ),
+              m(msg`Fingerprint: ${{ fingerprint: approval.fingerprint }}`),
               "",
               m(
                 msg(
@@ -503,7 +500,7 @@ export const make = Effect.gen(function* BrowserSessionMake() {
                     Effect.logWarning("Failed to save a certificate approval.", { cause }).pipe(
                       Effect.andThen(
                         electronDialog.showErrorBox(
-                          m(msg("Could not trust the certificate for {host}"), { host }),
+                          m(msg`Could not trust the certificate for ${{ host }}`),
                           m(
                             msg(
                               "Supaterm could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
@@ -637,8 +634,8 @@ export const make = Effect.gen(function* BrowserSessionMake() {
               requester,
               {
                 buttons: [
-                  m(msg("Allow", { $context: "button, grants a site permission" })),
-                  m(msg("Block", { $context: "button, denies a site permission" })),
+                  m(msg({ context: "button, grants a site permission" })`Allow`),
+                  m(msg({ context: "button, denies a site permission" })`Block`),
                 ],
                 message:
                   permission === "geolocation"

@@ -48,11 +48,8 @@ export function UsageCalendarHeatmap({
       className="gap-1"
       accessibilityLabel={
         peak === null
-          ? gt("No activity in this window")
-          : gt("Highest {day}, {value}", {
-              day: formatDayShort(peak.day),
-              value: format(peak.value),
-            })
+          ? gt`No activity in this window`
+          : gt`Highest ${{ day: formatDayShort(peak.day) }}, ${{ value: format(peak.value) }}`
       }
     >
       <View className="flex-row gap-1 pl-7">

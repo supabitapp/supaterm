@@ -67,7 +67,7 @@ import {
   type PendingUserInputDraftAnswer,
 } from "@supaterm/client-runtime/state/pending-user-input";
 import type { PendingUserInput } from "../../lib/threadActivity";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, plural, part } from "gt-react-native";
 
 export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
@@ -272,13 +272,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   useEffect(() => cancelAutoAdvance, [cancelAutoAdvance]);
   const pushDirection = useSharedValue(1);
   const describeQuestion = (index: number) => {
-    const header = questions[index]?.header ?? gt("Fill in the pending answers");
+    const header = questions[index]?.header ?? gt`Fill in the pending answers`;
     return questionCount > 1
-      ? gt("{header}, question {index} of {count}", {
-          header,
-          index: index + 1,
-          count: questionCount,
-        })
+      ? gt`${{ header }}, question ${{ index: index + 1 }} of ${{ count: questionCount }}`
       : header;
   };
   const goToQuestion = (index: number) => {
@@ -366,7 +362,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     : null;
   const stopButton = props.onStopThread ? (
     <ControlPill
-      accessibilityLabel={gt("Stop", { $context: "verb, stops the thread" })}
+      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
       variant="danger"
       className="h-9 w-9"
@@ -387,10 +383,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     >
       <QuestionAutoDismissToggle
         deadline={autoDismissAt}
-        accessibilityLabel={gt(
-          "{count, plural, one {Expand user input, {count} question} other {Expand user input, {count} questions}}",
-          { count: questionCount },
-        )}
+        accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
         onPress={props.onToggleCollapsed}
         className="min-h-10 flex-1 flex-row items-center gap-2 active:opacity-70"
       >
@@ -402,9 +395,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   <T>User input needed</T>
                 </Text>
                 <Text className="font-sans text-xs text-foreground-muted">
-                  {gt("{count, plural, one {{count} question} other {{count} questions}}", {
-                    count: questionCount,
-                  })}
+                  {gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`}
                 </Text>
               </View>
               {timer}
@@ -434,7 +425,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <QuestionAutoDismissToggle
           deadline={autoDismissAt}
           accessibilityLabel={describeQuestion(questionIndex)}
-          accessibilityHint={gt("Collapses user input")}
+          accessibilityHint={gt`Collapses user input`}
           onPress={props.onToggleCollapsed}
           className="flex-1 flex-row items-center gap-2"
         >
@@ -453,14 +444,11 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       question ? proseDirectionStyle(question.header, setDirection) : undefined
                     }
                   >
-                    {question?.header ?? gt("Fill in the pending answers")}
+                    {question?.header ?? gt`Fill in the pending answers`}
                   </Text>
                   {questionCount > 1 ? (
                     <Text className="font-sans text-xs tabular-nums text-foreground-muted">
-                      {gt("{index} of {count}", {
-                        index: questionIndex + 1,
-                        count: questionCount,
-                      })}
+                      {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
                     </Text>
                   ) : null}
                 </QuestionPage>
@@ -598,7 +586,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       <View className="flex-row gap-2.5">
         {questionIndex > 0 ? (
           <Button
-            label={gt("Back")}
+            label={gt`Back`}
             tone="secondary"
             disabled={attachmentsPreparing}
             onPress={() => goToQuestion(questionIndex - 1)}
@@ -607,7 +595,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <View className="flex-1">
           {isLastQuestion ? (
             <Button
-              label={questionCount > 1 ? gt("Submit answers") : gt("Submit answer")}
+              label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
               fullWidth
               tone={props.answers ? "primary" : "secondary"}
               disabled={!canSubmit}
@@ -619,7 +607,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             />
           ) : (
             <Button
-              label={gt("Next question")}
+              label={gt`Next question`}
               tone={questionAnswered ? "primary" : "secondary"}
               disabled={!questionAnswered}
               onPress={() => goToQuestion(questionIndex + 1)}
@@ -629,7 +617,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       </View>
       {props.pendingUserInput.dismissible ? (
         <Button
-          label={gt("Dismiss without answering")}
+          label={gt`Dismiss without answering`}
           tone="text"
           disabled={isResponding}
           onPress={() => {

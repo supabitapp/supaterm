@@ -64,7 +64,7 @@ export function TerminalContextSheet(props: {
     props.onAttach();
   };
   return (
-    <Sheet title={gt("Terminal output")} onClose={props.onClose}>
+    <Sheet title={gt`Terminal output`} onClose={props.onClose}>
       <ScrollView
         nestedScrollEnabled
         className="flex-1"
@@ -79,7 +79,7 @@ export function TerminalContextSheet(props: {
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={gt("Line {number}: {line}", { number: index + 1, line })}
+              accessibilityLabel={gt`Line ${{ number: index + 1 }}: ${{ line }}`}
               accessibilityState={{ selected: index >= range.start && index <= range.end }}
               onPress={() => {
                 if (anchor === null) {
@@ -114,7 +114,7 @@ export function TerminalContextSheet(props: {
           </Text>
         ) : null}
         <Button
-          label={gt("Attach selected output")}
+          label={gt`Attach selected output`}
           tone="primary"
           fullWidth
           disabled={!selectedText.trim() || tooLarge}

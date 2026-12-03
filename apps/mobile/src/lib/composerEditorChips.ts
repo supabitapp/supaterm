@@ -1,6 +1,7 @@
 import type { OrchestrationMessageContext } from "@supaterm/contracts";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
 import type { ComposerInlineToken } from "@supaterm/shared/composerInlineTokens";
+import { fileDisplayName } from "@supaterm/shared/path";
 
 import {
   composerChipSizeSuffix,
@@ -15,11 +16,6 @@ import type { MobileThemeVariables } from "./mobileTheme";
 import { msg } from "gt-react-native";
 import { type MessageResolver } from "../i18n/messages";
 
-function basename(path: string): string {
-  const separator = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  return separator >= 0 ? path.slice(separator + 1) : path;
-}
-
 type ComposerEditorToken = ReturnType<typeof composerContextEditorTokens>[number];
 
 function chipLabel(
@@ -32,13 +28,11 @@ function chipLabel(
     case "skill":
       return skillLabels.get(token.value) ?? token.value;
     case "context-reference":
-      return available
-        ? token.label
-        : resolve(msg("{label} · unavailable", { label: token.label }));
+      return available ? token.label : resolve(msg`${{ label: token.label }} · unavailable`);
     case "citation":
       return assistantCitationLabel(token.citation);
     case "mention":
-      return basename(token.value).normalize("NFC");
+      return fileDisplayName(token.value);
   }
 }
 

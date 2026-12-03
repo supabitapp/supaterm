@@ -37,7 +37,7 @@ import { Input } from "./ui/input";
 import { Spinner } from "./ui/spinner";
 import { toastManager } from "./ui/toast";
 import { isImeComposing } from "~/lib/imeComposition";
-import { useGT } from "gt-react";
+import { useGT, select } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
 interface PullRequestThreadDialogProps {
@@ -165,10 +165,7 @@ export function PullRequestThreadDialog({
           message:
             error instanceof Error
               ? error.message
-              : gt(
-                  "Failed to prepare {term, select, mr {merge request} cr {change request} other {pull request}} thread.",
-                  { term },
-                ),
+              : gt`Failed to prepare ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} thread.`,
         });
       }
       return;
@@ -187,13 +184,9 @@ export function PullRequestThreadDialog({
   const validationMessage = !referenceDirty
     ? null
     : reference.trim().length === 0
-      ? gt("Paste a {singular} URL, checkout command, or enter 123 / #123.", {
-          singular: terminology.singular,
-        })
+      ? gt`Paste a ${{ singular: terminology.singular }} URL, checkout command, or enter 123 / #123.`
       : parsedReference === null
-        ? gt("Use a {singular} URL, checkout command, 123, or #123.", {
-            singular: terminology.singular,
-          })
+        ? gt`Use a ${{ singular: terminology.singular }} URL, checkout command, 123, or #123.`
         : null;
   const errorMessage =
     validationMessage ??
@@ -220,34 +213,41 @@ export function PullRequestThreadDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center">
             <SourceControlIcon className="me-2 size-4" />
-            {gt(
-              "Checkout {term, select, mr {merge request} cr {change request} other {pull request}}",
+            {gt`Checkout ${select(
               { term },
-            )}
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}`}
           </DialogTitle>
           <DialogDescription>
-            {gt(
-              "Resolve a {provider} {term, select, mr {merge request} cr {change request} other {pull request}}, then create the draft thread in the main repo or in a dedicated worktree.",
-              { provider: sourceControlPresentation.providerName, term },
-            )}
+            {gt`Resolve a ${{ provider: sourceControlPresentation.providerName }} ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}, then create the draft thread in the main repo or in a dedicated worktree.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-foreground capitalize">
-              {gt("{term, select, mr {merge request} cr {change request} other {pull request}}", {
-                term,
-                $context: "field label, capitalized by CSS",
-              })}
+              {gt({ context: "field label, capitalized by CSS" })`${select(
+                { term },
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )}`}
             </span>
             <Input
               ref={referenceInputRef}
-              placeholder={gt(
-                "{term, select, mr {MR} cr {change request} other {PR}} URL, checkout command, or #42",
-                {
-                  term,
-                },
-              )}
+              placeholder={gt`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} URL, checkout command, or #42`}
               value={reference}
               onChange={(event) => {
                 setReferenceDirty(true);
@@ -293,10 +293,14 @@ export function PullRequestThreadDialog({
           {isResolving ? (
             <div className="flex items-center gap-2 text-muted-foreground text-xs">
               <Spinner size="sm" />
-              {gt(
-                "Resolving {term, select, mr {merge request} cr {change request} other {pull request}}...",
+              {gt`Resolving ${select(
                 { term },
-              )}
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )}...`}
             </div>
           ) : null}
 
@@ -310,7 +314,7 @@ export function PullRequestThreadDialog({
             onClick={() => onOpenChange(false)}
             disabled={preparePullRequestThreadAction.isPending}
           >
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
           <Button
             type="button"
@@ -326,8 +330,8 @@ export function PullRequestThreadDialog({
             }
           >
             {preparingMode === "local"
-              ? gt("Preparing local...")
-              : gt("Local", { $context: "checkout in the main repo" })}
+              ? gt`Preparing local...`
+              : gt({ context: "checkout in the main repo" })`Local`}
           </Button>
           <Button
             type="button"
@@ -343,8 +347,8 @@ export function PullRequestThreadDialog({
             }
           >
             {preparingMode === "worktree"
-              ? gt("Preparing worktree...")
-              : gt("Worktree", { $context: "checkout in a new git worktree" })}
+              ? gt`Preparing worktree...`
+              : gt({ context: "checkout in a new git worktree" })`Worktree`}
           </Button>
         </DialogFooter>
       </DialogPopup>

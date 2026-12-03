@@ -44,9 +44,7 @@ export function planClaudeAccountSave(input: {
   if (adding && configDir.length === 0) {
     return {
       error: m(
-        msg("Enter the {provider} config folder this account is signed in with.", {
-          provider: "Claude",
-        }),
+        msg`Enter the ${{ provider: "Claude" }} config folder this account is signed in with.`,
       ),
     };
   }

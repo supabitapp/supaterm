@@ -3,7 +3,7 @@ import { commands } from "vite-plus/test/browser";
 
 import { initializeI18n } from "../src/i18n/initializeI18n";
 
-initializeI18n(() => {});
+initializeI18n();
 
 declare module "vite-plus/test/browser" {
   interface BrowserCommands {
@@ -13,6 +13,23 @@ declare module "vite-plus/test/browser" {
     pointerUp: () => Promise<void>;
   }
 }
+
+// Files in one browser session share an origin, so storage a previous file persisted (a collapsed
+// sidebar folder, say, or a cached server config) would seed this file's stores when they load.
+// Setup runs before those imports.
+localStorage.clear();
+sessionStorage.clear();
+await Promise.all(
+  (await indexedDB.databases()).map(
+    ({ name }) =>
+      new Promise<void>((resolve, reject) => {
+        if (name === undefined) return resolve();
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      }),
+  ),
+);
 
 // Playwright's mouse outlives each test and each file, so whatever the next test mounts
 // under its last position starts hovered. Registered here rather than in render() so tests

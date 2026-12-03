@@ -61,7 +61,7 @@ test(
       await deleteNow();
       await logsResult.scrollIntoView();
       try {
-        await expect(logsResult).toContainText("Removed 1 rotated logs");
+        await expect(logsResult.getByText("Removed 1 rotated log", { exact: true })).toBeVisible();
       } finally {
         await app.screenshot("rotated-log-cleanup-result");
       }

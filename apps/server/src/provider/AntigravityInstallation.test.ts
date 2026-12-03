@@ -299,6 +299,42 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
           operation: "resolve",
           detail: expect.stringContaining("Antigravity 1.4.5 predates the Antigravity CLI"),
         });
+        // A restart keeps a valid legacy version, so the shared update flow can offer its replacement.
+        const outdated = yield* makeHarness({ baseDir, native: true, archive, platform });
+        expect(yield* outdated.installation.state).toMatchObject({
+          phase: "failed",
+          installedVersion: "1.4.5",
+        });
+        // Blank legacy metadata must not violate ProviderInstallState's non-empty version contract.
+        const blankRecord = yield* makeHarness({ native: true, archive, platform });
+        const blankDirectory = path.join(
+          blankRecord.installation.managedDirectory,
+          "versions",
+          legacyId,
+        );
+        yield* fs.makeDirectory(blankDirectory, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(blankDirectory, ".install-complete.json"),
+          encodeJsonString({
+            releaseId: legacyId,
+            version: "   ",
+            executable: { name: "agy_acp_server.par", bytes: Buffer.byteLength(serverContents) },
+          }),
+        );
+        yield* fs.writeFileString(
+          path.join(blankRecord.installation.managedDirectory, "active.json"),
+          encodeJsonString({ releaseId: legacyId }),
+        );
+        const blankRestarted = yield* makeHarness({
+          baseDir: blankRecord.baseDir,
+          native: true,
+          archive,
+          platform,
+        });
+        expect(yield* blankRestarted.installation.state).toMatchObject({
+          phase: "failed",
+          installedVersion: null,
+        });
         yield* installation.start;
         expect(yield* terminalState(installation)).toMatchObject({
           phase: "succeeded",
@@ -377,6 +413,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
           );
           yield* installation.state;
           expect(requests).toHaveLength(1);
+          yield* installation.checkForUpdate;
+          expect(requests).toHaveLength(1);
+          yield* installation.invalidateUpdateCheck;
+          yield* installation.checkForUpdate;
+          expect(requests).toHaveLength(2);
         } else {
           yield* installation.changes.pipe(Stream.runHead);
           expect(requests).toEqual([]);
@@ -1291,6 +1332,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
         installedVersion: assetVersion,
       });
       expect((yield* installation.resolve()).version).toBe(assetVersion);
+    }),
+  );
+
+  it.effect("retries a transient non-empty directory error on Windows removal", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const removalFailed = yield* Deferred.make<void>();
+      let failRemovalOf: string | null = null;
+      const { installation } = yield* makeHarness({
+        platform: "win32",
+        previous: true,
+        fileSystem: FileSystem.FileSystem.of({
+          ...fs,
+          remove: (target, options) =>
+            Effect.suspend(() => {
+              if (target !== failRemovalOf) return fs.remove(target, options);
+              failRemovalOf = null;
+              return fs
+                .remove(target)
+                .pipe(Effect.tapError(() => Deferred.succeed(removalFailed, undefined)));
+            }),
+        }),
+      });
+      failRemovalOf = installation.managedDirectory;
+
+      const removing = yield* installation.remove().pipe(Effect.forkChild);
+      yield* Deferred.await(removalFailed);
+      yield* TestClock.adjust("250 millis");
+      yield* Fiber.join(removing);
+
+      expect(yield* fs.exists(installation.managedDirectory)).toBe(false);
     }),
   );
 

@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import type { ThreadPullRequestLink } from "@supaterm/contracts";
 import {
   capitalizeTerm,
   sourceControlClients,
@@ -19,6 +20,7 @@ import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
 import { RelativeTime } from "../../components/RelativeTime";
 import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
+import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import type { LinkedPullRequestActions } from "./useLinkedPullRequestActions";
@@ -33,18 +35,23 @@ import {
   pullRequestConflict,
   pullRequestStatus,
 } from "../pull-requests/pullRequestStatus";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, select } from "gt-react-native";
 
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
+
+const NO_LINKS: ReadonlyArray<ThreadPullRequestLink> = [];
 
 export function useLinkedPullRequestLines(
   thread: EnvironmentThreadShell | null,
   runtime: EnvironmentRuntimeState | null,
 ) {
   const supported = runtime?.serverConfig != null;
-  const pullRequests = thread?.pullRequests;
+  const pullRequests = useReconciledThreadPullRequests(
+    thread?.environmentId ?? null,
+    thread?.pullRequests ?? NO_LINKS,
+  );
   return useMemo(() => {
-    const chains = resolveThreadPullRequestChains(supported ? (pullRequests ?? []) : []);
+    const chains = resolveThreadPullRequestChains(supported ? pullRequests : []);
     const open = chains.filter((chain) => chain.layers.some(isOpenLink));
     const done = chains.filter((chain) => !chain.layers.some(isOpenLink));
     return [...pullRequestListLines(open), ...pullRequestListLines(done)];
@@ -96,20 +103,14 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${capitalizeTerm(singular)} ${link.number}, ${snapshot?.title ?? gt("waiting for host state")}${status ? `, ${status.label}` : ""}${conflict ? `, ${conflict.label.toLowerCase()}` : ""}, ${link.repository}${stack ? `, stack of ${stack.size}` : ""}${watching ? ", watching" : ""}${checks ? `, checks ${snapshot?.checksState}` : ""}${review ? `, ${review.accessibleLabel}` : ""}`}
-      accessibilityHint={props.actions ? gt("Touch and hold for actions.") : undefined}
+      accessibilityLabel={`${capitalizeTerm(singular)} ${link.number}, ${snapshot?.title ?? gt`waiting for host state`}${status ? `, ${status.label}` : ""}${conflict ? `, ${conflict.label.toLowerCase()}` : ""}, ${link.repository}${stack ? `, stack of ${stack.size}` : ""}${watching ? ", watching" : ""}${checks ? `, checks ${snapshot?.checksState}` : ""}${review ? `, ${review.accessibleLabel}` : ""}`}
+      accessibilityHint={props.actions ? gt`Touch and hold for actions.` : undefined}
       onPress={() => {
         void props.openPullRequest(link.url).then((opened) => {
           if (!opened)
             Dialog.alert(
-              gt(
-                "{term, select, mr {Unable to open MR} cr {Unable to open change request} other {Unable to open PR}}",
-                { term },
-              ),
-              gt(
-                "{term, select, mr {The merge request could not be opened.} cr {The change request could not be opened.} other {The pull request could not be opened.}}",
-                { term },
-              ),
+              gt`${select({ term }, { mr: "Unable to open MR", cr: "Unable to open change request", other: "Unable to open PR" })}`,
+              gt`${select({ term }, { mr: "The merge request could not be opened.", cr: "The change request could not be opened.", other: "The pull request could not be opened." })}`,
             );
         });
       }}
@@ -179,7 +180,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           numberOfLines={2}
           ellipsizeMode="tail"
         >
-          {snapshot?.title ?? gt("Waiting for host state")}
+          {snapshot?.title ?? gt`Waiting for host state`}
         </Text>
       </View>
     </Pressable>

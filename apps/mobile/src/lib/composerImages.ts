@@ -235,15 +235,10 @@ export function skippedDuplicateAttachmentsMessage(
   if (duplicates.length === 0) return null;
   return duplicates.length === 1
     ? m(
-        msg("Skipped ''{name}'': a file with the same name, type, and size is already attached.", {
-          name: duplicates[0]!.name,
-        }),
+        msg`Skipped '${{ name: duplicates[0]!.name }}': a file with the same name, type, and size is already attached.`,
       )
     : m(
-        msg(
-          "Skipped {count} files: files with the same names, types, and sizes are already attached.",
-          { count: duplicates.length },
-        ),
+        msg`Skipped ${{ count: duplicates.length }} files: files with the same names, types, and sizes are already attached.`,
       );
 }
 
@@ -340,9 +335,7 @@ export async function pickComposerFiles(input: {
     return {
       files: [],
       error: m(
-        msg("You can attach up to {max} files per message.", {
-          max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-        }),
+        msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
       ),
     };
   }
@@ -416,15 +409,12 @@ export async function pickComposerFiles(input: {
       }
       attachments.push(await ownedComposerImageAttachment({ fileUri, name, mimeType }));
     } catch (cause) {
-      error =
-        cause instanceof Error ? cause.message : m(msg("Could not read ''{name}''.", { name }));
+      error = cause instanceof Error ? cause.message : m(msg`Could not read '${{ name }}'.`);
     }
   }
   if (exceededAttachmentLimit) {
     error = m(
-      msg("You can attach up to {max} files per message.", {
-        max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-      }),
+      msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
     );
   }
   return { files: attachments, error };
@@ -462,9 +452,7 @@ export async function pickComposerMedia(input: {
     return {
       attachments: [],
       error: m(
-        msg("You can attach up to {max} attachments per message.", {
-          max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-        }),
+        msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
       ),
     };
   }
@@ -517,9 +505,7 @@ export async function pickComposerMedia(input: {
   for (const asset of result.assets) {
     if (attachments.length >= remainingSlots) {
       error = m(
-        msg("You can attach up to {max} attachments per message.", {
-          max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-        }),
+        msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
       );
       break;
     }
@@ -545,12 +531,12 @@ export async function pickComposerMedia(input: {
         error =
           cause instanceof Error
             ? cause.message
-            : m(msg("Could not read ''{name}''.", { name: asset.fileName ?? "video" }));
+            : m(msg`Could not read '${{ name: asset.fileName ?? "video" }}'.`);
       }
       continue;
     }
     if (asset.type !== "image" && !mimeType?.startsWith("image/")) {
-      error = m(msg("Unsupported file type for ''{name}''.", { name: asset.fileName ?? "image" }));
+      error = m(msg`Unsupported file type for '${{ name: asset.fileName ?? "image" }}'.`);
       continue;
     }
 
@@ -599,7 +585,7 @@ export async function pickComposerMedia(input: {
         };
       }
     } catch {
-      error = m(msg("Failed to read ''{name}''.", { name }));
+      error = m(msg`Failed to read '${{ name }}'.`);
       continue;
     }
 
@@ -619,8 +605,7 @@ export async function pickComposerMedia(input: {
         await ownedComposerImageAttachment({ fileUri, name: image.name, mimeType: image.mimeType }),
       );
     } catch (cause) {
-      error =
-        cause instanceof Error ? cause.message : m(msg("Failed to read ''{name}''.", { name }));
+      error = cause instanceof Error ? cause.message : m(msg`Failed to read '${{ name }}'.`);
     }
   }
 

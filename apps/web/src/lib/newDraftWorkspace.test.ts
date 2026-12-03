@@ -16,6 +16,7 @@ const testState = vi.hoisted(() => ({
   projectFileReads: 0,
   heldProjectFile: null as Promise<SupatermProjectFile | null> | null,
   connectedEnvironmentIds: ["environment-local"] as string[],
+  voiceInputOwnerKey: null as string | null,
 }));
 
 vi.mock("../state/entities", () => ({
@@ -36,6 +37,9 @@ vi.mock("../state/environments", () => ({
   readEnvironmentProviders: () => undefined,
 }));
 vi.mock("../state/olderDoneShelf", () => ({ readUnloadedThreadCount: () => 0 }));
+vi.mock("../speech/voiceInputSession", () => ({
+  hasActiveVoiceInput: (ownerKey: string) => testState.voiceInputOwnerKey === ownerKey,
+}));
 vi.mock("./supatermProjectFileDefaults", () => ({
   readSupatermProjectFile: async () => {
     testState.projectFileReads += 1;
@@ -44,7 +48,7 @@ vi.mock("./supatermProjectFileDefaults", () => ({
   peekSupatermProjectFile: () => undefined,
 }));
 
-import { DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { composerTargetKey, DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
   moveDraftToProject,
   moveWrittenDraftToProject,
@@ -81,6 +85,7 @@ beforeEach(() => {
   testState.projectFileReads = 0;
   testState.heldProjectFile = null;
   testState.connectedEnvironmentIds = ["environment-local"];
+  testState.voiceInputOwnerKey = null;
   useComposerDraftStore.setState({
     draftsByThreadKey: {},
     draftThreadsByThreadKey: {},
@@ -192,6 +197,11 @@ describe("moveDraftToProject", () => {
     store.setPrompt(draftId, "");
     await expect(moveTo(from)).resolves.toBe(false);
     expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(to.id);
+
+    // Dictation still going keeps an empty draft worth moving.
+    testState.voiceInputOwnerKey = composerTargetKey(draftId);
+    await expect(moveTo(from)).resolves.toBe(true);
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(from.id);
   });
 
   it("leaves a draft the user moved elsewhere while the added project's file loaded", async () => {
@@ -219,6 +229,29 @@ describe("moveDraftToProject", () => {
 
     await expect(moving).resolves.toBe(false);
     expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(other.id);
+  });
+
+  it("leaves the draft when the add stops being wanted while the project's file loaded", async () => {
+    testState.projects = [from, to];
+    openDraftInWorktreeOnPinnedBranch();
+    let finishRead: (file: SupatermProjectFile | null) => void = () => {};
+    testState.heldProjectFile = new Promise((resolve) => {
+      finishRead = resolve;
+    });
+    let wanted = true;
+
+    const moving = moveWrittenDraftToProject({
+      draftId,
+      project: to,
+      logicalProjectKey: to.id,
+      serverConfig: serverConfigWith({ defaultThreadEnvMode: null }),
+      isWanted: () => wanted,
+    });
+    wanted = false;
+    finishRead(null);
+
+    await expect(moving).resolves.toBe(false);
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(from.id);
   });
 
   it("leaves a draft that is already being sent where it is", () => {
