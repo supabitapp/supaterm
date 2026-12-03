@@ -159,7 +159,6 @@ describe("extractTerminalLinks", () => {
     ["/(60)", "/(60)"],
     ["/tmp/:[60]", "/tmp/:[60]"],
     ["https://example.com/docs。", "https://example.com/docs"],
-    ["/tmp/a.txt:12，然后", "/tmp/a.txt:12"],
     ["https://example.com/文档。", "https://example.com/文档。"],
   ])("trims only unbalanced closing delimiters from %s", (raw, text) => {
     expect(extractTerminalLinks(`see ${raw}`)).toEqual([
@@ -168,6 +167,7 @@ describe("extractTerminalLinks", () => {
   });
 
   it.each([
+    "./notes（draft）.md:12:7",
     "src/żółć.ts:12:7",
     "żółć/main.ts:12",
     String.raw`żółć\main.ts:12`,
@@ -196,6 +196,8 @@ describe("extractTerminalLinks", () => {
   it.each([
     ["./src/a.js:1:function inner() {", "./src/a.js:1:function", "./src/a.js:1"],
     ["./src/a.js:4:1:function outer() {", "./src/a.js:4:1:function", "./src/a.js:4:1"],
+    ["/tmp/a.txt:12:7，然后", "/tmp/a.txt:12:7，然后", "/tmp/a.txt:12:7"],
+    ["./notes（draft）.md", "./notes（draft）.md", "./notes"],
     ["/app/top.rb:2:in `f': boom (RuntimeError)", "/app/top.rb:2:in", "/app/top.rb:2"],
     ["./data.csv:5:2024-01-01 ok", "./data.csv:5:2024-01-01", "./data.csv:5"],
     ["./src/a.js:7:process.exit(1)", "./src/a.js:7:process.exit(1)", "./src/a.js:7"],

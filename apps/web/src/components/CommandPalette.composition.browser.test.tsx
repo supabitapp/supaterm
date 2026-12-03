@@ -16,6 +16,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { openThreadWorkspaceDialog } from "../state/threadWorkspace";
+import { retainThreadOverlays } from "./chat/threadOverlayRetention";
 
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
@@ -24,6 +25,7 @@ const scopes = vi.hoisted(() => ({
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   addProject: vi.fn(),
+  openProject: vi.fn(),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
@@ -32,6 +34,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.addProject.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
+  scopes.openProject.mockReset().mockResolvedValue(undefined);
 };
 const githubAvailable = {
   versionControlSystems: [],
@@ -78,7 +81,7 @@ vi.mock("../hooks/useHandleNewThread", () => ({
     activeDraftThread: null,
     activeThread: null,
     defaultProjectRef: null,
-    handleNewThread: async () => undefined,
+    handleNewThread: scopes.openProject,
   }),
   useNewThreadHandler: () => async () => undefined,
 }));
@@ -361,11 +364,39 @@ it.each([
   });
   if (row.adds === 2) {
     expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+    expect(scopes.openProject).not.toHaveBeenCalled();
     await act(async () => {
       second.resolve({ _tag: "Success", value: undefined });
       await second.promise;
     });
   }
   expect(scopes.addProject).toHaveBeenCalledTimes(row.adds);
+  expect(scopes.openProject).toHaveBeenCalledOnce();
   await expect.element(input).not.toBeInTheDocument();
+});
+
+it("keeps a workspace folder picker open when an earlier project add finishes", async () => {
+  setup();
+  const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(added.promise);
+  scopes.openProject.mockImplementation(async () => retainThreadOverlays(new Set()));
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByRole("combobox").fill("/workspace/new-project");
+  await userEvent.keyboard("{Enter}");
+  expect(scopes.addProject).toHaveBeenCalledOnce();
+
+  const thread = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread-to-repair"));
+  await act(() => openThreadWorkspaceDialog(thread, "project-directory"));
+  const picker = page.getByPlaceholder("Choose a workspace folder");
+  await picker.fill("/workspace/recovery");
+
+  await act(async () => {
+    added.resolve({ _tag: "Success", value: undefined });
+    await added.promise;
+  });
+
+  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+  await expect.element(picker).toHaveValue("/workspace/recovery");
 });
