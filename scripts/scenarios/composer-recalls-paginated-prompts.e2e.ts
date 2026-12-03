@@ -20,6 +20,12 @@ test(
       await expect(submit).toBeDisabled();
     }
 
+    // Reopening reloads the page, so the last prompt must leave the outbox first.
+    await screen
+      .getByRole("region", "Conversation")
+      .getByText(prompts.at(-1)!, { exact: true })
+      .waitFor();
+    await expect(screen.getByText("Waiting to send", { exact: true })).toBeHidden();
     await supaterm.open(thread);
     try {
       for (const prompt of prompts.toReversed()) {
