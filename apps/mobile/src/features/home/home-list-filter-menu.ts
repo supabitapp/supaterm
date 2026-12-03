@@ -94,7 +94,7 @@ export function buildHomeListFilterMenu(
     items: [
       {
         type: "action",
-        id: "environment:all",
+        id: "all-environments",
         title: resolve(msg("All environments")),
         subtitle: resolve(msg("Show threads from every environment")),
         state: props.selectedEnvironmentId === null ? "on" : "off",
@@ -112,7 +112,7 @@ export function buildHomeListFilterMenu(
       })),
       {
         type: "action",
-        id: "environment:hide-offline",
+        id: "hide-offline-environments",
         title: resolve(msg("Hide offline environments")),
         state: props.hideOfflineEnvironments ? "on" : "off",
         onPress: () => props.onHideOfflineEnvironmentsChange(!props.hideOfflineEnvironments),

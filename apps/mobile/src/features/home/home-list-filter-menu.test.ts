@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { findAppBarMenuItem } from "../../components/ui/menuActionItems";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 import {
   buildHomeListFilterMenu,
@@ -98,4 +99,23 @@ it("offers only switched-on environments, sorted by label", () => {
     { environmentId: "env-desk", label: "Desk", connectionState: "connected" },
     { environmentId: "env-studio", label: "Studio", connectionState: "connected" },
   ]);
+});
+
+it("filters to an environment whose ID is all instead of resetting on Android", () => {
+  const changes: (EnvironmentId | null)[] = [];
+  const items = buildHomeListFilterMenuItems({
+    grouping: "status",
+    onGroupingChange: () => {},
+    environments: [{ environmentId: "all" as EnvironmentId, label: "Alpha" }],
+    projects: [],
+    selectedEnvironmentId: null,
+    selectedProjectKey: null,
+    onEnvironmentChange: (environmentId) => changes.push(environmentId),
+    onProjectChange: () => {},
+    onResetScope: () => {},
+    hideOfflineEnvironments: false,
+    onHideOfflineEnvironmentsChange: () => {},
+  });
+  findAppBarMenuItem(items, "environment:all")?.onPress();
+  expect(changes).toEqual(["all"]);
 });
