@@ -444,20 +444,17 @@ interface PendingRequest {
 const rule = (action: string, effect: Rule["effect"]): Rule => ({ action, resource: "*", effect });
 
 /**
- * OpenCode skips every tool of a server whose name is over 64 characters (its
- * tool namespace limit), and its router rejects adding one over 100, so a
- * thread id that does not fit is replaced by a digest of it.
+ * OpenCode names tools `<server>_<tool>` and models reject names over 64 chars; a short hashed
+ * server name leaves room for the longest Supaterm tool name.
  */
 export const supatermMcpServerName = Effect.fn("supatermMcpServerName")(function* (
   threadId: string,
 ) {
-  const name = `supaterm-${threadId.replaceAll(/[^a-zA-Z0-9_-]/g, "_")}`;
-  if (name.length <= 64) return name;
   const crypto = yield* Digest.Digest;
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(threadId))
     .pipe(Effect.orDie);
-  return `supaterm-${Hex.encode(digest).slice(0, 16)}`;
+  return `supaterm-${Hex.encode(digest).slice(0, 14)}`;
 });
 
 const userMcpServerPrefix = Effect.fn("userMcpServerPrefix")(function* (threadId: string) {
