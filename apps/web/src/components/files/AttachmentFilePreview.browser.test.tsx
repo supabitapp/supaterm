@@ -880,7 +880,10 @@ describe("large text preview recovery", () => {
         <LargeTextViewer src={src} name="latin.txt" delimiter={null} />,
       );
       await vi.waitFor(
-        () => expect(screen.container.querySelector('[role="alert"]')).not.toBeNull(),
+        () =>
+          expect(screen.container.querySelector('[role="alert"]')?.textContent).toContain(
+            "This file is not UTF-8 text.",
+          ),
         10_000,
       );
     } finally {
