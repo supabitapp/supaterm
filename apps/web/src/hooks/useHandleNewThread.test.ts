@@ -222,6 +222,7 @@ vi.mock("../lib/chatThreadActions", async (importOriginal) => ({
   resolveNewThreadModelSelectionOverride: () => null,
 }));
 vi.mock("../providerInstances", () => ({ resolveDefaultProviderModelSelection: () => null }));
+vi.mock("../speech/voiceInputSession", () => ({ hasActiveVoiceInput: () => false }));
 vi.mock("../lib/supatermProjectFileDefaults", () => ({
   readSupatermProjectFile: () => testState.projectFileRead,
   peekSupatermProjectFile: () => undefined,
