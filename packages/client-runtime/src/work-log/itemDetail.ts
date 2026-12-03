@@ -73,12 +73,24 @@ export function isJsonToolText(text: string): boolean {
 }
 
 // Strings match whole so numbers inside them are skipped. Scan only parsed JSON: every string closes.
-const JSON_STRING_OR_NUMBER = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+const JSON_TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]|(-?\d+(?:\.\d+)?)(?:[eE][+-]?\d+)?/g;
 
-/** JSON.parse rounds integers beyond 2^53 and overflows to Infinity, so reformatting would change the value. */
-function hasLossyJsonNumber(json: string): boolean {
-  for (const [token] of json.matchAll(JSON_STRING_OR_NUMBER)) {
-    if (token.startsWith('"')) continue;
+/**
+ * Keep raw JSON when parsing would drop a repeated key, round an integer beyond 2^53,
+ * or overflow to Infinity.
+ */
+function hasLossyJson(json: string): boolean {
+  const objectKeys: Array<Set<unknown> | null> = [];
+  for (const [token, string, colon, mantissa] of json.matchAll(JSON_TOKEN)) {
+    if (token === "{" || token === "[") objectKeys.push(token === "{" ? new Set() : null);
+    else if (token === "}" || token === "]") objectKeys.pop();
+    else if (string !== undefined && colon !== undefined) {
+      const keys = objectKeys.at(-1);
+      const key = parseJson(string);
+      if (keys?.has(key)) return true;
+      keys?.add(key);
+    }
+    if (mantissa === undefined) continue;
     const value = Number(token);
     if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
       return true;
@@ -92,11 +104,11 @@ function prettyJsonText(text: string): string {
   if (!/^[[{]/.test(trimmed)) return text;
   const whole = parseJson(trimmed);
   if (whole !== undefined) {
-    return hasLossyJsonNumber(trimmed) ? text : JSON.stringify(whole, null, 2);
+    return hasLossyJson(trimmed) ? text : JSON.stringify(whole, null, 2);
   }
   const lines = trimmed.split("\n").filter((line) => line.trim());
   const documents = lines.map((line) => parseJson(line.trim()));
-  if (documents.some((document) => document === undefined) || hasLossyJsonNumber(trimmed)) {
+  if (documents.some((document) => document === undefined) || hasLossyJson(trimmed)) {
     return text;
   }
   return documents.map((document) => JSON.stringify(document, null, 2)).join("\n\n");
