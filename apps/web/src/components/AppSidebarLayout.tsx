@@ -115,6 +115,7 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
       "navigation.forward": () => navigateHistory("forward"),
     },
     {
+      capture: true,
       context: () => ({
         ...readRoutePanelsOpen(router),
         usagePageOpen: readUsagePageOpen(router),

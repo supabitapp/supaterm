@@ -338,10 +338,9 @@ const NO_HIDDEN_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
 // Done-tail paging: recent history is the common lookup; the deep tail
 // stays behind an explicit Show more.
-const THREAD_NAVIGATION_COMMANDS: ReadonlyArray<KeybindingCommand> = [
+const THREAD_TRAVERSAL_COMMANDS: ReadonlyArray<KeybindingCommand> = [
   "thread.previous",
   "thread.next",
-  ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
 const DONE_TAIL_INITIAL_COUNT = 10;
 const DONE_TAIL_PAGE_COUNT = 25;
@@ -2901,22 +2900,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return { terminalOpen, previewOpen };
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers thread traversal and jump commands with the dispatcher for the sidebar's lifetime
-  useEffect(
-    () =>
+  useEffect(() => {
+    const scope = (commands: ReadonlyArray<KeybindingCommand>, capture: boolean) =>
       registerCommands(
         Object.fromEntries(
-          THREAD_NAVIGATION_COMMANDS.map((command) => [
+          commands.map((command) => [
             command,
             (invocation: CommandInvocation) => navigateForCommand(command, invocation),
           ]),
         ),
         {
+          capture,
           when: () => !isCommandPaletteOpen() && !isModelPickerOpen(),
           context: () => readRoutePanelsOpen(),
         },
-      ),
-    [],
-  );
+      );
+    // Traversal runs before a focused editor can consume the key. Jumps wait for the
+    // bubble phase, so a focused widget that uses the same keys keeps them.
+    const disposers = [
+      scope(THREAD_TRAVERSAL_COMMANDS, true),
+      scope(THREAD_JUMP_KEYBINDING_COMMANDS, false),
+    ];
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  }, []);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
