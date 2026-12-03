@@ -98,7 +98,7 @@ export function CodexMicroInputDialog<Value extends string>({
               key={selected}
               label={assignLabel}
               selected={getAction(selected)}
-              clearLabel={gt("Clear assignment")}
+              clearLabel={gt`Clear assignment`}
               onSelect={(action) => onAssign(selected, action)}
             />
           </div>

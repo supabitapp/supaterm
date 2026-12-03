@@ -8,8 +8,8 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import { managedCapabilityDenial } from "../contractLabels.ts";
 import { managedSettingDenial } from "../managedPolicy.ts";
@@ -69,13 +69,13 @@ interface TailnetViewInput {
   readonly machineHostname: string;
   readonly now: number;
   readonly managedPolicy?: ManagedPolicySummary | undefined;
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }
 
 export function tailnetAdmissionDescription(
   settings: Pick<TailnetSettings, "admission" | "allowedLogins">,
   ownerLogin: string | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (settings.admission === "tailnet") {
     return resolve(msg("Any device your tailnet's access rules allow can connect."));
@@ -87,34 +87,24 @@ export function tailnetAdmissionDescription(
   if (count === 0) {
     return ownerLogin === null
       ? resolve(msg("Only devices signed in to this machine's Tailscale account can connect."))
-      : resolve(msg("Only devices signed in as {login} can connect.", { login: ownerLogin }));
+      : resolve(msg`Only devices signed in as ${{ login: ownerLogin }} can connect.`);
   }
   return ownerLogin === null
     ? resolve(
-        msg(
-          "{count, plural, =1 {Only devices signed in to this machine's Tailscale account or one other account can connect.} other {Only devices signed in to this machine's Tailscale account or {count} other accounts can connect.}}",
-          { count },
-        ),
+        msg`${plural({ count }, { "=1": "Only devices signed in to this machine's Tailscale account or one other account can connect.", other: part`Only devices signed in to this machine's Tailscale account or ${{ count }} other accounts can connect.` })}`,
       )
     : resolve(
-        msg(
-          "{count, plural, =1 {Only devices signed in as {login} or one other account can connect.} other {Only devices signed in as {login} or {count} other accounts can connect.}}",
-          { count, login: ownerLogin },
-        ),
+        msg`${plural({ count }, { "=1": part`Only devices signed in as ${{ login: ownerLogin }} or one other account can connect.`, other: part`Only devices signed in as ${{ login: ownerLogin }} or ${{ count }} other accounts can connect.` })}`,
       );
 }
 
-function ownerDetail(owner: TailnetOwner, resolve: MFunctionType): string {
+function ownerDetail(owner: TailnetOwner, resolve: M): string {
   return owner.type === "user"
-    ? resolve(msg("Signed in as {login}", { login: owner.login }))
-    : resolve(msg("Tagged {tags}", { tags: owner.tags.join(", ") }));
+    ? resolve(msg`Signed in as ${{ login: owner.login }}`)
+    : resolve(msg`Tagged ${{ tags: owner.tags.join(", ") }}`);
 }
 
-function keyExpiryWarning(
-  keyExpiry: string | null,
-  now: number,
-  resolve: MFunctionType,
-): string | null {
+function keyExpiryWarning(keyExpiry: string | null, now: number, resolve: M): string | null {
   const expiresAt = keyExpiry === null ? Option.none() : DateTime.make(keyExpiry);
   if (Option.isNone(expiresAt)) return null;
   const remaining = DateTime.toEpochMillis(expiresAt.value) - now;
@@ -128,17 +118,14 @@ function keyExpiryWarning(
         ),
       )
     : resolve(
-        msg(
-          "{count, plural, one {Sign-in expires in {count} day. Sign in again, or turn off key expiry for this machine in Tailscale.} other {Sign-in expires in {count} days. Sign in again, or turn off key expiry for this machine in Tailscale.}}",
-          { count: days },
-        ),
+        msg`${plural({ count: days }, { one: part`Sign-in expires in ${{ count: days }} day. Sign in again, or turn off key expiry for this machine in Tailscale.`, other: part`Sign-in expires in ${{ count: days }} days. Sign in again, or turn off key expiry for this machine in Tailscale.` })}`,
       );
 }
 
 function addressNote(
   https: TailnetHttpsState,
   httpsError: string | undefined,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | null {
   switch (https) {
     case "ready":
@@ -150,13 +137,13 @@ function addressNote(
     case "failed":
       return httpsError === undefined
         ? resolve(msg("Couldn't get an HTTPS certificate."))
-        : resolve(msg("Couldn't get an HTTPS certificate. {error}", { error: httpsError }));
+        : resolve(msg`Couldn't get an HTTPS certificate. ${{ error: httpsError }}`);
   }
 }
 
 function unavailableSummary(
   reason: Extract<TailnetStatus, { state: "unavailable" }>["reason"],
-  resolve: MFunctionType,
+  resolve: M,
 ): string {
   switch (reason) {
     case "unsupported-platform":
@@ -195,10 +182,7 @@ export function tailnetView({
       settings.controlUrl === ""
         ? resolve(msg("Reach this machine from your tailnet without the Tailscale app."))
         : resolve(
-            msg(
-              "Reach this machine from your tailnet without the Tailscale app, through the control server at {url}.",
-              { url: settings.controlUrl },
-            ),
+            msg`Reach this machine from your tailnet without the Tailscale app, through the control server at ${{ url: settings.controlUrl }}.`,
           ),
     serveManaged:
       (settings.enabled ? undefined : remoteDenial) ??
@@ -230,7 +214,7 @@ export function tailnetView({
         kind: "starting",
         account: account(
           resolve(msg("Connecting…")),
-          resolve(msg("Joining your tailnet as {hostname}.", { hostname })),
+          resolve(msg`Joining your tailnet as ${{ hostname }}.`),
         ),
       };
     case "needs-login":
@@ -259,7 +243,7 @@ export function tailnetView({
         kind: "crashed",
         account: account(
           resolve(msg("Tailscale stopped")),
-          resolve(msg("{message} Retrying shortly.", { message: status.message })),
+          resolve(msg`${{ message: status.message }} Retrying shortly.`),
         ),
         retryAt: status.retryAt,
       };

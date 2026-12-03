@@ -31,7 +31,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { isConfiguredAcpRegistryAgent } from "./AddProviderInstanceDialog.logic";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "./providerDriverMeta";
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, T, useGT, Var, plural, part } from "gt-react";
 import { m } from "../../i18n/messages";
 
 function errorMessage(error: unknown): string {
@@ -179,7 +179,7 @@ export function AcpRegistrySearchStep({
           </InputGroupAddon>
           {/* Native search inputs clear on Escape even during IME composition. */}
           <InputGroupInput
-            aria-label={gt("Search ACP Registry")}
+            aria-label={gt`Search ACP Registry`}
             maxLength={ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH}
             disabled={preparingId !== null}
             enterKeyHint="search"
@@ -194,7 +194,7 @@ export function AcpRegistrySearchStep({
               event.preventDefault();
               if (query) registry.type("");
             }}
-            placeholder={gt("Search agents…")}
+            placeholder={gt`Search agents…`}
             role="searchbox"
             size="sm"
             type="text"
@@ -225,14 +225,17 @@ export function AcpRegistrySearchStep({
 
       <div className="sr-only" role="status">
         {isInitialSearch
-          ? gt("Searching the ACP Registry.")
+          ? gt`Searching the ACP Registry.`
           : isRefreshing
-            ? gt("Refreshing ACP Registry results.")
+            ? gt`Refreshing ACP Registry results.`
             : results
-              ? gt(
-                  "{count, plural, one {{count} compatible agent found.} other {{count} compatible agents found.}}",
+              ? gt`${plural(
                   { count: resultCount },
-                )
+                  {
+                    one: part`${{ count: resultCount }} compatible agent found.`,
+                    other: part`${{ count: resultCount }} compatible agents found.`,
+                  },
+                )}`
               : ""}
       </div>
 
@@ -293,7 +296,7 @@ function AcpRegistryAgentRow({
   readonly onAdd: (agent: AcpRegistrySearchAgent) => void;
 }) {
   const gt = useGT();
-  const progressLabel = agent.distribution === "binary" ? gt("Downloading") : gt("Preparing");
+  const progressLabel = agent.distribution === "binary" ? gt`Downloading` : gt`Preparing`;
   const aboutUrl = agent.website || agent.repository;
   return (
     <article className="min-w-0 py-2.5">
@@ -321,7 +324,7 @@ function AcpRegistryAgentRow({
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt("About {name}", { name: agent.name })}
+                    aria-label={gt`About ${{ name: agent.name }}`}
                     render={<a href={aboutUrl} target="_blank" rel="noreferrer" />}
                   >
                     <ExternalLinkIcon />
@@ -338,10 +341,10 @@ function AcpRegistryAgentRow({
           <Button
             aria-label={
               alreadyAdded
-                ? gt("Already added {name}", { name: agent.name })
+                ? gt`Already added ${{ name: agent.name }}`
                 : isPreparing
-                  ? gt("{progress} {name}", { progress: progressLabel, name: agent.name })
-                  : gt("Add {name}", { name: agent.name, $context: "verb, adds an agent" })
+                  ? gt`${{ progress: progressLabel }} ${{ name: agent.name }}`
+                  : gt({ context: "verb, adds an agent" })`Add ${{ name: agent.name }}`
             }
             disabled={!canAdd || alreadyAdded}
             onClick={() => onAdd(agent)}
@@ -349,10 +352,10 @@ function AcpRegistryAgentRow({
             variant={isPreparing ? "secondary" : "outline"}
           >
             {alreadyAdded
-              ? gt("Added")
+              ? gt`Added`
               : isPreparing
                 ? progressLabel
-                : gt("Add", { $context: "verb, adds an agent" })}
+                : gt({ context: "verb, adds an agent" })`Add`}
           </Button>
         </div>
       </div>

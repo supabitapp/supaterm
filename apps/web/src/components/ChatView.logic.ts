@@ -97,7 +97,7 @@ import {
   resolveSelectableProviderInstanceEntry,
   type ProviderInstanceEntry,
 } from "../providerInstances";
-import { msg } from "gt-react";
+import { msg, plural } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 
 type ThreadProjection = EnvironmentThread["projection"];
@@ -730,31 +730,43 @@ export function buildExpiredTerminalContextToastCopy(
   if (variant === "empty") {
     return {
       title: resolve(
-        msg(
-          "{count, plural, =1 {Expired terminal context won't be sent} other {Expired terminal contexts won't be sent}}",
+        msg`${plural(
           { count },
-        ),
+          {
+            "=1": "Expired terminal context won't be sent",
+            other: "Expired terminal contexts won't be sent",
+          },
+        )}`,
       ),
       description: resolve(
-        msg(
-          "{count, plural, =1 {Remove it or re-add it to include terminal output.} other {Remove them or re-add them to include terminal output.}}",
+        msg`${plural(
           { count },
-        ),
+          {
+            "=1": "Remove it or re-add it to include terminal output.",
+            other: "Remove them or re-add them to include terminal output.",
+          },
+        )}`,
       ),
     };
   }
   return {
     title: resolve(
-      msg(
-        "{count, plural, =1 {Expired terminal context omitted from message} other {Expired terminal contexts omitted from message}}",
+      msg`${plural(
         { count },
-      ),
+        {
+          "=1": "Expired terminal context omitted from message",
+          other: "Expired terminal contexts omitted from message",
+        },
+      )}`,
     ),
     description: resolve(
-      msg(
-        "{count, plural, =1 {Re-add it if you want that terminal output included.} other {Re-add them if you want that terminal output included.}}",
+      msg`${plural(
         { count },
-      ),
+        {
+          "=1": "Re-add it if you want that terminal output included.",
+          other: "Re-add them if you want that terminal output included.",
+        },
+      )}`,
     ),
   };
 }
@@ -1218,9 +1230,7 @@ export function makeModelDisabledReason(
       resolve,
     );
     return reason
-      ? resolve(
-          msg("{reason} Start a new thread to use this model.", { reason: reason.description }),
-        )
+      ? resolve(msg`${{ reason: reason.description }} Start a new thread to use this model.`)
       : null;
   };
 }
@@ -1497,10 +1507,9 @@ export function sendTitleFallbackLabels(
     terminalContext ? formatTerminalContextLabel(terminalContext) : undefined,
     reviewComment
       ? resolve(
-          msg("Review: {label}", {
-            label: reviewCommentContextLabel(reviewComment, resolve),
-            $context: "title seed for a new thread started from a review comment",
-          }),
+          msg({
+            context: "title seed for a new thread started from a review comment",
+          })`Review: ${{ label: reviewCommentContextLabel(reviewComment, resolve) }}`,
         )
       : undefined,
     previewAnnotation ? previewAnnotationContextLabel(previewAnnotation, resolve) : undefined,

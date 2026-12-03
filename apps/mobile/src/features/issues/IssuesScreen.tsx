@@ -47,25 +47,25 @@ import { IssueListRow } from "./IssueListRow";
 import type { WorkspaceFilterMenu } from "../layout/workspace/workspace-filter-menu";
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
 import { issueListFiltersAtom } from "./issueListFilters";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
-  open: msg("Open", { $context: "issue state" }),
-  closed: msg("Closed", { $context: "issue state" }),
+  open: msg({ context: "issue state" })`Open`,
+  closed: msg({ context: "issue state" })`Closed`,
   all: msg("All states"),
-} as const satisfies Record<IssueListState, string>;
+} as const satisfies Record<IssueListState, string | Msg>;
 const INVOLVEMENT = {
-  all: msg("Everyone", { $context: "issue filter" }),
+  all: msg({ context: "issue filter" })`Everyone`,
   assigned: msg("Assigned to you"),
   authored: msg("Opened by you"),
   mentioned: msg("Mentioning you"),
-} as const satisfies Record<IssueInvolvement, string>;
+} as const satisfies Record<IssueInvolvement, string | Msg>;
 const SORTS = {
   updated: msg("Recently updated"),
-  created: msg("Newest", { $context: "sort order" }),
-} as const satisfies Record<IssueListSort, string>;
+  created: msg({ context: "sort order" })`Newest`,
+} as const satisfies Record<IssueListSort, string | Msg>;
 
 function choices<Value extends string>(
   options: Readonly<Record<Value, string>>,
@@ -192,7 +192,7 @@ export function IssuesScreen(
     ...groups.flatMap((group) => [
       ...(group.tracker.configured
         ? []
-        : [`${group.tracker.host}: ${group.tracker.detail ?? gt("This tracker cannot be read.")}`]),
+        : [`${group.tracker.host}: ${group.tracker.detail ?? gt`This tracker cannot be read.`}`]),
       ...group.errors.map((error) => `${error.projectTitle}: ${error.message}`),
     ]),
   ];
@@ -228,36 +228,35 @@ export function IssuesScreen(
   // One filter menu in the header holds every filter, as the pull request list's does.
   const filterMenu: WorkspaceFilterMenu = {
     title: messages(STATES[state]),
-    accessibilityLabel: gt("Filter issues"),
+    accessibilityLabel: gt`Filter issues`,
     actions: [
       {
         id: "state",
-        title: gt("State", { $context: "issue state filter" }),
+        title: gt({ context: "issue state filter" })`State`,
         subactions: choices(STATES, state, messages, "state"),
       },
       {
         id: "involvement",
-        title: gt("Involvement"),
+        title: gt`Involvement`,
         subactions: choices(INVOLVEMENT, involvement, messages, "involvement"),
       },
       {
         id: "labels",
-        title:
-          labels.length === 0 ? gt("Labels…") : gt("Labels ({count})…", { count: labels.length }),
+        title: labels.length === 0 ? gt`Labels…` : gt`Labels (${{ count: labels.length }})…`,
       },
       {
         id: "assignee",
         title:
           assignee === null
-            ? gt("Assignee…")
-            : gt("Assignee: {name}…", { name: assignee.name ?? assignee.login }),
+            ? gt`Assignee…`
+            : gt`Assignee: ${{ name: assignee.name ?? assignee.login }}…`,
       },
       {
         id: "sort",
-        title: gt("Sort", { $context: "noun, sort order menu" }),
+        title: gt({ context: "noun, sort order menu" })`Sort`,
         subactions: choices(SORTS, sort, messages, "sort"),
       },
-      { id: "reset", title: gt("Reset filters"), attributes: { disabled: !customized } },
+      { id: "reset", title: gt`Reset filters`, attributes: { disabled: !customized } },
     ],
     onPressAction: ({ nativeEvent }) => {
       const [field, value] = nativeEvent.event.split(":");
@@ -338,15 +337,15 @@ export function IssuesScreen(
             <View className="items-center py-5">
               <AppActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel={gt("Loading more issues")}
+                accessibilityLabel={gt`Loading more issues`}
               />
             </View>
           ) : moreFailure ? (
             <View className="items-center gap-2 px-8 py-4">
               <Text className="text-xs text-foreground-muted">{moreFailure}</Text>
               <Button
-                label={gt("Try again")}
-                accessibilityLabel={gt("Retry loading more issues")}
+                label={gt`Try again`}
+                accessibilityLabel={gt`Retry loading more issues`}
                 onPress={() => void loadMore(true)}
               />
             </View>
@@ -354,8 +353,8 @@ export function IssuesScreen(
             // A filtered page can be too short to scroll, which leaves nothing to reach the end of.
             <View className="items-center py-4">
               <Button
-                label={gt("Load more")}
-                accessibilityLabel={gt("Load more issues")}
+                label={gt`Load more`}
+                accessibilityLabel={gt`Load more issues`}
                 onPress={() => void loadMore()}
               />
             </View>
@@ -371,26 +370,26 @@ export function IssuesScreen(
               <EmptyState
                 title={
                   list.error
-                    ? gt("Couldn't load issues")
+                    ? gt`Couldn't load issues`
                     : connected.length > 0
                       ? query
-                        ? gt("No results")
-                        : gt("No matching issues")
+                        ? gt`No results`
+                        : gt`No matching issues`
                       : capable.length > 0
-                        ? gt("Environment offline")
+                        ? gt`Environment offline`
                         : environments.length > 0
-                          ? gt("Issues unavailable")
-                          : gt("Connect an environment")
+                          ? gt`Issues unavailable`
+                          : gt`Connect an environment`
                 }
                 detail={
                   list.error ??
                   (connected.length > 0
-                    ? gt("Issues from your environments' projects appear here.")
+                    ? gt`Issues from your environments' projects appear here.`
                     : capable.length > 0
-                      ? gt("Reconnect to load issues.")
+                      ? gt`Reconnect to load issues.`
                       : environments.length > 0
-                        ? gt("Update the environment's Supaterm server to browse issues.")
-                        : gt("Add an environment in Settings to browse its issues."))
+                        ? gt`Update the environment's Supaterm server to browse issues.`
+                        : gt`Add an environment in Settings to browse its issues.`)
                 }
                 variant="plain"
               />

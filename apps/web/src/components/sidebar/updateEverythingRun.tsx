@@ -368,10 +368,7 @@ function followHandedOffServers(
       }
     };
     const timer = setTimeout(
-      () =>
-        settle(
-          m(msg("Not back after {minutes} minutes", { minutes: HANDOFF_TIMEOUT_MS / 60_000 })),
-        ),
+      () => settle(m(msg`Not back after ${{ minutes: HANDOFF_TIMEOUT_MS / 60_000 }} minutes`)),
       server.startedAt + HANDOFF_TIMEOUT_MS - Date.now(),
     );
     const stopReconnectNudge = Effect.runCallback(
@@ -445,10 +442,7 @@ export function startDesktopUpdateLaunchNotice(): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-            msg("Supaterm is still on {current}. Install {version} again from the update button.", {
-              current: APP_VERSION,
-              version: notAppliedVersion,
-            }),
+            msg`Supaterm is still on ${{ current: APP_VERSION }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
           ),
         }),
       );

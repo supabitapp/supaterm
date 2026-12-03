@@ -80,18 +80,18 @@ export function WorkspacePaneDivider(props: WorkspacePaneDividerProps) {
         accessibilityActions={[
           {
             name: "increment",
-            label: gt("Make pane wider"),
+            label: gt`Make pane wider`,
           },
           {
             name: "decrement",
-            label: gt("Make pane narrower"),
+            label: gt`Make pane narrower`,
           },
         ]}
         accessibilityLabel={props.accessibilityLabel}
         accessibilityRole="adjustable"
         accessibilityValue={{
           now: Math.round(props.currentWidth),
-          text: gt("{width} points wide", { width: Math.round(props.currentWidth) }),
+          text: gt`${{ width: Math.round(props.currentWidth) }} points wide`,
         }}
         onAccessibilityAction={handleAccessibilityAction}
       >

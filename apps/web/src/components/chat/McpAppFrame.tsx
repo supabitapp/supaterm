@@ -270,18 +270,12 @@ export function McpAppFrame(props: {
       commands: readLive,
       confirmTool: async ({ name, title, arguments: args }) =>
         (await ask(
-          gt("Allow {server} to run {tool}?\n{input}", {
-            server: app.server,
-            tool: title ?? name,
-            input: JSON.stringify(args, null, 2),
-          }),
+          gt`Allow ${{ server: app.server }} to run ${{ tool: title ?? name }}?
+${{ input: JSON.stringify(args, null, 2) }}`,
         )) === true,
       confirmDownload: async (files) =>
         (await ask(
-          gt("Save {names} from {server}?", {
-            names: files.map((file) => file.name).join(", "),
-            server: app.server,
-          }),
+          gt`Save ${{ names: files.map((file) => file.name).join(", ") }} from ${{ server: app.server }}?`,
         )) === true,
       saveFile: ({ name, mimeType, bytes }) =>
         saveBlob(new Blob([bytes.slice()], { type: mimeType }), name),
@@ -304,7 +298,8 @@ export function McpAppFrame(props: {
         if (send === undefined)
           throw new McpAppHostRefusal({ message: "Messages are not available here." });
         const approved = await ask(
-          gt("Send this message from {server}?\n{text}", { server: app.server, text }),
+          gt`Send this message from ${{ server: app.server }}?
+${{ text }}`,
         );
         if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         await send(text);
@@ -414,7 +409,7 @@ export function McpAppFrame(props: {
           >
             <span className="truncate">{app.server}</span>
             <Button
-              aria-label={gt("Exit full screen")}
+              aria-label={gt`Exit full screen`}
               size="icon-sm"
               variant="ghost"
               onClick={() => setDisplayMode("inline")}

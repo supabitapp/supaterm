@@ -226,15 +226,13 @@ export function DraftProjectPicker({
   };
 
   const noProjectItem =
-    scratchWorkspaceRoot === null
-      ? undefined
-      : { value: NO_PROJECT_VALUE, label: gt("No project") };
+    scratchWorkspaceRoot === null ? undefined : { value: NO_PROJECT_VALUE, label: gt`No project` };
   // Pinning from a row keeps rows in place while the picker is open.
   const pickerItems = useOrderWhileOpen(
     [
       ...(noProjectItem ? [noProjectItem] : []),
       ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
-      { value: "add-project", label: gt("Add project") },
+      { value: "add-project", label: gt`Add project` },
     ],
     (item) => item.value,
     projectMenuOpen,
@@ -299,8 +297,8 @@ export function DraftProjectPicker({
     },
   });
   const triggerLabel = isScratchDraft
-    ? gt("No project")
-    : (activeProjectTitle ?? gt("Choose a project"));
+    ? gt`No project`
+    : (activeProjectTitle ?? gt`Choose a project`);
 
   if (!canChooseProject) {
     return (
@@ -311,7 +309,7 @@ export function DraftProjectPicker({
         onClick={openAddProject}
       >
         <FolderPlusIcon className="size-3 shrink-0" />
-        <ComposerContextLabel>{activeProjectTitle ?? gt("Add project")}</ComposerContextLabel>
+        <ComposerContextLabel>{activeProjectTitle ?? gt`Add project`}</ComposerContextLabel>
       </ComposerControl>
     );
   }
@@ -348,7 +346,7 @@ export function DraftProjectPicker({
             render={
               <ComboboxTrigger
                 render={<ComposerControl size="xs" />}
-                aria-label={gt("Project: {project}", { project: triggerLabel })}
+                aria-label={gt`Project: ${{ project: triggerLabel }}`}
                 data-draft-project-trigger=""
                 className="min-w-0 max-w-full active:scale-100"
               />
@@ -373,8 +371,8 @@ export function DraftProjectPicker({
         <ComboboxPopup side="top" align="start" {...composerMenuProps}>
           <ComboboxSearchInput
             autoFocus
-            aria-label={gt("Search projects")}
-            placeholder={gt("Search projects...")}
+            aria-label={gt`Search projects`}
+            placeholder={gt`Search projects...`}
             value={projectQuery}
             onChange={(event) => setProjectQuery(event.target.value)}
             onKeyDown={(event) => {

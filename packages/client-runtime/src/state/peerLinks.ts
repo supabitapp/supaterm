@@ -25,8 +25,8 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 /** The environment a client reads through, and the linked environment's thread it reads. */
 export interface LinkedThreadViewTarget {
@@ -290,10 +290,7 @@ export function peerLinkHealth(link: PeerLinkSummary, now: DateTime.Utc): PeerLi
 }
 
 /** How a link's health reads in settings. */
-export function peerLinkHealthText(
-  health: PeerLinkHealth,
-  resolve: MFunctionType = mFallback,
-): string {
+export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mFallback): string {
   switch (health.kind) {
     case "expired":
       return resolve(msg("Expired. Link it again."));
@@ -303,12 +300,9 @@ export function peerLinkHealthText(
       return health.detail;
     case "reachable":
       return health.expiresInDays === null
-        ? resolve(msg("Reachable", { $context: "linked environment status" }))
+        ? resolve(msg({ context: "linked environment status" })`Reachable`)
         : resolve(
-            msg(
-              "{days, plural, one {Expires in {days} day. Link it again to renew.} other {Expires in {days} days. Link it again to renew.}}",
-              { days: health.expiresInDays },
-            ),
+            msg`${plural({ days: health.expiresInDays }, { one: part`Expires in ${{ days: health.expiresInDays }} day. Link it again to renew.`, other: part`Expires in ${{ days: health.expiresInDays }} days. Link it again to renew.` })}`,
           );
   }
 }

@@ -62,7 +62,7 @@ export function PullRequestCommentBody({
             setExpanded(!expanded);
           }}
         >
-          {expanded ? gt("Show less") : gt("Show full comment")}
+          {expanded ? gt`Show less` : gt`Show full comment`}
         </Button>
       ) : null}
     </div>

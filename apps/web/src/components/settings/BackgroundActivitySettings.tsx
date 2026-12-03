@@ -35,7 +35,7 @@ import {
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, string> = {
   balanced: msg("Balanced"),
@@ -45,9 +45,12 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, stri
 
 type BackgroundActivityProfileOption = BackgroundActivityProfile | "advanced";
 
-const BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS: Record<BackgroundActivityProfileOption, string> = {
+const BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS: Record<
+  BackgroundActivityProfileOption,
+  string | Msg
+> = {
   ...BACKGROUND_ACTIVITY_PROFILE_LABELS,
-  advanced: msg("Advanced", { $context: "background activity power profile" }),
+  advanced: msg({ context: "background activity power profile" })`Advanced`,
 };
 
 const BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS: Record<BackgroundActivityProfile, string> = {
@@ -156,7 +159,7 @@ function BackgroundActivityAdvancedDialog({
                 <SelectTrigger
                   size="sm"
                   className="w-full sm:w-40"
-                  aria-label={gt("Shared background policy")}
+                  aria-label={gt`Shared background policy`}
                 >
                   <SelectValue>{m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeProfile])}</SelectValue>
                 </SelectTrigger>
@@ -185,9 +188,7 @@ function BackgroundActivityAdvancedDialog({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
-                  label={gt("Git fetch interval", {
-                    $context: "setting name in number field labels",
-                  })}
+                  label={gt({ context: "setting name in number field labels" })`Git fetch interval`}
                   value={automaticGitFetchIntervalSeconds}
                   min={0}
                   step={5}
@@ -222,9 +223,9 @@ function BackgroundActivityAdvancedDialog({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
-                  label={gt("provider health interval", {
-                    $context: "setting name in number field labels",
-                  })}
+                  label={gt({
+                    context: "setting name in number field labels",
+                  })`provider health interval`}
                   value={providerHealthRefreshIntervalSeconds}
                   min={0}
                   step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
@@ -256,9 +257,9 @@ function BackgroundActivityAdvancedDialog({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
-                  label={gt("active host power interval", {
-                    $context: "setting name in number field labels",
-                  })}
+                  label={gt({
+                    context: "setting name in number field labels",
+                  })`active host power interval`}
                   value={hostPowerMonitorActiveIntervalSeconds}
                   min={5}
                   step={5}
@@ -290,9 +291,9 @@ function BackgroundActivityAdvancedDialog({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
-                  label={gt("idle host power interval", {
-                    $context: "setting name in number field labels",
-                  })}
+                  label={gt({
+                    context: "setting name in number field labels",
+                  })`idle host power interval`}
                   value={hostPowerMonitorIdleIntervalSeconds}
                   min={5}
                   step={30}
@@ -373,9 +374,7 @@ export function BackgroundActivitySettingsRow() {
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
   const backgroundActivityDescription =
     backgroundActivityProfileOption === "advanced"
-      ? gt("Uses custom intervals. Shared policy: {profile}.", {
-          profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]),
-        })
+      ? gt`Uses custom intervals. Shared policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
       : m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile]);
   const canResetBackgroundActivity = !Equal.equals(
     settings.backgroundActivity,
@@ -391,9 +390,7 @@ export function BackgroundActivitySettingsRow() {
         <span className="inline-flex items-center gap-1.5">
           {searchableSetting("background-activity").title}
           <PolicyTooltip>
-            {gt(
-              "This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.",
-            )}
+            {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}
           </PolicyTooltip>
         </span>
       }
@@ -401,7 +398,7 @@ export function BackgroundActivitySettingsRow() {
       resetAction={
         canResetBackgroundActivity ? (
           <SettingResetButton
-            label={gt("background activity", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`background activity`}
             onClick={() => updateSettings(resetBackgroundActivitySettings())}
           />
         ) : null
@@ -423,12 +420,12 @@ export function BackgroundActivitySettingsRow() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-40"
-              aria-label={gt("Background activity profile")}
+              aria-label={gt`Background activity profile`}
             >
               <SelectValue>
                 {(value: BackgroundActivityProfileOption | null) =>
                   value === null
-                    ? gt("Mixed", { $context: "settings differ between environments" })
+                    ? gt({ context: "settings differ between environments" })`Mixed`
                     : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[value])
                 }
               </SelectValue>
@@ -446,7 +443,7 @@ export function BackgroundActivitySettingsRow() {
               <SelectItem hideIndicator value="advanced" disabled={!isEnvironmentScope}>
                 {isEnvironmentScope
                   ? m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS.advanced)
-                  : gt("Advanced (one environment)")}
+                  : gt`Advanced (one environment)`}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -457,7 +454,7 @@ export function BackgroundActivitySettingsRow() {
                   <Button
                     size="icon-sm"
                     variant="outline"
-                    aria-label={gt("Configure advanced background activity")}
+                    aria-label={gt`Configure advanced background activity`}
                     onClick={() => setBackgroundActivityDialogOpen(true)}
                   >
                     <SettingsIcon className="size-4" />

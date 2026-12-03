@@ -274,7 +274,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
           activeThreadId,
           error instanceof Error
             ? error.message
-            : m(msg('Failed to run script "{name}".', { name: script.name })),
+            : m(msg`Failed to run script "${{ name: script.name }}".`),
         );
       }
       return;
@@ -307,7 +307,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
           activeThreadId,
           error instanceof Error
             ? error.message
-            : m(msg('Failed to run script "{name}".', { name: script.name })),
+            : m(msg`Failed to run script "${{ name: script.name }}".`),
         );
       }
       return;

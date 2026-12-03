@@ -38,7 +38,7 @@ export function ThreadHeader(props: {
   const actions: AppBarAction[] = props.hasThreadCwd
     ? [
         {
-          accessibilityLabel: filesVisible ? gt("Close files") : gt("Open files"),
+          accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
           icon: "folder",
           selected: filesVisible,
           disabled: !props.gitControls.canOpenFiles,
@@ -51,7 +51,7 @@ export function ThreadHeader(props: {
   const pinsMenu: AppBarMenu | null =
     pinnedMessages?.length && onJumpToPinnedMessage
       ? {
-          title: gt("Pinned messages"),
+          title: gt`Pinned messages`,
           icon: "pin",
           items: pinnedMessages.map((pin) => ({
             id: pin.itemId,
@@ -74,7 +74,7 @@ export function ThreadHeader(props: {
       backInSplitView={
         props.onReturnToThread
           ? {
-              accessibilityLabel: gt("Return to chat"),
+              accessibilityLabel: gt`Return to chat`,
               icon: "chevron.left",
               onPress: props.onReturnToThread,
             }

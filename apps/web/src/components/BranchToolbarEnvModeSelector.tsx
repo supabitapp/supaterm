@@ -72,10 +72,10 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       : null;
   const workspaceDisplayName = resolveWorkspaceDisplayName(workspacePath);
   // The panel names the workspace kind only when it is not the project folder.
-  const workspaceKind = activeWorktreePath ? gt("Worktree") : null;
-  const lockedWorkspaceKind = forceNewWorktree ? gt("Worktree") : workspaceKind;
+  const workspaceKind = activeWorktreePath ? gt`Worktree` : null;
+  const lockedWorkspaceKind = forceNewWorktree ? gt`Worktree` : workspaceKind;
   const selectWorkspaceKind =
-    effectiveEnvMode === "worktree" && !activeWorktreePath ? gt("Create") : workspaceKind;
+    effectiveEnvMode === "worktree" && !activeWorktreePath ? gt`Create` : workspaceKind;
   const composerFloatingLayerProps = useComposerMenuProps();
   const workspaceShortcut = useShortcutLabel(
     displayMode === "toolbar" ? "composer.workspace" : null,
@@ -103,7 +103,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     event.stopPropagation();
     void api.contextMenu
       .show(
-        [{ id: "copy-path", label: gt("Copy full path"), icon: "copy" }],
+        [{ id: "copy-path", label: gt`Copy full path`, icon: "copy" }],
         { x: event.clientX, y: event.clientY },
         contextMenuSourceOf(event),
       )
@@ -115,8 +115,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: gt("Failed to copy path"),
-                description: error instanceof Error ? error.message : gt("An error occurred."),
+                title: gt`Failed to copy path`,
+                description: error instanceof Error ? error.message : gt`An error occurred.`,
               }),
             );
           },
@@ -189,7 +189,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         <TooltipTrigger render={lockedRow} />
         <TooltipPopup side={displayMode === "panel" ? "left" : undefined}>
           {forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? gt`Each model starts in its own worktree.`
             : (workspacePath ??
               activeWorktreePath ??
               resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))}
@@ -221,7 +221,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <ThreadDetailsComboboxControl
               panel={displayMode === "panel"}
               className="min-w-0 shrink"
-              aria-label={gt("Workspace")}
+              aria-label={gt`Workspace`}
               data-composer-shortcut="composer.workspace"
               data-composer-context-control
               onMouseDownCapture={stopContextMenuMouseDown}
@@ -273,8 +273,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       >
         <ComboboxSearchInput
           autoFocus
-          aria-label={gt("Search workspaces")}
-          placeholder={gt("Search workspaces...")}
+          aria-label={gt`Search workspaces`}
+          placeholder={gt`Search workspaces...`}
         />
         <ComboboxEmpty>
           <T>No matches found.</T>
@@ -323,7 +323,7 @@ function WorkspaceBranchCopyRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy branch name"),
+          title: gt`Failed to copy branch name`,
           description: error.message,
         }),
       );
@@ -336,7 +336,7 @@ function WorkspaceBranchCopyRow({
         render={
           <ThreadDetailsControl
             className="group/branch-copy"
-            aria-label={gt("Copy branch name: {branch}", { branch })}
+            aria-label={gt`Copy branch name: ${{ branch }}`}
             data-composer-context-control
             onClick={() => copyToClipboard(branch)}
             onContextMenu={onContextMenu}
@@ -349,7 +349,7 @@ function WorkspaceBranchCopyRow({
           <FolderGitIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         )}
         <ComposerContextLabel displayMode="panel">
-          <span aria-live="polite">{isCopied ? gt("Copied") : branch}</span>
+          <span aria-live="polite">{isCopied ? gt`Copied` : branch}</span>
         </ComposerContextLabel>
         <CopyIcon
           aria-hidden

@@ -47,10 +47,10 @@ import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
 import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
-const SCRIPT_ICONS: Array<{ id: ProjectScriptIcon; label: string }> = [
-  { id: "play", label: msg("Play", { $context: "icon name, play symbol" }) },
+const SCRIPT_ICONS: Array<{ id: ProjectScriptIcon; label: string | Msg }> = [
+  { id: "play", label: msg({ context: "icon name, play symbol" })`Play` },
   { id: "test", label: msg("Test") },
   { id: "lint", label: msg("Lint") },
   { id: "configure", label: msg("Configure") },
@@ -239,24 +239,24 @@ function ProjectScriptEditorForm({
     event.preventDefault();
     if (pendingSubmissionRef.current !== null) return;
     if (!readEnvironmentScope(environmentId, editScope)) {
-      setValidationError(gt("This connection cannot change project actions."));
+      setValidationError(gt`This connection cannot change project actions.`);
       return;
     }
     const changesKeybinding =
       (keybinding.trim() || null) !== (request.initial.keybinding?.trim() || null);
     const canChangeKeybinding = readEnvironmentScope(environmentId, AuthSettingsWriteScope);
     if (changesKeybinding && !canChangeKeybinding) {
-      setValidationError(gt("This connection cannot change keyboard shortcuts."));
+      setValidationError(gt`This connection cannot change keyboard shortcuts.`);
       return;
     }
     const trimmedName = name.trim();
     const trimmedCommand = command.trim();
     if (trimmedName.length === 0) {
-      setValidationError(gt("Name is required."));
+      setValidationError(gt`Name is required.`);
       return;
     }
     if (trimmedCommand.length === 0) {
-      setValidationError(gt("Command is required."));
+      setValidationError(gt`Command is required.`);
       return;
     }
 
@@ -289,7 +289,7 @@ function ProjectScriptEditorForm({
         autoOpenPreview: trimmedPreviewUrl.length > 0 ? autoOpenPreview : false,
       } satisfies NewProjectScriptInput;
     } catch (error) {
-      setValidationError(error instanceof Error ? error.message : gt("Failed to save action."));
+      setValidationError(error instanceof Error ? error.message : gt`Failed to save action.`);
       return;
     }
 
@@ -303,9 +303,7 @@ function ProjectScriptEditorForm({
         if (result._tag === "Failure") {
           if (!isAtomCommandInterrupted(result)) {
             const error = squashAtomCommandFailure(result);
-            setValidationError(
-              error instanceof Error ? error.message : gt("Failed to save action."),
-            );
+            setValidationError(error instanceof Error ? error.message : gt`Failed to save action.`);
           }
         } else {
           close();
@@ -313,7 +311,7 @@ function ProjectScriptEditorForm({
       }
     } catch (error) {
       if (pendingSubmissionRef.current === submission) {
-        setValidationError(error instanceof Error ? error.message : gt("Failed to save action."));
+        setValidationError(error instanceof Error ? error.message : gt`Failed to save action.`);
       }
     }
     if (pendingSubmissionRef.current === submission) {
@@ -345,7 +343,7 @@ function ProjectScriptEditorForm({
                         type="button"
                         variant="outline"
                         className="size-9 shrink-0"
-                        aria-label={gt("Choose icon")}
+                        aria-label={gt`Choose icon`}
                       />
                     }
                   >
@@ -380,7 +378,7 @@ function ProjectScriptEditorForm({
                 <Input
                   id="script-name"
                   autoFocus
-                  placeholder={gt("Test", { $context: "example action name" })}
+                  placeholder={gt({ context: "example action name" })`Test`}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
@@ -393,7 +391,7 @@ function ProjectScriptEditorForm({
               <Input
                 id="script-keybinding"
                 disabled={!canWriteSettings}
-                placeholder={gt("Press shortcut")}
+                placeholder={gt`Press shortcut`}
                 value={keybinding}
                 readOnly
                 onKeyDown={captureKeybinding}
@@ -499,7 +497,7 @@ function ProjectScriptEditorForm({
             onDelete={() => {
               if (!request.scriptId) return;
               if (!readEnvironmentScope(environmentId, editScope)) {
-                setValidationError(gt("This connection cannot change project actions."));
+                setValidationError(gt`This connection cannot change project actions.`);
                 return;
               }
               close();
@@ -541,14 +539,14 @@ function DeleteActionButton({
             disabled={disabled}
             {...confirm.bind("delete", onDelete)}
           >
-            <InlineConfirmLabel armed={armed} idle="Delete" confirm={gt("Confirm delete")} />
+            <InlineConfirmLabel armed={armed} idle="Delete" confirm={gt`Confirm delete`} />
           </Button>
         }
       />
       <TooltipPopup>
         {armed
-          ? gt("Click again to delete “{name}”. This can’t be undone.", { name })
-          : gt("Delete this action")}
+          ? gt`Click again to delete “${{ name }}”. This can’t be undone.`
+          : gt`Delete this action`}
       </TooltipPopup>
     </Tooltip>
   );

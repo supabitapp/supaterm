@@ -51,8 +51,8 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
         props.focusable === false
           ? undefined
           : props.display
-            ? gt("Display equation")
-            : gt("Inline equation")
+            ? gt`Display equation`
+            : gt`Inline equation`
       }
     >
       <span
@@ -63,8 +63,8 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
           !scrollable
             ? undefined
             : props.display
-              ? gt("Scroll display equation")
-              : gt("Scroll inline equation")
+              ? gt`Scroll display equation`
+              : gt`Scroll inline equation`
         }
       >
         <span

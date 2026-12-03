@@ -226,7 +226,7 @@ export function ReopenClosedViewShortcut() {
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt("Could not reopen view"),
+          title: gt`Could not reopen view`,
           description: error instanceof Error ? error.message : String(error),
         });
       });

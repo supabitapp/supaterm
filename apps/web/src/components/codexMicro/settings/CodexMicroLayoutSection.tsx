@@ -153,7 +153,7 @@ export function CodexMicroLayoutSection({ state }: { state: CodexMicroDeviceStat
           layout={settings.layout}
           agentKeys={agentKeys}
           agentKeyHint={
-            customAssignments ? undefined : gt("Change what agent keys follow in Options")
+            customAssignments ? undefined : gt`Change what agent keys follow in Options`
           }
           knobLabel={m(codexMicroEncoderModeOption(settings.layout.encoderMode).label)}
           lights={codexMicroStatusLights(settings.enabled, state, m)}

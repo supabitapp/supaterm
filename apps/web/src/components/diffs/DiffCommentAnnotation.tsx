@@ -101,7 +101,7 @@ export function DiffCommentAnnotation({
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={gt("Delete comment")}
+              aria-label={gt`Delete comment`}
               onClick={onDelete}
             >
               <TrashIcon className="size-3" />
@@ -139,8 +139,8 @@ export function DiffCommentAnnotation({
         readOnly={speech?.freezesEditor}
         value={displayedText}
         dir={textDirection(displayedText)}
-        placeholder={placeholder ?? gt("Add a comment…")}
-        aria-label={gt("Comment on lines {rangeLabel}", { rangeLabel })}
+        placeholder={placeholder ?? gt`Add a comment…`}
+        aria-label={gt`Comment on lines ${{ rangeLabel }}`}
         onValueChange={changeText}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;
@@ -195,7 +195,7 @@ export function DiffCommentAnnotation({
           }
           onClick={() => submit(speech, onComment)}
         >
-          {submitLabel ?? gt("Comment", { $context: "verb, submit button" })}
+          {submitLabel ?? gt({ context: "verb, submit button" })`Comment`}
         </Button>
       </div>
     </div>

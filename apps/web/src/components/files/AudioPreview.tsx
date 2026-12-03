@@ -96,13 +96,13 @@ function AudioChip(props: AudioPreviewProps) {
   const open = props.onOpen ?? (props.failed ? props.onRetry : undefined);
   const action = props.failed
     ? props.onOpen
-      ? gt("Open", { $context: "verb, opens an audio file" })
-      : gt("Retry")
+      ? gt({ context: "verb, opens an audio file" })`Open`
+      : gt`Retry`
     : loading
-      ? gt("Loading")
+      ? gt`Loading`
       : playing
-        ? gt("Pause", { $context: "verb, pauses audio playback" })
-        : gt("Play");
+        ? gt({ context: "verb, pauses audio playback" })`Pause`
+        : gt`Play`;
   // The icon set has no pause glyph, so the playing state shows stop.
   const Icon = props.failed
     ? TriangleAlertIcon
@@ -118,7 +118,7 @@ function AudioChip(props: AudioPreviewProps) {
       {...(props.failed ? { state: "invalid" as const } : {})}
       {...(props.variant === "bubble" ? { shape: "bubble" as const } : {})}
       className="relative isolate overflow-hidden has-[button:enabled]:hover:border-(--context-chip-border-hover) has-[button:enabled]:hover:bg-(--context-chip-accent)/17"
-      title={props.failed ? gt("Audio unavailable. Open the file or retry playback.") : props.name}
+      title={props.failed ? gt`Audio unavailable. Open the file or retry playback.` : props.name}
     >
       <span
         aria-hidden
@@ -129,8 +129,8 @@ function AudioChip(props: AudioPreviewProps) {
         className="ml-0 [&_svg]:size-[1.17em]"
         aria-label={
           props.failed
-            ? gt("Audio unavailable. {action} {name}", { action, name: props.name })
-            : gt("{action} {name}", { action, name: props.name })
+            ? gt`Audio unavailable. ${{ action }} ${{ name: props.name }}`
+            : gt`${{ action }} ${{ name: props.name }}`
         }
         disabled={loading}
         onClick={() => {
@@ -158,8 +158,8 @@ function AudioChip(props: AudioPreviewProps) {
             onClick={open}
             aria-label={
               props.failed && !props.onOpen
-                ? gt("Retry {name}", { name: props.name })
-                : gt("Preview {name}", { name: props.name })
+                ? gt`Retry ${{ name: props.name }}`
+                : gt`Preview ${{ name: props.name }}`
             }
           >
             {middleTruncateAttachmentName(props.name)}
@@ -170,7 +170,7 @@ function AudioChip(props: AudioPreviewProps) {
       </ContextChipLabel>
       <span dir="ltr" className="shrink-0 text-3xs text-current">
         {props.failed
-          ? gt("Unavailable")
+          ? gt`Unavailable`
           : loading
             ? "..."
             : duration > 0

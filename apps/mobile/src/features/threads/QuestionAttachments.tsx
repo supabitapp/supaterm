@@ -168,12 +168,12 @@ export function QuestionAttachments(props: {
       )
       .then((result) => {
         const problems = attachProblems(result);
-        if (problems.length) Dialog.alert(gt("Could not paste image"), problems.join("\n\n"));
+        if (problems.length) Dialog.alert(gt`Could not paste image`, problems.join("\n\n"));
       })
       .catch((error) =>
         Dialog.alert(
-          gt("Could not paste image"),
-          error instanceof Error ? error.message : gt("Try again."),
+          gt`Could not paste image`,
+          error instanceof Error ? error.message : gt`Try again.`,
         ),
       )
       .finally(preparation.finish);
@@ -206,13 +206,13 @@ export function QuestionAttachments(props: {
         append: (attachments) => append(key, attachments),
       });
       const problems = attachProblems(result);
-      if (problems.length) Dialog.alert(gt("Could not attach file"), problems.join("\n\n"));
+      if (problems.length) Dialog.alert(gt`Could not attach file`, problems.join("\n\n"));
     });
     if (AsyncResult.isFailure(picked)) {
       const error = squashAtomCommandFailure(picked);
       Dialog.alert(
-        gt("Could not attach file"),
-        error instanceof Error ? error.message : gt("Try again."),
+        gt`Could not attach file`,
+        error instanceof Error ? error.message : gt`Try again.`,
       );
     }
   };
@@ -272,7 +272,7 @@ export function QuestionAttachments(props: {
               focusedRef.current = false;
               onInputFocusChange?.(false);
             }}
-            placeholder={gt("Or type a custom answer")}
+            placeholder={gt`Or type a custom answer`}
             className={canAttach ? "min-h-[54px] pl-12 pr-12" : "min-h-[54px] pr-12"}
           />
         </TextInputWrapper>

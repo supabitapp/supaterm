@@ -160,10 +160,8 @@ export function TimelineMinimap({
           <button
             aria-label={
               activeItem?.pin
-                ? gt("Jump to pinned message: {preview}", { preview: activeItem.pin.preview })
-                : gt("Jump to message: {text}", {
-                    text: activeItem?.userText ?? gt("User message"),
-                  })
+                ? gt`Jump to pinned message: ${{ preview: activeItem.pin.preview }}`
+                : gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`
             }
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             onBlur={() => setActiveIndex(null)}
@@ -313,7 +311,7 @@ function TimelineMinimapNavigationButton({
 }) {
   const gt = useGT();
   const previous = direction === "previous";
-  const label = previous ? gt("Previous turn") : gt("Next turn");
+  const label = previous ? gt`Previous turn` : gt`Next turn`;
   const Icon = previous ? ChevronUpIcon : ChevronDownIcon;
 
   return (

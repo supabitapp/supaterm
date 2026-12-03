@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
@@ -88,9 +88,7 @@ export function ThreadOutboxControl({
     const result = await settlePromise(action);
     if (result._tag === "Failure") {
       const cause = squashAtomCommandFailure(result);
-      setError(
-        cause instanceof Error ? cause.message : gt("Could not update the pending message."),
-      );
+      setError(cause instanceof Error ? cause.message : gt`Could not update the pending message.`);
     }
     setBusy(false);
   }
@@ -110,10 +108,7 @@ export function ThreadOutboxControl({
     <ComposerBanner.Drawer open={open}>
       <ComposerBanner.Root
         role="region"
-        aria-label={gt(
-          "{count, plural, one {{count} pending message} other {{count} pending messages}}",
-          { count: pending.length },
-        )}
+        aria-label={gt`${plural({ count: pending.length }, { one: part`${{ count: pending.length }} pending message`, other: part`${{ count: pending.length }} pending messages` })}`}
         variant={header.variant}
       >
         <ComposerBanner.Row>
@@ -152,7 +147,7 @@ export function ThreadOutboxControl({
                         {replaceComposerContextReferences(
                           entry.payload.input.message.text,
                           (reference) => reference.label,
-                        ) || gt("Attachment")}
+                        ) || gt`Attachment`}
                       </span>
                       {deliveryError ? (
                         <span className="block text-muted-foreground">{deliveryError}</span>
@@ -191,7 +186,7 @@ export function ThreadOutboxControl({
                       <Button
                         size="xs"
                         variant="ghost"
-                        aria-label={gt("Cancel editing pending message")}
+                        aria-label={gt`Cancel editing pending message`}
                         disabled={busy}
                         onClick={() => props.onCancelEdit()}
                       >
@@ -201,7 +196,7 @@ export function ThreadOutboxControl({
                       <Button
                         size="icon-xs"
                         variant="ghost-muted"
-                        aria-label={gt("Edit pending message")}
+                        aria-label={gt`Edit pending message`}
                         disabled={busy || !canChangeEntry(entry) || props.editingMessageId !== null}
                         onClick={() => {
                           void act(() => props.onEditMessage(entry));
@@ -214,7 +209,7 @@ export function ThreadOutboxControl({
                       <Button
                         size="icon-xs"
                         variant="ghost-muted"
-                        aria-label={gt("Cancel pending message")}
+                        aria-label={gt`Cancel pending message`}
                         disabled={busy || !canChange}
                         onClick={() => {
                           void act(async () => {

@@ -116,7 +116,7 @@ export function AutomationsPage() {
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none isolate">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground">
         <WorkspacePageHeader electron={isElectron}>
-          <WorkspaceBreadcrumb ariaLabel={gt("Automations breadcrumb")} className="min-w-0 flex-1">
+          <WorkspaceBreadcrumb ariaLabel={gt`Automations breadcrumb`} className="min-w-0 flex-1">
             <WorkspaceBreadcrumbItem current>
               <h1>
                 <T>Automations</T>
@@ -136,7 +136,7 @@ export function AutomationsPage() {
         <div className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto">
           <WorkspacePageContainer width="wide">
             <ScopeSentence
-              lead={gt("Showing automations for")}
+              lead={gt`Showing automations for`}
               presentation="filters"
               value={search}
               scope={scope}
@@ -295,10 +295,10 @@ function AutomationEnvironmentList({
     }
   }
   const summaries = [
-    [notConnected, gt("Not connected: {environments}", { environments: notConnected.join(", ") })],
-    [loading, gt("Loading automations on {environments}", { environments: loading.join(", ") })],
-    [failed, gt("Could not load automations: {environments}", { environments: failed.join(", ") })],
-    [empty, gt("No automations on {environments}", { environments: empty.join(", ") })],
+    [notConnected, gt`Not connected: ${{ environments: notConnected.join(", ") }}`],
+    [loading, gt`Loading automations on ${{ environments: loading.join(", ") }}`],
+    [failed, gt`Could not load automations: ${{ environments: failed.join(", ") }}`],
+    [empty, gt`No automations on ${{ environments: empty.join(", ") }}`],
   ] as const;
 
   return (
@@ -320,7 +320,7 @@ function AutomationEnvironmentList({
       ) : loaded.length > 0 ? (
         <SettingsGroup>
           <NoAutomationsNotice
-            description={gt("Schedule a prompt to keep work moving.")}
+            description={gt`Schedule a prompt to keep work moving.`}
             creationEnvironment={creationEnvironment}
             onCreate={onCreate}
           />
@@ -364,15 +364,13 @@ function AutomationEnvironmentSection({
       <SettingsGroup>
         {!connected ? (
           <AutomationNotice
-            title={gt("Environment disconnected")}
-            description={gt("Reconnect {environment} to view its automations.", {
-              environment: environment.label,
-            })}
+            title={gt`Environment disconnected`}
+            description={gt`Reconnect ${{ environment: environment.label }} to view its automations.`}
           />
         ) : error !== null ? (
-          <AutomationNotice title={gt("Could not load automations")} description={error} error />
+          <AutomationNotice title={gt`Could not load automations`} description={error} error />
         ) : !tasks ? (
-          <div role="status" aria-label={gt("Loading automations")}>
+          <div role="status" aria-label={gt`Loading automations`}>
             <span className="sr-only">
               <T>Loading automations…</T>
             </span>
@@ -380,7 +378,7 @@ function AutomationEnvironmentSection({
           </div>
         ) : tasks.length === 0 ? (
           <NoAutomationsNotice
-            description={gt("Schedule a prompt to keep work moving in this environment.")}
+            description={gt`Schedule a prompt to keep work moving in this environment.`}
             creationEnvironment={creationEnvironment}
             onCreate={onCreate}
           />
@@ -407,8 +405,8 @@ function AutomationUnavailableNotice() {
   const gt = useGT();
   return (
     <AutomationNotice
-      title={gt("Automation unavailable")}
-      description={gt("This automation no longer exists or is outside the selected project.")}
+      title={gt`Automation unavailable`}
+      description={gt`This automation no longer exists or is outside the selected project.`}
     />
   );
 }
@@ -425,15 +423,13 @@ function NoAutomationsNotice({
   const gt = useGT();
   return (
     <AutomationNotice
-      title={gt("No automations yet")}
+      title={gt`No automations yet`}
       description={description}
       action={
         creationEnvironment ? (
           <Button
             variant="outline"
-            aria-label={gt("Create automation on {environment}", {
-              environment: creationEnvironment.label,
-            })}
+            aria-label={gt`Create automation on ${{ environment: creationEnvironment.label }}`}
             onClick={() => onCreate(creationEnvironment.environmentId)}
           >
             <PlusIcon />

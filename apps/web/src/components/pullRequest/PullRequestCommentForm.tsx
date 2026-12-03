@@ -17,7 +17,7 @@ import {
   pullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
 import { isImeComposing } from "~/lib/imeComposition";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, select } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { m } from "~/i18n/messages";
 
@@ -124,13 +124,8 @@ export function PullRequestCommentForm({
         readOnly={speech.freezesEditor}
         value={body}
         rows={3}
-        placeholder={gt("Leave a comment")}
-        aria-label={gt(
-          "Comment on this {term, select, mr {merge request} cr {change request} other {pull request}}",
-          {
-            term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest),
-          },
-        )}
+        placeholder={gt`Leave a comment`}
+        aria-label={gt`Comment on this ${select({ term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
         onValueChange={setBody}
         onKeyDown={(event) => {
           if (isImeComposing(event)) return;
@@ -160,8 +155,8 @@ export function PullRequestCommentForm({
             </InlineConfirmIcon>
             <InlineConfirmLabel
               armed={confirm.armed === "close"}
-              idle={submitting === "close" ? gt("Closing...") : gt("Close with comment")}
-              confirm={gt("Confirm close")}
+              idle={submitting === "close" ? gt`Closing...` : gt`Close with comment`}
+              confirm={gt`Confirm close`}
             />
           </Button>
         ) : followUpAction === "reopen" ? (
@@ -172,7 +167,7 @@ export function PullRequestCommentForm({
             onClick={() => submitAfterDictation("reopen")}
           >
             <PullRequestGlyph.reopen className="size-3.5" />
-            {submitting === "reopen" ? gt("Reopening...") : gt("Reopen with comment")}
+            {submitting === "reopen" ? gt`Reopening...` : gt`Reopen with comment`}
           </Button>
         ) : null}
         <Button
@@ -183,8 +178,8 @@ export function PullRequestCommentForm({
         >
           <SendIcon className="size-3.5" />
           {submitting === "comment"
-            ? gt("Posting...")
-            : gt("Comment", { $context: "verb, submit button" })}
+            ? gt`Posting...`
+            : gt({ context: "verb, submit button" })`Comment`}
         </Button>
       </div>
     </div>

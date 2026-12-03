@@ -8,7 +8,7 @@ import {
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function createDeviceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -97,7 +97,7 @@ export function createDeviceEnvironmentAtoms<R, E>(
 
 export function deviceToolVersionLabels(
   tools: DeviceToolVersions | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (!tools) return [resolve(msg("Device tool versions have not been checked."))];
   return (
@@ -113,7 +113,7 @@ export function deviceToolVersionLabels(
 
 export function deviceToolUpdatePolicy(
   tools: DeviceToolVersions | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (!tools)
     return resolve(msg("Versions have not been checked. Reconnect the host and check versions."));

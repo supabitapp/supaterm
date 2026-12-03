@@ -438,7 +438,7 @@ export function codexMicroActionLabel(
       return label === undefined ? action.command : resolve(label);
     }
     case "composer-text":
-      return resolve(msg("Insert {text}", { text: action.text }));
+      return resolve(msg`Insert ${{ text: action.text }}`);
     case "open-settings":
       return resolve(msg("Open Settings"));
     case "open-codex-micro-settings":

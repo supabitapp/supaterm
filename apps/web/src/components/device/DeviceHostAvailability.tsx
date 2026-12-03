@@ -20,18 +20,12 @@ export function DeviceHostAvailability({
               <MinusIcon className="size-3" />
             )}
             {platform.available
-              ? gt("{platform} available", {
-                  platform: platform.platform === "ios" ? "iOS" : "Android",
-                })
-              : gt("{platform} unavailable", {
-                  platform: platform.platform === "ios" ? "iOS" : "Android",
-                })}
+              ? gt`${{ platform: platform.platform === "ios" ? "iOS" : "Android" }} available`
+              : gt`${{ platform: platform.platform === "ios" ? "iOS" : "Android" }} unavailable`}
           </TooltipTrigger>
           <TooltipPopup>
             {platform.reason ??
-              gt("{platform} available", {
-                platform: platform.platform === "ios" ? "iOS" : "Android",
-              })}
+              gt`${{ platform: platform.platform === "ios" ? "iOS" : "Android" }} available`}
           </TooltipPopup>
         </Tooltip>
       ))}

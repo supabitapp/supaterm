@@ -184,7 +184,7 @@ function ThreadRouteFallbackLayout(props: {
       header={
         inspectorHeaderShown ? undefined : (
           <AppBar
-            title={gt("Thread")}
+            title={gt`Thread`}
             {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
             onBackToList={goBack}
             hideBottomBorder
@@ -201,7 +201,7 @@ function OpeningThreadLoadingScreen() {
   const gt = useGT();
   return (
     <ThreadRouteFallbackLayout>
-      <LoadingScreen message={gt("Opening thread…")} messagePlacement="above-spinner" embedded />
+      <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" embedded />
     </ThreadRouteFallbackLayout>
   );
 }
@@ -310,12 +310,12 @@ function ThreadUnavailableScreen(props: {
   if (props.reason === "unknown-environment") {
     return (
       <ThreadRouteMessage
-        title={gt("Environment not added")}
-        detail={gt("Add it to open this thread.")}
+        title={gt`Environment not added`}
+        detail={gt`Add it to open this thread.`}
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt("Add environment")}
+          label={gt`Add environment`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>
@@ -325,13 +325,13 @@ function ThreadUnavailableScreen(props: {
     // The supervisor pauses an incompatible environment, so Reconnect could not help here.
     return (
       <ThreadRouteMessage
-        title={gt("Client not supported")}
-        detail={gt("Use compatible versions of the app and server to connect.")}
+        title={gt`Client not supported`}
+        detail={gt`Use compatible versions of the app and server to connect.`}
         subtitle={environment}
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt("Connections")}
+          label={gt`Connections`}
           onPress={props.onOpenConnections}
         />
       </ThreadRouteMessage>
@@ -340,26 +340,22 @@ function ThreadUnavailableScreen(props: {
   const switchedOff = props.reason === "switched-off";
   return (
     <ThreadRouteMessage
-      title={
-        switchedOff ? gt("{environment} is switched off", { environment }) : gt("Thread not found")
-      }
+      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Thread not found`}
       detail={
         switchedOff
-          ? gt("Turn it on to open this thread.")
-          : gt("It may be deleted or not on {environment}.", { environment })
+          ? gt`Turn it on to open this thread.`
+          : gt`It may be deleted or not on ${{ environment }}.`
       }
       subtitle={environment}
     >
       <ThreadRouteButton
         tone="primary"
-        label={
-          switchedOff ? gt("Turn on", { $context: "switch an environment on" }) : gt("Reconnect")
-        }
+        label={switchedOff ? gt({ context: "switch an environment on" })`Turn on` : gt`Reconnect`}
         onPress={props.onReconnect}
       />
       <ThreadRouteButton
         tone="secondary"
-        label={gt("Connections")}
+        label={gt`Connections`}
         onPress={props.onOpenConnections}
       />
     </ThreadRouteMessage>
@@ -377,21 +373,21 @@ function ThreadConnectionWaitScreen(props: {
     <ThreadRouteMessage
       title={
         props.connecting
-          ? gt("Connecting to {environment}", { environment: props.environment })
-          : gt("Can't reach {environment}", { environment: props.environment })
+          ? gt`Connecting to ${{ environment: props.environment }}`
+          : gt`Can't reach ${{ environment: props.environment }}`
       }
-      detail={gt("The thread opens once it connects.")}
+      detail={gt`The thread opens once it connects.`}
       subtitle={props.environment}
     >
       <ThreadRouteButton
         tone="primary"
-        label={props.connecting ? gt("Retrying…") : gt("Retry")}
+        label={props.connecting ? gt`Retrying…` : gt`Retry`}
         busy={props.connecting}
         onPress={props.onRetry}
       />
       <ThreadRouteButton
         tone="secondary"
-        label={gt("Connections")}
+        label={gt`Connections`}
         onPress={props.onOpenConnections}
       />
     </ThreadRouteMessage>
@@ -560,7 +556,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          title={visibility === "visible" && selectedThread ? selectedThread.title : gt("Thread")}
+          title={visibility === "visible" && selectedThread ? selectedThread.title : gt`Thread`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -578,8 +574,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   }
   if (visibility === "hidden") {
     return (
-      <ThreadRouteMessage title={gt("Thread unavailable")} detail={gt("This thread is hidden.")}>
-        <ThreadRouteButton tone="primary" label={gt("Back")} onPress={goBack} />
+      <ThreadRouteMessage title={gt`Thread unavailable`} detail={gt`This thread is hidden.`}>
+        <ThreadRouteButton tone="primary" label={gt`Back`} onPress={goBack} />
       </ThreadRouteMessage>
     );
   }
@@ -809,19 +805,19 @@ function ThreadRouteContent(
     if (messageJump?.key === jump.key && messageJump.fromSearch) return;
     if (failure === "history-error") {
       Dialog.alert(
-        gt("Could not load the pinned message"),
-        gt("Check the connection, then select the pin again."),
+        gt`Could not load the pinned message`,
+        gt`Check the connection, then select the pin again.`,
       );
       return;
     }
     const pin = pinnedMessages.find((candidate) => candidate.messageId === jump.messageId);
     Dialog.alert(
-      gt("Pinned message not found"),
-      gt("It may have been reverted."),
+      gt`Pinned message not found`,
+      gt`It may have been reverted.`,
       pin && canOperateThread
         ? [
-            { text: gt("Keep", { $context: "keeps the pin" }), style: "cancel" },
-            { text: gt("Unpin"), style: "destructive", onPress: () => unpinMessage(pin) },
+            { text: gt({ context: "keeps the pin" })`Keep`, style: "cancel" },
+            { text: gt`Unpin`, style: "destructive", onPress: () => unpinMessage(pin) },
           ]
         : undefined,
     );
@@ -932,9 +928,9 @@ function ThreadRouteContent(
     selectedEnvironmentConnection?.environmentLabel ?? null,
     // A linked environment's delegated task names its parent; other linked work its origin.
     delegatedFrom !== null
-      ? gt("Subagent of {title}", { title: delegatedFromThread?.title ?? delegatedFrom.title })
+      ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThread?.linkOrigin
-        ? gt("From {origin}", { origin: selectedThread.linkOrigin.label })
+        ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
         : null,
   ]
     .filter(Boolean)
@@ -1015,7 +1011,7 @@ function ThreadRouteContent(
           <ThreadFileNavigatorPane
             cwd={selectedThreadCwd}
             environmentId={selectedThread.environmentId}
-            projectName={selectedThreadProject?.title ?? gt("Files")}
+            projectName={selectedThreadProject?.title ?? gt`Files`}
             selectedPath={null}
             onSelectFile={(path) =>
               closeInspectorSheet
@@ -1120,8 +1116,8 @@ function ThreadRouteContent(
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Could not resume thread"),
-        error instanceof Error ? error.message : gt("Try again."),
+        gt`Could not resume thread`,
+        error instanceof Error ? error.message : gt`Try again.`,
       );
     }
   };
@@ -1258,7 +1254,7 @@ function ThreadRouteContent(
       await recoverFailedThreadDraft(creation);
     } catch (error) {
       Dialog.alert(
-        gt("Could not restore draft"),
+        gt`Could not restore draft`,
         error instanceof Error ? error.message : String(error),
       );
       return;
@@ -1339,9 +1335,9 @@ function ThreadRouteContent(
       return;
     }
     Dialog.confirm({
-      title: gt("Stop agent?"),
-      message: gt("Stop {label}?", { label: selectedThread.title }),
-      confirmText: gt("Stop", { $context: "verb, confirm button" }),
+      title: gt`Stop agent?`,
+      message: gt`Stop ${{ label: selectedThread.title }}?`,
+      confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
       onConfirm: () => void stopConfirmedRun(stopTarget),
     });
@@ -1452,7 +1448,7 @@ function ThreadRouteContent(
   );
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      title={selectedThread?.title ?? gt("Thread")}
+      title={selectedThread?.title ?? gt`Thread`}
       subtitle={threadStatusLabel ?? undefined}
       {...props.inspectorPresentation}
     />

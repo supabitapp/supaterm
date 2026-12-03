@@ -59,39 +59,24 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg(
-          "Another supaterm at {path} runs first in a new terminal. Remove it to use Supaterm's.",
-          {
-            path: state.shadowedBy,
-          },
-        ),
+        msg`Another supaterm at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use Supaterm's.`,
       )
     : !installed
       ? resolve(msg("Run Supaterm's CLI as `supaterm` from any terminal."))
       : state.onPath
         ? resolve(
-            msg("Installed at {path}. Open a new terminal to use it.", {
-              path: state.installedPath,
-            }),
+            msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
           )
         : state.pathSetup?.added
           ? resolve(
-              msg(
-                "Installed at {path} and added to PATH in {file}. Open a new terminal to use it.",
-                { path: state.installedPath, file: state.pathSetup.file },
-              ),
+              msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
             )
           : state.pathSetup
             ? resolve(
-                msg("Installed at {path}, which is not on your PATH yet.", {
-                  path: state.installedPath,
-                }),
+                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
               )
             : resolve(
-                msg(
-                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `supaterm`.",
-                  { path: state.installedPath },
-                ),
+                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`supaterm\`.`,
               );
 
   return (
@@ -111,7 +96,7 @@ export function CliCommandSettingsRow() {
             disabled={busy || (!installed && Boolean(state.shadowedBy))}
             onClick={() => run(installed ? "uninstall" : "install")}
           >
-            {installed ? gt("Remove") : gt("Install")}
+            {installed ? gt`Remove` : gt`Install`}
           </Button>
         </div>
       }

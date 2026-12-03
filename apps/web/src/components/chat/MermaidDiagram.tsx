@@ -212,8 +212,7 @@ export function MermaidDiagram({
       onError: (error) =>
         setFailure({
           source: trimmedSource,
-          message:
-            error instanceof Error ? error.message : gt("The diagram could not be rendered."),
+          message: error instanceof Error ? error.message : gt`The diagram could not be rendered.`,
         }),
     });
     return () => mounted.destroy();
@@ -228,7 +227,7 @@ export function MermaidDiagram({
       {renderError ? <DiagramError message={renderError} source={source} /> : null}
       <button
         type="button"
-        aria-label={gt("Expand diagram")}
+        aria-label={gt`Expand diagram`}
         hidden={renderError !== null}
         className="block w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         onClick={(event) => {

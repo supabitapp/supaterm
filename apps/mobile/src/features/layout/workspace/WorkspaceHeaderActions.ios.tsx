@@ -18,7 +18,7 @@ export function WorkspaceHeaderActions(props: { readonly filterMenu?: WorkspaceF
       {props.filterMenu ? workspaceFilterToolbarMenu(props.filterMenu) : null}
       {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
         <Toolbar.Button
-          accessibilityLabel={gt("Focus search")}
+          accessibilityLabel={gt`Focus search`}
           icon="magnifyingglass"
           onPress={() => dispatchHardwareKeyboardCommand("focusSearch")}
         />

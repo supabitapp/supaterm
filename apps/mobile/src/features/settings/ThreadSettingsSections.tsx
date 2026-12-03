@@ -75,34 +75,34 @@ export function ThreadBehaviorSettingsRows(props: {
   return (
     <View className="gap-6">
       {!projectSelected ? (
-        <SettingsSection title={gt("Usage limits")}>
+        <SettingsSection title={gt`Usage limits`}>
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Resume after usage limits")}
+            label={gt`Resume after usage limits`}
             value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Snooze until limits reset")}
+            label={gt`Snooze until limits reset`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
         </SettingsSection>
       ) : null}
-      <SettingsSection title={gt("Automatically mark as Done")}>
+      <SettingsSection title={gt`Automatically mark as Done`}>
         <SettingsSwitchRow
           icon="arrow.triangle.branch"
-          label={gt("Automatically mark merged threads as Done")}
+          label={gt`Automatically mark merged threads as Done`}
           value={referenceSettings.sidebarAutoMarkDoneOnMerge}
           disabled={disabledFor("sidebarAutoMarkDoneOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneOnMerge: value })}
         />
         <SettingsSwitchRow
           icon="clock"
-          label={gt("Automatically mark inactive threads as Done")}
+          label={gt`Automatically mark inactive threads as Done`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
           onValueChange={(value) =>
@@ -125,8 +125,8 @@ export function ThreadBehaviorSettingsRows(props: {
         {afterDays !== null ? (
           <SettingsSwitchRow
             icon={PullRequestGlyph.pullRequest}
-            label={gt("Keep threads with an open PR")}
-            subtitle={gt("Inactivity does not mark threads with an open pull request as Done.")}
+            label={gt`Keep threads with an open PR`}
+            subtitle={gt`Inactivity does not mark threads with an open pull request as Done.`}
             value={referenceSettings.sidebarAutoMarkDoneKeepPullRequests}
             disabled={disabledFor("sidebarAutoMarkDoneKeepPullRequests")}
             onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneKeepPullRequests: value })}
@@ -134,7 +134,7 @@ export function ThreadBehaviorSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!disabled && mismatches.length > 0 ? (
-        <SettingsSection title={gt("Across environments")}>
+        <SettingsSection title={gt`Across environments`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
               <T>Automatically mark as Done defaults differ</T>
@@ -143,7 +143,7 @@ export function ThreadBehaviorSettingsRows(props: {
               {mismatches.map((mismatch) => mismatch.label).join(", ")}
             </Text>
             <Button
-              label={gt("Apply automatic completion defaults")}
+              label={gt`Apply automatic completion defaults`}
               tone="secondary"
               disabled={disabledFor(...AUTO_MARK_DONE_KEYS)}
               onPress={() => writeToAll(autoMarkDonePatch)}
@@ -161,11 +161,11 @@ export function ComposerSettingsSection() {
   const showSkillsInSlashMenu = useAtomValue(showSkillsInSlashMenuAtom);
 
   return (
-    <SettingsSection title={gt("Composer")}>
+    <SettingsSection title={gt`Composer`}>
       <SettingsSwitchRow
         icon="terminal"
-        label={gt("Show skills in slash menu")}
-        subtitle={gt("Show skills when you type /. Skills always appear when you type $.")}
+        label={gt`Show skills in slash menu`}
+        subtitle={gt`Show skills when you type /. Skills always appear when you type $.`}
         value={showSkillsInSlashMenu}
         onValueChange={(value) => savePreferences({ showSkillsInSlashMenu: value })}
       />
@@ -181,11 +181,11 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt("New threads")}>
+    <SettingsSection title={gt`New threads`}>
       <SettingsSwitchRow
         icon="square.and.pencil"
-        label={gt("Use last project")}
-        subtitle={gt("Start new threads in the last project you used on this device.")}
+        label={gt`Use last project`}
+        subtitle={gt`Start new threads in the last project you used on this device.`}
         value={useLastProject}
         onValueChange={(value) => {
           void savePreferences({ useLastProjectForNewThreads: value });

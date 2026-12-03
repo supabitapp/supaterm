@@ -81,7 +81,7 @@ export function PreviewPanelInline(props: {
   return (
     <>
       <ResizableHandle
-        aria-label={gt("Resize panel")}
+        aria-label={gt`Resize panel`}
         {...handleProps}
         disabled={handleProps.disabled || maximized}
       />

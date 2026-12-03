@@ -240,7 +240,7 @@ export function WorkspaceNativeTabs(props: {
             const settings = slot === "settings";
             const tab = settings ? (overflow ?? selectedTab) : primaryTabs[index];
             if (!tab) return null;
-            const label = settings ? gt("Settings") : m(WORKSPACE_TAB_LABELS[tab]);
+            const label = settings ? gt`Settings` : m(WORKSPACE_TAB_LABELS[tab]);
             return (
               <Tabs.Screen
                 // Stable slot controllers keep UIKit's stacks attached when a section moves into Settings.
@@ -248,7 +248,7 @@ export function WorkspaceNativeTabs(props: {
                 screenKey={slot}
                 title={phoneBar ? label : ""}
                 tabBarItemAccessibilityLabel={
-                  !settings && tab === "pullRequests" ? gt("Pull requests") : label
+                  !settings && tab === "pullRequests" ? gt`Pull requests` : label
                 }
                 ios={{
                   prewarmRequest: prewarmRequests.get(slot) ?? 0,
@@ -284,8 +284,8 @@ export function WorkspaceNativeTabs(props: {
             <Tabs.Screen
               key={COMPOSE_TAB}
               screenKey={COMPOSE_TAB}
-              title={gt("New chat")}
-              tabBarItemAccessibilityLabel={gt("New chat")}
+              title={gt`New chat`}
+              tabBarItemAccessibilityLabel={gt`New chat`}
               preventNativeSelection
               ios={{
                 role: "search",

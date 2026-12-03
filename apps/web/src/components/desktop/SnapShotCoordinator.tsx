@@ -400,11 +400,7 @@ export function SnapShotCoordinator() {
                 type: "error",
                 title: m(msg("Snapshot failed")),
                 description: m(
-                  msg("Capture {id}: {error}", {
-                    id: item.id,
-                    error:
-                      error instanceof Error ? error.message : m(msg("Try the capture again.")),
-                  }),
+                  msg`Capture ${{ id: item.id }}: ${{ error: error instanceof Error ? error.message : m(msg("Try the capture again.")) }}`,
                 ),
               }),
             );

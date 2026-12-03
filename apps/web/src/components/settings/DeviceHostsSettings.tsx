@@ -42,7 +42,7 @@ import { useHostConnectionChecks } from "./useHostConnectionChecks";
 import { deviceHostConnectionKey } from "./deviceHostConnectionChecks";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { DeviceHostDiagnostics, incompleteListings } from "../device/DeviceSetup";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 
 export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null }) {
   const gt = useGT();
@@ -102,10 +102,8 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     } else {
       toastManager.add({
         type: "error",
-        title: gt("Device hosts not saved on all environments"),
-        description: gt("Could not update {environments}.", {
-          environments: failed.map((environment) => environment.label).join(", "),
-        }),
+        title: gt`Device hosts not saved on all environments`,
+        description: gt`Could not update ${{ environments: failed.map((environment) => environment.label).join(", ") }}.`,
       });
     }
   };
@@ -119,16 +117,11 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       toastManager.add({
         type: failed.length ? "error" : "success",
         title: failed.length
-          ? gt(
-              "{count, plural, one {{host}: {failed} of {count} environment failed} other {{host}: {failed} of {count} environments failed}}",
-              { host: host.label, failed: failed.length, count: targets.length },
-            )
-          : gt("{host}: connection checks passed", { host: host.label }),
+          ? gt`${plural({ count: targets.length }, { one: part`${{ host: host.label }}: ${{ failed: failed.length }} of ${{ count: targets.length }} environment failed`, other: part`${{ host: host.label }}: ${{ failed: failed.length }} of ${{ count: targets.length }} environments failed` })}`
+          : gt`${{ host: host.label }}: connection checks passed`,
         description: failed.length
-          ? gt("Could not connect from {environments}.", {
-              environments: failed.map((target) => target.label).join(", "),
-            })
-          : gt("Connected or already available locally on each selected environment."),
+          ? gt`Could not connect from ${{ environments: failed.map((target) => target.label).join(", ") }}.`
+          : gt`Connected or already available locally on each selected environment.`,
       });
       return results;
     },
@@ -141,10 +134,10 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
   return (
     <SettingsRow
       id="device-hosts"
-      title={gt("Device hosts")}
+      title={gt`Device hosts`}
       serverScoped
       settingKeys={["deviceHosts"]}
-      description={gt("Remote machines with simulators or emulators, reached over SSH.")}
+      description={gt`Remote machines with simulators or emulators, reached over SSH.`}
       control={
         <Button
           size="sm"
@@ -188,7 +181,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
                     }
                     summary={
                       summarizeLabels(environment.hosts.map((host) => host.label)) ||
-                      gt("No device hosts")
+                      gt`No device hosts`
                     }
                   >
                     <div className="px-3 sm:px-4 [&>div:first-child]:border-t-0">
@@ -333,11 +326,11 @@ function DeviceHostList({
           (check?.status === "connected" ? check.platforms : undefined) ?? summary?.platforms ?? [];
         const progress =
           check?.status === "pending"
-            ? gt("Checking connection…")
+            ? gt`Checking connection…`
             : status?.status === "installing"
-              ? gt("Installing device support…")
+              ? gt`Installing device support…`
               : status?.status === "starting"
-                ? gt("Connecting…")
+                ? gt`Connecting…`
                 : null;
         const failed = results.filter(
           (result) =>
@@ -368,12 +361,12 @@ function DeviceHostList({
               {
                 key: "connection",
                 label: failed.length
-                  ? gt("Connection failed")
+                  ? gt`Connection failed`
                   : pending
-                    ? gt("Checking connections")
+                    ? gt`Checking connections`
                     : ready
-                      ? gt("Connected")
-                      : gt("Connection not checked"),
+                      ? gt`Connected`
+                      : gt`Connection not checked`,
                 warning: failed.length > 0,
                 icon: failed.length ? (
                   <TriangleAlertIcon className="size-3.5" />
@@ -388,16 +381,16 @@ function DeviceHostList({
                   <div className="space-y-1">
                     {failed.map((result) => (
                       <p key={result.environmentId}>
-                        {result.name}: {result.error || gt("Connection failed")}
+                        {result.name}: {result.error || gt`Connection failed`}
                       </p>
                     ))}
                   </div>
                 ) : pending ? (
-                  gt("Checking connections…")
+                  gt`Checking connections…`
                 ) : ready ? (
-                  gt("Connected or available locally on each listed machine")
+                  gt`Connected or available locally on each listed machine`
                 ) : (
-                  gt("Test the connection to check access from each machine")
+                  gt`Test the connection to check access from each machine`
                 ),
               },
             ]
@@ -407,7 +400,7 @@ function DeviceHostList({
                     {
                       key: platform.platform,
                       label:
-                        platform.platform === "ios" ? gt("iOS available") : gt("Android available"),
+                        platform.platform === "ios" ? gt`iOS available` : gt`Android available`,
                       warning: false,
                       icon:
                         platform.platform === "ios" ? (
@@ -455,10 +448,10 @@ function DeviceHostList({
                 if (incomplete.length === 0) return [];
                 const incompleteMessage =
                   incomplete.length > 1
-                    ? gt("The device list may be incomplete. Refresh devices to try again.")
+                    ? gt`The device list may be incomplete. Refresh devices to try again.`
                     : incomplete[0] === "ios"
-                      ? gt("The iOS list may be incomplete. Refresh devices to try again.")
-                      : gt("The Android list may be incomplete. Refresh devices to try again.");
+                      ? gt`The iOS list may be incomplete. Refresh devices to try again.`
+                      : gt`The Android list may be incomplete. Refresh devices to try again.`;
                 return [
                   <p key={result.environmentId} role="status" className="mt-1 text-xs text-warning">
                     {compact ? `${result.label}: ` : ""}
@@ -470,7 +463,7 @@ function DeviceHostList({
                 <Collapsible>
                   <div className="min-w-0 text-xs [--inline-button-white-space:normal]">
                     <CollapsibleTrigger
-                      aria-label={gt("{host} machine details", { host: host.label })}
+                      aria-label={gt`${{ host: host.label }} machine details`}
                       render={<InlineButton tone="muted" />}
                     >
                       <span className="line-clamp-1 break-all text-left">
@@ -577,7 +570,7 @@ function DeviceHostList({
                   <T context="verb, menu item">Edit</T>
                 </MenuItem>
                 <MenuItem variant="destructive" {...confirm.bind(host.id, () => onRemove(host))}>
-                  {confirm.armed === host.id ? gt("Confirm remove") : gt("Remove")}
+                  {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
                 </MenuItem>
                 {compact
                   ? retryable.map((result) => (
@@ -589,8 +582,8 @@ function DeviceHostList({
                         }
                       >
                         {retrying === result.environmentId
-                          ? gt("Retrying from {environment}", { environment: result.label })
-                          : gt("Retry from {environment}", { environment: result.label })}
+                          ? gt`Retrying from ${{ environment: result.label }}`
+                          : gt`Retry from ${{ environment: result.label }}`}
                         {result.address ? ` (${result.address})` : null}
                       </MenuItem>
                     ))
@@ -608,11 +601,7 @@ function DeviceHostList({
                 else void testConnection(host);
               }}
             >
-              {canRetry
-                ? retrying === host.id
-                  ? gt("Retrying…")
-                  : gt("Retry")
-                : gt("Test connection")}
+              {canRetry ? (retrying === host.id ? gt`Retrying…` : gt`Retry`) : gt`Test connection`}
             </Button>
           </div>
         );

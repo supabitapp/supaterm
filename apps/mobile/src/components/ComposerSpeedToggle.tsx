@@ -49,7 +49,7 @@ export function ComposerSpeedToggle(props: {
   const button = (
     <Pressable
       accessibilityLabel={messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
-      accessibilityHint={offersTierChoice ? gt("Hold to choose a service tier") : undefined}
+      accessibilityHint={offersTierChoice ? gt`Hold to choose a service tier` : undefined}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, selected: on }}
       className="size-[44px] shrink-0 items-center justify-center rounded-xl active:bg-subtle disabled:opacity-50"
@@ -86,7 +86,7 @@ export function ComposerSpeedToggle(props: {
   const currentValue = getProviderOptionCurrentValue(descriptor);
   return (
     <Menu
-      accessibilityLabel={gt("Choose a service tier")}
+      accessibilityLabel={gt`Choose a service tier`}
       title={descriptor.label}
       shouldOpenOnLongPress
       preservesKeyboard

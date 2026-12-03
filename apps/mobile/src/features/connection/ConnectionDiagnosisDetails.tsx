@@ -70,9 +70,9 @@ export function ConnectionDiagnosisDetails(props: {
           >
             {`${HOP_MARK[hop.result]}  ${hop.label}${
               hop.result === "failed"
-                ? ` · ${gt("Failed", { $context: "connection check result" })}`
+                ? ` · ${gt({ context: "connection check result" })`Failed`}`
                 : hop.result === "unchecked"
-                  ? ` · ${gt("Not checked", { $context: "connection check result" })}`
+                  ? ` · ${gt({ context: "connection check result" })`Not checked`}`
                   : ""
             }`}
           </Text>
@@ -92,7 +92,7 @@ export function ConnectionDiagnosisDetails(props: {
         {diagnosis.facts.map(([label, value]) => `${label}: ${value}`).join("\n")}
       </Text>
       <Button
-        label={gt("Copy diagnostics")}
+        label={gt`Copy diagnostics`}
         icon="doc.on.doc"
         onPress={() => {
           copyTextWithHaptic(connectionDiagnosisText(props.hostLabel, diagnosis), {

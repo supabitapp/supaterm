@@ -8,7 +8,7 @@ import type { ConnectionAttemptError } from "./model.ts";
 import { routeHttpBaseUrl } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type ConnectionRouteLatency =
   | { readonly status: "reachable"; readonly latencyMs: number }
@@ -63,12 +63,12 @@ export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteL
 
 export function connectionRouteLatencyLabel(
   latency: ConnectionRouteLatency | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (latency === null) return resolve(msg("Checking…"));
   switch (latency.status) {
     case "reachable":
-      return resolve(msg("{latency} ms", { latency: latency.latencyMs }));
+      return resolve(msg`${{ latency: latency.latencyMs }} ms`);
     case "unreachable":
       return resolve(msg("Unreachable"));
     case "unmeasured":

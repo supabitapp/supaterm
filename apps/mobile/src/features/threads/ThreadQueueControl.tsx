@@ -210,7 +210,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               accessibilityRole="header"
               className="shrink text-lg font-supaterm-bold text-foreground"
             >
-              {gt("Queued", { $context: "title of the queued messages sheet" })}
+              {gt({ context: "title of the queued messages sheet" })`Queued`}
             </Text>
             <Text className="text-base tabular-nums text-foreground-muted">
               {queuedRuns.length}
@@ -220,14 +220,14 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
             <Text className="text-sm text-foreground-muted">
               {editBlockedReason ??
                 (canSendQueuedMessages
-                  ? gt("Tap to edit · Send now or swipe for more")
-                  : gt("Tap to edit · Swipe for actions"))}
+                  ? gt`Tap to edit · Send now or swipe for more`
+                  : gt`Tap to edit · Swipe for actions`)}
             </Text>
           ) : null}
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Close message queue")}
+          accessibilityLabel={gt`Close message queue`}
           onPress={() => navigation.goBack()}
           className="size-11 items-center justify-center rounded-full bg-subtle active:opacity-70"
         >
@@ -263,7 +263,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         });
         const title =
           controls.displayText.trim() ||
-          (attachments.length > 0 ? gt("Attachments") : gt("Queued message"));
+          (attachments.length > 0 ? gt`Attachments` : gt`Queued message`);
         return (
           <Reanimated.View
             key={run.id}
@@ -322,7 +322,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               <T>Paused after restart</T>
             </Text>
             <Button
-              label={resuming ? gt("Resuming…") : gt("Resume queue")}
+              label={resuming ? gt`Resuming…` : gt`Resume queue`}
               tone="primary"
               fullWidth
               loading={resuming}
@@ -346,8 +346,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                 if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
                   const error = squashAtomCommandFailure(result);
                   Dialog.alert(
-                    gt("Could not resume queue"),
-                    error instanceof Error ? error.message : gt("Try again."),
+                    gt`Could not resume queue`,
+                    error instanceof Error ? error.message : gt`Try again.`,
                   );
                 }
               }}
@@ -407,7 +407,7 @@ function QueueRowSwipeable(props: {
           >
             <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
             <Text className="pt-1 text-2xs font-supaterm-medium text-danger-foreground">
-              {gt("Remove", { $context: "verb, menu action" })}
+              {gt({ context: "verb, menu action" })`Remove`}
             </Text>
           </Pressable>
         </View>
@@ -429,15 +429,15 @@ function QueueSendButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Send queued message now")}
+      accessibilityLabel={gt`Send queued message now`}
       accessibilityHint={
         props.sendsNow
-          ? gt("Start a turn with this message")
+          ? gt`Start a turn with this message`
           : props.skipsCompaction
-            ? gt("Skip compaction and send this message")
+            ? gt`Skip compaction and send this message`
             : props.movesCommandFirst
-              ? gt("Move this command to the front of the queue")
-              : gt("Send into the current turn")
+              ? gt`Move this command to the front of the queue`
+              : gt`Send into the current turn`
       }
       accessibilityState={{ disabled: !props.canSend }}
       disabled={!props.canSend}

@@ -19,7 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "./runtime.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type SideChatParent =
   /** A thread that exists only on this client until its first send. */
@@ -43,7 +43,7 @@ export function sideChatStartBlockedReason(
     /** The environment's `sideChats` capability, or null while its server config loads. */
     readonly supported: boolean | null;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   const { parent } = input;
   if (parent.kind === "draft" ? parent.sideChat : parent.lineage.sideChat === true) {
@@ -120,7 +120,7 @@ export async function sendSideChatFirstMessage<A>(input: {
   readonly creationSource: OrchestrationV2CreationSource;
   readonly newCommandId: () => CommandId;
   readonly enqueue: () => Promise<A>;
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }): Promise<SideChatFirstMessageResult<A>> {
   const resolve = input.resolve ?? mFallback;
   const targetRef = scopeThreadRef(input.parentRef.environmentId, input.targetThreadId);

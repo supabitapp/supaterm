@@ -43,7 +43,7 @@ export function RenameEnvironmentDialog({
       onClose();
     } else {
       const cause = squashAtomCommandFailure(result);
-      setError(cause instanceof Error ? cause.message : gt("Could not rename host."));
+      setError(cause instanceof Error ? cause.message : gt`Could not rename host.`);
     }
   }
 
@@ -87,7 +87,7 @@ export function RenameEnvironmentDialog({
               onFocus={(event) => event.target.select()}
               disabled={pending}
               autoComplete="off"
-              placeholder={gt("My MacBook")}
+              placeholder={gt`My MacBook`}
             />
             {error && (
               <p role="alert" className="text-sm text-destructive wrap-anywhere">
@@ -111,7 +111,7 @@ export function RenameEnvironmentDialog({
             <T>Cancel</T>
           </DialogClose>
           <Button type="submit" disabled={pending || label.trim() === ""}>
-            {pending ? gt("Saving…") : gt("Save")}
+            {pending ? gt`Saving…` : gt`Save`}
           </Button>
         </DialogFooter>
       </DialogPopup>

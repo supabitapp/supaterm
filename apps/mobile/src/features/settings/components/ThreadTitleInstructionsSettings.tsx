@@ -17,20 +17,20 @@ export function ThreadTitleInstructionsSettings(props: {
     props.onChange,
   );
   return (
-    <SettingsSection title={gt("Thread titles")}>
+    <SettingsSection title={gt`Thread titles`}>
       <View className="gap-2 px-4 py-3">
         <Text className="text-sm text-foreground-muted">
           <T>Appended to the prompt for new and regenerated thread titles.</T>
         </Text>
         <AppTextInput
           key={props.instructions}
-          accessibilityLabel={gt("Thread title instructions")}
+          accessibilityLabel={gt`Thread title instructions`}
           onChangeText={(text) => edit("threadTitleInstructions", text)}
           defaultValue={props.instructions ?? ""}
           placeholder={
             props.instructions === null
-              ? gt("Mixed. Enter instructions for all selected targets.")
-              : gt("Keep titles to a few words. Lead with the main subject.")
+              ? gt`Mixed. Enter instructions for all selected targets.`
+              : gt`Keep titles to a few words. Lead with the main subject.`
           }
           editable={!props.disabled}
           multiline

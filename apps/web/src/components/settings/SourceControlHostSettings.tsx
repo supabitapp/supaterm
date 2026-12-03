@@ -92,12 +92,10 @@ export function SourceControlHostSettings({
             size="xs"
             variant="outline"
             disabled={saving || managed !== undefined}
-            label={gt("Remove")}
-            confirmLabel={gt("Confirm remove")}
-            tooltip={gt("Remove the saved {host} settings", { host: definition.label })}
-            confirmTooltip={gt("Click again to remove the saved {host} settings and credentials.", {
-              host: definition.label,
-            })}
+            label={gt`Remove`}
+            confirmLabel={gt`Confirm remove`}
+            tooltip={gt`Remove the saved ${{ host: definition.label }} settings`}
+            confirmTooltip={gt`Click again to remove the saved ${{ host: definition.label }} settings and credentials.`}
             onConfirm={() =>
               void save(Object.fromEntries(Object.keys(saved ?? {}).map((key) => [key, ""])))
             }

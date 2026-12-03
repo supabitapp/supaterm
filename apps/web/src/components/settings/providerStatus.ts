@@ -61,7 +61,7 @@ export function getProviderSummary(
   }
   if (!provider.enabled || provider.status === "disabled") {
     return {
-      headline: resolve(msg("Disabled", { $context: "provider status" })),
+      headline: resolve(msg({ context: "provider status" })`Disabled`),
       detail:
         provider.message ??
         resolve(msg("This provider is installed but disabled for new sessions in Supaterm.")),
@@ -69,7 +69,7 @@ export function getProviderSummary(
   }
   if (!provider.installed) {
     return {
-      headline: resolve(msg("Not found", { $context: "provider status, CLI is missing" })),
+      headline: resolve(msg({ context: "provider status, CLI is missing" })`Not found`),
       detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),
     };
   }
@@ -77,7 +77,7 @@ export function getProviderSummary(
     const authLabel = provider.auth.label ?? provider.auth.type;
     return {
       headline: authLabel
-        ? resolve(msg("Not authenticated · {method}", { method: authLabel }))
+        ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
         : resolve(msg("Not authenticated")),
       detail: provider.message ?? null,
     };
@@ -98,7 +98,7 @@ export function getProviderSummary(
   }
   if (provider.status === "error") {
     return {
-      headline: resolve(msg("Unavailable", { $context: "provider status" })),
+      headline: resolve(msg({ context: "provider status" })`Unavailable`),
       detail: provider.message ?? resolve(msg("The provider failed its startup checks.")),
     };
   }
@@ -106,13 +106,13 @@ export function getProviderSummary(
     const authLabel = provider.auth.label ?? provider.auth.type;
     return {
       headline: authLabel
-        ? resolve(msg("Authenticated · {method}", { method: authLabel }))
+        ? resolve(msg`Authenticated · ${{ method: authLabel }}`)
         : resolve(msg("Authenticated")),
       detail: provider.message ?? null,
     };
   }
   return {
-    headline: resolve(msg("Available", { $context: "provider status" })),
+    headline: resolve(msg({ context: "provider status" })`Available`),
     detail: provider.message ?? null,
   };
 }
@@ -165,7 +165,7 @@ export function getProviderVersionAdvisoryPresentation(
       detail:
         compatibility.message ??
         (recommendation
-          ? resolve(msg("Use {version} for full support.", { version: recommendation }))
+          ? resolve(msg`Use ${{ version: recommendation }} for full support.`)
           : resolve(msg("Update for full support."))),
       updateCommand:
         targetVersion || latestIsIncompatible || isAlreadyLatest
@@ -192,7 +192,7 @@ export function getProviderVersionAdvisoryPresentation(
     detail:
       advisory.message ??
       (versionLabel
-        ? resolve(msg("Update available: install {version}.", { version: versionLabel }))
+        ? resolve(msg`Update available: install ${{ version: versionLabel }}.`)
         : resolve(msg("Update available: install the latest provider version."))),
     updateCommand: advisory.updateCommand,
     emphasis: "normal" as const,

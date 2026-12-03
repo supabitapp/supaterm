@@ -6,7 +6,7 @@ import {
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { msg, mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function resolveUsageAccess(
   input: {
@@ -14,7 +14,7 @@ export function resolveUsageAccess(
     readonly session: SessionGrantInput | null;
     readonly hasSessionError: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (input.hasSessionError) {
     return {

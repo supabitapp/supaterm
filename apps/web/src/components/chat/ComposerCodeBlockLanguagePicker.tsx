@@ -78,9 +78,7 @@ export function ComposerCodeBlockLanguagePicker(props: {
               variant="ghost-muted"
               size="xs"
               disabled={props.disabled}
-              aria-label={gt("Code language: {language}", {
-                language: codeLanguageLabel(props.language, messages),
-              })}
+              aria-label={gt`Code language: ${{ language: codeLanguageLabel(props.language, messages) }}`}
             />
           }
         >
@@ -90,8 +88,8 @@ export function ComposerCodeBlockLanguagePicker(props: {
         </ComboboxTrigger>
         <ComboboxPopup align="start" className="w-56" {...composerFloatingLayerProps}>
           <ComboboxSearchInput
-            aria-label={gt("Search languages")}
-            placeholder={gt("Search languages")}
+            aria-label={gt`Search languages`}
+            placeholder={gt`Search languages`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

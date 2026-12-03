@@ -30,9 +30,7 @@ export function annotateAssistantText(input: {
     Dialog.alert(
       m(msg("Selection is too long")),
       m(
-        msg("Annotate up to {count} characters at a time.", {
-          count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString(),
-        }),
+        msg`Annotate up to ${{ count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters at a time.`,
       ),
     );
     return;

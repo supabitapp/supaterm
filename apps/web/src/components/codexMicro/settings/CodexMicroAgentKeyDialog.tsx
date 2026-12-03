@@ -49,8 +49,8 @@ function CodexMicroThreadPicker({
   );
 
   return (
-    <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt("Choose a thread")}>
-      <CommandInput placeholder={gt("Search threads")} aria-label={gt("Search threads")} />
+    <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt`Choose a thread`}>
+      <CommandInput placeholder={gt`Search threads`} aria-label={gt`Search threads`} />
       <CommandList className="max-h-72 overflow-y-auto">
         {choices.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ function CodexMicroThreadPicker({
               >
                 <MessageSquareIcon aria-hidden className="size-4 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{thread.title || gt("Untitled thread")}</span>
+                  <span className="truncate">{thread.title || gt`Untitled thread`}</span>
                   {projectTitle ? (
                     <span className="truncate text-xs text-muted-foreground">{projectTitle}</span>
                   ) : null}
@@ -140,7 +140,7 @@ export function CodexMicroAgentKeyDialog({
         </DialogHeader>
         <DialogPanel className="flex min-h-0 flex-col">
           <ToggleGroup
-            aria-label={gt("Assignment type")}
+            aria-label={gt`Assignment type`}
             className="w-full *:flex-1"
             value={[tab]}
             onValueChange={(next) => {
@@ -159,7 +159,7 @@ export function CodexMicroAgentKeyDialog({
             <CodexMicroThreadPicker selected={assignment} onSelect={assign} />
           ) : (
             <CodexMicroActionPicker
-              label={gt("Choose a shortcut")}
+              label={gt`Choose a shortcut`}
               selected={assignment?.type === "action" ? assignment.action : undefined}
               onSelect={(action) => {
                 if (action !== null) assign({ type: "action", action });

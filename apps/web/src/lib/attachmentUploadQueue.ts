@@ -164,7 +164,7 @@ function uploadBytes(input: {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else {
-        reject(new Error(m(msg("Upload rejected ({status})", { status: xhr.status }))));
+        reject(new Error(m(msg`Upload rejected (${{ status: xhr.status }})`)));
       }
     });
     xhr.addEventListener("error", () => {

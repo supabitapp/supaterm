@@ -28,7 +28,7 @@ import {
 import { archiveImageUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { readBinaryPreview } from "./readBinaryPreview";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 
@@ -38,20 +38,11 @@ type Database = Extract<BinaryWorkerResult, { type: "sqlite" }>;
 type Rows = Extract<BinaryWorkerResult, { type: "rows" }>;
 
 const rowsLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt("{count, plural, one {{formatted} row} other {{formatted} rows}}", {
-    count,
-    formatted: count.toLocaleString(),
-  });
+  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} row`, other: part`${{ formatted: count.toLocaleString() }} rows` })}`;
 const columnsLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt("{count, plural, one {{formatted} column} other {{formatted} columns}}", {
-    count,
-    formatted: count.toLocaleString(),
-  });
+  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} column`, other: part`${{ formatted: count.toLocaleString() }} columns` })}`;
 const entriesLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt("{count, plural, one {{formatted} entry} other {{formatted} entries}}", {
-    count,
-    formatted: count.toLocaleString(),
-  });
+  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} entry`, other: part`${{ formatted: count.toLocaleString() }} entries` })}`;
 
 function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<ArrayBuffer> }) {
   const gt = useGT();
@@ -78,7 +69,7 @@ function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<
   if (!text)
     return (
       <FileSurfaceFailure
-        message={gt("Only UTF-8 text and images can be opened inside an archive.")}
+        message={gt`Only UTF-8 text and images can be opened inside an archive.`}
       />
     );
   return (
@@ -247,7 +238,7 @@ export default function BinaryViewer(props: {
           className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs"
         >
           <FileSurfaceAction
-            label={selectedPath ? gt("Back to archive") : gt("Parent folder")}
+            label={selectedPath ? gt`Back to archive` : gt`Parent folder`}
             disabled={!selectedPath && !folder}
             onPress={() => {
               const nextFolder = selectedPath ? folder : folder.replace(/(?:[^/]+)?\/$/, "");
@@ -272,7 +263,7 @@ export default function BinaryViewer(props: {
             <ChevronLeftIcon className="size-3.5" />
           </FileSurfaceAction>
           <span className="min-w-0 flex-1 truncate">
-            {selectedPath ?? (folder || gt("Archive contents"))}
+            {selectedPath ?? (folder || gt`Archive contents`)}
           </span>
           <span className="shrink-0 text-muted-foreground">
             {entriesLabel(archive.entries.length, gt)}
@@ -291,7 +282,7 @@ export default function BinaryViewer(props: {
                 }}
               >
                 <SelectTrigger
-                  aria-label={gt("Table", { $context: "noun, database table picker" })}
+                  aria-label={gt({ context: "noun, database table picker" })`Table`}
                   aria-disabled={busy}
                   aria-busy={busy}
                   size="xs"
@@ -310,7 +301,7 @@ export default function BinaryViewer(props: {
               </Select>
             </div>
             <FileSurfaceAction
-              label={gt("Previous rows")}
+              label={gt`Previous rows`}
               disabled={busy || page === 0}
               onPress={() => selectPage(page - 1)}
             >
@@ -318,15 +309,11 @@ export default function BinaryViewer(props: {
             </FileSurfaceAction>
             <span className="shrink-0 tabular-nums" aria-live="polite">
               {table.count === 0
-                ? gt("0 rows")
-                : gt("{start}–{end} of {total}", {
-                    start: page * SQLITE_PAGE_SIZE + 1,
-                    end: Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE),
-                    total: table.count.toLocaleString(),
-                  })}
+                ? gt`0 rows`
+                : gt`${{ start: page * SQLITE_PAGE_SIZE + 1 }}–${{ end: Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE) }} of ${{ total: table.count.toLocaleString() }}`}
             </span>
             <FileSurfaceAction
-              label={gt("Next rows")}
+              label={gt`Next rows`}
               disabled={busy || (page + 1) * SQLITE_PAGE_SIZE >= table.count}
               onPress={() => selectPage(page + 1)}
             >
@@ -338,7 +325,7 @@ export default function BinaryViewer(props: {
             role="status"
           >
             {rowsLabel(table.count, gt)} ·{" "}
-            {rows ? columnsLabel(rows.columns.length, gt) : gt("… columns")}
+            {rows ? columnsLabel(rows.columns.length, gt) : gt`… columns`}
             {sizeBytes !== null ? ` · ${formatAttachmentSize(sizeBytes)}` : ""}
           </div>
           <FileSurfaceNotice>
@@ -374,19 +361,19 @@ export default function BinaryViewer(props: {
           className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto outline-none"
         >
           <table
-            aria-label={gt("Archive entries")}
+            aria-label={gt`Archive entries`}
             className="w-full border-separate border-spacing-0 text-xs"
           >
             <thead className="sticky top-0 bg-background text-muted-foreground">
               <tr>
                 <th scope="col" className="px-3 py-2 text-left font-normal">
-                  <T $context="column header, file name">Name</T>
+                  <T context="column header, file name">Name</T>
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-normal">
-                  <T $context="column header, file size">Size</T>
+                  <T context="column header, file size">Size</T>
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-normal">
-                  <T $context="column header, last modified date">Modified</T>
+                  <T context="column header, last modified date">Modified</T>
                 </th>
               </tr>
             </thead>

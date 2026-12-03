@@ -105,7 +105,7 @@ export function NewProjectPublishHostPicker(props: {
           if (kind !== null) props.onValueChange(kind);
         }}
       >
-        <SelectTrigger size="xs" variant="ghost" aria-label={gt("Host for the new repository")}>
+        <SelectTrigger size="xs" variant="ghost" aria-label={gt`Host for the new repository`}>
           <SelectValue>
             {(kind: SourceControlProviderKind) => sourceControlClients.get(kind).label}
           </SelectValue>
@@ -139,7 +139,7 @@ export function NewProjectSummary(props: {
         <PickerRowContent
           variant="palette"
           icon={<FolderGitIcon className={ITEM_ICON_CLASS} />}
-          title={<span className="truncate">{named ? props.name : gt("New project")}</span>}
+          title={<span className="truncate">{named ? props.name : gt`New project`}</span>}
           description={
             <span className="flex min-w-0 gap-1 text-muted-foreground/85 text-xs">
               <span className="shrink-0">

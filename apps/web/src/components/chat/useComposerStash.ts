@@ -83,7 +83,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ChatComposerProps } from "./ChatComposer";
 import { useInputsChanged, useInputsChangedWhileActive } from "./useInputsChanged";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 /**
@@ -589,24 +589,24 @@ export function useComposerStash(input: {
 
   const stashSendBlockedReason =
     routeKind === "draft"
-      ? gt("Send one prompt to start this thread first")
+      ? gt`Send one prompt to start this thread first`
       : isEditingQueuedMessage
-        ? gt("Finish editing the queued message first")
+        ? gt`Finish editing the queued message first`
         : activePendingProgress
-          ? gt("Answer the pending question first")
+          ? gt`Answer the pending question first`
           : !canQueueMessage || !canQueueSelectedProvider
-            ? gt("Sending is unavailable right now")
+            ? gt`Sending is unavailable right now`
             : isSendBusy
-              ? gt("Wait for the current send to finish")
+              ? gt`Wait for the current send to finish`
               : sendDisabledReason;
   const stashSendAllBlockedReason = isSendingAllStash
-    ? gt("Sending stashed prompts…")
+    ? gt`Sending stashed prompts…`
     : stashSendBlockedReason !== null
       ? stashSendBlockedReason
       : composerDraftHasUserContent(composerDraft)
-        ? gt("Send or stash your draft first")
+        ? gt`Send or stash your draft first`
         : stashQueue.some((entry) => entry.pendingImageCount)
-          ? gt("Still saving stashed images")
+          ? gt`Still saving stashed images`
           : null;
 
   // Runs between sends, so it re-checks what the previous send may have changed:
@@ -670,12 +670,7 @@ export function useComposerStash(input: {
     if (sentCount > 0) {
       toastManager.add({
         type: "info",
-        title: m(
-          msg("Sent {sentCount} of {total} stashed prompts", {
-            sentCount,
-            total: entries.length,
-          }),
-        ),
+        title: m(msg`Sent ${{ sentCount }} of ${{ total: entries.length }} stashed prompts`),
         description: m(msg("The rest are still in the stash.")),
       });
     }
@@ -853,9 +848,7 @@ export function useComposerStash(input: {
           type: "warning",
           title: m(msg("Oldest stashed prompt discarded")),
           description: m(
-            msg("The stash holds {max} prompts; the oldest was removed to make room.", {
-              max: MAX_STASH_ENTRIES,
-            }),
+            msg`The stash holds ${{ max: MAX_STASH_ENTRIES }} prompts; the oldest was removed to make room.`,
           ),
           data: { hideCopyButton: true },
         });
@@ -911,10 +904,13 @@ export function useComposerStash(input: {
           type: "warning",
           title: m(msg("Stashed images did not attach")),
           description: m(
-            msg(
-              "{count, plural, one {That prompt was restored or deleted before {count} image finished saving. Re-attach it if you still need it.} other {That prompt was restored or deleted before {count} images finished saving. Re-attach them if you still need them.}}",
+            msg`${plural(
               { count: kept.length },
-            ),
+              {
+                one: part`That prompt was restored or deleted before ${{ count: kept.length }} image finished saving. Re-attach it if you still need it.`,
+                other: part`That prompt was restored or deleted before ${{ count: kept.length }} images finished saving. Re-attach them if you still need them.`,
+              },
+            )}`,
           ),
           data: { hideCopyButton: true },
         });

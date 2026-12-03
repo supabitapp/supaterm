@@ -10,7 +10,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, Var, plural, part } from "gt-react";
 
 interface BaseFreshness {
   readonly behindBy: number | null;
@@ -37,15 +37,8 @@ function PullRequestBaseFreshnessWarning({
   const gt = useGT();
   const summary =
     freshness.behindBy === null
-      ? gt("This branch is out-of-date with {baseBranch}.", { baseBranch })
-      : gt(
-          "{count, plural, one {This branch is out-of-date with {baseBranch} by {formatted} commit.} other {This branch is out-of-date with {baseBranch} by {formatted} commits.}}",
-          {
-            count: freshness.behindBy,
-            formatted: freshness.behindBy.toLocaleString(),
-            baseBranch,
-          },
-        );
+      ? gt`This branch is out-of-date with ${{ baseBranch }}.`
+      : gt`${plural({ count: freshness.behindBy }, { one: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: freshness.behindBy.toLocaleString() }} commit.`, other: part`This branch is out-of-date with ${{ baseBranch }} by ${{ formatted: freshness.behindBy.toLocaleString() }} commits.` })}`;
   const confirm = useInlineConfirm<"rebase">();
   return (
     <Popover>
@@ -88,8 +81,8 @@ function PullRequestBaseFreshnessWarning({
                   </InlineConfirmIcon>
                   <InlineConfirmLabel
                     armed={confirm.armed === "rebase"}
-                    idle={gt("Update with rebase")}
-                    confirm={gt("Confirm rebase")}
+                    idle={gt`Update with rebase`}
+                    confirm={gt`Confirm rebase`}
                   />
                 </Button>
               ) : (
@@ -140,10 +133,7 @@ export function PullRequestBaseBranch({
   const label = (
     <>
       {stacked ? (
-        <PullRequestGlyph.stack
-          aria-label={gt("Stacked pull request")}
-          className="size-3 shrink-0"
-        />
+        <PullRequestGlyph.stack aria-label={gt`Stacked pull request`} className="size-3 shrink-0" />
       ) : null}
       <code className="flex min-w-0">
         <MiddleTruncate value={baseBranch} showTitle={false} />
@@ -174,7 +164,7 @@ export function PullRequestBaseBranch({
         }
       />
       <TooltipPopup side="top">
-        {stacked ? gt("Stacked on {baseBranch}", { baseBranch }) : baseBranch}
+        {stacked ? gt`Stacked on ${{ baseBranch }}` : baseBranch}
       </TooltipPopup>
     </Tooltip>
   );

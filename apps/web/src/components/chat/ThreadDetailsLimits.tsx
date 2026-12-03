@@ -55,15 +55,15 @@ export function ThreadDetailsLimits({ providerInstanceId, providers }: ThreadDet
   return (
     <ThreadDetailsSection
       headingId="thread-details-limits-heading"
-      title={gt("Usage", { $context: "thread details section heading" })}
+      title={gt({ context: "thread details section heading" })`Usage`}
       showHeading={false}
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         {notice ? (
           <UsageRow
-            label={gt("Limits", { $context: "usage limits row label" })}
+            label={gt({ context: "usage limits row label" })`Limits`}
             left={null}
-            value={gt("Unavailable")}
+            value={gt`Unavailable`}
             tooltip={<span className="text-foreground">{notice}</span>}
           />
         ) : null}
@@ -95,14 +95,11 @@ function LimitRow({
       tooltip={
         <>
           <span className="text-foreground">
-            {gt("{label}: {left}% left", { label: window.label, left })}
+            {gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {window.resetsAt && resetsAt > now ? (
             <span className="text-muted-foreground">
-              {gt("Resets in {duration} · {time}", {
-                duration: formatDuration(resetsAt - now, messages),
-                time: formatUpcomingTimestamp(window.resetsAt, timestampFormat, now),
-              })}
+              {gt`Resets in ${{ duration: formatDuration(resetsAt - now, messages) }} · ${{ time: formatUpcomingTimestamp(window.resetsAt, timestampFormat, now) }}`}
             </span>
           ) : null}
           {pace ? (
@@ -135,7 +132,7 @@ function UsageRow({
         render={
           <div
             tabIndex={0}
-            aria-label={`${label}: ${value ?? gt("{left}% left", { left })}`}
+            aria-label={`${label}: ${value ?? gt`${{ left }}% left`}`}
             className="col-span-3 grid h-6 cursor-default grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
           />
         }

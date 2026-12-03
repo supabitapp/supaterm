@@ -12,7 +12,7 @@ import { builtInSecretProviderDefinitions } from "@supaterm/secret-provider-defi
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type SecretRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -35,7 +35,7 @@ export interface SecretRequestInput {
 
 export function secretRequestInputs(
   item: Pick<SecretRequestItem, "label" | "placeholder" | "fields">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<SecretRequestInput> {
   if (item.fields === undefined) {
     return [
@@ -132,7 +132,7 @@ const PENDING_DISPLAY: SecretRequestDisplay = { kind: "pending" };
 export function secretRequestDisplay(
   item: Pick<SecretRequestItem, "secretStatus" | "timedOut">,
   visibility: "local" | "inherited" | "synthetic",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): SecretRequestDisplay {
   switch (item.secretStatus) {
     case "pending":
@@ -146,7 +146,7 @@ export function secretRequestDisplay(
       return {
         kind: "answered",
         outcome: "saved",
-        label: resolve(msg("Sent", { $context: "secret request status" })),
+        label: resolve(msg({ context: "secret request status" })`Sent`),
       };
     case "declined":
       return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
@@ -154,7 +154,7 @@ export function secretRequestDisplay(
       return item.timedOut === true
         ? {
             kind: "expired",
-            label: resolve(msg("Expired", { $context: "secret request status" })),
+            label: resolve(msg({ context: "secret request status" })`Expired`),
             hint: resolve(
               msg(
                 "The agent stopped waiting for an answer. Tell it to ask again when you are ready.",
@@ -270,10 +270,7 @@ const USER_FACING_FAILURE_TAGS = new Set(["SecretRequestError", "EnvironmentAuth
  * Only known server errors pass their message through: anything else (transport or encoding
  * failures) gets the generic copy, so the typed value can never surface in the UI.
  */
-export function secretRequestFailureMessage(
-  failure: unknown,
-  resolve: MFunctionType = mFallback,
-): string {
+export function secretRequestFailureMessage(failure: unknown, resolve: M = mFallback): string {
   if (
     typeof failure === "object" &&
     failure !== null &&

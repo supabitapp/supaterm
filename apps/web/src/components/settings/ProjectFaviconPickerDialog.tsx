@@ -92,15 +92,15 @@ export function ProjectFaviconPickerDialog(props: {
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
       {props.open ? (
         <CommandDialogPopup
-          aria-label={gt("Choose project icon")}
+          aria-label={gt`Choose project icon`}
           className="overflow-hidden"
           onBackdropPointerDown={() => props.onOpenChange(false)}
         >
           <CommandPaletteContent
-            aria-label={gt("Choose project icon")}
+            aria-label={gt`Choose project icon`}
             autoHighlight="always"
-            escapeLabel={gt("Close")}
-            footerActionLabel={gt("Select icon")}
+            escapeLabel={gt`Close`}
+            footerActionLabel={gt`Select icon`}
             footerTrailing={
               pickExternal ? (
                 <CommandFooterAction
@@ -116,19 +116,19 @@ export function ProjectFaviconPickerDialog(props: {
                       .catch((error: unknown) => {
                         toastManager.add({
                           type: "error",
-                          title: gt("Could not open image picker"),
+                          title: gt`Could not open image picker`,
                           description:
-                            error instanceof Error ? error.message : gt("An error occurred."),
+                            error instanceof Error ? error.message : gt`An error occurred.`,
                         });
                       })
                       .finally(() => setIsPickingExternal(false));
                   }}
                 >
-                  {gt("Open in {fileManager}", { fileManager: fileManagerName })}
+                  {gt`Open in ${{ fileManager: fileManagerName }}`}
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: gt("Search image files…") }}
+            inputProps={{ placeholder: gt`Search image files…` }}
             mode="none"
             onItemHighlighted={(value) => {
               setHighlightedItemValue(typeof value === "string" ? value : null);

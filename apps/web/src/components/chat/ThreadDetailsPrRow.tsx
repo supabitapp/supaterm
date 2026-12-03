@@ -92,7 +92,7 @@ import {
   THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
-import { T, useGT, Var, useMessages } from "gt-react";
+import { T, useGT, Var, useMessages, plural, select, part } from "gt-react";
 
 // A null checks response is settled; polling cannot find checks.
 const isSettledWithoutChecks = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
@@ -259,15 +259,21 @@ export function ThreadDetailsPrRow({
     setLastSelectedMergeMethod(method);
   };
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
-  const armedAutoMergeLabel = gt(
-    "{method, select, merge {Auto-merge (merge) enabled} squash {Auto-merge (squash and merge) enabled} rebase {Auto-merge (rebase and merge) enabled} fastForward {Auto-merge (fast-forward merge) enabled} other {Auto-merge enabled}}",
+  const armedAutoMergeLabel = gt`${select(
     {
       method:
         detail?.autoMergeMethod === "fast-forward"
           ? "fastForward"
           : (detail?.autoMergeMethod ?? "none"),
     },
-  );
+    {
+      merge: "Auto-merge (merge) enabled",
+      squash: "Auto-merge (squash and merge) enabled",
+      rebase: "Auto-merge (rebase and merge) enabled",
+      fastForward: "Auto-merge (fast-forward merge) enabled",
+      other: "Auto-merge enabled",
+    },
+  )}`;
 
   const startInNewThread = (kind: HandoffKind) => {
     if (detail === null) return;
@@ -308,8 +314,8 @@ export function ThreadDetailsPrRow({
     });
     toastManager.add({
       type: "success",
-      title: gt("Added to the composer"),
-      description: gt("The task is in the composer. Read it over, then send."),
+      title: gt`Added to the composer`,
+      description: gt`The task is in the composer. Read it over, then send.`,
     });
   };
 
@@ -346,24 +352,12 @@ export function ThreadDetailsPrRow({
   const accessibleTitle = (detail?.title ?? pr?.title)?.trim();
   const openAriaLabel =
     stateLabel && accessibleTitle
-      ? gt(
-          "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}: {title}",
-          { term, number, state: stateLabel, title: accessibleTitle },
-        )
+      ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}, ${{ state: stateLabel }}: ${{ title: accessibleTitle }}`
       : stateLabel
-        ? gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}",
-            { term, number, state: stateLabel },
-          )
+        ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}, ${{ state: stateLabel }}`
         : accessibleTitle
-          ? gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}: {title}",
-              { term, number, title: accessibleTitle },
-            )
-          : gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
-              { term, number },
-            );
+          ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}: ${{ title: accessibleTitle }}`
+          : gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`;
 
   // Everything the host reported, at a glance. The row stays one line; the tooltip is where the
   // rest of the answer lives — styled like the sidebar's thread tooltip, title above icon-led
@@ -372,10 +366,7 @@ export function ThreadDetailsPrRow({
     detail === null || statePresentation === null ? (
       <TooltipPopup side="top">
         {status?.tooltip ??
-          gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
-            { term, number },
-          )}
+          gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`}
       </TooltipPopup>
     ) : (
       <TooltipPopup
@@ -439,10 +430,7 @@ export function ThreadDetailsPrRow({
             <div className="flex min-w-0 items-center gap-2">
               <DiffIcon className="size-3 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                {gt("{count, plural, one {{formatted} file} other {{formatted} files}}", {
-                  count: detail.changedFiles,
-                  formatted: detail.changedFiles.toLocaleString(),
-                })}
+                {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
                 <PullRequestDiffStat additions={detail.additions} deletions={detail.deletions} />
               </div>
             </div>
@@ -461,38 +449,35 @@ export function ThreadDetailsPrRow({
   const trailingAction =
     rowAction === "resolve"
       ? {
-          label: gt("Resolve", { $context: "verb, resolves merge conflicts" }),
-          pendingLabel: gt("Preparing..."),
+          label: gt({ context: "verb, resolves merge conflicts" })`Resolve`,
+          pendingLabel: gt`Preparing...`,
           pending: handoff === "conflicts",
           destructive: true,
           suffix: null,
-          tooltip: gt("Draft a prompt in this thread for a subagent to resolve the conflicts"),
+          tooltip: gt`Draft a prompt in this thread for a subagent to resolve the conflicts`,
           controlProps: { onClick: () => draftSubagentHandoff("conflicts") },
         }
       : rowAction === "ready"
         ? {
-            label: gt("Ready", { $context: "verb, marks a draft pull request ready for review" }),
-            pendingLabel: gt("Marking..."),
+            label: gt({ context: "verb, marks a draft pull request ready for review" })`Ready`,
+            pendingLabel: gt`Marking...`,
             pending: pendingAction === "ready",
             destructive: false,
             suffix: null,
-            tooltip: gt(
-              "Mark this {term, select, mr {merge request} cr {change request} other {pull request}} as ready for review",
-              { term },
-            ),
+            tooltip: gt`Mark this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} as ready for review`,
             controlProps: { onClick: () => void perform("ready") },
           }
         : rowAction === "fix"
           ? {
-              label: gt("Fix", { $context: "verb, fixes failing checks" }),
-              pendingLabel: gt("Fix", { $context: "verb, fixes failing checks" }),
+              label: gt({ context: "verb, fixes failing checks" })`Fix`,
+              pendingLabel: gt({ context: "verb, fixes failing checks" })`Fix`,
               pending: handoff === "findings",
               destructive: true,
               suffix:
                 handoff === "findings" ? (
-                  <Spinner size="xs" aria-label={gt("Preparing fix")} />
+                  <Spinner size="xs" aria-label={gt`Preparing fix`} />
                 ) : null,
-              tooltip: gt("Draft a prompt in this thread for a subagent to fix the failing checks"),
+              tooltip: gt`Draft a prompt in this thread for a subagent to fix the failing checks`,
               controlProps: { onClick: () => draftSubagentHandoff("findings") },
             }
           : rowAction === "merge"
@@ -500,29 +485,16 @@ export function ThreadDetailsPrRow({
                 label: (
                   <InlineConfirmLabel
                     armed={confirm.armed === "merge"}
-                    idle={gt("Merge", { $context: "verb, merges a pull request" })}
-                    confirm={gt("Confirm", { $context: "verb, confirms the armed action" })}
+                    idle={gt({ context: "verb, merges a pull request" })`Merge`}
+                    confirm={gt({ context: "verb, confirms the armed action" })`Confirm`}
                   />
                 ),
-                pendingLabel: gt("Merging..."),
+                pendingLabel: gt`Merging...`,
                 pending: pendingAction === "merge",
                 destructive: false,
                 suffix: null,
-                tooltip: gt(
-                  "Merge this {term, select, mr {merge request} cr {change request} other {pull request}} ({method, select, merge {merge} squash {squash} rebase {rebase} fastForward {fast-forward} other {merge}})",
-                  {
-                    term,
-                    method: mergeMethodKey,
-                  },
-                ),
-                armedTooltip: gt(
-                  "Click again to merge #{number} into {base} ({method, select, merge {merge} squash {squash} rebase {rebase} fastForward {fast-forward} other {merge}})",
-                  {
-                    number,
-                    base: detail?.baseBranch,
-                    method: mergeMethodKey,
-                  },
-                ),
+                tooltip: gt`Merge this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} (${select({ method: mergeMethodKey }, { merge: "merge", squash: "squash", rebase: "rebase", fastForward: "fast-forward", other: "merge" })})`,
+                armedTooltip: gt`Click again to merge #${{ number }} into ${{ base: detail?.baseBranch }} (${select({ method: mergeMethodKey }, { merge: "merge", squash: "squash", rebase: "rebase", fastForward: "fast-forward", other: "merge" })})`,
                 controlProps: pinnedConfirm(
                   "merge",
                   () => void perform("merge", selectedMergeMethod),
@@ -533,25 +505,16 @@ export function ThreadDetailsPrRow({
                   label: (
                     <InlineConfirmLabel
                       armed={confirm.armed === "enable-auto-merge"}
-                      idle={gt("Auto-merge")}
-                      confirm={gt("Confirm", { $context: "verb, confirms the armed action" })}
+                      idle={gt`Auto-merge`}
+                      confirm={gt({ context: "verb, confirms the armed action" })`Confirm`}
                     />
                   ),
-                  pendingLabel: gt("Enabling..."),
+                  pendingLabel: gt`Enabling...`,
                   pending: pendingAction === "enable-auto-merge",
                   destructive: false,
                   suffix: null,
-                  tooltip: gt(
-                    "Merge into {base} ({method, select, merge {merge} squash {squash} rebase {rebase} fastForward {fast-forward} other {merge}}) once its checks pass",
-                    {
-                      base: detail?.baseBranch,
-                      method: mergeMethodKey,
-                    },
-                  ),
-                  armedTooltip: gt(
-                    "Click again to enable auto-merge. The host may merge #{number} right away.",
-                    { number },
-                  ),
+                  tooltip: gt`Merge into ${{ base: detail?.baseBranch }} (${select({ method: mergeMethodKey }, { merge: "merge", squash: "squash", rebase: "rebase", fastForward: "fast-forward", other: "merge" })}) once its checks pass`,
+                  armedTooltip: gt`Click again to enable auto-merge. The host may merge #${{ number }} right away.`,
                   controlProps: pinnedConfirm(
                     "enable-auto-merge",
                     () => void perform("enable-auto-merge", selectedMergeMethod),
@@ -593,7 +556,7 @@ export function ThreadDetailsPrRow({
                 size="sm"
                 part={detail === null ? "secondary" : "icon-segment"}
                 className="group/watch"
-                aria-label={gt("Stop watching #{number}", { number })}
+                aria-label={gt`Stop watching #${{ number }}`}
                 onClick={onStopWatching}
               />
             }
@@ -628,12 +591,7 @@ export function ThreadDetailsPrRow({
                       variant="ghost"
                       size="sm"
                       part="secondary"
-                      aria-label={gt(
-                        "More {term, select, mr {merge request} cr {change request} other {pull request}} actions",
-                        {
-                          term,
-                        },
-                      )}
+                      aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
                     />
                   }
                 >
@@ -642,10 +600,7 @@ export function ThreadDetailsPrRow({
               }
             />
             <TooltipPopup side="top">
-              {gt(
-                "More {term, select, mr {merge request} cr {change request} other {pull request}} actions",
-                { term },
-              )}
+              {gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
             </TooltipPopup>
           </Tooltip>
           <MenuPopup align="end" anchor={rowRef} className="w-(--anchor-width)">
@@ -690,10 +645,7 @@ export function ThreadDetailsPrRow({
                   {confirm.armed === "close" ? (
                     <T>Confirm close</T>
                   ) : (
-                    gt(
-                      "Close {term, select, mr {merge request} cr {change request} other {pull request}}",
-                      { term },
-                    )
+                    gt`Close ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`
                   )}
                 </MenuItem>
               </>
@@ -702,10 +654,7 @@ export function ThreadDetailsPrRow({
                 <MenuSeparator />
                 <MenuItem disabled={actionPending} onClick={() => void perform("reopen")}>
                   <PullRequestGlyph.reopen className="size-3.5" />
-                  {gt(
-                    "Reopen {term, select, mr {merge request} cr {change request} other {pull request}}",
-                    { term },
-                  )}
+                  {gt`Reopen ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
                 </MenuItem>
               </>
             ) : null}

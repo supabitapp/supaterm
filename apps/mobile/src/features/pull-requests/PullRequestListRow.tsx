@@ -29,7 +29,7 @@ import {
   pullRequestStatus,
 } from "./pullRequestStatus";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, select } from "gt-react-native";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 /** A label as list rows show it: small, tinted by its color, truncating. */
@@ -89,16 +89,16 @@ export const PullRequestListRow = memo(
     const review = pullRequestListReviewStatus(item, m);
     const checksSpoken = item.checksState
       ? {
-          passing: gt("checks passing"),
-          failing: gt("checks failing"),
-          pending: gt("checks pending"),
+          passing: gt`checks passing`,
+          failing: gt`checks failing`,
+          pending: gt`checks pending`,
         }[item.checksState]
       : null;
     const checksLabel = item.checksState
       ? {
-          passing: gt("Checks passing"),
-          failing: gt("Checks failing"),
-          pending: gt("Checks pending"),
+          passing: gt`Checks passing`,
+          failing: gt`Checks failing`,
+          pending: gt`Checks pending`,
         }[item.checksState]
       : undefined;
     const checks = item.checksState ? pullRequestChecksStatus(item.checksState) : null;
@@ -114,36 +114,29 @@ export const PullRequestListRow = memo(
             accessibilityRole="button"
             accessibilityState={{ selected: props.selected, busy: props.busy }}
             accessibilityLabel={[
-              gt(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} {number}",
+              gt`${select(
                 {
                   term: changeRequestTermKind(
                     sourceControlClients.get(item.provider).changeRequest,
                   ),
-                  number: item.number,
                 },
-              ),
+                { mr: "Merge request", cr: "Change request", other: "Pull request" },
+              )} ${{ number: item.number }}`,
               item.title,
               status.label,
               conflict ? conflict.label.toLowerCase() : null,
-              gt("by {author}", { author: item.author?.login ?? gt("unknown author") }),
+              gt`by ${{ author: item.author?.login ?? gt`unknown author` }}`,
               review ? review.accessibleLabel : null,
               checksSpoken,
               item.stack
-                ? gt("stack {position} of {size}", {
-                    position: item.stack.position,
-                    size: item.stack.size,
-                  })
+                ? gt`stack ${{ position: item.stack.position }} of ${{ size: item.stack.size }}`
                 : null,
               item.labels.length ? item.labels.map((label) => label.name).join(", ") : null,
-              gt("{additions} additions, {deletions} deletions", {
-                additions: item.additions,
-                deletions: item.deletions,
-              }),
+              gt`${{ additions: item.additions }} additions, ${{ deletions: item.deletions }} deletions`,
             ]
               .filter((part) => part !== null)
               .join(", ")}
-            accessibilityHint={gt("Double tap to open. Touch and hold for quick actions.")}
+            accessibilityHint={gt`Double tap to open. Touch and hold for quick actions.`}
             onPress={() => props.onSelect(item)}
             disabled={props.busy}
             style={props.sidebar ? THREAD_LIST_V2_SIDEBAR_ROW_STYLE : undefined}

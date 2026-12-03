@@ -208,13 +208,11 @@ export function ThreadSubagentGroup(props: {
                   accessibilityHint={
                     target === null
                       ? agent.remoteChild !== undefined
-                        ? gt("Runs on {label}", { label: agent.remoteChild.label })
-                        : gt("Provider-managed agent")
+                        ? gt`Runs on ${{ label: agent.remoteChild.label }}`
+                        : gt`Provider-managed agent`
                       : target.linked === undefined
-                        ? gt("Opens this agent's thread")
-                        : gt("Opens a read-only view of this agent's thread on {label}", {
-                            label: target.linked.label,
-                          })
+                        ? gt`Opens this agent's thread`
+                        : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
                   }
                   disabled={target === null}
                   onPress={() => {

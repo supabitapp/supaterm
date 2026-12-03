@@ -79,7 +79,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, select } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
 export interface BranchToolbarBranchSelectorHandle {
@@ -396,14 +396,11 @@ export function BranchToolbarBranchSelector({
   const [isBranchActionPending, startBranchActionTransition] = useTransition();
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
   const branchStatusText = isInitialBranchesLoadPending
-    ? gt("Loading refs...")
+    ? gt`Loading refs...`
     : isFetchingNextPage
-      ? gt("Loading more refs...")
+      ? gt`Loading more refs...`
       : hasNextPage
-        ? gt("Showing {shown} of {total} refs", {
-            shown: refs.length.toLocaleString(),
-            total: totalBranchCount.toLocaleString(),
-          })
+        ? gt`Showing ${{ shown: refs.length.toLocaleString() }} of ${{ total: totalBranchCount.toLocaleString() }} refs`
         : null;
 
   const copyBranchName = (branchName: string) => {
@@ -411,7 +408,7 @@ export function BranchToolbarBranchSelector({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to copy branch name"),
+          title: gt`Failed to copy branch name`,
           description: toBranchActionErrorMessage(error),
         }),
       );
@@ -425,7 +422,7 @@ export function BranchToolbarBranchSelector({
     event.preventDefault();
     event.stopPropagation();
     const items: ContextMenuItem<"copy-branch-name">[] = [
-      { id: "copy-branch-name", label: gt("Copy branch name"), icon: "copy" },
+      { id: "copy-branch-name", label: gt`Copy branch name`, icon: "copy" },
     ];
     void api.contextMenu
       .show(items, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event))
@@ -442,8 +439,8 @@ export function BranchToolbarBranchSelector({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Action unavailable"),
-          description: gt("This connection cannot change the thread's branch."),
+          title: gt`Action unavailable`,
+          description: gt`This connection cannot change the thread's branch.`,
         }),
       );
       return;
@@ -575,7 +572,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to switch ref."),
+            title: gt`Failed to switch ref.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -625,7 +622,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Failed to create and switch ref."),
+            title: gt`Failed to create and switch ref.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
           }),
         );
@@ -772,10 +769,7 @@ export function BranchToolbarBranchSelector({
             icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
             title={
               <span className="max-w-full truncate font-medium">
-                {gt(
-                  "Checkout {term, select, mr {merge request} cr {change request} other {pull request}}",
-                  { term: changeRequestTermKind(sourceControlPresentation.terminology) },
-                )}
+                {gt`Checkout ${select({ term: changeRequestTermKind(sourceControlPresentation.terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
               </span>
             }
             description={
@@ -904,7 +898,7 @@ export function BranchToolbarBranchSelector({
                   className="min-w-0 max-w-full active:scale-100"
                   disabled={isInitialBranchesLoadPending || isBranchActionPending}
                   // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
-                  aria-label={gt("Branch: {branch}", { branch: triggerLabel })}
+                  aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
                 />
               }
             >

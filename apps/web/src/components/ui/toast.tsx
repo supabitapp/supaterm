@@ -149,7 +149,7 @@ function handleToastDismissClick(
 function CopyErrorButton({ text }: { text: string }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "error-message" });
-  const label = isCopied ? gt("Copied error") : gt("Copy error");
+  const label = isCopied ? gt`Copied error` : gt`Copy error`;
 
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (
@@ -184,8 +184,8 @@ function ToastExpandableSection({
 }) {
   const [open, setOpen] = useState(false);
   const gt = useGT();
-  const expandLabel = labels.expand ?? gt("Show details");
-  const collapseLabel = labels.collapse ?? gt("Hide details");
+  const expandLabel = labels.expand ?? gt`Show details`;
+  const collapseLabel = labels.collapse ?? gt`Hide details`;
 
   const Icon = open ? ChevronUpIcon : ChevronDownIcon;
   return (
@@ -236,8 +236,8 @@ function ToastDescriptionAndExpandable({
     );
   }
 
-  const expandLabel = labels.expand ?? gt("Show details");
-  const collapseLabel = labels.collapse ?? gt("Hide details");
+  const expandLabel = labels.expand ?? gt`Show details`;
+  const collapseLabel = labels.collapse ?? gt`Hide details`;
 
   const toggle = () => setOpen((v) => !v);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -696,7 +696,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               />
               <div className={toastCornerDismissClass}>
                 <button
-                  aria-label={gt("Dismiss notification")}
+                  aria-label={gt`Dismiss notification`}
                   className={toastCornerOrbClass}
                   data-slot="toast-close"
                   onClick={() =>
@@ -796,7 +796,7 @@ function AnchoredToasts() {
                     <>
                       <div className={toastCornerDismissClass}>
                         <button
-                          aria-label={gt("Dismiss notification")}
+                          aria-label={gt`Dismiss notification`}
                           className={toastCornerOrbClass}
                           data-slot="toast-close"
                           onClick={() =>

@@ -46,7 +46,7 @@ function clearOrphanedPendingImages(entry: PromptStashEntry): PromptStashEntry {
     unreadableImageNames: [
       ...(entry.unreadableImageNames ?? []),
       ...Array.from({ length: entry.pendingImageCount }, (_, index) =>
-        m(msg("image {index} (not saved before reload)", { index: index + 1 })),
+        m(msg`image ${{ index: index + 1 }} (not saved before reload)`),
       ),
     ],
   };

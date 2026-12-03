@@ -130,7 +130,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     if (reason) {
       toastManager.add({
         type: "error",
-        title: gt("Default model not saved"),
+        title: gt`Default model not saved`,
         description: reason,
       });
       return;
@@ -144,24 +144,22 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       settingKeys={["defaultModelSelection"]}
       mixed={mixedModel}
       id="default-model"
-      title={gt("Model")}
+      title={gt`Model`}
       status={
         mixedModel
           ? automaticModel
-            ? gt(
-                "Automatic defaults differ. Select one environment or choose a shared model to edit effort.",
-              )
-            : gt("Defaults differ. Select one environment or choose a shared model to edit effort.")
+            ? gt`Automatic defaults differ. Select one environment or choose a shared model to edit effort.`
+            : gt`Defaults differ. Select one environment or choose a shared model to edit effort.`
           : (presentation.providerNote ??
             effortDisabledReason ??
             (!unavailable && modelSource !== "project" && automaticModel
-              ? gt("Automatic")
+              ? gt`Automatic`
               : undefined))
       }
       resetAction={
         settings.defaultModelSelection !== null ? (
           <SettingResetButton
-            label={gt("default model", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`default model`}
             onClick={() => setModel(null)}
           />
         ) : null
@@ -180,8 +178,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               {...(mixedModel
                 ? {
                     triggerLabel: automaticModel
-                      ? gt("Automatic (mixed)")
-                      : gt("Mixed", { $context: "values differ across targets" }),
+                      ? gt`Automatic (mixed)`
+                      : gt({ context: "values differ across targets" })`Mixed`,
                   }
                 : {})}
               getModelDisabledReason={modelDisabledReason}
@@ -213,8 +211,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         ) : (
           <span className="text-sm text-muted-foreground">
             {mixedModel
-              ? gt("Mixed", { $context: "values differ across targets" })
-              : gt("No providers available")}
+              ? gt({ context: "values differ across targets" })`Mixed`
+              : gt`No providers available`}
           </span>
         )
       }
@@ -226,11 +224,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       settingKeys={["defaultThreadEnvMode"]}
       mixed={mixedWorkspace}
       id={searchableSetting("new-threads").id}
-      title={gt("Workspace")}
+      title={gt`Workspace`}
       resetAction={
         !isProjectScope && settings.defaultThreadEnvMode !== null ? (
           <SettingResetButton
-            label={gt("default workspace", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`default workspace`}
             onClick={() => updateSettings({ defaultThreadEnvMode: null })}
           />
         ) : null
@@ -243,14 +241,14 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               updateSettings({ defaultThreadEnvMode: value });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt("Default workspace")}>
+          <SelectTrigger size="sm" aria-label={gt`Default workspace`}>
             <SelectValue>
               {(value: string | null) =>
                 value === "local" || value === "worktree"
                   ? resolveEnvModeLabel(value, messages)
                   : unavailable
-                    ? gt("Unavailable", { $context: "setting value cannot be read" })
-                    : gt("Mixed", { $context: "values differ across targets" })
+                    ? gt({ context: "setting value cannot be read" })`Unavailable`
+                    : gt({ context: "values differ across targets" })`Mixed`
               }
             </SelectValue>
           </SelectTrigger>
@@ -269,11 +267,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       settingKeys={["fallbackModelSelection"]}
       mixed={mixedFallback}
       {...searchableSetting("fallback-model")}
-      description={gt("Used for new threads when the default model's provider is out of usage.")}
+      description={gt`Used for new threads when the default model's provider is out of usage.`}
       resetAction={
         mixedFallback || settings.fallbackModelSelection !== null ? (
           <SettingResetButton
-            label={gt("fallback model", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`fallback model`}
             onClick={() => updateSettings({ fallbackModelSelection: null })}
           />
         ) : null
@@ -289,11 +287,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               instanceEntries={entries}
               modelOptionsByInstance={fallbackModelOptions}
               triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-              triggerAriaLabel={gt("Fallback model")}
+              triggerAriaLabel={gt`Fallback model`}
               {...(mixedFallback
-                ? { triggerLabel: gt("Mixed", { $context: "values differ across targets" }) }
+                ? { triggerLabel: gt({ context: "values differ across targets" })`Mixed` }
                 : settings.fallbackModelSelection === null
-                  ? { triggerLabel: gt("None", { $context: "no fallback model" }) }
+                  ? { triggerLabel: gt({ context: "no fallback model" })`None` }
                   : {})}
               getModelDisabledReason={modelDisabledReason}
               onInstanceModelChange={(instanceId, model) => {
@@ -301,7 +299,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 if (reason) {
                   toastManager.add({
                     type: "error",
-                    title: gt("Fallback model not saved"),
+                    title: gt`Fallback model not saved`,
                     description: reason,
                   });
                   return;
@@ -347,7 +345,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   return (
     <SettingsSection
       id={category === "source-control" ? "source-control-defaults" : "project-defaults"}
-      title={category === "source-control" ? gt("Repositories") : gt("New threads")}
+      title={category === "source-control" ? gt`Repositories` : gt`New threads`}
     >
       {category === "project" ? (
         <>
@@ -367,9 +365,9 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
                 <SettingResetButton
-                  label={gt("default permissions", {
-                    $context: "setting name in a reset button label",
-                  })}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`default permissions`}
                   onClick={() =>
                     updateSettings({
                       defaultRuntimeMode: DEFAULT_SERVER_SETTINGS.defaultRuntimeMode,
@@ -385,13 +383,13 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                   if (value) updateSettings({ defaultRuntimeMode: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Default permissions")}>
+                <SelectTrigger size="sm" aria-label={gt`Default permissions`}>
                   {!mixedPermissions && (
                     <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   )}
                   <SelectValue>
                     {mixedPermissions
-                      ? gt("Mixed", { $context: "values differ across targets" })
+                      ? gt({ context: "values differ across targets" })`Mixed`
                       : messages(runtimeModeConfig[settings.defaultRuntimeMode].label)}
                   </SelectValue>
                 </SelectTrigger>
@@ -437,14 +435,14 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["defaultAutoPull"]}
             mixed={mixedAutoPull}
             id="automatic-pull"
-            title={gt("Automatically pull")}
-            description={gt("Fast-forward the default branch when the checkout is clean.")}
+            title={gt`Automatically pull`}
+            description={gt`Fast-forward the default branch when the checkout is clean.`}
             resetAction={
               settings.defaultAutoPull !== DEFAULT_SERVER_SETTINGS.defaultAutoPull ? (
                 <SettingResetButton
-                  label={gt("default automatic pull", {
-                    $context: "setting name in a reset button label",
-                  })}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`default automatic pull`}
                   onClick={() =>
                     updateSettings({ defaultAutoPull: DEFAULT_SERVER_SETTINGS.defaultAutoPull })
                   }
@@ -453,7 +451,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
             control={
               <Switch
-                aria-label={gt("Default automatic pull")}
+                aria-label={gt`Default automatic pull`}
                 mixed={mixedAutoPull}
                 checked={mixedAutoPull ? false : settings.defaultAutoPull}
                 onCheckedChange={(enabled) => updateSettings({ defaultAutoPull: enabled })}
@@ -465,23 +463,21 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["removeAgentCreditsOnMerge"]}
             mixed={mixedAgentCredits}
             {...searchableSetting("remove-agent-credits-on-merge")}
-            description={gt(
-              "Keeps human co-authors. Covers auto-merge; skips merge queues and stack merges.",
-            )}
+            description={gt`Keeps human co-authors. Covers auto-merge; skips merge queues and stack merges.`}
             resetAction={
               settings.removeAgentCreditsOnMerge ? (
                 <SettingResetButton
-                  label={gt("agent credit removal", {
-                    $context: "setting name in a reset button label",
-                  })}
-                  tooltip={gt("Keep agent credits")}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`agent credit removal`}
+                  tooltip={gt`Keep agent credits`}
                   onClick={() => updateSettings({ removeAgentCreditsOnMerge: false })}
                 />
               ) : null
             }
             control={
               <Switch
-                aria-label={gt("Remove agent credits when merging")}
+                aria-label={gt`Remove agent credits when merging`}
                 mixed={mixedAgentCredits}
                 checked={mixedAgentCredits ? false : settings.removeAgentCreditsOnMerge}
                 onCheckedChange={(enabled) =>
@@ -495,14 +491,14 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["pullRequestMergeMethod"]}
             mixed={mixedMergeMethod}
             {...searchableSetting("pull-request-merge-method")}
-            description={gt("Last selected reuses your most recent choice on this device.")}
+            description={gt`Last selected reuses your most recent choice on this device.`}
             resetAction={
               settings.pullRequestMergeMethod !== null ? (
                 <SettingResetButton
-                  label={gt("default merge method", {
-                    $context: "setting name in a reset button label",
-                  })}
-                  tooltip={gt("Reset to last selected")}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`default merge method`}
+                  tooltip={gt`Reset to last selected`}
                   onClick={() => updateSettings({ pullRequestMergeMethod: null })}
                 />
               ) : null
@@ -516,14 +512,14 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                     updateSettings({ pullRequestMergeMethod: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Default pull request merge method")}>
+                <SelectTrigger size="sm" aria-label={gt`Default pull request merge method`}>
                   <SelectValue>
                     {(value: string | null) =>
                       value === "merge" || value === "squash" || value === "rebase"
                         ? messages(PULL_REQUEST_MERGE_METHOD_LABELS[value])
                         : value === "last"
-                          ? gt("Last selected")
-                          : gt("Mixed", { $context: "values differ across targets" })
+                          ? gt`Last selected`
+                          : gt({ context: "values differ across targets" })`Mixed`
                     }
                   </SelectValue>
                 </SelectTrigger>
@@ -562,13 +558,11 @@ export function AgentBrowserAccessRow() {
       settingKeys={["enableAgentBrowserAccess"]}
       mixed={mixed}
       {...searchableSetting("agent-browser-access")}
-      description={gt("Let agents drive the shared browser. Applies when an agent session starts.")}
+      description={gt`Let agents drive the shared browser. Applies when an agent session starts.`}
       resetAction={
         settings.enableAgentBrowserAccess !== DEFAULT_SERVER_SETTINGS.enableAgentBrowserAccess ? (
           <SettingResetButton
-            label={gt("default browser access", {
-              $context: "setting name in a reset button label",
-            })}
+            label={gt({ context: "setting name in a reset button label" })`default browser access`}
             onClick={() =>
               updateSettings({
                 enableAgentBrowserAccess: DEFAULT_SERVER_SETTINGS.enableAgentBrowserAccess,
@@ -579,7 +573,7 @@ export function AgentBrowserAccessRow() {
       }
       control={
         <Switch
-          aria-label={gt("Agent browser access")}
+          aria-label={gt`Agent browser access`}
           mixed={mixed}
           checked={mixed ? false : settings.enableAgentBrowserAccess}
           onCheckedChange={(enabled) => updateSettings({ enableAgentBrowserAccess: enabled })}
@@ -612,7 +606,7 @@ export function WorktreeSubmodulesRow() {
       resetAction={
         !isProjectScope && settings.worktreeSubmodules !== null ? (
           <SettingResetButton
-            label={gt("worktree submodules", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`worktree submodules`}
             onClick={() => updateSettings({ worktreeSubmodules: null })}
           />
         ) : null
@@ -624,14 +618,14 @@ export function WorktreeSubmodulesRow() {
             if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt("Worktree submodules")}>
+          <SelectTrigger size="sm" aria-label={gt`Worktree submodules`}>
             <SelectValue>
               {(value: string | null) =>
                 isWorktreeSubmodules(value)
                   ? messages(WORKTREE_SUBMODULES_LABELS[value])
                   : unavailable
-                    ? gt("Unavailable", { $context: "setting value cannot be read" })
-                    : gt("Mixed", { $context: "values differ across targets" })
+                    ? gt({ context: "setting value cannot be read" })`Unavailable`
+                    : gt({ context: "values differ across targets" })`Mixed`
               }
             </SelectValue>
           </SelectTrigger>
@@ -659,14 +653,14 @@ export function StartFromRemoteRow() {
       serverScoped
       settingKeys={["newWorktreesStartFromOrigin"]}
       {...searchableSetting("start-from-origin")}
-      description={gt("Base new worktrees on origin instead of your local branch.")}
+      description={gt`Base new worktrees on origin instead of your local branch.`}
       resetAction={
         settings.newWorktreesStartFromOrigin !==
         DEFAULT_SERVER_SETTINGS.newWorktreesStartFromOrigin ? (
           <SettingResetButton
-            label={gt("new worktrees start from remote", {
-              $context: "setting name in a reset button label",
-            })}
+            label={gt({
+              context: "setting name in a reset button label",
+            })`new worktrees start from remote`}
             onClick={() =>
               updateSettings({
                 newWorktreesStartFromOrigin: DEFAULT_SERVER_SETTINGS.newWorktreesStartFromOrigin,
@@ -682,7 +676,7 @@ export function StartFromRemoteRow() {
           onCheckedChange={(checked) =>
             updateSettings({ newWorktreesStartFromOrigin: Boolean(checked) })
           }
-          aria-label={gt("Start new worktrees from remote by default")}
+          aria-label={gt`Start new worktrees from remote by default`}
         />
       }
     />

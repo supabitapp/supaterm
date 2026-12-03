@@ -41,10 +41,10 @@ export function CodexMicroOptionsSection() {
   );
 
   return (
-    <SettingsSection id="codex-micro-options" title={gt("Options")}>
+    <SettingsSection id="codex-micro-options" title={gt`Options`}>
       <SettingsRow
         {...searchableSetting("codex-micro-agent-keys")}
-        description={gt("Choose what the six agent keys follow or trigger")}
+        description={gt`Choose what the six agent keys follow or trigger`}
         control={
           <Select
             value={settings.agentSource}
@@ -54,7 +54,7 @@ export function CodexMicroOptionsSection() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt("Agent keys")}>
+            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt`Agent keys`}>
               <SelectValue>{m(agentSource?.label)}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -69,7 +69,7 @@ export function CodexMicroOptionsSection() {
       />
       <SettingsRow
         {...searchableSetting("codex-micro-knob")}
-        description={gt("Choose what turning the knob controls")}
+        description={gt`Choose what turning the knob controls`}
         control={
           <Select
             value={settings.layout.encoderMode}
@@ -81,7 +81,7 @@ export function CodexMicroOptionsSection() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt("Knob")}>
+            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt`Knob`}>
               <SelectValue>
                 {m(codexMicroEncoderModeOption(settings.layout.encoderMode).label)}
               </SelectValue>
@@ -98,11 +98,11 @@ export function CodexMicroOptionsSection() {
       />
       <SettingsRow
         {...searchableSetting("codex-micro-separate-microphone-keys")}
-        description={gt("Map the two switches beneath the wide key separately")}
+        description={gt`Map the two switches beneath the wide key separately`}
         control={
           <Switch
             checked={settings.layout.separateMicrophoneKeys}
-            aria-label={gt("Use separate microphone keys")}
+            aria-label={gt`Use separate microphone keys`}
             onCheckedChange={(checked) =>
               void updateCodexMicroSettings({
                 layout: { ...settings.layout, separateMicrophoneKeys: checked },
@@ -113,13 +113,11 @@ export function CodexMicroOptionsSection() {
       />
       <SettingsRow
         {...searchableSetting("codex-micro-single-tap-focus")}
-        description={gt(
-          "Open the assigned thread and bring Supaterm to the front with a single tap instead of a double tap",
-        )}
+        description={gt`Open the assigned thread and bring Supaterm to the front with a single tap instead of a double tap`}
         control={
           <Switch
             checked={settings.singleTapFocus}
-            aria-label={gt("Focus Supaterm with a single tap")}
+            aria-label={gt`Focus Supaterm with a single tap`}
             onCheckedChange={(checked) =>
               void updateCodexMicroSettings({ singleTapFocus: checked })
             }

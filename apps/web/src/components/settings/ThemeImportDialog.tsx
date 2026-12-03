@@ -43,10 +43,7 @@ const MAX_HIGHLIGHTED_JSON_LENGTH = 20_000;
 function describeOversizedThemeFile(bytes: number): string | null {
   if (bytes <= MAX_THEME_FILE_BYTES) return null;
   return m(
-    msg(
-      "That file is {size}. Theme files are only a few KB, so this one was not read (limit {limit}).",
-      { size: formatBytes(bytes), limit: formatBytes(MAX_THEME_FILE_BYTES) },
-    ),
+    msg`That file is ${{ size: formatBytes(bytes) }}. Theme files are only a few KB, so this one was not read (limit ${{ limit: formatBytes(MAX_THEME_FILE_BYTES) }}).`,
   );
 }
 
@@ -127,7 +124,7 @@ function ThemeJsonEditor({
         </pre>
       )}
       <textarea
-        aria-label={gt("Theme JSON")}
+        aria-label={gt`Theme JSON`}
         className={cn(
           "relative z-10 block min-h-44 w-full resize-y overflow-auto bg-transparent p-3 font-mono text-xs leading-5 caret-foreground outline-none placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground",
           isPlainText ? "text-foreground" : "text-transparent",
@@ -276,7 +273,7 @@ function ThemeImportBody({
     if (!isCurrentRequest(requestId)) return;
     setIsReading(false);
     if (fileText._tag === "Failure") {
-      setError(gt("Could not read that file. Paste the JSON below instead."));
+      setError(gt`Could not read that file. Paste the JSON below instead.`);
       return;
     }
     setJson(fileText.value);
@@ -429,12 +426,12 @@ function ThemeImportBody({
         try {
           removeCustomTheme(installedTheme.id);
         } catch {}
-        setError(gt("Theme added, but it could not be selected. Try again."));
+        setError(gt`Theme added, but it could not be selected. Try again.`);
         return;
       }
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt("That theme file is invalid."));
+      setError(cause instanceof Error ? cause.message : gt`That theme file is invalid.`);
     }
   };
 
@@ -482,10 +479,11 @@ function ThemeImportBody({
             type="file"
           />
         );
-        const chooseButton = (label = gt("Choose files")) => (
+        const chooseFiles = gt`Choose files`;
+        const chooseButton = (label = chooseFiles) => (
           <Button disabled={isReading} size="sm" variant="outline" onClick={openFilePicker}>
             <DownloadIcon />
-            {isReading ? gt("Reading…") : label}
+            {isReading ? gt`Reading…` : label}
           </Button>
         );
         const editorSection = () => (
@@ -540,7 +538,7 @@ function ThemeImportBody({
                   <T>Theme file</T>
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {fileName ?? gt("Drop Supaterm or VS Code .json files")}
+                  {fileName ?? gt`Drop Supaterm or VS Code .json files`}
                 </p>
               </div>
               {chooseButton()}

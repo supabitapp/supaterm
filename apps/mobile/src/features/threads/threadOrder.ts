@@ -194,9 +194,9 @@ export function threadDragAction(
 ) {
   if (destination === "snoozed") return null;
   if (destination === "done") return source === "done" ? null : resolve(msg("Mark as Done"));
-  if (source === destination) return resolve(msg("Reorder", { $context: "verb, thread action" }));
-  if (destination === "pinned") return resolve(msg("Pin", { $context: "verb, thread action" }));
-  if (source === "pinned") return resolve(msg("Unpin", { $context: "verb, thread action" }));
-  if (source === "done") return resolve(msg("Reopen", { $context: "verb, thread action" }));
-  return resolve(msg("Unsnooze", { $context: "verb, thread action" }));
+  if (source === destination) return resolve(msg({ context: "verb, thread action" })`Reorder`);
+  if (destination === "pinned") return resolve(msg({ context: "verb, thread action" })`Pin`);
+  if (source === "pinned") return resolve(msg({ context: "verb, thread action" })`Unpin`);
+  if (source === "done") return resolve(msg({ context: "verb, thread action" })`Reopen`);
+  return resolve(msg({ context: "verb, thread action" })`Unsnooze`);
 }

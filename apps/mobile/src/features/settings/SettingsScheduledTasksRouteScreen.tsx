@@ -122,7 +122,7 @@ function describeSchedule(
   if (task.schedule.type === "once") {
     const runAt = new Date(task.schedule.runAt);
     return resolve(
-      msg("Once, {date} at {time}", { date: formatRunAtDate(runAt), time: formatRunAtTime(runAt) }),
+      msg`Once, ${{ date: formatRunAtDate(runAt) }} at ${{ time: formatRunAtTime(runAt) }}`,
     );
   }
   if (task.schedule.type === "interval")
@@ -133,8 +133,8 @@ function describeSchedule(
   const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
   const time = formatTime(task.schedule.timeOfDay);
   return zone === undefined
-    ? resolve(msg("{days} at {time}", { days, time }))
-    : resolve(msg("{days} at {time} {zone}", { days, time, zone }));
+    ? resolve(msg`${{ days }} at ${{ time }}`)
+    : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
 }
 
 function formatTime(value: string): string {
@@ -355,10 +355,10 @@ export function SettingsScheduledTasksRouteScreen() {
 
   return (
     <SettingsScreen
-      title={gt("Scheduled tasks")}
+      title={gt`Scheduled tasks`}
       actions={[
         {
-          accessibilityLabel: gt("New task"),
+          accessibilityLabel: gt`New task`,
           icon: "plus",
           disabled: visibleEnvironments.length === 0,
           onPress: newTask,
@@ -403,8 +403,8 @@ export function SettingsScheduledTasksRouteScreen() {
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt("Connect an environment to view and create scheduled tasks.")
-              : gt("No environments match these filters. Change the filter above.")}
+              ? gt`Connect an environment to view and create scheduled tasks.`
+              : gt`No environments match these filters. Change the filter above.`}
           </Text>
         )}
       </ScrollView>
@@ -416,12 +416,12 @@ export function SettingsScheduledTasksRouteScreen() {
 // this screen opens, so it starts from the default target.
 export function SettingsScheduledTaskNewRouteScreen() {
   const gt = useGT();
-  return <SettingsScheduledTaskEditorScreen title={gt("New scheduled task")} />;
+  return <SettingsScheduledTaskEditorScreen title={gt`New scheduled task`} />;
 }
 
 export function SettingsScheduledTaskEditRouteScreen() {
   const gt = useGT();
-  return <SettingsScheduledTaskEditorScreen title={gt("Edit scheduled task")} />;
+  return <SettingsScheduledTaskEditorScreen title={gt`Edit scheduled task`} />;
 }
 
 function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }) {
@@ -484,13 +484,13 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
       return;
     }
     if (saving) {
-      Dialog.alert(gt("Saving task"), gt("Wait for the task to finish saving before leaving."));
+      Dialog.alert(gt`Saving task`, gt`Wait for the task to finish saving before leaving.`);
       return;
     }
-    Dialog.alert(gt("Discard changes?"), gt("Your unsaved changes will be lost."), [
-      { text: gt("Keep editing"), style: "cancel" },
+    Dialog.alert(gt`Discard changes?`, gt`Your unsaved changes will be lost.`, [
+      { text: gt`Keep editing`, style: "cancel" },
       {
-        text: gt("Discard changes"),
+        text: gt`Discard changes`,
         style: "destructive",
         onPress: () => {
           if (voiceInput.isBusy) voiceInput.cancel();
@@ -578,10 +578,8 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt("Connect an environment to create a scheduled task.")
-              : gt(
-                  "No environments match the current filters. Change the filters to create a task.",
-                )}
+              ? gt`Connect an environment to create a scheduled task.`
+              : gt`No environments match the current filters. Change the filters to create a task.`}
           </Text>
         )}
       </ScrollView>
@@ -716,22 +714,19 @@ function TaskForm({
       (draft.workspace === "existing_worktree" && !draft.checkoutPath.trim())
     ) {
       Dialog.alert(
-        gt("Incomplete task"),
-        gt("Add a name, prompt, project, model, valid schedule, and checkout path if needed."),
+        gt`Incomplete task`,
+        gt`Add a name, prompt, project, model, valid schedule, and checkout path if needed.`,
       );
       return;
     }
     if (!projects.some((project) => project.id === draft.projectId)) {
-      Dialog.alert(gt("Project unavailable"), gt("Choose a project in this environment."));
+      Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
       return;
     }
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
-        gt("Once is not available here"),
-        gt(
-          "This environment runs an older {product}. Update it to schedule a one-time task, or pick another schedule.",
-          { product: "Supaterm" },
-        ),
+        gt`Once is not available here`,
+        gt`This environment runs an older ${{ product: "Supaterm" }}. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }
@@ -765,7 +760,7 @@ function TaskForm({
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
-      failure(gt("Could not save task"), result);
+      failure(gt`Could not save task`, result);
       return;
     }
     onSaved();
@@ -792,7 +787,7 @@ function TaskForm({
         ) : null}
         <SettingsSection>
           <SelectRow
-            label={gt("Runs on")}
+            label={gt`Runs on`}
             value={environmentLabel}
             valueIcon={
               <EnvironmentMachineSymbol
@@ -820,23 +815,23 @@ function TaskForm({
             }}
           />
         </SettingsSection>
-        <SettingsSection title={gt("Task", { $context: "section heading for a scheduled task" })}>
+        <SettingsSection title={gt({ context: "section heading for a scheduled task" })`Task`}>
           <FormField
-            label={gt("Name")}
+            label={gt`Name`}
             disabled={saving}
             value={draft.title}
-            placeholder={gt("Check for issues")}
+            placeholder={gt`Check for issues`}
             onChange={(title) => setDraft((current) => ({ ...current, title }))}
           />
           {promptField}
         </SettingsSection>
 
-        <SettingsSection title={gt("Context", { $context: "section heading: project and model" })}>
+        <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
           <SelectRow
-            label={gt("Project")}
+            label={gt`Project`}
             value={
               projects.find((project) => project.id === draft.projectId)?.title ??
-              (projects.length ? gt("Choose project") : gt("No projects available"))
+              (projects.length ? gt`Choose project` : gt`No projects available`)
             }
             actions={projects.map((project) => ({
               id: project.id,
@@ -867,7 +862,7 @@ function TaskForm({
             }}
           />
           <PickerRow
-            label={gt("Model")}
+            label={gt`Model`}
             borderTop
             value={
               modelOptions.find(
@@ -876,7 +871,7 @@ function TaskForm({
                   option.selection.model === shownSelection?.model,
               )?.label ??
               shownSelection?.model ??
-              (modelOptions.length ? gt("Choose model") : gt("No models available"))
+              (modelOptions.length ? gt`Choose model` : gt`No models available`)
             }
             onPress={() => navigation.navigate("SettingsScheduledTaskModel")}
             // The saved selection only seeds new threads; bound runs ignore it.
@@ -887,28 +882,22 @@ function TaskForm({
         </SettingsSection>
 
         <SettingsSection
-          title={gt("Destination")}
+          title={gt`Destination`}
           footer={
             draft.threadMode === "new_thread"
-              ? gt("Each run starts a new thread.")
+              ? gt`Each run starts a new thread.`
               : draft.threadMode === "continue"
                 ? draft.threadId === null
-                  ? gt(
-                      "Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.",
-                    )
-                  : gt("Runs continue one conversation. Deleting it also deletes this task.")
+                  ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
+                  : gt`Runs continue one conversation. Deleting it also deletes this task.`
                 : draft.threadId === null
-                  ? gt(
-                      "Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.",
-                    )
-                  : gt(
-                      "Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.",
-                    )
+                  ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
+                  : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
           }
         >
           {offersThreadModes ? (
             <SelectRow
-              label={gt("Runs go to")}
+              label={gt`Runs go to`}
               value={m(THREAD_MODE_LABELS[draft.threadMode])}
               actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
                 (mode) => ({
@@ -927,11 +916,11 @@ function TaskForm({
           ) : null}
           {!offersThreadModes || draft.threadMode !== "new_thread" ? (
             <PickerRow
-              label={gt("Thread")}
+              label={gt`Thread`}
               borderTop={offersThreadModes}
               value={
                 draft.threadId === null && draft.threadMode !== "new_thread"
-                  ? gt("Started by the first run")
+                  ? gt`Started by the first run`
                   : destinationLabel
               }
               onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
@@ -940,30 +929,30 @@ function TaskForm({
           ) : null}
         </SettingsSection>
 
-        <SettingsSection title={gt("Workspace")}>
+        <SettingsSection title={gt`Workspace`}>
           <SelectRow
-            label={gt("Run in")}
+            label={gt`Run in`}
             value={
               draft.workspace === "worktree"
-                ? gt("New worktree")
+                ? gt`New worktree`
                 : draft.workspace === "root"
-                  ? gt("Project checkout")
-                  : gt("Specific checkout")
+                  ? gt`Project checkout`
+                  : gt`Specific checkout`
             }
             actions={[
               {
                 id: "worktree",
-                title: gt("New worktree"),
+                title: gt`New worktree`,
                 state: draft.workspace === "worktree" ? "on" : undefined,
               },
               {
                 id: "root",
-                title: gt("Project checkout"),
+                title: gt`Project checkout`,
                 state: draft.workspace === "root" ? "on" : undefined,
               },
               {
                 id: "existing_worktree",
-                title: gt("Specific checkout"),
+                title: gt`Specific checkout`,
                 state: draft.workspace === "existing_worktree" ? "on" : undefined,
               },
             ]}
@@ -974,7 +963,7 @@ function TaskForm({
           />
           {draft.workspace === "worktree" ? (
             <PickerRow
-              label={gt("Base branch")}
+              label={gt`Base branch`}
               value={resolveNewTaskBranchLabel(
                 {
                   branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
@@ -992,10 +981,10 @@ function TaskForm({
           repositoryChoices !== null &&
           (repositoryChoices.length > 0 || repositorySelection.unavailable.length > 0) ? (
             <PickerRow
-              label={gt("Repositories")}
+              label={gt`Repositories`}
               value={
                 repositorySelection.unavailable.length > 0
-                  ? gt("A repository is unavailable")
+                  ? gt`A repository is unavailable`
                   : repositorySelection.label
               }
               borderTop
@@ -1005,7 +994,7 @@ function TaskForm({
           ) : null}
           {draft.workspace === "existing_worktree" ? (
             <FormField
-              label={gt("Checkout path")}
+              label={gt`Checkout path`}
               disabled={saving}
               value={draft.checkoutPath}
               borderTop
@@ -1019,22 +1008,22 @@ function TaskForm({
           ) : null}
         </SettingsSection>
 
-        <SettingsSection title={gt("Schedule", { $context: "noun, section heading" })}>
+        <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
           <View className="px-4 py-3">
             <SegmentedControl
               variant="card"
               options={[
-                { value: "fixed_time", label: gt("At a time") },
+                { value: "fixed_time", label: gt`At a time` },
                 // Older servers reject one-time schedules on save.
                 ...(offersOnce || draft.schedule.mode === "once"
                   ? [
                       {
                         value: "once" as const,
-                        label: gt("Once", { $context: "one-time schedule option" }),
+                        label: gt({ context: "one-time schedule option" })`Once`,
                       },
                     ]
                   : []),
-                { value: "interval", label: gt("Every interval") },
+                { value: "interval", label: gt`Every interval` },
               ]}
               selected={draft.schedule.mode}
               onSelect={(mode) => {
@@ -1060,17 +1049,14 @@ function TaskForm({
                 accessibilityRole="button"
                 accessibilityLabel={
                   runAtZone
-                    ? gt("Time, {time} {zone}", {
-                        time: formatTime(draft.schedule.timeOfDay),
-                        zone: runAtZone,
-                      })
-                    : gt("Time, {time}", { time: formatTime(draft.schedule.timeOfDay) })
+                    ? gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }} ${{ zone: runAtZone }}`
+                    : gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }}`
                 }
                 onPress={() => setTimePickerOpen((open) => !open)}
                 className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
               >
                 <Text textRole="body" className="text-foreground">
-                  {gt("Time", { $context: "time of day" })}
+                  {gt({ context: "time of day" })`Time`}
                 </Text>
                 <Text
                   textRole="footnote"
@@ -1103,18 +1089,18 @@ function TaskForm({
                 />
               ) : null}
               <SelectRow
-                label={gt("Repeat", { $context: "noun, which days a task repeats on" })}
+                label={gt({ context: "noun, which days a task repeats on" })`Repeat`}
                 value={repeatLabel(draft.schedule.weekdays, m, locale)}
                 borderTop
                 actions={[
                   {
                     id: "every_day",
-                    title: gt("Every day"),
+                    title: gt`Every day`,
                     state: draft.schedule.weekdays.length === 7 ? "on" : undefined,
                   },
                   {
                     id: "weekdays",
-                    title: gt("Weekdays"),
+                    title: gt`Weekdays`,
                     state: isWeekdays(draft.schedule.weekdays) ? "on" : undefined,
                   },
                   ...DAYS.map((day) => ({
@@ -1153,12 +1139,12 @@ function TaskForm({
                 <View key={field}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${field === "date" ? gt("Date") : gt("Time", { $context: "time of day" })}, ${label}`}
+                    accessibilityLabel={`${field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}, ${label}`}
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
                     className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
                   >
                     <Text className="text-lg text-foreground">
-                      {field === "date" ? gt("Date") : gt("Time", { $context: "time of day" })}
+                      {field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
                     </Text>
                     <Text className="min-w-0 flex-1 text-right text-base text-foreground-muted">
                       {label}
@@ -1192,7 +1178,7 @@ function TaskForm({
           ) : (
             <>
               <FormField
-                label={gt("Minutes between runs")}
+                label={gt`Minutes between runs`}
                 value={draft.schedule.intervalMinutes}
                 keyboardType="decimal-pad"
                 disabled={saving}
@@ -1221,10 +1207,10 @@ function TaskForm({
           )}
           <View className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
             <Text textRole="body" className="min-w-0 flex-1 text-foreground">
-              {gt("Enabled", { $context: "switch label, whether the task runs" })}
+              {gt({ context: "switch label, whether the task runs" })`Enabled`}
             </Text>
             <ThemedSwitch
-              accessibilityLabel={gt("Task enabled")}
+              accessibilityLabel={gt`Task enabled`}
               value={draft.enabled}
               onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
             />
@@ -1248,7 +1234,7 @@ function TaskForm({
           automaticBaseRefLoading
         }
         onPress={() => void save()}
-        label={saving ? gt("Saving…") : draft.task ? gt("Save changes") : gt("Create task")}
+        label={saving ? gt`Saving…` : draft.task ? gt`Save changes` : gt`Create task`}
       />
     </View>
   );
@@ -1344,7 +1330,7 @@ function EnvironmentTasks({
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt("Edit {title}", { title: task.title })}
+                  accessibilityLabel={gt`Edit ${{ title: task.title }}`}
                   onPress={() => {
                     onEdit(task);
                   }}
@@ -1355,14 +1341,9 @@ function EnvironmentTasks({
                   </Text>
                   <Text className="text-sm text-foreground-muted" numberOfLines={2}>
                     {!task.enabled
-                      ? gt("{schedule} · Paused", {
-                          schedule: describeSchedule(task, tasks.data?.timeZone, m, locale),
-                        })
+                      ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
                       : task.nextRunAt
-                        ? gt("{schedule} · {nextRun}", {
-                            schedule: describeSchedule(task, tasks.data?.timeZone, m, locale),
-                            nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m),
-                          })
+                        ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
                         : describeSchedule(task, tasks.data?.timeZone, m, locale)}
                   </Text>
                   {task.lastRunError ? (
@@ -1375,25 +1356,25 @@ function EnvironmentTasks({
                 </Pressable>
                 <Menu
                   actions={[
-                    { id: "edit", title: gt("Edit"), image: "pencil" },
+                    { id: "edit", title: gt`Edit`, image: "pencil" },
                     ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                      ? [{ id: "thread", title: gt("Open thread"), image: "bubble.left" }]
+                      ? [{ id: "thread", title: gt`Open thread`, image: "bubble.left" }]
                       : []),
                     {
                       id: "toggle",
-                      title: task.enabled ? gt("Pause") : gt("Resume"),
+                      title: task.enabled ? gt`Pause` : gt`Resume`,
                       image: task.enabled ? "pause" : "play",
                       attributes: { disabled: !canOperate },
                     },
                     {
                       id: "run",
-                      title: gt("Run now"),
+                      title: gt`Run now`,
                       image: "arrow.right.circle",
                       attributes: { disabled: !canOperate },
                     },
                     {
                       id: "delete",
-                      title: gt("Delete", { $context: "verb, deletes the scheduled task" }),
+                      title: gt({ context: "verb, deletes the scheduled task" })`Delete`,
                       image: "trash",
                       attributes: { destructive: true, disabled: !canOperate },
                     },
@@ -1412,10 +1393,10 @@ function EnvironmentTasks({
                         },
                       });
                     } else if (action === "delete") {
-                      Dialog.alert(gt("Delete task?"), task.title, [
-                        { text: gt("Cancel"), style: "cancel" },
+                      Dialog.alert(gt`Delete task?`, task.title, [
+                        { text: gt`Cancel`, style: "cancel" },
                         {
-                          text: gt("Delete", { $context: "verb, deletes the scheduled task" }),
+                          text: gt({ context: "verb, deletes the scheduled task" })`Delete`,
                           style: "destructive",
                           onPress: () => void act(task, "delete"),
                         },
@@ -1427,7 +1408,7 @@ function EnvironmentTasks({
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={gt("Actions for {title}", { title: task.title })}
+                    accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
                     className="h-11 w-11 items-center justify-center"
                   >
                     <SymbolView
@@ -1443,9 +1424,7 @@ function EnvironmentTasks({
           </View>
           {visibleTasks?.length === 0 ? (
             <Text className="p-4 text-base text-foreground-muted">
-              {projectIds === null
-                ? gt("No scheduled tasks yet.")
-                : gt("No tasks in this project.")}
+              {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
             </Text>
           ) : null}
         </>

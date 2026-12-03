@@ -47,19 +47,11 @@ const FROM_THREAD_PROJECT = "thread-project";
 function signedInDescription(account: DeviceEasAccount, gt: ReturnType<typeof useGT>): string {
   switch (account.credentialSource) {
     case "settings":
-      return gt("Signed in as {account} with the access token saved here.", {
-        account: account.signedInAs,
-      });
+      return gt`Signed in as ${{ account: account.signedInAs }} with the access token saved here.`;
     case "env":
-      return gt("Signed in as {account} with {variable} on the server.", {
-        account: account.signedInAs,
-        variable: "EXPO_TOKEN",
-      });
+      return gt`Signed in as ${{ account: account.signedInAs }} with ${{ variable: "EXPO_TOKEN" }} on the server.`;
     case "eas-login":
-      return gt("Signed in as {account} with the server's {command}.", {
-        account: account.signedInAs,
-        command: "eas login",
-      });
+      return gt`Signed in as ${{ account: account.signedInAs }} with the server's ${{ command: "eas login" }}.`;
   }
 }
 
@@ -99,7 +91,7 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
     else
       toastManager.add({
         type: "error",
-        title: remove ? gt("Expo host not removed") : gt("Expo host not saved"),
+        title: remove ? gt`Expo host not removed` : gt`Expo host not saved`,
         description: failureMessage(result.cause),
       });
   };
@@ -107,12 +99,10 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
   return (
     <SettingsRow
       id="eas-device-hosts"
-      title={gt("Expo Simulators")}
+      title={gt`Expo Simulators`}
       serverScoped
       settingKeys={["easDeviceHosts"]}
-      description={gt(
-        "Run iOS Simulators in Expo's cloud from this environment. Sessions bill the Expo account until they stop, so each host caps how many run and how long. Editing or removing a host stops its sessions.",
-      )}
+      description={gt`Run iOS Simulators in Expo's cloud from this environment. Sessions bill the Expo account until they stop, so each host caps how many run and how long. Editing or removing a host stops its sessions.`}
       control={
         <Button
           size="sm"
@@ -235,10 +225,10 @@ function EasDeviceHostEditor(props: {
   const problem = valid
     ? null
     : !tokenValid
-      ? gt("Enter a valid secret reference.")
+      ? gt`Enter a valid secret reference.`
       : draft.maxSessionMinutes > 0 && draft.idleMinutes >= draft.maxSessionMinutes
-        ? gt("Idle minutes must be smaller than session minutes.")
-        : gt("Give the host a label and limits within the ranges shown.");
+        ? gt`Idle minutes must be smaller than session minutes.`
+        : gt`Give the host a label and limits within the ranges shown.`;
   const apps = account.status === "signed-in" ? account.account.apps : [];
 
   // A check answers for the credential it was asked about: a later check or a
@@ -312,7 +302,7 @@ function EasDeviceHostEditor(props: {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{props.isNew ? gt("Add Expo host") : gt("Edit Expo host")}</DialogTitle>
+            <DialogTitle>{props.isNew ? gt`Add Expo host` : gt`Edit Expo host`}</DialogTitle>
             <DialogDescription>
               <T>
                 The environment's server signs in to Expo and starts the sessions. Without a token
@@ -344,7 +334,7 @@ function EasDeviceHostEditor(props: {
                 <SecretSourceInput
                   key={tokenInputKey}
                   id={tokenId}
-                  aria-label={gt("Expo access token")}
+                  aria-label={gt`Expo access token`}
                   className="min-w-0 flex-1"
                   configured={token.kind === "saved" && typeof props.host.accessToken === "string"}
                   value={
@@ -365,7 +355,7 @@ function EasDeviceHostEditor(props: {
                     resetAccount();
                   }}
                   disabled={props.busy}
-                  placeholder={gt("Optional")}
+                  placeholder={gt`Optional`}
                   onChange={(event) => {
                     const value = event.target.value;
                     // Emptying the field is not clearing the saved token; the
@@ -385,7 +375,7 @@ function EasDeviceHostEditor(props: {
                     type="button"
                     size="icon-sm"
                     variant="ghost-destructive"
-                    aria-label={gt("Clear access token")}
+                    aria-label={gt`Clear access token`}
                     onClick={() => {
                       setToken({ kind: "cleared" });
                       setTokenValid(true);
@@ -405,8 +395,8 @@ function EasDeviceHostEditor(props: {
                   : account.status === "failed"
                     ? account.error
                     : account.status === "checking"
-                      ? gt("Checking the Expo account…")
-                      : gt("Check the Expo account before choosing a project.")}
+                      ? gt`Checking the Expo account…`
+                      : gt`Check the Expo account before choosing a project.`}
               </p>
               <Button
                 type="button"
@@ -433,18 +423,18 @@ function EasDeviceHostEditor(props: {
                   });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Expo project")}>
+                <SelectTrigger size="sm" aria-label={gt`Expo project`}>
                   <SelectValue>
                     {(value: string) =>
                       value === FROM_THREAD_PROJECT
-                        ? gt("From the thread's project")
+                        ? gt`From the thread's project`
                         : (apps.find((app) => app.id === value)?.fullName ?? value)
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   <SelectItem value={FROM_THREAD_PROJECT}>
-                    {gt("From the thread's project")}
+                    {gt`From the thread's project`}
                   </SelectItem>
                   {draft.appId && !apps.some((app) => app.id === draft.appId) ? (
                     <SelectItem value={draft.appId}>{draft.appId}</SelectItem>
@@ -457,16 +447,13 @@ function EasDeviceHostEditor(props: {
                 </SelectPopup>
               </Select>
               <p className="text-xs text-muted-foreground">
-                {gt(
-                  "Sessions bill the project's Expo account. \"{option}\" reads {field} from the project's app config.",
-                  { option: gt("From the thread's project"), field: "extra.eas.projectId" },
-                )}
+                {gt`Sessions bill the project's Expo account. "${{ option: gt`From the thread's project` }}" reads ${{ field: "extra.eas.projectId" }} from the project's app config.`}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 text-sm">
-              {limit("maxConcurrentSessions", gt("Sessions at once"), 20)}
-              {limit("maxSessionMinutes", gt("Session minutes"), 115)}
-              {limit("idleMinutes", gt("Idle minutes"), 60)}
+              {limit("maxConcurrentSessions", gt`Sessions at once`, 20)}
+              {limit("maxSessionMinutes", gt`Session minutes`, 115)}
+              {limit("idleMinutes", gt`Idle minutes`, 60)}
             </div>
             <p className="text-xs text-muted-foreground">
               <T>
@@ -476,7 +463,7 @@ function EasDeviceHostEditor(props: {
               </T>
               {props.isNew
                 ? null
-                : ` ${gt("Saving restarts this host and stops its running sessions.")}`}
+                : ` ${gt`Saving restarts this host and stops its running sessions.`}`}
             </p>
             {problem === null ? null : (
               <p className="text-xs text-destructive" role="alert">

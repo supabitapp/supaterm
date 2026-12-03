@@ -68,8 +68,8 @@ export function DeviceStreamWebView({
     deviceId: props.deviceId,
     colors: props.colors,
     labels: {
-      screen: props.platform === "ios" ? gt("iOS Simulator screen") : gt("Android Emulator screen"),
-      reconnectingControls: gt("Reconnecting device controls..."),
+      screen: props.platform === "ios" ? gt`iOS Simulator screen` : gt`Android Emulator screen`,
+      reconnectingControls: gt`Reconnecting device controls...`,
     },
   } satisfies DeviceStreamConfiguration);
   return (
@@ -162,7 +162,7 @@ function DeviceStreamDocumentView({
     html: deviceStreamDocument(
       configuration,
       deviceStreamScript,
-      gt("Device viewer stopped unexpectedly."),
+      gt`Device viewer stopped unexpectedly.`,
     ),
     baseUrl,
   };
@@ -233,11 +233,11 @@ function DeviceStreamDocumentView({
             accessibilityLiveRegion="polite"
             className="text-center text-sm text-foreground-muted"
           >
-            {status === "error" ? error : gt("Connecting to device...")}
+            {status === "error" ? error : gt`Connecting to device...`}
           </AppText>
           {status === "error" ? (
             <View className="items-center">
-              <Button label={gt("Reconnect")} tone="secondary" onPress={onRetry} />
+              <Button label={gt`Reconnect`} tone="secondary" onPress={onRetry} />
             </View>
           ) : null}
         </View>

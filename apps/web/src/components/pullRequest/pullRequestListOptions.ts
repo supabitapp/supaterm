@@ -19,34 +19,34 @@ import { msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export const INVOLVEMENT_TABS = [
-  { value: "all", label: msg("All", { $context: "pull request filter" }), Icon: LayersIcon },
+  { value: "all", label: msg({ context: "pull request filter" })`All`, Icon: LayersIcon },
   {
     value: "reviewing",
-    label: msg("Reviewing", { $context: "pull request filter" }),
+    label: msg({ context: "pull request filter" })`Reviewing`,
     Icon: EyeIcon,
   },
   {
     value: "authored",
-    label: msg("Authored", { $context: "pull request filter" }),
+    label: msg({ context: "pull request filter" })`Authored`,
     Icon: PenLineIcon,
   },
 ] as const satisfies ReadonlyArray<PullRequestFilterOption<PullRequestInvolvement>>;
 
 export const STATE_TABS = [
-  { value: "all", label: msg("All", { $context: "pull request filter" }), Icon: LayersIcon },
+  { value: "all", label: msg({ context: "pull request filter" })`All`, Icon: LayersIcon },
   {
     value: "open",
-    label: msg("Open", { $context: "pull request state" }),
+    label: msg({ context: "pull request state" })`Open`,
     Icon: PullRequestGlyph.pullRequest,
   },
   {
     value: "closed",
-    label: msg("Closed", { $context: "pull request state" }),
+    label: msg({ context: "pull request state" })`Closed`,
     Icon: PullRequestGlyph.closed,
   },
   {
     value: "merged",
-    label: msg("Merged", { $context: "pull request state" }),
+    label: msg({ context: "pull request state" })`Merged`,
     Icon: PullRequestGlyph.merged,
   },
 ] as const satisfies ReadonlyArray<PullRequestFilterOption<PullRequestListState>>;

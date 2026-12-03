@@ -23,8 +23,8 @@ import { msg, T, useGT, useMessages } from "gt-react-native";
 
 const KIND_LABELS = {
   subagent: msg("Subagent"),
-  command: msg("Command", { $context: "noun, a running shell command" }),
-  monitor: msg("Monitor", { $context: "noun, a background watcher task" }),
+  command: msg({ context: "noun, a running shell command" })`Command`,
+  monitor: msg({ context: "noun, a background watcher task" })`Monitor`,
   background_task: msg("Background task"),
 } as const;
 
@@ -75,7 +75,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   );
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt("Background work")} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );
@@ -116,7 +116,7 @@ function BackgroundWorkRow(props: {
     return (
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={gt("Open subagent {label}", { label: item.label })}
+        accessibilityLabel={gt`Open subagent ${{ label: item.label }}`}
         onPress={() => props.onOpen(childThreadId)}
         className="border-b border-border active:opacity-70"
       >
@@ -137,8 +137,8 @@ function BackgroundWorkRow(props: {
         accessibilityRole="button"
         accessibilityLabel={
           showingOutput
-            ? gt("Hide output of {label}", { label: item.label })
-            : gt("Show output of {label}", { label: item.label })
+            ? gt`Hide output of ${{ label: item.label }}`
+            : gt`Show output of ${{ label: item.label }}`
         }
         accessibilityState={{ expanded: showingOutput }}
         onPress={() => {
@@ -156,7 +156,7 @@ function BackgroundWorkRow(props: {
               environmentId: target.environmentId,
               input: { threadId: target.threadId, taskId: item.taskId },
             })}
-            waitingLabel={gt("No output yet.")}
+            waitingLabel={gt`No output yet.`}
             themeAppearance={themeAppearance}
           />
         </View>

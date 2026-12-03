@@ -6,7 +6,7 @@ import {
 import type { EnvironmentShellStatus } from "./state/shell.ts";
 import type { ThreadFamilyRead } from "./state/threadFamilies.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function threadOutboxRetryDelayMs(attempt: number): number {
   return Math.min(1_000 * 2 ** Math.max(0, attempt - 1), 16_000);
@@ -95,7 +95,7 @@ export function resolveThreadOutboxDispatchStep(input: {
   readonly fileAttachments: ReadonlyArray<{ readonly name: string; readonly sizeBytes: number }>;
   /** Null while the environment's server config has not synced yet. */
   readonly serverConfig: { readonly maxFileUploadBytes: number | undefined } | null;
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }): ThreadOutboxDispatchStep {
   const resolve = input.resolve ?? mFallback;
   if (input.deliveryAction !== "send") {

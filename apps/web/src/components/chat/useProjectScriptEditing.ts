@@ -247,7 +247,7 @@ export function useProjectScriptEditing(input: {
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: m(msg('Deleted action "{name}"', { name: deletedName ?? "Unknown" })),
+        title: m(msg`Deleted action "${{ name: deletedName ?? "Unknown" }}"`),
       });
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);

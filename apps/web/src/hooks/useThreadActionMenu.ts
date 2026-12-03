@@ -286,7 +286,7 @@ export function useThreadActionMenu(input: {
       case "archive": {
         if (confirmThreadArchive) {
           const confirmed = await settlePromise(() =>
-            api.dialogs.confirm(m(msg('Archive thread "{title}"?', { title: thread.title }))),
+            api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
           );
           if (confirmed._tag === "Failure" || !confirmed.value) return;
         }

@@ -131,7 +131,7 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt("Agents")} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Agents`} onClose={() => navigation.goBack()} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );
@@ -177,10 +177,8 @@ function AgentRow(props: {
         className="min-w-0 flex-1"
         accessibilityHint={
           subagent.remoteChild === undefined
-            ? gt("Provider-managed agent. Its work appears in the transcript.")
-            : gt("Runs on {label}. Connect to it to open its thread.", {
-                label: subagent.remoteChild.label,
-              })
+            ? gt`Provider-managed agent. Its work appears in the transcript.`
+            : gt`Runs on ${{ label: subagent.remoteChild.label }}. Connect to it to open its thread.`
         }
       >
         {row}
@@ -190,10 +188,8 @@ function AgentRow(props: {
         accessibilityRole="link"
         accessibilityHint={
           target.linked === undefined
-            ? gt("Opens this agent's thread")
-            : gt("Opens a read-only view of this agent's thread on {label}", {
-                label: target.linked.label,
-              })
+            ? gt`Opens this agent's thread`
+            : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
         }
         onPress={() => props.onOpen(target, subagent.title)}
         className="min-w-0 flex-1 active:bg-subtle"

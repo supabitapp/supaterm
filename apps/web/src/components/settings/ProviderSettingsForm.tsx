@@ -241,8 +241,8 @@ function ProviderCommandArguments({
 
   return (
     <SettingsRow
-      title={gt("Arguments")}
-      description={gt("One literal argument per row, in launch order.")}
+      title={gt`Arguments`}
+      description={gt`One literal argument per row, in launch order.`}
       managed={managedReason}
       control={
         <Button
@@ -276,7 +276,7 @@ function ProviderCommandArguments({
                       ),
                     )
                   }
-                  aria-label={gt("Argument {number}", { number: index + 1 })}
+                  aria-label={gt`Argument ${{ number: index + 1 }}`}
                   spellCheck={false}
                 />
                 <Button
@@ -286,7 +286,7 @@ function ProviderCommandArguments({
                   onClick={() =>
                     updateArguments(rows.filter((current) => current.id !== argument.id))
                   }
-                  aria-label={gt("Remove argument {number}", { number: index + 1 })}
+                  aria-label={gt`Remove argument ${{ number: index + 1 }}`}
                 >
                   <XIcon />
                 </Button>
@@ -401,7 +401,7 @@ function SecretSettingsControl({
           size="icon-sm"
           variant="ghost-destructive"
           onClick={() => onChange(nextProviderConfigWithFieldValue(value, field, ""))}
-          aria-label={gt("Clear {field}", { field: field.label })}
+          aria-label={gt`Clear ${{ field: field.label }}`}
         >
           <XIcon className="size-3.5" />
         </Button>
@@ -598,7 +598,7 @@ function ProviderSettingsFieldRow({
               size="icon-sm"
               variant="ghost-destructive"
               onClick={() => onChange(nextProviderConfigWithFieldValue(value, field, ""))}
-              aria-label={gt("Clear {field}", { field: field.label })}
+              aria-label={gt`Clear ${{ field: field.label }}`}
             >
               <XIcon className="size-3.5" />
             </Button>

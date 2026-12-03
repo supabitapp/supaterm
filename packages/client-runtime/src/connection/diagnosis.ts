@@ -7,7 +7,7 @@ import type {
   SupervisorConnectionState,
 } from "./model.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type ConnectionHopResult = "ok" | "failed" | "unchecked";
 
@@ -61,15 +61,15 @@ function headline(
   host: string,
   located: Located,
   failure: ConnectionAttemptError | null,
-  resolve: MFunctionType,
+  resolve: M,
 ): string {
   switch (located.cause) {
     case "offline":
       return resolve(msg("This device is offline"));
     case "outdated":
-      return resolve(msg("{host} runs an older Supaterm", { host }));
+      return resolve(msg`${{ host }} runs an older Supaterm`);
     case "host-offline":
-      return resolve(msg("{host} is offline", { host }));
+      return resolve(msg`${{ host }} is offline`);
     case "relay-busy":
       return resolve(msg("The relay is busy"));
     case "relay-timeout":
@@ -85,11 +85,11 @@ function headline(
     case "relay":
       return resolve(msg("This device can't reach the relay"));
     case "tunnel":
-      return resolve(msg("The relay connection to {host} was interrupted", { host }));
+      return resolve(msg`The relay connection to ${{ host }} was interrupted`);
     case "server":
       return failure?.reason === "authentication" || failure?.reason === "permission"
-        ? resolve(msg("Supaterm on {host} did not accept this device", { host }))
-        : resolve(msg("Supaterm on {host} did not answer", { host }));
+        ? resolve(msg`Supaterm on ${{ host }} did not accept this device`)
+        : resolve(msg`Supaterm on ${{ host }} did not answer`);
   }
 }
 
@@ -97,17 +97,17 @@ function steps(
   host: string,
   located: Located,
   failure: ConnectionAttemptError | null,
-  resolve: MFunctionType,
+  resolve: M,
 ): string[] {
-  const checkHost = resolve(msg("On {host}, check Settings > Sharing & access.", { host }));
+  const checkHost = resolve(msg`On ${{ host }}, check Settings > Sharing & access.`);
   switch (located.cause) {
     case "offline":
       return [resolve(msg("Connect this device to the internet. Supaterm reconnects on its own."))];
     case "outdated":
-      return [resolve(msg("Update Supaterm on {host}.", { host }))];
+      return [resolve(msg`Update Supaterm on ${{ host }}.`)];
     case "host-offline":
       return [
-        resolve(msg("Make sure {host} is awake, online, and running Supaterm.", { host })),
+        resolve(msg`Make sure ${{ host }} is awake, online, and running Supaterm.`),
         checkHost,
       ];
     case "relay-busy":
@@ -125,15 +125,13 @@ function steps(
     case "device":
       return [
         resolve(msg("Restart Supaterm on this device.")),
-        resolve(
-          msg("If it keeps failing, remove {host} from this device and add it again.", { host }),
-        ),
+        resolve(msg`If it keeps failing, remove ${{ host }} from this device and add it again.`),
       ];
     case "relay":
       return [resolve(msg("Check this device's internet connection, or try another network."))];
     case "tunnel":
       return [
-        resolve(msg("Make sure {host} is awake, online, and running Supaterm.", { host })),
+        resolve(msg`Make sure ${{ host }} is awake, online, and running Supaterm.`),
         resolve(
           msg(
             "Check this device's network connection, or try a direct route such as a Tailscale address.",
@@ -144,7 +142,7 @@ function steps(
       return failure?.reason === "authentication" || failure?.reason === "permission"
         ? [checkHost, resolve(msg("Pair this device again or check its access grants."))]
         : [
-            resolve(msg("Make sure Supaterm is running on {host}.", { host })),
+            resolve(msg`Make sure Supaterm is running on ${{ host }}.`),
             resolve(msg("Retry. If it keeps failing, copy the diagnostics.")),
           ];
   }
@@ -155,22 +153,22 @@ const HOP_ORDER = {
   direct: ["device", "server"],
 } as const;
 
-function hopLabel(hop: ConnectionHop, host: string, resolve: MFunctionType): string {
+function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
   switch (hop) {
     case "device":
       return resolve(msg("This device"));
     case "relay":
-      return resolve(msg("Relay", { $context: "connection hop" }));
+      return resolve(msg({ context: "connection hop" })`Relay`);
     case "tunnel":
-      return resolve(msg("{host} connection", { host }));
+      return resolve(msg`${{ host }} connection`);
     case "server":
-      return resolve(msg("Supaterm on {host}", { host }));
+      return resolve(msg`Supaterm on ${{ host }}`);
   }
 }
 
 export function presentConnectionDiagnosis(
   input: ConnectionDiagnosisInput,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ConnectionDiagnosis | null {
   const located = locate(input);
   if (located === null) return null;

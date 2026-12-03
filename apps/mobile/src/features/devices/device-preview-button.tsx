@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { Plural, T, useGT, Var } from "gt-react-native";
+import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
 
 export function DevicePreviewButton(props: {
   readonly count: number;
@@ -14,10 +14,14 @@ export function DevicePreviewButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("{count, plural, =1 {View device} other {View {count} devices}}", {
-        count: props.count,
-      })}
-      accessibilityHint={gt("Watch and control devices open in this thread")}
+      accessibilityLabel={gt`${plural(
+        { count: props.count },
+        {
+          "=1": "View device",
+          other: part`View ${{ count: props.count }} devices`,
+        },
+      )}`}
+      accessibilityHint={gt`Watch and control devices open in this thread`}
       onPress={props.onPress}
       className={
         compact
@@ -34,15 +38,9 @@ export function DevicePreviewButton(props: {
       {!compact ? (
         <AppText className="font-supaterm-medium text-xs text-foreground">
           <T>
-            <Plural
-              n={props.count}
-              singular="One device open"
-              other={
-                <>
-                  <Var>{props.count}</Var> devices open
-                </>
-              }
-            />
+            <Plural n={props.count} _1="One device open">
+              <Var>{props.count}</Var> devices open
+            </Plural>
           </T>
         </AppText>
       ) : props.count > 1 ? (

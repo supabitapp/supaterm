@@ -19,7 +19,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
-import { decodeMsg, msg, useMessages } from "gt-react";
+import { msg, useMessages, mFallback, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export type SettingsPath =
@@ -58,10 +58,10 @@ export type SettingsSearchScope =
 
 export interface SettingsSearchItem {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
   readonly to: SettingsPath;
   readonly targetId?: string;
-  readonly searchTerms?: ReadonlyArray<string>;
+  readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
@@ -214,19 +214,13 @@ export function sourceControlHostSearchItems(
       {
         id: sourceControlHostSettingsSearchId(definition.kind),
         title: credentials
-          ? msg("{label} accounts and token", { label: definition.label })
-          : msg("{label} credentials", { label: definition.label }),
+          ? msg`${{ label: definition.label }} accounts and token`
+          : msg`${{ label: definition.label }} credentials`,
         to: "/settings/source-control" as const,
         searchTerms: [
           credentials
-            ? msg(
-                "{names} {cli} account login user host switch multiple accounts disable sign in token personal access token pat api key credential",
-                { names, cli: credentials.cliName },
-              )
-            : msg("{names} {fields} token credentials sign in", {
-                names,
-                fields: Object.keys(definition.settings.fields).join(" "),
-              }),
+            ? msg`${{ names }} ${{ cli: credentials.cliName }} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
+            : msg`${{ names }} ${{ fields: Object.keys(definition.settings.fields).join(" ") }} token credentials sign in`,
         ],
         environmentOnly: true,
         scope: "environment-defaults" as const,
@@ -1125,9 +1119,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open pull requests in Supaterm"),
     to: "/settings/diffs",
     searchTerms: [
-      msg("pr commit links {hosts} browser external click default pull request view panel", {
-        hosts: SOURCE_CONTROL_HOST_LABELS,
-      }),
+      msg`pr commit links ${{ hosts: SOURCE_CONTROL_HOST_LABELS }} browser external click default pull request view panel`,
     ],
   },
   {
@@ -1153,9 +1145,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "project-defaults",
     searchTerms: [
-      msg("pull request {hosts} squash co-authored-by attribution claude codex generated", {
-        hosts: SOURCE_CONTROL_HOST_LABELS,
-      }),
+      msg`pull request ${{ hosts: SOURCE_CONTROL_HOST_LABELS }} squash co-authored-by attribution claude codex generated`,
     ],
   },
   {
@@ -1178,9 +1168,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "environment-defaults",
     searchTerms: [
-      msg("version control git {hosts} hosting integrations credentials scan server environment", {
-        hosts: SOURCE_CONTROL_HOST_TERMS,
-      }),
+      msg`version control git ${{ hosts: SOURCE_CONTROL_HOST_TERMS }} hosting integrations credentials scan server environment`,
     ],
   },
   {
@@ -1382,10 +1370,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Pull request sharing"),
     to: "/settings/connections",
     searchTerms: [
-      msg(
-        "pull request routing trusted environments shared credentials permissions read actions source control {hosts}",
-        { hosts: SOURCE_CONTROL_HOST_LABELS },
-      ),
+      msg`pull request routing trusted environments shared credentials permissions read actions source control ${{ hosts: SOURCE_CONTROL_HOST_LABELS }}`,
     ],
   },
   {
@@ -1596,7 +1581,7 @@ export function settingsForThisPlatform(
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
-  translate: (message: string) => string = (message) => message,
+  translate: (message: string | Msg) => string = mFallback,
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
@@ -1604,7 +1589,7 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(decodeMsg(item.title));
+      const title = normalizeSearchText(mFallback(item.title));
       const fields = [
         title,
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),

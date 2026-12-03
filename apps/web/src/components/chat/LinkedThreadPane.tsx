@@ -54,8 +54,8 @@ function LinkedThreadComposer(props: {
               </ReadOnlyComposerLead>
               <ReadOnlyComposerStatus role="status">
                 {props.working
-                  ? gt("On {label} via {via} · Working", { label, via })
-                  : gt("On {label} via {via}", { label, via })}
+                  ? gt`On ${{ label }} via ${{ via }} · Working`
+                  : gt`On ${{ label }} via ${{ via }}`}
               </ReadOnlyComposerStatus>
             </ReadOnlyComposerBar>
           </div>
@@ -106,8 +106,8 @@ export function LinkedThread(props: {
     if (outcome.type === "connected") {
       toastManager.add({
         type: "success",
-        title: gt("Connected to {label}", { label }),
-        description: gt("This device is paired with it and can use its threads."),
+        title: gt`Connected to ${{ label }}`,
+        description: gt`This device is paired with it and can use its threads.`,
       });
     }
   };
@@ -115,28 +115,24 @@ export function LinkedThread(props: {
     connectState.phase === "connecting" ? (
       <Alert variant="info">
         <PlugIcon />
-        <AlertTitle>{gt("Connecting to {label}…", { label })}</AlertTitle>
+        <AlertTitle>{gt`Connecting to ${{ label }}…`}</AlertTitle>
       </Alert>
     ) : connectState.phase === "unreachable" ? (
       <Alert variant="warning">
         <PlugIcon />
         <AlertTitle>
-          {gt("{label} is not reachable from this device", { label: connectState.label })}
+          {gt`${{ label: connectState.label }} is not reachable from this device`}
         </AlertTitle>
         <AlertDescription>
-          {gt(
-            "Join a network it is on, such as its Tailscale network, and try again. You can keep reading here.",
-          )}
+          {gt`Join a network it is on, such as its Tailscale network, and try again. You can keep reading here.`}
         </AlertDescription>
       </Alert>
     ) : connectState.phase === "manual" ? (
       <Alert variant="info">
         <PlugIcon />
-        <AlertTitle>
-          {gt("{label} needs a pairing code", { label: connectState.prefill.label })}
-        </AlertTitle>
+        <AlertTitle>{gt`${{ label: connectState.prefill.label }} needs a pairing code`}</AlertTitle>
         <AlertDescription>
-          {gt("Create one on it, then add it to this device as an environment.")}
+          {gt`Create one on it, then add it to this device as an environment.`}
         </AlertDescription>
         <AlertAction>
           <Button
@@ -168,7 +164,7 @@ export function LinkedThread(props: {
   // A file or visual lives on the linked environment, which this client has no way to ask.
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
-      {gt("Open this thread on {label} to see this visual.", { label })}
+      {gt`Open this thread on ${{ label }} to see this visual.`}
     </p>
   ));
   const working = projection !== null && isLinkedThreadWorking(projection);
@@ -179,7 +175,7 @@ export function LinkedThread(props: {
           historyCursor: view.thread.historyCursor,
           hasMoreHistory: true,
           loading: view.history.loading,
-          error: view.history.failed ? gt("Could not load earlier turns. Try again.") : null,
+          error: view.history.failed ? gt`Could not load earlier turns. Try again.` : null,
           onLoadEarlier: view.loadEarlier,
         };
   return (
@@ -191,7 +187,7 @@ export function LinkedThread(props: {
       {props.renderHeader?.(
         linkedThreadTitle(
           { title: projection?.thread.title || surface.title },
-          gt("Thread on {label}", { label }),
+          gt`Thread on ${{ label }}`,
         ),
       )}
       {projection === null ? (

@@ -49,11 +49,9 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not create the {label} repository", { label })),
+            title: m(msg`Could not create the ${{ label }} repository`),
             description: m(
-              msg("{error} Use Publish Repository in the Git menu to try again.", {
-                error: errorMessage(squashAtomCommandFailure(result)),
-              }),
+              msg`${{ error: errorMessage(squashAtomCommandFailure(result)) }} Use Publish Repository in the Git menu to try again.`,
             ),
           }),
         );
@@ -63,7 +61,7 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: m(msg("Published to {label}", { label })),
+        title: m(msg`Published to ${{ label }}`),
         description: result.value.repository.nameWithOwner,
       }),
     );
@@ -97,17 +95,14 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
         commitError === undefined
           ? {
               type: "success",
-              title: m(msg("Created {name}", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }}`),
               description: workspaceRoot,
             }
           : {
               type: "warning",
-              title: m(msg("Created {name} without a first commit", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }} without a first commit`),
               description: m(
-                msg("{error} The project is in {path}.", {
-                  error: commitError,
-                  path: workspaceRoot,
-                }),
+                msg`${{ error: commitError }} The project is in ${{ path: workspaceRoot }}.`,
               ),
             },
       ),
@@ -128,9 +123,7 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
           type: "error",
           title: m(msg("Failed to open project")),
           description: m(
-            msg("{error} It will appear in the sidebar once this client catches up.", {
-              error: errorMessage(error),
-            }),
+            msg`${{ error: errorMessage(error) }} It will appear in the sidebar once this client catches up.`,
           ),
         }),
       );

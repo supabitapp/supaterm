@@ -39,7 +39,7 @@ import {
   pullRequestChecksStatePresentation,
   resolvePullRequestState,
 } from "./pullRequestPresentation";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, select, part } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 
@@ -50,15 +50,15 @@ export function GhostBar({ className }: { className?: string | undefined }) {
 const TITLE_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-2/3", "w-2/5", "w-3/5", "w-1/2"];
 const META_WIDTHS = ["w-2/5", "w-1/3", "w-2/5", "w-1/4", "w-1/3", "w-2/5", "w-1/3"];
 const DEFAULT_DETAIL_TABS = [
-  { value: "summary", label: msg("Summary", { $context: "pull request tab" }) },
-  { value: "timeline", label: msg("Timeline", { $context: "pull request tab" }) },
-  { value: "code", label: msg("Code", { $context: "pull request tab" }) },
+  { value: "summary", label: msg({ context: "pull request tab" })`Summary` },
+  { value: "timeline", label: msg({ context: "pull request tab" })`Timeline` },
+  { value: "code", label: msg({ context: "pull request tab" })`Code` },
 ] as const;
 
 export function PullRequestListGhost({ rows = 7, caption }: { rows?: number; caption?: string }) {
   const gt = useGT();
   return (
-    <div role="status" aria-label={caption ?? gt("Loading pull requests")} className="space-y-0.5">
+    <div role="status" aria-label={caption ?? gt`Loading pull requests`} className="space-y-0.5">
       {/* Outside the pulse so the explanation stays readable. */}
       {caption ? (
         <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{caption}</p>
@@ -144,10 +144,14 @@ export function PullRequestDetailGhost({
   return (
     <div
       role="status"
-      aria-label={gt(
-        "Loading {term, select, mr {merge request} cr {change request} other {pull request}}",
+      aria-label={gt`Loading ${select(
         { term: changeRequestTermKind(terminology) },
-      )}
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )}`}
       className={cn(
         "flex h-full min-h-0 flex-col overflow-hidden bg-background",
         !seed && "motion-safe:animate-skeleton",
@@ -162,7 +166,7 @@ export function PullRequestDetailGhost({
                 variant="ghost-muted"
                 className="-ml-1.5"
                 onClick={onBack}
-                aria-label={gt("Back to this thread's pull requests")}
+                aria-label={gt`Back to this thread's pull requests`}
               >
                 <ArrowLeftIcon aria-hidden className="size-3.5" />
               </Button>
@@ -175,13 +179,14 @@ export function PullRequestDetailGhost({
                   onAuxClick={(event) => {
                     if (event.button === 1) void openLink(seed.url, { event }).catch(console.error);
                   }}
-                  aria-label={gt(
-                    "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
+                  aria-label={gt`Open ${select(
+                    { term: changeRequestTermKind(terminology) },
                     {
-                      term: changeRequestTermKind(terminology),
-                      number: seed.number,
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
                     },
-                  )}
+                  )} #${{ number: seed.number }} on host`}
                 >
                   <span className={statePresentation?.toneClassName}>#{seed.number}</span>
                   <ExternalLinkIcon aria-hidden className="size-2.5" />
@@ -201,12 +206,14 @@ export function PullRequestDetailGhost({
             size="icon-xs"
             variant="ghost"
             disabled
-            aria-label={gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} actions loading",
+            aria-label={gt`${select(
+              { term: changeRequestTermKind(terminology) },
               {
-                term: changeRequestTermKind(terminology),
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
               },
-            )}
+            )} actions loading`}
           >
             <EllipsisIcon aria-hidden className="size-4" />
           </Button>
@@ -214,10 +221,14 @@ export function PullRequestDetailGhost({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt(
-                "Collapse {term, select, mr {merge request} cr {change request} other {pull request}} panel",
+              aria-label={gt`Collapse ${select(
                 { term: changeRequestTermKind(terminology) },
-              )}
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )} panel`}
               onClick={onClose}
             >
               <PanelRightIcon aria-hidden className="size-3.5" />
@@ -267,8 +278,8 @@ export function PullRequestDetailGhost({
                     key={checkout}
                     value={checkout}
                     target={`${terminology.singular} checkout command`}
-                    copyLabel={gt("Copy checkout command")}
-                    copiedLabel={gt("Checkout command copied")}
+                    copyLabel={gt`Copy checkout command`}
+                    copiedLabel={gt`Checkout command copied`}
                     className="ml-auto font-mono"
                     tooltipSide="bottom"
                     {...(onCheckoutError ? { onError: onCheckoutError } : {})}
@@ -292,11 +303,8 @@ export function PullRequestDetailGhost({
                     key={seed.headBranch}
                     value={seed.headBranch}
                     target="branch name"
-                    copyLabel={gt(
-                      "Copy {term, select, mr {merge request} cr {change request} other {pull request}} branch",
-                      { term: changeRequestTermKind(terminology) },
-                    )}
-                    copiedLabel={gt("Branch name copied")}
+                    copyLabel={gt`Copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} branch`}
+                    copiedLabel={gt`Branch name copied`}
                     className="min-w-0 font-mono"
                   />
                 ) : (
@@ -307,10 +315,13 @@ export function PullRequestDetailGhost({
                 changedFiles === null ? (
                   <GhostBar className="h-3 w-10" />
                 ) : (
-                  gt("{count, plural, one {{formatted} file} other {{formatted} files}}", {
-                    count: changedFiles,
-                    formatted: changedFiles.toLocaleString(),
-                  })
+                  gt`${plural(
+                    { count: changedFiles },
+                    {
+                      one: part`${{ formatted: changedFiles.toLocaleString() }} file`,
+                      other: part`${{ formatted: changedFiles.toLocaleString() }} files`,
+                    },
+                  )}`
                 )
               }
               diffStat={
@@ -358,12 +369,7 @@ export function PullRequestDetailGhost({
               </span>
               <span className="flex min-w-0 items-center gap-1.5 text-foreground">
                 <GhostBar className="h-3 w-10" />
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled
-                  aria-label={gt("Reviewers loading")}
-                >
+                <Button size="icon-xs" variant="ghost" disabled aria-label={gt`Reviewers loading`}>
                   <UserPlusIcon aria-hidden className="size-3.5" />
                 </Button>
               </span>
@@ -395,7 +401,7 @@ export function PullRequestDetailGhost({
                     <GhostBar className="h-4.5 w-20" />
                   </>
                 )}
-                <Button size="icon-xs" variant="ghost" disabled aria-label={gt("Labels loading")}>
+                <Button size="icon-xs" variant="ghost" disabled aria-label={gt`Labels loading`}>
                   <TagIcon aria-hidden className="size-3.5" />
                 </Button>
               </span>
@@ -435,7 +441,7 @@ export function PullRequestPeopleGhost({ rows = 4 }: { rows?: number }) {
   return (
     <div
       role="status"
-      aria-label={gt("Loading people")}
+      aria-label={gt`Loading people`}
       className="motion-safe:animate-skeleton space-y-1 p-1"
     >
       {Array.from({ length: rows }, (_, index) => (
@@ -453,7 +459,7 @@ export function PullRequestTimelineGhost({ rows = 6 }: { rows?: number }) {
   return (
     <div
       role="status"
-      aria-label={gt("Loading timeline")}
+      aria-label={gt`Loading timeline`}
       className="motion-safe:animate-skeleton px-4 py-5"
     >
       <div className="relative ml-2 border-l border-border/70 pl-5">
@@ -480,10 +486,14 @@ export function PullRequestConversationGhost({
   return (
     <div
       role="status"
-      aria-label={gt(
-        "Loading {term, select, mr {merge request} cr {change request} other {pull request}} conversation",
+      aria-label={gt`Loading ${select(
         { term: changeRequestTermKind(terminology) },
-      )}
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )} conversation`}
       className="motion-safe:animate-skeleton space-y-4 py-2"
     >
       {Array.from({ length: rows }, (_, index) => (

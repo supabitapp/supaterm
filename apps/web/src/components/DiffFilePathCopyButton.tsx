@@ -32,7 +32,7 @@ export function DiffFilePathCopyButton({
             ref={ref}
             size="icon-micro"
             variant="ghost-muted"
-            aria-label={gt("Copy file path")}
+            aria-label={gt`Copy file path`}
             onClick={() =>
               copyToClipboard(formatFilePathForClipboard(filePath, workspaceRoot), undefined)
             }
@@ -42,7 +42,7 @@ export function DiffFilePathCopyButton({
         <Icon className={cn("size-3", isCopied && "text-success")} />
       </TooltipTrigger>
       <TooltipPopup>
-        <p>{isCopied ? gt("Copied") : gt("Copy path")}</p>
+        <p>{isCopied ? gt`Copied` : gt`Copy path`}</p>
       </TooltipPopup>
     </Tooltip>
   );

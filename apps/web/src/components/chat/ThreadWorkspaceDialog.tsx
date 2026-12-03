@@ -80,7 +80,7 @@ export function MissingWorkspaceWarning({
               </>
             ) : null}
             <Button size="xs" variant="ghost" disabled={checking} onClick={onCheck}>
-              {checking ? gt("Checking…") : gt("Check again")}
+              {checking ? gt`Checking…` : gt`Check again`}
             </Button>
           </div>
         </AlertDescription>
@@ -132,13 +132,13 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
     if (result._tag === "Failure") {
       setError(
         errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-          gt("Could not change the workspace."),
+          gt`Could not change the workspace.`,
       );
       return;
     }
     toastManager.add({
       type: "success",
-      title: gt("Thread workspace updated"),
+      title: gt`Thread workspace updated`,
     });
     close();
   };
@@ -182,7 +182,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             ) : null}
             {mode === "project" ? (
               <RadioGroup
-                aria-label={gt("Destination project")}
+                aria-label={gt`Destination project`}
                 value={selection ?? ""}
                 onValueChange={(value) => setSelection(value as ProjectId | "scratch")}
                 disabled={pending}

@@ -21,11 +21,11 @@ export const openOnHostLabel = (
   if (host === UNKNOWN_SOURCE_CONTROL_CLIENT) {
     return number === undefined
       ? resolve(msg("Open on host"))
-      : resolve(msg("Open #{number} on host", { number }));
+      : resolve(msg`Open #${{ number }} on host`);
   }
   return number === undefined
-    ? resolve(msg("Open on {host}", { host: host.label }))
-    : resolve(msg("Open #{number} on {host}", { number, host: host.label }));
+    ? resolve(msg`Open on ${{ host: host.label }}`)
+    : resolve(msg`Open #${{ number }} on ${{ host: host.label }}`);
 };
 
 function pullRequestLinkContextMenuItems({
@@ -40,8 +40,7 @@ function pullRequestLinkContextMenuItems({
   const items: ContextMenuItem<PullRequestLinkContextMenuAction>[] = [
     {
       id: "copy-link",
-      label:
-        number === undefined ? m(msg("Copy link")) : m(msg("Copy link to #{number}", { number })),
+      label: number === undefined ? m(msg("Copy link")) : m(msg`Copy link to #${{ number }}`),
       icon: "copy",
     },
     { id: "open-external", label: openOnHostLabel(host, number) },

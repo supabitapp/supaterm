@@ -63,7 +63,7 @@ export function cssFontFamilies(input: string): string | null {
 
 export function fontFamilyLabel(family: string, resolve: MessageResolver = m): string {
   return family === SYSTEM_SANS_FONT_FAMILY
-    ? resolve(msg("System", { $context: "font family, the operating system's UI font" }))
+    ? resolve(msg({ context: "font family, the operating system's UI font" })`System`)
     : family;
 }
 

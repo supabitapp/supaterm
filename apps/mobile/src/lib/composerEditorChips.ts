@@ -28,9 +28,7 @@ function chipLabel(
     case "skill":
       return skillLabels.get(token.value) ?? token.value;
     case "context-reference":
-      return available
-        ? token.label
-        : resolve(msg("{label} · unavailable", { label: token.label }));
+      return available ? token.label : resolve(msg`${{ label: token.label }} · unavailable`);
     case "citation":
       return assistantCitationLabel(token.citation);
     case "mention":

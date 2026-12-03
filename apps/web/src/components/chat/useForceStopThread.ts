@@ -10,7 +10,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 /** Force stop for an agent that no longer answers Stop; shared by every place that offers it. */
@@ -54,10 +54,7 @@ export function useForceStopThread(environmentId: EnvironmentId) {
         type: "info",
         title: m(msg("Turn stopped; the agent process kept running")),
         description: m(
-          msg(
-            "{others, plural, =0 {It is shared with other working threads. Stop those to free it.} one {It is shared with {others} working thread. Stop those to free it.} other {It is shared with {others} working threads. Stop those to free it.}}",
-            { others },
-          ),
+          msg`${plural({ others }, { "=0": "It is shared with other working threads. Stop those to free it.", one: part`It is shared with ${{ others }} working thread. Stop those to free it.`, other: part`It is shared with ${{ others }} working threads. Stop those to free it.` })}`,
         ),
       });
     }

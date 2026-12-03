@@ -51,7 +51,7 @@ export function useForkThread(
       const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
       const result = await forkFromRun({
         environmentId,
-        input: { ...source, targetThreadId, title: m(msg("{title} fork", { title })) },
+        input: { ...source, targetThreadId, title: m(msg`${{ title }} fork`) },
       });
       if (result._tag === "Failure") {
         if (isAtomCommandInterrupted(result)) return;

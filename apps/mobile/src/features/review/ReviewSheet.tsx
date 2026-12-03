@@ -57,7 +57,7 @@ import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { usePullRequestFileFilter } from "../pull-requests/usePullRequestFileFilter";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
 
 function ReviewHeader(
   props: Parameters<typeof useReviewHeaderPresentation>[0] & {
@@ -95,14 +95,14 @@ function ReviewHeader(
       subtitle={presentation.subtitle}
       onBack={props.onReturnToThread}
       hideBottomBorder
-      backInSplitView={{ accessibilityLabel: gt("Back to chat"), icon: "chevron.left" }}
+      backInSplitView={{ accessibilityLabel: gt`Back to chat`, icon: "chevron.left" }}
       actions={
         props.showChangedFilesToggle
           ? [
               {
                 accessibilityLabel: panes.auxiliaryPaneVisible
-                  ? gt("Hide changed files")
-                  : gt("Show changed files"),
+                  ? gt`Hide changed files`
+                  : gt`Show changed files`,
                 icon: "sidebar.right",
                 selected: panes.auxiliaryPaneVisible,
                 onPress: toggleAuxiliaryPane,
@@ -115,7 +115,7 @@ function ReviewHeader(
         ...(props.showSectionToolbar
           ? [
               {
-                title: gt("Select diff"),
+                title: gt`Select diff`,
                 icon: presentation.menuIcon,
                 items: [
                   {
@@ -124,15 +124,15 @@ function ReviewHeader(
                     items: [
                       sectionAction(
                         props.sectionMenu.branchChanges,
-                        gt("Changes", { $context: "diff section: branch changes" }),
+                        gt({ context: "diff section: branch changes" })`Changes`,
                         "arrow.triangle.branch",
                       ),
                       sectionAction(
                         props.sectionMenu.workingTree,
-                        gt("Uncommitted", { $context: "diff section: working tree" }),
+                        gt({ context: "diff section: working tree" })`Uncommitted`,
                         "pencil",
                       ),
-                      sectionAction(props.sectionMenu.latestTurn, gt("Latest turn"), "clock"),
+                      sectionAction(props.sectionMenu.latestTurn, gt`Latest turn`, "clock"),
                     ],
                   },
                   {
@@ -141,7 +141,7 @@ function ReviewHeader(
                     items: [
                       {
                         id: "hide-tests",
-                        title: gt("Hide test files"),
+                        title: gt`Hide test files`,
                         icon: "line.3.horizontal.decrease",
                         selected: props.fileFilter.hideTestFiles,
                         onPress: props.fileFilter.toggle,
@@ -152,7 +152,7 @@ function ReviewHeader(
                     ? [
                         {
                           id: "turns",
-                          title: gt("Turn", { $context: "agent turn, diff section menu" }),
+                          title: gt({ context: "agent turn, diff section menu" })`Turn`,
                           icon: "list.number",
                           items: props.sectionMenu.turns.map((section) => ({
                             id: `section:${section.id}`,
@@ -168,12 +168,12 @@ function ReviewHeader(
                     ? [
                         {
                           id: "repositories",
-                          title: gt("Repository"),
+                          title: gt`Repository`,
                           icon: "folder",
                           items: [
                             {
                               id: "repository:all",
-                              title: gt("All repositories"),
+                              title: gt`All repositories`,
                               selected: props.selectedRepositoryKey === null,
                               onPress: () => props.onSelectRepository(null),
                             },
@@ -373,10 +373,14 @@ function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFile
   return (
     <SheetPane>
       <AppBar
-        title={gt("Changed files")}
-        subtitle={gt("{count, plural, one {{count} file} other {{count} files}}", {
-          count: files.length,
-        })}
+        title={gt`Changed files`}
+        subtitle={gt`${plural(
+          { count: files.length },
+          {
+            one: gtPart`${{ count: files.length }} file`,
+            other: gtPart`${{ count: files.length }} files`,
+          },
+        )}`}
         hideBottomBorder
       />
       <ScreenContent insetHorizontal>
@@ -676,10 +680,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
       children.push(
         <EmptyState
           key="review-tests-hidden"
-          title={gt("Only test files changed")}
-          detail={gt("Test files are hidden from this review.")}
+          title={gt`Only test files changed`}
+          detail={gt`Test files are hidden from this review.`}
           action={
-            <Button label={gt("Show test files")} tone="contrast" onPress={fileFilter.showAll} />
+            <Button label={gt`Show test files`} tone="contrast" onPress={fileFilter.showAll} />
           }
           variant="plain"
         />,
@@ -697,14 +701,18 @@ export function ReviewSheet(props: ReviewSheetProps) {
     headerDiffSummary.additions,
     headerDiffSummary.deletions,
     pendingReviewCommentCount > 0
-      ? gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-          count: pendingReviewCommentCount,
-        })
+      ? gt`${plural(
+          { count: pendingReviewCommentCount },
+          {
+            one: gtPart`${{ count: pendingReviewCommentCount }} comment`,
+            other: gtPart`${{ count: pendingReviewCommentCount }} comments`,
+          },
+        )}`
       : null,
   ]
     .filter(Boolean)
     .join(" · ");
-  const headerTitleText = selectedSection?.title ?? gt("Review changes");
+  const headerTitleText = selectedSection?.title ?? gt`Review changes`;
 
   return (
     <>
@@ -740,7 +748,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               <EnvironmentConnectionNotice
                 environmentLabel={
                   environment.presentation?.entry.target.label ??
-                  gt("Environment", { $context: "fallback name for a server" })
+                  gt({ context: "fallback name for a server" })`Environment`
                 }
                 connection={
                   environment.presentation?.connection ?? {
@@ -833,19 +841,17 @@ export function ReviewSheet(props: ReviewSheetProps) {
               {!selectedSection ? (
                 error ? null : (
                   <ContentStatus
-                    title={gt("No review diffs")}
-                    detail={gt(
-                      "This thread has no ready turn diffs and the worktree diff is empty.",
-                    )}
+                    title={gt`No review diffs`}
+                    detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
                   />
                 )
               ) : error && selectedSection.diff === null ? null : selectedSection.isLoading &&
                 selectedSection.diff === null ? (
-                <ContentStatus loading detail={gt("Loading diff…")} />
+                <ContentStatus loading detail={gt`Loading diff…`} />
               ) : parsedDiff.kind === "empty" ? (
                 <ContentStatus
-                  title={gt("No changes")}
-                  detail={selectedSection.subtitle ?? gt("This diff is empty.")}
+                  title={gt`No changes`}
+                  detail={selectedSection.subtitle ?? gt`This diff is empty.`}
                 />
               ) : parsedDiff.kind === "raw" ? (
                 <ContentBand spacing="roomy">

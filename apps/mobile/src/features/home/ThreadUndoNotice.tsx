@@ -8,21 +8,21 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 
 type Notice = NonNullable<ReturnType<typeof useThreadUndoNotice>>;
 
 const NOTICE_CONTENT = {
   Done: { message: msg("Marked as Done"), icon: "checkmark.circle" },
   Snoozed: {
-    message: msg("Snoozed", { $context: "notice, the thread was snoozed" }),
+    message: msg({ context: "notice, the thread was snoozed" })`Snoozed`,
     icon: "clock",
   },
   Unpinned: {
-    message: msg("Unpinned", { $context: "notice, the thread was unpinned" }),
+    message: msg({ context: "notice, the thread was unpinned" })`Unpinned`,
     icon: "pin.slash",
   },
-} satisfies Record<Notice["action"], { message: string; icon: AppSymbolName }>;
+} satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
@@ -52,7 +52,7 @@ function SwipeableUndoNotice(props: { readonly notice: Notice }) {
         variant="capsule"
         message={m(content.message)}
         icon={content.icon}
-        action={{ label: gt("Undo"), onPress: () => void notice.undo() }}
+        action={{ label: gt`Undo`, onPress: () => void notice.undo() }}
       />
     </SwipeableNotice>
   );

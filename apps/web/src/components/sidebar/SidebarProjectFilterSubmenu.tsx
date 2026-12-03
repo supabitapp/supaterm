@@ -1,6 +1,6 @@
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import { CheckIcon, FolderIcon, SettingsIcon } from "@supaterm/icons";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
@@ -49,9 +49,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
   const value = values.length === 0 ? "all" : values.length === 1 ? values[0]! : "";
   const summary =
     values.length > 1
-      ? gt("{count, plural, one {{count} project} other {{count} projects}}", {
-          count: values.length,
-        })
+      ? gt`${plural({ count: values.length }, { one: part`${{ count: values.length }} project`, other: part`${{ count: values.length }} projects` })}`
       : (items.find((item) => item.value === value) ?? items[0])?.label;
   const toggleWithShift = (
     event: (MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) & {
@@ -163,9 +161,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
                           variant="ghost-muted"
                           tabIndex={-1}
                           aria-hidden="true"
-                          title={gt("Project settings for {project}", {
-                            project: project.displayName,
-                          })}
+                          title={gt`Project settings for ${{ project: project.displayName }}`}
                           onPointerDown={(event) => event.stopPropagation()}
                           onClick={(event) => onProjectSettings(event, project)}
                         >

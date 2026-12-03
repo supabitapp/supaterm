@@ -61,7 +61,7 @@ export function ResetCredits(props: {
     setStatus(
       "error" in result.cause && result.cause.error instanceof Error
         ? result.cause.error.message
-        : gt("Could not use the reset credit."),
+        : gt`Could not use the reset credit.`,
     );
   };
 
@@ -90,9 +90,9 @@ export function ResetCredits(props: {
                 }
               >
                 {busy
-                  ? gt("Using…", { $context: "a reset credit is being redeemed" })
+                  ? gt({ context: "a reset credit is being redeemed" })`Using…`
                   : confirm.armed === choice.key
-                    ? gt("Confirm reset")
+                    ? gt`Confirm reset`
                     : choice.actionLabel}
               </Text>
             </Pressable>

@@ -40,7 +40,7 @@ import {
 import { getThreadListV2OrderedSection } from "../threads/threadListV2";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
-import { msg } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 import { m } from "../../i18n/messages";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
@@ -214,15 +214,10 @@ function createDeleteThreadConfirmation(
     const message =
       sideChats === 0
         ? m(
-            msg("“{title}” will be permanently deleted, including terminal history.", {
-              title: thread.title,
-            }),
+            msg`“${{ title: thread.title }}” will be permanently deleted, including terminal history.`,
           )
         : m(
-            msg(
-              "{count, plural, one {“{title}” and {count} side chat will be permanently deleted, including terminal history.} other {“{title}” and {count} side chats will be permanently deleted, including terminal history.}}",
-              { title: thread.title, count: sideChats },
-            ),
+            msg`${plural({ count: sideChats }, { one: part`“${{ title: thread.title }}” and ${{ count: sideChats }} side chat will be permanently deleted, including terminal history.`, other: part`“${{ title: thread.title }}” and ${{ count: sideChats }} side chats will be permanently deleted, including terminal history.` })}`,
           );
     Dialog.confirm({
       title,
@@ -670,7 +665,7 @@ export function useThreadListActions(): {
     Dialog.prompt({
       title: m(msg("Rename thread")),
       initialValue: thread.title,
-      confirmText: m(msg("Rename", { $context: "verb, confirms renaming a thread" })),
+      confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: commit,
     });
   };

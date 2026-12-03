@@ -457,7 +457,7 @@ function useNewTaskFlowValue(
     return {
       environmentId: editingPendingTask.environmentId,
       id: creation.projectId,
-      title: creation.projectTitle ?? gt("Unknown project"),
+      title: creation.projectTitle ?? gt`Unknown project`,
       workspaceRoot: creation.projectCwd ?? "",
       repositoryIdentity: null,
       defaultModelSelection: editingPendingTask.modelSelection ?? null,

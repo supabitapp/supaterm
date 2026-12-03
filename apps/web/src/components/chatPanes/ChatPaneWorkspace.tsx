@@ -205,7 +205,7 @@ function PaneGrid({
                 column={line.index}
                 row={line.from}
                 rowSpan={line.span}
-                label={gt("Resize chat panes")}
+                label={gt`Resize chat panes`}
               />
             ) : (
               <ResizableGridline
@@ -214,7 +214,7 @@ function PaneGrid({
                 row={line.index}
                 column={line.from}
                 columnSpan={line.span}
-                label={gt("Resize chat panes")}
+                label={gt`Resize chat panes`}
               />
             ),
           )

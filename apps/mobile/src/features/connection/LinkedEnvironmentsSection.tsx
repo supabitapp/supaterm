@@ -56,10 +56,8 @@ export function LinkedEnvironmentsSections() {
   return (
     <View className="mt-5 gap-3">
       <SettingsSection
-        title={gt("Linked environments")}
-        footer={gt(
-          "Agents on a machine can work on the machines it links to. Each link goes one way. To link one, mention the other machine with @ in a thread on the machine that sends the work, and answer the agent's request.",
-        )}
+        title={gt`Linked environments`}
+        footer={gt`Agents on a machine can work on the machines it links to. Each link goes one way. To link one, mention the other machine with @ in a thread on the machine that sends the work, and answer the agent's request.`}
       >
         {hosts.map((environment, index) => (
           <View
@@ -117,12 +115,10 @@ export function LinkedEnvironmentHost(props: {
     <>
       <ListRowLayout
         icon="link"
-        label={props.environmentLabel ?? gt("Agents here work on your other machines")}
+        label={props.environmentLabel ?? gt`Agents here work on your other machines`}
         {...(props.incoming && props.incoming.length > 0
           ? {
-              description: gt("Linked from {environments}.", {
-                environments: props.incoming.join(", "),
-              }),
+              description: gt`Linked from ${{ environments: props.incoming.join(", ") }}.`,
             }
           : {})}
       />
@@ -153,8 +149,8 @@ function LinkedEnvironmentsList({ environmentId }: { readonly environmentId: Env
   );
   const now = DateTime.makeUnsafe(useNowMinuteMs());
   if (links.error)
-    return <ListNote title={gt("Could not load linked environments")} body={links.error} />;
-  if (!links.data) return <ListNote title={gt("Loading linked environments…")} />;
+    return <ListNote title={gt`Could not load linked environments`} body={links.error} />;
+  if (!links.data) return <ListNote title={gt`Loading linked environments…`} />;
   if (links.data.links.length === 0) return null;
   const labels = linkLabels({ links: links.data.links, environments });
   return links.data.links.map((link) => (
@@ -200,13 +196,11 @@ function LinkedEnvironmentRow(props: {
     setBusy(false);
     if (result._tag === "Success" && result.value.removed && result.value.endedThere !== true) {
       Dialog.alert(
-        gt("{label} did not answer", { label }),
-        gt('Revoke "Supaterm · …" in {label}\'s Sharing & access to end the session there too.', {
-          label,
-        }),
+        gt`${{ label }} did not answer`,
+        gt`Revoke "Supaterm · …" in ${{ label }}'s Sharing & access to end the session there too.`,
       );
     }
-    alertFailure(gt("Could not forget the link"), result);
+    alertFailure(gt`Could not forget the link`, result);
   };
   return (
     <View className="flex-row items-center gap-3 border-t border-border-subtle py-4 pr-4 pl-12">
@@ -232,19 +226,16 @@ function LinkedEnvironmentRow(props: {
       </View>
       {canUnlink ? (
         <Button
-          label={gt("Forget", { $context: "verb, removes a linked environment" })}
-          accessibilityLabel={gt("Forget {label}", { label })}
+          label={gt({ context: "verb, removes a linked environment" })`Forget`}
+          accessibilityLabel={gt`Forget ${{ label }}`}
           tone="danger"
           size="compact"
           loading={busy}
           onPress={() =>
             Dialog.confirm({
-              title: gt("Forget {label}?", { label }),
-              message: gt(
-                "Agents here stop working there, and their session on {label} ends too if it answers.",
-                { label },
-              ),
-              confirmText: gt("Forget", { $context: "verb, removes a linked environment" }),
+              title: gt`Forget ${{ label }}?`,
+              message: gt`Agents here stop working there, and their session on ${{ label }} ends too if it answers.`,
+              confirmText: gt({ context: "verb, removes a linked environment" })`Forget`,
               destructive: true,
               onConfirm: () => void forget(),
             })

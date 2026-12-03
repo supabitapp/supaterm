@@ -15,21 +15,18 @@ export function OrchestrationSkillsSection({
   const skills = useOrchestrationSkills(environments, serverEnvironment);
   const busy = skills.pending !== null;
   return (
-    <SettingsSection title={gt("Orchestration skills")}>
+    <SettingsSection title={gt`Orchestration skills`}>
       <Text className="p-4 text-sm text-foreground-muted">
-        {gt("Install {commitee} and {advisor} skills.", {
-          commitee: "supaterm-commitee",
-          advisor: "supaterm-advisor",
-        })}
+        {gt`Install ${{ commitee: "supaterm-commitee" }} and ${{ advisor: "supaterm-advisor" }} skills.`}
       </Text>
       <SettingsRow
         icon="arrow.down.circle"
         label={
           skills.installed
-            ? gt("Installed")
+            ? gt`Installed`
             : skills.pending === "Install"
-              ? gt("Installing…")
-              : gt("Install", { $context: "verb, installs the skills" })
+              ? gt`Installing…`
+              : gt({ context: "verb, installs the skills" })`Install`
         }
         disabled={busy || !skills.canInstall}
         onPress={() => void skills.request("Install")}
@@ -39,8 +36,8 @@ export function OrchestrationSkillsSection({
           icon="trash"
           label={
             skills.pending === "Uninstall"
-              ? gt("Uninstalling…")
-              : gt("Uninstall", { $context: "verb, removes the skills" })
+              ? gt`Uninstalling…`
+              : gt({ context: "verb, removes the skills" })`Uninstall`
           }
           disabled={busy || !skills.canUninstall}
           onPress={() => void skills.request("Uninstall")}
@@ -54,8 +51,8 @@ export function OrchestrationSkillsSection({
       {skills.error ? (
         <SettingsRow
           icon="arrow.clockwise"
-          label={gt("Retry")}
-          value={gt("Retry the selected environments.")}
+          label={gt`Retry`}
+          value={gt`Retry the selected environments.`}
           disabled={busy}
           onPress={() => void skills.request("Status")}
         />

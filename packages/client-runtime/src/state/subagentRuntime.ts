@@ -8,8 +8,8 @@ import type {
   OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 import { isOrchestrationV2WorkActive, isProviderNativeSubagentThread } from "@supaterm/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export type RuntimeSubagentStatus =
   | "pending"
@@ -99,11 +99,15 @@ export function isLiveSubagentTurnItem(item: OrchestrationV2TurnItem): boolean {
   return item.type === "subagent" && isOrchestrationV2WorkActive(item.status);
 }
 
-export function waitingOnSubagentsLabel(count: number, resolve: MFunctionType = mFallback): string {
+export function waitingOnSubagentsLabel(count: number, resolve: M = mFallback): string {
   return resolve(
-    msg("{count, plural, =1 {Waiting on a subagent} other {Waiting on {count} subagents}}", {
-      count,
-    }),
+    msg`${plural(
+      { count },
+      {
+        "=1": "Waiting on a subagent",
+        other: part`Waiting on ${{ count }} subagents`,
+      },
+    )}`,
   );
 }
 
@@ -419,7 +423,7 @@ export function workflowOpeningParentThreadId(input: {
 /** The opening block's heading: the workflow, what it does, and how its agents stand. */
 export function workflowOpeningHeadline(
   opening: WorkflowOpening,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): {
   readonly title: string;
   readonly description: string | null;
@@ -449,21 +453,19 @@ export function workflowOpeningHeadline(
       ? null
       : [
           resolve(
-            msg("{count, plural, one {{count} agent} other {{count} agents}}", {
-              count: members.length,
-            }),
+            msg`${plural({ count: members.length }, { one: part`${{ count: members.length }} agent`, other: part`${{ count: members.length }} agents` })}`,
           ),
           ...(["working", "done", "failed", "stopped"] as const).flatMap((key) => {
             const count = counts.get(key);
             if (count === undefined) return [];
             return [
               key === "working"
-                ? resolve(msg("{count} working", { count, $context: "subagents still running" }))
+                ? resolve(msg({ context: "subagents still running" })`${{ count }} working`)
                 : key === "done"
-                  ? resolve(msg("{count} done", { count, $context: "subagents finished" }))
+                  ? resolve(msg({ context: "subagents finished" })`${{ count }} done`)
                   : key === "failed"
-                    ? resolve(msg("{count} failed", { count, $context: "subagents failed" }))
-                    : resolve(msg("{count} stopped", { count, $context: "subagents stopped" })),
+                    ? resolve(msg({ context: "subagents failed" })`${{ count }} failed`)
+                    : resolve(msg({ context: "subagents stopped" })`${{ count }} stopped`),
             ];
           }),
         ].join(" · ");

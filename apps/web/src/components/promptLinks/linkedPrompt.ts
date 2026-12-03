@@ -3,7 +3,7 @@ import type { LinkedPrompt } from "@supaterm/shared/promptLinks";
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 
 import { toastManager } from "../ui/toast";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
@@ -12,10 +12,13 @@ export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
     type: "warning",
     title: m(msg("This prompt had hidden characters, it may be malicious")),
     description: m(
-      msg(
-        "{count, plural, one {Supaterm removed {count} hidden character. Read the prompt before you send it.} other {Supaterm removed {count} hidden characters. Read the prompt before you send it.}}",
+      msg`${plural(
         { count: prompt.hiddenCharacters },
-      ),
+        {
+          one: part`Supaterm removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+          other: part`Supaterm removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+        },
+      )}`,
     ),
     timeout: 0,
   });

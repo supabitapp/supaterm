@@ -473,14 +473,14 @@ export function pullRequestListReviewStatus(
 ) {
   if (entry.reviewDecision === "changes-requested")
     return {
-      label: resolve(msg("Changes", { $context: "review status badge: changes requested" })),
+      label: resolve(msg({ context: "review status badge: changes requested" })`Changes`),
       accessibleLabel: resolve(msg("Changes requested")),
       icon: "person.fill.xmark",
       tint: "accent-danger-foreground",
     } as const;
   if (entry.reviewDecision === "approved")
     return {
-      label: resolve(msg("Approved", { $context: "review status badge" })),
+      label: resolve(msg({ context: "review status badge" })`Approved`),
       accessibleLabel: resolve(msg("Reviews approved")),
       icon: "person.fill.checkmark",
       tint: "accent-adaptive-emerald-600-400",
@@ -494,7 +494,7 @@ export function pullRequestListReviewStatus(
     } as const;
   if (entry.reviewDecision === "review-required")
     return {
-      label: resolve(msg("Review", { $context: "review status badge: review required" })),
+      label: resolve(msg({ context: "review status badge: review required" })`Review`),
       accessibleLabel: resolve(msg("Review required")),
       icon: "person.badge.clock",
       tint: "accent-icon-muted",

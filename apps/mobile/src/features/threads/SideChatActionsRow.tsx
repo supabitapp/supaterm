@@ -96,18 +96,18 @@ export function SideChatActionsRow(props: {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         failureTitle,
-        error instanceof Error ? error.message : gt("Try again in a moment."),
+        error instanceof Error ? error.message : gt`Try again in a moment.`,
       );
     }
   };
 
   const bringBack = () => {
     if (bringBackBlockedReason !== null || mergeRun === null) {
-      Dialog.alert(gt("Bring back is unavailable"), bringBackBlockedReason ?? "");
+      Dialog.alert(gt`Bring back is unavailable`, bringBackBlockedReason ?? "");
       return;
     }
     void run(
-      gt("Could not bring back the side chat"),
+      gt`Could not bring back the side chat`,
       () =>
         mergeBack({
           environmentId: thread.environmentId,
@@ -115,21 +115,21 @@ export function SideChatActionsRow(props: {
         }),
       () =>
         Dialog.alert(
-          gt("Brought back"),
-          gt("The main thread gets this side chat with your next message there."),
+          gt`Brought back`,
+          gt`The main thread gets this side chat with your next message there.`,
         ),
     );
   };
 
   const confirmDelete = () =>
     Dialog.confirm({
-      title: gt("Delete side chat?"),
-      message: gt("“{title}” will be permanently deleted.", { title: thread.title }),
-      confirmText: gt("Delete", { $context: "verb, deletes the side chat" }),
+      title: gt`Delete side chat?`,
+      message: gt`“${{ title: thread.title }}” will be permanently deleted.`,
+      confirmText: gt({ context: "verb, deletes the side chat" })`Delete`,
       destructive: true,
       onConfirm: () => {
         void run(
-          gt("Could not delete the side chat"),
+          gt`Could not delete the side chat`,
           () =>
             deleteThread({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
           () => {
@@ -157,23 +157,23 @@ export function SideChatActionsRow(props: {
         )}
       </Text>
       <ActionChip
-        label={gt("Bring back")}
-        hint={gt("Adds this side chat to the main thread's next message.")}
+        label={gt`Bring back`}
+        hint={gt`Adds this side chat to the main thread's next message.`}
         disabled={!canOperate || busy}
         onPress={bringBack}
       />
       <ActionChip
-        label={gt("Promote", { $context: "verb, turns the side chat into a full thread" })}
-        hint={gt("Makes this a full thread that shows in lists and can be forked.")}
+        label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
+        hint={gt`Makes this a full thread that shows in lists and can be forked.`}
         disabled={!canOperate || busy}
         onPress={() =>
-          void run(gt("Could not promote the side chat"), () =>
+          void run(gt`Could not promote the side chat`, () =>
             promote({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
           )
         }
       />
       <ActionChip
-        label={gt("Delete", { $context: "verb, deletes the side chat" })}
+        label={gt({ context: "verb, deletes the side chat" })`Delete`}
         destructive
         disabled={!canOperate || busy}
         onPress={confirmDelete}

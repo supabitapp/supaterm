@@ -45,12 +45,12 @@ function cutText(text: string, maxLength: number): string | null {
 
 // On screen these labels are a path or a query beside an icon.
 function withVerb(work: WorkLogEntry, label: string) {
-  if (work.itemType === "file_change") return m(msg("Editing {label}", { label }));
+  if (work.itemType === "file_change") return m(msg`Editing ${{ label }}`);
   if (work.itemType !== "file_search" && work.itemType !== "web_search") return label;
   if (/^search(?:ed|ing)?\s/i.test(label)) return label;
   return work.itemType === "web_search"
-    ? m(msg("Searching the web for {label}", { label }))
-    : m(msg("Searching for {label}", { label }));
+    ? m(msg`Searching the web for ${{ label }}`)
+    : m(msg`Searching for ${{ label }}`);
 }
 
 type MessageEntry = Extract<TimelineEntry, { kind: "message" }>;
@@ -205,7 +205,7 @@ export function nextTurnDetailAnnouncement(
         const cut = cutText(message.text, MESSAGE_MAX_LENGTH);
         return cut === null
           ? markdownPlainText(message.text)
-          : m(msg("{text} More in the thread.", { text: markdownPlainText(cut) }));
+          : m(msg`${{ text: markdownPlainText(cut) }} More in the thread.`);
       })
       .filter((text) => text !== "")
       .map((text) => `${MESSAGE_AUTHOR}: ${text}`),
