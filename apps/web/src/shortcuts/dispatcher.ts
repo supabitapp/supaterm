@@ -1,6 +1,7 @@
 import { KeybindingCommand, type ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../components/chat/composerFocusRedirect";
 import {
   resolveChatShortcutCommand,
   resolveShortcutCommand,
@@ -90,6 +91,17 @@ function isInsideConfirmation(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="alertdialog"]') !== null;
 }
 
+// The narrow right panel renders as a sheet-popup, so it must not block closing itself.
+const OPEN_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
+  "rightPanel.close",
+  "rightPanel.toggle",
+]);
+
+function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
+  return BLOCKED_BY_OPEN_LAYER.has(command) && document.querySelector(OPEN_LAYER_SELECTOR) !== null;
+}
+
 function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {
   if (!isLive(scope)) return false;
   if (scope.options.onKeyDown && scope.options.onKeyDown(event) !== false) return true;
@@ -99,6 +111,7 @@ function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {
     event.preventDefault();
     return true;
   }
+  if (isBlockedByOpenLayer(command)) return false;
   if (scope.run(command, { source: "keyboard", event, repeat: event.repeat }) === false) {
     return false;
   }

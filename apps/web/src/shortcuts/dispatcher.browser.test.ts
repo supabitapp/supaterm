@@ -174,6 +174,44 @@ describe("command dispatcher", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it.each([
+    { layer: { "data-slot": "menu-popup", "data-open": "" }, blocked: true },
+    { layer: { "data-slot": "dialog-popup", "data-open": "" }, blocked: true },
+    { layer: { "data-slot": "menu-popup" }, blocked: false },
+    { layer: { "data-slot": "sheet-popup", "data-open": "" }, blocked: false },
+  ])("leaves the view behind an open layer alone: $layer", ({ layer, blocked }) => {
+    const ran: string[] = [];
+    const element = document.createElement("div");
+    for (const [name, value] of Object.entries(layer)) element.setAttribute(name, value);
+    document.body.append(element);
+    using stack = new DisposableStack();
+    stack.defer(() => element.remove());
+    stack.defer(
+      registerCommands(
+        {
+          "rightPanel.toggle": () => void ran.push("rightPanel.toggle"),
+          "rightPanel.close": () => void ran.push("rightPanel.close"),
+          "chat.new": () => void ran.push("chat.new"),
+        },
+        {
+          keybindings: () =>
+            bindings([
+              ["b", "rightPanel.toggle"],
+              ["w", "rightPanel.close"],
+              ["k", "chat.new"],
+            ]),
+        },
+      ),
+    );
+
+    const pressed = ["b", "w", "k"].map(press);
+
+    expect(ran).toEqual(
+      blocked ? ["chat.new"] : ["rightPanel.toggle", "rightPanel.close", "chat.new"],
+    );
+    expect(pressed.map((event) => event.defaultPrevented)).toEqual([!blocked, !blocked, true]);
+  });
+
   it("routes a menu action to its newest handler", () => {
     const older = vi.fn();
     const newer = vi.fn();
