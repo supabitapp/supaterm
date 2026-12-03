@@ -10,7 +10,10 @@ import type {
   ThreadPendingUserInput,
 } from "@supaterm/client-runtime/state/thread-requests";
 import { linkRequestTargetName } from "@supaterm/client-runtime/link-request";
-import { turnItemIsWorkspacePreparation } from "@supaterm/client-runtime/state/turn-item-presentation";
+import {
+  turnItemIsWithdrawnReply,
+  turnItemIsWorkspacePreparation,
+} from "@supaterm/client-runtime/state/turn-item-presentation";
 import { formatSubagentDisplayTitle } from "@supaterm/client-runtime/state/subagent-display";
 import {
   isLiveSubagentTurnItem,
@@ -2623,6 +2626,7 @@ export function buildThreadFeed(
     const item = row.item;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "todo_list" || item.type === "checkpoint") continue;
+    if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
