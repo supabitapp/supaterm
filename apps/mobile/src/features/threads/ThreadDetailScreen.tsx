@@ -20,6 +20,8 @@ import { toolCallVisibilityAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@supaterm/client-runtime/state/thread-visits";
 import { useChildThreadInputs } from "../../state/entities";
+import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
+import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
@@ -307,6 +309,7 @@ export interface ThreadDetailScreenProps {
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
   readonly onResumeQueue: (() => Promise<void>) | null;
+  readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     beforeDispatch?: (
@@ -1655,6 +1658,14 @@ function ThreadDetailBody(
                   feed={props.selectedThreadFeed}
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
+                  footer={
+                    props.missingWorkspace ? (
+                      <MissingWorkspaceCard
+                        thread={props.selectedThread}
+                        workspace={props.missingWorkspace}
+                      />
+                    ) : null
+                  }
                   worktreeSetup={props.worktreeSetup}
                   preparingWorktree={preparingWorktreeInFeed}
                   queuedMessages={props.queuedMessages}
@@ -2074,7 +2085,13 @@ function ThreadDetailBody(
                         environmentId={props.environmentId}
                         projectCwd={props.threadCwd ?? props.projectWorkspaceRoot}
                         awaitingCreation={clientCreation !== null}
-                        sendBlockedReason={props.draftMode?.sendBlockedReason ?? null}
+                        sendBlockedReason={
+                          props.draftMode
+                            ? props.draftMode.sendBlockedReason
+                            : props.missingWorkspace && props.queuedRunEdit === null
+                              ? gt("Workspace folder missing")
+                              : null
+                        }
                         interactionLocked={props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
                         followUpBehavior={

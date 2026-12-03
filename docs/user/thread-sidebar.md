@@ -87,6 +87,24 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+### Move a thread to another project
+
+Choose **Move to project…** from an idle thread's menu or from the command palette
+to move it to another project on the same machine, or to **No project**. The thread
+keeps its conversation and link, and its next message runs in the new project's
+folder. Files stay where they are. To bring a thread back, move it again.
+
+If a turn fails because the thread's folder no longer exists, Supaterm stops
+sending and shows the missing path at the end of the conversation. Restore the
+folder and choose **Check again**, or pick a recovery:
+
+- **Change project folder** opens a folder picker on the thread's machine and points
+  the project at the folder you choose. Every thread working in the project folder
+  follows it. For a thread in a missing worktree, **Choose folder** changes only
+  that thread's folder.
+- **Continue without project** moves only this thread to a new empty folder, as
+  if it had started without a project.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work. On web and desktop, the

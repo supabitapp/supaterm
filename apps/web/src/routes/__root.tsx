@@ -1,4 +1,5 @@
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
+import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { type ServerLifecycleWelcomePayload } from "@supaterm/contracts";
 import {
@@ -196,6 +197,7 @@ function RootRouteBranch() {
       <CustomSnoozeDialogHost />
       <ProjectCloneToastCoordinator />
       <ThreadHandoffDialogHost />
+      <ThreadWorkspaceDialogHost />
       <AddProjectToMachineDialogHost />
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>
