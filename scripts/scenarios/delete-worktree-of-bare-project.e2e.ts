@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { makeState, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 const decodeThread = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ threadId: Schema.String })),
@@ -64,22 +64,36 @@ test(
     await git("--git-dir=.", "config", "core.bare", "true");
     await git("--git-dir=.", "worktree", "repair", worktree);
 
-    await supaterm.open(decodeThread(started.stdout));
-    await screen.getByRole("button", `Thread actions for ${title}`).tap();
-    await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
-    const dialog = screen.getByRole("alertdialog");
-    await dialog.getByText(`Delete thread "${title}"?`, { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-    await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-
+    // Automatic cleanup on delete skips the question this scenario answers.
+    const setCleanupOnDelete = (worktreeOnDelete: boolean) =>
+      runPromise(
+        Effect.scoped(
+          Effect.flatMap(rpcClient(SCENARIO_HOME, app.baseUrl ?? ""), (client) =>
+            client["server.updateSettings"]({ patch: { storageCleanup: { worktreeOnDelete } } }),
+          ),
+        ),
+      );
+    await setCleanupOnDelete(false);
     const worktreeExists = () =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(worktree)));
-    const failure = screen.getByText("Failed to delete worktree", { exact: true });
-    await expect
-      .poll(async () => (await failure.isVisible()) || !(await worktreeExists()))
-      .toBe(true);
-    await app.screenshot("after-deleting-the-bare-project-worktree");
+    try {
+      await supaterm.open(decodeThread(started.stdout));
+      await screen.getByRole("button", `Thread actions for ${title}`).tap();
+      await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
+      const dialog = screen.getByRole("alertdialog");
+      await dialog.getByText(`Delete thread "${title}"?`, { exact: false }).waitFor();
+      await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+      await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
+      await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+
+      const failure = screen.getByText("Failed to delete worktree", { exact: true });
+      await expect
+        .poll(async () => (await failure.isVisible()) || !(await worktreeExists()))
+        .toBe(true);
+      await app.screenshot("after-deleting-the-bare-project-worktree");
+    } finally {
+      await setCleanupOnDelete(true);
+    }
     expect(await worktreeExists()).toBe(false);
     const registered = (await git("--git-dir=.", "worktree", "list", "--porcelain"))
       .split("\n")
