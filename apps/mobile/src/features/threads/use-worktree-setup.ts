@@ -1,5 +1,8 @@
-import type { EnvironmentId, ThreadId, WorktreeSetupSnapshot } from "@supaterm/contracts";
-import { resolveVisibleWorktreeSetup } from "@supaterm/client-runtime/worktree-setup";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import {
+  resolveVisibleWorktreeSetup,
+  type HeldWorktreeSetup,
+} from "@supaterm/client-runtime/worktree-setup";
 import { useState } from "react";
 import { useEnvironmentQuery } from "../../state/query";
 import { vcsEnvironment } from "../../state/vcs";
@@ -9,26 +12,30 @@ export function useWorktreeSetup(input: {
   environmentId: EnvironmentId | null;
   threadId: ThreadId | null;
   preparing: boolean;
+  retryablePreparation: boolean;
   runs: Parameters<typeof resolveVisibleWorktreeSetup>[0]["runs"];
   followUpSent: boolean;
 }) {
   const key = JSON.stringify([input.environmentId, input.threadId]);
-  const [held, setHeld] = useState<{ key: string; snapshot: WorktreeSetupSnapshot } | null>(null);
-  const live = held?.key === key ? held.snapshot : null;
+  const [held, setHeld] = useState<{ key: string; hold: HeldWorktreeSetup } | null>(null);
+  const current = held?.key === key ? held.hold : null;
+  const live = current?.snapshot ?? null;
   const query = useEnvironmentQuery(
     input.environmentId &&
       input.threadId &&
-      (live?.phase === "running" || (!live && input.preparing))
+      (live?.phase === "running" || input.retryablePreparation || (!live && input.preparing))
       ? vcsEnvironment.worktreeSetup({
           environmentId: input.environmentId,
           input: { threadId: input.threadId },
         })
       : null,
   );
-  const snapshot = resolveWorktreeSetupSnapshot(input.threadId, query.data, live);
-  if (snapshot && snapshot !== live) setHeld({ key, snapshot });
+  const next = resolveWorktreeSetupSnapshot(input.threadId, query.data, current);
+  // Set during render so each emission commits once; the resolver returns `current` by identity
+  // on the next pass, which ends the update.
+  if (next && next !== current) setHeld({ key, hold: next });
   return resolveVisibleWorktreeSetup({
-    live: snapshot,
+    live: next?.snapshot ?? null,
     recorded: null,
     runs: input.runs,
     followUpSent: input.followUpSent,
