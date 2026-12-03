@@ -8,6 +8,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
+  CommandId,
   type EnvironmentId,
   type ModelSelection,
   type OrchestrationMessageContext,
@@ -18,7 +19,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 
-import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
+import { newDraftId, newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { openSideChatBeside } from "../../chatPanes/actions";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
@@ -96,6 +97,7 @@ export async function sendSideChatDraftMessage<A>(input: {
     readThread: readThreadShell,
     waitForThread: waitForThreadShell,
     creationSource: "web",
+    newCommandId: () => CommandId.make(randomUUID()),
     ...send,
   });
   if (result.kind === "queued" && draftId !== null) {

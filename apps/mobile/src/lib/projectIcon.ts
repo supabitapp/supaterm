@@ -3,7 +3,7 @@ import type { ProjectIconColor, ProjectIconOverride } from "@supaterm/contracts"
 import type { IconNode } from "@supaterm/icons/nodes";
 import { resolveProjectIcon } from "@supaterm/icons/project";
 import { isProjectFaviconFallbackUrl } from "@supaterm/shared/projectFavicon";
-import { projectMonogram } from "@supaterm/shared/projectIdentity";
+import { projectMonogram } from "@supaterm/shared/projectMonogram";
 
 export type ProjectIconGlyph =
   | { readonly kind: "emoji"; readonly emoji: string }

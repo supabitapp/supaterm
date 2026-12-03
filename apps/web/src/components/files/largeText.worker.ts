@@ -58,6 +58,7 @@ async function page(index: number) {
         maxColumns: LARGE_TEXT_MAX_COLUMNS,
         maxCellLength: 1024 * 1024,
         detectCsv: false,
+        atFileStart: false,
       }).rows
     : text
         .replace(/\r?\n$|\r$/, "")
@@ -166,9 +167,15 @@ async function open(input: Extract<TextPreviewRequest, { type: "open" }>) {
           }
         }
         if (byte === 10 || byte === 13) {
-          if (entries > LARGE_TEXT_MAX_ROWS) throw new PreviewError({ code: "text-too-many-rows" });
-          set(entries++, pos + 1);
-          columns = Math.min(LARGE_TEXT_MAX_COLUMNS, Math.max(columns, rowColumns));
+          if (delimiter && entries === 1 && fieldStart && rowColumns === 1) {
+            // Move the table's start offset while retaining the original bytes for Copy.
+            set(0, pos + 1);
+          } else {
+            if (entries > LARGE_TEXT_MAX_ROWS)
+              throw new PreviewError({ code: "text-too-many-rows" });
+            set(entries++, pos + 1);
+            columns = Math.min(LARGE_TEXT_MAX_COLUMNS, Math.max(columns, rowColumns));
+          }
           rowColumns = 1;
           fieldStart = true;
           cr = byte === 13;

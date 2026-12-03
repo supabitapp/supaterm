@@ -18,12 +18,11 @@ interface MarkdownNode {
 }
 
 function parsedLinkLabel(markdown: string): string | undefined {
-  const textOf = (node: MarkdownNode): string =>
-    node.value ?? (node.children ?? []).map(textOf).join("");
   const find = (node: MarkdownNode): MarkdownNode | undefined =>
     node.type === "link" ? node : node.children?.map(find).find(Boolean);
   const link = find(unified().use(remarkParse).parse(markdown) as MarkdownNode);
-  return link && textOf(link);
+  const children = link?.children ?? [];
+  return children.length === 1 && children[0]?.type === "text" ? children[0].value : undefined;
 }
 
 describe("detectComposerTrigger", () => {
@@ -296,6 +295,9 @@ describe("serializeComposerFileLink", () => {
   it.each([
     ["pkg/__init__.py", "__init__.py"],
     ["notes/*draft*.md", "*draft*.md"],
+    ["src/a` b `.txt", "a` b `.txt"],
+    ["src/a<T>.ts", "a<T>.ts"],
+    ["src/a<x@y.com>b.ts", "a<x@y.com>b.ts"],
   ])("renders the mention of %j with its file name as the label", (path, basename) => {
     expect(parsedLinkLabel(serializeComposerFileLink(path))).toBe(basename);
   });

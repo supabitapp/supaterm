@@ -17,6 +17,7 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@supaterm/client-runtime/work-log/command-label";
+import { userInputRequestQuestions } from "@supaterm/client-runtime/work-log/user-input";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -166,6 +167,7 @@ export function ThreadWorkLogDetail(props: {
         <QuestionAnswerHistory
           environmentId={props.environmentId}
           answer={row.workEntry.questionAnswer}
+          questions={userInputRequestQuestions(row.projectedItem.item)}
         />
       ) : null}
       {viewedImagePath ? (

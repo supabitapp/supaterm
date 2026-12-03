@@ -129,6 +129,7 @@ export async function startSideChat(input: {
     parentRef,
     targetThreadId: input.targetThreadId,
     creationSource: "mobile",
+    newCommandId: () => CommandId.make(uuidv4()),
     enqueue: () => {
       const metadata = makeQueuedMessageMetadata();
       return enqueueThreadOutboxMessage({

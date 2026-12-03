@@ -18,15 +18,16 @@ const LIST_ITEM = /^( {0,3}(?:[-*+]|\d{1,9}[.)]))([ \t]+|(?=\r?$))/;
 // Further markers on an item's first line open nested items that start on the same line.
 const NESTED_LIST_MARKERS = /^(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|(?=\r?$)))+/;
 const BLOCK_QUOTE = /^ {0,3}>/;
+const DISPLAY_MATH_OPEN = /^ {0,3}\$\$/;
 // CommonMark HTML blocks of types 1-5 and display math run past blank lines until their closer.
 const SPANNING_BLOCKS: ReadonlyArray<readonly [open: RegExp, close: RegExp]> = [
-  [/^ {0,3}<(?:script|pre|style|textarea)(?=[\s>]|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+  [/^ {0,3}<(?:script|pre|style|textarea)(?=[ \t>]|\r?$)/i, /<\/(?:script|pre|style|textarea)>/i],
   // "<!-->" and "<!--->" close themselves, so the closer is searched from just after "<!".
   [/^ {0,3}<!(?=--)/, /-->/],
   [/^ {0,3}<\?/, /\?>/],
   [/^ {0,3}<!\[CDATA\[/, /\]\]>/],
   [/^ {0,3}<![A-Za-z]/, />/],
-  [/^ {0,3}\$\$/, /\$\$/],
+  [DISPLAY_MATH_OPEN, /\$\$/],
 ];
 
 // CommonMark type-6 block tags start an HTML block even with trailing text or across lines.
@@ -146,6 +147,8 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
   let afterBlankLine = false;
   let afterDefinition = false;
   let afterHeading = false;
+  // Indented code ends at the first line indented less, which can start any block.
+  let afterIndentedCode = false;
   let openedFence = false;
   // The outermost list item's content column; a line indented less is outside every item.
   let listContentIndent = Infinity;
@@ -156,6 +159,8 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
   let definitionChars = 0;
   let openWrappers = 0;
   let heldCut = 0;
+  // The content column of the list item an open HTML block started in, or 0 outside one.
+  let listBlockIndent = 0;
   const flush = () => {
     chunks.push({ text: lines.join("\n"), lines: lines.length });
     lines = [];
@@ -179,6 +184,11 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
     if (emptyListItem && (blank || indent < listContentIndent)) listContentIndent = Infinity;
     emptyListItem = false;
     const dedented = indent < listContentIndent;
+    // An HTML block in a list item ends with the item, so the first line indented less is outside.
+    if (closes !== null && listBlockIndent > 0 && !blank && indent < listBlockIndent) {
+      closes = null;
+      resetFlow(lineIndex);
+    }
     if (closes !== null) {
       if (closes(line)) {
         closes = null;
@@ -198,6 +208,10 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
       else if (cutPoint) heldCut = lines.length;
       const closer = blockCloser(line);
       closes = closer ?? null;
+      listBlockIndent =
+        closer && !dedented && !FENCE_OPEN.test(line) && !DISPLAY_MATH_OPEN.test(line)
+          ? listContentIndent
+          : 0;
       if (closer === null || ATX_HEADING.test(line) || THEMATIC_BREAK.test(line)) {
         resetFlow(lineIndex + 1);
       } else if (closer === undefined && HTML_STANDALONE_TAG.test(line)) {
@@ -271,12 +285,17 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
         listContentIndent = Infinity;
       }
       // A definition cannot interrupt a paragraph, so it follows a blank line, a heading,
-      // a closing code fence or another definition.
+      // a closing code fence, indented code or another definition.
       const definition: boolean =
         !ambiguousHtml &&
-        (first || afterBlankLine || afterDefinition || afterHeading) &&
+        (first || afterBlankLine || afterDefinition || afterHeading || afterIndentedCode) &&
         LINK_DEFINITION.test(line);
       afterDefinition = definition;
+      afterIndentedCode =
+        !canStartBlock &&
+        !paragraphOpen &&
+        !blank &&
+        (first || afterBlankLine || afterHeading || afterIndentedCode);
       if (definition && definitionChars + line.length < SHARED_DEFINITIONS_MAX_CHARS) {
         definitions.push(line.trim());
         definitionChars += line.length + 1;

@@ -5,9 +5,9 @@ import {
   assignProjectColors,
   preferredProjectColor,
   projectColorKey,
-  projectMonogram,
   type ProjectIdentity,
 } from "@supaterm/shared/projectIdentity";
+import { projectMonogram } from "@supaterm/shared/projectMonogram";
 import { environmentProjects } from "./projects";
 
 const projectColorsAtom = Atom.make((get) =>

@@ -39,6 +39,7 @@ import {
   hasQuestionAnswer,
   getQuestionAnswerPreview,
   getQuestionAnswerText,
+  userInputRequestQuestions,
 } from "@supaterm/client-runtime/work-log/user-input";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { Link } from "@tanstack/react-router";
@@ -370,7 +371,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const pathTail = showsReasoningHeading || questionHeading ? undefined : display.tail;
   const answerPreview =
     workEntry.questionAnswer && hasQuestionAnswer(workEntry.questionAnswer)
-      ? getQuestionAnswerPreview(workEntry.questionAnswer)
+      ? getQuestionAnswerPreview(
+          workEntry.questionAnswer,
+          userInputRequestQuestions(workEntry.structuredPayload),
+        )
       : null;
   const viewedImagePath = workEntryViewedImagePath(workEntry);
   const payload = workEntry.structuredPayload;
@@ -679,7 +683,10 @@ function WorkEntryLogDetails({
         </WorkLogDetails>
       ) : null}
       {workEntry.questionAnswer ? (
-        <QuestionAnswerHistory answer={workEntry.questionAnswer} />
+        <QuestionAnswerHistory
+          answer={workEntry.questionAnswer}
+          questions={userInputRequestQuestions(workEntry.structuredPayload)}
+        />
       ) : null}
       {isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
       {!isReasoning &&
@@ -723,8 +730,10 @@ function WorkEntryLogDetails({
 
 function QuestionAnswerHistory({
   answer,
+  questions,
 }: {
   answer: import("@supaterm/contracts").UserInputAttachmentAnswerPayload;
+  questions: ReturnType<typeof userInputRequestQuestions>;
 }) {
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const attachments = Object.values(answer.attachmentsByQuestionId).flat();
@@ -741,44 +750,48 @@ function QuestionAnswerHistory({
           ...Object.keys(answer.answers),
           ...Object.keys(answer.attachmentsByQuestionId),
         ]),
-      ].map((questionId) => (
-        <div key={questionId} className="space-y-1">
-          {answer.questionTextById?.[questionId] ? (
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-              {answer.questionTextById[questionId]}
-            </p>
-          ) : null}
-          {getQuestionAnswerText(answer.answers[questionId]) ? (
-            <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">
-              {getQuestionAnswerText(answer.answers[questionId])}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            {(answer.attachmentsByQuestionId[questionId] ?? []).map((attachment) => {
-              const url = urls[attachments.indexOf(attachment)];
-              return (
-                <a
-                  key={attachment.id}
-                  href={url ?? undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="max-w-full text-sm underline"
-                >
-                  {attachment.type === "image" && url ? (
-                    <img
-                      src={url}
-                      alt={attachment.name}
-                      className="h-20 max-w-32 rounded object-contain"
-                    />
-                  ) : (
-                    attachment.name
-                  )}
-                </a>
-              );
-            })}
+      ].map((questionId) => {
+        const answerText = getQuestionAnswerText(
+          answer.answers[questionId],
+          questions?.find((question) => question.id === questionId),
+        );
+        return (
+          <div key={questionId} className="space-y-1">
+            {answer.questionTextById?.[questionId] ? (
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                {answer.questionTextById[questionId]}
+              </p>
+            ) : null}
+            {answerText ? (
+              <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">{answerText}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              {(answer.attachmentsByQuestionId[questionId] ?? []).map((attachment) => {
+                const url = urls[attachments.indexOf(attachment)];
+                return (
+                  <a
+                    key={attachment.id}
+                    href={url ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="max-w-full text-sm underline"
+                  >
+                    {attachment.type === "image" && url ? (
+                      <img
+                        src={url}
+                        alt={attachment.name}
+                        className="h-20 max-w-32 rounded object-contain"
+                      />
+                    ) : (
+                      attachment.name
+                    )}
+                  </a>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

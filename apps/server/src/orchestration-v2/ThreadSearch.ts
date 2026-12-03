@@ -24,6 +24,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import {
+  EXACT_PHRASE_GAP,
+  PHRASE_WORD_ACCENTS,
   messageSearchTokens,
   foldSearchQuery,
   rankMessageMatches,
@@ -76,6 +78,8 @@ const SearchRequest = Schema.Struct({
   ),
   /** For each short word outside ASCII, the spellings a hit must contain one of. */
   shortSpellings: Schema.fromJsonString(Schema.Array(Schema.Array(Schema.String))),
+  /** How many of the newest hits to read. */
+  hitLimit: Schema.Number,
   projectId: Schema.NullOr(ProjectId),
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
@@ -164,13 +168,23 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
 ): Omit<typeof SearchRequest.Type, "projectId" | "excludedThreadIds"> | null {
-  const { long, short } = messageSearchTokens(query);
+  const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   // Two-character CJK words are too short for trigrams.
   const indexed = hasIndex && long.every((token) => Array.from(token).length >= 3);
   const narrowing = short.filter((token) => !NON_ASCII.test(token));
+  const phrases = long.map((token) => `"${token.replaceAll('"', '""')}"`).join(" ");
+  // An exact query's words sit together, so the index reads only hits that hold them that
+  // close. The distance covers the widest phrase the matcher accepts, so it never drops a match.
+  const near =
+    exact && long.length > 1
+      ? words.join(" ").length + (words.length - 1) * (EXACT_PHRASE_GAP + PHRASE_WORD_ACCENTS)
+      : null;
   return {
-    match: indexed ? long.map((token) => `"${token.replaceAll('"', '""')}"`).join(" ") : null,
+    match: !indexed ? null : near === null ? phrases : `NEAR(${phrases}, ${near})`,
+    // The matcher drops most hits that hold a phrase's words but not together, so a
+    // phrase reads every candidate: the newest ones would otherwise hide an older match.
+    hitLimit: exact && words.length > 1 ? MESSAGE_CANDIDATE_LIMIT : MESSAGE_HIT_LIMIT,
     substrings: (indexed ? narrowing : [...long, ...narrowing]).map((token) => ({
       token,
       accentInsensitive: accentInsensitiveGlob(token),
@@ -185,8 +199,19 @@ const MARKDOWN_LINK = /!?\[([^\]\n]*)\]\([^)\s]*\)/g;
 
 // Result rows show one line, so the match must sit near the start to be seen.
 const SNIPPET_LEAD = 24;
+const snippetGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+// Marks, joiners, presentation selectors and skin tones draw on the character before them.
+const ATTACHED = /^[\p{Mark}\p{Emoji_Modifier}\u200d]/u;
+
+// ASCII, the Katakana block, and basic Han break between one another, except for CRLF.
+const isSimpleGrapheme = (code: number) =>
+  code < 0x80 || (code >= 0x30a0 && code <= 0x30ff) || (code >= 0x4e00 && code <= 0x9fff);
+
+function hasSimpleGraphemesAround(text: string, index: number): boolean {
+  return isSimpleGrapheme(text.charCodeAt(index - 1)) && isSimpleGrapheme(text.charCodeAt(index));
+}
 
 /**
  * Up to 240 characters starting a few words before the match at `matchStart`,
@@ -197,19 +222,55 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
   let start = Math.max(0, matchStart - SNIPPET_LEAD);
   const wordStart = text.slice(start, matchStart).search(/\s/);
   if (start > 0 && wordStart !== -1) start += wordStart + 1;
-  // Cut between characters, not inside an emoji's surrogate pair.
-  if (isLowSurrogate(text.charCodeAt(start))) start++;
+  // Cut between characters, not inside an emoji's surrogate pair or before a detached mark.
+  while (
+    start < matchStart &&
+    (isLowSurrogate(text.charCodeAt(start)) || ATTACHED.test(text.slice(start, start + 2)))
+  )
+    start++;
+  if (start > 0 && start < text.length && !hasSimpleGraphemesAround(text, start)) {
+    // Start at a pair that resets flag pairing. Starting at LF also resets it.
+    let segmentStart = start;
+    while (segmentStart > 0 && !hasSimpleGraphemesAround(text, segmentStart)) {
+      segmentStart--;
+    }
+    const segmentEnd = Math.min(text.length, start + SNIPPET_LENGTH * 2);
+    const grapheme = snippetGraphemes
+      .segment(text.slice(segmentStart, segmentEnd))
+      .containing(start - segmentStart);
+    if (grapheme && grapheme.index < start - segmentStart) {
+      const graphemeStart = segmentStart + grapheme.index;
+      const afterGrapheme = graphemeStart + grapheme.segment.length;
+      if (afterGrapheme <= matchStart) {
+        start = afterGrapheme;
+      } else if (matchStart - graphemeStart <= SNIPPET_LEAD) {
+        start = graphemeStart;
+      }
+    }
+  }
   // Collapsing whitespace shortens the text, so read more of it.
   let rawEnd = Math.min(text.length, start + SNIPPET_LENGTH * 2);
-  if (isLowSurrogate(text.charCodeAt(rawEnd))) rawEnd++;
+  if (rawEnd < text.length) {
+    if (text[rawEnd - 1] === "\r" && text[rawEnd] === "\n") {
+      rawEnd++;
+    } else if (!hasSimpleGraphemesAround(text, rawEnd)) {
+      const lastRaw = snippetGraphemes
+        .segment(text.slice(start, rawEnd + SNIPPET_LENGTH))
+        .containing(rawEnd - start - 1);
+      if (lastRaw) rawEnd = start + lastRaw.index + lastRaw.segment.length;
+    }
+  }
   // Emphasis and code marks do not show in a thread either.
   const shown = text
     .slice(start, rawEnd)
     .replace(/\*\*|`+/g, "")
     .replace(/\s+/g, " ")
     .trim();
+  // Stop between grapheme clusters: half a flag or a joined emoji draws as another character.
   let end = Math.min(shown.length, SNIPPET_LENGTH - 2);
-  if (isLowSurrogate(shown.charCodeAt(end))) end--;
+  if (end < shown.length && !hasSimpleGraphemesAround(shown, end)) {
+    end = snippetGraphemes.segment(shown).containing(end)?.index ?? end;
+  }
   const cut = end < shown.length || rawEnd < text.length;
   return `${start > 0 ? "…" : ""}${shown.slice(0, end)}${cut ? "…" : ""}`;
 }
@@ -220,7 +281,14 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
 // accented queries and non-Latin case can still miss: "fermée"/"fermee", "ОШИБКА"/"ошибка".
 export const messageHitsQuery = (
   sql: SqlClient.SqlClient,
-  { match, substrings, shortSpellings, projectId, excludedThreadIds }: typeof SearchRequest.Encoded,
+  {
+    match,
+    substrings,
+    shortSpellings,
+    hitLimit,
+    projectId,
+    excludedThreadIds,
+  }: typeof SearchRequest.Encoded,
 ) => sql`
     WITH eligible AS MATERIALIZED (
       SELECT threads.thread_id, threads.project_id
@@ -327,7 +395,7 @@ export const messageHitsQuery = (
     -- The index's own rowid, so FTS5 returns hits newest first and stops at
     -- the limit; ordering by the messages table's rowid sorts every hit.
     ORDER BY "messageRowid" DESC
-    LIMIT ${MESSAGE_HIT_LIMIT}
+    LIMIT ${hitLimit}
   `;
 
 const TitleCandidateRow = Schema.Struct({

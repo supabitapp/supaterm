@@ -53,6 +53,32 @@ describe("delimited file previews", () => {
       ['24"', "a;b;c"],
     ]);
     expect(parseDelimitedPreview("a;b\tvalue", "\t").rows).toEqual([["a;b", "value"]]);
+    expect(parseDelimitedPreview("\ufeff\r\n\r\nItem;Price\r\nBolt;3,5\r\n", ",").rows).toEqual([
+      ["Item", "Price"],
+      ["Bolt", "3,5"],
+    ]);
+    expect(parseDelimitedPreview("\n\nA\tB\n\n1\t2\n", "\t").rows).toEqual([
+      ["A", "B"],
+      [""],
+      ["1", "2"],
+    ]);
+    const page = { maxRows: 10, maxColumns: 10, maxCellLength: 100, atFileStart: false };
+    expect(parseDelimitedPreview("\n1\t2\n", "\t", page).rows).toEqual([[""], ["1", "2"]]);
+  });
+  it("detects the delimiter immediately after a record-start closing quote", () => {
+    const sample = 'head;other,notes\r\n"first;value\r\nwith ""quotes""";last,more\r\n';
+    expect(parseDelimitedPreview(sample, ",")).toEqual({
+      rows: [
+        ["head", "other,notes"],
+        ['first;value\r\nwith "quotes"', "last,more"],
+      ],
+      truncated: false,
+    });
+
+    expect(parseDelimitedPreview('head,other;notes\nfoo;"bar";baz,qux\n', ",").rows).toEqual([
+      ["head", "other;notes"],
+      ['foo;"bar";baz', "qux"],
+    ]);
   });
   describe.each([",", "\t"] as const)("with delimiter %j", (delimiter) => {
     it("preserves a final quoted empty record without requiring a line ending", () => {

@@ -40,6 +40,26 @@ const EMPTY_ENVIRONMENT_CATALOG_STATE: EnvironmentCatalogState = Object.freeze({
   entries: new Map(),
 });
 
+export function createCheckHttpOriginCommand<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, E>,
+) {
+  return createRuntimeCommand(runtime, {
+    label: "environment-catalog:check-http-origin",
+    execute: (environmentId: EnvironmentIdType) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) =>
+          registry.run(
+            environmentId,
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.flatMap((supervisor) => supervisor.checkHttpOrigin ?? Effect.void),
+            ),
+          ),
+        ),
+        Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }),
+      ),
+  });
+}
+
 export function createEnvironmentCatalogAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, E>,
 ) {
@@ -196,6 +216,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.retryNow(environmentId)),
       ),
   });
+  const checkHttpOrigin = createCheckHttpOriginCommand(runtime);
 
   return {
     catalogAtom,
@@ -212,6 +233,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
     reorderRoutes,
     rename,
     retryNow,
+    checkHttpOrigin,
     setEnabled,
   };
 }

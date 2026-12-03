@@ -19,6 +19,7 @@ import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
 import {
   getQuestionAnswerPreview,
   hasQuestionAnswer,
+  userInputRequestQuestions,
 } from "@supaterm/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -892,7 +893,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
   const previewText = row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
   const answerPreview = row.workEntry.questionAnswer
-    ? getQuestionAnswerPreview(row.workEntry.questionAnswer)
+    ? getQuestionAnswerPreview(
+        row.workEntry.questionAnswer,
+        userInputRequestQuestions(row.projectedItem.item),
+      )
     : null;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const display = row.groupStandIn

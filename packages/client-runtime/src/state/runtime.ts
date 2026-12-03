@@ -31,6 +31,7 @@ import {
   type EnvironmentSubscriptionRpcTag,
   type EnvironmentUnaryRpcTag,
   EnvironmentRpcUnavailableError,
+  isLostTransportCause,
   request,
   requestGuarded,
   RpcPermissionGuard,
@@ -386,6 +387,11 @@ export function mapAtomCommandResult<A, E, B>(
 
 export function isAtomCommandInterrupted(result: AtomCommandResult<unknown, unknown>): boolean {
   return result._tag === "Failure" && Cause.hasInterruptsOnly(result.cause);
+}
+
+/** The command may have been applied even though its reply was lost with the socket. */
+export function isAtomCommandOutcomeUnknown(result: AtomCommandResult<unknown, unknown>): boolean {
+  return result._tag === "Failure" && isLostTransportCause(result.cause);
 }
 
 export function squashAtomCommandFailure(result: {

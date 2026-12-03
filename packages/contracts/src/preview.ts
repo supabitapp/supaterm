@@ -136,11 +136,7 @@ export type PreviewRuntime = typeof PreviewRuntime.Type;
 export const PreviewBrowserBacking = Schema.Literals(["desktop", "headless"]);
 export type PreviewBrowserBacking = typeof PreviewBrowserBacking.Type;
 
-/**
- * Host setup the server's browser is missing, sent as JSON in the reason when
- * the preview stream closes with code 4503. Close reasons are capped at 123
- * bytes, which this fits.
- */
+/** Sent as a `hostSetup` message, then as the JSON reason for close code 4503 (shortened to fit 123 bytes). */
 export const PreviewStreamHostSetup = Schema.Struct({
   need: Schema.Literals(["sandbox", "libraries"]),
   command: Schema.String,

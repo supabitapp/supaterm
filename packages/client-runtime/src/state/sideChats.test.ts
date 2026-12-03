@@ -1,7 +1,8 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { CommandId, EnvironmentId, ThreadId } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
+import { RpcClientError } from "effect/rpc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../environment/scoped.ts";
@@ -125,18 +126,39 @@ describe("sendSideChatFirstMessage", () => {
     message: Schema.String,
   }) {}
 
-  const harness = (options: { readonly refuse?: string; readonly landsOnFork?: boolean } = {}) => {
+  const harness = (
+    options: {
+      readonly refuse?: string;
+      readonly landsOnFork?: boolean;
+      readonly loseReplies?: number;
+    } = {},
+  ) => {
     const shells = new Map<string, { lineage: { parentThreadId: ThreadId } }>();
     const forks: Array<ThreadId> = [];
+    const commandIds: Array<CommandId | undefined> = [];
     const enqueued: Array<string> = [];
+    let lostReplies = 0;
+    let issued = 0;
     const send = (text: string) =>
       sendSideChatFirstMessage({
         registry: AtomRegistry.make(),
         forkSideChat: {
           label: "fork-side-chat",
           run: (_registry, { input }) =>
-            Effect.suspend(() => {
+            Effect.suspend((): Effect.Effect<void, ForkRefused | RpcClientError.RpcClientError> => {
               forks.push(input.targetThreadId);
+              commandIds.push(input.commandId);
+              if (lostReplies < (options.loseReplies ?? 0)) {
+                lostReplies++;
+                return Effect.fail(
+                  new RpcClientError.RpcClientError({
+                    reason: new RpcClientError.RpcClientDefect({
+                      message: "socket closed",
+                      cause: null,
+                    }),
+                  }),
+                );
+              }
               if (options.refuse !== undefined) {
                 return Effect.fail(new ForkRefused({ message: options.refuse }));
               }
@@ -153,12 +175,13 @@ describe("sendSideChatFirstMessage", () => {
         parentRef,
         targetThreadId,
         creationSource: "web",
+        newCommandId: () => CommandId.make(`fork-${++issued}`),
         enqueue: async () => {
           enqueued.push(text);
           return text;
         },
       });
-    return { send, forks, enqueued, shells };
+    return { send, forks, commandIds, enqueued, shells };
   };
 
   it("queues the message once the fork succeeds, even before the side chat reaches the client", async () => {
@@ -195,6 +218,15 @@ describe("sendSideChatFirstMessage", () => {
     });
     await expect(send("hi")).resolves.toEqual({ kind: "queued", value: "hi" });
     expect(enqueued).toEqual(["hi"]);
+  });
+
+  it("resends the same fork command after its reply was lost with the socket", async () => {
+    const { send, commandIds, enqueued } = harness({ loseReplies: 1 });
+    await expect(send("hi")).resolves.toMatchObject({ kind: "failed" });
+    await expect(send("hi")).resolves.toEqual({ kind: "queued", value: "hi" });
+    await send("again");
+    expect(commandIds).toEqual(["fork-1", "fork-1", "fork-2"]);
+    expect(enqueued).toEqual(["hi", "again"]);
   });
 
   it("forks once when the same first message is sent twice at once", async () => {

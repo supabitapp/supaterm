@@ -29,6 +29,8 @@ const EXTERNAL_SCHEME_PATTERN = /^([A-Za-z][A-Za-z0-9+.-]*):(.*)$/;
 
 const POSITION_SUFFIX_PATTERN = /:\d+(?::\d+|-\d+)?$/;
 
+const HASH_POSITION_PATTERN = /#L\d+(?:C\d+|-L?\d+)?$/i;
+
 const POSITION_ONLY_PATTERN = /^\d+(?::\d+|-\d+)?$/;
 
 const INLINE_CODE_WHITESPACE_PATTERN = /\s/;
@@ -278,11 +280,13 @@ export type MarkdownImageSource =
   | { readonly _tag: "WorkspaceFile"; readonly path: string; readonly relative?: true }
   | { readonly _tag: "Blocked" };
 
+// A POSIX filename may contain a backslash, so only Windows roots treat it as a separator.
 function joinWorkspacePath(workspaceRoot: string, relativePath: string): string {
-  const separator = isWindowsAbsolutePath(workspaceRoot) ? "\\" : "/";
+  if (!isWindowsAbsolutePath(workspaceRoot)) {
+    return `${workspaceRoot.replace(/\/+$/, "")}/${relativePath.replace(/^\/+/, "")}`;
+  }
   const root = workspaceRoot.replace(/[\\/]+$/, "");
-  const path = relativePath.replace(/[\\/]/g, separator).replace(/^[\\/]+/, "");
-  return `${root}${separator}${path}`;
+  return `${root}\\${relativePath.replace(/[\\/]/g, "\\").replace(/^\\+/, "")}`;
 }
 
 /** Rendering is not a click, so a network path loads only from the project's own share. */
@@ -451,7 +455,18 @@ const INLINE_CODE_SPAN_PATTERN = /`([^`\n]+)`/g;
 
 export function extractInlineCodeSpans(text: string): string[] {
   const spans: string[] = [];
-  const segments = text.split(FENCED_CODE_SEGMENT_PATTERN);
+  // Backticks in a link's destination or title are not code spans.
+  let masked = "";
+  let copied = 0;
+  if (text.includes("`") && text.includes("](")) {
+    visitLinkTails(text, (_href, start, end) => {
+      masked += text.slice(copied, start) + text.slice(start, end).replaceAll("`", " ");
+      copied = end;
+    });
+  }
+  const segments = (copied > 0 ? masked + text.slice(copied) : text).split(
+    FENCED_CODE_SEGMENT_PATTERN,
+  );
   for (let index = 0; index < segments.length; index += 2) {
     for (const match of (segments[index] ?? "").matchAll(INLINE_CODE_SPAN_PATTERN)) {
       const span = match[1]?.trim();
@@ -540,8 +555,10 @@ function markdownLinkDestinationScanner(markdown: string) {
 
 // Labels may nest balanced brackets (`[the [docs] guide](...)`), and the composer escapes them
 // (`[\[id\].tsx](...)`), so `\[` and `\]` never count. A blank line ends the paragraph and its labels.
-export function extractMarkdownLinkHrefs(markdown: string): string[] {
-  const hrefs: string[] = [];
+function visitLinkTails(
+  markdown: string,
+  visit: (href: string, start: number, end: number) => void,
+): void {
   const scanDestination = markdownLinkDestinationScanner(markdown);
   const bracket = /[[\]\\]|\n[ \t\r]*\n/g;
   let openBrackets = 0;
@@ -559,10 +576,20 @@ export function extractMarkdownLinkHrefs(markdown: string): string[] {
       // A link cannot contain a link, so the brackets still open around it become text.
       openBrackets = 0;
       bracket.lastIndex = destination.end;
-      const href = markdown.slice(destination.hrefStart, destination.hrefEnd).trim();
-      if (href) hrefs.push(href);
+      visit(
+        markdown.slice(destination.hrefStart, destination.hrefEnd).trim(),
+        match.index + 1,
+        destination.end,
+      );
     }
   }
+}
+
+export function extractMarkdownLinkHrefs(markdown: string): string[] {
+  const hrefs: string[] = [];
+  visitLinkTails(markdown, (href) => {
+    if (href) hrefs.push(href);
+  });
   return hrefs;
 }
 
@@ -647,14 +674,18 @@ export function absoluteFilePathMatches(text: string): Array<{ index: number; pa
     )
       continue;
     // Prose ends a path at whitespace, so `/Users/me/Library/Application Support/...` must not link.
-    const basename = path.slice(path.lastIndexOf("/") + 1);
+    const hashPosition = HASH_POSITION_PATTERN.exec(path)?.[0];
+    const filePath = hashPosition ? path.slice(0, -hashPosition.length) : path;
+    const basename = filePath.slice(filePath.lastIndexOf("/") + 1);
     if (
       !POSITION_SUFFIX_PATTERN.test(path) &&
       !FILE_EXTENSION_PATTERN.test(basename) &&
       !EXTENSIONLESS_FILE_NAMES.has(basename)
     )
       continue;
-    if (!parseMarkdownFileLink(path)) continue;
+    if (hashPosition && /[?#]/.test(filePath)) continue;
+    const parsed = parseMarkdownFileLink(path);
+    if (!parsed || (hashPosition && parsed.line === undefined)) continue;
     paths.push({ index: match.index + match[1]!.length, path });
   }
   return paths;

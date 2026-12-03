@@ -48,6 +48,14 @@ describe("embeddedScripts", () => {
   });
 
   it.each([
+    `fish -C 'echo init' -c 'echo hi'`,
+    `fish -d debug -D 3 -c 'echo hi'`,
+    `fish --profile-startup startup.log --debug-output=debug.log -i -c 'echo hi'`,
+  ])("finds the fish inline script after value options: %s", (command) => {
+    expect(scriptsOf(command)).toEqual([["fish", "echo hi", "echo hi"]]);
+  });
+
+  it.each([
     [`python3 -c 'print(1)'`, "python", "print(1)"],
     [`py -3 -c 'print(1)'`, "python", "print(1)"],
     [`"C:\\Program Files\\Python312\\python.exe" -c 'print(1)'`, "python", "print(1)"],
@@ -57,6 +65,15 @@ describe("embeddedScripts", () => {
     [`deno eval --config deno.json 'console.log(1)'`, "typescript", "console.log(1)"],
     [`psql -f schema.sql -c 'select 1'`, "sql", "select 1"],
     [`node -C development -e 'console.log(1)'`, "javascript", "console.log(1)"],
+    [`node --title 'build job' -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [`node --inspect-port 9234 -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [
+      `node --disable-warning ExperimentalWarning -e 'console.log(42)'`,
+      "javascript",
+      "console.log(42)",
+    ],
+    [`node --unhandled-rejections strict -e 'console.log(42)'`, "javascript", "console.log(42)"],
+    [`node --redirect-warnings /dev/null -e 'console.log(42)'`, "javascript", "console.log(42)"],
     [`ruby -e 'puts 1'`, "ruby", "puts 1"],
     [`ruby -I lib -e 'puts 1'`, "ruby", "puts 1"],
     [`perl -E 'say 1'`, "perl", "say 1"],
@@ -64,7 +81,12 @@ describe("embeddedScripts", () => {
     [`pwsh -NoProfile -Command "Get-ChildItem"`, "powershell", "Get-ChildItem"],
     [`env FOO=1 sudo -u bob python3 -c 'print(1)'`, "python", "print(1)"],
     [`env -- FOO=1 python3 -c 'print(1)'`, "python", "print(1)"],
+    [`sudo -S -p '' python3 -c 'print(1)'`, "python", "print(1)"],
+    [`sudo -h localhost python3 -c 'print(1)'`, "python", "print(1)"],
     [`node --eval="process.exit(0)"`, "javascript", "process.exit(0)"],
+    [`node -p "1 + 2"`, "javascript", "1 + 2"],
+    [`node -p -e "1 + 2"`, "javascript", "1 + 2"],
+    [`node --print --eval "1 + 2"`, "javascript", "1 + 2"],
     [`psql --command='select 1'`, "sql", "select 1"],
     [`mysql -c -e 'select 1'`, "sql", "select 1"],
     [`psql app <<'EOF'\nselect 1;\nEOF`, "sql", "select 1;\n"],
@@ -72,6 +94,13 @@ describe("embeddedScripts", () => {
     [`python3 <<< 'print(1)'`, "python", "print(1)"],
   ])("finds the inline script in %s", (command, language, script) => {
     expect(scriptsOf(command)).toEqual([[language, script, expect.any(String)]]);
+  });
+
+  it("finds every -e script in a multi-line osascript command", () => {
+    expect(scriptsOf(`osascript -e 'tell application "Finder"' -e 'activate'`)).toEqual([
+      ["applescript", 'tell application "Finder"', 'tell application "Finder"'],
+      ["applescript", "activate", "activate"],
+    ]);
   });
 
   it.each([[`psql -c 'select 1' -c 'select 2'`], [`sqlite3 app.db "select 1" "select 2"`]])(
@@ -89,6 +118,7 @@ describe("embeddedScripts", () => {
     ["the file `tee` writes", `tee -a config.json <<EOF\n{}\nEOF`, "json"],
     ["its delimiter", `kubectl apply -f - <<'YAML'\nkind: Pod\nYAML`, "yaml"],
     ["the shell reading it", `bash <<'EOF'\necho hi\nEOF`, "shellscript"],
+    ["Node.js with -p", `node -p <<'EOF'\n1 + 2\nEOF`, "javascript"],
   ])("takes a heredoc's language from %s", (_source, command, language) => {
     expect(scriptsOf(command).map(([lang]) => lang)).toEqual([language]);
   });

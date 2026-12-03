@@ -67,6 +67,10 @@
       "types": "./src/projectIdentity.ts",
       "import": "./src/projectIdentity.ts"
     },
+    "./projectMonogram": {
+      "types": "./src/projectMonogram.ts",
+      "import": "./src/projectMonogram.ts"
+    },
     "./model": {
       "types": "./src/model.ts",
       "import": "./src/model.ts"

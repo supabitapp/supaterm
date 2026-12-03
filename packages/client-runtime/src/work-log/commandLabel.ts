@@ -196,7 +196,7 @@ const TERMINAL_SHELL_PROGRAMS = new Set([
 function shellCommandArgumentIndex(tokens: ReadonlyArray<string>, start: number): number | null {
   for (let index = start; index < tokens.length; index += 1) {
     const option = tokens[index]!;
-    if (option === "--" || !option.startsWith("-")) return null;
+    if (option === "--" || option === "-" || !option.startsWith("-")) return null;
     if (SHELL_OPTIONS_WITH_VALUE.has(option)) {
       index += 1;
       continue;
@@ -224,7 +224,7 @@ function tokenizeShellCommand(command: string): string[] | null {
   let escaping = false;
   let inBackticks = false;
   let substitutionDepth = 0;
-  let parameterExpansionDepth = 0;
+  const parameterExpansionSubstitutionDepths: number[] = [];
   let tokenStarted = false;
 
   for (let index = 0; index < input.length; index += 1) {
@@ -276,39 +276,43 @@ function tokenizeShellCommand(command: string): string[] | null {
       tokenStarted = true;
       continue;
     }
+    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
     if (character === "$" && input[index + 1] === "{") {
       current += "${";
-      parameterExpansionDepth += 1;
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
       tokenStarted = true;
       index += 1;
       continue;
     }
-    if (character === "{" && parameterExpansionDepth > 0) {
+    if (character === "{" && inParameterWord) {
       current += character;
-      parameterExpansionDepth += 1;
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
       tokenStarted = true;
       continue;
     }
-    if (character === "}" && parameterExpansionDepth > 0) {
+    if (character === "}" && inParameterWord) {
       current += character;
-      parameterExpansionDepth -= 1;
+      parameterExpansionSubstitutionDepths.pop();
       tokenStarted = true;
       continue;
     }
-    if (character === "$" && input[index + 1] === "(") {
-      current += "$(";
+    if (
+      (character === "$" || (inParameterWord && (character === "<" || character === ">"))) &&
+      input[index + 1] === "("
+    ) {
+      current += `${character}(`;
       substitutionDepth += 1;
       tokenStarted = true;
       index += 1;
       continue;
     }
-    if (character === "(") {
+    if (character === "(" && !inParameterWord) {
       current += character;
       substitutionDepth += 1;
       tokenStarted = true;
       continue;
     }
-    if (character === ")" && substitutionDepth > 0) {
+    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
       current += character;
       substitutionDepth -= 1;
       tokenStarted = true;
@@ -320,7 +324,7 @@ function tokenizeShellCommand(command: string): string[] | null {
       continue;
     }
     if (/\s/u.test(character)) {
-      if (substitutionDepth > 0 || parameterExpansionDepth > 0) {
+      if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) {
         current += character;
         tokenStarted = true;
         continue;
@@ -341,7 +345,7 @@ function tokenizeShellCommand(command: string): string[] | null {
     escaping ||
     inBackticks ||
     substitutionDepth > 0 ||
-    parameterExpansionDepth > 0
+    parameterExpansionSubstitutionDepths.length > 0
   ) {
     return null;
   }
@@ -457,7 +461,7 @@ function splitFirstShellCommand(command: string): ShellCommandSplit {
   let inBackticks = false;
   let inComment = false;
   let substitutionDepth = 0;
-  let parameterExpansionDepth = 0;
+  const parameterExpansionSubstitutionDepths: number[] = [];
   const heredocs: Heredoc[] = [];
   const comments: ShellCommentRange[] = [];
   let commentStart = 0;
@@ -514,8 +518,10 @@ function splitFirstShellCommand(command: string): ShellCommandSplit {
       inBackticks = true;
       continue;
     }
+    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
     if (
       character === "#" &&
+      !inParameterWord &&
       (index === 0 || /\s/u.test(command[index - 1]!) || ";&|(".includes(command[index - 1]!))
     ) {
       inComment = true;
@@ -523,27 +529,35 @@ function splitFirstShellCommand(command: string): ShellCommandSplit {
       continue;
     }
     if (character === "$" && command[index + 1] === "{") {
-      parameterExpansionDepth += 1;
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
       index += 1;
       continue;
     }
-    if (character === "{" && parameterExpansionDepth > 0) {
-      parameterExpansionDepth += 1;
+    if (character === "{" && inParameterWord) {
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
       continue;
     }
-    if (character === "}" && parameterExpansionDepth > 0) {
-      parameterExpansionDepth -= 1;
+    if (character === "}" && inParameterWord) {
+      parameterExpansionSubstitutionDepths.pop();
       continue;
     }
-    if (character === "(") {
+    if (
+      (character === "$" || character === "<" || character === ">") &&
+      command[index + 1] === "("
+    ) {
+      substitutionDepth += 1;
+      index += 1;
+      continue;
+    }
+    if (character === "(" && !inParameterWord) {
       substitutionDepth += 1;
       continue;
     }
-    if (character === ")" && substitutionDepth > 0) {
+    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
       substitutionDepth -= 1;
       continue;
     }
-    if (substitutionDepth > 0 || parameterExpansionDepth > 0) continue;
+    if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) continue;
 
     if (character === "<" && command[index + 1] === "<" && command[index + 2] !== "<") {
       const stripTabs = command[index + 2] === "-";
@@ -1378,7 +1392,7 @@ export function withVisibleControlCharacters(text: string): string {
 function withoutShellWrapper(command: string): string {
   const trimmed = command.trim();
   const split = splitFirstShellCommand(trimmed);
-  if (split.remainingCommand !== null) return trimmed;
+  if (split.remainingCommand !== null || split.separator !== null) return trimmed;
   const tokens = tokenizeShellCommand(trimmed);
   const executable = tokens?.[0]?.split(/[\\/]/u).at(-1);
   const program = executable?.replace(/\.exe$/iu, "");

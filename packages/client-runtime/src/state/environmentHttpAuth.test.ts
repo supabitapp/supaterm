@@ -11,22 +11,33 @@ import {
   OrchestrationV2ThreadTranscript,
   type OrchestrationV2ThreadHistoryPage,
 } from "@supaterm/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { TestClock } from "effect/testing";
 import type { HttpClient } from "effect/http";
 
 import {
+  AVAILABLE_CONNECTION_STATE,
   BearerConnectionTarget,
   type PreparedConnection,
   type PreparedHttpAuthorization,
 } from "../connection/model.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import type * as RpcSession from "../rpc/session.ts";
 import { layerRemoteHttpClient, type RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
-import { withOrchestrationProtocolHeader } from "./environmentHttpAuth.ts";
+import {
+  executeAuthenticatedEnvironmentHttpRequest,
+  withOrchestrationProtocolHeader,
+} from "./environmentHttpAuth.ts";
 import { fetchEnvironmentSessionState } from "./session.ts";
 import { fetchEnvironmentShellSnapshot } from "./shellSnapshotHttp.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
@@ -362,6 +373,92 @@ describe("authenticated environment HTTP requests", () => {
         },
       });
       expect(harness.calls).toHaveLength(3);
+    }),
+  );
+});
+
+describe("HTTP origin failure reports", () => {
+  const makeSupervisor = Effect.fn("TestHttpOrigin.makeSupervisor")(function* (
+    httpBaseUrl: string,
+  ) {
+    const checks = yield* Ref.make(0);
+    const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+      target: TARGET,
+      state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
+      session: yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(Option.none()),
+      prepared: yield* SubscriptionRef.make(Option.some({ ...PREPARED, httpBaseUrl })),
+      connect: Effect.void,
+      disconnect: Effect.void,
+      retryNow: Effect.void,
+      checkHttpOrigin: Ref.update(checks, (count) => count + 1),
+    });
+    return { supervisor, checks };
+  });
+  const requestSession = (
+    respond: () => Response | Promise<Response>,
+    supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
+  ) =>
+    executeAuthenticatedEnvironmentHttpRequest({
+      prepared: PREPARED,
+      group: "auth",
+      url: (urls) => urls.session(),
+      timeoutMs: 1_000,
+      request: ({ client, headers }) => client.session({ headers }),
+    }).pipe(
+      Effect.provide(layerRemoteHttpClient(async () => respond())),
+      Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      Effect.flip,
+    );
+
+  it.effect("checks the live HTTP origin only when a request cannot reach it", () =>
+    Effect.gen(function* () {
+      const { supervisor, checks } = yield* makeSupervisor(ORIGIN);
+
+      // An HTTP 500 proves the origin answered.
+      yield* requestSession(() => Response.json({ message: "boom" }, { status: 500 }), supervisor);
+      expect(yield* Ref.get(checks)).toBe(0);
+
+      yield* requestSession(() => Promise.reject(new TypeError("Failed to fetch")), supervisor);
+      expect(yield* Ref.get(checks)).toBe(1);
+
+      // A session that has already moved to another origin is not checked again.
+      const moved = yield* makeSupervisor("https://other.example.test");
+      yield* requestSession(
+        () => Promise.reject(new TypeError("Failed to fetch")),
+        moved.supervisor,
+      );
+      expect(yield* Ref.get(moved.checks)).toBe(0);
+    }),
+  );
+
+  it.effect("does not let a blocked registry lookup delay the caller's timeout", () =>
+    Effect.gen(function* () {
+      const lookupStarted = yield* Deferred.make<void>();
+      const lookupInterrupted = yield* Deferred.make<void>();
+      const blockedRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
+        run: () =>
+          Deferred.succeed(lookupStarted, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Deferred.succeed(lookupInterrupted, undefined)),
+          ),
+      } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+      const pending = yield* executeAuthenticatedEnvironmentHttpRequest({
+        prepared: PREPARED,
+        group: "auth",
+        url: (urls) => urls.session(),
+        timeoutMs: 1_000,
+        request: ({ client, headers }) => client.session({ headers }),
+      }).pipe(
+        Effect.provide(layerRemoteHttpClient(() => new Promise<Response>(() => {}))),
+        Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, blockedRegistry),
+        Effect.flip,
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("1 second");
+      expect((yield* Fiber.join(pending))._tag).toBe("RemoteEnvironmentAuthTimeoutError");
+      yield* Deferred.await(lookupStarted);
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.await(lookupInterrupted);
     }),
   );
 });

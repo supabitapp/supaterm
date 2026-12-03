@@ -1,11 +1,9 @@
 import type { ProjectTrackedFolder } from "@supaterm/contracts";
-import { hasTrailingPathSeparator } from "@supaterm/client-runtime/state/projects";
 import {
-  fileBasename,
-  isAbsolutePath,
-  normalizeProjectPathForDispatch,
-  workspaceRelativeFilePath,
-} from "@supaterm/shared/path";
+  hasTrailingPathSeparator,
+  resolveProjectPathForDispatch,
+} from "@supaterm/client-runtime/state/projects";
+import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@supaterm/shared/path";
 
 /** Relative to the project folder when inside it, absolute otherwise. */
 export function trackedFolderDisplayPath(path: string, workspaceRoot: string): string {
@@ -21,6 +19,7 @@ export function resolveTrackedFolderInput(input: {
   readonly query: string;
   readonly listedDirectoryPath: string | null;
   readonly exactEntryPath: string | null;
+  readonly platform: string;
 }): ProjectTrackedFolder | null {
   const query = input.query.trim();
   if (query.length === 0) return null;
@@ -32,7 +31,7 @@ export function resolveTrackedFolderInput(input: {
         ? query
         : null);
   if (rawPath === null) return null;
-  const path = normalizeProjectPathForDispatch(rawPath);
+  const path = resolveProjectPathForDispatch(rawPath, null, input.platform);
   // `ProjectTrackedFolder.name` takes at most 128 characters.
   const name = fileBasename(path).slice(0, 128).trim();
   if (path.length === 0 || name.length === 0) return null;

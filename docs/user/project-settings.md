@@ -229,8 +229,9 @@ Choose **Monogram** in the icon picker to set one or two letters or numbers and 
 
 When no image is found, web and desktop show a two-character monogram derived from the saved
 project name. For example, `Nebula` becomes `NA`, `Silver Orchard` becomes `SO`, and `M7 Forge`
-becomes `M7`. Each project keeps its own color as you add projects; colors repeat only after nine
-projects. To pick a different color, choose **Monogram** in the icon picker.
+becomes `M7`. A name that starts with a Chinese, Japanese, or Korean character uses only that
+character, so `健康顾问` becomes `健`. Each project keeps its own color as you add projects; colors
+repeat only after nine projects. To pick a different color, choose **Monogram** in the icon picker.
 
 ## Keep the default branch current
 

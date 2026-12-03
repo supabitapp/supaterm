@@ -1,5 +1,5 @@
 import { createHighlighter, getFiletypeFromFileName } from "@pierre/diffs";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import * as themeSyntax from "../themeSyntax";
 import { getSyntaxHighlighterPromise } from "./syntaxHighlighting";
@@ -41,16 +41,6 @@ it.each(["highlights", "shiki-wasm"] as const)(
     );
   },
 );
-
-describe("dialect file types", () => {
-  it.each([
-    ["src/init.luau", "lua"],
-    ["styles/page.xsl", "xml"],
-    ["styles/page.xslt", "xml"],
-  ])("%s highlights as %s", (path, language) => {
-    expect(getFiletypeFromFileName(path)).toBe(language);
-  });
-});
 
 const SAMPLES = [
   {

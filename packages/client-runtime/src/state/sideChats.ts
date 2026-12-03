@@ -1,4 +1,5 @@
 import type {
+  CommandId,
   EnvironmentId,
   OrchestrationV2AppThreadLineage,
   OrchestrationV2CreationSource,
@@ -13,6 +14,7 @@ import type { ForkSideChatInput } from "../operations/commands.ts";
 import {
   type AtomCommand,
   isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "./runtime.ts";
@@ -92,6 +94,8 @@ export type SideChatFirstMessageResult<A> =
   | { readonly kind: "failed"; readonly reason: string };
 
 const firstMessagesInFlight = new Set<string>();
+// A fork whose reply was lost may exist; the next attempt resends it instead of making another.
+const unconfirmedForkCommandIds = new Map<string, CommandId>();
 
 /**
  * Sends a side chat's first message: forks `parentRef` into `targetThreadId` unless that side
@@ -114,6 +118,7 @@ export async function sendSideChatFirstMessage<A>(input: {
   readonly parentRef: ScopedThreadRef;
   readonly targetThreadId: ThreadId;
   readonly creationSource: OrchestrationV2CreationSource;
+  readonly newCommandId: () => CommandId;
   readonly enqueue: () => Promise<A>;
   readonly resolve?: MFunctionType;
 }): Promise<SideChatFirstMessageResult<A>> {
@@ -126,12 +131,14 @@ export async function sendSideChatFirstMessage<A>(input: {
     input.readThread(targetRef)?.lineage.parentThreadId === input.parentRef.threadId;
   try {
     if (!forked()) {
+      const commandId = unconfirmedForkCommandIds.get(key) ?? input.newCommandId();
       const fork = await runAtomCommand(
         input.registry,
         input.forkSideChat,
         {
           environmentId: input.parentRef.environmentId,
           input: {
+            commandId,
             sourceThreadId: input.parentRef.threadId,
             targetThreadId: input.targetThreadId,
             // oxlint-disable-next-line supaterm/no-untranslated-copy -- thread title stored on the server
@@ -141,6 +148,8 @@ export async function sendSideChatFirstMessage<A>(input: {
         },
         { reportFailure: false },
       );
+      if (isAtomCommandOutcomeUnknown(fork)) unconfirmedForkCommandIds.set(key, commandId);
+      else unconfirmedForkCommandIds.delete(key);
       // A retry whose earlier fork landed is refused as a duplicate; its shell says so.
       if (fork._tag === "Failure" && !forked()) {
         if (isAtomCommandInterrupted(fork)) {

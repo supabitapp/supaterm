@@ -1,5 +1,6 @@
 import {
   AuthFilesystemReadScope,
+  FILESYSTEM_METADATA_PATH_MAX_LENGTH,
   type EnvironmentId,
   type ScopedThreadRef,
 } from "@supaterm/contracts";
@@ -8,11 +9,7 @@ import {
   resolvePathLinkTarget,
   splitFilePathPosition,
 } from "@supaterm/shared/fileLinks";
-import {
-  isAbsolutePath,
-  isNetworkPath,
-  normalizeProjectPathForComparison,
-} from "@supaterm/shared/path";
+import { isAbsolutePath, isNetworkPath, normalizeFileMetadataPath } from "@supaterm/shared/path";
 import { safeDecodeURIComponent } from "@supaterm/shared/markdownLinks";
 import { useContext } from "react";
 
@@ -29,7 +26,7 @@ export function getFileMetadataQueryAtom(
 ) {
   const uri = /^file:\/\//iu.test(path) ? parseFileUrlHref(path) : null;
   const hostPath = splitFilePathPosition(path).path;
-  const targetPath = normalizeProjectPathForComparison(
+  const targetPath = normalizeFileMetadataPath(
     uri
       ? safeDecodeURIComponent(uri.path)
       : hostPath.startsWith("~/") || !cwd
@@ -40,7 +37,9 @@ export function getFileMetadataQueryAtom(
   return (
     // Servers stat what they are asked about, and a network path leaks the
     // Windows user's NTLM credentials to its host before any chip is clicked.
-    absolute && !isNetworkPath(targetPath) && targetPath.length <= 512
+    absolute &&
+      !isNetworkPath(targetPath) &&
+      targetPath.length <= FILESYSTEM_METADATA_PATH_MAX_LENGTH
       ? projectEnvironment.fileMetadata({
           environmentId,
           input: {

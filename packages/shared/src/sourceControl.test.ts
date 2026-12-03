@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isSshRemoteUrl } from "./sourceControl.ts";
+import { isSshRemoteUrl, userlessScpRemoteHost } from "./sourceControl.ts";
 
 describe("isSshRemoteUrl", () => {
   it.each([
@@ -21,7 +21,9 @@ describe("isSshRemoteUrl", () => {
     "file:///srv/git/repo.git",
     "hg::owner/repo",
     "C:repo.git",
+    "-oProxyCommand=x:owner/repo.git",
   ])("does not read %s as SSH", (remoteUrl) => {
     expect(isSshRemoteUrl(remoteUrl)).toBe(false);
+    expect(userlessScpRemoteHost(remoteUrl)).toBeNull();
   });
 });
