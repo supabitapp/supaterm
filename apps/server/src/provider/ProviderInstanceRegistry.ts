@@ -13,6 +13,7 @@ import {
   withSettingsSecrets,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
@@ -400,7 +401,18 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
     };
   }
 
-  const { instance, setPresentation } = withLivePresentation(createResult.success, entry);
+  // Added after the driver's finalizers so it runs first: sessions learn of teardown before
+  // their processes are stopped.
+  const retired = yield* Deferred.make<void>();
+  yield* Scope.addFinalizer(childScope, Deferred.done(retired, Exit.void));
+  const created = createResult.success;
+  const { instance, setPresentation } = withLivePresentation(
+    {
+      ...created,
+      orchestrationAdapter: { ...created.orchestrationAdapter, retired: Deferred.await(retired) },
+    },
+    entry,
+  );
   return {
     kind: "live" as const,
     live: { instance, scope: childScope, entry, secrets, setPresentation },

@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the rule builders below need a sync hash.
+import * as NodeCrypto from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -62,7 +64,11 @@ const labelled = (entry: ProviderReplayEntry, label: string): ProviderReplayEntr
   entry.type === "runtime_exit" ? entry : { ...entry, label };
 const mcpRules = (name: string) => [
   { action: "supaterm-*", resource: "*", effect: "deny" },
-  { action: `supaterm-thread_${name}_*`, resource: "*", effect: "allow" },
+  {
+    action: `supaterm-${NodeCrypto.createHash("sha256").update(`thread:${name}`).digest("hex").slice(0, 14)}_*`,
+    resource: "*",
+    effect: "allow",
+  },
   { action: "stu-*", resource: "*", effect: "deny" },
 ];
 const FULL_ACCESS = [{ action: "*", resource: "*", effect: "allow" }];

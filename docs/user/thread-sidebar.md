@@ -240,6 +240,7 @@ Press `Escape` while dragging to cancel.
 By default, environments mark inactive threads as Done after seven days and mark threads whose
 pull request merged as Done. Turn off **Automatically mark merged threads as Done** to keep merged
 threads in the active list. A closed pull request can also mark an idle thread as Done. An empty thread's inactivity counts from when it was created.
+A snoozed thread is not marked Done for inactivity until it wakes, but a merged or closed pull request still marks it Done.
 Pins, work in progress, pending questions or approvals, running monitors, pull request watches,
 and background work the agent is waiting on prevent automatic completion. An open pull request does not prevent inactivity
 completion unless you turn on **Keep threads with an open PR**, but an old closed or merged pull request does not mark work as Done if you

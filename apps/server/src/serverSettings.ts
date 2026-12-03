@@ -1,8 +1,9 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  defaultInstanceIdForDriver,
   type McpServerProjectOverride,
   type McpServerName,
-  type ProjectId,
+  ProjectId,
   managedCapabilityDenial,
   type ManagedPolicySummary,
   ModelSelection,
@@ -224,10 +225,22 @@ export function applyProviderInstanceMutation(
   const providerInstances = { ...settings.providerInstances };
   if (mutation.operation === "upsert" || mutation.operation === "create") {
     providerInstances[mutation.instanceId] = mutation.instance;
-  } else {
-    delete providerInstances[mutation.instanceId];
+    return { ...settings, providerInstances };
   }
-  return { ...settings, providerInstances };
+  const driver = providerInstances[mutation.instanceId]?.driver;
+  delete providerInstances[mutation.instanceId];
+  // Resetting a built-in default keeps its per-project switches; a custom id may be reused.
+  if (driver === undefined || mutation.instanceId === defaultInstanceIdForDriver(driver)) {
+    return { ...settings, providerInstances };
+  }
+  // A new instance given the same id must not inherit the removed one's per-project switch.
+  const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
+  for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
+    if (entry?.providerInstances?.[mutation.instanceId] === undefined) continue;
+    const { [mutation.instanceId]: _removed, ...others } = entry.providerInstances;
+    projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
+  }
+  return { ...settings, providerInstances, projectSettingsOverrides };
 }
 
 function setProjectMcpServer(
@@ -482,6 +495,25 @@ function readMcpServerSnippets(file: unknown): unknown {
         )
       : projects,
   });
+}
+
+/** Drivers read `config.binaryPath` only, so one written beside `driver` moves into `config`. */
+function readInstanceBinaryPaths(file: unknown): unknown {
+  if (!Predicate.isObject(file) || !Predicate.isObject(file.providerInstances)) return file;
+  const providerInstances = Object.fromEntries(
+    Object.entries(file.providerInstances).map(([id, instance]) => {
+      if (!Predicate.isObject(instance) || typeof instance.binaryPath !== "string") {
+        return [id, instance];
+      }
+      const { binaryPath, ...rest } = instance;
+      const config = rest.config ?? {};
+      if (!Predicate.isObject(config) || Array.isArray(config) || config.binaryPath !== undefined) {
+        return [id, instance];
+      }
+      return [id, { ...rest, config: { ...config, binaryPath } }];
+    }),
+  );
+  return { ...file, providerInstances };
 }
 
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
@@ -806,7 +838,7 @@ const make = Effect.gen(function* () {
       const decoded = Exit.isFailure(parsed)
         ? parsed
         : decodePersistedServerSettingsExit(
-            managed.withDefaults(readMcpServerSnippets(parsed.value)),
+            managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
           );
       if (decoded._tag === "Failure") {
         const metadata = decodePersistedServerSettingsMetadataJsonExit(raw);

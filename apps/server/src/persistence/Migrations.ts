@@ -45,6 +45,8 @@ import Migration0035 from "./Migrations/035_IssueTrackers.ts";
 import Migration0036 from "./Migrations/036_RemoteTaskIndexJsonGuard.ts";
 import Migration0037 from "./Migrations/037_LayoutCommandApprovals.ts";
 import Migration0038 from "./Migrations/038_LinkedEnvironmentState.ts";
+import Migration0039 from "./Migrations/039_PullRequestThreadIndex.ts";
+import Migration0040 from "./Migrations/040_ScheduledTaskPendingOutcome.ts";
 
 /**
  * Add a schema change as a new entry with the next id. Never edit, renumber, or
@@ -90,6 +92,8 @@ const migrationEntries = [
   [36, "RemoteTaskIndexJsonGuard", Migration0036],
   [37, "LayoutCommandApprovals", Migration0037],
   [38, "LinkedEnvironmentState", Migration0038],
+  [39, "PullRequestThreadIndex", Migration0039],
+  [40, "ScheduledTaskPendingOutcome", Migration0040],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

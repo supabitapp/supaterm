@@ -32,6 +32,7 @@ const running: ScopeState = {
   loadState: "loaded",
   activeState: "active",
   result: "success",
+  oomPolicy: "stop",
   oomKills: 0,
   populated: true,
 };
@@ -50,7 +51,7 @@ describe("classifyScope", () => {
 const withFakeSystemd = <A, E>(
   body: (input: {
     readonly scope: Effect.Success<typeof make>;
-    readonly units: Map<string, { activeState: string; result: string }>;
+    readonly units: Map<string, { activeState: string; result: string; oomPolicy?: string }>;
     readonly calls: ReadonlyArray<ReadonlyArray<string>>;
     readonly failingVerbs: Set<string>;
     readonly stateDir: string;
@@ -73,7 +74,7 @@ const withFakeSystemd = <A, E>(
     for (const name of ["systemd-run", "systemctl", "agent"]) {
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }
-    const units = new Map<string, { activeState: string; result: string }>();
+    const units = new Map<string, { activeState: string; result: string; oomPolicy?: string }>();
     const calls: Array<ReadonlyArray<string>> = [];
     const failingVerbs = new Set<string>();
     const output = (stdout: string, code = 0): ProcessRunner.ProcessRunOutput => ({
@@ -101,7 +102,7 @@ const withFakeSystemd = <A, E>(
           return output(
             state === undefined
               ? "LoadState=not-found\nActiveState=inactive\nResult=success\n"
-              : `LoadState=loaded\nActiveState=${state.activeState}\nResult=${state.result}\nControlGroup=/${unit}\n`,
+              : `LoadState=loaded\nActiveState=${state.activeState}\nResult=${state.result}\nOOMPolicy=${state.oomPolicy ?? ""}\nControlGroup=/${unit}\n`,
           );
         }),
     });
@@ -157,10 +158,18 @@ const stopsOf = (calls: ReadonlyArray<ReadonlyArray<string>>) =>
 
 /** An active scope as systemd and the kernel report it, with the agent itself gone. */
 const exitedAgent = (
-  units: Map<string, { activeState: string; result: string }>,
+  units: Map<string, { activeState: string; result: string; oomPolicy?: string }>,
   cgroupRoot: string,
   unit: string,
-  { populated, oomKills }: { readonly populated: boolean; readonly oomKills: number | undefined },
+  {
+    populated,
+    oomKills,
+    oomPolicy = "stop",
+  }: {
+    readonly populated: boolean;
+    readonly oomKills: number | undefined;
+    readonly oomPolicy?: string;
+  },
 ) => {
   const controlGroup = NodePath.join(cgroupRoot, unit);
   NodeFS.mkdirSync(controlGroup, { recursive: true });
@@ -175,7 +184,7 @@ const exitedAgent = (
       `low 0\nhigh 0\nmax 0\noom ${oomKills}\noom_kill ${oomKills}\noom_group_kill 0\n`,
     );
   }
-  units.set(unit, { activeState: "active", result: "success" });
+  units.set(unit, { activeState: "active", result: "success", oomPolicy });
 };
 
 const launchCodex = (
@@ -186,7 +195,7 @@ const launchCodex = (
   makeCodexAppServerSpawnCommand({ command: "agent", args: ["app-server"], threadId, env }).pipe(
     Effect.provideService(AgentScope, scope),
     Effect.provideService(HostProcess.Platform, "linux"),
-    Effect.map((command) => {
+    Effect.map(({ command }) => {
       assert(ChildProcess.isStandardCommand(command));
       return command;
     }),
@@ -552,6 +561,21 @@ describe("AgentScope service", () => {
           }),
         { oomPolicy },
       ),
+  );
+
+  it.effect("stops a shared Codex scope after a tool in it was OOM-killed", () =>
+    withFakeSystemd(({ scope, units, calls, cgroupRoot }) =>
+      Effect.gen(function* () {
+        const unit = unitOf(yield* launchCodex(scope, "a"));
+        exitedAgent(units, cgroupRoot, unit, {
+          populated: true,
+          oomKills: 1,
+          oomPolicy: "continue",
+        });
+        yield* scope.stop(unit);
+        expect(stopsOf(calls)).toEqual([["--user", "stop", "--no-block", unit]]);
+      }),
+    ),
   );
 
   it.effect("reports failed daemon cleanup without failing session teardown", () => {

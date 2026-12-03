@@ -186,6 +186,21 @@ export function getDesktopUpdateButtonTooltip(
   return resolve(msg("Up to date"));
 }
 
+/** The hover card prints the version on its own line, so the plain titles leave it out. */
+export function getDesktopUpdateCardTitle(
+  state: DesktopUpdateState,
+  resolve: MessageResolver = m,
+): string {
+  if (
+    state.errorContext === null &&
+    state.notAppliedVersion !== getDesktopUpdateDownloadedVersion(state)
+  ) {
+    if (state.status === "available") return resolve(msg("Update ready to download"));
+    if (state.status === "downloaded") return resolve(msg("Update ready to install"));
+  }
+  return getDesktopUpdateButtonTooltip(state, resolve);
+}
+
 export function getDesktopUpdateInstallConfirmationMessage(
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
   resolve: MessageResolver = m,

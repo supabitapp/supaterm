@@ -137,7 +137,7 @@ describe("provider compatibility", () => {
     );
   });
 
-  it("marks Antigravity below 1.5 broken and recommends 1.5.12 in the bundled manifest", () => {
+  it("marks Antigravity below 1.5 broken and recommends 1.5.22 in the bundled manifest", () => {
     const policies = decodeCompatibilityPolicies(bundledManifest.compatibility);
     const antigravity = ProviderDriverKind.make("antigravity");
     for (const version of [
@@ -154,7 +154,7 @@ describe("provider compatibility", () => {
     }
     const supported = resolveProviderCompatibility(policies, antigravity, "1.5.11", "26.10.13");
     assert.strictEqual(supported?.status, "supported");
-    assert.strictEqual(supported?.recommendedRange, ">=1.5.12 <2");
+    assert.strictEqual(supported?.recommendedRange, ">=1.5.22 <2");
     // Releases before 26.10.13 cannot install the CLI, so they keep the policy they shipped with.
     assert.strictEqual(
       resolveProviderCompatibility(policies, antigravity, "1.4.5", "26.10.12")?.status,

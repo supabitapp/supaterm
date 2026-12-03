@@ -68,6 +68,7 @@ import {
   mediaFileRevision,
   openMediaFile,
   readMediaFileHeader,
+  realPathWithoutNativeResolver,
   type OpenMediaFile,
 } from "./MediaFile.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
@@ -322,13 +323,18 @@ const resolveCanonicalFile = Effect.fn("AssetAccess.resolveCanonicalFile")(funct
   filePath: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const canonicalFile = yield* optionOnNotFound(fileSystem.realPath(filePath));
-  if (Option.isNone(canonicalFile)) return null;
+  const nativeCanonicalFile = yield* optionOnNotFound(fileSystem.realPath(filePath));
+  // Windows' native realpath returns ENOENT on drives without a mount-manager name
+  // (some USB and RAM-disk drivers) although the file is readable.
+  const canonicalFile = Option.isSome(nativeCanonicalFile)
+    ? nativeCanonicalFile.value
+    : yield* realPathWithoutNativeResolver(filePath);
+  if (canonicalFile === null) return null;
 
-  const info = yield* optionOnNotFound(fileSystem.stat(canonicalFile.value));
+  const info = yield* optionOnNotFound(fileSystem.stat(canonicalFile));
   if (Option.isNone(info) || info.value.type !== "File") return null;
   const isServerInternalPath = yield* makeIsServerInternalPath;
-  return (yield* isServerInternalPath(canonicalFile.value)) ? null : canonicalFile.value;
+  return (yield* isServerInternalPath(canonicalFile)) ? null : canonicalFile;
 });
 
 const resolveCanonicalWorkspaceFile = Effect.fn("AssetAccess.resolveCanonicalWorkspaceFile")(

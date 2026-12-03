@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { ACP_SESSION_MODE_OPTION_ID, acpProviderOptionDescriptors } from "./sessionConfig.ts";
+import {
+  ACP_LITERAL_EMPTY_OPTION_VALUE,
+  ACP_SESSION_MODE_OPTION_ID,
+  acpProviderOptionDescriptors,
+} from "./sessionConfig.ts";
 
 describe("acpProviderOptionDescriptors", () => {
   it("maps non-model select options and excludes model and collaboration categories", () => {
@@ -182,6 +186,31 @@ describe("acpProviderOptionDescriptors", () => {
       "unrelated",
       ACP_SESSION_MODE_OPTION_ID,
     ]);
+  });
+
+  it("keeps an empty choice distinct from a literal _supaterm/empty value", () => {
+    const values = ["", "_supaterm/empty", "_supaterm/empty/literal"];
+    const [descriptor] = acpProviderOptionDescriptors({
+      configOptions: [
+        {
+          id: "setting",
+          name: "Setting",
+          type: "select",
+          currentValue: "_supaterm/empty",
+          options: values.map((value) => ({ value, name: value ? " " : "Auto" })),
+        },
+      ],
+      modeState: undefined,
+    });
+
+    expect(descriptor).toMatchObject({
+      options: [
+        { id: "_supaterm/empty", label: "Auto" },
+        { id: ACP_LITERAL_EMPTY_OPTION_VALUE, label: "_supaterm/empty" },
+        { id: "_supaterm/empty/literal", label: "_supaterm/empty/literal" },
+      ],
+      currentValue: ACP_LITERAL_EMPTY_OPTION_VALUE,
+    });
   });
 
   it("preserves canonical opaque option values and omits values the wire would mutate", () => {

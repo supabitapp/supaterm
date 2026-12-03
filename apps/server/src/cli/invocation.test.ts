@@ -103,6 +103,27 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     }),
   );
 
+  it.effect("keeps a user-local supaterm reachable under sudo with system Node", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prefix = yield* fs.makeTempDirectoryScoped();
+      const bin = path.join(prefix, "npm bin");
+      const launcher = path.join(bin, "supaterm");
+      yield* fs.makeDirectory(bin);
+      yield* fs.writeFileString(launcher, "#!/bin/sh\n", { mode: 0o755 });
+
+      expect(
+        yield* rootCommand({
+          node: "/usr/bin/node",
+          entry: path.join(prefix, "lib/node_modules/supaterm/dist/bin.mjs"),
+          path: bin,
+          args: ["--base-dir", "/tmp/my home"],
+        }),
+      ).toBe(`sudo '${launcher}' browser setup --base-dir '/tmp/my home'`);
+    }),
+  );
+
   it.effect("names this install's launcher when supaterm is not on PATH", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
