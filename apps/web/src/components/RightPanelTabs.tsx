@@ -1423,10 +1423,10 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             radius="none"
             hideScrollbars
             scrollFade
-            className={cn(
-              "min-w-0 flex-1",
-              ownsDesktopTitleBar && tabScrollState.hasOverflow && "[-webkit-app-region:no-drag]",
-            )}
+            className="min-w-0 flex-1"
+            data-drag-region-clipped-no-drag={
+              ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
+            }
             data-right-panel-tab-list
           >
             <div className="flex h-full w-max min-w-full items-center gap-1">
