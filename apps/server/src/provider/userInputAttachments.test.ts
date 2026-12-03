@@ -1400,6 +1400,15 @@ describe("question answer paths", () => {
           absent: ["## Chapter 2"],
         },
         {
+          ext: "docx",
+          parts: {
+            // Pretty-printed WordprocessingML: only <w:t> text is document content.
+            "word/document.xml":
+              '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">\n  <w:body>\n    <w:p>\n      <w:r>\n        <w:t xml:space="preserve">Invoice </w:t>\n      </w:r>\n      <w:r>\n        <w:rPr>\n          <w:b/>\n        </w:rPr>\n        <w:t>INV-</w:t>\n      </w:r>\n      <w:r>\n        <w:t xml:space="preserve">0042: $1</w:t>\n      </w:r>\n      <w:r>\n        <w:rPr>\n          <w:b/>\n        </w:rPr>\n        <w:t>200</w:t>\n      </w:r>\n      <w:r>\n        <w:t xml:space="preserve"> due.</w:t>\n      </w:r>\n    </w:p>\n  </w:body>\n</w:document>',
+          },
+          expected: ["Invoice INV-0042: $1200 due."],
+        },
+        {
           ext: "epub",
           parts: {
             "META-INF/container.xml": '<container><rootfile full-path="book.opf"/></container>',

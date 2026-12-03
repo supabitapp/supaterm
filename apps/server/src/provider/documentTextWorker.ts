@@ -137,6 +137,8 @@ function xml(source: string, extension: string): XmlNode {
   });
   const text = (value: string) => {
     const node = stack.at(-1)!;
+    // WordprocessingML text lives in <w:t>; whitespace between other elements is only indentation.
+    if (extension === ".docx" && node.name !== "t" && /^[\t\n\r ]*$/.test(value)) return;
     node.children.push(value);
     if (value.trim() !== "") node.hasText = true;
   };
