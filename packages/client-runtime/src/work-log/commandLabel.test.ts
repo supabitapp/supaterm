@@ -15,6 +15,7 @@ describe("commandProgramName", () => {
   it.each([
     ["sudo -u root pnpm test", "pnpm"],
     ["zsh script.sh -c 'git status'", "zsh"],
+    ["bash - -c 'git status'", "bash"],
     ["my-shell -c 'git status'", "my-shell"],
     ["$HOME/.bun/bin/bun test", "bun"],
   ])("preserves ordinary programs and actual shell launches: %s", (command, program) => {

@@ -196,7 +196,7 @@ const TERMINAL_SHELL_PROGRAMS = new Set([
 function shellCommandArgumentIndex(tokens: ReadonlyArray<string>, start: number): number | null {
   for (let index = start; index < tokens.length; index += 1) {
     const option = tokens[index]!;
-    if (option === "--" || !option.startsWith("-")) return null;
+    if (option === "--" || option === "-" || !option.startsWith("-")) return null;
     if (SHELL_OPTIONS_WITH_VALUE.has(option)) {
       index += 1;
       continue;
