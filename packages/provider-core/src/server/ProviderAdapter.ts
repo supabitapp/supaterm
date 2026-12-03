@@ -652,6 +652,8 @@ export interface ProviderAdapterV2ForkThreadInput {
   readonly providerTurnId?: ProviderTurnId;
   /** The source is running a later turn, so the fork must end exactly at `providerTurnId`. */
   readonly sourceActive?: boolean;
+  /** The message that started the run `providerTurnId` belongs to. */
+  readonly message?: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "attachments">;
   readonly targetThreadId: ThreadId;
   readonly ownerNodeId?: NodeId;
   readonly modelSelection?: ModelSelection;
