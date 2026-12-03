@@ -93,10 +93,10 @@ describe("restoring pasted Markdown links", () => {
     {
       case: "URL-shaped labels whose destination differs or cannot autolink bare",
       plain:
-        "Check https://supaterm.com, https://supaterm.com/docs, http://supaterm.com, and https://supaterm.com/a b.",
-      html: '<p>Check <a href="https://example.org/other">https://supaterm.com</a>, <a href="https://supaterm.com/docs/">https://supaterm.com/docs</a>, <a href="https://supaterm.com/">http://supaterm.com</a>, and <a href="https://supaterm.com/a%20b">https://supaterm.com/a b</a>.</p>',
+        "Check https://supaterm.com, https://supaterm.com/docs, http://supaterm.com, https://SUPATERM.COM/docs., and https://supaterm.com/a b.",
+      html: '<p>Check <a href="https://example.org/other">https://supaterm.com</a>, <a href="https://supaterm.com/docs/">https://supaterm.com/docs</a>, <a href="https://supaterm.com/">http://supaterm.com</a>, <a href="https://supaterm.com/docs.">https://SUPATERM.COM/docs.</a>, and <a href="https://supaterm.com/a%20b">https://supaterm.com/a b</a>.</p>',
       expected:
-        "Check [https://supaterm.com](https://example.org/other), [https://supaterm.com/docs](https://supaterm.com/docs/), [http://supaterm.com](https://supaterm.com/), and [https://supaterm.com/a b](https://supaterm.com/a%20b).",
+        "Check [https://supaterm.com](https://example.org/other), [https://supaterm.com/docs](https://supaterm.com/docs/), [http://supaterm.com](https://supaterm.com/), [https://SUPATERM.COM/docs.](https://supaterm.com/docs.), and [https://supaterm.com/a b](https://supaterm.com/a%20b).",
     },
   ])("keeps $case", ({ plain, html, expected }) => {
     expect(restorePastedMarkdownLinks(plain, html)).toBe(expected);
