@@ -1622,6 +1622,10 @@ it.effect(
           text: "typed",
         });
         expect(page.setViewportSize).toHaveBeenCalledWith({ width: 390, height: 844 });
+        yield* operator.input({ type: "text", text: `${"a".repeat(9_998)}🇺🇸` });
+        expect(contexts[0]!.sessions.at(-1)!.send).toHaveBeenLastCalledWith("Input.insertText", {
+          text: "a".repeat(9_998),
+        });
         yield* operator.input({ type: "releaseControl" });
       }),
     ).pipe(Effect.provide(layer)),
