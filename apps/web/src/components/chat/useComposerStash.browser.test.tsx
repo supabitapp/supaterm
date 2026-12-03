@@ -24,7 +24,10 @@ import {
 
 vi.mock(import("../../lib/attachmentUploadQueue"), async (importOriginal) => ({
   ...(await importOriginal()),
-  verifyStashedAttachmentUpload: async () => ({ status: "verified" as const }),
+  verifyStashedAttachmentUpload: async ({ attachmentId }: { attachmentId: string }) =>
+    attachmentId.startsWith("expired-")
+      ? { status: "missing" as const }
+      : { status: "verified" as const },
 }));
 
 type StashInput = Parameters<typeof useComposerStash>[0];
@@ -178,7 +181,12 @@ it("keeps the stash entry when Mod+S is pressed on an image-only draft that is s
   expect(countPreparingComposerImages(target)).toBe(1);
 });
 
-it("restores a stashed prompt without a chip for a file the composer already holds", async () => {
+const fileCases = [
+  { state: "attached", expired: false },
+  { state: "waiting to be reattached", expired: true },
+];
+
+it.each(fileCases)("leaves no dead chip when the file is $state", async ({ expired }) => {
   const target = DraftId.make("stash-restore-duplicate-file");
   using _draft = {
     [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
@@ -193,7 +201,7 @@ it("restores a stashed prompt without a chip for a file the composer already hol
     name: "report.pdf",
     mimeType: "application/pdf",
     sizeBytes: 4,
-    file: new File(["%PDF"], "report.pdf", { type: "application/pdf" }),
+    file: expired ? null : new File(["%PDF"], "report.pdf", { type: "application/pdf" }),
   };
   useComposerDraftStore.getState().addFiles(target, [held], { appendReference: true });
   usePromptStashStore.getState().stashEntry({
@@ -209,16 +217,14 @@ it("restores a stashed prompt without a chip for a file the composer already hol
         name: "report.pdf",
         mimeType: "application/pdf",
         sizeBytes: 4,
-        attachmentId: "uploaded-report",
+        attachmentId: expired ? "expired-report" : "uploaded-report",
         environmentId,
       },
     ],
     droppedImageNames: [],
   });
   const promptRef = { current: useComposerDraftStore.getState().getComposerDraft(target)!.prompt };
-  const input = stashInput(target, promptRef, {
-    composerFilesRef: { current: useComposerDraftStore.getState().getComposerDraft(target)!.files },
-  });
+  const input = stashInput(target, promptRef);
   await using screen = await render(
     <ToastProvider timeout={0}>
       <RestoreHarness input={input} />
