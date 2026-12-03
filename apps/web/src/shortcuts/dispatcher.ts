@@ -103,6 +103,14 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "thread.regenerateTitle",
 ]);
 
+const OPEN_MODAL_LAYER_SELECTOR =
+  ':is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sheet-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
+
+/** A dialog, sheet or context menu covers the view, unlike a menu or popover it may own. */
+export function isModalLayerOpen(): boolean {
+  return isContextMenuOpen() || document.querySelector(OPEN_MODAL_LAYER_SELECTOR) !== null;
+}
+
 function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
   return (
     BLOCKED_BY_OPEN_LAYER.has(command) &&

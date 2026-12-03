@@ -4,6 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { dismissContextMenu, showContextMenuFallback } from "../../contextMenuFallback";
 import { usePromptStashStore, writePromptStashStorageForTest } from "../../promptStashStore";
 import {
   addPreparingComposerImages,
@@ -19,28 +20,9 @@ function Harness({ input }: { input: StashInput }) {
   return null;
 }
 
-it("keeps the draft when stashing while a pasted image is still compressing", async () => {
-  const target = DraftId.make("stash-preparing-image");
-  using _draft = {
-    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
-  };
-  using _stash = {
-    [Symbol.dispose]: () => writePromptStashStorageForTest(""),
-  };
-  addPreparingComposerImages(target, [
-    {
-      id: "pasted",
-      name: "shot.png",
-      file: new File(["png"], "shot.png", { type: "image/png" }),
-      hidden: false,
-    },
-  ]);
-  using _preparing = {
-    [Symbol.dispose]: () => removePreparingComposerImages(target, new Set(["pasted"])),
-  };
+function stashInput(target: DraftId, promptRef: { current: string }) {
   const environmentId = EnvironmentId.make("stash-env");
-  const promptRef = { current: "Describe this screenshot" };
-  const input = {
+  return {
     environmentId,
     composerDraftTarget: target,
     attachmentDraftTarget: target,
@@ -95,6 +77,29 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
     expandMobileComposer: vi.fn(),
     submitComposer: () => null,
   } satisfies StashInput;
+}
+
+it("keeps the draft when stashing while a pasted image is still compressing", async () => {
+  const target = DraftId.make("stash-preparing-image");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => writePromptStashStorageForTest(""),
+  };
+  addPreparingComposerImages(target, [
+    {
+      id: "pasted",
+      name: "shot.png",
+      file: new File(["png"], "shot.png", { type: "image/png" }),
+      hidden: false,
+    },
+  ]);
+  using _preparing = {
+    [Symbol.dispose]: () => removePreparingComposerImages(target, new Set(["pasted"])),
+  };
+  const promptRef = { current: "Describe this screenshot" };
+  const input = stashInput(target, promptRef);
   await using _screen = await render(<Harness input={input} />);
 
   const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
@@ -108,3 +113,45 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
   expect(promptRef.current).toBe("Describe this screenshot");
   expect(countPreparingComposerImages(target)).toBe(1);
 });
+
+it.each(["dialog-popup", "sheet-popup", "context-menu", null] as const)(
+  "stashes on Mod+S only when no dialog, sheet or context menu covers the composer: %s",
+  async (layer) => {
+    const target = DraftId.make(`stash-open-layer-${layer}`);
+    using _draft = {
+      [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+    };
+    using _stash = {
+      [Symbol.dispose]: () => writePromptStashStorageForTest(""),
+    };
+    using _contextMenu = { [Symbol.dispose]: () => dismissContextMenu(false) };
+    const promptRef = { current: "Keep me" };
+    await using _screen = await render(
+      <>
+        <Harness input={stashInput(target, promptRef)} />
+        {layer === "dialog-popup" || layer === "sheet-popup" ? (
+          <div role="dialog" data-slot={layer} data-open="" />
+        ) : null}
+      </>,
+    );
+    if (layer === "context-menu") void showContextMenuFallback([{ id: "close", label: "Close" }]);
+
+    const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
+    const event = new KeyboardEvent("keydown", {
+      key: "s",
+      ...mod,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(() => {
+      window.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() =>
+      expect(usePromptStashStore.getState().entries.map((entry) => entry.prompt)).toEqual(
+        layer === null ? ["Keep me"] : [],
+      ),
+    );
+  },
+);

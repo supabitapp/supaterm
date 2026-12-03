@@ -46,7 +46,7 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
-import { registerCommands } from "../../shortcuts/dispatcher";
+import { isModalLayerOpen, registerCommands } from "../../shortcuts/dispatcher";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
@@ -876,7 +876,7 @@ export function useComposerStash(input: {
   const handleStashShortcut = useStableCallback(() => {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
-    if (isCommandPaletteOpen() || isRevertingCheckpoint) return;
+    if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen()) return;
     if (pendingUserInputs.length > 0) {
       setIsStashMenuOpen((open) => !open);
       return;
