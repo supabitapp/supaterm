@@ -67,6 +67,10 @@ describe("resolveAddressBarInput", () => {
   });
 
   it("opens what users type as addresses", () => {
+    expect(resolveAddressBarInput("//127.0.0.1:44605/health")).toBe(
+      "http://127.0.0.1:44605/health",
+    );
+    expect(resolveAddressBarInput("//example.com/docs")).toBe("https://example.com/docs");
     expect(resolveAddressBarInput("localhost:5173")).toBe("http://localhost:5173/");
     expect(resolveAddressBarInput("127.0.0.1:3000/path")).toBe("http://127.0.0.1:3000/path");
     expect(resolveAddressBarInput("my-box.tailnet.ts.net")).toBe("https://my-box.tailnet.ts.net/");
@@ -79,6 +83,12 @@ describe("resolveAddressBarInput", () => {
   });
 
   it("searches for text that is not an address", () => {
+    expect(resolveAddressBarInput("//eslint-disable-next-line")).toBe(
+      "https://duckduckgo.com/?q=%2F%2Feslint-disable-next-line",
+    );
+    expect(resolveAddressBarInput("//div/span text")).toBe(
+      `https://duckduckgo.com/?q=${encodeURIComponent("//div/span text")}`,
+    );
     expect(resolveAddressBarInput("weather")).toBe("https://duckduckgo.com/?q=weather");
     expect(resolveAddressBarInput("how to center a div")).toBe(
       "https://duckduckgo.com/?q=how%20to%20center%20a%20div",

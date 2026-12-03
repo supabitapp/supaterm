@@ -80,6 +80,7 @@ function previewUrlProtocol(rawUrl: string): string | undefined {
 const ADDRESS_HOST_PATTERN = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]+\])$/i;
 const BARE_HOST_PORT_PATTERN = /^[^/?#:@]+:\d+(?:[/?#]|$)/;
 const URL_SCHEME_WITH_AUTHORITY_PATTERN = /^[a-z][a-z\d+.-]*:\/\//i;
+const PROTOCOL_RELATIVE_AUTHORITY_PATTERN = /^\/\/[^/?#\\\s]/;
 const KNOWN_NON_WEB_SCHEMES: ReadonlySet<string> = new Set([
   "about:",
   "blob:",
@@ -157,12 +158,13 @@ export function resolveAddressBarInput(
       }
       return normalizePreviewUrl(trimmed);
     }
-    const authority = trimmed.split(/[/?#]/, 1)[0] ?? "";
+    const address = PROTOCOL_RELATIVE_AUTHORITY_PATTERN.test(trimmed) ? trimmed.slice(2) : trimmed;
+    const authority = address.split(/[/?#]/, 1)[0] ?? "";
     const host = authority.replace(/^[^@]*@/, "").replace(/:\d+$/, "");
     const hasPort = host.length < authority.replace(/^[^@]*@/, "").length;
     if (hasPort || ADDRESS_HOST_PATTERN.test(host) || /^[^.]+(?:\.[^.]+)+\.?$/.test(host)) {
       try {
-        return normalizePreviewUrl(trimmed);
+        return normalizePreviewUrl(address);
       } catch {}
     }
   }
