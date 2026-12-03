@@ -158,6 +158,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         return;
       }
       if (event.key === "Enter") {
+        if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
         if (event.target instanceof HTMLElement && event.target.closest("button")) {
           return;
         }
