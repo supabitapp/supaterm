@@ -1,10 +1,5 @@
 import { decodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import {
-  collectComposerContextReferences,
-  formatComposerContextHref,
-  formatComposerContextReference,
-} from "@supaterm/shared/composerContextReferences";
-import {
   markdownForNativeRendering,
   markdownWithFileEmbeds,
   markdownForNativeParsing,
@@ -31,6 +26,7 @@ import {
   type MarkdownImageOccurrence,
   type MarkdownLinkOccurrence,
   type MarkdownStyle,
+  type SelectionCopyEvent,
   type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
 import { codeFenceRenderer } from "./codeBlockMarkdown";
@@ -41,6 +37,8 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { Menu } from "../components/ui/Menu";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import { useRetryingImageSource } from "./useRetryingImageSource";
+import { attachComposerContextClipboard } from "../lib/composerContextClipboard";
+import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
 import {
@@ -365,31 +363,19 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           }),
         )
       : undefined;
-  const selectionClipboard = useMemo(() => {
-    const fragment = decodeComposerContextFragment(props.contextClipboardFragment);
-    if (!fragment) return undefined;
-    const references = collectComposerContextReferences(props.markdown);
-    const linkTextByUrl = Object.fromEntries(
-      references.flatMap((reference) => {
-        const record = fragment.records.find((entry) => entry.contextId === reference.contextId);
-        return record
-          ? [
-              [
-                formatComposerContextHref(reference.kind, reference.contextId),
-                formatComposerContextReference({ ...reference, label: record.label }),
-              ],
-            ]
-          : [];
-      }),
-    );
-    return {
-      linkTextByUrl,
-      htmlAttributes: {
-        "data-supaterm-context-fragment": encodeURIComponent(props.contextClipboardFragment!),
-      },
-      mimeTypes: { "app.supaterm.context-fragment": props.contextClipboardFragment! },
-    };
-  }, [props.contextClipboardFragment, props.markdown]);
+  const contextClipboardFragment = useMemo(
+    () => decodeComposerContextFragment(props.contextClipboardFragment),
+    [props.contextClipboardFragment],
+  );
+  const onSelectionCopy = contextClipboardFragment
+    ? (event: SelectionCopyEvent) => {
+        writeCopiedSelectionComposerContext(
+          event,
+          contextClipboardFragment,
+          attachComposerContextClipboard,
+        );
+      }
+    : undefined;
   const contextMenuItems = useMemo(
     () =>
       props.selectionMenuItems?.map((item) => ({
@@ -511,7 +497,8 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           containerStyle={{ flexShrink: 1, minWidth: 0 }}
           flavor="github"
           selectable
-          selectionClipboard={selectionClipboard}
+          copyLinksAs={contextClipboardFragment ? "markdown" : undefined}
+          onSelectionCopy={onSelectionCopy}
           selectionMenuConfig={selectionMenuConfig}
           contextMenuItems={contextMenuItems}
           selectionColor={props.textStyle.selectionColor}

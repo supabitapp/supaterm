@@ -49,13 +49,14 @@ repeated sheet and search dismissal, Duo folding, and that unrelated
 
 ## Enriched Markdown dependency
 
-`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.21.tgz` is upstream's
-`1.2.0-t3.18` archive from
-[source commit 16db4c75](https://github.com/pingdotgg/enriched-markdown/commit/16db4c75c7ba892178e26a5e84b28773e35daa8d),
-based on `1d00a92abc3f7cf953946cf42f999523dec699dc`. Repack a new revision as
-`1.2.0-supacode.N` the same way as Screens. The .21 build backports the eight iOS font
-resolver and renderer changes from [source commit 9a8bc858](https://github.com/pingdotgg/enriched-markdown/commit/9a8bc858f99ef7b89626b024dc96d5b76b22806c)
-so system monospace text uses SF Mono. Preserve this backport when repacking an older base.
+`apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.22.tgz` is upstream's
+`1.2.0-t3.20` archive from
+[source commit f4d92161](https://github.com/pingdotgg/enriched-markdown/commit/f4d921615e178ceeb600c14caca5c05a0d551048),
+based on `44f1d1342ab2d5eb86c8311557e7a816f25b24cc`. Repack a new revision as
+`1.2.0-supacode.N` the same way as Screens. This base resolves `ui-monospace` to SF Mono
+on iOS itself. A base older than
+[source commit 9a8bc858](https://github.com/pingdotgg/enriched-markdown/commit/9a8bc858f99ef7b89626b024dc96d5b76b22806c)
+needs its eight iOS font resolver and renderer changes backported.
 
 Unlike Screens, the fork applies a pnpm patch on top of the archive:
 `patches/react-native-enriched-markdown@1.2.0-supacode.N.patch` makes code blocks
