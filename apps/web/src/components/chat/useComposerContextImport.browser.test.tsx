@@ -1,5 +1,8 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
+import {
+  threadContextRecord,
+  toKindScopedComposerContextId,
+} from "@supaterm/shared/composerContextReferences";
 import { useEffect } from "react";
 import {
   type ComposerContextRecord,
@@ -13,6 +16,7 @@ import { act, render, stubGlobal } from "../../../test/render";
 import { composerTargetKey, DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 import { rememberCopiedComposerAttachments } from "../../lib/copiedComposerAttachments";
+import { toastManager } from "../ui/toast";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { useComposerContextImport } from "./useComposerContextImport";
 
@@ -54,6 +58,7 @@ it.each([
   { kind: "file", edit: "retain" },
   { kind: "file", edit: "switch" },
   { kind: "file", edit: "cached" },
+  { kind: "file", edit: "marker" },
   { kind: "file", edit: "question" },
   { kind: "image", edit: "question" },
   { kind: "image", edit: "annotation" },
@@ -72,6 +77,19 @@ it.each([
   using _copy = {
     [Symbol.dispose]: () => rememberCopiedComposerAttachments(sourceEnvironmentId, new Map()),
   };
+  if (edit === "marker") {
+    store.addFiles(target, [
+      {
+        type: "file",
+        id: "marker",
+        name: "notes.txt",
+        mimeType: "text/plain",
+        sizeBytes: 5,
+        file: null,
+      },
+    ]);
+  }
+  using toast = vi.spyOn(toastManager, "add");
   const promptRef = { current: "" };
   const downloaded = deferred<Response>();
   const requested = deferred<void>();
@@ -153,11 +171,13 @@ it.each([
   } satisfies ComposerContextRecord;
   const annotated = edit === "annotation" || edit === "delete-annotation";
   let pastedPrompt = "";
+  let pastedContextId: string | undefined;
   await act(async () => {
     const remapped = importer.importContextRecords(
       annotated ? [attachment, annotation] : [attachment],
       sourceEnvironmentId,
     );
+    pastedContextId = remapped.get(contextId);
     pastedPrompt = formatInlineContextReference({
       kind: annotated ? "preview-annotation" : kind,
       contextId: remapped.get(annotated ? annotation.contextId : contextId)!,
@@ -174,6 +194,7 @@ it.each([
       edit !== "annotation" &&
       edit !== "retain" &&
       edit !== "cached" &&
+      edit !== "marker" &&
       edit !== "question" &&
       edit !== "switch"
     ) {
@@ -191,9 +212,16 @@ it.each([
     await settled.promise;
   });
   expect(pendingDraftWork.has(target)).toBe(false);
+  expect(toast).not.toHaveBeenCalled();
   const draft = store.getComposerDraft(target)!;
   expect(draft.prompt).toBe(promptRef.current);
   const attachments = kind === "file" ? draft.files : draft.images;
+  if (edit === "marker") {
+    expect(draft.files.map((file) => toKindScopedComposerContextId("file", file.id))).toEqual([
+      pastedContextId,
+    ]);
+    expect(await draft.files[0]?.file?.text()).toBe("notes");
+  }
   if (kind === "image" && edit === "retain")
     expect(draft.images[0]?.source).toEqual(
       attachment.kind === "image" ? attachment.source : undefined,
@@ -203,6 +231,7 @@ it.each([
       edit === "retain" ||
       edit === "annotation" ||
       edit === "cached" ||
+      edit === "marker" ||
       edit === "question"
       ? ["notes.txt"]
       : [],
@@ -249,7 +278,7 @@ it.each(["same", "other-environment"] as const)(
           composerFilesRef: { current: [] },
           pendingThreadImportsRef: { current: new Map() },
           promptRef: { current: "" },
-          addComposerFilesToDraft: () => [],
+          addComposerFilesToDraft: () => ({ committedIds: [] }),
         }}
         ready={(value) => {
           importer = value;
@@ -333,7 +362,7 @@ it("points a pasted terminal excerpt at the draft's own chip when the same rows 
         composerFilesRef: { current: [] },
         pendingThreadImportsRef: { current: new Map() },
         promptRef: { current: "" },
-        addComposerFilesToDraft: () => [],
+        addComposerFilesToDraft: () => ({ committedIds: [] }),
       }}
       ready={(value) => {
         importer = value;
