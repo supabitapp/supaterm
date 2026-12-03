@@ -46,7 +46,7 @@ import {
 } from "./composerContextReferences";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
-import { clampPageUrl, normalizeElementContextSelection } from "./elementContext";
+import { clampPageTitle, clampPageUrl, normalizeElementContextSelection } from "./elementContext";
 import {
   formatTerminalContextLabel,
   normalizeTerminalContextText,
@@ -400,7 +400,7 @@ export function previewAnnotationContextRecord(
     ),
     annotationId: annotation.id,
     pageUrl: clampPageUrl(annotation.pageUrl),
-    pageTitle: annotation.pageTitle,
+    pageTitle: clampPageTitle(annotation.pageTitle),
     comment: clampContextText(
       annotation.comment.trim(),
       COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
