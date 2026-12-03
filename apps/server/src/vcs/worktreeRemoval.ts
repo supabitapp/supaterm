@@ -60,7 +60,7 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
   readonly worktreePath: string;
   readonly force: boolean;
   readonly execute: GitVcsDriver.GitVcsDriver["Service"]["execute"];
-  readonly run: (args: ReadonlyArray<string>) => Effect.Effect<A, E, R>;
+  readonly run: (args: ReadonlyArray<string>, cwd: string) => Effect.Effect<A, E, R>;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -102,21 +102,16 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
       Effect.mapError((cause) => refuse(`failed to replace '${gitFile}'`, cause)),
     );
   }
-  const linked =
-    (yield* HostProcess.isWindows) &&
-    (yield* fileSystem.stat(gitFile).pipe(
-      Effect.map((info) => info.type === "File"),
-      Effect.orElseSucceed(() => false),
-    ));
+  const linked = yield* fileSystem.stat(gitFile).pipe(
+    Effect.map((info) => info.type === "File"),
+    Effect.orElseSucceed(() => false),
+  );
+  const forceArgs = input.force ? ["--force"] : [];
   if (!linked) {
-    return yield* input.run([
-      ...statusConfig,
-      "worktree",
-      "remove",
-      ...(input.force ? ["--force"] : []),
-      "--",
-      worktreePath,
-    ]);
+    return yield* input.run(
+      [...statusConfig, "worktree", "remove", ...forceArgs, "--", worktreePath],
+      input.cwd,
+    );
   }
 
   const gitOutput = (cwd: string, args: ReadonlyArray<string>, env?: NodeJS.ProcessEnv) =>
@@ -144,10 +139,27 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
       Effect.mapError(() => notAWorktree),
     )).trim(),
   );
+  // `safe.bareRepository=explicit` refuses to discover a bare repository from its own folder,
+  // so the common directory comes from the worktree, and `cwd` only has to be or discover it.
   const commonDir = path.resolve(
-    input.cwd,
-    (yield* gitOutput(input.cwd, ["rev-parse", "--git-common-dir"])).trim(),
+    worktreePath,
+    (yield* gitOutput(worktreePath, ["rev-parse", "--git-common-dir"])).trim(),
   );
+  if (!(yield* samePath(input.cwd, commonDir))) {
+    const cwdCommonDir = path.resolve(
+      input.cwd,
+      (yield* gitOutput(input.cwd, ["rev-parse", "--git-common-dir"])).trim(),
+    );
+    if (!(yield* samePath(cwdCommonDir, commonDir))) return yield* notAWorktree;
+  }
+  // Named explicitly because `safe.bareRepository=explicit` refuses to discover it.
+  const commonDirArgs = [`--git-dir=${commonDir}`];
+  if (!(yield* HostProcess.isWindows)) {
+    return yield* input.run(
+      [...commonDirArgs, ...statusConfig, "worktree", "remove", ...forceArgs, "--", worktreePath],
+      commonDir,
+    );
+  }
   const pointsBack = yield* fileSystem.readFileString(path.join(adminDir, "gitdir")).pipe(
     Effect.flatMap((gitdir) => samePath(path.resolve(adminDir, gitdir.trim()), gitFile)),
     Effect.orElseSucceed(() => false),
@@ -212,5 +224,8 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
     Effect.mapError((cause) => refuse(`failed to delete '${worktreePath}'`, cause)),
   );
   // The folder is gone, so Git only drops the worktree's metadata.
-  return yield* input.run(["worktree", "remove", "--force", "--force", "--", worktreePath]);
+  return yield* input.run(
+    [...commonDirArgs, "worktree", "remove", "--force", "--force", "--", worktreePath],
+    commonDir,
+  );
 }, Effect.scoped);
