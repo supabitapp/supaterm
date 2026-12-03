@@ -109,6 +109,7 @@ import {
 import { outputRequestProblem } from "./runOutput.ts";
 import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { combinePullRequestWatchWakes, type PullRequestWatchWake } from "./pullRequestWatch.ts";
+import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import { recordThreadOpen } from "@supaterm/shared/paletteSearch";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import {
@@ -17278,7 +17279,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               threadId: commandThreadId(command),
               commandType: command.type,
               rejectedAt,
-              error: cause instanceof Error ? cause.message : String(cause),
+              error:
+                userFacingDispatchErrorMessage(cause) ??
+                (cause instanceof Error ? cause.message : String(cause)),
             })
             .pipe(
               Effect.mapError(
