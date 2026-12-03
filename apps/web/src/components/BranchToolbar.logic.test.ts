@@ -114,6 +114,23 @@ describe("resolveWorktreeBaseBranch", () => {
   });
 });
 describe("resolveBranchToolbarValue", () => {
+  it.each([
+    ["the checkout's branch", "local", null, "feature", "feature"],
+    ["no branch on a detached HEAD", "local", null, null, null],
+    ["the thread's branch until status loads", "local", null, undefined, "main"],
+    ["no branch on a detached worktree", "worktree", "/repo-wt", null, null],
+    ["the new worktree's base, not the checkout's", "worktree", null, null, "main"],
+  ] as const)("shows %s", (_label, envMode, activeWorktreePath, currentGitBranch, expected) => {
+    expect(
+      resolveBranchToolbarValue({
+        envMode,
+        activeWorktreePath,
+        activeThreadBranch: "main",
+        currentGitBranch,
+      }),
+    ).toBe(expected);
+  });
+
   it("does not display an unresolved checkout fallback as a worktree base", () => {
     expect(
       resolveBranchToolbarValue({
