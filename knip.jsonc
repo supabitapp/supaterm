@@ -142,7 +142,7 @@
         "@supaterm/mobile-review-diff-native",
         "@supaterm/mobile-terminal-native",
       ],
-      // Upstream's runtime keeps helpers (useFormattingLocale, keepMarked) the fork does not call yet.
+      // Upstream's runtime keeps helpers (useFormattingLocale) the fork does not call yet.
       "ignoreIssues": { "src/i18n/{I18nProvider.tsx,messages.ts}": ["exports"] },
     },
     "apps/mobile/modules/supaterm-highlights": {
