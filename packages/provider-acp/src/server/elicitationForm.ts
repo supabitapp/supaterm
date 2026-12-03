@@ -7,7 +7,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import { unknownRecord } from "./clientPolicy.ts";
 
 type Field =
-  | { readonly kind: "text" }
+  | { readonly kind: "text"; readonly allowsEmpty: boolean }
   | { readonly kind: "number"; readonly integer: boolean }
   | { readonly kind: "boolean" }
   | { readonly kind: "choice"; readonly values: ReadonlySet<string> }
@@ -85,7 +85,8 @@ function parseField(
     case "string": {
       // ACP treats a null `enum` or `oneOf` like an omitted one.
       if ((property.enum ?? property.oneOf ?? undefined) === undefined) {
-        return { field: { kind: "text" }, options: [] };
+        const allowsEmpty = !(typeof property.minLength === "number" && property.minLength > 0);
+        return { field: { kind: "text", allowsEmpty }, options: [] };
       }
       const options = Array.isArray(property.oneOf)
         ? choiceOptions(property.oneOf, titledOption)
@@ -141,7 +142,10 @@ function typedAnswer(
 ): EffectAcpSchema.ElicitationContentValue | undefined {
   switch (field.kind) {
     case "text":
-      return typeof answer === "string" ? answer : undefined;
+      // The client answers a skipped optional text question with "".
+      return typeof answer === "string" && (answer !== "" || field.allowsEmpty)
+        ? answer
+        : undefined;
     case "boolean":
       if (typeof answer === "boolean") return answer;
       return answer === "true" ? true : answer === "false" ? false : undefined;
@@ -252,6 +256,7 @@ export function parseElicitationForm(
         const answer = Object.hasOwn(answers, id) ? answers[id] : undefined;
         const typed = answer === undefined ? undefined : typedAnswer(field, answer);
         const companionId = companions.get(id);
+        const companion = companionId === undefined ? undefined : fields.get(companionId);
         if (typed !== undefined) entries.push([id, typed]);
         else if (
           allowOther &&
@@ -260,8 +265,9 @@ export function parseElicitationForm(
           answer.trim() !== ""
         ) {
           entries.push([id, answer]);
-        } else if (companionId !== undefined && typeof answer === "string") {
-          entries.push([companionId, answer]);
+        } else if (companionId !== undefined && companion !== undefined) {
+          const companionAnswer = typedAnswer(companion, answer);
+          if (companionAnswer !== undefined) entries.push([companionId, companionAnswer]);
         } else if (required.has(id)) return undefined;
       }
       // Own properties for every field, `__proto__` included; assigning to
