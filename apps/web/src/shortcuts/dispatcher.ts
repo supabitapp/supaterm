@@ -88,8 +88,15 @@ function resolveKeyCommand(scope: CommandScope, event: KeyboardEvent): Keybindin
     : resolveShortcutCommand(event, keybindings, match);
 }
 
-function isInsideConfirmation(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[role="alertdialog"]') !== null;
+function blockConfirmationShortcut(event: KeyboardEvent): boolean {
+  const { target } = event;
+  if (!(target instanceof Element) || !target.closest('[role="alertdialog"]')) return false;
+  const activatesButton =
+    target instanceof HTMLButtonElement &&
+    !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) &&
+    (event.key === "Enter" || event.key === " ");
+  if (!activatesButton) event.preventDefault();
+  return true;
 }
 
 // The narrow right panel renders as a sheet-popup, so it must not block closing itself.
@@ -123,10 +130,7 @@ function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {
   if (scope.options.onKeyDown && scope.options.onKeyDown(event) !== false) return true;
   const command = resolveKeyCommand(scope, event);
   if (command === null) return false;
-  if (isInsideConfirmation(event.target)) {
-    event.preventDefault();
-    return true;
-  }
+  if (blockConfirmationShortcut(event)) return true;
   if (isBlockedByOpenLayer(command)) return false;
   if (scope.run(command, { source: "keyboard", event, repeat: event.repeat }) === false) {
     return false;
