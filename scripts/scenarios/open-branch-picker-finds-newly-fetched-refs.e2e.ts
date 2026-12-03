@@ -33,9 +33,8 @@ test(
         }
         if (!watched.has(this)) {
           watched.add(this);
-          this.addEventListener("message", (event) => {
-            if (typeof event.data !== "string") return;
-            for (const response of [JSON.parse(event.data)].flat()) {
+          window.readSocketFrames(this, (frame) => {
+            for (const response of [JSON.parse(frame)].flat()) {
               if (
                 response?._tag === "Exit" &&
                 response.exit?._tag === "Success" &&
@@ -46,7 +45,9 @@ test(
               if (response?._tag === "Chunk") {
                 for (const value of response.values ?? []) {
                   if (value?._tag === "remoteUpdated" && value.remote?.hasUpstream) {
-                    document.documentElement.dataset.behind = String(value.remote.behindCount);
+                    document.documentElement.dataset.refsRevision = String(
+                      value.remote.refsRevision,
+                    );
                   }
                 }
               }
@@ -59,13 +60,13 @@ test(
 
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
-    await browser.locator('html[data-behind="0"]').waitFor({ state: "attached" });
-    await browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-      .first()
-      .tap();
+    await browser.locator("html[data-refs-revision]").waitFor({ state: "attached" });
+    await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().tap();
     await screen.getByRole("option", "main current").waitFor();
     await browser.locator('html[data-ref-refresh="done"]').waitFor({ state: "attached" });
+    const fetchedBefore = await browser.evaluate(
+      () => document.documentElement.dataset.refsRevision ?? null,
+    );
     // Searched before the fetch, so only a reload of the open list can show the new branch.
     await screen.getByPlaceholder("Search refs...").fill("review-target");
 
@@ -82,7 +83,10 @@ test(
       "Add review base",
     );
     await git("-C", updater, "push", "origin", "HEAD:main", "HEAD:review-target");
-    await browser.locator('html[data-behind="1"]').waitFor({ state: "attached", timeout: 55_000 });
+    // Supaterm pulls a clean default branch after the fetch, so only the refs revision shows it.
+    await browser
+      .locator(`html[data-refs-revision]:not([data-refs-revision="${fetchedBefore}"])`)
+      .waitFor({ state: "attached", timeout: 55_000 });
     await git("show-ref", "--verify", "refs/remotes/origin/review-target");
 
     try {
