@@ -2358,5 +2358,77 @@ it("keeps an unchanged workspace HTML page loaded across commands and renews its
   expect(shownSrc(screen)).toMatch(/^data:text\/html,edited/);
 });
 
+function planningPdf(
+  titles = ["Quarterly outlook", "Delivery milestones", "Budget and risks"],
+  firstHeight = 140,
+  pageHeight = 792,
+) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${titles.length} /Kids [${titles.map((_, index) => `${3 + index * 2} 0 R`).join(" ")}] >>`,
+  ];
+  const font = 3 + titles.length * 2;
+  for (const [index, title] of titles.entries()) {
+    const text = `/GS1 gs BT /F1 24 Tf 30 ${index === 0 ? 70 : 700} Td ${index === 0 ? "(Quarter) Tj /F2 24 Tf (ly outlook) Tj" : `(${title}) Tj`} ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 ${index === 0 ? firstHeight : pageHeight}] /Rotate ${index === 2 ? 90 : 0} /Resources << /Font << /F1 ${font} 0 R /F2 ${font + 1} 0 R >> /ExtGState << /GS1 << /TR << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 2 >> >> >> >> /Contents ${4 + index * 2} 0 R >>`,
+      `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    );
+  }
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  let source = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(source.length);
+    source += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = source.length;
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets
+    .slice(1)
+    .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
+    .join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([source], { type: "application/pdf" });
+}
+
+it("retries a failed workspace PDF with a URL renewed after the retry", async () => {
+  const { WorkspaceBrowserPreview } = await import("./FilePreviewPanel");
+  using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(false);
+  const expired = URL.createObjectURL(planningPdf());
+  URL.revokeObjectURL(expired);
+  const renewed = URL.createObjectURL(planningPdf());
+  const preview = (src: string) => {
+    assetUrlState.mockReturnValue({
+      _tag: "Success",
+      url: `${src}#preview`,
+      fileRevision: "same-file",
+      expiresAt: Number.MAX_SAFE_INTEGER,
+    });
+    const environmentId = EnvironmentId.make("test");
+    return (
+      <WorkspaceBrowserPreview
+        environmentId={environmentId}
+        threadRef={{ environmentId, threadId: ThreadId.make("pdf-renewal") }}
+        draft={false}
+        absolutePath="/repo/planning.pdf"
+        workspaceRoot="/repo"
+        title="Planning PDF"
+        workspaceMutationId={null}
+      />
+    );
+  };
+  try {
+    await using screen = await render(preview(expired));
+    const retry = screen.getByRole("button", { name: "Try again", exact: true });
+    await expect.element(retry).toBeVisible();
+    await retry.click();
+    await expect.element(retry).toBeVisible();
+    await screen.rerender(preview(renewed));
+    await expect.element(screen.getByText("1 / 3 pages")).toBeVisible();
+  } finally {
+    URL.revokeObjectURL(renewed);
+  }
+});
+
 const failureText = (result: OfficeWorkerResult) =>
   result.type === "error" ? previewFailureText(result) : null;
