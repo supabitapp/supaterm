@@ -6,6 +6,7 @@ import { dismissContextMenu, showContextMenuFallback } from "../contextMenuFallb
 import {
   type CommandInvocation,
   dispatchMenuAction,
+  hasCommandForKeyDown,
   observeKeyDown,
   registerCommands,
   registerMenuAction,
@@ -155,6 +156,22 @@ describe("command dispatcher", () => {
 
     expect(calls).toEqual(["command", "observe:true", "observe:false"]);
     expect(unconsumed.defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    { key: "k", isComposing: true, keyCode: 75 },
+    { key: "Process", code: "KeyK", isComposing: false, keyCode: 229 },
+  ])("leaves a composing keydown to the IME: %o", (composition) => {
+    const command = vi.fn();
+    using stack = new DisposableStack();
+    stack.defer(registerCommands({ "chat.new": command }, { keybindings }));
+
+    const event = new KeyboardEvent("keydown", { ...composition, cancelable: true, bubbles: true });
+    window.dispatchEvent(event);
+
+    expect(command).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(hasCommandForKeyDown(event)).toBe(false);
   });
 
   it("consumes a command chord pressed inside a confirmation without running its handler", () => {
