@@ -155,3 +155,50 @@ it.each(["dialog-popup", "sheet-popup", "context-menu", null] as const)(
     );
   },
 );
+
+it("leaves the composer draft alone on Mod+S while a file editor outside the composer has focus", async () => {
+  const target = DraftId.make("stash-outside-editor");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => writePromptStashStorageForTest(""),
+  };
+  const promptRef = { current: "Draft in composer" };
+  await using screen = await render(<Harness input={stashInput(target, promptRef)} />);
+  // The file editor is a contenteditable inside a shadow root, so its key events target the host.
+  const host = document.createElement("diffs-container");
+  const editor = document.createElement("div");
+  editor.contentEditable = "true";
+  host.attachShadow({ mode: "open" }).append(editor);
+  screen.container.append(host);
+  editor.focus();
+
+  const mod = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
+  const pressModS = (target: EventTarget) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "s",
+      ...mod,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+  let event: KeyboardEvent | undefined;
+  await act(() => {
+    event = pressModS(editor);
+  });
+  expect(event?.defaultPrevented).toBe(true);
+  expect(usePromptStashStore.getState().entries).toEqual([]);
+
+  await act(() => {
+    pressModS(window);
+  });
+  await vi.waitFor(() => {
+    expect(usePromptStashStore.getState().entries.map((entry) => entry.prompt)).toEqual([
+      "Draft in composer",
+    ]);
+  });
+});

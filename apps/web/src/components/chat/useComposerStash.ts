@@ -46,7 +46,13 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
-import { isModalLayerOpen, registerCommands } from "../../shortcuts/dispatcher";
+import {
+  type CommandInvocation,
+  isModalLayerOpen,
+  registerCommands,
+} from "../../shortcuts/dispatcher";
+import { isEditableFocused } from "../../lib/editableFocus";
+import { isInsideRestingComposerControlScope } from "./composerEventScope";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
@@ -873,10 +879,18 @@ export function useComposerStash(input: {
     setIsStashMenuOpen(false);
   }
 
-  const handleStashShortcut = useStableCallback(() => {
+  const handleStashShortcut = useStableCallback(({ event }: CommandInvocation) => {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
     if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen()) return;
+    if (
+      event?.target instanceof Element &&
+      isEditableFocused(event.target) &&
+      event.target.closest('[data-testid="composer-editor"]') === null &&
+      !isInsideRestingComposerControlScope(event.target)
+    ) {
+      return;
+    }
     if (pendingUserInputs.length > 0) {
       setIsStashMenuOpen((open) => !open);
       return;
