@@ -2,7 +2,7 @@ import "~/index.css";
 
 import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
@@ -306,6 +306,39 @@ const DEVICE_SURFACE: RightPanelSurface = {
 };
 
 describe("device tab rename", () => {
+  it("shows its tooltip and renames from the tab's padding, not only its label", async () => {
+    const onCloseSurface = vi.fn();
+    const props = panel(DEVICE_SURFACE).props as RightPanelTabsProps;
+    await using screen = await render(
+      <RightPanelTabs
+        {...props}
+        surfaces={[DEVICE_SURFACE]}
+        onRenameDevice={() => {}}
+        onCloseSurface={onCloseSurface}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    const tab = screen
+      .getByRole("button", { name: "Phone", exact: true })
+      .element()
+      .closest("[data-active-tab]")!;
+    const { width } = tab.getBoundingClientRect();
+
+    await userEvent.hover(tab, { position: { x: 2, y: 12 } });
+    await expect.element(page.getByText("Device host · iOS")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Close Phone" }));
+    expect(onCloseSurface).toHaveBeenCalledOnce();
+
+    await userEvent.dblClick(tab, { position: { x: 2, y: 12 } });
+    await expect.element(screen.getByRole("textbox", { name: "Device tab name" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.dblClick(tab, { position: { x: width - 2, y: 12 } });
+    await expect.element(screen.getByRole("textbox", { name: "Device tab name" })).toBeVisible();
+  });
+
   it("keeps the editor open on an Enter that confirms an IME candidate", async () => {
     const onRenameDevice = vi.fn();
     const props = panel(DEVICE_SURFACE).props as RightPanelTabsProps;
