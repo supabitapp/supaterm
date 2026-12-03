@@ -8,7 +8,7 @@ import type {
   ThreadId,
 } from "@supaterm/contracts";
 import { LinkIcon, UnlinkIcon, MessageSquareIcon } from "@supaterm/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -65,6 +65,7 @@ export function IssueThreadLinks({
   }
   const [pending, setPending] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const linkedHere = (thread?.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key));
   const changeLink = async (threadId: ThreadId, remove: boolean) => {
@@ -144,6 +145,7 @@ export function IssueThreadLinks({
           <TooltipTrigger
             render={
               <Button
+                ref={triggerRef}
                 size="icon-xs"
                 variant="ghost"
                 aria-label={linkedHere ? gt("Unlink from thread") : gt("Link to thread")}
@@ -175,7 +177,7 @@ export function IssueThreadLinks({
       ) : null}
       {pickerOpen ? (
         <Dialog open onOpenChange={setPickerOpen}>
-          <DialogPopup className="max-w-md" showCloseButton={false}>
+          <DialogPopup className="max-w-md" finalFocus={triggerRef} showCloseButton={false}>
             <DialogTitle className="sr-only">
               <T>Link issue to a thread</T>
             </DialogTitle>
