@@ -22,6 +22,7 @@ import {
   threadRelationshipRowStatus,
   orderWebThreadLineageRows,
   resolveMergeBackTargetThreadId,
+  selectLatestSubagentsByChildThread,
   type ThreadRelationshipEdge,
   type ThreadRelationshipWalkRow,
 } from "@supaterm/client-runtime/state/thread-relationships";
@@ -164,10 +165,12 @@ function ThreadLineageGroup(props: {
   readonly expanded: boolean;
   readonly runningCount?: number;
   readonly pendingCount?: number;
+  readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
   readonly children: (rows: ReadonlyArray<LineageRow>) => ReactNode;
 }) {
   const gt = useGT();
-  const [expanded, setExpanded] = useState(props.expanded);
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(props.expanded);
+  const expanded = props.onExpandedChange ? props.expanded : uncontrolledExpanded;
   const [visibleCount, setVisibleCount] = useState(THREAD_LINEAGE_INITIAL_COUNT);
   const panelId = useId();
   const { visibleRows, hiddenCount } = resolveThreadLineageWindow(props.rows, visibleCount);
@@ -190,7 +193,11 @@ function ThreadLineageGroup(props: {
         variant="panel"
         expanded={expanded}
         aria-controls={panelId}
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => {
+          const next = !expanded;
+          if (props.onExpandedChange) props.onExpandedChange(next);
+          else setUncontrolledExpanded(next);
+        }}
         accessory={
           failedCount > 0 ? (
             <SectionHeaderStatus>
@@ -520,6 +527,9 @@ export function ThreadRelationshipsPanel(props: {
   const [isMerging, setIsMerging] = useState(false);
   const mergeErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
+  const threadScopeKey = scopedThreadKey(ref);
+  const previousExpanded = expandedPreviousKey === threadScopeKey;
   // Derive graphs after hooks to preserve their compiler cache.
   const providers = providersByEnvironment.get(props.environmentId);
   const derivedProviderEntries = deriveProviderInstanceEntries(providers ?? []);
@@ -538,10 +548,9 @@ export function ThreadRelationshipsPanel(props: {
   const runtimeSubagents = projectedSubagentsToRuntime(projected);
   const byId = new Map(runtimeSubagents.map((agent) => [agent.id, agent]));
   const subagentsByThreadId = new Map(
-    projected
-      .filter((subagent) => subagent.childThreadId !== null)
-      .map((subagent) => [
-        subagent.childThreadId,
+    [...selectLatestSubagentsByChildThread(projected).entries()].map(
+      ([childThreadId, subagent]) => [
+        childThreadId,
         {
           ...byId.get(subagent.id)!,
           id: subagent.id,
@@ -554,7 +563,8 @@ export function ThreadRelationshipsPanel(props: {
           origin: subagent.origin,
           modelSelection: subagent.modelSelection,
         },
-      ]),
+      ],
+    ),
   );
   const workflowGroupsById = new Map(
     deriveWorkflowGroups(runtimeSubagents).map((group) => [group.workflow.id, group]),
@@ -632,6 +642,29 @@ export function ThreadRelationshipsPanel(props: {
     if (edge.kind === "transfer") return "transfers";
     return isFinishedAgentStatus(edge.status) ? "previous" : "active";
   });
+  const liveShellIds = new Set(relationshipShells.map((thread) => thread.id));
+  const hasOmittedAppOwnedChild = (rows: ReadonlyArray<ThreadRelationshipWalkRow>) =>
+    rows.some(({ threadId, edge }) => {
+      if (edge.kind !== "subagent" || isParentThreadRelationship(edge, props.threadId)) {
+        return false;
+      }
+      const subagent = subagentsByThreadId.get(threadId);
+      return subagent?.origin === "app_owned" && !liveShellIds.has(threadId);
+    });
+  // Idle children are omitted from the shell. Load the family once an omitted child row is visible
+  // (typically when Previous agents is expanded).
+  const family = useEnvironmentQuery(
+    props.showLineage &&
+      (hasOmittedAppOwnedChild(active) || (previousExpanded && hasOmittedAppOwnedChild(previous)))
+      ? orchestrationEnvironment.threadFamily({
+          environmentId: props.environmentId,
+          input: { threadId: props.threadId },
+        })
+      : null,
+  );
+  const familyShellById = new Map(
+    (family.data?.threads ?? []).map((thread) => [thread.id, thread]),
+  );
   const { remoteActive = [], remotePrevious = [] } = groupBy(
     (projection?.subagents ?? [])
       .filter((agent): agent is RemoteSubagent => agent.remoteChild !== undefined)
@@ -678,7 +711,7 @@ export function ThreadRelationshipsPanel(props: {
           id: "previous",
           label: gt("Previous agents"),
           rows: [...previous, ...remotePrevious],
-          expanded: false,
+          expanded: previousExpanded,
         },
       ]
     : [];
@@ -807,7 +840,15 @@ export function ThreadRelationshipsPanel(props: {
         </ThreadLineageRowList>
       )}
       {groups.map((group) => (
-        <ThreadLineageGroup key={`${scopedThreadKey(ref)}:${group.id}`} {...group}>
+        <ThreadLineageGroup
+          key={`${threadScopeKey}:${group.id}`}
+          {...group}
+          onExpandedChange={
+            group.id === "previous"
+              ? (expanded) => setExpandedPreviousKey(expanded ? threadScopeKey : null)
+              : undefined
+          }
+        >
           {(visibleRows) =>
             visibleRows.map((row) => {
               if ("remote" in row) {
@@ -825,6 +866,11 @@ export function ThreadRelationshipsPanel(props: {
               }
               const { threadId, edge } = row;
               const node = graph.nodes.get(threadId);
+              // The family read is fresher than an archived snapshot's copy of an omitted child.
+              const childThread =
+                (liveShellIds.has(threadId) ? node?.thread : familyShellById.get(threadId)) ??
+                node?.thread ??
+                null;
               const isSubagent = edge.kind === "subagent";
               const isMergeTarget = threadId === mergeTargetThreadId;
               const isParent = isParentThreadRelationship(edge, props.threadId);
@@ -848,7 +894,7 @@ export function ThreadRelationshipsPanel(props: {
                   : workflowGroupsById.get(projectedAgent.id);
               const agent = workflowGroup
                 ? projectedAgent
-                : currentSubagent(projectedAgent, node?.thread);
+                : currentSubagent(projectedAgent, childThread);
               const canStop =
                 canOperateThread &&
                 agent &&
@@ -868,17 +914,19 @@ export function ThreadRelationshipsPanel(props: {
                   (Object.hasOwn(resolvedThreadTitles, threadId)
                     ? resolvedThreadTitles[threadId]
                     : undefined) ??
-                  node?.thread?.title ??
+                  childThread?.title ??
                   agent?.title ??
                   threadId,
                 isSubagent,
               });
-              const provider = providers?.find(
-                (entry) =>
-                  entry.instanceId ===
-                  (agent?.providerInstanceId ?? node?.thread?.providerInstanceId),
-              );
-              const providerDriver = agent?.driver ?? provider?.driver;
+              const childSelection =
+                agent?.origin === "app_owned" ? childThread?.modelSelection : undefined;
+              const providerInstanceId =
+                childSelection?.instanceId ??
+                agent?.providerInstanceId ??
+                childThread?.providerInstanceId;
+              const provider = providers?.find((entry) => entry.instanceId === providerInstanceId);
+              const providerDriver = provider?.driver ?? agent?.driver;
               const canStopWorkflow =
                 canOperateWorkflow &&
                 workflowGroup?.workflow.status === "running" &&
@@ -887,7 +935,7 @@ export function ThreadRelationshipsPanel(props: {
               const trailingVisibilityClass = (workflowGroup ? canStopWorkflow : canStop)
                 ? "group-hover:opacity-0 group-focus-within:opacity-0 pointer-coarse:opacity-0 [@media(hover:none)]:opacity-0"
                 : "";
-              const project = projects.find((project) => project.id === node?.thread?.projectId);
+              const project = projects.find((project) => project.id === childThread?.projectId);
               const relationshipHint = gt("Open {relationship} in this chat", {
                 relationship: relationship.toLowerCase(),
               });
@@ -895,10 +943,10 @@ export function ThreadRelationshipsPanel(props: {
               const relationshipTooltip = agent ? (
                 <SubagentTooltipContent
                   title={threadTitle}
-                  model={agent.model}
-                  providerInstanceId={agent.providerInstanceId}
+                  model={childSelection?.model ?? agent.model}
+                  providerInstanceId={providerInstanceId ?? agent.providerInstanceId}
                   origin={agent.origin}
-                  modelSelection={agent.modelSelection}
+                  modelSelection={childSelection ?? agent.modelSelection}
                   provider={provider}
                   providers={providers}
                   driver={providerDriver}
@@ -907,7 +955,7 @@ export function ThreadRelationshipsPanel(props: {
                   result={agent.result}
                   progress={agent.progress}
                   parentThread={currentThread ?? undefined}
-                  childThread={node?.thread ?? undefined}
+                  childThread={childThread ?? undefined}
                   parentProject={currentProject}
                   childProject={project}
                 />
