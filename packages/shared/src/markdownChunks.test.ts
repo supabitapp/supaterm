@@ -53,6 +53,14 @@ describe("splitMarkdown", () => {
     expect(starts(text)).toEqual(["````", "after"]);
   });
 
+  it("treats a nonbreaking space after a raw HTML tag name as content", () => {
+    const rawTag = ["<pre\u00a0>", "", "x".repeat(4100), "", "# heading"].join("\n");
+    expect(splitLargeMarkdown(rawTag).map((chunk) => chunk.text.split("\n")[0])).toEqual([
+      "<pre\u00a0>",
+      "# heading",
+    ]);
+  });
+
   it("keeps HTML blocks and display math open across blank lines", () => {
     const text = [
       "<!--",
