@@ -1,10 +1,6 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { Button } from "../../components/ui/Button";
-import {
-  WORKTREE_SETUP_STAGE_ORDER,
-  type WorktreeSetupSnapshot,
-  type WorktreeSetupStage,
-} from "@supaterm/contracts";
+import { WORKTREE_SETUP_STAGE_ORDER, type WorktreeSetupStage } from "@supaterm/contracts";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";
@@ -26,14 +22,7 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { T, useGT, useMessages } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { worktreeSetupCardMode } from "./worktree-setup-state";
-
-export interface WorktreeSetupCardProps {
-  snapshot: WorktreeSetupSnapshot;
-  turnStarted: boolean;
-  onCancel: () => void;
-  onWorkLocally: (() => void) | null;
-}
+import { worktreeSetupCardMode, type WorktreeSetupCardProps } from "./worktree-setup-state";
 
 function elapsed(start: string | null, end: string | null, now: number, resolve: MessageResolver) {
   const duration = (end ? Date.parse(end) : now) - (start ? Date.parse(start) : NaN);

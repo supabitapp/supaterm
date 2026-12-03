@@ -182,28 +182,26 @@ export function ComposerDictationToolbar(props: {
 }) {
   // Android can drop the reduced-motion flip's final frame, leaving the toolbar invisible.
   const reducedMotion = useReducedMotion();
-  const entering = settled(
-    props.showsDictation ? DICTATION_TOOLBAR_ENTERING : DRAFT_TOOLBAR_ENTERING,
-    props.onShown,
-  );
-  const exiting = settled(
-    props.showsDictation ? DICTATION_TOOLBAR_EXITING : DRAFT_TOOLBAR_EXITING,
-    props.onHidden,
-  );
-  const shown = props.visible !== false;
+  const entering = props.showsDictation
+    ? settled(DICTATION_TOOLBAR_ENTERING, props.onShown)
+    : DRAFT_TOOLBAR_ENTERING;
+  const exiting = props.showsDictation
+    ? settled(DICTATION_TOOLBAR_EXITING, props.onHidden)
+    : DRAFT_TOOLBAR_EXITING;
+  const dictationVisible = props.showsDictation && props.visible !== false;
   const reportShown = useEffectEvent(() => props.onShown?.());
   const reportHidden = useEffectEvent(() => props.onHidden?.());
   // Without the flip, report when it would have ended: sooner, TalkBack hasn't yet seen the
   // swapped controls. Callers that mount the toolbar only while dictating hide it by unmounting.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- screen reader focus follows the toolbar's native visibility
   useEffect(() => {
-    if (!reducedMotion || !shown) return;
+    if (!reducedMotion || !dictationVisible) return;
     const shownTimeout = setTimeout(reportShown, TOOLBAR_FLIP_TIMING.duration);
     return () => {
       clearTimeout(shownTimeout);
       setTimeout(reportHidden, TOOLBAR_FLIP_TIMING.duration);
     };
-  }, [reducedMotion, shown]);
+  }, [reducedMotion, dictationVisible]);
 
   return (
     <View className="relative h-[44px] overflow-hidden">

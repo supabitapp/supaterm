@@ -5,7 +5,13 @@ import {
   type HeldWorktreeSetup,
 } from "@supaterm/client-runtime/worktree-setup";
 import type { ThreadFeedRow } from "./pending-thread-feed";
-import type { WorktreeSetupCardProps } from "./worktree-setup-card";
+
+export interface WorktreeSetupCardProps {
+  snapshot: WorktreeSetupSnapshot;
+  turnStarted: boolean;
+  onCancel: () => void;
+  onWorkLocally: (() => void) | null;
+}
 
 /** A subscription can close or replay an older value during the setup handoff. */
 export function resolveWorktreeSetupSnapshot(

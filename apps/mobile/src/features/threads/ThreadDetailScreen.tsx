@@ -30,7 +30,7 @@ import {
   snoozeWakeLabel,
   threadWokeAt,
 } from "@supaterm/client-runtime/state/thread-snooze";
-import type { WorktreeSetupCardProps } from "./worktree-setup-card";
+import type { WorktreeSetupCardProps } from "./worktree-setup-state";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
