@@ -804,12 +804,12 @@ const promptOf = (turn: OrchestrationV2ProviderTurn) => {
   return nativeId?.startsWith("msg_") === true ? nativeId : undefined;
 };
 
-const boundaryAfter = (
+const boundaryAfter = Effect.fn("OpenCode2Adapter.boundaryAfter")(function* <E>(
   turns: ReadonlyArray<OrchestrationV2ProviderTurn>,
   providerThreadId: OrchestrationV2ProviderThread["id"],
   kept: OrchestrationV2ProviderTurn | undefined,
-  prompts: ReadonlySet<string>,
-) => {
+  isPrompt: (messageId: string) => Effect.Effect<boolean, E>,
+) {
   const later = turns
     .filter(
       (turn) =>
@@ -818,19 +818,17 @@ const boundaryAfter = (
     )
     .toSorted((left, right) => left.ordinal - right.ordinal);
   if (later.some((turn) => promptOf(turn) === undefined && !isWakeTurn(turn))) {
-    return Effect.fail(
-      new ProviderAdapter.ProviderAdapterProtocolError({
-        driver: OPENCODE_PROVIDER,
-        detail:
-          "This OpenCode conversation has turns from an earlier Supaterm version, so it can't be cut there.",
-      }),
-    );
+    return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+      driver: OPENCODE_PROVIDER,
+      detail:
+        "This OpenCode conversation has turns from an earlier Supaterm version, so it can't be cut there.",
+    });
   }
-  return Effect.succeed(
-    later.map(promptOf).find((messageId) => messageId !== undefined && prompts.has(messageId)) ??
-      null,
-  );
-};
+  for (const messageId of later.map(promptOf)) {
+    if (messageId !== undefined && (yield* isPrompt(messageId))) return messageId;
+  }
+  return null;
+});
 
 const isProviderAdapterError = Schema.is(ProviderAdapter.ProviderAdapterV2Error);
 
@@ -4444,29 +4442,18 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       );
     });
 
-    // Rollback must validate full history before native mutation; forks only need prompts.
-    const userMessages = (sessionId: string, types?: ReadonlyArray<"user" | "synthetic">) =>
-      Stream.fromIterable(types ?? [undefined]).pipe(
-        Stream.flatMap((type) =>
-          OpenCode2Client.paginate(
-            {
-              sessionID: Session.ID.make(sessionId),
-              limit: 100,
-              ...(type === undefined ? {} : { type }),
-            },
-            client.message.list,
-          ),
-        ),
-        Stream.runCollect,
-        Effect.map(
-          (messages) =>
-            new Set(
-              messages.flatMap((message) =>
-                message.type === "user" || message.type === "synthetic" ? [String(message.id)] : [],
-              ),
-            ),
-        ),
-      );
+    // Looked up by id: listing a long session's history to find one prompt takes seconds.
+    const isPrompt = (sessionId: string, messageId: string) =>
+      client.session.message
+        .get({
+          sessionID: Session.ID.make(sessionId),
+          messageID: SessionMessage.ID.make(messageId),
+        })
+        .pipe(
+          Effect.map((message) => message.type === "user" || message.type === "synthetic"),
+          Effect.catchTags({ MessageNotFoundError: () => Effect.succeed(false) }),
+          Effect.timeout(REQUEST_REPLY_TIMEOUT),
+        );
 
     const snapshotOf = Effect.fnUntraced(function* (
       providerThread: OrchestrationV2ProviderThread,
@@ -4518,6 +4505,41 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           updatedAt: snapshotAt,
         },
         messages,
+        runtimeRequests: [],
+      };
+    });
+
+    const rolledBack = Effect.fnUntraced(function* (
+      providerThread: OrchestrationV2ProviderThread,
+      sessionId: string,
+      cut: boolean,
+    ) {
+      const read = client.message
+        .list({ sessionID: Session.ID.make(sessionId), type: "user", order: "desc", limit: 1 })
+        .pipe(
+          Effect.map((page) => page.data[0]?.id),
+          Effect.timeout(REQUEST_REPLY_TIMEOUT),
+        );
+      // After a cut, a failed read must not fail the rollback; without one it is the only check.
+      const head = cut
+        ? yield* read.pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("OpenCode rollback could not read the new conversation head", {
+                sessionId,
+                cause,
+              }).pipe(Effect.as(undefined)),
+            ),
+          )
+        : yield* read;
+      return {
+        providerThread: {
+          ...providerThread,
+          providerSessionId: input.providerSessionId,
+          nativeConversationHeadRef: head === undefined ? null : ref(head, "weak"),
+          status: "idle" as const,
+          updatedAt: yield* DateTime.now,
+        },
+        messages: [],
         runtimeRequests: [],
       };
     });
@@ -5759,12 +5781,12 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             rollbackInput.providerThreadTurns,
             providerThread.id,
             target.type === "provider_turn" ? target.providerTurn : undefined,
-            yield* userMessages(sessionId),
+            (messageId) => isPrompt(sessionId, messageId),
           );
           if (boundary !== null) {
             yield* rollBackTo(sessionId, SessionMessage.ID.make(boundary));
           }
-          return yield* snapshotOf(providerThread, sessionId);
+          return yield* rolledBack(providerThread, sessionId, boundary !== null);
         },
         (effect, rollbackInput) =>
           effect.pipe(
@@ -5805,7 +5827,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   forkInput.sourceProviderTurns ?? [],
                   source.id,
                   selected,
-                  yield* userMessages(sourceId, ["user", "synthetic"]),
+                  (messageId) => isPrompt(sourceId, messageId),
                 );
           // A fork copies the source's history, model, location and rules; its
           const forked = yield* client.session.fork({
