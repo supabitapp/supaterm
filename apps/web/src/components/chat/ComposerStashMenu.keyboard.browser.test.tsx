@@ -139,7 +139,7 @@ it("navigates, deletes and restores stashed prompts from the composer and drawer
   await expect.element(stash()).not.toBeInTheDocument();
 });
 
-it("leaves modified Enter in the composer alone while the stash is open", async () => {
+it("leaves modified Enter and arrows in the composer alone while the stash is open", async () => {
   await using _screen = await render(<Composer />);
   const textarea = editor().element() as HTMLTextAreaElement;
   await focus(textarea);
@@ -148,6 +148,21 @@ it("leaves modified Enter in the composer alone while the stash is open", async 
     textarea.setSelectionRange(textarea.textLength, textarea.textLength);
   });
   await press("{Shift>}{Enter}{/Shift}");
+
+  for (const modifier of ["shiftKey", "altKey", "metaKey", "ctrlKey"]) {
+    for (const key of ["ArrowUp", "ArrowDown"]) {
+      const event = new KeyboardEvent("keydown", {
+        key,
+        [modifier]: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => {
+        textarea.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented, `${modifier} ${key}`).toBe(false);
+    }
+  }
 
   await expect.element(editor()).toHaveValue("Unsent draft\n");
   await expect.element(stash().getByText("first prompt")).toBeVisible();
