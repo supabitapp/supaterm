@@ -1,5 +1,6 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
+import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import * as Dialog from "../../components/ui/Dialog";
 import { CommonActions, useNavigation } from "@react-navigation/native";
@@ -1216,6 +1217,16 @@ function useNewTaskFlowValue(
     }
     return result;
   })();
+
+  const offersNoRepositoryChoice =
+    workspaceMode === "worktree" && worktreeRepositoryChoices?.length === 0;
+  const refreshRepositoryChoices = useEffectEvent(refreshWorktreeRepositoryChoices);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered or the app returns, as a repository may have had its first commit since
+  useEffect(() => {
+    if (!offersNoRepositoryChoice) return;
+    refreshRepositoryChoices();
+    return subscribeAppActive(() => refreshRepositoryChoices());
+  }, [offersNoRepositoryChoice]);
 
   return {
     projectScopes,

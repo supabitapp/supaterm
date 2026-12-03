@@ -4,10 +4,11 @@ import {
 } from "@supaterm/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { FolderGitIcon } from "@supaterm/icons";
-import { memo, useState } from "react";
+import { memo, useEffect, useEffectEvent, useState } from "react";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "../composerDraftStore";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
+import { subscribeDocumentReturn } from "../lib/documentActivity";
 import {
   rememberWorktreeRepositories,
   setWorktreeBaseBranch,
@@ -66,6 +67,14 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
   const effective = drafted ?? chosen;
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const [filter, setFilter] = useState("");
+  const noChoice = choices?.length === 0;
+  const refreshFolders = useEffectEvent(refresh);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a hidden picker has no menu to open; re-read the folders when it is offered or the user returns, as a repository may have had its first commit since
+  useEffect(() => {
+    if (!noChoice) return;
+    refreshFolders();
+    return subscribeDocumentReturn(() => refreshFolders());
+  }, [noChoice]);
 
   if (choices === null || choices.length === 0) return null;
 
