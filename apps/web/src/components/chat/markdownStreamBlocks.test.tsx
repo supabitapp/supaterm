@@ -69,6 +69,7 @@ describe("splitMarkdownBlocks", () => {
     "- a\n\n  ```\n  x\n\ny\n\n  ```\n\nb",
     "```a``` is inline.\n\nprose\n\n```\none\n\ntwo\n```\n\nafter",
     "intro\n\n★ Insight ─────\nfirst\n\n```\n─────\n```\n\n- point\n─────\n\nafter\n\n`★ Insight ─────`\nsecond\n`─────`\n\nend",
+    "\\[\nx\n\ny\n\\]",
   ])("renders each block as the whole text renders it, at every streamed prefix: %j", (text) => {
     for (let end = 0; end <= text.length; end++) {
       const source = text.slice(0, end);
@@ -103,6 +104,7 @@ describe("splitMarkdownBlocks", () => {
     "<details>\n\nbody\n\n</details>",
     ":::note\n\ncontent\n\n:::",
     "$$\na\n\nb\n$$",
+    "\\[\na\n\nb\n\\]",
     "a\r\n\r\nb",
   ])("keeps text with document-wide syntax whole: %j", (text) => {
     expect(splitMarkdownBlocks(text)).toBeNull();
