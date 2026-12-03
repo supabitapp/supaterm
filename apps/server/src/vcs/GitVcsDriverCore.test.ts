@@ -2180,6 +2180,8 @@ describe("pullCurrentBranch", () => {
         yield* git(cwd, ["commit", "-m", "add submodule"]);
         yield* git(cwd, ["switch", "-c", "new-head"]);
         const submodule = path.join(cwd, "shared");
+        yield* git(submodule, ["config", "user.email", "test@test.com"]);
+        yield* git(submodule, ["config", "user.name", "Test"]);
         yield* git(submodule, ["commit", "--allow-empty", "-m", "advance submodule"]);
         const submoduleHead = yield* git(submodule, ["rev-parse", "HEAD"]);
         yield* git(cwd, ["commit", "-am", "advance gitlink"]);
