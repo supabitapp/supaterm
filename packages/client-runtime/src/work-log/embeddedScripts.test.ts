@@ -48,6 +48,14 @@ describe("embeddedScripts", () => {
   });
 
   it.each([
+    `fish -C 'echo init' -c 'echo hi'`,
+    `fish -d debug -D 3 -c 'echo hi'`,
+    `fish --profile-startup startup.log --debug-output=debug.log -i -c 'echo hi'`,
+  ])("finds the fish inline script after value options: %s", (command) => {
+    expect(scriptsOf(command)).toEqual([["fish", "echo hi", "echo hi"]]);
+  });
+
+  it.each([
     [`python3 -c 'print(1)'`, "python", "print(1)"],
     [`py -3 -c 'print(1)'`, "python", "print(1)"],
     [`"C:\\Program Files\\Python312\\python.exe" -c 'print(1)'`, "python", "print(1)"],
