@@ -1,6 +1,7 @@
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@supaterm/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   capitalizeTerm,
   sourceControlClients,
@@ -42,6 +43,11 @@ export function PullRequestTitleEditor({
   } | null>(null);
   const titleDraft = titleScope?.pullRequestKey === pullRequestKey ? titleScope.text : null;
   const [titleSaving, setTitleSaving] = useState(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelTitle = () => {
+    flushSync(() => setTitleScope(null));
+    editButtonRef.current?.focus({ preventScroll: true });
+  };
 
   const saveTitle = async (next: string) => {
     const title = next.trim();
@@ -83,6 +89,7 @@ export function PullRequestTitleEditor({
         </Tooltip>
         {canEditPullRequestChangeRequest(detail) ? (
           <PullRequestEditButton
+            ref={editButtonRef}
             aria-label={gt("Edit title")}
             onClick={() => setTitleScope({ pullRequestKey, text: detail.title })}
           />
@@ -106,17 +113,12 @@ export function PullRequestTitleEditor({
             void saveTitle(titleDraft);
           } else if (event.key === "Escape") {
             event.preventDefault();
-            setTitleScope(null);
+            cancelTitle();
           }
         }}
       />
       <div className="flex justify-end gap-2">
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={titleSaving}
-          onClick={() => setTitleScope(null)}
-        >
+        <Button size="xs" variant="ghost" disabled={titleSaving} onClick={cancelTitle}>
           <T>Cancel</T>
         </Button>
         <Button
