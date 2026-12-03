@@ -199,7 +199,7 @@ export function useThreadDraftForThread(input: {
   };
 }
 
-export function useThreadComposerState() {
+export function useThreadComposerState(input: { readonly workspaceMissing?: boolean } = {}) {
   const {
     selectedThread: selectedThreadShell,
     selectedThreadCreation,
@@ -606,6 +606,7 @@ export function useThreadComposerState() {
       await saveQueuedRunEdit();
       return null;
     }
+    if (input.workspaceMissing) return null;
 
     const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
     const draft = getComposerDraftSnapshot(threadKey);
@@ -804,6 +805,7 @@ export function useThreadComposerState() {
   /** Queues a standalone text command such as `/goal clear` and leaves the composer draft alone. */
   const onSendCommand = async (text: string) => {
     if (
+      input.workspaceMissing ||
       !selectedThreadShell ||
       selectedThreadCreation !== null ||
       (selectedEnvironmentRuntime?.connectionState === "connected" &&

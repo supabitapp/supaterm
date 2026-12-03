@@ -34,7 +34,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
+import { useMissingWorkspace } from "./useThreadWorkspace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
@@ -71,6 +72,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [footerHeight, setFooterHeight] = useState(0);
   const theme = useUniwindTheme();
   const workflow = useThreadQueueWorkflow(target);
+  const workspaceMissing = useMissingWorkspace(useQuietThreadShell(target)) !== null;
   const threadKey = scopedThreadKey(target.environmentId, target.threadId);
   const editing = useQueuedRunEdit(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
@@ -92,8 +94,9 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
-  const canSendNow = workflow?.canSendNow === true;
-  const canSendQueuedMessages = workflow?.canPromoteToSteer === true || canSendNow;
+  const canSendNow = !workspaceMissing && workflow?.canSendNow === true;
+  const canSendQueuedMessages =
+    canSendNow || (!workspaceMissing && workflow?.canPromoteToSteer === true);
   const showResume = workflow?.isHeld === true && queuedRuns.length > 0;
   const sheetHeight = contentHeight + (showResume ? footerHeight : 0);
 
@@ -160,6 +163,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       return;
     }
     if (action !== "steer" && action !== "remove") return;
+    if (action === "steer" && workspaceMissing) return;
     busyRef.current = true;
     setBusyRunId(runId);
     void Haptics.selectionAsync();
@@ -249,6 +253,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           busy: busyRunId !== null,
           // A fresh message starts its own turn: it may skip compaction, but not steer into a turn.
           canPromoteToSteer:
+            !workspaceMissing &&
             (workflow?.canPromoteToSteer ?? false) &&
             (run.freshContext !== true || workflow?.promoteSkipsCompaction === true),
           canSendNow,
@@ -321,10 +326,11 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               tone="primary"
               fullWidth
               loading={resuming}
-              disabled={!canOperate || resuming || busyRunId !== null}
+              disabled={!canOperate || workspaceMissing || resuming || busyRunId !== null}
               onPress={async () => {
                 if (
                   !readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope) ||
+                  workspaceMissing ||
                   busyRef.current
                 )
                   return;

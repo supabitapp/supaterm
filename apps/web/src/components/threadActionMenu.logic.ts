@@ -26,6 +26,7 @@ export type ThreadActionMenuId =
   | "rename"
   | "regenerate-title"
   | "mark-unread"
+  | "move-workspace"
   | "continue-elsewhere"
   | "copy"
   | "copy-path"
@@ -119,6 +120,7 @@ export interface ThreadActionMenuState {
   readonly canOpenBeside?: boolean;
   /** A No project thread with its own folder. */
   readonly canContinueElsewhere?: boolean;
+  readonly canMoveWorkspace?: boolean;
   readonly canTurnIntoProject?: boolean;
   /** Whether the thread's project is pinned; absent where this surface cannot pin it. */
   readonly projectPinned?: boolean | null;
@@ -206,6 +208,16 @@ export function buildThreadActionMenuItems(
     },
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
+      : []),
+    ...(state.canMoveWorkspace
+      ? [
+          {
+            id: "move-workspace" as const,
+            label: resolve(msg("Move to project…")),
+            icon: "folder",
+            disabled: state.isRunning,
+          },
+        ]
       : []),
     ...(state.canContinueElsewhere
       ? [

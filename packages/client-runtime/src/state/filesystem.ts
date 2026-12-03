@@ -5,6 +5,7 @@ import {
   sessionGrantsScope,
   type SessionGrantInput,
 } from "@supaterm/contracts";
+import { request } from "../rpc/client.ts";
 import { scoreQueryMatch } from "@supaterm/shared/searchRanking";
 import { Atom } from "effect/reactivity";
 
@@ -21,7 +22,11 @@ import {
   hasTrailingPathSeparator,
   isFilesystemBrowseQuery,
 } from "./projects.ts";
-import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentQueryAtomFamily,
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+} from "./runtime.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
@@ -204,6 +209,11 @@ export function createFilesystemEnvironmentAtoms<R, E>(
     getMetadata: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:filesystem:get-metadata",
       tag: WS_METHODS.filesystemGetMetadata,
+    }),
+    workspaceRecovery: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:filesystem:workspace-recovery",
+      execute: ({ path }: { readonly path: string; readonly failureKey: string }) =>
+        request(WS_METHODS.filesystemGetMetadata, { paths: [path] }),
     }),
     browse: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:filesystem:browse",

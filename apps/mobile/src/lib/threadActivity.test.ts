@@ -33,6 +33,7 @@ import {
   messageFoldRunId,
   threadFeedActivityIsVisible,
   threadFeedCompactionIdleAges,
+  threadFeedEntryMatchesSource,
   type ThreadFeedActivity,
   type ThreadFeedCache,
   type ThreadFeedEntry,
@@ -141,6 +142,11 @@ it("keeps historical plan detail accessible from its paged turn item", () => {
     "message",
   ]);
   expect(presented[2]).toMatchObject({ activities: [{ projectedItem: { item } }] });
+  expect(presented.findIndex((entry) => threadFeedEntryMatchesSource(entry, item.id))).toBe(2);
+  expect(presented.some((entry) => threadFeedEntryMatchesSource(entry, "missing-plan"))).toBe(
+    false,
+  );
+  expect(messageFoldRunId(entries, item.id, presented)).toBe(runId);
 });
 
 it("shows only the structured path in expanded mobile read details", () => {

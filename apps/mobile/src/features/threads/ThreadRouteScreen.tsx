@@ -105,6 +105,7 @@ import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
@@ -676,7 +677,8 @@ function ThreadRouteContent(
     selectedThreadDetail?.runs.some((run) => run.status === "preparing") ?? false;
   const setupMessage = selectedThreadDetail?.messages.find((message) => message.role === "user");
   const { selectedThreadCwd } = useSelectedThreadWorktree();
-  const composer = useThreadComposerState();
+  const missingWorkspace = useMissingWorkspace(selectedThread);
+  const composer = useThreadComposerState({ workspaceMissing: missingWorkspace !== null });
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
@@ -1084,6 +1086,7 @@ function ThreadRouteContent(
   const handleResumeQueue = async () => {
     if (
       !selectedThread ||
+      missingWorkspace ||
       !readEnvironmentScope(selectedThread.environmentId, AuthOrchestrationOperateScope)
     )
       return;
@@ -1511,7 +1514,12 @@ function ThreadRouteContent(
           onRemoveDraftImage={composer.onRemoveDraftImage}
           serverConfig={serverConfig}
           onStopThread={awaitingBootstrapTurn ? handleCancelWorktreeSetup : handleStopThread}
-          onResumeQueue={composer.canResume && canOperateThread ? handleResumeQueue : null}
+          missingWorkspace={missingWorkspace}
+          onResumeQueue={
+            composer.canResume && canOperateThread && missingWorkspace === null
+              ? handleResumeQueue
+              : null
+          }
           onSendMessage={composer.onSendMessage}
           onSendCommand={composer.onSendCommand}
           onReconnectEnvironment={handleReconnectEnvironment}

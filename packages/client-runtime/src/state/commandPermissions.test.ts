@@ -96,6 +96,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.threadHandoffCancel, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.threadHandoffAdopt, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.projectsCreateFromThread, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.threadsMoveWorkspace, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.peerLinksPairClient, scope: AuthAccessWriteScope },
     { method: WS_METHODS.peerLinksPairLink, scope: AuthAccessWriteScope },
   ])("checks the destination grant for $method", ({ method, scope }) =>

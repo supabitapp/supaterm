@@ -230,6 +230,7 @@ export const make = Effect.gen(function* () {
       threadForceStop: true,
       hostPressure: true,
       modelCatalogRefresh: true,
+      threadWorkspaceMoves: true,
       ...(hostPlatform === "win32" ? {} : { localServerStop: true }),
       queuedRunStart: true,
       previewTunnelSetting: true,
