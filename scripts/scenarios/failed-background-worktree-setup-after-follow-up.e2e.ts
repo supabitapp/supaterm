@@ -27,6 +27,15 @@ test(
       process.exitCode = 1;
     }).resume();`,
     });
+    await using _defaults = {
+      [Symbol.asyncDispose]: () =>
+        runPromise(
+          Effect.gen(function* () {
+            const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
+            yield* client["server.updateSettings"]({ patch: { defaultProjectScripts: [] } });
+          }).pipe(Effect.scoped),
+        ),
+    };
     await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
