@@ -9,8 +9,10 @@ import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { Schema } from "effect";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
@@ -38,6 +40,14 @@ interface ComposerPromptHistoryEntry {
   readonly id: string;
   readonly prompt: string;
   readonly mentions: ComposerPromptHistoryMentions;
+}
+
+export interface ComposerPromptHistory {
+  readonly entries: ReadonlyArray<ComposerPromptHistoryEntry>;
+  readonly earlier: {
+    readonly cursor: string;
+    readonly load: () => Promise<void>;
+  } | null;
 }
 
 export interface ComposerPromptHistoryPosition {
@@ -148,9 +158,12 @@ export function recallComposerMessage(
   message: Pick<ComposerPromptHistoryMessage, "text" | "context">,
 ): Pick<ComposerPromptHistoryEntry, "prompt" | "mentions"> {
   const referenceRecords = (message.context?.records ?? []).filter(isReferenceContextRecord);
-  const prompt = recallableComposerPrompt(
-    message.text,
-    new Set(referenceRecords.map((record) => record.contextId)),
+  const prompt = restoreTrailingTokenSpace(
+    recallableComposerPrompt(
+      message.text,
+      new Set(referenceRecords.map((record) => record.contextId)),
+    ),
+    collectComposerPromptInlineTokens,
   );
   // A record whose chip is gone from the text would put the chip back when written to the draft.
   const referenced = new Set<string>(

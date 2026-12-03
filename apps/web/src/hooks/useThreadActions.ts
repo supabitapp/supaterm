@@ -699,12 +699,13 @@ export function useThreadActions() {
     });
   };
 
-  const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string } = {}) => {
+  const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string | null } = {}) => {
     // Every pin path places the thread at the top of the arranged run:
     // callers with a better anchor (the sidebar, which knows the displayed
     // order) pass their own key; everyone else (chat header, context menus)
     // gets the default so the same action never places differently.
-    const orderKey = opts.orderKey ?? topOfPinnedRunOrderKey();
+    const orderKey =
+      opts.orderKey === undefined ? topOfPinnedRunOrderKey() : (opts.orderKey ?? undefined);
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     // Pinning reopens and wakes the thread, so older Done or Snoozed undos would fight this pin.
     ThreadUndo.invalidate("mark-done", scopedThreadKey(target));

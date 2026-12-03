@@ -5,7 +5,7 @@ import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
-/** Compare immutable user content without copying image bytes or upload metadata. */
+/** Compare user content, including edited image bytes, without treating upload metadata as an edit. */
 export function composerDraftContentChanged(
   before: ComposerThreadDraftState | null,
   after: ComposerThreadDraftState | null,
@@ -17,6 +17,7 @@ export function composerDraftContentChanged(
   return (
     before.prompt !== after.prompt ||
     !sameIds(before.images, after.images) ||
+    before.images.some((image, index) => image.file !== after.images[index]?.file) ||
     !sameIds(before.files, after.files) ||
     before.terminalContexts !== after.terminalContexts ||
     before.previewAnnotations !== after.previewAnnotations ||

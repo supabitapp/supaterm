@@ -2,6 +2,7 @@ import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexAr
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { toServerClock } from "@supaterm/client-runtime/clock";
+import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -606,7 +607,7 @@ function AssistantForkButton(props: {
             sourceThreadId: props.projectedItem.sourceThreadId,
             targetThreadId,
             runId,
-            title: `${props.sourceTitle} fork`,
+            title: gt("{title} fork", { title: props.sourceTitle }),
             creationSource: "mobile",
           },
         })
@@ -3710,8 +3711,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     expandedWorkGroups,
     revealedMessageId,
   );
-  const setupAnchorIndex = presentedFeed.findIndex(
-    (entry) => entry.type === "message" && entry.message.role === "user",
+  const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
+    presentedFeed,
+    props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
+      ? props.worktreeSetup.snapshot
+      : null,
   );
   // As on web, setup still running after the agent took the turn rides on the live Working row.
   const setupFoldRowId =

@@ -13,6 +13,7 @@ import {
 } from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -162,6 +163,7 @@ export const make = Effect.gen(function* () {
         stages: ordered.map(emptyStage),
         error: null,
         sequence: (lastSequenceByThread.get(input.threadId) ?? -1) + 1,
+        attemptId: SecureRandom.uuidV4Unsafe(),
       };
       lastSequenceByThread.set(input.threadId, snapshot.sequence);
       yield* Ref.update(setups, (current) => {

@@ -1,13 +1,29 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { NodeId, ProviderSessionId, RunId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
+import {
+  NodeId,
+  ProviderSessionId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  WS_METHODS,
+} from "@supaterm/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
+import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  encodeComposerContextFragment,
+} from "@supaterm/shared/composerContextClipboard";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+} from "@supaterm/shared/composerContextReferences";
 import {
   compileResolvedKeybindingsConfig,
   mergeWithDefaultKeybindings,
 } from "@supaterm/shared/keybindings";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -19,12 +35,14 @@ import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
+  answerRpc,
   approvalRequestItem,
   assistantItem,
   dispatchedCommands,
@@ -32,9 +50,10 @@ import {
   installFakeEnvironment,
   runningRun,
   threadWithHistory,
+  threadWithQuestion,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { act, fakeTimers, render } from "../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 
 // The socket is the only fake layer; see test/appScenarios.renders.tsx.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
@@ -50,6 +69,16 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
 }));
+
+// One input event, where typing a key at a time takes seconds on a loaded CI runner.
+const insertText = (text: string) => cdp().send("Input.insertText", { text });
+
+const PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  ),
+  (char) => char.charCodeAt(0),
+);
 
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
@@ -80,6 +109,63 @@ it("a new draft does not load its reserved thread before the server lists it", a
   // A 404 here marks the thread deleted, and the view never loads it once the send creates it.
   expect(threadRequests).toEqual([]);
 });
+
+const PASTED_PICTURE = '<img src="https://example.com/shot.png">';
+it.each([
+  { kind: "beside the picture", html: "thread-and-picture" },
+  { kind: "and only the picture in its HTML", html: "picture" },
+] as const)(
+  "pasting a chat message with a thread link $kind keeps the text, chip and picture",
+  async ({ html }) => {
+    const thread = threadWithHistory(`paste-${html}-target`, 1);
+    const linked = threadWithHistory(`paste-${html}-source`, 1);
+    using _environment = installFakeEnvironment([thread, linked]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    );
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+
+    const editor = page.getByTestId("composer-editor");
+    await userEvent.click(editor);
+    const record = threadContextRecord(
+      { environmentId: ENVIRONMENT_ID, threadId: linked.id },
+      linked.title,
+    );
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", `See ${formatComposerContextReference(record)}`);
+    clipboardData.setData(
+      COMPOSER_CONTEXT_CLIPBOARD_MIME,
+      encodeComposerContextFragment({
+        version: 1,
+        source: { environmentId: ENVIRONMENT_ID },
+        records: [record],
+      })!,
+    );
+    clipboardData.setData(
+      "text/html",
+      html === "picture" ? PASTED_PICTURE : `<p>See ${linked.title}</p>${PASTED_PICTURE}`,
+    );
+    clipboardData.items.add(new File([PNG], "shot.png", { type: "image/png" }));
+    editor
+      .element()
+      .dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+      );
+
+    await vi.waitFor(() => expect(editor.element().textContent).toMatch(/^See \S/));
+    const preview = page.getByRole("button", { name: "Preview shot.png", exact: true });
+    await vi.waitFor(() => expect(preview.elements()).toHaveLength(1));
+  },
+);
 
 it("opens the thread actions menu for an older Done thread the shell leaves out", async () => {
   const thread = { ...threadWithHistory("older-done", 1), olderDone: true as const };
@@ -514,4 +600,169 @@ it("opening Settings without a page event closes the composer model picker and p
   await act(() => router.navigate({ to: "/settings" }));
   await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
   await vi.waitFor(() => expect(permissionsItem.isConnected).toBe(false));
+});
+
+it("highlights the top match when a refined @ mention search resolves after kept results", async () => {
+  const draftId = DraftId.make("draft-mention-second-query");
+  using _environment = installFakeEnvironment([]);
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-mention-second-query"),
+      // Its own checkout, so searchEntries does not reuse cached results from an earlier run.
+      worktreePath: "/workspace/mention-second-query",
+    });
+  let releaseSecondSearch = () => {};
+  const secondSearchGate = new Promise<void>((resolve) => {
+    releaseSecondSearch = resolve;
+  });
+  const requestedQueries: string[] = [];
+  using _searchEntries = answerRpc(
+    WS_METHODS.projectsSearchEntries,
+    ({ query }: { query: string }) => {
+      requestedQueries.push(query);
+      if (query === "not") {
+        return Effect.promise(() => secondSearchGate).pipe(
+          Effect.as({
+            entries: [
+              { path: "docs/notes-résumé.txt", kind: "file" as const },
+              { path: "docs/my notes file.md", kind: "file" as const },
+            ],
+            truncated: false,
+          }),
+        );
+      }
+      return Effect.succeed({
+        entries: [
+          { path: "docs/my notes file.md", kind: "file" as const },
+          { path: "lib/index.ts", kind: "file" as const },
+        ],
+        truncated: false,
+      });
+    },
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await userEvent.click(editor);
+  await insertText("@no");
+  await expect
+    .element(page.getByRole("option", { name: /my notes file\.md/ }))
+    .toHaveAttribute("aria-selected", "true");
+
+  await insertText("t");
+  await vi.waitFor(() => expect(requestedQueries).toContain("not"));
+  releaseSecondSearch();
+
+  await expect
+    .element(page.getByRole("option", { name: /notes-résumé\.txt/ }))
+    .toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(editor).toHaveTextContent("notes-résumé.txt");
+});
+
+it("a folder dropped with the caret inside the prompt keeps its path", async () => {
+  const thread = threadWithHistory("folder-drop", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.keyboard("fix this bug{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+
+  const dropTarget = document.querySelector("[data-chat-workspace-drop-target]");
+  const folder = new File([], "reports");
+  // A real DataTransfer cannot hold a directory entry, so the drop carries a stand-in.
+  const folderDrag = (type: string) => {
+    const event = new DragEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", {
+      value: {
+        types: ["Files"],
+        files: [folder],
+        items: [
+          {
+            kind: "file",
+            getAsFile: () => folder,
+            webkitGetAsEntry: () => ({ isDirectory: true }),
+          },
+        ],
+        dropEffect: "none",
+      },
+    });
+    return event;
+  };
+  {
+    // Only what a drop reads; a fuller bridge would switch the whole app into desktop mode.
+    using _bridge = stubGlobal("desktopBridge", {
+      getLocalEnvironmentEnabled: () => true,
+      getLocalEnvironmentBootstraps: () => [],
+      getPathForFile: (file: File) => `/tmp/${file.name}`,
+      getWindowZoomFactor: () => 1,
+    });
+    await act(() => {
+      dropTarget?.dispatchEvent(folderDrag("dragenter"));
+    });
+    await act(() => {
+      dropTarget?.dispatchEvent(folderDrag("drop"));
+    });
+  }
+
+  await expect.element(page.getByRole("button", { name: "Preview /tmp/reports" })).toBeVisible();
+  expect(editor.element().textContent).toContain("fix this");
+});
+
+it("choice-only pending question keeps keyboard focus in the composer", async () => {
+  const thread = threadWithHistory("thread-choice-question-focus", 1);
+  const asking = threadWithQuestion("thread-choice-question-focus", "Pick an option?");
+  const [request] = asking.runtimeRequests ?? [];
+  const question = asking.items.at(-1);
+  if (!request || !question) throw new Error("threadWithQuestion has no question");
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using screen = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  using _focus = { [Symbol.dispose]: startWorkspaceFocus(router) };
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await expect.element(editor).toHaveFocus();
+
+  await emitThreadEvent(thread.id, { type: "turn-item.updated", payload: question });
+  await emitThreadEvent(thread.id, { type: "runtime-request.updated", payload: request });
+  await expect.element(page.getByText("Pick an option?")).toBeVisible();
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.container.querySelector('[data-pending-user-input-toggle="expanded"]'),
+    ),
+  );
 });

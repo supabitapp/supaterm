@@ -1,4 +1,5 @@
 import { UNFINISHED_DRIVE_PATH } from "@supaterm/shared/markdownWindowsPaths";
+import { parseUrl } from "@supaterm/shared/url";
 
 const SKIPPED_TAGS = new Set(["BUTTON", "INPUT", "SCRIPT", "STYLE", "TEMPLATE"]);
 const SKIPPED_CLASS_NAMES = ["select-none", "sr-only"];
@@ -176,8 +177,17 @@ function numberedListItems(list: Element): { item: Element; number: number }[] {
 function serializeList(list: Element, ordered: boolean, inTableCell: boolean): string {
   const items = numberedListItems(list);
   if (items.length === 0) return "";
+  // CommonMark markers stop at nine digits and only the first sets the numbering, so items
+  // counted on from a valid marker stay at the limit instead of turning into paragraph text.
+  let cap = Infinity;
   return `${items
-    .map(({ item, number }) => serializeListItem(item, ordered, number, inTableCell))
+    .map(({ item, number }, index) => {
+      if (index === 0 || item.hasAttribute("value")) {
+        cap = number <= 999_999_999 ? 999_999_999 : Infinity;
+        return serializeListItem(item, ordered, number, inTableCell);
+      }
+      return serializeListItem(item, ordered, Math.min(number, cap), inTableCell);
+    })
     .join("\n")}\n\n`;
 }
 
@@ -217,12 +227,14 @@ function serializeDetails(details: Element): string {
   const contentNode = details.querySelector(":scope > * [data-markdown-details-content]");
   const content = contentNode ? serializeChildren(contentNode).trim() : "";
   const open = details.getAttribute("data-markdown-details-open") === "true" ? " open" : "";
-  return `<details${open}>\n<summary>${summary}</summary>${content ? `\n\n${content}` : ""}\n</details>\n\n`;
+  return `<details${open}>\n<summary>${escapeHtml(summary)}</summary>${content ? `\n\n${content}` : ""}\n</details>\n\n`;
 }
 
 // Prose that would read as inline Markdown once pasted back: a backslash before punctuation,
-// backticks, brackets, and emphasis or strikethrough runs (user remark-gfm sets singleTilde: false).
-const INLINE_MARKDOWN = /\\(?=[!-/:-@[-`{-~\n]|$)|[`[\]]|\*+|_+|~{2,}/g;
+// backticks, brackets, tag or autolink starts, character references, and emphasis or strikethrough
+// runs (user remark-gfm sets singleTilde: false).
+const INLINE_MARKDOWN =
+  /\\(?=[!-/:-@[-`{-~\n]|$)|[`[\]]|<(?=[A-Za-z/!?])|&(?=#?[A-Za-z0-9]+;)|\*+|_+|~{2,}/g;
 const ESCAPED_PUNCTUATION = /\\([!-/:-@[-`{-~])/g;
 
 /** Escapes rendered prose so it parses back to the same text, leaving runs that cannot open or close. */
@@ -245,6 +257,12 @@ function escapeProse(text: string): string {
     });
   });
 }
+
+const sameWebUrl = (label: string, href: string) =>
+  /^https?:\/\/[^\s\p{C}<>`"\\]+(?<![?!.,:*_~';)])$/iu.test(label) &&
+  parseUrl(label)?.href === (parseUrl(href)?.href ?? null);
+const autolinksBare = (label: string, href: string) =>
+  /^https?:/i.test(href) ? sameWebUrl(label, href) : label === href;
 
 /** Restores link destinations only when the HTML and plain clipboard describe the same text. */
 export function restorePastedMarkdownLinks(plain: string, html: string): string {
@@ -314,14 +332,11 @@ export function restorePastedMarkdownLinks(plain: string, html: string): string 
     const href = destinations.get(node);
     if (href === undefined || start === undefined) continue;
     const label = plain.slice(start, end);
-    if (label === href) continue;
+    if (autolinksBare(label, href)) continue;
     const prefix = plain.slice(resultEnd, start).replace(/(?<!\\)((?:\\\\)*)([!\\])$/, "$1\\$2");
-    const destination = href.replaceAll("&", "&amp;");
     parts.push(
       prefix,
-      label.replace(/\S(?:[^\n]*\S)?/g, (line) =>
-        markdownAnchor(escapeProse(line), destination, false),
-      ),
+      label.replace(/\S(?:[^\n]*\S)?/g, (line) => markdownAnchor(escapeProse(line), href, false)),
     );
     resultEnd = end;
   }
@@ -330,7 +345,10 @@ export function restorePastedMarkdownLinks(plain: string, html: string): string 
 }
 
 function markdownAnchor(label: string, href: string, inTableCell: boolean): string {
-  const destination = escapeTablePipes(href.replace(/[\\()]/g, "\\$&"), inTableCell);
+  const destination = escapeTablePipes(
+    href.replace(/[\\()]/g, "\\$&").replaceAll("&", "&amp;"),
+    inTableCell,
+  );
   return `[${label}](${destination})`;
 }
 
@@ -341,10 +359,13 @@ function serializeAnchor(anchor: Element, inTableCell: boolean): string {
   const href = anchor.getAttribute("href") ?? "";
   if (!/^(?:https?:\/\/|mailto:)/i.test(href)) return content;
   const label = content.trim();
-  if (!label) return "";
+  if (!label) return content;
+  // Markdown keeps spaces inside a label, so a padded link pastes back as it rendered.
+  if (label !== content) return markdownAnchor(content, href, inTableCell);
   // The label arrives escaped; a bare address goes out as shown, since GFM links it again.
   const shown = label.replace(ESCAPED_PUNCTUATION, "$1");
-  if (shown === href) return escapeTablePipes(href, inTableCell);
+  const bare = !/&#?[A-Za-z0-9]+;/.test(href) && autolinksBare(shown, href);
+  if (bare) return escapeTablePipes(shown, inTableCell);
   // GFM autolinks a bare address only when it fits this shape.
   if (href === `mailto:${shown}` && /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?<=[a-zA-Z])$/.test(shown))
     return shown;
@@ -395,7 +416,10 @@ function serializeNode(node: Node, inTableCell = false): string {
 
   const headingLevel = /^H([1-6])$/.exec(element.tagName)?.[1];
   if (headingLevel) {
-    return `${"#".repeat(Number(headingLevel))} ${serializeChildren(element, inTableCell).trim()}\n\n`;
+    const content = serializeChildren(element, inTableCell)
+      .trim()
+      .replace(/(^|[ \t])(#+)$/, "$1\\$2");
+    return `${"#".repeat(Number(headingLevel))} ${content}\n\n`;
   }
 
   switch (element.tagName) {

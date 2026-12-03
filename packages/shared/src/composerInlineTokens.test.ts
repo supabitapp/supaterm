@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { collectComposerInlineTokens, composerMathRanges } from "./composerInlineTokens.ts";
+import {
+  collectComposerInlineTokens,
+  composerMathRanges,
+  restoreTrailingTokenSpace,
+} from "./composerInlineTokens.ts";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
 
 describe("collectComposerInlineTokens", () => {
@@ -281,5 +285,24 @@ describe("collectComposerInlineTokens", () => {
     expect(composerMathRanges(`${link} sets $x_i$`).map((formula) => formula.source)).toEqual([
       "$x_i$",
     ]);
+  });
+});
+
+describe("restoreTrailingTokenSpace", () => {
+  const collect = (text: string) => collectComposerInlineTokens(text);
+
+  it("gives a sent prompt's trailing skill or mention back the space that makes it a chip", () => {
+    expect(restoreTrailingTokenSpace("use $ui-taste $ui-ux-pro-max", collect)).toBe(
+      "use $ui-taste $ui-ux-pro-max ",
+    );
+    expect(restoreTrailingTokenSpace("look at @AGENTS.md", collect)).toBe("look at @AGENTS.md ");
+  });
+
+  it("leaves prose, prices, and formulas as sent", () => {
+    expect(restoreTrailingTokenSpace("use $ui-taste please", collect)).toBe("use $ui-taste please");
+    expect(restoreTrailingTokenSpace("it costs $5", collect)).toBe("it costs $5");
+    expect(restoreTrailingTokenSpace("solve $x + y$", collect)).toBe("solve $x + y$");
+    const chipsAtEnd = (text: string) => [{ end: text.trimEnd().length }];
+    expect(restoreTrailingTokenSpace("already a chip", chipsAtEnd)).toBe("already a chip");
   });
 });

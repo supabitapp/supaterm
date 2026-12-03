@@ -767,12 +767,15 @@ function remarkNormalizeLinksAndTagInlineCode() {
 }
 
 export function shouldPreserveAssistantLineBreaks(text: string): boolean {
-  return /^★ Insight(?:\s|─)/mu.test(text);
+  return /^★ Insight(?:\s|─)/mu.test(text.replace(/^\uFEFF/u, ""));
 }
 
 export function remarkAssistantInsights(this: Processor) {
   return (tree: Root, file: { value: unknown }) => {
-    const source = String(file.value);
+    const text = String(file.value);
+    // Positions skip the one leading BOM the parser consumes; the reparse keeps it for that.
+    const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+    const source = text.slice(bom.length);
     if (!source.includes("★ Insight")) return;
     const protectedRanges: { start: number; end: number; code: boolean }[] = [];
     const inspect = (node: RootContent | PhrasingContent) => {
@@ -826,7 +829,7 @@ export function remarkAssistantInsights(this: Processor) {
     });
     if (starts.size === 0) return;
     // oxlint-disable-next-line no-this-in-exported-function -- unified binds the processor when installing plugins.
-    const parsed = this.parse(lines.join("")) as Root;
+    const parsed = this.parse(bom + lines.join("")) as Root;
     const restorePosition = (node: RootContent | PhrasingContent) => {
       if (node.position) {
         for (const point of [node.position.start, node.position.end]) {

@@ -1,7 +1,7 @@
 import { parsePullRequestAnchor } from "@supaterm/shared/pullRequestAnchor";
 import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type MouseEvent } from "react";
 
 import {
@@ -66,9 +66,9 @@ export function pullRequestLinkPanelTarget(input: {
 
 function shouldOpenPullRequestExternally(
   event: Pick<MouseEvent<HTMLElement>, "metaKey" | "ctrlKey"> &
-    Partial<Pick<MouseEvent<HTMLElement>, "button">>,
+    Partial<Pick<MouseEvent<HTMLElement>, "button" | "shiftKey" | "altKey">>,
 ): boolean {
-  return event.metaKey || event.ctrlKey || event.button === 1;
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1;
 }
 
 export function useOpenChangeRequestLink(
@@ -86,6 +86,7 @@ export function useOpenChangeRequestLink(
   onCommitUnavailable?: () => void,
 ) => boolean {
   const navigate = useNavigate();
+  const router = useRouter();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const openInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const ignoreWhitespace = useClientSettings((settings) => settings.diffIgnoreWhitespace);
@@ -165,8 +166,6 @@ export function useOpenChangeRequestLink(
         : null;
     const identity = commitProject?.repositoryIdentity;
     const parsedCommit = sourceControlClients.parseCommitUrl(targetUrl, identity?.provider);
-    // Shift and Alt keep their browser meaning (new window, download) on commit links.
-    if (parsedCommit !== null && (event.shiftKey || event.altKey)) return false;
     // A plain commit link stays a workspace commit; one naming a file or line opens the PR's diff.
     const anchor = parsePullRequestAnchor(targetUrl);
     if (anchor !== null && anchor.kind !== "code" && openPullRequest()) {
@@ -188,6 +187,12 @@ export function useOpenChangeRequestLink(
       event.preventDefault();
       event.stopPropagation();
       const userActionRevision = useRightPanelStore.getState().markUserAction(resolvedThreadRef);
+      const isLatestOpen = takeLatestDeferredLinkOpen();
+      // Leaving the thread cancels the open for good, so returning before the lookup ends cannot revive it.
+      let leftThread = false;
+      const stopWatchingRoute = router.subscribe("onBeforeLoad", ({ pathChanged }) => {
+        if (pathChanged) leftThread = true;
+      });
       const baseRef = selectThreadBranchBaseRef(useDiffPanelStore.getState(), resolvedThreadRef);
       const selection = selectThreadDiffPanelSelection(
         useDiffPanelStore.getState().byThreadKey,
@@ -204,6 +209,8 @@ export function useOpenChangeRequestLink(
       })
         .then((result) => {
           if (
+            leftThread ||
+            !isLatestOpen() ||
             useRightPanelStore.getState().getUserActionRevision(resolvedThreadRef) !==
               userActionRevision ||
             selectThreadDiffPanelSelection(
@@ -249,7 +256,8 @@ export function useOpenChangeRequestLink(
             threadRef: resolvedThreadRef,
           });
         })
-        .catch((error: unknown) => console.error(error));
+        .catch((error: unknown) => console.error(error))
+        .finally(stopWatchingRoute);
       return true;
     }
     if (!openPullRequest()) return false;
@@ -257,6 +265,31 @@ export function useOpenChangeRequestLink(
     event.stopPropagation();
     return true;
   };
+}
+
+let latestDeferredLinkOpen = 0;
+
+// Every link open that waits on a lookup takes a place here; only the newest may apply its result.
+function takeLatestDeferredLinkOpen(): () => boolean {
+  const open = ++latestDeferredLinkOpen;
+  return () => open === latestDeferredLinkOpen;
+}
+
+function panelUnchangedSinceNow(panel: ScopedThreadRef): () => boolean {
+  const revision = useRightPanelStore.getState().getUserActionRevision(panel);
+  return () => useRightPanelStore.getState().getUserActionRevision(panel) === revision;
+}
+
+/**
+ * Starts a link open that waits on a lookup. The returned check is false once the user has started
+ * another such open, opened, closed or navigated somewhere else, so a slow lookup cannot take over
+ * a newer destination.
+ */
+export function startDeferredChangeRequestLinkOpen(panel?: ScopedThreadRef): () => boolean {
+  const isLatestOpen = takeLatestDeferredLinkOpen();
+  const isPanelUnchanged = panel === undefined ? () => true : panelUnchangedSinceNow(panel);
+  const location = window.location.href;
+  return () => isLatestOpen() && window.location.href === location && isPanelUnchanged();
 }
 
 export function useOpenPrLink(threadRef?: ScopedThreadRef) {

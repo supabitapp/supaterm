@@ -27,6 +27,7 @@ import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
 } from "@supaterm/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { Atom } from "effect/reactivity";
 import type { RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -45,6 +46,7 @@ import {
   releaseDraftAttachments,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import {
   buildMessageContext,
   takeReplyFromText,
@@ -307,10 +309,12 @@ export function useQueuedRunEdit(input: {
     const target = queuedRunEditDraftId(routeThreadRef, request.runId);
     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
     const context = message?.context;
-    const { text, reply } = takeReplyFromText(
+    const taken = takeReplyFromText(
       stripAttachmentOnlyBootstrapPrompt(request.text),
       context?.records ?? [],
     );
+    const { reply } = taken;
+    const text = restoreTrailingTokenSpace(taken.text, collectComposerPromptInlineTokens);
     const referenced = new Set(collectInlineContextIds(text));
     const store = useComposerDraftStore.getState();
     store.clearComposerContent(target);

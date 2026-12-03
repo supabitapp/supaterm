@@ -19,6 +19,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { isInSidebarScope, type SidebarScope } from "~/sidebarProjectGrouping";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
@@ -188,7 +189,10 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               {props.project ? (
                 <ProjectFavicon project={props.project} className="size-4 shrink-0" />
               ) : null}
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
+              <span
+                className="min-w-0 flex-1 truncate text-start text-sm font-medium text-foreground/90"
+                dir={markdownProseDirection(preview)}
+              >
                 {preview}
               </span>
               <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end">

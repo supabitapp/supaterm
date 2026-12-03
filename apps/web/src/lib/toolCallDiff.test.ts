@@ -166,6 +166,15 @@ describe("toolCallDiff", () => {
     expect(paths(windows)).toEqual(["src\\a.ts"]);
   });
 
+  it.each(['/repo"name', "/repo\tname"])("relativizes synthesized headers under %j", (root) => {
+    const diffStr = "@@ -1 +1 @@\n-x\n+y\n";
+    const { patch } = toolCallDiff({ fileName: `${root}/src/a.ts`, diffStr }, root);
+    const rendered = getRenderablePatch(patch);
+    if (rendered?.kind !== "files") throw new Error("Expected a file diff");
+    expect(patch?.endsWith(diffStr)).toBe(true);
+    expect(rendered.files.map(resolveFileDiffPath)).toEqual(["src/a.ts"]);
+  });
+
   it("preserves complete patches and unsupported provider output", () => {
     for (const operation of ["add", "delete"]) {
       const diffStr = [

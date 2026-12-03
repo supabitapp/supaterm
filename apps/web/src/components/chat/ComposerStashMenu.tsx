@@ -7,6 +7,7 @@ import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTo
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { RelativeTime } from "../RelativeTime";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { type PromptStashEntry } from "../../promptStashStore";
 import { InlineConfirmIcon, InlineConfirmTooltip } from "../InlineConfirm";
 import { Button } from "../ui/button";
@@ -17,6 +18,26 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 const SNIPPET_MAX_CHARS = 90;
+
+// A stash action can close the menu before the held key stops repeating.
+function suppressHeldKey(key: "Backspace" | "Enter", composerForm: HTMLFormElement | null) {
+  const heldKey = new AbortController();
+  const capture = { capture: true, signal: heldKey.signal };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== key) return;
+    // A fresh press also clears the listener if the browser missed the keyup.
+    if (event.type === "keyup" || !event.repeat) {
+      heldKey.abort();
+      return;
+    }
+    if (!(event.target instanceof Node && composerForm?.contains(event.target))) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("keydown", onKey, capture);
+  window.addEventListener("keyup", onKey, capture);
+  window.addEventListener("blur", () => heldKey.abort(), { signal: heldKey.signal });
+}
 
 function missingImageCount(entry: PromptStashEntry): number {
   return entry.droppedImageNames.length + (entry.unreadableImageNames?.length ?? 0);
@@ -142,6 +163,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         if (entries.length === 0) return;
+        if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
         event.preventDefault();
         event.stopPropagation();
         const currentIndex = entries.findIndex((entry) => entry.id === highlightedEntry?.id);
@@ -158,12 +180,25 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         return;
       }
       if (event.key === "Enter") {
+        if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) {
+          // A focused restore button would otherwise fire its native click.
+          if (
+            target instanceof Element &&
+            drawerRef.current?.contains(target) &&
+            target.closest("[data-stash-restore]")
+          ) {
+            event.preventDefault();
+          }
+          return;
+        }
         if (event.target instanceof HTMLElement && event.target.closest("button")) {
           return;
         }
         if (!highlightedEntry) return;
         event.preventDefault();
         event.stopPropagation();
+        if (event.repeat) return;
+        suppressHeldKey("Enter", composerFormRef.current);
         onRestore(highlightedEntry);
         return;
       }
@@ -171,6 +206,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         if (!highlightedEntry) return;
         event.preventDefault();
         event.stopPropagation();
+        if (event.repeat) return;
+        suppressHeldKey("Backspace", composerFormRef.current);
         onDelete(highlightedEntry);
       }
     };
@@ -295,7 +332,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 <ComposerBanner.Content>
                   <button
                     type="button"
-                    className="min-w-0 flex-1 cursor-pointer truncate text-left text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                    className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                    dir={markdownProseDirection(stashEntrySnippet(entry, messages))}
                     data-stash-restore={entry.id}
                     aria-label={gt("Restore stashed prompt: {snippet}", {
                       snippet: stashEntrySnippet(entry, messages),

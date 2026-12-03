@@ -1,4 +1,3 @@
-import type { PreviewAnnotationPayload } from "@supaterm/contracts";
 import type { ComposerTrigger } from "@supaterm/shared/composerTrigger";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
@@ -18,18 +17,16 @@ import { composerTargetKey } from "../../composerDraftStore";
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import {
-  buildComposerPromptHistoryEntries,
   NO_PROMPT_HISTORY_MENTIONS,
   stepComposerPromptHistory,
+  type ComposerPromptHistory,
   type ComposerPromptHistoryMentions,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
-import type { PendingUserInput } from "../../session-logic";
 import {
   resolveComposerDispatchMode,
   type ComposerDispatchMode,
 } from "@supaterm/client-runtime/state/composer-dispatch";
-import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 
 /**
@@ -49,19 +46,15 @@ export function composerCommandKeyHandler(input: {
   readonly isSoftwareKeyboardOpen: boolean;
   readonly isLiteralPendingAnswer: boolean;
   readonly isEditingQueuedMessage: boolean;
-  readonly pendingUserInputs: ReadonlyArray<PendingUserInput>;
-  readonly promptHistoryEntries: ChatComposerProps["promptHistoryEntries"];
+  readonly readPromptHistory: ChatComposerProps["readPromptHistory"];
+  readonly canRecallPromptHistory: (targetKey: string, edge: "start" | "end") => boolean;
+  readonly pendingPromptHistoryRef: RefObject<{ targetKey: string } | null>;
   readonly promptHistoryPositionRef: RefObject<{
     targetKey: string;
     position: ComposerPromptHistoryPosition;
   } | null>;
   readonly composerDraftTarget: ChatComposerProps["composerDraftTarget"];
   readonly promptRef: ChatComposerProps["promptRef"];
-  readonly composerImagesRef: ChatComposerProps["composerImagesRef"];
-  readonly composerFilesRef: ChatComposerProps["composerFilesRef"];
-  readonly composerTerminalContextsRef: ChatComposerProps["composerTerminalContextsRef"];
-  readonly composerPreviewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
-  readonly composerReviewComments: ReadonlyArray<ReviewCommentContext>;
   /** The predicted next prompt, offered only while it shows in the empty composer. */
   readonly promptSuggestion: { readonly text: string; readonly dismiss: () => void } | null;
   readonly composerEditorRef: RefObject<ComposerPromptEditorHandle | null>;
@@ -108,16 +101,12 @@ export function composerCommandKeyHandler(input: {
     isSoftwareKeyboardOpen,
     isLiteralPendingAnswer,
     isEditingQueuedMessage,
-    pendingUserInputs,
-    promptHistoryEntries,
+    readPromptHistory,
+    canRecallPromptHistory,
+    pendingPromptHistoryRef,
     promptHistoryPositionRef,
     composerDraftTarget,
     promptRef,
-    composerImagesRef,
-    composerFilesRef,
-    composerTerminalContextsRef,
-    composerPreviewAnnotations,
-    composerReviewComments,
     promptSuggestion,
     composerEditorRef,
     composerMenuItemsRef,
@@ -161,48 +150,67 @@ export function composerCommandKeyHandler(input: {
     if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) {
       return false;
     }
-    if (pendingUserInputs.length > 0) return false;
-    if (
-      composerImagesRef.current.length > 0 ||
-      composerFilesRef.current.length > 0 ||
-      composerTerminalContextsRef.current.length > 0 ||
-      composerPreviewAnnotations.length > 0 ||
-      composerReviewComments.length > 0
-    ) {
-      return false;
-    }
+    const edge = direction === "backward" ? "start" : "end";
+    if (!canRecallPromptHistory(promptHistoryTargetKey, edge)) return false;
+    const currentPrompt = promptRef.current;
     const recalled = promptHistoryPositionRef.current;
     // Sending a recalled prompt clears the composer without clearing the ref.
     const position =
-      recalled?.targetKey === promptHistoryTargetKey &&
-      recalled.position.recalled === promptRef.current
+      recalled?.targetKey === promptHistoryTargetKey && recalled.position.recalled === currentPrompt
         ? recalled.position
         : null;
-    if (position === null && promptRef.current.length > 0) {
-      return false;
-    }
-    const editor = composerEditorRef.current;
-    if (!editor?.isCaretOnVisualEdge(direction === "backward" ? "start" : "end")) {
-      return false;
-    }
+    if (position === null && currentPrompt.length > 0) return false;
     // A queued message is newer than anything sent, so it comes before history.
     if (direction === "backward" && position === null && onEditLatestQueuedMessage(event.repeat)) {
       return true;
     }
-    const step = stepComposerPromptHistory({
-      direction,
-      // Built on the keypress, not per render: the timeline changes on every streamed delta.
-      entries: buildComposerPromptHistoryEntries(
-        promptHistoryEntries.flatMap((entry) => (entry.kind === "message" ? [entry.message] : [])),
-      ),
-      position,
-      currentPrompt: promptRef.current,
-    });
-    if (!step) return false;
-    promptHistoryPositionRef.current = step.position
-      ? { targetKey: promptHistoryTargetKey, position: step.position }
-      : null;
-    replacePromptFromHistory(step.prompt, step.mentions);
+
+    if (direction === "forward") {
+      pendingPromptHistoryRef.current = null;
+    } else if (pendingPromptHistoryRef.current?.targetKey === promptHistoryTargetKey) {
+      return true;
+    }
+
+    const recallStep = (history: ComposerPromptHistory) => {
+      const step = stepComposerPromptHistory({
+        direction,
+        entries: history.entries,
+        position,
+        currentPrompt,
+      });
+      if (!step) return false;
+      promptHistoryPositionRef.current = step.position
+        ? { targetKey: promptHistoryTargetKey, position: step.position }
+        : null;
+      replacePromptFromHistory(step.prompt, step.mentions);
+      return true;
+    };
+    const history = readPromptHistory();
+    if (recallStep(history)) return true;
+    if (direction === "forward" || history.earlier === null) return false;
+
+    const target = event.target;
+    const request = { targetKey: promptHistoryTargetKey };
+    pendingPromptHistoryRef.current = request;
+    void (async () => {
+      let earlier = history.earlier;
+      while (earlier !== null) {
+        await earlier.load();
+        if (
+          pendingPromptHistoryRef.current !== request ||
+          promptHistoryPositionRef.current !== recalled ||
+          promptRef.current !== currentPrompt ||
+          !(target instanceof HTMLElement) ||
+          target.ownerDocument.activeElement !== target ||
+          !canRecallPromptHistory(promptHistoryTargetKey, edge)
+        )
+          break;
+        const next = readPromptHistory();
+        if (recallStep(next) || next.earlier?.cursor === earlier.cursor) break;
+        earlier = next.earlier;
+      }
+      if (pendingPromptHistoryRef.current === request) pendingPromptHistoryRef.current = null;
+    })();
     return true;
   };
 

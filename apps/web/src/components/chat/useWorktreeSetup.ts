@@ -1,11 +1,5 @@
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  RunId,
-  ScopedThreadRef,
-  ThreadId,
-  WorktreeSetupSnapshot,
-} from "@supaterm/contracts";
+import type { EnvironmentId, RunId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useState } from "react";
@@ -17,7 +11,12 @@ import { vcsEnvironment } from "../../state/vcs";
 import { useTerminalUiStateStore } from "../../terminalUiStateStore";
 import type { Thread } from "../../types";
 import { focusTerminal } from "../../lib/terminalFocus";
-import { resolveVisibleWorktreeSetup, resolveWorktreeSetupProgress } from "../ChatView.logic";
+import {
+  holdWorktreeSetupSnapshot,
+  resolveVisibleWorktreeSetup,
+  resolveWorktreeSetupProgress,
+  type HeldWorktreeSetup,
+} from "../ChatView.logic";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 
 /** Runs with a workspace preparation retry in flight, across ChatView instances. */
@@ -40,7 +39,7 @@ export function useWorktreeSetup(input: {
   readonly activityRun: Thread["latestRun"] | null;
   // A send the server queues behind the setup run, or the outbox behind the pending task.
   readonly sendQueuesBehindSetup: boolean;
-  readonly followUpSent: boolean;
+  readonly userMessages: ReadonlyArray<{ readonly id: string; readonly createdAt: string }>;
 }) {
   const {
     routeThreadRef,
@@ -50,7 +49,7 @@ export function useWorktreeSetup(input: {
     serverProjection,
     activityRun,
     sendQueuesBehindSetup,
-    followUpSent,
+    userMessages,
   } = input;
   const cancelWorktreeSetup = useAtomCommand(vcsEnvironment.cancelWorktreeSetup, {
     reportFailure: false,
@@ -66,51 +65,57 @@ export function useWorktreeSetup(input: {
   // Last live snapshot from the setup stream. The server drops a finished
   // snapshot after a grace period and emits null; holding it here bridges the
   // gap until the settled activity arrives on the thread projection.
-  const [heldSnapshot, setHeldSnapshot] = useState<WorktreeSetupSnapshot | null>(null);
+  const [held, setHeld] = useState<HeldWorktreeSetup | null>(null);
   const started = startedSetup !== null && startedSetup.ownerKey === ownerKey;
   // Keep the sending environment during local draft setup; revisiting a
   // canonical thread subscribes by its durable identity.
   const target = started ? startedSetup : routeThreadRef;
   const runPreparing = activityRun?.status === "preparing";
+  // Keyed by content so the timeline context only changes when a retry appears or clears.
+  const retryableRunIdsKey = [
+    ...workspacePreparationRetryRunIds(
+      serverProjection?.runs ?? [],
+      serverProjection?.turnItems ?? [],
+    ),
+  ].join("\n");
   const snapshotQuery = useEnvironmentQuery(
     started ||
       (activeThread?.id === routeThreadRef.threadId &&
-        (runPreparing || activeThread.worktreePath !== null))
+        (runPreparing || activeThread.worktreePath !== null || retryableRunIdsKey !== ""))
       ? vcsEnvironment.worktreeSetup({
           environmentId: target.environmentId,
           input: { threadId: target.threadId },
         })
       : null,
   );
-  const latestSnapshot = snapshotQuery.data;
+  const latestSnapshot = snapshotQuery.isSuccess ? snapshotQuery.data : undefined;
   // A newer snapshot replaces the held one; a late older one for the same
   // thread does not. Switching routes drops it.
   const routeThreadKey = scopedThreadKey(routeThreadRef);
-  const [heldSource, setHeldSource] = useState({ latest: latestSnapshot, routeThreadKey });
+  const [heldSource, setHeldSource] = useState<{
+    readonly latest: typeof latestSnapshot;
+    readonly routeThreadKey: string;
+  }>({ latest: undefined, routeThreadKey });
   if (heldSource.routeThreadKey !== routeThreadKey) {
     setHeldSource({ latest: latestSnapshot, routeThreadKey });
-    setHeldSnapshot(null);
+    setHeld(null);
   } else if (heldSource.latest !== latestSnapshot) {
     setHeldSource({ latest: latestSnapshot, routeThreadKey });
-    if (latestSnapshot) {
-      setHeldSnapshot((current) =>
-        current?.threadId === latestSnapshot.threadId && current.sequence > latestSnapshot.sequence
-          ? current
-          : latestSnapshot,
-      );
+    if (latestSnapshot !== undefined) {
+      setHeld((current) => holdWorktreeSetupSnapshot(current, latestSnapshot));
     }
   }
   const { snapshot: liveSnapshot, isPreparingWorktree } = resolveWorktreeSetupProgress({
     threadId: target.threadId,
     runStatus: activityRun?.status,
     latest: latestSnapshot,
-    held: heldSnapshot,
+    held: held?.snapshot ?? null,
   });
   const worktreeSetup = resolveVisibleWorktreeSetup({
     live: liveSnapshot,
     recorded: null,
     runs: serverProjection?.runs ?? [],
-    followUpSent,
+    userMessages,
   });
   // Sends wait for the agent handoff, not the setup script, so a follow-up is never held behind a
   // slow install. The starting session stands in until the first snapshot arrives.
@@ -120,13 +125,6 @@ export function useWorktreeSetup(input: {
       ? worktreeSetup.phase === "running" && !worktreeSetupAgentStarted(worktreeSetup)
       : isPreparingWorktree);
 
-  // Keyed by content so the timeline context only changes when a retry appears or clears.
-  const retryableRunIdsKey = [
-    ...workspacePreparationRetryRunIds(
-      serverProjection?.runs ?? [],
-      serverProjection?.turnItems ?? [],
-    ),
-  ].join("\n");
   const [retryableRunIds, setRetryableRunIds] = useState(() => ({
     key: retryableRunIdsKey,
     ids: new Set(retryableRunIdsKey === "" ? [] : (retryableRunIdsKey.split("\n") as RunId[])),

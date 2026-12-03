@@ -45,7 +45,10 @@ describe("planThreadUndo", () => {
   it("re-pins before restoring the snooze that pinning clears", () => {
     expect(
       planThreadUndo("unpin", { pinOrderKey: null, snoozedUntil: "2099-01-01T09:00:00.000Z" }),
-    ).toEqual([{ action: "pin" }, { action: "snooze", snoozedUntil: "2099-01-01T09:00:00.000Z" }]);
+    ).toEqual([
+      { action: "pin", orderKey: null },
+      { action: "snooze", snoozedUntil: "2099-01-01T09:00:00.000Z" },
+    ]);
     expect(planThreadUndo("snooze")).toEqual([{ action: "unsnooze" }]);
   });
 });

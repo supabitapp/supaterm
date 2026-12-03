@@ -18,6 +18,7 @@ import {
   stepComposerPromptHistory,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },
@@ -151,6 +152,16 @@ describe("buildComposerPromptHistoryEntries", () => {
       currentPrompt: "",
     });
     expect(recalled?.mentions).toEqual({ referenceContexts: [thread, model] });
+  });
+
+  it("gives a recalled message ending in a file chip the space that keeps it a chip", () => {
+    const [entry] = buildComposerPromptHistoryEntries([
+      { id: "m1", role: "user", text: "Check @README.md" },
+    ]);
+    expect(entry?.prompt).toBe("Check @README.md ");
+    expect(collectComposerPromptInlineTokens(entry!.prompt).map((token) => token.source)).toEqual([
+      "@README.md",
+    ]);
   });
 
   it("skips messages sent by automations, agents, and Supaterm", () => {

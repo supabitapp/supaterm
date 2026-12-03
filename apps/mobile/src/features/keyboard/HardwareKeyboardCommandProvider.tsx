@@ -193,7 +193,7 @@ export function HardwareKeyboardCommandProvider({
           input: {
             ...source,
             targetThreadId,
-            title: `${activeThread.title} fork`,
+            title: m(msg("{title} fork", { title: activeThread.title })),
             creationSource: "mobile",
           },
         })
