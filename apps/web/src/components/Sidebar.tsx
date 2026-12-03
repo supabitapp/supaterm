@@ -1154,6 +1154,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
+  // An unsent draft lists no row but is still a route, so returning to the
+  // previous thread counts as a new route; null is left for Settings' gap.
+  const routeRevealKey =
+    routeRowThreadKey === null && routeTarget?.kind === "draft"
+      ? `draft:${routeTarget.draftId}`
+      : routeRowThreadKey;
+
   const delegatedUnderParent = useDelegatedUnderParent();
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
@@ -1161,11 +1168,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // already lists the row; the active row's ref callback scrolls to it.
   const { widensScope: revealWidensScope } = resolveSidebarRouteReveal({
     reveal: routeReveal,
-    routeKey: routeRowThreadKey,
+    routeKey: routeRevealKey,
     routeKeyInPlace,
     scope: chosenScope,
     delegatedUnderParent,
-    findThread: (key) => threads.find((candidate) => threadShellKey(candidate) === key),
+    // An unsent draft's key names no thread, so it never scans the list.
+    findThread: (key) =>
+      key === routeRowThreadKey
+        ? threads.find((candidate) => threadShellKey(candidate) === key)
+        : undefined,
   });
   const sidebarScope = revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope;
   const {
@@ -1189,7 +1200,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedEnvironmentScopeId,
     setPersistedProjectScopeKeys,
   ]);
-  const revealActiveRow = useActiveRowReveal(routeReveal, routeRowThreadKey, routeKeyInPlace);
+  const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const scopeKey =
     scopedEnvironmentId === null && projectScopeKeys.length === 0
       ? null
