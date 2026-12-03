@@ -1,11 +1,12 @@
 import type { KeybindingCommand } from "@supaterm/contracts";
 import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
-import { useEffect } from "react";
-import { expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { useEffect, useState } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
+import { RightPanelSheet } from "../RightPanelSheet";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useChatShortcuts } from "./useChatShortcuts";
 
@@ -214,4 +215,51 @@ it.each([
   input.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(prevented);
   expect(received).toEqual(prevented ? [] : [key]);
+});
+
+it("lets Escape close the narrow right panel instead of stopping the thread", async () => {
+  const ran: string[] = [];
+  function ChatWithEscapeStop() {
+    const [open, setOpen] = useState(true);
+    useChatShortcuts({
+      enabled: true,
+      isInputOwner: () => true,
+      keybindings: compileResolvedKeybindingsConfig([{ key: "escape", command: "thread.stop" }]),
+      scriptKeybindings: [],
+      getShortcutContext: () => shortcutContext,
+      threadFindActive: false,
+      composerRef: { current: null },
+      branchToolbarRef: { current: null },
+      composerShortcutAvailability: { draftProjectControls: true, branchPicker: true },
+      closeThreadFind: () => {},
+      commands: { "thread.stop": () => void ran.push("stop") },
+      fallback: () => undefined,
+    });
+    return (
+      <RightPanelSheet
+        open={open}
+        animationDurationMs={0}
+        onClose={() => {
+          ran.push("close");
+          setOpen(false);
+        }}
+      >
+        <button type="button">Close Files</button>
+      </RightPanelSheet>
+    );
+  }
+  await using _screen = await render(<ChatWithEscapeStop />, options);
+  const panel = page.getByRole("dialog", { name: "Workspace panel" });
+  const closeFiles = panel.getByRole("button", { name: "Close Files" });
+  (closeFiles.element() as HTMLElement).focus();
+  await expect.element(closeFiles).toHaveFocus();
+
+  await userEvent.keyboard("{Escape}");
+
+  await vi.waitFor(() => expect(ran).toEqual(["close"]));
+  await expect.element(panel).not.toBeInTheDocument();
+
+  await userEvent.keyboard("{Escape}");
+
+  await vi.waitFor(() => expect(ran).toEqual(["close", "stop"]));
 });

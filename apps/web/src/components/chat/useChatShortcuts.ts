@@ -11,7 +11,10 @@ import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/termin
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { type CommandInvocation, registerCommands } from "../../shortcuts/dispatcher";
 import type { BranchToolbarHandle } from "../BranchToolbar";
-import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
+import {
+  shouldTypeToFocusComposer,
+  TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+} from "./composerFocusRedirect";
 import { composerShortcutCommands, type ComposerShortcutAvailability } from "./composerShortcuts";
 
 /**
@@ -86,6 +89,13 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const runCommand = useEffectEvent((command: KeybindingCommand, invocation: CommandInvocation) => {
     // Escape belongs to thread find while it is open, whatever else it is bound to.
     if (input.threadFindActive && invocation.event?.key === "Escape") return false;
+    // Escape dismisses any open layer, the narrow right panel sheet included, before it stops.
+    if (
+      command === "thread.stop" &&
+      invocation.event?.key === "Escape" &&
+      document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
+    )
+      return false;
     const run =
       input.commands[command] ??
       composerShortcutCommands(
