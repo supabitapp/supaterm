@@ -36,6 +36,10 @@ export function WorktreeBaseBranchPicker({
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  if (disabled && open) {
+    setOpen(false);
+    setQuery("");
+  }
   const refreshLocalStatusForPicker = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
     reportFailure: false,
   });
@@ -97,7 +101,7 @@ export function WorktreeBaseBranchPicker({
       value={value || null}
       query={query}
       onQueryChange={setQuery}
-      open={open && !disabled}
+      open={open}
       onOpenChange={handleOpenChange}
       onSelectItem={(name) => {
         onValueChange(name);
