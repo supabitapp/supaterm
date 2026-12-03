@@ -104,7 +104,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
      docked sheets, a desktop page shown in the right panel sheet (47, see
      RightPanelSheet.tsx), then the floating preview player (47–49, see
      previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up), including the
-     thread details card when it opens as a popover. */
+     thread details card when it opens as a popover and the composer suggestion menu. */
   --z-sheet: 46;
   --glass-blur: 12px;
   --glass-opacity: 80%;
