@@ -30,10 +30,14 @@ export function useWorktreeSetup(input: {
         })
       : null,
   );
-  const next = resolveWorktreeSetupSnapshot(input.threadId, query.data, current);
+  const next = resolveWorktreeSetupSnapshot(
+    input.threadId,
+    query.isSuccess ? query.data : undefined,
+    current,
+  );
   // Set during render so each emission commits once; the resolver returns `current` by identity
   // on the next pass, which ends the update.
-  if (next && next !== current) setHeld({ key, hold: next });
+  if (next !== current) setHeld(next ? { key, hold: next } : null);
   return resolveVisibleWorktreeSetup({
     live: next?.snapshot ?? null,
     recorded: null,
