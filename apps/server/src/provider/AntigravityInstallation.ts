@@ -215,6 +215,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
         while: (error) =>
           error.reason._tag === "PermissionDenied" ||
           error.reason._tag === "Busy" ||
+          error.reason._tag === "DirectoryNotEmpty" ||
           error.reason._tag === "Unknown",
       }),
     );

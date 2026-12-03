@@ -1335,6 +1335,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
     }),
   );
 
+  it.effect("retries a transient non-empty directory error on Windows removal", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const removalFailed = yield* Deferred.make<void>();
+      let failRemovalOf: string | null = null;
+      const { installation } = yield* makeHarness({
+        platform: "win32",
+        previous: true,
+        fileSystem: FileSystem.FileSystem.of({
+          ...fs,
+          remove: (target, options) =>
+            Effect.suspend(() => {
+              if (target !== failRemovalOf) return fs.remove(target, options);
+              failRemovalOf = null;
+              return fs
+                .remove(target)
+                .pipe(Effect.tapError(() => Deferred.succeed(removalFailed, undefined)));
+            }),
+        }),
+      });
+      failRemovalOf = installation.managedDirectory;
+
+      const removing = yield* installation.remove().pipe(Effect.forkChild);
+      yield* Deferred.await(removalFailed);
+      yield* TestClock.adjust("250 millis");
+      yield* Fiber.join(removing);
+
+      expect(yield* fs.exists(installation.managedDirectory)).toBe(false);
+    }),
+  );
+
   it.effect("reports unsupported hosts without downloading or changing state", () =>
     Effect.gen(function* () {
       const { installation, requests } = yield* makeHarness({ asset: null, platform: "darwin" });
