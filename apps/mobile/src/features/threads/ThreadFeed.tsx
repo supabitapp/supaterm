@@ -271,6 +271,7 @@ import {
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   messageFoldRunId,
+  threadFeedEntryMatchesSource,
 } from "../../lib/threadActivity";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { type ThreadWorkGroupScrollPosition } from "./thread-feed-scroll-position";
@@ -2013,7 +2014,7 @@ function renderFeedEntry(
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
     readonly renderMarkdownImage: MarkdownImageRenderer;
     readonly renderViewedImage: MarkdownImageRenderer;
-    readonly renderReasoning: (text: string) => ReactNode;
+    readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
@@ -3636,10 +3637,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) : null;
   };
   const markdownStyles = useMarkdownStyles();
-  const renderReasoning = (text: string) => (
+  const renderReasoning = (text: string, sourceId?: MessageId) => (
     <AssistantMarkdownContent
       markdown={text}
       environmentId={props.environmentId}
+      {...(sourceId ? { messageId: sourceId, onAnnotate: props.onAnnotateAssistantText } : {})}
       markdownStyles={markdownStyles.assistant}
       linkHandlers={markdownLinkHandlers}
       renderImage={renderMarkdownImage}
@@ -4022,7 +4024,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // A thread opened at a message waits for the list's own initial positioning.
     if (!messageJump || feedLoading) return;
     const isTarget = (entry: ThreadFeedEntry) =>
-      entry.type === "message" && entry.message.id === messageJump.messageId;
+      threadFeedEntryMatchesSource(entry, messageJump.messageId);
     advanceMessageJump(
       messageJump,
       {

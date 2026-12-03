@@ -180,6 +180,10 @@ thread or from the page's full-screen view. On web and desktop, annotating from 
 you to the thread, and quoting needs a page published by this version or later. Older pages can be
 quoted on mobile only.
 
+A proposed plan can be quoted the same way. On web and desktop, expand the plan first; selecting
+the quote later expands it again. On mobile, long-press the plan's text, select, and choose
+**Annotate**.
+
 Select the quote in a draft or sent message to return to its source. A quote from a page returns
 to that page. If the source is unavailable or has changed, the saved quote remains readable.
 

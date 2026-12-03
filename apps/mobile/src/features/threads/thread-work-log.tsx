@@ -49,6 +49,7 @@ import {
   type EnvironmentId,
   type RunId,
   type ThreadId,
+  MessageId,
   type ToolActivityIcon,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -420,7 +421,7 @@ interface ThreadWorkLogProps {
   readonly onCopyRow: (rowId: string, value: string) => void;
   readonly onToggleRow: (rowId: string, anchorKey: string, groupId?: string) => void;
   readonly renderImage: MarkdownImageRenderer;
-  readonly renderReasoning: (text: string) => ReactNode;
+  readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }
 
@@ -454,7 +455,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
         environmentId={props.environmentId}
         workspaceRoot={props.workspaceRoot}
         markdown={plan.markdown}
-        renderMarkdown={props.renderReasoning}
+        renderMarkdown={(text) => props.renderReasoning(text, MessageId.make(plan.id))}
       />
     );
   }
