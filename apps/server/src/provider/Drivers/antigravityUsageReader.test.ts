@@ -385,6 +385,7 @@ describe("readAntigravityUsage", () => {
             "gemini-default",
             "gemini-pro-orchestrator-neon",
             "gemini-4-hydrogen-orchestrator",
+            "gemini-pro-orchestrator-argon",
             "gemini-pro-orchestrator-g1-pro",
           ].entries()) {
             yield* db.run("INSERT INTO gen_metadata VALUES (?, ?)", [
@@ -401,6 +402,11 @@ describe("readAntigravityUsage", () => {
             20,
             new Uint8Array(protoBytes(9, [...protoNumber(1, 1537), ...protoNumber(2, 30)])),
           ]);
+          // Orchestrator (Argon), model ID 1681, with no name in the metadata.
+          yield* db.run("INSERT INTO steps VALUES (?, ?)", [
+            21,
+            new Uint8Array(protoBytes(9, [...protoNumber(1, 1681), ...protoNumber(2, 31)])),
+          ]);
         }),
       );
       const result = yield* readAntigravityUsage(dir, 0);
@@ -415,8 +421,10 @@ describe("readAntigravityUsage", () => {
           ["gemini-default", undefined],
           ["gemini-pro-orchestrator-neon", "gemini-4-neon"],
           ["gemini-4-hydrogen-orchestrator", "gemini-4-hydrogen"],
+          ["gemini-pro-orchestrator-argon", "gemini-4-argon"],
           ["gemini-pro-orchestrator-g1-pro", "gemini-4-argon"],
           ["gemini-pro-orchestrator-neon", "gemini-4-neon"],
+          ["gemini-pro-orchestrator-argon", "gemini-4-argon"],
         ],
       );
     }).pipe(Effect.provide(NodeServices.layer)),
