@@ -226,7 +226,10 @@ it.effect.each([
   const layerTest = ThreadManagementService.layerWithWorktreeRestore.pipe(
     Layer.provide(
       Layer.succeed(ThreadWorktreeRestore, {
-        takeRecreated: () => Effect.undefined,
+        markSetupPending: () => Effect.void,
+        pendingSetup: () => Effect.undefined,
+        setupDone: () => Effect.void,
+        runSetupOnce: (_worktreePath, setup) => setup,
         restoreLeased: () => Effect.void,
         restore: () =>
           Effect.fail(
