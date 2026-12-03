@@ -194,9 +194,7 @@ export function isAutoMarkDoneCandidate(
   if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
   // Marking done ends watches and detaches the session, which kills monitors the agent relies on.
   if (pendingTasks.some((task) => task.kind === "monitor")) return false;
-  if (threadHasQueuedTurnStart(thread, nowMs)) return false;
-
-  return !isSnoozed(thread, nowMs);
+  return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
 export function isSnoozed(
@@ -263,6 +261,8 @@ export function resolveAutoMarkDoneAt(input: {
   ) {
     return DateTime.makeUnsafe(activityAtMs);
   }
+  // Snooze defers inactivity marking only; a finished pull request still marks the thread done.
+  if (isSnoozed(thread, input.nowMs)) return null;
   const hasOpenPullRequest =
     hasOpenLink ||
     (pullRequest === null
@@ -398,6 +398,7 @@ export const make = Effect.gen(function* () {
     const markThreadDone = Effect.fnUntraced(
       function* (thread: (typeof candidates)[number], pullRequest: DonePullRequest | null) {
         if (isDelegatedAppThread(thread)) {
+          if (isSnoozed(thread, nowMs)) return null;
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
           // The store returns a subagent only once its parent is done, so it
           // is marked done with the parent and never runs its own lookup.
