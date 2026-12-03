@@ -187,6 +187,7 @@ function reviewStateLabel(state: string): string {
 }
 
 interface CommentEditing {
+  readonly viewKey: string;
   readonly cwd: string;
   readonly environmentId: EnvironmentId;
   readonly completionScope: PullRequestCompletionScope | null;
@@ -229,6 +230,7 @@ function CommentBody({
     <div className={cn("flex items-start gap-1", className)}>
       <PullRequestCommentBody
         key={comment.id}
+        expandedKey={`${editing.viewKey}:${comment.id}`}
         className="min-w-0 flex-1"
         text={comment.body}
         cwd={editing.cwd}
@@ -695,6 +697,7 @@ export function PullRequestSummaryTab({
 
   const completionScope = pullRequestCompletionScope(detail, environmentId, reference);
   const commentEditing: CommentEditing = {
+    viewKey: `${environmentId}:${detail.url}`,
     cwd: detail.workspaceRoot,
     environmentId,
     completionScope,
