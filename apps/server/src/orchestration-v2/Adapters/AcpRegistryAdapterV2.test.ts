@@ -896,8 +896,6 @@ describe("AcpRegistryAdapterV2", () => {
       }).pipe(Effect.provide(layerTest)),
     );
 
-    // Cline 3.0.76: the model catalog follows the provider option, so a ClinePass
-    // model is offered only after provider=cline-pass is applied.
     it.effect("applies the selected provider before checking the model it offers", () => {
       const providerOption = (currentValue: string) => ({
         id: "provider",
@@ -905,9 +903,9 @@ describe("AcpRegistryAdapterV2", () => {
         category: "_provider",
         type: "select",
         currentValue,
-        options: ["cline", "cline-pass"].map((value) => ({ value, name: value })),
+        options: ["default", "extended"].map((value) => ({ value, name: value })),
       });
-      const clineModelOption = (currentValue: string, values: ReadonlyArray<string>) => ({
+      const modelOption = (currentValue: string, values: ReadonlyArray<string>) => ({
         id: "model",
         name: "Model",
         category: "model",
@@ -915,23 +913,23 @@ describe("AcpRegistryAdapterV2", () => {
         currentValue,
         options: values.map((value) => ({ value, name: value })),
       });
-      const passModel = "cline-pass/deepseek-v4.1-flash-1017";
-      const freeModel = "cline-free/nemotron-3.5-super-vl";
+      const passModel = "extended/fast-model";
+      const freeModel = "default/vision-model";
       const passCatalog = [passModel, freeModel];
       return openWithStoredPicks({
         setup: {
-          configOptions: [providerOption("cline"), clineModelOption(freeModel, [freeModel])],
+          configOptions: [providerOption("default"), modelOption(freeModel, [freeModel])],
         },
         storedModel: passModel,
-        storedOptions: [{ id: "provider", value: "cline-pass" }],
+        storedOptions: [{ id: "provider", value: "extended" }],
         pickFrames: [
           outbound("session/set_config_option", {
             sessionId: "agent-session",
             configId: "provider",
-            value: "cline-pass",
+            value: "extended",
           }),
           answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), clineModelOption(freeModel, passCatalog)],
+            configOptions: [providerOption("extended"), modelOption(freeModel, passCatalog)],
           }),
           outbound("session/set_config_option", {
             sessionId: "agent-session",
@@ -939,7 +937,7 @@ describe("AcpRegistryAdapterV2", () => {
             value: passModel,
           }),
           answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), clineModelOption(passModel, passCatalog)],
+            configOptions: [providerOption("extended"), modelOption(passModel, passCatalog)],
           }),
         ],
       }).pipe(Effect.provide(layerTest));
@@ -952,7 +950,7 @@ describe("AcpRegistryAdapterV2", () => {
         category: "_provider",
         type: "select",
         currentValue,
-        options: ["cline", "cline-pass"].map((value) => ({ value, name: value })),
+        options: ["default", "extended"].map((value) => ({ value, name: value })),
       });
       const freeModelOption = {
         id: "model",
@@ -963,18 +961,18 @@ describe("AcpRegistryAdapterV2", () => {
         options: [{ value: "free", name: "free" }],
       };
       return openWithStoredPicks({
-        setup: { configOptions: [providerOption("cline"), freeModelOption] },
+        setup: { configOptions: [providerOption("default"), freeModelOption] },
         storedModel: "bogus",
-        storedOptions: [{ id: "provider", value: "cline-pass" }],
+        storedOptions: [{ id: "provider", value: "extended" }],
         rejectedModel: "bogus",
         pickFrames: [
           outbound("session/set_config_option", {
             sessionId: "agent-session",
             configId: "provider",
-            value: "cline-pass",
+            value: "extended",
           }),
           answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), freeModelOption],
+            configOptions: [providerOption("extended"), freeModelOption],
           }),
         ],
       }).pipe(Effect.provide(layerTest));

@@ -327,7 +327,7 @@ describe("PullRequestWatchService", () => {
 
   it.effect("registers a start only when no later stop has run", () =>
     Effect.gen(function* () {
-      const target = { url: "https://github.com/t3tools/supaterm/pull/9" };
+      const target = { url: "https://github.com/supabitapp/supaterm/pull/9" };
       const holdProject = {
         reached: yield* Deferred.make<void>(),
         release: yield* Deferred.make<void>(),
