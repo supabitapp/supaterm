@@ -41,12 +41,13 @@ test(
 
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
-    await screen.getByRole("link", "Supaterm home").click();
+    await screen.getByRole("button", "New thread", { exact: true }).click();
     await browser.locator("[data-draft-project-trigger]").waitFor();
 
-    await screen.getByRole("combobox", "Projects", { exact: true }).click();
-    await screen.getByRole("option", "other-project", { exact: true }).click();
-    await screen.getByRole("combobox", "Projects: other-project").waitFor();
+    await screen.getByRole("button", "Thread list options", { exact: true }).click();
+    await screen.getByRole("menuitem").first().click();
+    await screen.getByRole("menuitemradio", "other-project", { exact: true }).click();
+    await browser.keyboard.press("Escape");
     await threadRow.waitFor({ state: "hidden" });
 
     await browser.back();
