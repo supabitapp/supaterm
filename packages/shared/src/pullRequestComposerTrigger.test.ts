@@ -6,6 +6,7 @@ import {
   insertPullRequestCompletion,
   narrowPullRequestMentions,
   narrowPullRequestReferences,
+  pullRequestCompletions,
 } from "./pullRequestComposerTrigger.ts";
 
 const GITLAB = { mentions: true, referenceSigils: ["#", "!"] } as const;
@@ -119,5 +120,24 @@ describe("narrowPullRequestReferences", () => {
     expect(narrowed("#", "12")).toEqual(["#12", "#3", "#120"]);
     expect(narrowed("!", "CRASH")).toEqual(["!12"]);
     expect(narrowed("#", "")).toEqual(["#12", "#3", "#120"]);
+  });
+});
+
+describe("pullRequestCompletions", () => {
+  it("matches dotted capital I with a plain lowercase i", () => {
+    const options = {
+      authors: [{ login: "iyilmaz", name: "İsmail Yılmaz", avatarUrl: null }],
+      references: [
+        { reference: "#12", kind: "issue", number: 12, title: "istanbul fix", state: "open" },
+      ],
+    } as const;
+    const tokens = (text: string) =>
+      pullRequestCompletions(
+        detectPullRequestComposerTrigger(text, text.length, GITLAB),
+        options,
+        5,
+      ).map((completion) => completion.token);
+    expect(tokens("@ism")).toEqual(["@iyilmaz"]);
+    expect(tokens("#İst")).toEqual(["#12"]);
   });
 });
