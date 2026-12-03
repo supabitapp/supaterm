@@ -1,18 +1,12 @@
-import "@supaterm/client-runtime/assembly-highlighting";
+import "@supaterm/client-runtime/highlighting-extensions";
 import {
   getSharedHighlighter,
-  setCustomExtension,
   type DiffsHighlighter,
   type SupportedLanguages,
 } from "@pierre/diffs";
 
 import { PREFERRED_HIGHLIGHTER } from "./readableSyntaxTheme";
 import { resolveDiffThemeName } from "./diffRendering";
-
-// Highlights has no lexer for these dialects, so they use their base language's.
-setCustomExtension("luau", "lua");
-setCustomExtension("xsl", "xml");
-setCustomExtension("xslt", "xml");
 
 export { PREFERRED_HIGHLIGHTER };
 
