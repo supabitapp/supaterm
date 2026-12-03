@@ -12,7 +12,11 @@ import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contrac
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  selectActiveRightPanelSurface,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "../rightPanelStore";
 import { connectPairing, reachesEnvironment } from "../connection/onboarding";
 import { openLinkedThreadRead } from "../lib/sideThreadNavigation";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
@@ -227,7 +231,11 @@ export function useConnectLinkedEnvironment(
     });
     const startedOn = router.state.location.href;
     // Pairing takes a moment; a user who has gone elsewhere since is not moved again.
-    const stayed = () => router.state.location.href === startedOn;
+    const stayed = () =>
+      router.state.location.href === startedOn &&
+      (panelRef === null ||
+        selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, panelRef)?.id ===
+          surface.id);
     const outcome = await connectLinkedEnvironment({
       label: surface.label,
       requestPairing: async () => {
@@ -262,9 +270,10 @@ export function useConnectLinkedEnvironment(
     if (outcome.type === "connected") {
       setState({ phase: "idle" });
       if (tabClosed) return outcome;
+      const shouldNavigate = stayed();
       // The thread opens where every thread on a connected environment does, so its tab is done.
       if (panelRef !== null) useRightPanelStore.getState().closeSurface(panelRef, surface.id);
-      if (!stayed()) return outcome;
+      if (!shouldNavigate) return outcome;
       void navigate({
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(scopeThreadRef(surface.environmentId, surface.threadId)),
