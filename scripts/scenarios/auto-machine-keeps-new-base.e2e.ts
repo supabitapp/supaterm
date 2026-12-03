@@ -71,7 +71,7 @@ test(
       await app.open("/settings/connections");
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
+      await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
       await dialog.getByRole("button", "Add environment").tap();
 
@@ -81,6 +81,7 @@ test(
       const setPreference = async (side: "first" | "last", value: string) => {
         await preferences[side]().tap();
         await screen.getByRole("option", value, { exact: true }).tap();
+        await expect(screen.getByRole("listbox")).toBeHidden();
       };
       await setPreference("last", "Manual only");
 
@@ -108,7 +109,10 @@ test(
       await screen.getByRole("combobox", "Workspace").getByText("New worktree").waitFor();
       await screen.getByRole("textbox").fill("Plan the next change");
       await screen.getByRole("button", "Submit message").tap();
-      await screen.getByRole("button", /^Changes vs /).waitFor();
+      await screen
+        .getByRole("combobox", /^Branch: supaterm[/-][0-9a-f]{8}$/)
+        .first()
+        .waitFor();
       await app.screenshot("worktree-after-automatic-routing");
       const { stdout } = await git("worktree", "list", "--porcelain", "-z");
       const worktree = stdout

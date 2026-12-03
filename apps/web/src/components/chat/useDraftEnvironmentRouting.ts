@@ -278,9 +278,17 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const moved = changesProject(originalDraft, projectRef);
       const workspace = moved ? await readDestinationWorkspace(originalDraft, projectRef) : {};
       const isWorktree = (workspace.envMode ?? originalDraft.envMode) === "worktree";
+      // An untouched worktree draft shows its own machine's default base, so a move looks for it.
+      const shownBase =
+        isWorktree && moved && originalDraft.envMode === "worktree" && originalDraft.branch === null
+          ? await readWorktreeBase(
+              scopeProjectRef(originalDraft.environmentId, originalDraft.projectId),
+              null,
+            )
+          : originalDraft.branch;
       const branch =
         isWorktree && (moved || originalDraft.branch === null)
-          ? await readWorktreeBase(projectRef, originalDraft.branch)
+          ? await readWorktreeBase(projectRef, shownBase)
           : moved
             ? null
             : originalDraft.branch;

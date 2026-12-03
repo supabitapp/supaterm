@@ -37,6 +37,7 @@ const resources = vi.hoisted(() => ({
   projects: [] as EnvironmentProject[],
   refs: [] as VcsRef[],
   refsEnvironment: "machine-b",
+  sourceRefs: [] as VcsRef[],
   beforeRefs: vi.fn<() => Promise<void>>(),
   projectListeners: new Set<(projects: readonly EnvironmentProject[]) => void>(),
   getProjectFileQueryAtom:
@@ -92,20 +93,17 @@ vi.mock(import("../../state/vcs"), async (original) => {
       ) =>
         Effect.promise(async () => {
           await resources.beforeRefs();
-          const refs =
-            environmentId === resources.refsEnvironment
-              ? resources.refs.filter((ref) => {
-                  if (
-                    !input.includeMatchingRemoteRefs &&
-                    ref.isRemote &&
-                    resources.refs.some(
-                      (local) => !local.isRemote && ref.name === `origin/${local.name}`,
-                    )
-                  )
-                    return false;
-                  return !input.query || ref.name.includes(input.query);
-                })
-              : [];
+          const listed =
+            environmentId === resources.refsEnvironment ? resources.refs : resources.sourceRefs;
+          const refs = listed.filter((ref) => {
+            if (
+              !input.includeMatchingRemoteRefs &&
+              ref.isRemote &&
+              listed.some((local) => !local.isRemote && ref.name === `origin/${local.name}`)
+            )
+              return false;
+            return !input.query || ref.name.includes(input.query);
+          });
           return {
             refs,
             isRepo: true,
@@ -148,6 +146,7 @@ function setup() {
   resources.getProjectFileQueryAtom.mockReset().mockReturnValue(projectFileAtom("{}"));
   resources.refs = [];
   resources.refsEnvironment = "machine-b";
+  resources.sourceRefs = [];
   resources.beforeRefs.mockReset().mockResolvedValue(undefined);
   resources.projects = [];
   resources.projectListeners.clear();
@@ -418,50 +417,58 @@ it.each([false, true])(
 );
 
 it.each([
-  { branch: null, expected: "remote-base" },
-  { branch: "source-only", expected: "remote-base" },
-  { branch: "shared", expected: "shared" },
-  { branch: "origin/release", expected: "origin/release" },
-])("sends on a usable destination worktree base from $branch", async ({ branch, expected }) => {
-  const { a, b, draftId, input, store } = fanoutSetup();
-  store.setDraftThreadContext(draftId, {
-    envMode: "local",
-    branch,
-    environmentSelection: "auto",
-    loadBalancedEnvironmentId: a,
-  });
-  resources.refs = [
-    { name: "remote-base", current: true, isDefault: true, worktreePath: null },
-    { name: "shared", current: false, isDefault: false, worktreePath: null },
-    { name: "release", current: false, isDefault: false, worktreePath: null },
-    {
-      name: "origin/release",
-      isRemote: true,
-      current: false,
-      isDefault: false,
-      worktreePath: null,
-    },
-  ];
-  const resolveFile = holdProjectFile();
-  const onPrepared = vi.fn();
-  await using screen = await render(
-    <Harness
-      input={{ ...input, draftThread: store.getDraftSession(draftId) }}
-      onPrepared={onPrepared}
-    />,
-  );
+  { envMode: "local", branch: null, sourceCheckout: "shared", expected: "remote-base" },
+  { envMode: "local", branch: "source-only", sourceCheckout: null, expected: "remote-base" },
+  { envMode: "local", branch: "shared", sourceCheckout: null, expected: "shared" },
+  { envMode: "local", branch: "origin/release", sourceCheckout: null, expected: "origin/release" },
+  { envMode: "worktree", branch: null, sourceCheckout: "shared", expected: "shared" },
+  { envMode: "worktree", branch: null, sourceCheckout: "source-only", expected: "remote-base" },
+] as const)(
+  "sends a $envMode draft from $branch on $sourceCheckout on a usable destination worktree base",
+  async ({ envMode, branch, sourceCheckout, expected }) => {
+    const { a, b, draftId, input, store } = fanoutSetup();
+    store.setDraftThreadContext(draftId, {
+      envMode,
+      branch,
+      environmentSelection: "auto",
+      loadBalancedEnvironmentId: a,
+    });
+    resources.sourceRefs = sourceCheckout
+      ? [{ name: sourceCheckout, current: true, isDefault: false, worktreePath: null }]
+      : [];
+    resources.refs = [
+      { name: "remote-base", current: true, isDefault: true, worktreePath: null },
+      { name: "shared", current: false, isDefault: false, worktreePath: null },
+      { name: "release", current: false, isDefault: false, worktreePath: null },
+      {
+        name: "origin/release",
+        isRemote: true,
+        current: false,
+        isDefault: false,
+        worktreePath: null,
+      },
+    ];
+    const resolveFile = holdProjectFile();
+    const onPrepared = vi.fn();
+    await using screen = await render(
+      <Harness
+        input={{ ...input, draftThread: store.getDraftSession(draftId) }}
+        onPrepared={onPrepared}
+      />,
+    );
 
-  await screen.getByRole("button", { name: "Send" }).click();
-  await vi.waitFor(() => expect(resources.getProjectFileQueryAtom).toHaveBeenCalled());
-  expect(onPrepared).not.toHaveBeenCalled();
-  await act(async () => resolveFile('{"defaultThreadEnvMode":"worktree"}'));
-  await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(true));
-  expect(store.getDraftSession(draftId)).toMatchObject({
-    environmentId: b,
-    envMode: "worktree",
-    branch: expected,
-  });
-});
+    await screen.getByRole("button", { name: "Send" }).click();
+    await vi.waitFor(() => expect(resources.getProjectFileQueryAtom).toHaveBeenCalled());
+    expect(onPrepared).not.toHaveBeenCalled();
+    await act(async () => resolveFile('{"defaultThreadEnvMode":"worktree"}'));
+    await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(true));
+    expect(store.getDraftSession(draftId)).toMatchObject({
+      environmentId: b,
+      envMode: "worktree",
+      branch: expected,
+    });
+  },
+);
 
 it.each([
   { selection: "auto", ready: true },
