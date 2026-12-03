@@ -82,6 +82,15 @@ describe("resolveAddressBarInput", () => {
     expect(resolveAddressBarInput("192.168.1.5:3000")).toBe("https://192.168.1.5:3000/");
   });
 
+  it.each(["http: status codes", "https: certificate error"])(
+    "searches for text with spaces that only resembles a URL: %s",
+    (input) => {
+      expect(resolveAddressBarInput(input)).toBe(
+        `https://duckduckgo.com/?q=${encodeURIComponent(input)}`,
+      );
+    },
+  );
+
   it("searches for text that is not an address", () => {
     expect(resolveAddressBarInput("//eslint-disable-next-line")).toBe(
       "https://duckduckgo.com/?q=%2F%2Feslint-disable-next-line",
@@ -168,6 +177,22 @@ describe("normalizePreviewUrl", () => {
     ["https://127.0.0.2:80/path", "https://127.0.0.2:80/path"],
   ])("infers the scheme for loopback-looking %s", (input, expected) => {
     expect(normalizePreviewUrl(input)).toBe(expected);
+  });
+
+  it.each([
+    ["http:127.0.0.1:44605/health", "http://127.0.0.1:44605/health"],
+    ["https:example.com/path", "https://example.com/path"],
+  ])("keeps the host of slashless %s", (input, expected) => {
+    expect(normalizePreviewUrl(input)).toBe(expected);
+    expect(resolveAddressBarInput(input)).toBe(expected);
+  });
+
+  it.each([
+    ["http:8080", "https://http:8080/"],
+    ["https:8443/health", "https://https:8443/health"],
+  ])("preserves the bare host and port in %s", (input, expected) => {
+    expect(normalizePreviewUrl(input)).toBe(expected);
+    expect(resolveAddressBarInput(input)).toBe(expected);
   });
 
   it("tells agents how to open a blank tab and which URLs are accepted", () => {
