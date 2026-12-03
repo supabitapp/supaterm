@@ -29,7 +29,7 @@ bound during startup.
 
 ## Renderer ownership
 
-Android and web use the same `libghostty-vt` C ABI for terminal behavior. Platform
+Android, iOS, and web use the same `libghostty-vt` C ABI for terminal behavior. Platform
 adapters own drawing and input integration, and React stays out of terminal frames.
 The web adapter shares one WebAssembly instance per browser tab while each terminal
 owns and frees its own handles. The canonical upstream pin is

@@ -5196,13 +5196,12 @@ describe("OrchestratorMcpService provider resolution", () => {
       }),
   );
 
-  // regression: #48052 Cline 3.0.76 lists ClinePass models only after provider=cline-pass is applied.
   it.effect("lets a picked option reveal a model the published catalog lacks", () =>
     Effect.gen(function* () {
       const agentId = ProviderInstanceId.make("acp-agent");
       const claudeId = ProviderInstanceId.make("claude-agent");
-      const freeModel = "cline-free/nemotron-3.5-super-vl";
-      const passModel = "cline-pass/deepseek-v4.1-flash-1017";
+      const freeModel = "default/vision-model";
+      const passModel = "extended/fast-model";
       const withApprovals = (projection: OrchestrationV2ThreadProjection) => ({
         ...projection,
         thread: { ...projection.thread, runtimeMode: "approval-required" as const },
@@ -5263,10 +5262,10 @@ describe("OrchestratorMcpService provider resolution", () => {
                       id: "provider",
                       label: "Provider",
                       type: "select",
-                      currentValue: "cline",
+                      currentValue: "default",
                       options: [
-                        { id: "cline", label: "Cline" },
-                        { id: "cline-pass", label: "ClinePass" },
+                        { id: "default", label: "Default" },
+                        { id: "extended", label: "Extended" },
                       ],
                     },
                     {
@@ -5352,11 +5351,11 @@ describe("OrchestratorMcpService provider resolution", () => {
           }).pipe(Effect.flip);
 
         // Without a provider switch the model is still refused.
-        const unswitched = yield* delegate("unswitched", [{ id: "provider", value: "cline" }]);
+        const unswitched = yield* delegate("unswitched", [{ id: "provider", value: "default" }]);
         assert.include(JSON.stringify(unswitched), "model_unavailable");
         assert.lengthOf(commands, 0);
 
-        const options = [{ id: "provider", value: "cline-pass" }];
+        const options = [{ id: "provider", value: "extended" }];
         yield* service.delegateTask(scope, {
           task: "Plan the change.",
           target: yield* decodeTarget({ providerInstanceId: agentId, model: passModel, options }),

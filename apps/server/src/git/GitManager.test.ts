@@ -7147,17 +7147,17 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 82,
               title: "Closed fork PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/82",
+              url: "https://github.com/supabitapp/supaterm/pull/82",
               baseRefName: "main",
               headRefName: "feature/pr-closed",
               state: "closed",
               headSha,
               isCrossRepository: true,
-              headRepositoryNameWithOwner: "octocat/codething-mvp",
+              headRepositoryNameWithOwner: "octocat/supaterm",
               headRepositoryOwnerLogin: "octocat",
             },
             repositoryCloneUrls: {
-              "octocat/codething-mvp": { url: forkDir, sshUrl: forkDir },
+              "octocat/supaterm": { url: forkDir, sshUrl: forkDir },
             },
           },
         });
@@ -7489,7 +7489,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 85,
               title: "Nested upstream PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/85",
+              url: "https://github.com/supabitapp/supaterm/pull/85",
               baseRefName: "main",
               headRefName: "fix",
               state: "open",
@@ -8121,7 +8121,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 91,
             title: "Switched PR worktree",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/91",
+            url: "https://github.com/supabitapp/supaterm/pull/91",
             baseRefName: "main",
             headRefName: "feature/pr-switched",
             state: "open",
