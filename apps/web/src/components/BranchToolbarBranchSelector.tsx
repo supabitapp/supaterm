@@ -74,6 +74,7 @@ import {
 import { ComboboxItem } from "./ui/combobox";
 import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
+import { closeOpenPopups } from "./ui/open-popups";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -678,11 +679,12 @@ export function BranchToolbarBranchSelector({
     ref,
     () => ({
       open: () => {
-        if (isInitialBranchesLoadPending || isBranchActionPending) return;
+        if (isInitialBranchesLoadPending || isBranchActionPending || isBranchMenuOpen) return;
+        closeOpenPopups();
         handleOpenChange(true);
       },
     }),
-    [handleOpenChange, isBranchActionPending, isInitialBranchesLoadPending],
+    [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
   );
 
   const triggerLabel = resolveBranchTriggerLabel(
