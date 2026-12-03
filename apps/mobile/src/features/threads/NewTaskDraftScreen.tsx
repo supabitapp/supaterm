@@ -928,7 +928,10 @@ export function NewTaskDraftScreen(props: {
           icon="folder.badge.plus"
           label={flow.worktreeRepositorySelection.label}
           maxWidth={190}
-          onPress={() => openContextPicker("NewTaskRepositories")}
+          onPress={() => {
+            flow.refreshWorktreeRepositoryChoices();
+            openContextPicker("NewTaskRepositories");
+          }}
           {...(flow.worktreeRepositorySelection.needsChoice ? { tone: "warning" as const } : {})}
         />
       ) : null}
