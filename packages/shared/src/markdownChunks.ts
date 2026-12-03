@@ -147,6 +147,8 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
   let afterBlankLine = false;
   let afterDefinition = false;
   let afterHeading = false;
+  // Indented code ends at the first line indented less, which can start any block.
+  let afterIndentedCode = false;
   let openedFence = false;
   // The outermost list item's content column; a line indented less is outside every item.
   let listContentIndent = Infinity;
@@ -283,12 +285,17 @@ export function splitMarkdown(text: string, targetChars = CHUNK_TARGET_CHARS): S
         listContentIndent = Infinity;
       }
       // A definition cannot interrupt a paragraph, so it follows a blank line, a heading,
-      // a closing code fence or another definition.
+      // a closing code fence, indented code or another definition.
       const definition: boolean =
         !ambiguousHtml &&
-        (first || afterBlankLine || afterDefinition || afterHeading) &&
+        (first || afterBlankLine || afterDefinition || afterHeading || afterIndentedCode) &&
         LINK_DEFINITION.test(line);
       afterDefinition = definition;
+      afterIndentedCode =
+        !canStartBlock &&
+        !paragraphOpen &&
+        !blank &&
+        (first || afterBlankLine || afterHeading || afterIndentedCode);
       if (definition && definitionChars + line.length < SHARED_DEFINITIONS_MAX_CHARS) {
         definitions.push(line.trim());
         definitionChars += line.length + 1;

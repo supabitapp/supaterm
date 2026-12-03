@@ -280,6 +280,13 @@ describe("splitMarkdown", () => {
     expect(splitMarkdown(`${list}\n\n  ${definition}`).definitions).toBe(definition);
   });
 
+  it("collects a definition after indented code but not after a paragraph continuation", () => {
+    expect(
+      splitMarkdown("    [release notes]: /example\n[release notes]: /first").definitions,
+    ).toBe("[release notes]: /first");
+    expect(splitMarkdown("[a]: /u\n    bar\n[b]: /v").definitions).toBe("[a]: /u");
+  });
+
   it.each([
     ["after a list fence", ["- Item", "  ```", "  code", "```", "[ref]: /fake", "```"]],
     ["after a paragraph", ["Paragraph", "2. continuation", "   ```", "[ref]: /fake", "   ```"]],
