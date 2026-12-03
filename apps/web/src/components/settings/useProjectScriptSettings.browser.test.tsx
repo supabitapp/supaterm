@@ -89,6 +89,7 @@ function Probe(props: {
 async function renderSettings(
   keybindings: ResolvedKeybindingsConfig,
   scope: "project" | "environment" = "project",
+  scripts: readonly ProjectScript[] = [lint],
 ) {
   let settings: ProjectScriptSettings | undefined;
   const screen = await render(
@@ -98,12 +99,10 @@ async function renderSettings(
           environmentId,
           settings: {
             ...DEFAULT_SERVER_SETTINGS,
-            defaultProjectScripts: scope === "environment" ? [lint] : [],
+            defaultProjectScripts: scope === "environment" ? scripts : [],
           },
           keybindings,
-          ...(scope === "project"
-            ? { project: { id: ProjectId.make("project"), scripts: [lint] } }
-            : {}),
+          ...(scope === "project" ? { project: { id: ProjectId.make("project"), scripts } } : {}),
         },
       ]}
       onResult={(next) => (settings = next)}
@@ -159,4 +158,15 @@ describe("useProjectScriptSettings", () => {
       expect(commands.upsertKeybinding).not.toHaveBeenCalled();
     },
   );
+
+  it("refuses to save an edit to an action another window already deleted", async () => {
+    setup();
+    await using screen = await renderSettings([], "project", []);
+
+    const result = await submitInAct(screen.settings.submit, { keybinding: "mod+shift+k" });
+
+    expect(result._tag).toBe("Failure");
+    expect(commands.updateSettings).not.toHaveBeenCalled();
+    expect(commands.upsertKeybinding).not.toHaveBeenCalled();
+  });
 });

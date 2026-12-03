@@ -203,6 +203,22 @@ export function useProjectScriptSettings(
     ];
     const id = scriptId ?? nextProjectScriptId(input.name, existingIds);
     const next = buildProjectScript(id, input);
+    // Another window may have deleted the action since the editor opened.
+    const missing =
+      scriptId !== null &&
+      targets.some(
+        ({ settings, project }) =>
+          !(
+            project ? resolveProjectScripts(settings, project) : settings.defaultProjectScripts
+          ).some((script) => script.id === id),
+      );
+    if (missing) {
+      return Promise.resolve(
+        reportScriptFailure(
+          AsyncResult.failure(Cause.fail(new Error(m(msg("Script not found."))))),
+        ),
+      );
+    }
     return persist(
       (current) => {
         const updated = current.map((script) =>
