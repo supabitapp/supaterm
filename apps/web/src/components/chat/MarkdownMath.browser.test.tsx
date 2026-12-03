@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
@@ -33,4 +33,20 @@ it("keeps keyboard scrolling available as a streamed equation outgrows its viewp
   await screen.getByRole("button", { name: "Before equation" }).click();
   await userEvent.keyboard("{Tab}");
   await expect.element(screen.getByRole("button", { name: "After equation" })).toHaveFocus();
+});
+
+it("lays out inline math left to right inside a right-to-left paragraph", async () => {
+  await using screen = await render(
+    <p dir="rtl">
+      הקבועים הם <MarkdownMath tex="a+b" display={false} />.
+    </p>,
+  );
+  const glyphs = await vi.waitFor(() => {
+    const found = [...screen.container.querySelectorAll(".katex-html .mord, .katex-html .mbin")];
+    expect(found.map((node) => node.textContent)).toEqual(["a", "+", "b"]);
+    return found;
+  });
+  const lefts = glyphs.map((node) => node.getBoundingClientRect().left);
+  expect(lefts[0]).toBeLessThan(lefts[1]!);
+  expect(lefts[1]).toBeLessThan(lefts[2]!);
 });
