@@ -8,6 +8,7 @@ import {
   pairVsCodeThemes,
   parseVsCodeThemeFile,
   resolveThemeLabelCollisions,
+  truncateThemeName,
 } from "./vscodeThemeImport";
 import { msg } from "gt-react";
 import { m } from "./i18n/messages";
@@ -869,7 +870,7 @@ export async function importOpenVsxThemeExtension(
   const themes = resolveThemeLabelCollisions(paired.map((theme) => ({ theme })));
   const collection = {
     id: extension.collectionId,
-    label: extension.name.slice(0, 48),
+    label: truncateThemeName(extension.name).trim() || extension.collectionId.slice(0, 48),
   };
   return themes.map((theme) => ({ ...theme, collection }));
 }
