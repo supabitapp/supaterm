@@ -16,7 +16,14 @@ import {
   type OrchestrationV2Subagent,
 } from "@supaterm/contracts";
 import { type LegendListRef } from "@legendapp/list/react";
-import { createRef, Profiler, StrictMode, type ComponentProps, type ReactElement } from "react";
+import {
+  createRef,
+  Profiler,
+  StrictMode,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+} from "react";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
@@ -2152,6 +2159,61 @@ describe("MessagesTimeline thread find", () => {
     return { navigations, element };
   }
   const released = { source: "command", releasesFollow: true };
+
+  it("reveals the next unloaded find match after loading earlier history fails", async () => {
+    setup();
+    const base = baseProps();
+    const firstText = "Needle in the loaded turn";
+    const earlierText = "Needle in the earlier turn";
+    const first = message(firstText, {}, "loaded");
+    const earlier = message(earlierText, {}, "earlier");
+    const latest = message("Latest turn", {}, "latest");
+
+    function Timeline() {
+      const [error, setError] = useState<string | null>("Could not load earlier activity");
+      const [loaded, setLoaded] = useState(false);
+      const [match, setMatch] = useState(first);
+      return (
+        <>
+          <button type="button" onClick={() => setMatch(earlier)}>
+            Next match
+          </button>
+          <MessagesTimeline
+            {...base}
+            timelineEntries={loaded ? [earlier, first, latest] : [first, latest]}
+            liveFollowEnabled={false}
+            findOpen
+            findExpanded
+            findQuery="Needle"
+            findNavigationId={match === first ? 1 : 2}
+            activeFindMatch={{ entryId: match.id, runId: null, occurrence: 0 }}
+            historyControls={{
+              historyCursor: loaded ? null : "cursor",
+              hasMoreHistory: !loaded,
+              loading: false,
+              error,
+              onLoadEarlier: (target) => {
+                if (target !== earlier.id) return;
+                setError(null);
+                setLoaded(true);
+              },
+            }}
+          />
+        </>
+      );
+    }
+
+    await using screen = await renderElement(<Timeline />);
+    await expect.element(screen.getByText(firstText, { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Could not load earlier activity")).toBeVisible();
+    await click(screen.button("Next match"));
+
+    await vi.waitFor(() =>
+      expect(screen.getByText(earlierText, { exact: true }).query()?.textContent ?? null).toBe(
+        earlierText,
+      ),
+    );
+  });
 
   it("reveals the previous match in a table without scrolling a sibling table", async () => {
     setup();
