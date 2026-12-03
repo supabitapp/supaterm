@@ -45,7 +45,7 @@ import { isPreviewFocused } from "../lib/previewFocus";
 import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -647,6 +647,7 @@ export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
       "preview",
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
     modelPickerOpen: isModelPickerOpen(),
     isWeb: !isElectron,
     isDesktop: isElectron,

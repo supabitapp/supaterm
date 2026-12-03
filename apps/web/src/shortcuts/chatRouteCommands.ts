@@ -14,7 +14,7 @@ import {
   startNewThreadInCurrentProject,
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProjects } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
@@ -164,6 +164,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
               threadRef,
             ).terminalOpen
           : false,
+        rightPanelOpen: isRightPanelOpen(threadRef),
         previewOpen: readPreviewOpen(),
       };
     },

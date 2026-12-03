@@ -98,6 +98,9 @@ export function ReopenClosedViewShortcut() {
   const previewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "preview",
   );
+  const rightPanelOpen = useRightPanelStore(
+    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
+  );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hasViewHistory = useClosedViewStore((state) => state.entries.length > 0);
   const hasPaneHistory = useChatPaneStore((state) => state.closed.length > 0);
@@ -229,7 +232,7 @@ export function ReopenClosedViewShortcut() {
       });
   });
 
-  const readPanelsOpen = useEffectEvent(() => ({ terminalOpen, previewOpen }));
+  const readPanelsOpen = useEffectEvent(() => ({ terminalOpen, previewOpen, rightPanelOpen }));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers the reopen closed view command with the dispatcher for the component's lifetime
   useEffect(
     () =>
