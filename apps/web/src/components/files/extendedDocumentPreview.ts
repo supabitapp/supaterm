@@ -27,9 +27,11 @@ const escape = (value: string) =>
 
 const namespacePrefixes: Record<string, string> = {
   "urn:oasis:names:tc:opendocument:xmlns:office:1.0": "office",
+  "urn:oasis:names:tc:opendocument:xmlns:style:1.0": "style",
   "urn:oasis:names:tc:opendocument:xmlns:table:1.0": "table",
   "urn:oasis:names:tc:opendocument:xmlns:text:1.0": "text",
   "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0": "draw",
+  "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0": "fo",
   "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0": "svg",
   "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0": "presentation",
   "http://www.w3.org/1999/xlink": "xlink",
@@ -268,9 +270,34 @@ async function epubHtml(node: XmlNode, archive: JSZip, base: string): Promise<st
   reserveMarkup(tag.length * 2 + spans.length + 5);
   return `<${tag}${spans}>${children}</${tag}>`;
 }
+// Writer saves bold, italic, underline and strikethrough as character style properties, like RTF's \b, \i, \ul and \strike.
+function odfStyleMarks(styles: Map<string, XmlNode>, name = ""): string[] {
+  const found: Partial<Record<string, string>> = {};
+  let style = styles.get(`auto\ntext\n${name}`) ?? styles.get(`common\ntext\n${name}`);
+  for (const seen = new Set<XmlNode>(); style && !seen.has(style);) {
+    seen.add(style);
+    const properties = find(style, "style:text-properties")[0]?.attrs ?? {};
+    for (const key of [
+      "fo:font-weight",
+      "fo:font-style",
+      "style:text-underline-style",
+      "style:text-line-through-style",
+    ])
+      found[key] ??= properties[key]?.trim();
+    style = styles.get(`common\ntext\n${style.attrs["style:parent-style-name"] ?? ""}`);
+  }
+  const on = (key: string) => !!found[key] && found[key] !== "none" && found[key] !== "normal";
+  return [
+    ...(/^(?:bold|[6-9]00)$/.test(found["fo:font-weight"] ?? "") ? ["strong"] : []),
+    ...(on("fo:font-style") ? ["em"] : []),
+    ...(on("style:text-underline-style") ? ["u"] : []),
+    ...(on("style:text-line-through-style") ? ["s"] : []),
+  ];
+}
 async function odfHtml(
   node: XmlNode,
   archive: JSZip,
+  styles: Map<string, XmlNode>,
   imageAlt = "",
   inRepeatedRow = false,
 ): Promise<string> {
@@ -324,7 +351,7 @@ async function odfHtml(
       ? Number(node.attrs["table:number-rows-repeated"]) > 1
       : inRepeatedRow;
   for (const child of node.children)
-    children += await odfHtml(child, archive, childImageAlt, repeatedRow);
+    children += await odfHtml(child, archive, styles, childImageAlt, repeatedRow);
   const tags: Record<string, string> = {
     "text:p": "p",
     "text:h": "h2",
@@ -337,6 +364,9 @@ async function odfHtml(
   };
   const tag = tags[node.name];
   if (!tag) return children;
+  const content = (
+    node.name === "text:span" ? odfStyleMarks(styles, node.attrs["text:style-name"]) : []
+  ).reduceRight((html, mark) => `<${mark}>${html}</${mark}>`, children);
   const count =
     tag === "tr"
       ? repeat(node.attrs["table:number-rows-repeated"], TABLE_PREVIEW_MAX_ROWS)
@@ -354,7 +384,7 @@ async function odfHtml(
       if (max > 1 && Number.isSafeInteger(span) && span > 1)
         spans += ` ${name}="${Math.min(span, max)}"`;
     }
-  const markup = `<${tag}${spans}>${children}</${tag}>`;
+  const markup = `<${tag}${spans}>${content}</${tag}>`;
   reserveMarkup(count * markup.length - children.length);
   return markup.repeat(count);
 }
@@ -438,11 +468,30 @@ export async function openDocument(
   }
   const pages = kind === "odp" ? find(root, "draw:page") : find(root, "office:text");
   if (!pages.length || pages.length > 500) throw new PreviewError({ code: "odf-page-count" });
+  const styles = new Map<string, XmlNode>();
+  // Named styles live in styles.xml; it only decides marks, so a bad part loses them.
+  let named: XmlNode[] = [];
+  const stylesPart = await archive.file("styles.xml")?.async("uint8array");
+  try {
+    if (stylesPart?.length)
+      named = find(parseXml(officeXmlDecoder(stylesPart).decode(stylesPart)), "office:styles");
+  } catch (cause) {
+    if (!isPreviewError(cause) && !(cause instanceof RangeError)) throw cause;
+  }
+  for (const [prefix, part] of [
+    ...named.map((part) => ["common", part] as const),
+    ["auto", root] as const,
+  ])
+    for (const style of find(part, "style:style", "office:body")) {
+      const family = style.attrs["style:family"];
+      if ((family === "text" || family === "paragraph") && style.attrs["style:name"])
+        styles.set(`${prefix}\n${family}\n${style.attrs["style:name"]}`, style);
+    }
   const rendered = [];
   for (const page of pages) {
     rendered.push({
       title: page.attrs["draw:name"] || undefined,
-      html: await odfHtml(page, archive),
+      html: await odfHtml(page, archive, styles),
     });
   }
   return { type: "document", navigation: kind === "odp" ? "slide" : "page", pages: rendered };
