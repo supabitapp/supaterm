@@ -351,11 +351,19 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               (candidate) => candidate.instanceId === instanceId,
             );
             if (provider === undefined) return requestedSelection;
-            yield* OrchestrationMcp.requireAdvertisedModel(provider, model);
+            const optionCatalogModel = OrchestrationMcp.modelCatalogSwitchedByOptions(
+              provider,
+              model,
+              requestedSelection.options,
+            );
+            if (optionCatalogModel === undefined) {
+              yield* OrchestrationMcp.requireAdvertisedModel(provider, model);
+            }
             const options = yield* OrchestrationMcp.validateModelOptions(
               provider,
               model,
               requestedSelection.options,
+              optionCatalogModel,
             );
             return options === undefined || options === requestedSelection.options
               ? requestedSelection
