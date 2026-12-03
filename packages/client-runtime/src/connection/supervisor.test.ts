@@ -3307,6 +3307,36 @@ describe("EnvironmentSupervisor HTTP origin checks", () => {
         expect(yield* activeRouteId(supervisor)).toBe("bearer:tailnet-dns");
       }).pipe(Effect.provide(TestClock.layer())),
   );
+
+  it.effect("cancels a pending HTTP recovery when its session disconnects", () =>
+    Effect.gen(function* () {
+      const entry = entryOf(
+        tailnetRoute("bearer:tailnet-dns", "https://host.tail1234.ts.net:4001/"),
+      );
+      const refreshStarted = yield* Deferred.make<void>();
+      const refreshCancelled = yield* Ref.make(false);
+      const harness = yield* makeHarness({
+        checkHost: () => Effect.succeed("silent"),
+        serverGetConfig: () =>
+          Deferred.succeed(refreshStarted, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Ref.set(refreshCancelled, true)),
+          ),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+        learnRoutes: () => Effect.succeedNone,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* checkHttpOrigin(supervisor);
+      yield* Deferred.await(refreshStarted);
+
+      yield* supervisor.disconnect;
+      yield* awaitState(supervisor.state, (state) => state.phase === "available");
+      expect(yield* Ref.get(refreshCancelled)).toBe(true);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
 });
 
 describe("EnvironmentSupervisor background fibers", () => {

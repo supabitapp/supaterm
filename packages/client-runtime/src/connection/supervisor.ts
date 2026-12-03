@@ -100,6 +100,7 @@ type SupervisorSignal =
   | {
       readonly _tag: "BetterRouteAvailable";
       readonly preflight: ConnectionDriver.PreparedRoute;
+      readonly generation: number;
       /** The live route's HTTP origin stopped answering, so any usable route beats it. */
       readonly replacesSilentOrigin?: true;
     };
@@ -317,10 +318,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   );
   const session = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(Option.none());
   const prepared = yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(Option.none());
-  const activeLease = yield* Ref.make<Option.Option<ConnectedLease>>(Option.none());
-  const lastHttpOriginCheck = yield* Ref.make<
-    { readonly session: RpcSession.RpcSession; readonly at: bigint } | undefined
-  >(undefined);
+  const activeHttpOriginChecks = yield* Ref.make<Queue.Queue<void> | undefined>(undefined);
   const currentEntry = options?.entryRef ?? (yield* Ref.make(entry));
   const currentRoutes = Ref.get(currentEntry).pipe(Effect.map(connectionRoutes));
   const preferredRoute = yield* Ref.make(Option.none<ConnectionDriver.PreparedRoute>());
@@ -436,6 +434,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* signal({
       _tag: "BetterRouteAvailable",
       preflight,
+      generation: lease.generation,
     });
   });
 
@@ -445,18 +444,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
    * first usable alternate that preflights, whatever its rank.
    */
   const checkHttpOriginForLease = Effect.fnUntraced(function* (lease: ConnectedLease) {
-    if (lease.prepared.target._tag === "PrimaryConnectionTarget") return;
     if (!(yield* isLiveLease(lease))) return;
-    const now = yield* Clock.monotonicTimeNanos;
-    const last = yield* Ref.get(lastHttpOriginCheck);
-    if (
-      last !== undefined &&
-      last.session === lease.session &&
-      now - last.at < BigInt(HTTP_ORIGIN_CHECK_COOLDOWN_MS) * 1_000_000n
-    ) {
-      return;
-    }
-    yield* Ref.set(lastHttpOriginCheck, { session: lease.session, at: now });
     if ((yield* driver.checkHost(lease.prepared)) !== "silent") return;
     if (!(yield* isLiveLease(lease))) return;
 
@@ -508,12 +496,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     if (!(yield* isLiveLease(lease))) return;
     const preflight = yield* pickReady();
     if (preflight === undefined) return;
-    yield* signal({ _tag: "BetterRouteAvailable", preflight, replacesSilentOrigin: true });
+    yield* signal({
+      _tag: "BetterRouteAvailable",
+      preflight,
+      generation: lease.generation,
+      replacesSilentOrigin: true,
+    });
   });
 
   // Run one check at a time and retain at most one pending trigger.
   const betterRouteChecks = yield* Queue.dropping<ConnectedLease>(1);
-  const httpOriginChecks = yield* Queue.sliding<ConnectedLease>(1);
   const requestBetterRouteCheck = (lease: ConnectedLease) =>
     routeIndex(lease).pipe(
       Effect.flatMap((index) =>
@@ -523,7 +515,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const clearLease = Effect.all(
     [
-      Ref.set(activeLease, Option.none()),
+      Ref.set(activeHttpOriginChecks, undefined),
       SubscriptionRef.set(session, Option.none()),
       SubscriptionRef.set(prepared, Option.none()),
     ],
@@ -697,12 +689,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const connectedLeaseEnd = Effect.fnUntraced(function* (
     next: SupervisorSignal,
-    lease: ConnectionDriver.EnvironmentConnectionLease,
+    lease: ConnectedLease,
   ) {
     if (next._tag === "DisconnectRequested") {
       return "end" as const;
     }
     if (next._tag === "BetterRouteAvailable") {
+      if (next.generation !== lease.generation) return undefined;
       const routes = yield* currentRoutes;
       const preferredIndex = routes.findIndex((route) => Equal.equals(route, next.preflight.route));
       const activeIndex = routes.findIndex(
@@ -1209,7 +1202,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
     const connectedAt = yield* Clock.currentTimeMillis;
     generation = nextGeneration;
-    yield* Ref.set(activeLease, Option.some(connectedLease));
+    yield* startHttpOriginChecks(connectedLease);
     yield* SubscriptionRef.set(prepared, Option.some(lease.prepared));
     yield* SubscriptionRef.set(session, Option.some(lease.session));
     if (learner !== undefined) yield* learner.subscribe.pipe(Effect.forkScoped);
@@ -1473,6 +1466,28 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     }
   });
 
+  const startHttpOriginChecks = Effect.fnUntraced(function* (lease: ConnectedLease) {
+    if (lease.prepared.target._tag === "PrimaryConnectionTarget") return;
+    const checks = yield* Queue.sliding<void>(1);
+    let lastCheck: bigint | undefined;
+    yield* keepRunning(
+      "http-origin-checker",
+      Effect.gen(function* () {
+        yield* Queue.take(checks);
+        const now = yield* Clock.monotonicTimeNanos;
+        if (
+          lastCheck !== undefined &&
+          now - lastCheck < BigInt(HTTP_ORIGIN_CHECK_COOLDOWN_MS) * 1_000_000n
+        ) {
+          return;
+        }
+        lastCheck = now;
+        yield* checkHttpOriginForLease(lease);
+      }).pipe(Effect.forever),
+    ).pipe(Effect.forkScoped);
+    yield* Ref.set(activeHttpOriginChecks, checks);
+  });
+
   const applyNetwork = (network: NetworkStatus) =>
     Ref.modify(intent, (current) => {
       const next = targetNetwork(network);
@@ -1539,10 +1554,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     "better-route-checker",
     Queue.take(betterRouteChecks).pipe(Effect.flatMap(checkBetterRoutes), Effect.forever),
   ).pipe(Effect.forkScoped);
-  yield* keepRunning(
-    "http-origin-checker",
-    Queue.take(httpOriginChecks).pipe(Effect.flatMap(checkHttpOriginForLease), Effect.forever),
-  ).pipe(Effect.forkScoped);
   // A restarted loop has forgotten its retry ladder, so it waits out the
   // ladder's ceiling unless a signal cuts the wait short.
   yield* run().pipe(
@@ -1596,12 +1607,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     Effect.withSpan("EnvironmentSupervisor.retryNow"),
   );
 
-  const checkHttpOrigin = Ref.get(activeLease).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.void,
-        onSome: (lease) => Queue.offer(httpOriginChecks, lease).pipe(Effect.asVoid),
-      }),
+  const checkHttpOrigin = Ref.get(activeHttpOriginChecks).pipe(
+    Effect.flatMap((checks) =>
+      checks === undefined ? Effect.void : Queue.offer(checks, undefined).pipe(Effect.asVoid),
     ),
     Effect.withSpan("EnvironmentSupervisor.checkHttpOrigin"),
   );
