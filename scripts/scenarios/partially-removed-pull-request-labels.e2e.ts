@@ -13,8 +13,8 @@ import { existsSync, writeFileSync } from "node:fs";
 const host = "${HOST}";
 const args = process.argv.slice(2);
 const user = { login: "scenario-user" };
-if (args[0] === "auth") {
-  console.log(JSON.stringify([{ host: "https://" + host, user: user.login, active: true }]));
+if (args[0] === "login") {
+  console.log(JSON.stringify([{ name: "scenario", url: "https://" + host, user: user.login, default: "true" }]));
   process.exit(0);
 }
 if (args[0] !== "api") process.exit(0);
@@ -24,7 +24,8 @@ const send = (body, status = 200) => {
   console.error("HTTP/1.1 " + status);
   console.error("Link: <" + url.href + ">; rel=last");
   console.log(JSON.stringify(body));
-  process.exit(status < 300 ? 0 : 1);
+  // tea exits 0 and reports the HTTP status on stderr.
+  process.exit(0);
 };
 const base = "/api/v1/repos/demo/labels";
 const removed = process.env.FIRST_LABEL_REMOVED;
@@ -67,7 +68,7 @@ test(
     const repository = `${seed}/../labels`;
     writeFakeCli({
       directory: `${SCENARIO_HOME}/bin`,
-      name: "gt",
+      name: "tea",
       source: forgejoCli,
       env: { FIRST_LABEL_REMOVED: `${seed}/../first-label-removed` },
     });
