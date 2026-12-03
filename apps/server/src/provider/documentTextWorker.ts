@@ -114,6 +114,10 @@ function xml(source: string, extension: string): XmlNode {
   parser.on("closetag", () => {
     const node = stack.pop()!;
     const parent = stack.at(-1)!;
+    // SpreadsheetML cell values are simple text, even when CDATA splits the parser callbacks.
+    if (extension === ".xlsx" && node.name === "v" && node.children.length > 1) {
+      node.children = [node.children.filter((child) => typeof child === "string").join("")];
+    }
     if (odf && (node.name === "p" || node.name === "h")) collapseOdfWhitespace(node);
     if (
       (extension === ".docx" && node.name === "del") ||
