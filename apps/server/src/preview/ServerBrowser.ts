@@ -107,9 +107,10 @@ const SavedProfilesJson = Schema.fromJsonString(
 const decodeSavedProfiles = Schema.decodeUnknownEffect(SavedProfilesJson);
 const encodeSavedProfiles = Schema.encodeSync(SavedProfilesJson);
 const RENDER_SCALE = 2;
-// Chromium allows three unacked frames, so 100 ms pacing caps viewers near 30 fps.
+// Chromium sends its next frame once one is acked, so the spacing of acks caps viewers near
+// 30 fps however many unacked frames the host allows (headless Chromium three, desktop one).
+const SCREENCAST_ACK_INTERVAL_MS = 33;
 const SCREENCAST_UNACKED_LIMIT = 3;
-const SCREENCAST_ACK_PACE_MS = 100;
 // Chromium takes a frame's slot before encoding it, so a frame it captured before reading
 // an ack can arrive after that ack is answered, within its encode time.
 const SCREENCAST_ENCODE_ALLOWANCE_MS = 100;
@@ -3341,6 +3342,12 @@ const make = Effect.gen(function* () {
     // Chromium skips captures while its unacked frames are all out, and motion frames are
     // scaled down, so either needs a still of the page once it settles.
     let framesInFlight = 0;
+    let nextAckAt = 0;
+    const ackTurn = () => {
+      const ackAt = Math.max(Date.now(), nextAckAt);
+      nextAckAt = ackAt + SCREENCAST_ACK_INTERVAL_MS;
+      return sleepUntil(ackAt);
+    };
     let newestCapture = -Infinity;
     let stillNeeded = false;
     let stillRequestedAt: number | null = null;
@@ -3495,7 +3502,7 @@ const make = Effect.gen(function* () {
         void screencastParams.then(pushStill);
       }, SCREENCAST_SETTLE_MS);
       const ack = Effect.promise(() =>
-        sleepUntil(arrivedAt + SCREENCAST_ACK_PACE_MS)
+        ackTurn()
           .then(() =>
             session
               .send("Page.screencastFrameAck", { sessionId: frame.sessionId })
