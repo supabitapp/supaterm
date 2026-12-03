@@ -210,15 +210,15 @@ describe("bounded binary previews", () => {
     }
   });
 
-  it("names archive folders whose paths have leading or repeated slashes", async () => {
-    const bytes = new Uint8Array(2048);
+  it("names archive folders whose paths have leading slashes, repeated slashes or ./", async () => {
+    const bytes = new Uint8Array(3584);
     const write = (offset: number, value: string) =>
       bytes.set(new TextEncoder().encode(value), offset);
-    const member = (offset: number, name: string, content: string) => {
+    const member = (offset: number, name: string, content: string, type = "0") => {
       write(offset, name);
       write(offset + 124, content.length.toString(8).padStart(11, "0") + "\0");
       bytes.fill(32, offset + 148, offset + 156);
-      write(offset + 156, "0");
+      write(offset + 156, type);
       write(
         offset + 148,
         bytes
@@ -231,6 +231,10 @@ describe("bounded binary previews", () => {
     };
     member(0, "/a//hello.txt", "nested hello");
     member(1024, "a/hello.txt", "plain hello");
+    // `tar cf x.tar .` names every member from "./"; `tar cf x.tar a/./dot.txt` keeps the inner one.
+    member(2048, "./a/./dot.txt", "dot hello");
+    // ...and starts with a directory member for the root itself, named ".".
+    member(3072, ".", "", "5");
     const src = URL.createObjectURL(new Blob([bytes]));
     try {
       await using screen = await render(<BinaryViewer src={src} name="paths.tar" kind="archive" />);
@@ -243,19 +247,41 @@ describe("bounded binary previews", () => {
       const preview = () => screen.container.querySelector("pre")?.textContent;
       await vi.waitFor(() => expect(rows()).toEqual(["a"]), 10_000);
       await act(() => buttons()[0]!.click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
-      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() => expect(rows()).toEqual(["dot.txt", "hello.txt", "hello.txt"]));
+      await act(() => buttons()[1]!.click());
       await vi.waitFor(() => expect(preview()).toContain("nested hello"), 10_000);
       await act(() => back().click());
-      await act(() => buttons()[1]!.click());
+      await act(() => buttons()[2]!.click());
       await vi.waitFor(() => expect(preview()).toContain("plain hello"), 10_000);
       await act(() => back().click());
-      await vi.waitFor(() => expect(rows()).toEqual(["hello.txt", "hello.txt"]));
+      await act(() => buttons()[0]!.click());
+      await vi.waitFor(() => expect(preview()).toContain("dot hello"), 10_000);
+      await act(() => back().click());
+      await vi.waitFor(() => expect(rows()).toEqual(["dot.txt", "hello.txt", "hello.txt"]));
       const parent = () =>
         screen.container.querySelector<HTMLButtonElement>('[aria-label="Parent folder"]')!;
       await act(() => parent().click());
       expect(parent().disabled).toBe(true);
       expect(rows()).toEqual(["a"]);
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("lists the payload of a gzip file named ..gz", async () => {
+    const gzip = new Blob(["sample\n"]).stream().pipeThrough(new CompressionStream("gzip"));
+    const src = URL.createObjectURL(await new Response(gzip).blob());
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="..gz" kind="archive" />);
+      const buttons = () => [
+        ...screen.container.querySelectorAll<HTMLButtonElement>("tbody button"),
+      ];
+      await vi.waitFor(() => expect(buttons().map((b) => b.textContent)).toEqual(["."]), 10_000);
+      await act(() => buttons()[0]!.click());
+      await vi.waitFor(
+        () => expect(screen.container.querySelector("pre")?.textContent).toContain("sample"),
+        10_000,
+      );
     } finally {
       URL.revokeObjectURL(src);
     }
