@@ -13,7 +13,13 @@ export function filePreviewDelimiter(file: { name: string; mimeType?: string }):
 export function parseDelimitedPreview(
   text: string,
   delimiter: "," | ";" | "\t",
-  limits: { maxRows: number; maxColumns: number; maxCellLength: number; detectCsv?: boolean } = {
+  limits: {
+    maxRows: number;
+    maxColumns: number;
+    maxCellLength: number;
+    detectCsv?: boolean;
+    atFileStart?: boolean;
+  } = {
     maxRows: 100,
     maxColumns: 30,
     maxCellLength: 2000,
@@ -28,6 +34,11 @@ export function parseDelimitedPreview(
   let quoted = false;
   let truncated = false;
   let rowStart = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  // At the start of a file, skip blank lines so the first nonempty record is the header.
+  // Worker pages can start on an interior blank record, so they pass atFileStart: false.
+  while (limits.atFileStart !== false && (text[rowStart] === "\r" || text[rowStart] === "\n")) {
+    rowStart++;
+  }
   const endCell = () => {
     if (cell.length > limits.maxCellLength) {
       let end = limits.maxCellLength;
@@ -83,7 +94,10 @@ export function csvPreviewDelimiter(text: string) {
   let second = false;
   let quoted = false;
   let fieldStart = true;
-  for (let index = text.charCodeAt(0) === 0xfeff ? 1 : 0; index < text.length; index++) {
+  let start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  // Blank lines before the header are skipped, as the parser skips them.
+  while (text[start] === "\r" || text[start] === "\n") start++;
+  for (let index = start; index < text.length; index++) {
     const char = text[index];
     if (quoted) {
       if (char !== '"') continue;
