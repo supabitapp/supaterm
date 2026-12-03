@@ -23,6 +23,7 @@ const scopes = vi.hoisted(() => ({
   hasRemote: false,
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
+  addProject: vi.fn(),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
@@ -30,6 +31,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.hasRemote = false;
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
+  scopes.addProject.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
 };
 const githubAvailable = {
   versionControlSystems: [],
@@ -87,7 +89,9 @@ vi.mock("../state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) =>
     command === projectEnvironment.moveThreadWorkspace
       ? scopes.moveWorkspace
-      : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+      : command === projectEnvironment.create
+        ? scopes.addProject
+        : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -324,4 +328,44 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "false");
   await option.click();
   await expect.element(option).toHaveAttribute("aria-checked", "true");
+});
+
+it.each([
+  { second: "a held Enter", path: "/workspace/next", repeat: true, adds: 1 },
+  { second: "a corrected path", path: "/workspace/right", repeat: false, adds: 2 },
+])("closes after the newest folder add following $second", async (row) => {
+  setup();
+  const first = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  const second = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  const input = page.getByRole("combobox");
+  await input.fill("/workspace/next");
+  await userEvent.keyboard("{Enter}");
+  if (row.path !== "/workspace/next") await input.fill(row.path);
+  await act(() =>
+    input.element().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        repeat: row.repeat,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  await act(async () => {
+    first.resolve({ _tag: "Success", value: undefined });
+    await first.promise;
+  });
+  if (row.adds === 2) {
+    expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+    await act(async () => {
+      second.resolve({ _tag: "Success", value: undefined });
+      await second.promise;
+    });
+  }
+  expect(scopes.addProject).toHaveBeenCalledTimes(row.adds);
+  await expect.element(input).not.toBeInTheDocument();
 });

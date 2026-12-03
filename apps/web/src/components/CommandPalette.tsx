@@ -2216,12 +2216,36 @@ function OpenCommandPaletteDialog(props: {
     return { ...group, items: group.items.map((item) => jumpItems.get(item.value) ?? item) };
   });
 
-  const handleAddProjectForEnvironment = async (input: {
+  type AddProjectInput = {
     readonly environmentId: EnvironmentId;
     readonly rawCwd: string;
     readonly platform: string;
     readonly currentProjectCwd: string | null;
-  }) => {
+  };
+  // A held Enter submits the same folder again before the first add replies; a second
+  // create would take over the draft's project pick from the add that succeeds.
+  const addProjectSubmission = useRef<{
+    readonly key: string;
+    readonly isCurrentView: () => boolean;
+  } | null>(null);
+  const handleAddProjectForEnvironment = async (input: AddProjectInput) => {
+    const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
+      input.rawCwd,
+      input.currentProjectCwd,
+    )}`;
+    const pending = addProjectSubmission.current;
+    if (pending?.key === key && pending.isCurrentView()) return;
+    const palette = useCommandPaletteStore.getState();
+    const submission = { key, isCurrentView: () => useCommandPaletteStore.getState() === palette };
+    addProjectSubmission.current = submission;
+    const isLatest = () => addProjectSubmission.current === submission;
+    await addProjectForEnvironment(input, () => {
+      if (isLatest()) setOpen(false);
+    }).finally(() => {
+      if (isLatest()) addProjectSubmission.current = null;
+    });
+  };
+  const addProjectForEnvironment = async (input: AddProjectInput, closeProjectView: () => void) => {
     const environment = environments.find(
       (candidate) => candidate.environmentId === input.environmentId,
     );
@@ -2277,7 +2301,7 @@ function OpenCommandPaletteDialog(props: {
         }).then((result) => reportProjectFailure(gt("Failed to unarchive project"), result));
       }
       if (await moveDraftToAddedProject(existing)) {
-        setOpen(false);
+        closeProjectView();
         return;
       }
       const latestThread = getLatestThreadForProject(
@@ -2308,7 +2332,7 @@ function OpenCommandPaletteDialog(props: {
           return;
         }
       }
-      setOpen(false);
+      closeProjectView();
       return;
     }
 
@@ -2361,7 +2385,7 @@ function OpenCommandPaletteDialog(props: {
       );
       return;
     }
-    setOpen(false);
+    closeProjectView();
   };
 
   const submitBrowseFolder = async (rawCwd: string) => {
