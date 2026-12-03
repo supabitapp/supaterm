@@ -30,6 +30,19 @@ test(
           }),
         ),
       );
+    await using _defaults = {
+      [Symbol.asyncDispose]: () =>
+        runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
+              yield* client["server.updateSettings"]({
+                patch: { newWorktreesStartFromOrigin: true, backgroundActivityProfile: "balanced" },
+              });
+            }),
+          ),
+        ),
+    };
     await configure(SCENARIO_HOME, app.baseUrl ?? "");
     const second = makeState(SECOND_HOME);
     const server = startSecondServer(app.baseUrl ?? "");
