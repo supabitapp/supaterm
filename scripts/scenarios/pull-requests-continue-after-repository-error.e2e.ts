@@ -1,7 +1,7 @@
 import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import { expect } from "e2e";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -64,20 +64,17 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     const seed = await supaterm.project("Pagination fixtures");
-    writeFakeCli({ directory: `${SUPATERM_HOME}/bin`, name: "gt", source: forgejoCli });
-    const { cli } = makeState(SUPATERM_HOME);
+    writeFakeCli({ directory: `${SCENARIO_HOME}/bin`, name: "gt", source: forgejoCli });
+    const { cli } = makeState(SCENARIO_HOME);
     for (const name of ["steady", "flaky"]) {
-      const repository = `${SUPATERM_HOME}/${name}`;
+      const repository = `${SCENARIO_HOME}/${name}`;
       await runPromise(run("git", ["clone", "--quiet", seed, repository]));
       await runPromise(
         run("git", ["remote", "set-url", "origin", `https://${HOST}/demo/${name}.git`], {
           cwd: repository,
         }),
       );
-      const added = await runPromise(cli(["project", "add", repository]));
-      const id = /Added project (\S+) /.exec(added.stdout)?.[1];
-      if (!id) throw new Error("The fixture project was not added.");
-      supaterm.trackProject(id);
+      await runPromise(cli(["project", "add", repository]));
     }
     await supaterm.open(`/pull-requests?host=${HOST}`);
     await screen.getByText("Flaky change 1", { exact: true }).waitFor();

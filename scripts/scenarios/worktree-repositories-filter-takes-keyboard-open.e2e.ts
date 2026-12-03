@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -18,9 +18,9 @@ test(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        yield* fs.makeDirectory(path.join(SUPATERM_HOME, "workspaces"), { recursive: true });
+        yield* fs.makeDirectory(path.join(SCENARIO_HOME, "workspaces"), { recursive: true });
         const parent = yield* fs.makeTempDirectory({
-          directory: path.join(SUPATERM_HOME, "workspaces"),
+          directory: path.join(SCENARIO_HOME, "workspaces"),
           prefix: "w-",
         });
         const folder = path.join(parent, "services");
@@ -40,10 +40,7 @@ test(
         return folder;
       }),
     );
-    const added = await runPromise(makeState(SUPATERM_HOME).cli(["project", "add", folder]));
-    const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-    if (!projectId) throw new Error("The fixture project was not added.");
-    supaterm.trackProject(projectId);
+    await runPromise(makeState(SCENARIO_HOME).cli(["project", "add", folder]));
 
     await supaterm.open();
     await screen.getByRole("button", /^Repositories in the new worktree/).focus();

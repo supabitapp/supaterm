@@ -3,7 +3,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -45,7 +45,7 @@ test(
     // A second client viewing this project owns the server's background fetch.
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         yield* client["server.reportClientActivity"]({
           clientId: "second-project-view",
           clientKind: "web",
