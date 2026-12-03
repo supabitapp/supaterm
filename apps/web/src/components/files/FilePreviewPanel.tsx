@@ -1460,8 +1460,10 @@ export default function FilePreviewPanel({
     file.data?.truncated === true &&
     (!draft || serverConfig?.environment.capabilities.draftFileDownloads === true);
   const copyLargeText = useRef<(() => Promise<string>) | null>(null);
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
+  const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
     target: previewPath ?? "file",
+    onCopy: setCopiedPath,
     onError: (error) =>
       toastManager.add({
         type: "error",
@@ -1469,6 +1471,7 @@ export default function FilePreviewPanel({
         description: error.message,
       }),
   });
+  const isCopied = hasCopied && copiedPath === previewPath;
   const contentFocusRef = useRef<HTMLDivElement>(null);
   const fileEditorRef = useRef<FileEditor | null>(null);
   const focusEditorFromContent = () => {
@@ -1688,10 +1691,10 @@ export default function FilePreviewPanel({
               <WrapTextIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {copyableContents !== null ? (
+          {copyableContents !== null && previewPath !== null ? (
             <FileSurfaceAction
               label={isCopied ? gt("Copied") : gt("Copy contents")}
-              onPress={() => copyToClipboard(copyableContents, undefined)}
+              onPress={() => copyToClipboard(copyableContents, previewPath)}
             >
               {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
             </FileSurfaceAction>
