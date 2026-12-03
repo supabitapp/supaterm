@@ -100,8 +100,6 @@ function blockConfirmationShortcut(event: KeyboardEvent): boolean {
   return true;
 }
 
-// The narrow right panel renders as a sheet-popup, so it must not block closing itself.
-const OPEN_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
 const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggle",
@@ -110,6 +108,8 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "thread.pin",
   "thread.regenerateTitle",
 ]);
+// The narrow right panel renders as a sheet-popup, so it must not block closing or toggling itself.
+const RIGHT_PANEL_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
 
 const OPEN_MODAL_LAYER_SELECTOR =
   ':is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sheet-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
@@ -120,10 +120,13 @@ export function isModalLayerOpen(): boolean {
 }
 
 function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
-  return (
-    BLOCKED_BY_OPEN_LAYER.has(command) &&
-    (isContextMenuOpen() || document.querySelector(OPEN_LAYER_SELECTOR) !== null)
-  );
+  if (!BLOCKED_BY_OPEN_LAYER.has(command)) return false;
+  if (isContextMenuOpen()) return true;
+  const layer =
+    command === "rightPanel.close" || command === "rightPanel.toggle"
+      ? RIGHT_PANEL_LAYER_SELECTOR
+      : TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR;
+  return document.querySelector(layer) !== null;
 }
 
 function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {
@@ -178,6 +181,7 @@ export function runCommand(
   command: KeybindingCommand,
   source: Exclude<CommandInvocation["source"], "keyboard">,
 ): boolean {
+  if (isBlockedByOpenLayer(command)) return false;
   for (const scopes of [captureScopes, globalScopes]) {
     for (let index = scopes.length - 1; index >= 0; index -= 1) {
       const scope = scopes[index];

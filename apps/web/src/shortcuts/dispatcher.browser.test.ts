@@ -193,20 +193,25 @@ describe("command dispatcher", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  const guarded: ReadonlyArray<[string, KeybindingCommand]> = [
+    ["b", "rightPanel.toggle"],
+    ["w", "rightPanel.close"],
+    ["t", "terminal.toggle"],
+    ["d", "thread.mark-done"],
+    ["p", "thread.pin"],
+    ["r", "thread.regenerateTitle"],
+  ];
+  const allGuarded: ReadonlySet<KeybindingCommand> = new Set(guarded.map(([, command]) => command));
+  const viewBehindSheet: ReadonlySet<KeybindingCommand> = new Set(
+    guarded.flatMap(([, command]) => (command.startsWith("rightPanel.") ? [] : [command])),
+  );
+
   it.each([
-    { layer: { "data-slot": "menu-popup", "data-open": "" }, blocked: true },
-    { layer: { "data-slot": "dialog-popup", "data-open": "" }, blocked: true },
-    { layer: { "data-slot": "menu-popup" }, blocked: false },
-    { layer: { "data-slot": "sheet-popup", "data-open": "" }, blocked: false },
+    { layer: { "data-slot": "menu-popup", "data-open": "" }, blocked: allGuarded },
+    { layer: { "data-slot": "dialog-popup", "data-open": "" }, blocked: allGuarded },
+    { layer: { "data-slot": "menu-popup" }, blocked: new Set<KeybindingCommand>() },
+    { layer: { "data-slot": "sheet-popup", "data-open": "" }, blocked: viewBehindSheet },
   ])("leaves the view behind an open layer alone: $layer", ({ layer, blocked }) => {
-    const guarded: ReadonlyArray<[string, KeybindingCommand]> = [
-      ["b", "rightPanel.toggle"],
-      ["w", "rightPanel.close"],
-      ["t", "terminal.toggle"],
-      ["d", "thread.mark-done"],
-      ["p", "thread.pin"],
-      ["r", "thread.regenerateTitle"],
-    ];
     const ran: KeybindingCommand[] = [];
     const element = document.createElement("div");
     for (const [name, value] of Object.entries(layer)) element.setAttribute(name, value);
@@ -220,13 +225,18 @@ describe("command dispatcher", () => {
         { keybindings: () => bindings(entries) },
       ),
     );
+    const expected = entries.flatMap(([, command]) => (blocked.has(command) ? [] : [command]));
 
     const pressed = entries.map(([key]) => press(key));
-
-    expect(ran).toEqual(blocked ? ["chat.new"] : entries.map(([, command]) => command));
+    expect(ran).toEqual(expected);
     expect(pressed.map((event) => event.defaultPrevented)).toEqual(
-      entries.map(([, command]) => !blocked || command === "chat.new"),
+      entries.map(([, command]) => !blocked.has(command)),
     );
+
+    ran.length = 0;
+    const forwarded = entries.map(([, command]) => runCommand(command, "menu"));
+    expect(ran).toEqual(expected);
+    expect(forwarded).toEqual(entries.map(([, command]) => !blocked.has(command)));
   });
 
   it("leaves the right panel alone while a context menu is open", async () => {
