@@ -14,7 +14,9 @@ those modes. Customize these shortcuts under **Settings → Keybindings**.
 On mobile, open **Settings → Appearance**. Mobile has its own themes and text,
 code, and terminal preferences. Under **Text**, choose **Font** for interface text and
 messages, and **Monospace font** for code, diffs, and terminals. Choose **MesloLGS NF**
-for terminal prompts that use Nerd Font symbols. It does not follow environment themes or defaults.
+for terminal prompts that use Nerd Font symbols. The iOS terminal draws characters in
+individual cells, so programming ligatures appear as separate characters.
+Mobile appearance settings are independent of environment themes and defaults.
 
 On Android 12 or newer, choose the **Material You** theme in Appearance to use colors from
 your wallpaper. Selecting another theme replaces those colors. Like other themes, Material You

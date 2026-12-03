@@ -295,9 +295,9 @@ or recently rank higher, and for three weeks the thread you last picked for a
 query ranks higher when you type that query again. Threads whose messages
 contain all your words appear below, under **In messages**, and open at the
 matching message. Message search needs at least one word of three or more
-letters, or two for Chinese, Japanese, and Korean. Put a search in double
-quotes, such as `"missing position files"`, to find only titles and messages
-that hold those words together, exactly as typed. On mobile, the thread list
+letters, or two for Chinese, Japanese, and Korean. Put the whole search in double
+quotes, such as `"missing position files"`, to find a phrase in that word order.
+Phrase search ignores capitalization and differences in spacing. On mobile, the thread list
 search also lists message matches and opens them at the matching message; on an
 iPad with a keyboard, `Cmd+K` opens the same palette.
 
@@ -468,7 +468,7 @@ several selected threads together. Choose **Wake thread** to bring a thread back
 **Mark as Done** to move it straight to the Done shelf. On mobile, both appear when you swipe a
 snoozed thread or open its menu.
 
-A snoozed thread keeps working and stays hidden until its wake time, even while
-its agent wakes itself for background work. It comes back early for an approval,
-a new question, a failed run, or a message or answer you send. You can snooze an existing
-question and answer when the thread wakes; the question stays unanswered.
+A snoozed thread keeps working in the background. It comes back early for an
+approval, a new question, a failed run, or a message or answer you send.
+[Automatic completion](#mark-finished-work-as-done) can move it to Done before the wake time.
+You can snooze an existing question and answer when the thread wakes.
