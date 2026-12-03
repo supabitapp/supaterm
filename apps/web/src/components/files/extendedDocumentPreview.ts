@@ -293,7 +293,11 @@ function odfStyleMarks(styles: Map<string, XmlNode>, name = "") {
     ...(on("style:text-underline-style") ? ["u"] : []),
     ...(on("style:text-line-through-style") ? ["s"] : []),
   ];
-  return { marks, normalWeight: /^(?:normal|400)$/.test(found["fo:font-weight"] ?? "") };
+  return {
+    marks,
+    normalWeight: /^(?:normal|400)$/.test(found["fo:font-weight"] ?? ""),
+    normalStyle: found["fo:font-style"] === "normal",
+  };
 }
 async function odfHtml(
   node: XmlNode,
@@ -365,10 +369,10 @@ async function odfHtml(
   };
   const tag = tags[node.name];
   if (!tag) return children;
-  const { marks, normalWeight } =
+  const { marks, normalWeight, normalStyle } =
     node.name === "text:span"
       ? odfStyleMarks(styles, node.attrs["text:style-name"])
-      : { marks: [], normalWeight: false };
+      : { marks: [], normalWeight: false, normalStyle: false };
   const content = marks.reduceRight((html, mark) => `<${mark}>${html}</${mark}>`, children);
   const count =
     tag === "tr"
@@ -378,6 +382,7 @@ async function odfHtml(
         : 1;
   let spans = "";
   if (normalWeight) spans += " data-odf-normal-weight";
+  if (normalStyle) spans += " data-odf-normal-style";
   // Spans on repeated cells or rows would multiply past the preview's table limits.
   if (tag === "td" && count === 1)
     for (const [name, attr, max] of [
