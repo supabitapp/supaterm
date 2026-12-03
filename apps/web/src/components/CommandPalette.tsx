@@ -2370,6 +2370,8 @@ function OpenCommandPaletteDialog(props: {
       if (workspaceFolderSubmitting.current || !rawCwd.trim()) return;
       const path = resolveProjectPathForDispatch(rawCwd, currentProjectCwdForBrowse);
       if (path.length === 0) return;
+      const paletteAtSubmit = useCommandPaletteStore.getState();
+      const isCurrent = () => useCommandPaletteStore.getState() === paletteAtSubmit;
       workspaceFolderSubmitting.current = true;
       setWorkspaceFolderPending(true);
       setWorkspaceFolderError(null);
@@ -2383,10 +2385,20 @@ function OpenCommandPaletteDialog(props: {
       workspaceFolderSubmitting.current = false;
       setWorkspaceFolderPending(false);
       if (result._tag === "Failure") {
-        setWorkspaceFolderError(
+        const message =
           errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-            gt("Could not change the workspace."),
-        );
+          gt("Could not change the workspace.");
+        if (isCurrent()) {
+          setWorkspaceFolderError(message);
+        } else {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt("Could not change the workspace."),
+              description: message,
+            }),
+          );
+        }
         return;
       }
       toastManager.add({
@@ -2396,7 +2408,7 @@ function OpenCommandPaletteDialog(props: {
             ? gt("Project folder updated")
             : gt("Thread workspace updated"),
       });
-      setOpen(false);
+      if (isCurrent()) setOpen(false);
       return;
     }
     await handleAddProjectForEnvironment({
