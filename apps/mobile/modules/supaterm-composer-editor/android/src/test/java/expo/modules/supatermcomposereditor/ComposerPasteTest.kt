@@ -265,6 +265,71 @@ class ComposerPasteTest {
   }
 
   @Test
+  fun attachContextClipboardPreservesExistingRichHtml() {
+    val copied = "Bold [short](supaterm-context://v1/file/file_1)"
+    val canonical = "Bold [index.ts](supaterm-context://v1/file/file_1)"
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "EnrichedMarkdown",
+        copied,
+        "<html><body><b>Bold</b> <a href=\"supaterm-context://v1/file/file_1\">short</a></body></html>"
+      )
+    )
+
+    SupatermComposerClipboard.attach(context, canonical, fragment, copied)
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    assertEquals(canonical, item?.text?.toString())
+    val html = item?.htmlText.orEmpty()
+    assertTrue(html.startsWith("<html data-supaterm-context-fragment=\""))
+    assertTrue(html.contains("<b>Bold</b>"))
+  }
+
+  @Test
+  fun attachContextClipboardAddsMetadataWhenBodyMentionsFragmentAttribute() {
+    val copied =
+      "Check data-supaterm-context-fragment=foo and [index.ts](supaterm-context://v1/file/file_1)"
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "EnrichedMarkdown",
+        copied,
+        "<html><body><p>Check data-supaterm-context-fragment=foo and index.ts</p></body></html>"
+      )
+    )
+
+    SupatermComposerClipboard.attach(context, copied, fragment, copied)
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    val html = item?.htmlText.orEmpty()
+    assertTrue(html.startsWith("<html data-supaterm-context-fragment=\""))
+    assertTrue(html.contains("Check data-supaterm-context-fragment=foo"))
+  }
+
+  @Test
+  fun attachContextClipboardSkipsWhenClipboardAlreadyChanged() {
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(ClipData.newPlainText("Other", "newer copy"))
+
+    SupatermComposerClipboard.attach(
+      context,
+      "Bold [index.ts](supaterm-context://v1/file/file_1)",
+      fragment
+    )
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    assertEquals("newer copy", item?.text?.toString())
+    assertNull(item?.htmlText)
+  }
+
+  @Test
   fun autofillCannotWriteIntoTheDraft() {
     assertEquals(
       "Autofill services such as SMS verification codes must not target the composer",

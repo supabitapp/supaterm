@@ -81,6 +81,7 @@ import {
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
+import { showMoreOlderDone } from "../../state/olderDoneShelf";
 import {
   threadListV2ListItemsAreEqual,
   THREAD_LIST_V2_DONE_INITIAL_COUNT,
@@ -570,10 +571,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
             hiddenCount={item.hiddenCount}
             {...(item.state === undefined ? {} : { state: item.state })}
-            onPress={() => {
-              olderDoneShelf.retry();
-              showMoreDone();
-            }}
+            onPress={() => showMoreOlderDone(olderDoneShelf, showMoreDone)}
           />
         );
     }

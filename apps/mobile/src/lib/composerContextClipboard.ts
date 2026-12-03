@@ -51,6 +51,11 @@ function checkAborted(signal: AbortSignal): void {
 const nativeClipboard = () =>
   requireNativeModule<{
     writeContextClipboard: (text: string, fragment: string) => Promise<void>;
+    attachContextClipboard?: (
+      text: string,
+      fragment: string,
+      expectedText?: string,
+    ) => Promise<void>;
   }>("SupatermComposerEditor");
 
 export function writeComposerContextClipboard(
@@ -63,6 +68,24 @@ export function writeComposerContextClipboard(
       new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
     );
   return nativeClipboard().writeContextClipboard(text, encoded);
+}
+
+/** Attaches context metadata to the current clipboard entry while preserving rich representations. */
+export function attachComposerContextClipboard(
+  text: string,
+  fragment: ComposerContextClipboardFragment,
+  expectedText?: string,
+): Promise<void> {
+  const encoded = encodeComposerContextFragment(fragment);
+  if (!encoded)
+    return Promise.reject(
+      new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
+    );
+  const clipboard = nativeClipboard();
+  if (clipboard.attachContextClipboard) {
+    return clipboard.attachContextClipboard(text, encoded, expectedText ?? text);
+  }
+  return clipboard.writeContextClipboard(text, encoded);
 }
 
 export async function importComposerContextClipboard(

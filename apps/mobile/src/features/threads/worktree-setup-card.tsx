@@ -26,6 +26,7 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { T, useGT, useMessages } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
+import { worktreeSetupCardMode } from "./worktree-setup-state";
 
 export interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
@@ -60,7 +61,8 @@ const EXIT_EASING = Easing.bezier(0.32, 0.72, 0, 1);
 export function WorktreeSetupCard({
   exiting,
   ...props
-}: WorktreeSetupCardProps & SetupDetailsControl & { exiting: boolean }) {
+}: WorktreeSetupCardProps &
+  SetupDetailsControl & { readonly exiting: boolean; readonly chipCarried: boolean }) {
   const reduceMotion = useReduceMotion();
   const height = useSharedValue(0);
   const progress = useSharedValue(1);
@@ -89,13 +91,16 @@ export function WorktreeSetupCard({
   );
 }
 
-function SetupCard(props: WorktreeSetupCardProps & SetupDetailsControl) {
-  // Once the agent has the turn, running setup is a chip on the live Working row.
-  if (worktreeSetupHandedOff(props)) {
-    // As on web, only a setup that went wrong stays in view.
-    return setupWentWrong(props.snapshot) ? <WorktreeSetupSummaryRow {...props} /> : null;
-  }
-  return <WorktreeSetupHeaderCard {...props} />;
+function SetupCard(
+  props: WorktreeSetupCardProps & SetupDetailsControl & { readonly chipCarried: boolean },
+) {
+  const mode = worktreeSetupCardMode(
+    props.snapshot,
+    worktreeSetupHandedOff(props),
+    props.chipCarried,
+  );
+  if (mode === "summary") return <WorktreeSetupSummaryRow {...props} />;
+  return mode === "card" ? <WorktreeSetupHeaderCard {...props} /> : null;
 }
 
 function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsControl) {
@@ -206,15 +211,6 @@ export function WorktreeSetupFoldChip(props: WorktreeSetupCardProps & SetupDetai
  * Setup that ended after the agent took the turn, as one row under the prompt, like web's
  * collapsed summary. Tapping it opens the details.
  */
-function setupWentWrong(snapshot: WorktreeSetupSnapshot): boolean {
-  return (
-    snapshot.phase === "failed" ||
-    snapshot.phase === "cancelled" ||
-    (snapshot.phase === "done" &&
-      snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "failed"))
-  );
-}
-
 function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupDetailsControl) {
   const gt = useGT();
   const messages = useMessages();

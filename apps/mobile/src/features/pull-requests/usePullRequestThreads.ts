@@ -24,6 +24,7 @@ import { pullRequestComposerContext } from "../../lib/composerContext";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
@@ -97,8 +98,9 @@ export function usePullRequestThreads(
   const navigation = useNavigation();
   const pending = useRef(false);
   const previousPrompts = useRef(new Map<string, string>());
+  const openExistingThread = useOpenThread();
   const openThread = (thread: LinkedThread) => {
-    openThreadRoute({ environmentId: params.environmentId, threadId: thread.id });
+    openExistingThread({ environmentId: params.environmentId, threadId: thread.id });
   };
   const openThreadRoute = (destination: ReactNavigation.RootParamList["Thread"]) => {
     navigation.dispatch(StackActions.push("Thread", destination));

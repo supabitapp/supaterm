@@ -92,8 +92,8 @@ export function remarkKeepWindowsPathDestinations(
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-// Escapes authored Windows destinations so Markdown keeps their backslashes; `\&` stays an escape,
-// as mobile's `markdownWithHtml` emits it. Already escaped output would be escaped twice.
+// Escapes authored Windows destinations so Markdown keeps their backslashes. Already escaped
+// output would be escaped twice.
 export function markdownWithAuthoredWindowsPaths(markdown: string): string {
   // `>` covers a destination continued on a blockquote line.
   if (!/\](?:\(|:)[\s>]*<?(?:[A-Za-z]:[\\/]|\\\\)/.test(markdown)) return markdown;
@@ -104,7 +104,7 @@ export function markdownWithAuthoredWindowsPaths(markdown: string): string {
       const end = token.end.offset;
       if (start === undefined || end === undefined) return;
       if (!authored.includes("\\") || /[<>]/.test(authored)) return;
-      const escaped = authored.replace(/\\(?!&)/g, "\\\\");
+      const escaped = authored.replaceAll("\\", "\\\\");
       // A bare destination ends at an unescaped `)`, so wrap it to keep `\)` inside.
       const content = markdown[start - 1] === "<" ? escaped : `<${escaped}>`;
       edits.push({ start, end, content, node });

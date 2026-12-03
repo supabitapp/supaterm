@@ -22,6 +22,7 @@ vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => (
 }));
 vi.mock("../components/ui/Menu", () => ({ Menu: "Menu" }));
 vi.mock("../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));
+vi.mock("../lib/composerContextClipboard", () => ({ attachComposerContextClipboard: vi.fn() }));
 vi.mock("../lib/enrichedLinkPresentation", () => ({
   ENRICHED_INLINE_FILE_LINK_REGEX: /(?!)/,
   enrichedSkillLinkRegex: () => null,
