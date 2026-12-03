@@ -19,7 +19,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
 import type { RestartingMachine, UpdateEverythingRow } from "./updateEverything.logic";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 
 const runningThreadCountAtom = Atom.family((environmentIds: string) =>
   Atom.make((get) =>
@@ -41,6 +41,8 @@ interface UpdateEverythingDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly version: string | null;
+  /** `version` is where servers move to; this app has no update in this run. */
+  readonly serversOnly?: boolean;
   readonly providerCount: number;
   readonly rows: ReadonlyArray<UpdateEverythingRow>;
   readonly restarts: ReadonlyArray<RestartingMachine>;
@@ -92,6 +94,7 @@ const APP_LABELS = {
 
 function UpdateEverythingDialogContent({
   version,
+  serversOnly = false,
   providerCount,
   rows,
   restarts,
@@ -149,11 +152,19 @@ function UpdateEverythingDialogContent({
         </AlertDialogTitle>
         {!hasNothingToUpdate ? (
           <AlertDialogDescription>
-            {version !== null ? (
+            {version === null ? null : serversOnly ? (
+              // Servers move to this app's version, which is not always the newest release.
+              <T>
+                Servers to{" "}
+                <span className="font-mono text-xs">
+                  <Var>{version}</Var>
+                </span>
+              </T>
+            ) : (
               <>
                 Supaterm <span className="font-mono text-xs">{version}</span>
               </>
-            ) : null}
+            )}
             {version !== null && providerCount > 0 ? " · " : null}
             {providerCount > 0
               ? gt(

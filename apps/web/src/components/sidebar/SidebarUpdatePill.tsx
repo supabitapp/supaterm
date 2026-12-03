@@ -15,6 +15,7 @@ import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
+  canCheckForUpdate,
   getArm64IntelBuildWarningDescription,
   getDesktopUpdateActionError,
   getDesktopUpdateButtonTooltip,
@@ -242,7 +243,14 @@ function SidebarUpdateControl() {
       setIsConfirmingEverything(true);
       // Machines that still cache an older latest version add their rows while the dialog is open.
       setIsCheckingProviders(true);
-      void checkProviderUpdates({ quiet: true }).finally(() => setIsCheckingProviders(false));
+      // With no app update on offer, a newer build found now adds this app's row too.
+      const appCheck =
+        bridge && action === "none" && canCheckForUpdate(state)
+          ? bridge.checkForUpdate()
+          : undefined;
+      void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
+        setIsCheckingProviders(false),
+      );
       return;
     }
 
@@ -321,6 +329,7 @@ function SidebarUpdateControl() {
       open={isConfirmingEverything}
       onOpenChange={setIsConfirmingEverything}
       version={everything.version}
+      serversOnly={localUpdateVersion === null}
       providerCount={everything.providerCount}
       rows={everything.rows}
       restarts={everything.restarts}
@@ -477,11 +486,7 @@ function SidebarUpdateControl() {
               side="top"
               tooltipStyle
             >
-              <SidebarUpdateReleaseNotes
-                shell={window.desktopBridge}
-                state={state}
-                tooltip={tooltip}
-              />
+              <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
             </PopoverPopup>
           ) : null}
         </Popover>
