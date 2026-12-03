@@ -453,7 +453,18 @@ const INLINE_CODE_SPAN_PATTERN = /`([^`\n]+)`/g;
 
 export function extractInlineCodeSpans(text: string): string[] {
   const spans: string[] = [];
-  const segments = text.split(FENCED_CODE_SEGMENT_PATTERN);
+  // Backticks in a link's destination or title are not code spans.
+  let masked = "";
+  let copied = 0;
+  if (text.includes("`") && text.includes("](")) {
+    visitLinkTails(text, (_href, start, end) => {
+      masked += text.slice(copied, start) + text.slice(start, end).replaceAll("`", " ");
+      copied = end;
+    });
+  }
+  const segments = (copied > 0 ? masked + text.slice(copied) : text).split(
+    FENCED_CODE_SEGMENT_PATTERN,
+  );
   for (let index = 0; index < segments.length; index += 2) {
     for (const match of (segments[index] ?? "").matchAll(INLINE_CODE_SPAN_PATTERN)) {
       const span = match[1]?.trim();
@@ -542,8 +553,10 @@ function markdownLinkDestinationScanner(markdown: string) {
 
 // Labels may nest balanced brackets (`[the [docs] guide](...)`), and the composer escapes them
 // (`[\[id\].tsx](...)`), so `\[` and `\]` never count. A blank line ends the paragraph and its labels.
-export function extractMarkdownLinkHrefs(markdown: string): string[] {
-  const hrefs: string[] = [];
+function visitLinkTails(
+  markdown: string,
+  visit: (href: string, start: number, end: number) => void,
+): void {
   const scanDestination = markdownLinkDestinationScanner(markdown);
   const bracket = /[[\]\\]|\n[ \t\r]*\n/g;
   let openBrackets = 0;
@@ -561,10 +574,20 @@ export function extractMarkdownLinkHrefs(markdown: string): string[] {
       // A link cannot contain a link, so the brackets still open around it become text.
       openBrackets = 0;
       bracket.lastIndex = destination.end;
-      const href = markdown.slice(destination.hrefStart, destination.hrefEnd).trim();
-      if (href) hrefs.push(href);
+      visit(
+        markdown.slice(destination.hrefStart, destination.hrefEnd).trim(),
+        match.index + 1,
+        destination.end,
+      );
     }
   }
+}
+
+export function extractMarkdownLinkHrefs(markdown: string): string[] {
+  const hrefs: string[] = [];
+  visitLinkTails(markdown, (href) => {
+    if (href) hrefs.push(href);
+  });
   return hrefs;
 }
 
