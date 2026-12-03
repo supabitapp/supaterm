@@ -53,6 +53,7 @@ import {
   type FilesystemBrowseResult,
   SourceControlProviderKind,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  type Project,
   resolveEnvironmentMachineKind,
   type ScopedProjectRef,
 } from "@supaterm/contracts";
@@ -656,10 +657,18 @@ function OpenCommandPaletteDialog(props: {
     await navigate({ to: "/draft/$draftId", params: { draftId: addProjectDraftId } });
     return true;
   };
-  const openAddedProject = async (projectRef: ScopedProjectRef): Promise<void> => {
-    // A moved draft is keyed from the project record, so wait for it to reach this client.
-    const project =
+  const openAddedProject = async (
+    projectRef: ScopedProjectRef,
+    created?: Project,
+  ): Promise<void> => {
+    // Project defaults read the synced record, but a lagging shell must not strand the draft.
+    const synced =
       addProjectDraftId === null ? null : await waitForProject(projectRef, 3_000).catch(() => null);
+    const project =
+      synced ??
+      (addProjectDraftId === null || created === undefined
+        ? null
+        : { ...created, environmentId: projectRef.environmentId });
     if (project !== null && (await moveDraftToAddedProject(project))) return;
     await handleNewThread(projectRef);
   };
@@ -2322,7 +2331,7 @@ function OpenCommandPaletteDialog(props: {
     }
 
     const navigationResult = await settlePromise(() =>
-      openAddedProject(scopeProjectRef(input.environmentId, projectId)),
+      openAddedProject(scopeProjectRef(input.environmentId, projectId), createResult.value),
     );
     if (navigationResult._tag === "Failure") {
       const error = squashAtomCommandFailure(navigationResult);
