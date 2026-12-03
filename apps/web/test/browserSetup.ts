@@ -3,7 +3,7 @@ import { commands } from "vite-plus/test/browser";
 
 import { initializeI18n } from "../src/i18n/initializeI18n";
 
-initializeI18n(() => {});
+initializeI18n();
 
 declare module "vite-plus/test/browser" {
   interface BrowserCommands {
