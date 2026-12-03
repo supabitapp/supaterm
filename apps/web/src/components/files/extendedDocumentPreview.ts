@@ -271,7 +271,7 @@ async function epubHtml(node: XmlNode, archive: JSZip, base: string): Promise<st
   return `<${tag}${spans}>${children}</${tag}>`;
 }
 // Writer saves bold, italic, underline and strikethrough as character style properties, like RTF's \b, \i, \ul and \strike.
-function odfStyleMarks(styles: Map<string, XmlNode>, name = ""): string[] {
+function odfStyleMarks(styles: Map<string, XmlNode>, name = "") {
   const found: Partial<Record<string, string>> = {};
   let style = styles.get(`auto\ntext\n${name}`) ?? styles.get(`common\ntext\n${name}`);
   for (const seen = new Set<XmlNode>(); style && !seen.has(style);) {
@@ -287,12 +287,13 @@ function odfStyleMarks(styles: Map<string, XmlNode>, name = ""): string[] {
     style = styles.get(`common\ntext\n${style.attrs["style:parent-style-name"] ?? ""}`);
   }
   const on = (key: string) => !!found[key] && found[key] !== "none" && found[key] !== "normal";
-  return [
+  const marks = [
     ...(/^(?:bold|[6-9]00)$/.test(found["fo:font-weight"] ?? "") ? ["strong"] : []),
     ...(on("fo:font-style") ? ["em"] : []),
     ...(on("style:text-underline-style") ? ["u"] : []),
     ...(on("style:text-line-through-style") ? ["s"] : []),
   ];
+  return { marks, normalWeight: /^(?:normal|400)$/.test(found["fo:font-weight"] ?? "") };
 }
 async function odfHtml(
   node: XmlNode,
@@ -364,9 +365,11 @@ async function odfHtml(
   };
   const tag = tags[node.name];
   if (!tag) return children;
-  const content = (
-    node.name === "text:span" ? odfStyleMarks(styles, node.attrs["text:style-name"]) : []
-  ).reduceRight((html, mark) => `<${mark}>${html}</${mark}>`, children);
+  const { marks, normalWeight } =
+    node.name === "text:span"
+      ? odfStyleMarks(styles, node.attrs["text:style-name"])
+      : { marks: [], normalWeight: false };
+  const content = marks.reduceRight((html, mark) => `<${mark}>${html}</${mark}>`, children);
   const count =
     tag === "tr"
       ? repeat(node.attrs["table:number-rows-repeated"], TABLE_PREVIEW_MAX_ROWS)
@@ -374,6 +377,7 @@ async function odfHtml(
         ? repeat(node.attrs["table:number-columns-repeated"], TABLE_PREVIEW_MAX_COLUMNS)
         : 1;
   let spans = "";
+  if (normalWeight) spans += " data-odf-normal-weight";
   // Spans on repeated cells or rows would multiply past the preview's table limits.
   if (tag === "td" && count === 1)
     for (const [name, attr, max] of [
