@@ -1594,8 +1594,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
+  const attemptMarkDoneStable = useStableCallback(attemptMarkDone);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level markDoneAndAdvance registry
-  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDone), [attemptMarkDone]);
+  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDoneStable), [attemptMarkDoneStable]);
   // Navigation skips threads marked done in this batch, since they all leave together. Pinned and
   // snoozed rows ARE included: marking done clears the pin and the snooze, so they park too.
   const markThreadsDone = (threadKeys: readonly string[]) => {
@@ -3186,7 +3187,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRenaming={renamingThreadKey === threadKey}
                           renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
                           onContextMenu={handleThreadContextMenu}
-                          onMarkDone={attemptMarkDone}
+                          onMarkDone={attemptMarkDoneStable}
                           onActionSweepStart={startActionSweep}
                           onReopen={attemptReopen}
                           onSnooze={attemptSnooze}
