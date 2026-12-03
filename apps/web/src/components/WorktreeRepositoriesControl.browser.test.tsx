@@ -8,13 +8,14 @@ import { render } from "../../test/render";
 import { readWorktreeBaseBranch, setWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 
-vi.mock("../hooks/useWorktreeRepositoryChoices", () => ({
+vi.mock(import("../hooks/useWorktreeRepositoryChoices"), () => ({
   useWorktreeRepositoryChoices: () => ({
     choices: Array.from({ length: 9 }, (_, index) => ({
       repositoryPath: `/work/repo-${index + 1}`,
       name: `repo-${index + 1}`,
     })),
     tracksGitRepositories: true,
+    refresh: () => {},
   }),
 }));
 
