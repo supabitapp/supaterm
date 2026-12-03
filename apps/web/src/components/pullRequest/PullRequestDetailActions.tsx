@@ -27,7 +27,7 @@ import type { resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic
 import { PullRequestGlyph } from "./pullRequestIcons";
 import type { resolvePullRequestState } from "./pullRequestPresentation";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
-import { Branch, T, useGT } from "gt-react";
+import { T, useGT, plural, part, n, Select } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 export type PerformPullRequestAction = (
@@ -108,13 +108,11 @@ export function PullRequestCheckoutMenu({
                 <Button
                   size="xs"
                   variant="outline"
-                  aria-label={
-                    handoff?.startsWith("checkout") ? gt("Checking out...") : gt("Check out")
-                  }
+                  aria-label={handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
                 >
                   <GitBranchIcon aria-hidden className="size-3.5" />
                   <span className="@max-[35rem]/pr-header:hidden">
-                    {handoff?.startsWith("checkout") ? gt("Checking out...") : gt("Check out")}
+                    {handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
                   </span>
                   <ChevronDownIcon aria-hidden className="size-3.5 text-muted-foreground" />
                 </Button>
@@ -125,13 +123,13 @@ export function PullRequestCheckoutMenu({
         <TooltipPopup>
           <T>
             Check out this{" "}
-            <Branch
-              branch={changeRequestTermKind({ singular: term })}
+            <Select
+              value={changeRequestTermKind({ singular: term })}
               mr="merge request"
               cr="change request"
             >
               pull request
-            </Branch>
+            </Select>
           </T>
         </TooltipPopup>
       </Tooltip>
@@ -191,18 +189,18 @@ export function PullRequestResolveConflictsButton({
               variant="destructive-outline"
               disabled={handoff !== null || unavailable}
               onClick={onResolve}
-              aria-label={handoff === "conflicts" ? gt("Preparing...") : gt("Resolve conflicts")}
+              aria-label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
             >
               <PullRequestGlyph.conflicting aria-hidden className="size-3.5" />
               <span className="@max-[30rem]/pr-header:hidden">
-                {handoff === "conflicts" ? gt("Preparing...") : gt("Resolve conflicts")}
+                {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
               </span>
             </Button>
           </span>
         }
       />
       <TooltipPopup side="top">
-        {handoff === "conflicts" ? gt("Preparing...") : gt("Resolve conflicts")}
+        {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -244,12 +242,9 @@ export function PullRequestPrimaryAction({
   const confirm = useInlineConfirm<"merge" | "enable-auto-merge">();
   const actionPending = pendingAction !== null;
   const disableAutoMergeLabel =
-    pendingAction === "disable-auto-merge" ? gt("Disabling...") : gt("Disable auto-merge");
+    pendingAction === "disable-auto-merge" ? gt`Disabling...` : gt`Disable auto-merge`;
   // The off switch doubles as the indicator, as on the host.
-  const armedAutoMergeStatus = gt(
-    "{label} is enabled: the host will merge this on its own once its requirements are met",
-    { label: armedAutoMergeLabel },
-  );
+  const armedAutoMergeStatus = gt`${{ label: armedAutoMergeLabel }} is enabled: the host will merge this on its own once its requirements are met`;
   return (
     <>
       {/* Said where the Merge button is, because it is the answer to why nobody has
@@ -277,7 +272,7 @@ export function PullRequestPrimaryAction({
                   size="control"
                   variant="info"
                   role="img"
-                  aria-label={gt("{label} enabled", { label: armedAutoMergeLabel })}
+                  aria-label={gt`${{ label: armedAutoMergeLabel }} enabled`}
                 >
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                   <span className="@max-[30rem]/pr-header:hidden">
@@ -291,8 +286,8 @@ export function PullRequestPrimaryAction({
             {!canDisableAutoMerge
               ? armedAutoMergeStatus
               : pendingAction === "disable-auto-merge"
-                ? gt("Disabling...")
-                : gt("{status}. Click to disable it.", { status: armedAutoMergeStatus })}
+                ? gt`Disabling...`
+                : gt`${{ status: armedAutoMergeStatus }}. Click to disable it.`}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -308,7 +303,7 @@ export function PullRequestPrimaryAction({
                   variant="default"
                   disabled={actionPending}
                   onClick={() => void perform("ready")}
-                  aria-label={gt("Ready for review")}
+                  aria-label={gt`Ready for review`}
                 >
                   <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
                   <span className="@max-[30rem]/pr-header:hidden">
@@ -328,12 +323,9 @@ export function PullRequestPrimaryAction({
           render={<span className="inline-flex shrink-0" />}
           tip={
             mergeBlockedReason ??
-            (pendingAction === "enable-auto-merge" ? gt("Enabling...") : pendingAutoMergeLabel)
+            (pendingAction === "enable-auto-merge" ? gt`Enabling...` : pendingAutoMergeLabel)
           }
-          armedTip={gt(
-            "Click again to enable auto-merge. The host may merge #{pullRequestNumber} right away.",
-            { pullRequestNumber },
-          )}
+          armedTip={gt`Click again to enable auto-merge. The host may merge #${{ pullRequestNumber }} right away.`}
         >
           <Button
             size="xs"
@@ -349,9 +341,9 @@ export function PullRequestPrimaryAction({
               : {})}
             aria-label={
               pendingAction === "enable-auto-merge"
-                ? gt("Enabling...")
+                ? gt`Enabling...`
                 : confirm.armed === "enable-auto-merge"
-                  ? gt("Confirm auto-merge")
+                  ? gt`Confirm auto-merge`
                   : pendingAutoMergeLabel
             }
           >
@@ -362,9 +354,9 @@ export function PullRequestPrimaryAction({
               <InlineConfirmLabel
                 armed={confirm.armed === "enable-auto-merge"}
                 idle={
-                  pendingAction === "enable-auto-merge" ? gt("Enabling...") : pendingAutoMergeLabel
+                  pendingAction === "enable-auto-merge" ? gt`Enabling...` : pendingAutoMergeLabel
                 }
-                confirm={gt("Confirm auto-merge")}
+                confirm={gt`Confirm auto-merge`}
               />
             </span>
           </Button>
@@ -375,13 +367,9 @@ export function PullRequestPrimaryAction({
           render={<span className="inline-flex shrink-0" />}
           tip={
             mergeBlockedReason ??
-            (pendingAction === "merge" ? gt("Merging...") : selectedMergeMethodLabel)
+            (pendingAction === "merge" ? gt`Merging...` : selectedMergeMethodLabel)
           }
-          armedTip={gt("Click again to {method} #{number} into {base}", {
-            method: selectedMergeMethodLabel.toLowerCase(),
-            number: pullRequestNumber,
-            base: baseBranch,
-          })}
+          armedTip={gt`Click again to ${{ method: selectedMergeMethodLabel.toLowerCase() }} #${{ number: pullRequestNumber }} into ${{ base: baseBranch }}`}
         >
           <Button
             size="xs"
@@ -394,9 +382,9 @@ export function PullRequestPrimaryAction({
               : {})}
             aria-label={
               pendingAction === "merge"
-                ? gt("Merging...")
+                ? gt`Merging...`
                 : confirm.armed === "merge"
-                  ? gt("Confirm merge")
+                  ? gt`Confirm merge`
                   : selectedMergeMethodLabel
             }
           >
@@ -406,8 +394,8 @@ export function PullRequestPrimaryAction({
             <span className="@max-[30rem]/pr-header:hidden">
               <InlineConfirmLabel
                 armed={confirm.armed === "merge"}
-                idle={pendingAction === "merge" ? gt("Merging...") : selectedMergeMethodLabel}
-                confirm={gt("Confirm merge")}
+                idle={pendingAction === "merge" ? gt`Merging...` : selectedMergeMethodLabel}
+                confirm={gt`Confirm merge`}
               />
             </span>
           </Button>
@@ -444,13 +432,8 @@ export function PullRequestApproveWorkflowsButton({
     <InlineConfirmTooltip
       armed={armed}
       render={<span className="ml-auto inline-flex shrink-0" />}
-      tip={
-        pendingAction === "approve-workflows" ? gt("Approving...") : gt("Approve workflows to run")
-      }
-      armedTip={gt(
-        "{count, plural, one {Click again to let {count} workflow from #{number} run. Review the code and workflow changes first.} other {Click again to let {count} workflows from #{number} run. Review the code and workflow changes first.}}",
-        { count: workflowApprovalsRequired, number: pullRequestNumber },
-      )}
+      tip={pendingAction === "approve-workflows" ? gt`Approving...` : gt`Approve workflows to run`}
+      armedTip={gt`${plural({ count: workflowApprovalsRequired }, { one: part`Click again to let ${{ count: workflowApprovalsRequired }} workflow from ${n}${{ number: pullRequestNumber }} run. Review the code and workflow changes first.`, other: part`Click again to let ${{ count: workflowApprovalsRequired }} workflows from ${n}${{ number: pullRequestNumber }} run. Review the code and workflow changes first.` })}`}
     >
       <Button
         size="xs"
@@ -459,10 +442,10 @@ export function PullRequestApproveWorkflowsButton({
         {...confirm.bind("approve-workflows", () => void perform("approve-workflows"))}
         aria-label={
           pendingAction === "approve-workflows"
-            ? gt("Approving...")
+            ? gt`Approving...`
             : armed
-              ? gt("Confirm approval")
-              : gt("Approve workflows to run")
+              ? gt`Confirm approval`
+              : gt`Approve workflows to run`
         }
       >
         <InlineConfirmIcon armed={armed}>
@@ -471,11 +454,9 @@ export function PullRequestApproveWorkflowsButton({
         <InlineConfirmLabel
           armed={armed}
           idle={
-            pendingAction === "approve-workflows"
-              ? gt("Approving...")
-              : gt("Approve workflows to run")
+            pendingAction === "approve-workflows" ? gt`Approving...` : gt`Approve workflows to run`
           }
-          confirm={gt("Confirm approval")}
+          confirm={gt`Confirm approval`}
         />
       </Button>
     </InlineConfirmTooltip>

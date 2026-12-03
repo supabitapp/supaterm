@@ -36,7 +36,7 @@ import {
   type PullRequestStatePresentation,
   type PullRequestGlyphIcon,
 } from "./pullRequestIcons";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, plural, part as gtPart, type Msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 export function PullRequestLabelChip({
@@ -80,7 +80,7 @@ function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
     case "approved":
       return {
         Icon: UserCheckIcon,
-        label: msg("Approved", { $context: "review decision" }),
+        label: msg({ context: "review decision" })`Approved`,
         toneClassName: CHECK_STATUS_PRESENTATION.success.toneClassName,
       };
     case "changes-requested":
@@ -148,7 +148,7 @@ function resolvePullRequestConflict(
   }
   return {
     label: input.baseBranch
-      ? resolve(msg("Conflicts with {baseBranch}", { baseBranch: input.baseBranch }))
+      ? resolve(msg`Conflicts with ${{ baseBranch: input.baseBranch }}`)
       : resolve(msg("Has conflicts")),
     toneClassName: "text-destructive",
     Icon: PullRequestGlyph.conflicting,
@@ -222,7 +222,7 @@ export function PullRequestConflictGlyph({
 
 const CHECK_STATUS_PRESENTATION = {
   pending: {
-    label: msg("Running", { $context: "check status" }),
+    label: msg({ context: "check status" })`Running`,
     Icon: Spinner,
     toneClassName: "text-amber-500",
   },
@@ -232,33 +232,33 @@ const CHECK_STATUS_PRESENTATION = {
     toneClassName: "text-amber-600 dark:text-amber-400/90",
   },
   success: {
-    label: msg("Passed", { $context: "check status" }),
+    label: msg({ context: "check status" })`Passed`,
     Icon: CircleCheckIcon,
     toneClassName: "text-emerald-600 dark:text-emerald-300/90",
   },
   failure: {
-    label: msg("Failed", { $context: "check status" }),
+    label: msg({ context: "check status" })`Failed`,
     Icon: CircleXIcon,
     toneClassName: "text-destructive",
   },
   cancelled: {
-    label: msg("Cancelled", { $context: "check status" }),
+    label: msg({ context: "check status" })`Cancelled`,
     Icon: CircleStopIcon,
     toneClassName: "text-muted-foreground/70",
   },
   skipped: {
-    label: msg("Skipped", { $context: "check status" }),
+    label: msg({ context: "check status" })`Skipped`,
     Icon: CircleSlashIcon,
     toneClassName: "text-muted-foreground/70",
   },
   neutral: {
-    label: msg("Neutral", { $context: "check status" }),
+    label: msg({ context: "check status" })`Neutral`,
     Icon: CircleDashedIcon,
     toneClassName: "text-muted-foreground/70",
   },
 } as const satisfies Record<
   PullRequestCheckStatus,
-  { label: string; Icon: typeof CircleCheckIcon | typeof Spinner; toneClassName: string }
+  { label: string | Msg; Icon: typeof CircleCheckIcon | typeof Spinner; toneClassName: string }
 >;
 
 function isWorkflowApprovalCheck(check: Pick<PullRequestCheck, "status" | "url">): boolean {
@@ -389,10 +389,10 @@ export function pullRequestChecksState(
 
 const REVIEW_OUTCOME_PRESENTATION = {
   approved: {
-    label: msg("Approved", { $context: "review outcome" }),
-    staleLabel: msg("Approved earlier changes", {
-      $context: "tooltip: this approval was given before the latest commits were pushed",
-    }),
+    label: msg({ context: "review outcome" })`Approved`,
+    staleLabel: msg({
+      context: "tooltip: this approval was given before the latest commits were pushed",
+    })`Approved earlier changes`,
     Icon: CircleCheckIcon,
     toneClassName: "text-emerald-600 dark:text-emerald-300/90",
     ringClassName: "ring-2 ring-emerald-500 dark:ring-emerald-400",
@@ -402,10 +402,10 @@ const REVIEW_OUTCOME_PRESENTATION = {
   },
   "changes-requested": {
     label: msg("Changes requested"),
-    staleLabel: msg("Changes requested earlier changes", {
-      $context:
+    staleLabel: msg({
+      context:
         "tooltip: the reviewer requested changes on an older version, before the latest commits",
-    }),
+    })`Changes requested earlier changes`,
     Icon: CircleXIcon,
     toneClassName: "text-destructive",
     ringClassName: "ring-2 ring-destructive",
@@ -414,9 +414,9 @@ const REVIEW_OUTCOME_PRESENTATION = {
   },
   dismissed: {
     label: msg("Review dismissed"),
-    staleLabel: msg("Review dismissed earlier changes", {
-      $context: "tooltip: a review of an older version, before the latest commits, was dismissed",
-    }),
+    staleLabel: msg({
+      context: "tooltip: a review of an older version, before the latest commits, was dismissed",
+    })`Review dismissed earlier changes`,
     Icon: CircleDashedIcon,
     toneClassName: "text-muted-foreground/70",
     ringClassName: "ring-2 ring-muted-foreground/60",
@@ -427,8 +427,8 @@ const REVIEW_OUTCOME_PRESENTATION = {
 } as const satisfies Record<
   PullRequestReviewOutcome,
   {
-    label: string;
-    staleLabel: string;
+    label: string | Msg;
+    staleLabel: string | Msg;
     Icon: typeof CircleCheckIcon;
     toneClassName: string;
     ringClassName: string;
@@ -596,7 +596,7 @@ export function PullRequestActorLabel({
                   href={profileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={gt("Open {login}'s profile", { login })}
+                  aria-label={gt`Open ${{ login }}'s profile`}
                 />
               }
             />
@@ -609,7 +609,7 @@ export function PullRequestActorLabel({
       </TooltipTrigger>
       <TooltipPopup side="top">
         {actor?.name && actor.name !== login ? `${actor.name} (@${login})` : login}
-        {profileUrl ? ` · ${gt("Open profile")}` : ""}
+        {profileUrl ? ` · ${gt`Open profile`}` : ""}
       </TooltipPopup>
     </Tooltip>
   );
@@ -684,19 +684,19 @@ export function summarizePullRequestChecks(
   const neutral = checks.filter((check) => check.status === "neutral").length;
   const outcomeSummary = [
     failed > 0
-      ? resolve(msg("{count} failing", { count: failed, $context: "pull request checks" }))
+      ? resolve(msg({ context: "pull request checks" })`${{ count: failed }} failing`)
       : null,
     pending > 0
-      ? resolve(msg("{count} pending", { count: pending, $context: "pull request checks" }))
+      ? resolve(msg({ context: "pull request checks" })`${{ count: pending }} pending`)
       : null,
     skipped > 0
-      ? resolve(msg("{count} skipped", { count: skipped, $context: "pull request checks" }))
+      ? resolve(msg({ context: "pull request checks" })`${{ count: skipped }} skipped`)
       : null,
     neutral > 0
-      ? resolve(msg("{count} neutral", { count: neutral, $context: "pull request checks" }))
+      ? resolve(msg({ context: "pull request checks" })`${{ count: neutral }} neutral`)
       : null,
     passed > 0
-      ? resolve(msg("{count} successful", { count: passed, $context: "pull request checks" }))
+      ? resolve(msg({ context: "pull request checks" })`${{ count: passed }} successful`)
       : null,
   ]
     .filter((part) => part !== null)
@@ -707,29 +707,20 @@ export function summarizePullRequestChecks(
       ? []
       : [
           resolve(
-            msg("{outcomes} {count, plural, one {check} other {checks}}", {
-              outcomes: outcomeSummary,
-              count: outcomeCount,
-            }),
+            msg`${{ outcomes: outcomeSummary }} ${plural({ count: outcomeCount }, { one: "check", other: "checks" })}`,
           ),
         ];
   if (workflowApprovalRequired > 0) {
     parts.push(
       resolve(
-        msg(
-          "{count, plural, one {{count} workflow awaiting approval} other {{count} workflows awaiting approval}}",
-          { count: workflowApprovalRequired },
-        ),
+        msg`${plural({ count: workflowApprovalRequired }, { one: gtPart`${{ count: workflowApprovalRequired }} workflow awaiting approval`, other: gtPart`${{ count: workflowApprovalRequired }} workflows awaiting approval` })}`,
       ),
     );
   }
   if (otherActionRequired > 0) {
     parts.push(
       resolve(
-        msg(
-          "{count, plural, one {{count} check awaiting action} other {{count} checks awaiting action}}",
-          { count: otherActionRequired },
-        ),
+        msg`${plural({ count: otherActionRequired }, { one: gtPart`${{ count: otherActionRequired }} check awaiting action`, other: gtPart`${{ count: otherActionRequired }} checks awaiting action` })}`,
       ),
     );
   }

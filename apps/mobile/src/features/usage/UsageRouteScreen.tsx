@@ -44,16 +44,16 @@ import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
-import { msg, T, useMessages, useGT, Var } from "gt-react-native";
+import { msg, T, useMessages, useGT, Var, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
 type UsageView = UsageChartMetric | "limits";
 const VIEW_OPTIONS = [
-  { value: "cost", label: msg("Cost", { $context: "usage view tab" }) },
-  { value: "tokens", label: msg("Tokens", { $context: "usage view tab" }) },
-  { value: "limits", label: msg("Limits", { $context: "usage view tab, subscription limits" }) },
-] as const satisfies readonly { value: UsageView; label: string }[];
+  { value: "cost", label: msg({ context: "usage view tab" })`Cost` },
+  { value: "tokens", label: msg({ context: "usage view tab" })`Tokens` },
+  { value: "limits", label: msg({ context: "usage view tab, subscription limits" })`Limits` },
+] as const satisfies readonly { value: UsageView; label: string | Msg }[];
 
 const WINDOW_OPTIONS = [
   { value: 1, label: "24h", accessibilityLabel: msg("Past 24 hours") },
@@ -202,7 +202,7 @@ function UsageScreen(props: {
     setSelectedEnvironmentIds((selected) => toggleUsageEnvironment(selected, environments, id));
   };
   const environmentMenu = {
-    title: gt("Filter usage environments"),
+    title: gt`Filter usage environments`,
     icon:
       selectedEnvironmentIds === null
         ? ("line.3.horizontal.decrease" as const)
@@ -210,7 +210,7 @@ function UsageScreen(props: {
     items: [
       {
         id: "all",
-        title: gt("All environments"),
+        title: gt`All environments`,
         selected: selectedEnvironmentIds === null,
         onPress: () => selectEnvironment("all"),
       },
@@ -227,7 +227,7 @@ function UsageScreen(props: {
 
   return (
     <SettingsScreen
-      title={gt("Usage", { $context: "screen title" })}
+      title={gt({ context: "screen title" })`Usage`}
       menus={showEnvironmentFilter ? [environmentMenu] : undefined}
       workspaceRoot={props.workspace}
     >
@@ -317,8 +317,8 @@ function UsageScreen(props: {
                   ) : selectedEnvironments.length === 0 ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
                       {environments.length === 0
-                        ? gt("Connect an environment to see usage.")
-                        : gt("Select an environment to see usage.")}
+                        ? gt`Connect an environment to see usage.`
+                        : gt`Select an environment to see usage.`}
                     </Text>
                   ) : !canReadDiagnostics ? (
                     <View className="gap-2 py-16">
@@ -356,11 +356,11 @@ function UsageScreen(props: {
                                 title={
                                   isPast24Hours
                                     ? metric === "cost"
-                                      ? gt("Hourly cost")
-                                      : gt("Hourly processed tokens")
+                                      ? gt`Hourly cost`
+                                      : gt`Hourly processed tokens`
                                     : metric === "cost"
-                                      ? gt("Daily cost")
-                                      : gt("Daily processed tokens")
+                                      ? gt`Daily cost`
+                                      : gt`Daily processed tokens`
                                 }
                               />
                             </View>
@@ -448,7 +448,7 @@ function ProviderSection(props: {
   );
 
   return (
-    <SettingsSection title={gt("Providers")}>
+    <SettingsSection title={gt`Providers`}>
       {ordered.map((provider, index) => {
         const share = metric === "cost" ? provider.costShare : provider.tokenShare;
         return (
@@ -496,14 +496,8 @@ function ProviderSection(props: {
             )}
             <Text className="text-sm text-foreground-muted">
               {metric === "cost"
-                ? gt("{share} of cost · {tokens} tokens", {
-                    share: formatPercent(share),
-                    tokens: formatTokens(provider.totalTokens),
-                  })
-                : gt("{share} of tokens · {cost}", {
-                    share: formatPercent(share),
-                    cost: formatUsd(provider.costUsd),
-                  })}
+                ? gt`${{ share: formatPercent(share) }} of cost · ${{ tokens: formatTokens(provider.totalTokens) }} tokens`
+                : gt`${{ share: formatPercent(share) }} of tokens · ${{ cost: formatUsd(provider.costUsd) }}`}
             </Text>
           </View>
         );
@@ -527,58 +521,55 @@ function TotalsSection(props: {
   const cachedShare = observedInput === 0 ? 0 : merged.cachedInputTokens / observedInput;
 
   return (
-    <SettingsSection title={gt("Totals")}>
+    <SettingsSection title={gt`Totals`}>
       <View className="flex-row flex-wrap">
         <MetricCell
           columns={props.columns}
-          label={gt("Processed tokens")}
+          label={gt`Processed tokens`}
           value={formatTokens(merged.totalTokens)}
           detail={
             props.isPast24Hours
-              ? gt("{tokens} per active hour", { tokens: formatTokens(periodAverage) })
-              : gt("{tokens} per active day", { tokens: formatTokens(periodAverage) })
+              ? gt`${{ tokens: formatTokens(periodAverage) }} per active hour`
+              : gt`${{ tokens: formatTokens(periodAverage) }} per active day`
           }
         />
         <MetricCell
           columns={props.columns}
-          label={gt("Cache savings")}
+          label={gt`Cache savings`}
           value={formatUsd(merged.costQuality.cacheSavingsUsd)}
           detail={
             merged.costUsd > 0
-              ? gt("{ratio}x the raw cost", {
-                  ratio: (merged.costQuality.cacheSavingsUsd / merged.costUsd).toFixed(1),
-                })
-              : gt("vs full input rates", {
-                  $context:
-                    "detail under the cache savings amount, compared with full input prices",
-                })
+              ? gt`${{ ratio: (merged.costQuality.cacheSavingsUsd / merged.costUsd).toFixed(1) }}x the raw cost`
+              : gt({
+                  context: "detail under the cache savings amount, compared with full input prices",
+                })`vs full input rates`
           }
         />
         <MetricCell
           columns={props.columns}
-          label={gt("Cached input")}
+          label={gt`Cached input`}
           value={formatTokens(merged.cachedInputTokens)}
-          detail={gt("{share} of observed input", { share: formatPercent(cachedShare) })}
+          detail={gt`${{ share: formatPercent(cachedShare) }} of observed input`}
         />
         <MetricCell
           columns={props.columns}
-          label={gt("Uncached input")}
+          label={gt`Uncached input`}
           value={formatTokens(merged.uncachedInputTokens)}
-          detail={gt("{tokens} cache writes", { tokens: formatTokens(merged.cacheCreationTokens) })}
+          detail={gt`${{ tokens: formatTokens(merged.cacheCreationTokens) }} cache writes`}
         />
         <MetricCell
           columns={props.columns}
-          label={gt("Output", { $context: "output tokens" })}
+          label={gt({ context: "output tokens" })`Output`}
           value={formatTokens(merged.outputTokens)}
-          detail={gt("incl. {tokens} reasoning", { tokens: formatTokens(merged.reasoningTokens) })}
+          detail={gt`incl. ${{ tokens: formatTokens(merged.reasoningTokens) }} reasoning`}
         />
         <MetricCell
           columns={props.columns}
-          label={gt("Unpriced", { $context: "share of usage records with no known price" })}
+          label={gt({ context: "share of usage records with no known price" })`Unpriced`}
           value={formatPercent(merged.costQuality.unpricedShare)}
-          detail={gt("of records, excluded from cost", {
-            $context: "detail under a percentage of usage records that have no known price",
-          })}
+          detail={gt({
+            context: "detail under a percentage of usage records that have no known price",
+          })`of records, excluded from cost`}
         />
       </View>
     </SettingsSection>
@@ -591,38 +582,38 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
   const colors = useUsageMixColors();
   const byType = [
     {
-      label: gt("Input", { $context: "input tokens" }),
+      label: gt({ context: "input tokens" })`Input`,
       value: categoryCost.input,
       color: colors.input,
     },
-    { label: gt("Cache read"), value: categoryCost.cacheRead, color: colors.cacheRead },
-    { label: gt("Cache write"), value: categoryCost.cacheWrite, color: colors.cacheWrite },
+    { label: gt`Cache read`, value: categoryCost.cacheRead, color: colors.cacheRead },
+    { label: gt`Cache write`, value: categoryCost.cacheWrite, color: colors.cacheWrite },
     {
-      label: gt("Output", { $context: "output tokens" }),
+      label: gt({ context: "output tokens" })`Output`,
       value: categoryCost.output,
       color: colors.output,
     },
     // Reported cost with no rates to split it, or from older servers. Below a
     // cent it is rounding, not usage.
     {
-      label: gt("Other", { $context: "cost category" }),
+      label: gt({ context: "cost category" })`Other`,
       value: categoryCost.unsplit >= 0.005 ? categoryCost.unsplit : 0,
       color: colors.other,
     },
   ];
   const bySpeed = [
     {
-      label: gt("Standard", { $context: "model speed tier" }),
+      label: gt({ context: "model speed tier" })`Standard`,
       value: speedCost.standard,
       color: colors.standard,
     },
     {
-      label: gt("Fast", { $context: "model speed tier" }),
+      label: gt({ context: "model speed tier" })`Fast`,
       value: speedCost.fast,
       color: colors.fast,
     },
     {
-      label: gt("Ultrafast", { $context: "model speed tier" }),
+      label: gt({ context: "model speed tier" })`Ultrafast`,
       value: speedCost.ultrafast,
       color: colors.ultrafast,
     },
@@ -630,10 +621,10 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
   if (props.merged.costUsd <= 0) return null;
 
   return (
-    <SettingsSection title={gt("Cost", { $context: "section heading" })}>
+    <SettingsSection title={gt({ context: "section heading" })`Cost`}>
       <View className={props.wide ? "flex-row" : undefined}>
         <View className={props.wide ? "min-w-0 flex-1" : undefined}>
-          <ShareBar label={gt("By type")} segments={byType} />
+          <ShareBar label={gt`By type`} segments={byType} />
         </View>
         {speedCost.fast + speedCost.ultrafast > 0 ? (
           <View
@@ -644,7 +635,7 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
             }
           >
             <ShareBar
-              label={gt("By speed")}
+              label={gt`By speed`}
               segments={bySpeed}
               aside={`${formatUsd(speedCost.premium)} premium`}
             />
@@ -728,7 +719,7 @@ function ModelsSection(props: {
   );
 
   return (
-    <SettingsSection title={gt("By model")}>
+    <SettingsSection title={gt`By model`}>
       <View className="flex-row flex-wrap">
         {ordered.map((model, index) => (
           <View
@@ -750,25 +741,17 @@ function ModelsSection(props: {
               </Text>
               <Text className="text-sm text-foreground-muted">
                 {metric === "tokens"
-                  ? gt("{share} of tokens · {cost}", {
-                      share: formatPercent(model.tokenShare),
-                      cost: isModelCostUnknown(model) ? "no known rates" : formatUsd(model.costUsd),
-                    })
+                  ? gt`${{ share: formatPercent(model.tokenShare) }} of tokens · ${{ cost: isModelCostUnknown(model) ? "no known rates" : formatUsd(model.costUsd) }}`
                   : isModelCostUnknown(model)
-                    ? gt("no known rates · {tokens} tokens", {
-                        tokens: formatTokens(model.totalTokens),
-                      })
-                    : gt("{share} of cost · {tokens} tokens", {
-                        share: formatPercent(model.costShare),
-                        tokens: formatTokens(model.totalTokens),
-                      })}
+                    ? gt`no known rates · ${{ tokens: formatTokens(model.totalTokens) }} tokens`
+                    : gt`${{ share: formatPercent(model.costShare) }} of cost · ${{ tokens: formatTokens(model.totalTokens) }} tokens`}
               </Text>
             </View>
             <Text className="text-base tabular-nums text-foreground">
               {metric === "tokens"
                 ? formatTokens(model.totalTokens)
                 : isModelCostUnknown(model)
-                  ? gt("Unpriced", { $context: "model with no known price" })
+                  ? gt({ context: "model with no known price" })`Unpriced`
                   : formatUsd(model.costUsd)}
             </Text>
           </View>
@@ -800,7 +783,7 @@ function usageEnvironmentStatus(
   }
   if (environment.error)
     return environment.summary
-      ? resolve(msg("{error} Showing saved totals.", { error: resolve(environment.error) }))
+      ? resolve(msg`${{ error: resolve(environment.error) }} Showing saved totals.`)
       : resolve(environment.error);
   if (!environment.isConnected)
     return environment.summary

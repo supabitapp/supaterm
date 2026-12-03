@@ -164,8 +164,8 @@ export function useComposerContextImport(input: {
     const fail = (reason: string) => {
       toastManager.add({
         type: "error",
-        title: m(msg("Couldn't bring {name} into this message", { name: record.name })),
-        description: m(msg("{reason} Remove the chip or attach the file again.", { reason })),
+        title: m(msg`Couldn't bring ${{ name: record.name }} into this message`),
+        description: m(msg`${{ reason }} Remove the chip or attach the file again.`),
       });
     };
     let file = copiedComposerAttachmentFile(sourceEnvironmentId, record.attachmentId);

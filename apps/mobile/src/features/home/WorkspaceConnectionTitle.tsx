@@ -96,7 +96,7 @@ export function WorkspaceConnectionTitle(props: {
       {status !== null ? (
         <StatusFadeIn>
           <Pressable
-            accessibilityHint={gt("Opens environment settings")}
+            accessibilityHint={gt`Opens environment settings`}
             accessibilityLabel={status.label}
             accessibilityRole="button"
             disabled={props.onPress === undefined}

@@ -33,7 +33,7 @@ export function ThreadDetailsUsage({
   return (
     <ThreadDetailsSection
       headingId="thread-details-usage-heading"
-      title={gt("Usage", { $context: "thread details section heading" })}
+      title={gt({ context: "thread details section heading" })`Usage`}
       showHeading={false}
     >
       {contextWindow && usage ? (
@@ -77,7 +77,7 @@ export function ThreadDetailsUsage({
                     ) : null}
                     <span className="min-w-10 text-right pointer-coarse:min-w-11">
                       {percentage ??
-                        gt("{used} tokens", { used: formatContextWindowTokens(usage.usedTokens) })}
+                        gt`${{ used: formatContextWindowTokens(usage.usedTokens) }} tokens`}
                     </span>
                   </dd>
                 </div>

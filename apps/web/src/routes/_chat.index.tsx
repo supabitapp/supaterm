@@ -103,7 +103,7 @@ function IndexDraftLanding() {
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
   const gt = useGT();
-  const contentArea = workspaceAreaProps("home", 1, gt("Home", { $context: "the home screen" }));
+  const contentArea = workspaceAreaProps("home", 1, gt({ context: "the home screen" })`Home`);
   return (
     <SidebarInset
       {...contentArea}
@@ -139,12 +139,8 @@ function HostedStaticOnboardingState() {
   const gt = useGT();
   const localEnvironmentOff = isLocalEnvironmentDisabled();
   const description = localEnvironmentOff
-    ? gt(
-        "The local environment is turned off. Connect a remote environment, or turn the local environment back on in Environments.",
-      )
-    : gt(
-        "Open Environments and add that machine using its pairing link. This app must be able to reach it.",
-      );
+    ? gt`The local environment is turned off. Connect a remote environment, or turn the local environment back on in Environments.`
+    : gt`Open Environments and add that machine using its pairing link. This app must be able to reach it.`;
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">

@@ -249,7 +249,7 @@ export function useLiveThreadLinkLabels(markdown: string, environmentId: Environ
     (ref) => {
       const title = titles.get(threadKey(ref));
       if (typeof title === "string") return title;
-      return title && resolve(msg("Thread", { $context: "fallback title of a linked thread" }));
+      return title && resolve(msg({ context: "fallback title of a linked thread" })`Thread`);
     },
     resolve,
   );

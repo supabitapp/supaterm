@@ -3,7 +3,7 @@ import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-c
 import type { PullRequestActor } from "@supaterm/contracts";
 import { TriangleAlertFilled } from "@supaterm/icons/nodes";
 import { Image } from "expo-image";
-import { useGT } from "gt-react-native";
+import { useGT, select } from "gt-react-native";
 import { View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
@@ -23,12 +23,14 @@ export function PullRequestReadStatus(props: {
     <AppActivityIndicator className="my-12" colorClassName="accent-icon" />
   ) : props.error ? (
     <EmptyState
-      title={gt(
-        "Couldn't load this {term, select, mr {merge request} cr {change request} other {pull request}}",
+      title={gt`Couldn't load this ${select(
+        { term: changeRequestTermKind(props.terminology) },
         {
-          term: changeRequestTermKind(props.terminology),
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
         },
-      )}
+      )}`}
       detail={props.error}
       variant="plain"
     />

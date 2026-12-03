@@ -84,7 +84,7 @@ export function TerminalSplitPanels({
         <Fragment key={terminalId}>
           {index > 0 && (
             <ResizableHandle
-              aria-label={gt("Resize terminals")}
+              aria-label={gt`Resize terminals`}
               onDoubleClick={resetLayout}
               onPointerUp={onDividerRelease}
             />

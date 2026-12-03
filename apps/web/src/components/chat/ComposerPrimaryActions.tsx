@@ -66,8 +66,8 @@ const formatPendingPrimaryActionLabel = (
   }
   if (input.compact) {
     return input.isLastQuestion
-      ? resolve(msg("Submit", { $context: "verb, submits answers" }))
-      : resolve(msg("Next", { $context: "button that goes to the next question" }));
+      ? resolve(msg({ context: "verb, submits answers" })`Submit`)
+      : resolve(msg({ context: "button that goes to the next question" })`Next`);
   }
   if (!input.isLastQuestion) {
     return resolve(msg("Next question"));
@@ -191,10 +191,10 @@ function SendActionsTooltip(props: {
   const labels: Record<ComposerSendAction, string> = {
     foreground: isRunning
       ? m(FOLLOW_UP_ACTION_LABELS[canSteer ? followUpBehavior : "queue"])
-      : gt("Send message"),
-    newLine: gt("New line"),
+      : gt`Send message`,
+    newLine: gt`New line`,
     alternate: m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)]),
-    background: isDraftThread ? gt("Send in background") : gt("Send and start new thread"),
+    background: isDraftThread ? gt`Send in background` : gt`Send and start new thread`,
   };
 
   return (
@@ -267,7 +267,7 @@ export function ComposerStopButton(props: {
               if (!canOperateThread || stopping) return;
               props.onStop();
             }}
-            aria-label={stopping ? gt("Stopping") : gt("Stop generation")}
+            aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
           />
         }
       >
@@ -276,9 +276,7 @@ export function ComposerStopButton(props: {
         </svg>
       </TooltipTrigger>
       <TooltipPopup shortcut={shortcutLabelForCommand(props.keybindings, "thread.stop")}>
-        {stopping
-          ? gt("Stopping…")
-          : gt("Interrupt", { $context: "verb, stops the running agent" })}
+        {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -363,14 +361,14 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const { label: submitLabel, icon: submitIcon } = SUBMIT_ACTIONS[action.kind];
   const submitStatus =
     action.held && action.blocked?.reason !== "environment-disconnected"
-      ? gt("Sending when ready")
+      ? gt`Sending when ready`
       : (blockedStatusLabel(action.blocked, m) ??
         (action.preparingWorktree
-          ? gt("Preparing worktree")
+          ? gt`Preparing worktree`
           : action.busy
             ? action.kind === "update-queued"
-              ? gt("Updating queued message")
-              : gt("Submitting message")
+              ? gt`Updating queued message`
+              : gt`Submitting message`
             : null));
 
   const sendButton = (

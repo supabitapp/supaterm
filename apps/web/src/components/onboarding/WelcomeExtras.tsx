@@ -31,14 +31,12 @@ export function WelcomeExtras({
     (skills.pending !== null || skills.installed || skills.canInstall || skills.error);
   if (!showSkills && devices === null) return null;
   return (
-    <WelcomeSection title={gt("Extras")}>
+    <WelcomeSection title={gt`Extras`}>
       {showSkills ? (
         <ExtraRow
           icon={<UsersIcon className="size-4" />}
-          title={gt("Committee and advisor")}
-          detail={gt(
-            "Skills that let your agents ask other agents for a second opinion or a plan.",
-          )}
+          title={gt`Committee and advisor`}
+          detail={gt`Skills that let your agents ask other agents for a second opinion or a plan.`}
           alert={skills.error && skills.pending === null ? skills.notices[0] : undefined}
           control={
             skills.installed && skills.pending === null ? (
@@ -61,7 +59,7 @@ export function WelcomeExtras({
                 disabled={skills.pending !== null}
                 onClick={() => void skills.request("Install")}
               >
-                {skills.pending === "Install" ? gt("Installing…") : gt("Install")}
+                {skills.pending === "Install" ? gt`Installing…` : gt`Install`}
               </Button>
             )
           }
@@ -70,13 +68,13 @@ export function WelcomeExtras({
       {devices ? (
         <ExtraRow
           icon={<SmartphoneIcon className="size-4" />}
-          title={gt("Simulators")}
+          title={gt`Simulators`}
           detail={
             devices.platforms === "both"
-              ? gt("Open iOS simulators and Android emulators here and let agents control them.")
+              ? gt`Open iOS simulators and Android emulators here and let agents control them.`
               : devices.platforms === "ios"
-                ? gt("Open iOS simulators here and let agents control them.")
-                : gt("Open Android emulators here and let agents control them.")
+                ? gt`Open iOS simulators here and let agents control them.`
+                : gt`Open Android emulators here and let agents control them.`
           }
           detailId={devicesDetailId}
           alert={devices.failure}
@@ -86,7 +84,7 @@ export function WelcomeExtras({
               <Switch
                 checked={devices.enabled}
                 disabled={devices.busy}
-                aria-label={gt("Simulators")}
+                aria-label={gt`Simulators`}
                 aria-describedby={devicesDetailId}
                 onCheckedChange={(checked) => void devices.setEnabled(Boolean(checked))}
               />

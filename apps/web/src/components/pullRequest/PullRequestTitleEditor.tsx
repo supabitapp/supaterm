@@ -83,7 +83,7 @@ export function PullRequestTitleEditor({
         </Tooltip>
         {canEditPullRequestChangeRequest(detail) ? (
           <PullRequestEditButton
-            aria-label={gt("Edit title")}
+            aria-label={gt`Edit title`}
             onClick={() => setTitleScope({ pullRequestKey, text: detail.title })}
           />
         ) : null}
@@ -125,7 +125,7 @@ export function PullRequestTitleEditor({
           disabled={!canWriteSourceControl || titleSaving || titleDraft.trim().length === 0}
           onClick={() => void saveTitle(titleDraft)}
         >
-          {titleSaving ? gt("Saving...") : gt("Save")}
+          {titleSaving ? gt`Saving...` : gt`Save`}
         </Button>
       </div>
     </div>

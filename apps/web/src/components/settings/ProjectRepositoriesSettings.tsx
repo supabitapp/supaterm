@@ -42,15 +42,15 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { msg, T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
 
 const NO_TRACKED_FOLDERS: ReadonlyArray<ProjectTrackedFolder> = [];
 const BROWSE_SUGGESTION_LIMIT = 100;
 
-const FOLDER_STATE_LABELS: Record<WorkspaceFolderState, string> = {
+const FOLDER_STATE_LABELS: Record<WorkspaceFolderState, string | Msg> = {
   git: msg("Git repository"),
-  plain: msg("Folder", { $context: "a plain folder that is not a Git repository" }),
-  missing: msg("Missing", { $context: "folder state: not found on disk" }),
+  plain: msg({ context: "a plain folder that is not a Git repository" })`Folder`,
+  missing: msg({ context: "folder state: not found on disk" })`Missing`,
 };
 
 /** Tracked folder paths belong to one checkout's machine, so each checkout has its own list. */
@@ -66,7 +66,7 @@ export function ProjectRepositoriesSettings({
   );
   if (checkouts.length === 0) return null;
   return (
-    <SettingsSection id="project-repositories" title={gt("Repositories")}>
+    <SettingsSection id="project-repositories" title={gt`Repositories`}>
       {checkouts.map((member) => (
         <CheckoutRepositories key={member.physicalProjectKey} member={member} />
       ))}
@@ -137,13 +137,13 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   };
 
   const addFolder = async (folder: ProjectTrackedFolder) => {
-    if (await save({ track: folder }, gt("Failed to add folder"))) setIsAddingFolder(false);
+    if (await save({ track: folder }, gt`Failed to add folder`)) setIsAddingFolder(false);
   };
 
   return (
     <>
       <SettingsRow
-        title={member.environmentLabel ?? gt("Environment")}
+        title={member.environmentLabel ?? gt`Environment`}
         description={member.workspaceRoot}
         control={
           <Button
@@ -191,8 +191,8 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
                   size="xs"
                   variant="ghost"
                   disabled={disabled}
-                  aria-label={gt("Remove {name} from the project", { name: folder.name })}
-                  onClick={() => void save({ untrack: folder.path }, gt("Failed to remove folder"))}
+                  aria-label={gt`Remove ${{ name: folder.name }} from the project`}
+                  onClick={() => void save({ untrack: folder.path }, gt`Failed to remove folder`)}
                 >
                   <T>Remove</T>
                 </Button>
@@ -223,8 +223,8 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
               size="xs"
               variant="ghost"
               disabled={disabled}
-              aria-label={gt("Add {name} to the project", { name: folder.name })}
-              onClick={() => void save({ track: folder }, gt("Failed to add folder"))}
+              aria-label={gt`Add ${{ name: folder.name }} to the project`}
+              onClick={() => void save({ track: folder }, gt`Failed to add folder`)}
             >
               <T>Add</T>
             </Button>

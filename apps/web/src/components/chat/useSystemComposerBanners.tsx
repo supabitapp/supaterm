@@ -167,7 +167,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           size="xs"
           variant="ghost"
           disabled={disconnectingEnvironment}
-          title={gt("Hide this server's threads. Switch it on again in Environments.")}
+          title={gt`Hide this server's threads. Switch it on again in Environments.`}
           onClick={() =>
             void handleDisconnectActiveEnvironmentStable(
               activeEnvironmentUnavailableState.environmentId,
@@ -205,7 +205,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                   )
                 }
               >
-                {environmentReconnecting ? gt("Retry now") : gt("Reconnect")}
+                {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
               </Button>
             ) : null}
             {disconnectAction}
@@ -244,13 +244,13 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
             installation={versionMismatchInstallation}
             desktopAppUpdate={versionMismatchDesktopAppUpdate}
             targetVersion={versionMismatch.clientVersion}
-            label={gt("Retry", { $context: "verb, retries the server update" })}
+            label={gt({ context: "verb, retries the server update" })`Retry`}
             variant="ghost"
           />
         ),
         ...(updateFailed
           ? {
-              dismissLabel: gt("Dismiss update notice"),
+              dismissLabel: gt`Dismiss update notice`,
               onDismiss: () => {
                 dismissServerUpdateFailure(serverUpdateState);
                 setDismissedServerUpdateState(serverUpdateState);

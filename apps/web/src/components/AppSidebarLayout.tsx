@@ -297,7 +297,7 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -338,7 +338,7 @@ export function AppSidebarLayout({
             data-app-sidebar=""
             {...sidebarArea}
             role="navigation"
-            aria-label={gt("Threads")}
+            aria-label={gt`Threads`}
             resizable={{
               defaultWidth: THREAD_SIDEBAR_DEFAULT_WIDTH,
               minWidth: sidebarMinimumWidth,

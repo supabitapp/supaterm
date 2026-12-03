@@ -72,7 +72,7 @@ const PERMISSION_PRESETS = [
   },
   {
     value: "custom",
-    label: msg("Custom", { $context: "permission preset" }),
+    label: msg({ context: "permission preset" })`Custom`,
     description: msg("Choose which of your permissions to share with this device."),
   },
 ] as const;
@@ -120,9 +120,9 @@ export function CreatePairingLinkDialog({
   );
   const canCreate = selectedScopes.length > 0 && (!relayEnabled || canPrepareRelay);
   const buttonLabel = {
-    idle: gt("Create link and QR code"),
-    relay: gt("Preparing connection…"),
-    creating: gt("Creating link…"),
+    idle: gt`Create link and QR code`,
+    relay: gt`Preparing connection…`,
+    creating: gt`Creating link…`,
   }[stage];
 
   const createLink = async () => {
@@ -159,8 +159,8 @@ export function CreatePairingLinkDialog({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not create pairing link"),
-          description: error instanceof Error ? error.message : gt("Try creating the link again."),
+          title: gt`Could not create pairing link`,
+          description: error instanceof Error ? error.message : gt`Try creating the link again.`,
         }),
       );
     }
@@ -213,7 +213,7 @@ export function CreatePairingLinkDialog({
               size="comfortable"
               value={label}
               onChange={(event) => setLabel(event.target.value)}
-              placeholder={gt("e.g. Living room iPad")}
+              placeholder={gt`e.g. Living room iPad`}
               disabled={pending}
             />
           </label>

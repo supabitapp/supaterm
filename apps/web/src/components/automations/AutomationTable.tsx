@@ -69,7 +69,7 @@ export function AutomationTable({
   const now = useNowMinuteMs();
   return (
     <div className="@container/automations overflow-hidden rounded-[inherit]">
-      <Table aria-label={gt("Automations")}>
+      <Table aria-label={gt`Automations`}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-full">
@@ -189,14 +189,14 @@ function AutomationRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update automation"),
+          title: gt`Could not update automation`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
     }
   };
   const titleTone = task.enabled ? "text-foreground" : "text-muted-foreground";
-  const projectLabel = project?.displayName ?? gt("Project removed");
+  const projectLabel = project?.displayName ?? gt`Project removed`;
   const schedule = scheduleSummary(task.schedule, timestampFormat, timeZone, task.nextRunAt, m);
   const details = [
     showProject ? projectLabel : null,
@@ -300,8 +300,8 @@ function AutomationRow({
             hitArea="comfortable"
             aria-label={
               task.enabled
-                ? gt("Pause {title}", { title: task.title })
-                : gt("Resume {title}", { title: task.title })
+                ? gt`Pause ${{ title: task.title }}`
+                : gt`Resume ${{ title: task.title }}`
             }
             onCheckedChange={() => void act("toggle")}
           />
@@ -316,7 +316,7 @@ function AutomationRow({
                 variant="ghost-muted"
                 className="me-1"
                 disabled={busy}
-                aria-label={gt("Actions for {title}", { title: task.title })}
+                aria-label={gt`Actions for ${{ title: task.title }}`}
               />
             }
           >
@@ -393,7 +393,7 @@ function LastRunStatus({ task, now }: { readonly task: ScheduledTask; readonly n
   if (status === "never" || status === "succeeded") {
     return (
       <span className="tabular-nums text-muted-foreground">
-        {label ?? gt("Never", { $context: "automation has not run yet" })}
+        {label ?? gt({ context: "automation has not run yet" })`Never`}
       </span>
     );
   }

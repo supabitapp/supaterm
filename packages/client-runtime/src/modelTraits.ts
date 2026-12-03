@@ -8,7 +8,7 @@ import {
 import type { SpeedToggle } from "./providerSpeedToggle.ts";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
   ...REASONING_EFFORT_OPTION_IDS,
@@ -119,7 +119,7 @@ export function buildTraitsTriggerLabel(input: {
   ultrathinkPromptControlled: boolean;
   modelSelection?: ModelSelection | null;
   reportedModelSelection?: ModelSelection | null | undefined;
-  resolve?: MFunctionType;
+  resolve?: M;
 }): string {
   const resolve = input.resolve ?? mFallback;
   let speedFallbackLabel: string | null = null;
@@ -145,8 +145,8 @@ export function buildTraitsTriggerLabel(input: {
         ? "Ultrathink"
         : descriptor.type === "boolean"
           ? descriptor.currentValue === true
-            ? resolve(msg("{label} On", { label: descriptor.label }))
-            : resolve(msg("{label} Off", { label: descriptor.label }))
+            ? resolve(msg`${{ label: descriptor.label }} On`)
+            : resolve(msg`${{ label: descriptor.label }} Off`)
           : (getProviderOptionCurrentLabel(
               descriptor,
               input.modelSelection,

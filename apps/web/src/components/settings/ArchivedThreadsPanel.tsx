@@ -36,7 +36,7 @@ import {
   selectRow,
   setRowsSelected,
 } from "./ArchivedThreadsPanel.logic";
-import { T, useGT, msg, Var } from "gt-react";
+import { T, useGT, msg, Var, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unknown>) {
@@ -206,10 +206,7 @@ export function ArchivedThreadsPanel() {
     const failure = outcomes.find(({ result }) => result._tag === "Failure")?.result;
     if (failure?._tag === "Failure") {
       toastFailure(
-        gt(
-          "{count, plural, one {Failed to unarchive thread} other {Failed to unarchive threads}}",
-          { count: targets.length },
-        ),
+        gt`${plural({ count: targets.length }, { one: "Failed to unarchive thread", other: "Failed to unarchive threads" })}`,
         failure,
       );
     }
@@ -222,12 +219,9 @@ export function ArchivedThreadsPanel() {
         api.dialogs.confirm(
           [
             targets.length === 1
-              ? gt('Delete thread "{title}"?', { title: targets[0]?.title })
-              : gt(
-                  "{count, plural, one {Delete {formatted} thread?} other {Delete {formatted} threads?}}",
-                  { count: targets.length, formatted: targets.length.toLocaleString() },
-                ),
-            gt("This permanently clears conversation history."),
+              ? gt`Delete thread "${{ title: targets[0]?.title }}"?`
+              : gt`${plural({ count: targets.length }, { one: part`Delete ${{ formatted: targets.length.toLocaleString() }} thread?`, other: part`Delete ${{ formatted: targets.length.toLocaleString() }} threads?` })}`,
+            gt`This permanently clears conversation history.`,
           ].join("\n"),
           { variant: "destructive" },
         ),
@@ -243,9 +237,7 @@ export function ArchivedThreadsPanel() {
     setSelection((current) => setRowsSelected(current, [...deletedThreadKeys], false));
     if (firstFailure) {
       toastFailure(
-        gt("{count, plural, one {Failed to delete thread} other {Failed to delete threads}}", {
-          count: targets.length,
-        }),
+        gt`${plural({ count: targets.length }, { one: "Failed to delete thread", other: "Failed to delete threads" })}`,
         firstFailure,
       );
     }
@@ -266,15 +258,12 @@ export function ArchivedThreadsPanel() {
           {
             id: "unarchive",
             label:
-              targets.length > 1
-                ? gt("Unarchive ({count})", { count: targets.length })
-                : gt("Unarchive"),
+              targets.length > 1 ? gt`Unarchive (${{ count: targets.length }})` : gt`Unarchive`,
             disabled: pendingAction !== null,
           },
           {
             id: "delete",
-            label:
-              targets.length > 1 ? gt("Delete ({count})", { count: targets.length }) : gt("Delete"),
+            label: targets.length > 1 ? gt`Delete (${{ count: targets.length }})` : gt`Delete`,
             destructive: true,
             disabled: pendingAction !== null,
           },
@@ -284,7 +273,7 @@ export function ArchivedThreadsPanel() {
       ),
     );
     if (clicked._tag === "Failure") {
-      toastFailure(gt("Archived thread action failed"), clicked);
+      toastFailure(gt`Archived thread action failed`, clicked);
       return;
     }
     if (clicked.value === "unarchive") await unarchiveRows(targets);
@@ -319,7 +308,7 @@ export function ArchivedThreadsPanel() {
         <TableCell>
           <span className="ms-1 flex size-6 items-center justify-center">
             <Checkbox
-              aria-label={gt("Select {title}", { title: row.title })}
+              aria-label={gt`Select ${{ title: row.title }}`}
               checked={selected}
               onCheckedChange={(_checked, details) =>
                 setSelection((current) =>
@@ -376,7 +365,7 @@ export function ArchivedThreadsPanel() {
               <TooltipTrigger
                 render={
                   <Button
-                    aria-label={gt("Unarchive {title}", { title: row.title })}
+                    aria-label={gt`Unarchive ${{ title: row.title }}`}
                     disabled={pendingAction !== null}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -390,13 +379,13 @@ export function ArchivedThreadsPanel() {
                   </Button>
                 }
               />
-              <TooltipPopup side="top">{gt("Unarchive")}</TooltipPopup>
+              <TooltipPopup side="top">{gt`Unarchive`}</TooltipPopup>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger
                 render={
                   <Button
-                    aria-label={gt("Delete {title}", { title: row.title })}
+                    aria-label={gt`Delete ${{ title: row.title }}`}
                     disabled={pendingAction !== null}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -436,16 +425,16 @@ export function ArchivedThreadsPanel() {
                   <ArchiveIcon className="size-3.5 text-muted-foreground" />
                 )}
                 {isLoadingArchive
-                  ? gt("Loading archived threads")
+                  ? gt`Loading archived threads`
                   : archiveError
-                    ? gt("Could not load archived threads")
-                    : gt("No archived threads")}
+                    ? gt`Could not load archived threads`
+                    : gt`No archived threads`}
               </span>
             }
             description={
               isLoadingArchive
-                ? gt("Checking connected environments.")
-                : (archiveError ?? gt("Archived threads will appear here."))
+                ? gt`Checking connected environments.`
+                : (archiveError ?? gt`Archived threads will appear here.`)
             }
           />
         </SettingsSection>
@@ -462,21 +451,15 @@ export function ArchivedThreadsPanel() {
           <div className="flex items-center gap-3">
             <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
               {needle === ""
-                ? gt("{count, plural, one {{formatted} thread} other {{formatted} threads}}", {
-                    count: rows.length,
-                    formatted: rows.length.toLocaleString(),
-                  })
-                : gt("{visible} of {total}", {
-                    visible: visibleRows.length.toLocaleString(),
-                    total: rows.length.toLocaleString(),
-                  })}
+                ? gt`${plural({ count: rows.length }, { one: part`${{ formatted: rows.length.toLocaleString() }} thread`, other: part`${{ formatted: rows.length.toLocaleString() }} threads` })}`
+                : gt`${{ visible: visibleRows.length.toLocaleString() }} of ${{ total: rows.length.toLocaleString() }}`}
             </span>
             <InputGroup className="w-40 sm:w-52">
               <InputGroupAddon>
                 <SearchIcon aria-hidden className="size-3" />
               </InputGroupAddon>
               <InputGroupInput
-                aria-label={gt("Search archived threads")}
+                aria-label={gt`Search archived threads`}
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key !== "Escape" || query === "") return;
@@ -484,7 +467,7 @@ export function ArchivedThreadsPanel() {
                   event.stopPropagation();
                   setQuery("");
                 }}
-                placeholder={gt("Search", { $context: "placeholder" })}
+                placeholder={gt({ context: "placeholder" })`Search`}
                 size="sm"
                 type="search"
                 value={query}
@@ -494,13 +477,13 @@ export function ArchivedThreadsPanel() {
         }
       >
         <div className="overflow-hidden rounded-[inherit]">
-          <Table aria-label={gt("Archived threads")} className="table-fixed">
+          <Table aria-label={gt`Archived threads`} className="table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-11">
                   <span className="ms-1 flex size-6 items-center justify-center">
                     <Checkbox
-                      aria-label={gt("Select all")}
+                      aria-label={gt`Select all`}
                       checked={allVisibleSelected}
                       disabled={visibleRows.length === 0}
                       indeterminate={selectedRows.length > 0 && !allVisibleSelected}
@@ -574,11 +557,11 @@ export function ArchivedThreadsPanel() {
       {selectedRows.length > 0 ? (
         <div
           role="toolbar"
-          aria-label={gt("Selected archived threads")}
+          aria-label={gt`Selected archived threads`}
           className="sticky bottom-4 flex items-center gap-1 self-center rounded-lg border bg-popover p-1 ps-3 shadow-lg/5 transition-[opacity,translate] duration-150 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
         >
           <span className="me-2 text-xs tabular-nums text-muted-foreground">
-            {gt("{count} selected", { count: selectedRows.length })}
+            {gt`${{ count: selectedRows.length }} selected`}
           </span>
           <Button
             disabled={pendingAction !== null}
@@ -605,7 +588,7 @@ export function ArchivedThreadsPanel() {
             <TooltipTrigger
               render={
                 <Button
-                  aria-label={gt("Clear selection")}
+                  aria-label={gt`Clear selection`}
                   onClick={() => setSelection(EMPTY_ROW_SELECTION)}
                   size="icon-xs"
                   type="button"

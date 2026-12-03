@@ -147,9 +147,7 @@ class ForwardOnSameMachineError extends Schema.TaggedError<ForwardOnSameMachineE
 ) {
   override get message() {
     return m(
-      msg("This environment runs on this computer, so localhost:{port} already reaches it.", {
-        port: this.port,
-      }),
+      msg`This environment runs on this computer, so localhost:${{ port: this.port }} already reaches it.`,
     );
   }
 }

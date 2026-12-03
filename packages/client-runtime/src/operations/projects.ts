@@ -35,7 +35,7 @@ import type { EnvironmentProject } from "../state/models.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
 import type { SourceControlDefinition } from "../sourceControlClients.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type AddProjectRemoteSource = SourceControlProviderKind | "url";
 
@@ -92,17 +92,17 @@ const ADD_PROJECT_REMOTE_PROVIDER_SOURCES: ReadonlyArray<SourceControlProviderKi
 
 export function addProjectRemoteSourceLabel(
   source: AddProjectRemoteSource,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return source === "url" ? resolve(msg("Git URL")) : sourceControlClients.get(source).pickerLabel;
 }
 
 export function addProjectRemoteSourcePathHint(
   source: AddProjectRemoteSource,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return source === "url"
-    ? resolve(msg("URL", { $context: "placeholder for a git URL field" }))
+    ? resolve(msg({ context: "placeholder for a git URL field" })`URL`)
     : sourceControlClients.get(source).repositoryPathHint;
 }
 
@@ -144,7 +144,7 @@ const INCOMPLETE_GITHUB_OWNER_PATH = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})\/+$/;
 export function githubIncompleteOwnerRepositoryMessage(
   source: AddProjectRemoteSource,
   input: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (source !== "github") return null;
   if (!INCOMPLETE_GITHUB_OWNER_PATH.test(input.trim())) return null;
@@ -190,7 +190,7 @@ const UNAVAILABLE_HINT = msg(
 
 export function buildAddProjectRemoteSourceReadiness(
   discovery: SourceControlDiscoveryResult | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): AddProjectRemoteSourceReadiness {
   const providerByKind = new Map(
     (discovery?.sourceControlProviders ?? []).map((provider) => [provider.kind, provider]),
@@ -206,10 +206,7 @@ export function buildAddProjectRemoteSourceReadiness(
         hint:
           Option.getOrNull(provider.auth.detail) ??
           resolve(
-            msg(
-              "{provider} is not authenticated. Open Source Control settings for setup guidance.",
-              { provider: provider.label },
-            ),
+            msg`${{ provider: provider.label }} is not authenticated. Open Source Control settings for setup guidance.`,
           ),
       };
     }
@@ -367,7 +364,7 @@ export function resolveAddProjectPath(
     readonly currentProjectCwd?: string | null;
     readonly platform: string;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly error: string } {
   const rawPath = input.rawPath.trim();
   if (rawPath.length === 0) {

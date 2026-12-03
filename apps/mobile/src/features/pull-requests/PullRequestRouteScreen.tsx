@@ -101,7 +101,7 @@ import {
   capitalizeTerm,
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react-native";
 
 function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityFilter) {
   const navigation = useNavigation();
@@ -189,10 +189,7 @@ function PullRequestIdentity(props: {
         <PullRequestDiffStats additions={pr.additions ?? 0} deletions={pr.deletions ?? 0} compact />
         {"changedFiles" in pr && pr.changedFiles !== undefined ? (
           <Text className="text-2xs text-foreground-muted">
-            {gt("{count, plural, one {{shown} file} other {{shown} files}}", {
-              count: pr.changedFiles,
-              shown: pr.changedFiles.toLocaleString(),
-            })}
+            {gt`${plural({ count: pr.changedFiles }, { one: part`${{ shown: pr.changedFiles.toLocaleString() }} file`, other: part`${{ shown: pr.changedFiles.toLocaleString() }} files` })}`}
           </Text>
         ) : (
           <View className="h-3 w-12 rounded bg-subtle-strong" />
@@ -204,7 +201,7 @@ function PullRequestIdentity(props: {
       <View className="flex-row items-center gap-2">
         <PullRequestAvatar actor={pr.author ?? null} size={20} />
         <Text className="min-w-0 flex-1 text-xs font-supaterm-medium" numberOfLines={1}>
-          {pr.author?.login ?? gt("Unknown author")}
+          {pr.author?.login ?? gt`Unknown author`}
         </Text>
         <Text className="shrink text-right text-2xs text-foreground-muted" numberOfLines={1}>
           <T>
@@ -219,7 +216,7 @@ function PullRequestIdentity(props: {
       <View className="flex-row items-start gap-1.5">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Copy base branch {branch}", { branch: pr.baseBranch })}
+          accessibilityLabel={gt`Copy base branch ${{ branch: pr.baseBranch }}`}
           onPress={() => void Clipboard.setStringAsync(pr.baseBranch)}
           className="max-w-[50%] active:opacity-70"
           hitSlop={8}
@@ -231,7 +228,7 @@ function PullRequestIdentity(props: {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Copy head branch {branch}", { branch: pr.headBranch })}
+          accessibilityLabel={gt`Copy head branch ${{ branch: pr.headBranch }}`}
           onPress={() => void Clipboard.setStringAsync(pr.headBranch)}
           className="min-w-0 shrink active:opacity-70"
           hitSlop={8}
@@ -282,13 +279,11 @@ function PullRequestLabels(props: {
       {editable ? (
         <Chip
           label={
-            props.pr.labels.length
-              ? gt("Edit", { $context: "verb, edit labels" })
-              : gt("Add labels")
+            props.pr.labels.length ? gt({ context: "verb, edit labels" })`Edit` : gt`Add labels`
           }
           icon="tag"
           size="small"
-          accessibilityLabel={gt("Edit labels")}
+          accessibilityLabel={gt`Edit labels`}
           onPress={() => navigation.navigate("PullRequestLabels", props.params)}
         />
       ) : null}
@@ -514,10 +509,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     action.confirm(
       "delete-branch",
       pullRequestActionLabel("delete-branch", terminology, messages),
-      gt("Delete {branch} from {repository}? Local branches and worktrees are not changed.", {
-        branch: pr.headBranch,
-        repository: pr.headRepositoryNameWithOwner ?? pr.repository,
-      }),
+      gt`Delete ${{ branch: pr.headBranch }} from ${{ repository: pr.headRepositoryNameWithOwner ?? pr.repository }}? Local branches and worktrees are not changed.`,
     );
   const stack = usePullRequestStack(params, pr);
   const refreshActivity = useAtomRefresh(composerPullRequests.activity(requestTarget(params)));
@@ -564,7 +556,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         ? [
             {
               id: "submit-review",
-              title: gt("Submit review"),
+              title: gt`Submit review`,
               icon: "text.bubble",
               onPress: () =>
                 navigation.navigate("PullRequestReview", {
@@ -579,7 +571,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         ? [
             {
               id: "add-comment",
-              title: gt("Add comment"),
+              title: gt`Add comment`,
               icon: "plus.bubble",
               onPress: () =>
                 navigation.navigate("PullRequestReview", { ...params, mode: "comment" }),
@@ -590,16 +582,16 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         ? [
             {
               id: "edit-title",
-              title: gt("Edit title"),
+              title: gt`Edit title`,
               icon: "pencil",
               onPress: () => navigation.navigate("PullRequestEdit", { ...params, field: "title" }),
             },
             {
               id: "edit-description",
-              title: gt("Edit description"),
+              title: gt`Edit description`,
               icon: "doc.text",
               disabled: description.pending,
-              subtitle: description.pending ? gt("Saving…") : undefined,
+              subtitle: description.pending ? gt`Saving…` : undefined,
               onPress: () => navigation.navigate("PullRequestEdit", { ...params, field: "body" }),
             },
           ]
@@ -608,7 +600,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         ? [
             {
               id: "maintainer-edits",
-              title: gt("Allow edits from maintainers"),
+              title: gt`Allow edits from maintainers`,
               icon: "pencil",
               selected: maintainerEdits.value,
               disabled: maintainerEdits.saving,
@@ -627,13 +619,13 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             },
             {
               id: "copy-link",
-              title: gt("Copy link"),
+              title: gt`Copy link`,
               icon: "link",
               onPress: () => copyPullRequestLink(identity),
             },
             {
               id: "share",
-              title: gt("Share…"),
+              title: gt`Share…`,
               icon: "square.and.arrow.up",
               onPress: () => sharePullRequestLink(identity),
             },
@@ -659,10 +651,10 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
               destructive: true,
               disabled: !action.available("delete-branch"),
               subtitle: action.busy
-                ? gt("Deleting…")
+                ? gt`Deleting…`
                 : connected
                   ? pr.headBranch
-                  : gt("Reconnect to delete this branch."),
+                  : gt`Reconnect to delete this branch.`,
               onPress: confirmDeleteBranch,
             },
           ]
@@ -675,9 +667,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         <AppBar
           title={`#${params.number}`}
           subtitle={
-            connected
-              ? params.repository
-              : gt("{repository} · Offline", { repository: params.repository })
+            connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
           }
           onBack={layout.usesSplitView ? undefined : returnToList}
           menus={verticalControls ? undefined : [pullRequestMenu]}
@@ -890,16 +880,16 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                           {Platform.OS !== "ios" || section === tab ? (
                             <SegmentedControl
                               options={[
-                                { value: "overview", label: gt("Overview") },
+                                { value: "overview", label: gt`Overview` },
                                 ...(guidesEnabled
                                   ? [
                                       {
                                         value: "guide" as const,
-                                        label: gt("Guide", { $context: "review guide tab" }),
+                                        label: gt({ context: "review guide tab" })`Guide`,
                                       },
                                     ]
                                   : []),
-                                { value: "activity", label: gt("Activity") },
+                                { value: "activity", label: gt`Activity` },
                               ]}
                               selected={section}
                               onSelect={selectSection}

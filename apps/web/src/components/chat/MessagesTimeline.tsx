@@ -1399,26 +1399,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <TimelineSystemDivider
             label={
               parentThreadLink.sideChat
-                ? gt("Context from", {
-                    $context: "divider label; the parent thread title follows as a link",
-                  })
-                : gt("Subagent of", {
-                    $context: "divider label; the parent thread title follows as a link",
-                  })
+                ? gt({
+                    context: "divider label; the parent thread title follows as a link",
+                  })`Context from`
+                : gt({
+                    context: "divider label; the parent thread title follows as a link",
+                  })`Subagent of`
             }
             detail={
               parentThreadLink.remote === undefined ||
               parentThreadLink.remote.environmentLabel === ""
                 ? parentThreadLink.title
-                : gt("{title} on {environment}", {
-                    title: parentThreadLink.title,
-                    environment: parentThreadLink.remote.environmentLabel,
-                  })
+                : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.remote.environmentLabel }}`
             }
             icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
             {...(openParentThread === null
               ? {}
-              : { actionLabel: gt("Open parent thread"), onAction: openParentThread })}
+              : { actionLabel: gt`Open parent thread`, onAction: openParentThread })}
           />
         </div>
       </div>
@@ -1818,7 +1815,7 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
         {!props.loading && props.hasMoreHistory ? (
           <button
             type="button"
-            aria-label={gt("Retry loading earlier activity")}
+            aria-label={gt`Retry loading earlier activity`}
             onClick={() => props.onLoadEarlier()}
             className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
@@ -2103,7 +2100,7 @@ function useDeferredWorkLoading(
   useEffect(() => {
     if (row.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
   }, [row.expanded, anchorsKey, environmentId, threadId]);
-  const error = anchorsKey && failed ? gt("Couldn't load work. Click to retry.") : null;
+  const error = anchorsKey && failed ? gt`Couldn't load work. Click to retry.` : null;
   const loading = ref !== null && row.expanded && anchorsKey !== "" && !failed;
   const toggle = () => {
     setFailed(false);
@@ -2117,7 +2114,7 @@ function useDeferredWorkLoading(
 function WorkHistorySkeleton() {
   const gt = useGT();
   return (
-    <div role="status" aria-label={gt("Loading work history")} className="space-y-2 px-1 pb-1 pt-3">
+    <div role="status" aria-label={gt`Loading work history`} className="space-y-2 px-1 pb-1 pt-3">
       {[0, 1, 2].map((index) => (
         <div key={index} className="flex items-center gap-2" aria-hidden="true">
           <Skeleton className="size-3 shrink-0" />

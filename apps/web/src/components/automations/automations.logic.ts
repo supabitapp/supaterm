@@ -16,7 +16,7 @@ import {
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import {
   resolveProjectSettings,
@@ -92,13 +92,13 @@ export function automationsScopeSearch(search: SettingsScopeSearch): Automations
 }
 
 export const WEEKDAY_LABELS = [
-  msg("Sun", { $context: "abbreviated weekday name" }),
-  msg("Mon", { $context: "abbreviated weekday name" }),
-  msg("Tue", { $context: "abbreviated weekday name" }),
-  msg("Wed", { $context: "abbreviated weekday name" }),
-  msg("Thu", { $context: "abbreviated weekday name" }),
-  msg("Fri", { $context: "abbreviated weekday name" }),
-  msg("Sat", { $context: "abbreviated weekday name" }),
+  msg({ context: "abbreviated weekday name" })`Sun`,
+  msg({ context: "abbreviated weekday name" })`Mon`,
+  msg({ context: "abbreviated weekday name" })`Tue`,
+  msg({ context: "abbreviated weekday name" })`Wed`,
+  msg({ context: "abbreviated weekday name" })`Thu`,
+  msg({ context: "abbreviated weekday name" })`Fri`,
+  msg({ context: "abbreviated weekday name" })`Sat`,
 ] as const;
 
 /**
@@ -114,7 +114,7 @@ export function scheduleLabel(
 ): string {
   const summary = scheduleSummary(schedule, timestampFormat, timeZone, runAt, resolve);
   return schedule.type === "fixed_time" && scheduleTimeZoneLabel(timeZone, runAt) === undefined
-    ? resolve(msg("{summary} (environment time)", { summary }))
+    ? resolve(msg`${{ summary }} (environment time)`)
     : summary;
 }
 
@@ -127,29 +127,25 @@ export function scheduleSummary(
 ): string {
   if (schedule.type === "once")
     return resolve(
-      msg("Once, {date}", { date: formatDateTimeTimestamp(schedule.runAt, timestampFormat) }),
+      msg`Once, ${{ date: formatDateTimeTimestamp(schedule.runAt, timestampFormat) }}`,
     );
   if (schedule.type === "interval") {
     const minutes = schedule.everyMs / 60_000;
     if (!Number.isInteger(minutes))
-      return resolve(msg("Every {count} sec", { count: Math.round(schedule.everyMs / 1000) }));
+      return resolve(msg`Every ${{ count: Math.round(schedule.everyMs / 1000) }} sec`);
     if (minutes % 1440 === 0)
       return minutes === 1440
         ? resolve(msg("Every day"))
         : resolve(
-            msg("{count, plural, one {Every {count} day} other {Every {count} days}}", {
-              count: minutes / 1440,
-            }),
+            msg`${plural({ count: minutes / 1440 }, { one: part`Every ${{ count: minutes / 1440 }} day`, other: part`Every ${{ count: minutes / 1440 }} days` })}`,
           );
     if (minutes % 60 === 0)
       return minutes === 60
         ? resolve(msg("Every hour"))
         : resolve(
-            msg("{count, plural, one {Every {count} hour} other {Every {count} hours}}", {
-              count: minutes / 60,
-            }),
+            msg`${plural({ count: minutes / 60 }, { one: part`Every ${{ count: minutes / 60 }} hour`, other: part`Every ${{ count: minutes / 60 }} hours` })}`,
           );
-    return resolve(msg("Every {count} min", { count: minutes }));
+    return resolve(msg`Every ${{ count: minutes }} min`);
   }
   const weekdays = schedule.weekdays ?? [];
   const days =
@@ -160,9 +156,7 @@ export function scheduleSummary(
         : weekdays.map((day) => resolve(WEEKDAY_LABELS[day])).join(", ");
   const zone = scheduleTimeZoneLabel(timeZone, runAt);
   const time = formatTimeOfDay(schedule.timeOfDay, timestampFormat);
-  return resolve(
-    msg("{days} at {time}{zone}", { days, time, zone: zone === undefined ? "" : ` ${zone}` }),
-  );
+  return resolve(msg`${{ days }} at ${{ time }}${{ zone: zone === undefined ? "" : ` ${zone}` }}`);
 }
 
 /** "in 5m" for upcoming instants, "5m ago" for past ones. */
@@ -171,10 +165,10 @@ export function relativeLabel(value: string, now: number, resolve: MessageResolv
   if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now);
   const minutes = Math.ceil(diffMs / 60_000);
   if (minutes < 2) return resolve(msg("in under a minute"));
-  if (minutes < 60) return resolve(msg("in {minutes}m", { minutes }));
+  if (minutes < 60) return resolve(msg`in ${{ minutes }}m`);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return resolve(msg("in {hours}h", { hours }));
-  return resolve(msg("in {days}d", { days: Math.round(hours / 24) }));
+  if (hours < 24) return resolve(msg`in ${{ hours }}h`);
+  return resolve(msg`in ${{ days: Math.round(hours / 24) }}d`);
 }
 
 export function nextRunLabel(
@@ -182,9 +176,9 @@ export function nextRunLabel(
   now: number,
   resolve: MessageResolver = m,
 ): string {
-  if (!task.enabled) return resolve(msg("Paused", { $context: "automation status" }));
+  if (!task.enabled) return resolve(msg({ context: "automation status" })`Paused`);
   return task.nextRunAt
-    ? resolve(msg("Next run {time}", { time: relativeLabel(task.nextRunAt, now, resolve) }))
+    ? resolve(msg`Next run ${{ time: relativeLabel(task.nextRunAt, now, resolve) }}`)
     : resolve(msg("Not scheduled"));
 }
 
@@ -207,8 +201,8 @@ export function lastRunLabel(
     case "succeeded":
       // Past-only: a run that finished after the last clock tick reads "just now".
       return task.lastRunAt
-        ? resolve(msg("Sent {time}", { time: formatRelativeTimeLabel(task.lastRunAt, now) }))
-        : resolve(msg("Sent", { $context: "automation run status" }));
+        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now) }}`)
+        : resolve(msg({ context: "automation run status" })`Sent`);
   }
 }
 

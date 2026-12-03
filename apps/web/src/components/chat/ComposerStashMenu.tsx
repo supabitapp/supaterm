@@ -13,7 +13,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerBanner } from "./ComposerBanner";
 import { useIsPaneInputOwner } from "../../chatPanes/paneScope";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 const SNIPPET_MAX_CHARS = 90;
@@ -41,24 +41,18 @@ export function stashEntrySnippet(entry: PromptStashEntry, resolve: MessageResol
   const fileCount = entry.files?.length ?? 0;
   const attachmentCount = imageCount + fileCount;
   if (attachmentCount === 0) {
-    return resolve(msg("(empty)", { $context: "a stashed prompt with no text or attachments" }));
+    return resolve(msg({ context: "a stashed prompt with no text or attachments" })`(empty)`);
   }
   return imageCount > 0 && fileCount > 0
     ? resolve(
-        msg("{count, plural, one {({count} attachment)} other {({count} attachments)}}", {
-          count: attachmentCount,
-        }),
+        msg`${plural({ count: attachmentCount }, { one: part`(${{ count: attachmentCount }} attachment)`, other: part`(${{ count: attachmentCount }} attachments)` })}`,
       )
     : fileCount > 0
       ? resolve(
-          msg("{count, plural, one {({count} file)} other {({count} files)}}", {
-            count: attachmentCount,
-          }),
+          msg`${plural({ count: attachmentCount }, { one: part`(${{ count: attachmentCount }} file)`, other: part`(${{ count: attachmentCount }} files)` })}`,
         )
       : resolve(
-          msg("{count, plural, one {({count} image)} other {({count} images)}}", {
-            count: attachmentCount,
-          }),
+          msg`${plural({ count: attachmentCount }, { one: part`(${{ count: attachmentCount }} image)`, other: part`(${{ count: attachmentCount }} images)` })}`,
         );
 }
 
@@ -201,12 +195,12 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
           <button
             type="button"
             className="flex cursor-pointer items-center gap-1 outline-none before:absolute before:inset-0 before:rounded-md focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-ring"
-            aria-label={gt("Close stash")}
+            aria-label={gt`Close stash`}
             aria-expanded="true"
             onPointerDown={(event) => event.preventDefault()}
             onClick={onClose}
           >
-            {gt("Stash", { $context: "noun, saved prompts set aside for later" })}
+            {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
             <ComposerBanner.Count>{entries.length}</ComposerBanner.Count>
           </button>
         </ComposerBanner.Content>
@@ -221,7 +215,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                     variant="outline"
                     className="z-10"
                     aria-disabled={sendAllBlockedReason !== null}
-                    aria-label={sendAllArmed ? gt("Confirm send all") : gt("Send all")}
+                    aria-label={sendAllArmed ? gt`Confirm send all` : gt`Send all`}
                     onPointerDown={(event) => event.preventDefault()}
                     {...(sendAllBlockedReason === null
                       ? sendAllConfirm.bind("send-all", onSendAll)
@@ -244,11 +238,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
               <TooltipPopup>
                 {sendAllBlockedReason ??
                   (sendAllArmed
-                    ? gt(
-                        "{count, plural, =1 {Click again to send this prompt} other {Click again to send all {count} prompts}}",
-                        { count: entries.length },
-                      )
-                    : gt("Send each prompt as its own message, oldest first"))}
+                    ? gt`${plural({ count: entries.length }, { "=1": "Click again to send this prompt", other: part`Click again to send all ${{ count: entries.length }} prompts` })}`
+                    : gt`Send each prompt as its own message, oldest first`)}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -256,7 +247,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         </ComposerBanner.Actions>
       </ComposerBanner.Row>
       <ComposerBanner.Scroll className="flex flex-col">
-        <ComposerBanner.Children render={<ul role="list" />} aria-label={gt("Stashed prompts")}>
+        <ComposerBanner.Children render={<ul role="list" />} aria-label={gt`Stashed prompts`}>
           {entries.length === 0 ? (
             <ComposerBanner.Row render={<li />}>
               <ComposerBanner.Icon />
@@ -297,9 +288,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                     type="button"
                     className="min-w-0 flex-1 cursor-pointer truncate text-left text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
                     data-stash-restore={entry.id}
-                    aria-label={gt("Restore stashed prompt: {snippet}", {
-                      snippet: stashEntrySnippet(entry, messages),
-                    })}
+                    aria-label={gt`Restore stashed prompt: ${{ snippet: stashEntrySnippet(entry, messages) }}`}
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={() => onRestore(entry)}
                   >
@@ -309,17 +298,23 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 <ComposerBanner.Actions>
                   {entry.pendingImageCount ? (
                     <span className="shrink-0 text-muted-foreground">
-                      {gt(
-                        "{count, plural, one {saving {count} image…} other {saving {count} images…}}",
+                      {gt`${plural(
                         { count: entry.pendingImageCount },
-                      )}
+                        {
+                          one: part`saving ${{ count: entry.pendingImageCount }} image…`,
+                          other: part`saving ${{ count: entry.pendingImageCount }} images…`,
+                        },
+                      )}`}
                     </span>
                   ) : missingImageCount(entry) > 0 ? (
                     <span className="shrink-0 text-warning-foreground">
-                      {gt(
-                        "{count, plural, one {{count} image dropped} other {{count} images dropped}}",
+                      {gt`${plural(
                         { count: missingImageCount(entry) },
-                      )}
+                        {
+                          one: part`${{ count: missingImageCount(entry) }} image dropped`,
+                          other: part`${{ count: missingImageCount(entry) }} images dropped`,
+                        },
+                      )}`}
                     </span>
                   ) : null}
                   {entry.attachments.length > 0 ? (
@@ -349,15 +344,15 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                   </time>
                   <InlineConfirmTooltip
                     armed={confirm.armed === entry.id}
-                    tip={gt("Delete stashed prompt")}
-                    armedTip={gt("Click again to delete this stashed prompt")}
+                    tip={gt`Delete stashed prompt`}
+                    armedTip={gt`Click again to delete this stashed prompt`}
                     render={
                       <ComposerBanner.Dismiss
                         className="z-10"
                         aria-label={
                           confirm.armed === entry.id
-                            ? gt("Confirm delete")
-                            : gt("Delete stashed prompt")
+                            ? gt`Confirm delete`
+                            : gt`Delete stashed prompt`
                         }
                         onPointerDown={(event) => event.preventDefault()}
                         {...confirm.bind(entry.id, () => onDelete(entry))}

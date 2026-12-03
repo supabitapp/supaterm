@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
 
 import { readSideChats } from "../state/entities";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 /** Deleting a thread deletes its side chats too, so the confirmation counts them. */
@@ -14,29 +14,20 @@ export function threadDeleteConfirmation(input: {
   const question =
     sideChats === 0
       ? count !== 1
-        ? m(msg("Delete {count} threads?", { count }))
+        ? m(msg`Delete ${{ count }} threads?`)
         : input.title === null
           ? m(msg("Delete this thread?"))
-          : m(msg('Delete thread "{title}"?', { title: input.title }))
+          : m(msg`Delete thread "${{ title: input.title }}"?`)
       : count !== 1
         ? m(
-            msg(
-              "{sideChats, plural, one {Delete {count} threads and {sideChats} side chat?} other {Delete {count} threads and {sideChats} side chats?}}",
-              { count, sideChats },
-            ),
+            msg`${plural({ sideChats }, { one: part`Delete ${{ count }} threads and ${{ sideChats }} side chat?`, other: part`Delete ${{ count }} threads and ${{ sideChats }} side chats?` })}`,
           )
         : input.title === null
           ? m(
-              msg(
-                "{sideChats, plural, one {Delete this thread and {sideChats} side chat?} other {Delete this thread and {sideChats} side chats?}}",
-                { sideChats },
-              ),
+              msg`${plural({ sideChats }, { one: part`Delete this thread and ${{ sideChats }} side chat?`, other: part`Delete this thread and ${{ sideChats }} side chats?` })}`,
             )
           : m(
-              msg(
-                '{sideChats, plural, one {Delete thread "{title}" and {sideChats} side chat?} other {Delete thread "{title}" and {sideChats} side chats?}}',
-                { title: input.title, sideChats },
-              ),
+              msg`${plural({ sideChats }, { one: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chat?`, other: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chats?` })}`,
             );
   return [
     question,

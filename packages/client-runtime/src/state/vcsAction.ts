@@ -29,8 +29,8 @@ import {
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { vcsCommandScheduler } from "./vcsCommandScheduler.ts";
 import { invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export const VcsActionOperation = Schema.Literals([
   "refresh_status",
@@ -227,8 +227,8 @@ export function beginVcsActionState(
 const RUN_ACTION_LABEL = msg("Running source control action");
 const ACTION_FAILED_ERROR = msg("Source control action failed.");
 
-function hookRunningText(hookName: string): string {
-  return msg("Running {hook}...", { hook: hookName });
+function hookRunningText(hookName: string): string | Msg {
+  return msg`Running ${{ hook: hookName }}...`;
 }
 
 /**
@@ -238,7 +238,7 @@ function hookRunningText(hookName: string): string {
  */
 export function vcsActionLabelText(
   state: Pick<VcsActionState, "currentLabel" | "hookName">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   const label = state.currentLabel;
   if (label === RUN_ACTION_LABEL) return resolve(RUN_ACTION_LABEL);
@@ -251,7 +251,7 @@ export function vcsActionLabelText(
 /** @public The action's error in the active language; messages from the server stay as they are. */
 export function vcsActionErrorText(
   state: Pick<VcsActionState, "error">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   return state.error === ACTION_FAILED_ERROR ? resolve(ACTION_FAILED_ERROR) : state.error;
 }

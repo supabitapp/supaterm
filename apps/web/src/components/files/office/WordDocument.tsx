@@ -14,7 +14,7 @@ import {
   type WordSpan,
   type WordLink,
 } from "./word-protocol";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 type Opened = {
@@ -96,9 +96,13 @@ export default function WordDocument(props: {
           setOpened({ pages: step.pages, paint, engine });
           onDetails(
             m(
-              msg("{count, plural, one {{count} page} other {{count} pages}}", {
-                count: step.pages.length,
-              }),
+              msg`${plural(
+                { count: step.pages.length },
+                {
+                  one: part`${{ count: step.pages.length }} page`,
+                  other: part`${{ count: step.pages.length }} pages`,
+                },
+              )}`,
             ),
           );
           break;
@@ -127,7 +131,7 @@ export default function WordDocument(props: {
     <OfficePages
       pages={opened.pages}
       paint={opened.paint}
-      label={gt("Page", { $context: "noun, prefix of a numbered document page" })}
+      label={gt({ context: "noun, prefix of a numbered document page" })`Page`}
       scrollRef={scroll}
       onError={onError}
       overlay={(index) => (

@@ -22,7 +22,7 @@ import {
 } from "@supaterm/contracts";
 import { scopedProjectKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -52,7 +52,7 @@ export function codexMicroConnectionSummary(
   state: CodexMicroDeviceState | null,
   resolve: MessageResolver = m,
 ): CodexMicroConnectionSummary {
-  const off = resolve(msg("Off", { $context: "Codex Micro connection status" }));
+  const off = resolve(msg({ context: "Codex Micro connection status" })`Off`);
   if (!enabled) return { label: off, description: null, tone: "muted" };
   if (state === null) return { label: null, description: null, tone: "muted" };
   switch (state.status) {
@@ -66,12 +66,12 @@ export function codexMicroConnectionSummary(
       };
     case "detected":
       return {
-        label: resolve(msg("Detected", { $context: "Codex Micro connection status" })),
+        label: resolve(msg({ context: "Codex Micro connection status" })`Detected`),
         description: null,
         tone: "muted",
       };
     case "connected": {
-      const connected = resolve(msg("Connected", { $context: "Codex Micro connection status" }));
+      const connected = resolve(msg({ context: "Codex Micro connection status" })`Connected`);
       if (state.controlPlane === "unavailable") {
         return {
           label: resolve(msg("Connected with limited functionality")),
@@ -92,10 +92,7 @@ export function codexMicroConnectionSummary(
                   ),
                 )
               : resolve(
-                  msg(
-                    "Only {mapped} of the {total} agent keys are mapped in the keyboard's keymap. A key follows a thread only when it is mapped to KV_OAI_AG00 through KV_OAI_AG05.",
-                    { mapped: state.mappedAgentKeys, total: CODEX_MICRO_SLOT_COUNT },
-                  ),
+                  msg`Only ${{ mapped: state.mappedAgentKeys }} of the ${{ total: CODEX_MICRO_SLOT_COUNT }} agent keys are mapped in the keyboard's keymap. A key follows a thread only when it is mapped to KV_OAI_AG00 through KV_OAI_AG05.`,
                 ),
           tone: "warning",
         };
@@ -131,20 +128,22 @@ export function codexMicroDeviceDetails(
     const percentage = Math.round(state.battery.percentage);
     details.push(
       state.battery.isCharging === true
-        ? resolve(msg("Battery {percentage}%, charging", { percentage }))
-        : resolve(msg("Battery {percentage}%", { percentage })),
+        ? resolve(msg`Battery ${{ percentage }}%, charging`)
+        : resolve(msg`Battery ${{ percentage }}%`),
     );
   }
   if (state.firmwareVersion !== null) {
-    details.push(resolve(msg("Firmware {version}", { version: state.firmwareVersion })));
+    details.push(resolve(msg`Firmware ${{ version: state.firmwareVersion }}`));
   }
   return details.length > 0 ? details.join(" · ") : null;
 }
 
-export const CODEX_MICRO_PERMISSION_LABELS: Readonly<Record<CodexMicroPermissionStatus, string>> = {
-  granted: msg("Granted", { $context: "permission status" }),
-  denied: msg("Not granted", { $context: "permission status" }),
-  unavailable: msg("Unavailable", { $context: "permission status" }),
+export const CODEX_MICRO_PERMISSION_LABELS: Readonly<
+  Record<CodexMicroPermissionStatus, string | Msg>
+> = {
+  granted: msg({ context: "permission status" })`Granted`,
+  denied: msg({ context: "permission status" })`Not granted`,
+  unavailable: msg({ context: "permission status" })`Unavailable`,
 };
 
 const LOW_BATTERY_PERCENTAGE = 20;
@@ -178,8 +177,8 @@ export function codexMicroStatusLights(
   };
 }
 
-export const CODEX_MICRO_AUTO_DIM_LABELS: Readonly<Record<CodexMicroAutoDim, string>> = {
-  off: msg("Off", { $context: "auto-dim setting" }),
+export const CODEX_MICRO_AUTO_DIM_LABELS: Readonly<Record<CodexMicroAutoDim, string | Msg>> = {
+  off: msg({ context: "auto-dim setting" })`Off`,
   "30-seconds": msg("30 seconds"),
   "1-minute": msg("1 minute"),
   "3-minutes": msg("3 minutes"),
@@ -222,7 +221,7 @@ export const CODEX_MICRO_AGENT_SOURCE_OPTIONS: ReadonlyArray<{
 
 export const CODEX_MICRO_ENCODER_MODE_OPTIONS: ReadonlyArray<{
   readonly value: CodexMicroEncoderMode;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
@@ -241,7 +240,7 @@ export const CODEX_MICRO_ENCODER_MODE_OPTIONS: ReadonlyArray<{
   },
   {
     value: "custom",
-    label: msg("Custom", { $context: "knob mode" }),
+    label: msg({ context: "knob mode" })`Custom`,
     description: msg("Choose an action for each turn, click, and long press."),
   },
 ];
@@ -301,14 +300,14 @@ export function codexMicroStatusColor(status: CodexMicroSlotStatus): string | nu
     : `#${CODEX_MICRO_STATUS_COLORS[status].toString(16).padStart(6, "0")}`;
 }
 
-export const CODEX_MICRO_STATUS_LABELS: Readonly<Record<CodexMicroSlotStatus, string>> = {
-  off: msg("Off", { $context: "agent key status" }),
-  idle: msg("Idle", { $context: "agent key status" }),
-  working: msg("Working", { $context: "agent key status" }),
-  unread: msg("Unread", { $context: "agent key status" }),
+export const CODEX_MICRO_STATUS_LABELS: Readonly<Record<CodexMicroSlotStatus, string | Msg>> = {
+  off: msg({ context: "agent key status" })`Off`,
+  idle: msg({ context: "agent key status" })`Idle`,
+  working: msg({ context: "agent key status" })`Working`,
+  unread: msg({ context: "agent key status" })`Unread`,
   "awaiting-approval": msg("Waiting for approval"),
   "awaiting-response": msg("Waiting for your response"),
-  error: msg("Error", { $context: "agent key status" }),
+  error: msg({ context: "agent key status" })`Error`,
 };
 
 export function codexMicroAgentKeyNumber(key: CodexMicroAgentKey): number {

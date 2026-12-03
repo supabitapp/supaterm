@@ -24,7 +24,7 @@ import {
 } from "./catalog.ts";
 import { BearerConnectionTarget, type ConnectionTarget } from "./model.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type ConnectionRouteKind =
   | "loopback"
@@ -295,10 +295,7 @@ export function connectionRouteLabel(route: ConnectionRoute): string {
 }
 
 /** @public */
-export function connectionRouteLabelText(
-  route: ConnectionRoute,
-  resolve: MFunctionType = mFallback,
-): string {
+export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mFallback): string {
   switch (connectionRouteKind(route)) {
     case "loopback":
       return resolve(msg("This device"));

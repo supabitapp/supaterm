@@ -104,21 +104,19 @@ export function ProjectActionsSettings() {
       setRequest({
         scriptId: null,
         initial: payload,
-        error: error instanceof Error ? error.message : gt("Failed to import action."),
+        error: error instanceof Error ? error.message : gt`Failed to import action.`,
       });
     }
   };
 
   return (
-    <SettingsSection id="project-actions" title={gt("Actions")}>
+    <SettingsSection id="project-actions" title={gt`Actions`}>
       <SettingsRow
         serverScoped
         settingKeys={["defaultProjectScripts"]}
         mixed={mixed}
-        title={gt("Actions")}
-        description={gt(
-          "Commands that run in this project's checkout or its worktree, with optional shortcuts.",
-        )}
+        title={gt`Actions`}
+        description={gt`Commands that run in this project's checkout or its worktree, with optional shortcuts.`}
         onResetOverride={() => void persist(() => null)}
         control={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -179,10 +177,8 @@ export function ProjectActionsSettings() {
       />
       {mixed ? (
         <SettingsRow
-          title={gt("Different actions across checkouts")}
-          description={gt(
-            "Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.",
-          )}
+          title={gt`Different actions across checkouts`}
+          description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
         />
       ) : (
         <ProjectActionsList
@@ -194,10 +190,8 @@ export function ProjectActionsSettings() {
       )}
       {supatermFile.status === "invalid" ? (
         <SettingsRow
-          title={gt("supaterm.json is invalid")}
-          description={gt(
-            "A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.",
-          )}
+          title={gt`supaterm.json is invalid`}
+          description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
           className="text-warning"
         />
       ) : null}

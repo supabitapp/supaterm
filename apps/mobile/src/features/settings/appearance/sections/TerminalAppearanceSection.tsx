@@ -23,13 +23,13 @@ export function TerminalAppearanceSection() {
   };
 
   return (
-    <SettingsSection title={gt("Terminal", { $context: "settings section for the terminal" })}>
+    <SettingsSection title={gt({ context: "settings section for the terminal" })`Terminal`}>
       <TerminalAppearancePreview fontSize={appearance.terminalFontSize} />
       <AppearancePreviewSeparator />
       <SettingsSwitchRow
         disabled={!isReady}
         icon="terminal"
-        label={gt("Custom font size")}
+        label={gt`Custom font size`}
         onValueChange={handleToggleCustom}
         value={custom}
       />
@@ -37,7 +37,7 @@ export function TerminalAppearanceSection() {
         <FontSizeSliderRow
           disabled={!isReady}
           icon="textformat.size"
-          label={gt("Font size")}
+          label={gt`Font size`}
           max={MAX_TERMINAL_FONT_SIZE}
           min={MIN_TERMINAL_FONT_SIZE}
           onChange={setTerminalFontSize}

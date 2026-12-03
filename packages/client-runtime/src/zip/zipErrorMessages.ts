@@ -1,6 +1,6 @@
 import type { ZipErrorCode } from "./zipError.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 /** Translatable text for each `ZipError` code. Keep it out of worker imports. */
 export const ZIP_ERROR_MESSAGES: Record<ZipErrorCode, string> = {
@@ -19,6 +19,6 @@ export const ZIP_ERROR_MESSAGES: Record<ZipErrorCode, string> = {
   "zip-directory-damaged": msg("This ZIP directory is damaged."),
 };
 
-export function zipErrorText(code: ZipErrorCode, resolve: MFunctionType = mFallback): string {
+export function zipErrorText(code: ZipErrorCode, resolve: M = mFallback): string {
   return resolve(ZIP_ERROR_MESSAGES[code]);
 }

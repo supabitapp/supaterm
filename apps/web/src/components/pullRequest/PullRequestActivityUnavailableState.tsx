@@ -3,7 +3,7 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { cn } from "~/lib/utils";
 
 import { Button } from "../ui/button";
-import { Branch, T } from "gt-react";
+import { T, Select } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 export function PullRequestActivityUnavailableState({
@@ -28,13 +28,13 @@ export function PullRequestActivityUnavailableState({
       <p className="text-sm font-medium text-foreground">
         <T>
           Could not load{" "}
-          <Branch
-            branch={changeRequestTermKind({ singular: term })}
+          <Select
+            value={changeRequestTermKind({ singular: term })}
             mr="merge request"
             cr="change request"
           >
             pull request
-          </Branch>{" "}
+          </Select>{" "}
           activity
         </T>
       </p>

@@ -17,7 +17,7 @@ import type {
 } from "@supaterm/contracts";
 import { isAbsolutePath } from "@supaterm/shared/path";
 import { msg, mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 
@@ -677,7 +677,7 @@ export function resolveWorktreeRepositorySelection(
     readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
     readonly chosen: ReadonlyArray<string> | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): WorktreeRepositorySelection {
   const { choices, chosen } = input;
   if (choices === null) {

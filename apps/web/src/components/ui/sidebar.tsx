@@ -262,7 +262,7 @@ function Sidebar({
           }
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>{props["aria-label"] ?? gt("Sidebar")}</SheetTitle>
+            <SheetTitle>{props["aria-label"] ?? gt`Sidebar`}</SheetTitle>
             <SheetDescription>
               <T>Displays the mobile sidebar.</T>
             </SheetDescription>
@@ -313,7 +313,7 @@ function Sidebar({
     </ResizablePanel>
   );
   const handle = resizable ? (
-    <ResizableHandle aria-label={gt("Resize sidebar")} {...handleProps} />
+    <ResizableHandle aria-label={gt`Resize sidebar`} {...handleProps} />
   ) : null;
   return side === "left" ? (
     <>

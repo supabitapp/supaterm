@@ -175,10 +175,7 @@ export function useRemoteConnections() {
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg(
-          "Forget {name} and its cached threads on this device. Switch it off instead to keep it saved.",
-          { name: environment.environmentLabel },
-        ),
+        msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
       ),
       [
         { text: m(msg("Cancel")), style: "cancel" },

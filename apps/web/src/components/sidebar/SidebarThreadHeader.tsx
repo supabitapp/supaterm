@@ -31,13 +31,13 @@ export function SidebarThreadHeader({
         dir="auto"
         className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground/80"
       >
-        {scopeLabel ?? gt("Threads")}
+        {scopeLabel ?? gt`Threads`}
       </span>
       {/* Unfilled: the buttons carry their own hover states, and a background
           well reads far louder on themed palettes than on the base ones. */}
       <div className="flex shrink-0 items-center">
         {optionsMenu}
-        <SidebarHeaderIconButton label={gt("Add project")} onClick={onNewProject}>
+        <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
           <FolderPlusIcon />
         </SidebarHeaderIconButton>
       </div>

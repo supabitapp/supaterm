@@ -83,8 +83,8 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
       .catch(() => {
         toastManager.add({
           type: "error",
-          title: gt("Couldn't open System Settings"),
-          description: gt("Open Privacy & Security, then Input Monitoring, and allow Supaterm."),
+          title: gt`Couldn't open System Settings`,
+          description: gt`Open Privacy & Security, then Input Monitoring, and allow Supaterm.`,
         });
       });
   };
@@ -92,12 +92,12 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
   return (
     <SettingsSection
       id="codex-micro-connection"
-      title={gt("Connection", { $context: "settings section" })}
+      title={gt({ context: "settings section" })`Connection`}
     >
       <SettingsRow
         {...searchableSetting("codex-micro-enabled")}
         description={
-          summary.description ?? gt("Use the keys, knob, and analog stick to control Supaterm.")
+          summary.description ?? gt`Use the keys, knob, and analog stick to control Supaterm.`
         }
         status={details}
         control={
@@ -109,7 +109,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
             ) : null}
             <Switch
               checked={settings.enabled}
-              aria-label={gt("Enable Codex Micro")}
+              aria-label={gt`Enable Codex Micro`}
               onCheckedChange={(checked) => void updateCodexMicroSettings({ enabled: checked })}
             />
           </>
@@ -118,7 +118,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
       {isMacHost ? (
         <SettingsRow
           {...searchableSetting("codex-micro-input-monitoring")}
-          description={gt("Required for Codex Micro key presses on macOS")}
+          description={gt`Required for Codex Micro key presses on macOS`}
           control={
             permission ? (
               <InputMonitoringStatus
@@ -131,7 +131,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
       ) : null}
       <SettingsRow
         {...searchableSetting("codex-micro-brightness")}
-        description={gt("Adjusts the brightness of all Codex Micro lighting")}
+        description={gt`Adjusts the brightness of all Codex Micro lighting`}
         aria-disabled={disabled || undefined}
         control={
           <BrightnessSlider
@@ -144,9 +144,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
       />
       <SettingsRow
         {...searchableSetting("codex-micro-auto-dim")}
-        description={gt(
-          "Turns lighting off after inactivity and back on when you use Codex Micro or an agent key changes state",
-        )}
+        description={gt`Turns lighting off after inactivity and back on when you use Codex Micro or an agent key changes state`}
         aria-disabled={disabled || undefined}
         control={
           <Select
@@ -156,7 +154,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
               if (isCodexMicroAutoDim(value)) void updateCodexMicroSettings({ autoDim: value });
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Auto-dim")}>
+            <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Auto-dim`}>
               <SelectValue>{m(CODEX_MICRO_AUTO_DIM_LABELS[settings.autoDim])}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>

@@ -17,8 +17,8 @@ import { msg, useGT, useMessages } from "gt-react-native";
 const BRAND_MAX_FONT_SCALE = 1.4;
 
 const STAGE_LABELS = {
-  Dev: msg("Dev", { $context: "app release stage badge" }),
-  Nightly: msg("Nightly", { $context: "app release stage badge" }),
+  Dev: msg({ context: "app release stage badge" })`Dev`,
+  Nightly: msg({ context: "app release stage badge" })`Nightly`,
 } as const;
 
 export function brandTitleOffset(): number {
@@ -57,7 +57,7 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
-      accessibilityLabel={props.accessibilityLabel ?? gt("Supaterm, Threads")}
+      accessibilityLabel={props.accessibilityLabel ?? gt`Supaterm, Threads`}
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"

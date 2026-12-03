@@ -1,6 +1,6 @@
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts";
 import { expandAssistantCitationsForProvider } from "@supaterm/shared/assistantCitations";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -25,14 +25,7 @@ export function getComposerPromptLengthValidationMessage(
   if (excessCharacters <= 0) return null;
 
   return resolve(
-    msg(
-      "{count, plural, one {Prompt is {excess} character over the {limit}-character limit. Shorten or split it before sending.} other {Prompt is {excess} characters over the {limit}-character limit. Shorten or split it before sending.}}",
-      {
-        count: excessCharacters,
-        excess: excessCharacters.toLocaleString("en-US"),
-        limit: PROVIDER_SEND_TURN_MAX_INPUT_CHARS.toLocaleString("en-US"),
-      },
-    ),
+    msg`${plural({ count: excessCharacters }, { one: part`Prompt is ${{ excess: excessCharacters.toLocaleString("en-US") }} character over the ${{ limit: PROVIDER_SEND_TURN_MAX_INPUT_CHARS.toLocaleString("en-US") }}-character limit. Shorten or split it before sending.`, other: part`Prompt is ${{ excess: excessCharacters.toLocaleString("en-US") }} characters over the ${{ limit: PROVIDER_SEND_TURN_MAX_INPUT_CHARS.toLocaleString("en-US") }}-character limit. Shorten or split it before sending.` })}`,
   );
 }
 

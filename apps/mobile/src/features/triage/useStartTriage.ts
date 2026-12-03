@@ -70,7 +70,7 @@ export function useStartTriage() {
             draftId,
             environmentId: String(environmentId),
             projectId: String(scratch.value.id),
-            title: gt("Triage", { $context: "draft thread title" }),
+            title: gt({ context: "draft thread title" })`Triage`,
           },
         },
       });
@@ -88,23 +88,17 @@ export function useStartTriage() {
     if (failure !== null && !isAtomCommandInterrupted(failure)) {
       const error = squashAtomCommandFailure(failure);
       Dialog.alert(
-        gt("Could not start triage"),
-        gt("{message} Run {command} in a terminal on that machine instead.", {
-          message: error instanceof Error ? error.message : gt("An error occurred."),
-          command: CLI_COMMAND,
-        }),
+        gt`Could not start triage`,
+        gt`${{ message: error instanceof Error ? error.message : gt`An error occurred.` }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
         [
           {
-            text: gt("Copy command"),
+            text: gt`Copy command`,
             onPress: () =>
               void Clipboard.setStringAsync(CLI_COMMAND).catch(() =>
-                Dialog.alert(
-                  gt("Could not copy"),
-                  gt("Type {command} instead.", { command: CLI_COMMAND }),
-                ),
+                Dialog.alert(gt`Could not copy`, gt`Type ${{ command: CLI_COMMAND }} instead.`),
               ),
           },
-          { text: gt("OK"), style: "cancel" },
+          { text: gt`OK`, style: "cancel" },
         ],
       );
     }

@@ -29,18 +29,8 @@ export function PruneBackupFailureNotice({
         className="px-4 pb-3 text-sm text-danger-foreground"
       >
         {failure._tag === "InsufficientSpace"
-          ? gt(
-              "Nothing deleted on {environment}: the one-time backup needs {needed} of free disk space, and {free} is free.",
-              {
-                environment,
-                needed: formatGiB(failure.neededBytes),
-                free: formatGiB(failure.freeBytes),
-              },
-            )
-          : gt(
-              "Nothing deleted on {environment}: the one-time backup failed. The server log has the details.",
-              { environment },
-            )}
+          ? gt`Nothing deleted on ${{ environment }}: the one-time backup needs ${{ needed: formatGiB(failure.neededBytes) }} of free disk space, and ${{ free: formatGiB(failure.freeBytes) }} is free.`
+          : gt`Nothing deleted on ${{ environment }}: the one-time backup failed. The server log has the details.`}
       </Text>
     );
   });

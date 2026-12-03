@@ -15,7 +15,7 @@ export function ModelContextChip(props: {
       kind="model"
       icon={<BotIcon />}
       label={label}
-      aria-label={gt("Model, {label}", { label })}
+      aria-label={gt`Model, ${{ label }}`}
       data-markdown-copy={props.copyMarkdown}
       tooltip={`${providerName} · ${model}`}
     />

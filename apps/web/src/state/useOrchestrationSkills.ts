@@ -81,24 +81,20 @@ export function useOrchestrationSkills(
     if (!entry.status)
       return [
         prefixed(
-          gt(
-            "Could not manage skills. Check the connection and provider folder permissions, then retry.",
-          ),
+          gt`Could not manage skills. Check the connection and provider folder permissions, then retry.`,
         ),
       ];
     return [
       ...(!entry.canManage
-        ? [prefixed(gt("This connection does not have permission to manage provider skills."))]
+        ? [prefixed(gt`This connection does not have permission to manage provider skills.`)]
         : []),
       ...(entry.status.targets.length === 0
-        ? [prefixed(gt("No providers support native skill installation."))]
+        ? [prefixed(gt`No providers support native skill installation.`)]
         : []),
       ...(entry.status.unsupportedProviders.length > 0
         ? [
             prefixed(
-              gt("Not supported: {providers}.", {
-                providers: entry.status.unsupportedProviders.join(", "),
-              }),
+              gt`Not supported: ${{ providers: entry.status.unsupportedProviders.join(", ") }}.`,
             ),
           ]
         : []),

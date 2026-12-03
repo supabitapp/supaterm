@@ -85,18 +85,18 @@ export function useOrchestrationSkills(
     const prefix = selection.length > 1 ? `${entry.label}: ` : "";
     if (!entry.status)
       return [
-        `${prefix}${gt("Could not manage skills. Check the connection and provider folder permissions, then retry.")}`,
+        `${prefix}${gt`Could not manage skills. Check the connection and provider folder permissions, then retry.`}`,
       ];
     return [
       ...(!entry.canManage
-        ? [`${prefix}${gt("This connection does not have permission to manage provider skills.")}`]
+        ? [`${prefix}${gt`This connection does not have permission to manage provider skills.`}`]
         : []),
       ...(entry.status.targets.length === 0
-        ? [`${prefix}${gt("No providers support native skill installation.")}`]
+        ? [`${prefix}${gt`No providers support native skill installation.`}`]
         : []),
       ...(entry.status.unsupportedProviders.length > 0
         ? [
-            `${prefix}${gt("Not supported: {providers}.", { providers: entry.status.unsupportedProviders.join(", ") })}`,
+            `${prefix}${gt`Not supported: ${{ providers: entry.status.unsupportedProviders.join(", ") }}.`}`,
           ]
         : []),
     ];

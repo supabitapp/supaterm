@@ -59,20 +59,20 @@ export function UsageCalendarHeatmap({
       .filter((band) => band.value > 0 && providers.includes(band.provider))
       .map((band) => `${PROVIDER_PRESENTATION[band.provider].label} ${format(band.value)}`);
     return [
-      index === lastIndex ? gt("{day} so far", { day: formatDayShort(day) }) : formatDayShort(day),
+      index === lastIndex ? gt`${{ day: formatDayShort(day) }} so far` : formatDayShort(day),
       format(column.total),
       ...split,
     ].join(" · ");
   };
   const { peak } = calendar;
-  const emptySummary = loading ? "" : gt("No activity in this window");
+  const emptySummary = loading ? "" : gt`No activity in this window`;
   const summary =
     peak === null
       ? emptySummary
       : [
-          gt("Highest {day}", { day: formatDayShort(peak.day) }),
+          gt`Highest ${{ day: formatDayShort(peak.day) }}`,
           format(peak.value),
-          average > 0 ? gt("{amount} a day on average", { amount: format(average) }) : undefined,
+          average > 0 ? gt`${{ amount: format(average) }} a day on average` : undefined,
         ]
           .filter(Boolean)
           .join(" · ");

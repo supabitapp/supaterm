@@ -22,7 +22,7 @@ export function NumberField(props: NumberFieldProps) {
       />
       <IconButton
         icon="minus"
-        accessibilityLabel={gt("Decrease {label}", { label: props.label })}
+        accessibilityLabel={gt`Decrease ${{ label: props.label }}`}
         disabled={props.disabled || props.value <= props.min}
         onPress={() => adjust(-1)}
       />
@@ -37,7 +37,7 @@ export function NumberField(props: NumberFieldProps) {
       </AppText>
       <IconButton
         icon="plus"
-        accessibilityLabel={gt("Increase {label}", { label: props.label })}
+        accessibilityLabel={gt`Increase ${{ label: props.label }}`}
         disabled={props.disabled || props.value >= props.max}
         onPress={() => adjust(1)}
       />

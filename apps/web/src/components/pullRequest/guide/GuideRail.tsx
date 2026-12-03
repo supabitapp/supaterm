@@ -43,9 +43,9 @@ export function GuideRail({
   );
 
   return (
-    <nav aria-label={gt("Review tour")} className="flex min-h-0 flex-col gap-4">
+    <nav aria-label={gt`Review tour`} className="flex min-h-0 flex-col gap-4">
       <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-        {gt("{reviewed} of {total} read", { reviewed, total: stops.length })}
+        {gt`${{ reviewed }} of ${{ total: stops.length }} read`}
       </p>
       <div className="flex flex-col gap-4">
         <ol className="flex flex-col gap-0.5">{stops.map(renderStop)}</ol>
@@ -99,11 +99,7 @@ function StopBullet({ number, seen }: { number: number; seen: boolean }) {
         seen ? "border-success/40 text-success-foreground" : "border-border text-muted-foreground",
       )}
     >
-      {seen ? (
-        <CheckIcon aria-label={gt("Stop {number}, read", { number })} className="size-3" />
-      ) : (
-        number
-      )}
+      {seen ? <CheckIcon aria-label={gt`Stop ${{ number }}, read`} className="size-3" /> : number}
     </span>
   );
 }

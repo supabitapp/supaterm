@@ -96,24 +96,24 @@ export function NativeMermaidBlock({
         }}
       >
         <Text style={{ flex: 1, color: textStyle.mutedColor, fontSize }}>
-          {failed ? gt("Mermaid · diagram unavailable") : "Mermaid"}
+          {failed ? gt`Mermaid · diagram unavailable` : "Mermaid"}
         </Text>
         {diagram !== null ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={showDiagram ? gt("View Mermaid source") : gt("View diagram")}
+            accessibilityLabel={showDiagram ? gt`View Mermaid source` : gt`View diagram`}
             onPress={() => setSourceSelected((selected) => !selected)}
             style={({ pressed }) => ({ padding: 8, opacity: pressed ? 0.52 : 1 })}
           >
             <Text style={{ color: textStyle.linkColor, fontSize }}>
-              {showDiagram ? gt("View Source") : gt("View Diagram")}
+              {showDiagram ? gt`View Source` : gt`View Diagram`}
             </Text>
           </Pressable>
         ) : null}
         {diagram !== null ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Open diagram full screen")}
+            accessibilityLabel={gt`Open diagram full screen`}
             hitSlop={8}
             onPress={() => navigation.navigate("MermaidDiagram", { source })}
             style={({ pressed }) => ({ padding: 8, opacity: pressed ? 0.52 : 1 })}
@@ -127,7 +127,7 @@ export function NativeMermaidBlock({
           </Pressable>
         ) : null}
         <CopyTextButton
-          accessibilityLabel={gt("Copy Mermaid source")}
+          accessibilityLabel={gt`Copy Mermaid source`}
           text={source}
           tintColor={textStyle.mutedColor}
           copiedTintColor={textStyle.linkColor}

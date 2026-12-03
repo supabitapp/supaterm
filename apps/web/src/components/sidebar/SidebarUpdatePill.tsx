@@ -209,7 +209,7 @@ function SidebarUpdateControl() {
     ? everything.summary
     : state
       ? getDesktopUpdateButtonTooltip(state, messages)
-      : gt("Update available");
+      : gt`Update available`;
   const isInteractionDisabled =
     (!runsEverything && isDesktopUpdateButtonDisabled(state)) ||
     isChecking ||
@@ -261,8 +261,8 @@ function SidebarUpdateControl() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not confirm update"),
-          description: error instanceof Error ? error.message : gt("Update confirmation failed."),
+          title: gt`Could not confirm update`,
+          description: error instanceof Error ? error.message : gt`Update confirmation failed.`,
         }),
       );
       return;
@@ -301,8 +301,8 @@ function SidebarUpdateControl() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update everything"),
-          description: error instanceof Error ? error.message : gt("An unexpected error occurred."),
+          title: gt`Could not update everything`,
+          description: error instanceof Error ? error.message : gt`An unexpected error occurred.`,
         }),
       );
     }
@@ -450,7 +450,7 @@ function SidebarUpdateControl() {
         {showReleaseNotesPopover && state ? (
           <PopoverPopup
             align="center"
-            aria-label={gt("Update release notes")}
+            aria-label={gt`Update release notes`}
             initialFocus={false}
             onKeyDownCapture={(event) => {
               if (

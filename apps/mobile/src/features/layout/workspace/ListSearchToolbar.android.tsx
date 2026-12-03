@@ -69,7 +69,7 @@ export function ListSearchToolbar(props: {
       search={{
         value: tab.query,
         onChangeText: (query) => dispatch({ type: "query", tab: section, query }),
-        placeholder: section === "issues" ? gt("Search issues") : gt("Search pull requests"),
+        placeholder: section === "issues" ? gt`Search issues` : gt`Search pull requests`,
         active: searching,
         onOpen: openSearch,
         onClose: closeSearch,

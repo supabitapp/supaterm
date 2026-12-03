@@ -44,7 +44,7 @@ export function ThreadDetailsCard({
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
   const placement = canvas?.detailsCardPlacement ?? null;
   const mode = placement ? "inline" : "popover";
-  const detailsArea = workspaceAreaProps("details", 3, gt("Thread details"));
+  const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const detailsFocusKey = `details:${threadRef.environmentId}:${threadRef.threadId}`;
   const popoverSideOffset = canvas?.detailsPopoverSideOffset ?? 0;
   const inlineOpen = useRightPanelStore((state) =>

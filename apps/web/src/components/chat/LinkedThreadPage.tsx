@@ -49,7 +49,7 @@ export function LinkedThreadPage(props: {
     viaEnvironmentId,
     environmentId,
     threadId,
-    label: own?.label ?? linkedLabel ?? props.label ?? gt("a linked environment"),
+    label: own?.label ?? linkedLabel ?? props.label ?? gt`a linked environment`,
     title: props.title ?? null,
     autoConnect: props.autoConnect === true,
   });
@@ -62,7 +62,7 @@ export function LinkedThreadPage(props: {
       renderHeader={(title) => (
         <WorkspacePageHeader electron={isElectron} className="relative bg-background">
           <ChatPaneHeaderControls title={title} />
-          <WorkspaceBreadcrumb ariaLabel={gt("Thread breadcrumb")}>
+          <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate">{title}</h1>
             </WorkspaceBreadcrumbItem>
@@ -71,7 +71,7 @@ export function LinkedThreadPage(props: {
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label={gt("Close pane")}
+              aria-label={gt`Close pane`}
               onClick={() => useChatPaneStore.getState().close(pane.paneId)}
             >
               <XIcon />

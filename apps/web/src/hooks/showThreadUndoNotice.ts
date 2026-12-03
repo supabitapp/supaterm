@@ -56,7 +56,7 @@ export function threadUndoLabel(
   resolve: MessageResolver = m,
 ) {
   const shortcut = shortcutLabelForCommand(keybindings, "thread.undo");
-  return shortcut ? resolve(msg("{shortcut} to undo", { shortcut })) : resolve(msg("Undo"));
+  return shortcut ? resolve(msg`${{ shortcut }} to undo`) : resolve(msg("Undo"));
 }
 
 let announcedSummary: string | null = null;
@@ -71,7 +71,7 @@ function setNotice(notice: UndoNotice | null) {
   announcedSummary = summary;
   if (summary) {
     const label = threadUndoLabel(appAtomRegistry.get(primaryServerKeybindingsAtom));
-    announce(m(msg("{summary}, {label}", { summary, label })), "thread-undo-notice");
+    announce(m(msg`${{ summary }}, ${{ label }}`), "thread-undo-notice");
   } else {
     cancelAnnouncement("thread-undo-notice");
   }
@@ -133,7 +133,7 @@ function refreshNotice() {
       );
       // Failures already raise a toast, so only what was actually restored is spoken.
       if (undone > 0) {
-        announce(m(UNDONE[latest.action], { count: undone }));
+        announce(m(UNDONE[latest.action]({ count: undone })));
       }
     },
   });

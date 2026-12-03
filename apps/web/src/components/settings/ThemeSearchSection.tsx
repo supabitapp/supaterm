@@ -30,7 +30,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { isImeComposing } from "~/lib/imeComposition";
-import { msg, T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages, plural, part } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { m } from "../../i18n/messages";
 
@@ -269,7 +269,7 @@ export function ThemeSearchSection({
     try {
       installedCollection = getStoredCustomThemeCollection(extension.collectionId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt("Installed themes could not be read."));
+      setError(cause instanceof Error ? cause.message : gt`Installed themes could not be read.`);
       return;
     }
     const updated = installedCollection.length > 0;
@@ -290,7 +290,7 @@ export function ThemeSearchSection({
       }
     } catch (cause) {
       if (!installSignal.aborted) {
-        setError(cause instanceof Error ? cause.message : gt("That theme could not be added."));
+        setError(cause instanceof Error ? cause.message : gt`That theme could not be added.`);
       }
     }
     if (themeSearch.endInstall(installSignal)) setInstallingId(null);
@@ -312,7 +312,7 @@ export function ThemeSearchSection({
         </InputGroupAddon>
         {/* Native search inputs clear on Escape even during IME composition. */}
         <InputGroupInput
-          aria-label={gt("Search Open VSX themes")}
+          aria-label={gt`Search Open VSX themes`}
           autoFocus
           onChange={(event) => changeQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -325,7 +325,7 @@ export function ThemeSearchSection({
             if (event.key === "Enter" && !isSearching && installingId === null)
               themeSearch.searchNow();
           }}
-          placeholder={gt("Search themes...")}
+          placeholder={gt`Search themes...`}
           role="searchbox"
           size="lg"
           type="text"
@@ -367,7 +367,7 @@ export function ThemeSearchSection({
                 value={sortBy}
                 onValueChange={handleSortChange}
               >
-                <SelectTrigger size="sm" className="w-40" aria-label={gt("Sort themes")}>
+                <SelectTrigger size="sm" className="w-40" aria-label={gt`Sort themes`}>
                   <SelectValue>
                     {messages(SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? "")}
                   </SelectValue>
@@ -387,12 +387,15 @@ export function ThemeSearchSection({
 
       <div className="sr-only" role="status">
         {isSearching
-          ? gt("Searching themes...")
+          ? gt`Searching themes...`
           : results
-            ? gt(
-                "{count, plural, one {{count} supported theme found.} other {{count} supported themes found.}}",
+            ? gt`${plural(
                 { count: results.length },
-              )
+                {
+                  one: part`${{ count: results.length }} supported theme found.`,
+                  other: part`${{ count: results.length }} supported themes found.`,
+                },
+              )}`
             : ""}
       </div>
 
@@ -425,7 +428,7 @@ export function ThemeSearchSection({
               const isInstalled = getCustomThemes().some(
                 (theme) => theme.collection?.id === extension.collectionId,
               );
-              const action = isInstalled ? gt("Update") : gt("Install");
+              const action = isInstalled ? gt`Update` : gt`Install`;
               return (
                 <article
                   className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:bg-accent/20"
@@ -437,24 +440,24 @@ export function ThemeSearchSection({
                       <h4 className="truncate text-sm font-medium">{extension.name}</h4>
                       <p className="truncate text-muted-foreground text-xs">
                         {extension.publisher} ·{" "}
-                        {gt(
-                          "{count, plural, one {{formatted} download} other {{formatted} downloads}}",
+                        {gt`${plural(
+                          { count: extension.downloadCount },
                           {
-                            count: extension.downloadCount,
-                            formatted: downloadFormat.format(extension.downloadCount),
+                            one: part`${{ formatted: downloadFormat.format(extension.downloadCount) }} download`,
+                            other: part`${{ formatted: downloadFormat.format(extension.downloadCount) }} downloads`,
                           },
-                        )}
+                        )}`}
                       </p>
                     </div>
                   </div>
                   <p className="line-clamp-2 min-h-8 text-muted-foreground text-xs leading-4">
-                    {extension.description || gt("A community color theme for your editor.")}
+                    {extension.description || gt`A community color theme for your editor.`}
                   </p>
                   <div className="mt-auto flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       {extension.sourceUrl ? (
                         <Button
-                          aria-label={gt("View source for {name}", { name: extension.name })}
+                          aria-label={gt`View source for ${{ name: extension.name }}`}
                           render={<a href={extension.sourceUrl} rel="noreferrer" target="_blank" />}
                           size="icon-micro"
                           variant="ghost-muted"
@@ -467,11 +470,11 @@ export function ThemeSearchSection({
                       aria-label={
                         isInstalled
                           ? isInstalling
-                            ? gt("Updating {name}", { name: extension.name })
-                            : gt("Update {name}", { name: extension.name })
+                            ? gt`Updating ${{ name: extension.name }}`
+                            : gt`Update ${{ name: extension.name }}`
                           : isInstalling
-                            ? gt("Installing {name}", { name: extension.name })
-                            : gt("Install {name}", { name: extension.name })
+                            ? gt`Installing ${{ name: extension.name }}`
+                            : gt`Install ${{ name: extension.name }}`
                       }
                       disabled={installingId !== null}
                       size="xs"
@@ -485,11 +488,7 @@ export function ThemeSearchSection({
                       ) : (
                         <PackagePlusIcon />
                       )}
-                      {isInstalling
-                        ? isInstalled
-                          ? gt("Updating...")
-                          : gt("Installing...")
-                        : action}
+                      {isInstalling ? (isInstalled ? gt`Updating...` : gt`Installing...`) : action}
                     </Button>
                   </div>
                 </article>

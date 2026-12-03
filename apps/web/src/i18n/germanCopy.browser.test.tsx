@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId } from "@supaterm/contracts";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { AtomRegistry } from "effect/reactivity";
-import { getReactI18nCache, GTProvider, initializeGTSPA, msg } from "gt-react";
+import { getReactI18nCache, GTProvider, initializeGTSPA, msg, plural, part } from "gt-react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -48,9 +48,7 @@ function German(props: { readonly children: ReactNode }) {
 describe("German catalog", () => {
   it("renders copy that used to stay English", async () => {
     using _locale = await inGerman();
-    expect(m(msg("Worked for {duration}", { duration: formatDuration(5_100, m) }))).toBe(
-      "5.1 s gearbeitet",
-    );
+    expect(m(msg`Worked for ${{ duration: formatDuration(5_100, m) }}`)).toBe("5.1 s gearbeitet");
     expect(m(msg("Balanced"))).toBe("Ausgewogen");
     expect(m(msg("Uncommitted"))).toBe("Lokal");
     expect(formatWorkingDurationLabel(125_000, m)).toBe("2 Min.");
@@ -63,15 +61,12 @@ describe("German catalog", () => {
       Date.parse("2026-11-26T12:00:00Z"),
       m,
     );
-    expect(m(msg("Last run {when}. {bytes} recovered.", { when, bytes: "0 B" }))).toBe(
+    expect(m(msg`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered.`)).toBe(
       "Letzte Ausführung vor 5 Min., 0 B freigegeben.",
     );
     expect(
       m(
-        msg(
-          "{count, plural, one {Last run {when}. {bytes} recovered. {count} item couldn't be removed.} other {Last run {when}. {bytes} recovered. {count} items couldn't be removed.}}",
-          { count: 2, when, bytes: "0 B" },
-        ),
+        msg`${plural({ count: 2 }, { one: part`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered. ${{ count: 2 }} item couldn't be removed.`, other: part`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered. ${{ count: 2 }} items couldn't be removed.` })}`,
       ),
     ).toBe(
       "Letzte Ausführung vor 5 Min., 0 B freigegeben. 2 Elemente konnten nicht entfernt werden.",

@@ -24,7 +24,7 @@ const INPUTS = [
   },
   {
     value: "click",
-    label: msg("Click", { $context: "knob input" }),
+    label: msg({ context: "knob input" })`Click`,
     assignLabel: msg("Assign click"),
     icon: MousePointerClickIcon,
   },
@@ -52,9 +52,9 @@ export function CodexMicroKnobDialog({
 
   return (
     <CodexMicroInputDialog
-      title={gt("Knob")}
-      description={gt("Choose an action for each turn, click, and long press")}
-      label={gt("Knob inputs")}
+      title={gt`Knob`}
+      description={gt`Choose an action for each turn, click, and long press`}
+      label={gt`Knob inputs`}
       rows={INPUTS}
       getAssignmentLabel={(input) => codexMicroEncoderInputLabel(layout, input, m)}
       getAction={(input) => (custom ? layout.encoder[input] : undefined)}

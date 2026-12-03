@@ -59,10 +59,7 @@ export function linkPermissionRow(input: {
     return {
       ...UNKNOWN,
       note: m(
-        msg("Could not read {source}'s links: {error}", {
-          source: input.sourceLabel,
-          error: input.listError,
-        }),
+        msg`Could not read ${{ source: input.sourceLabel }}'s links: ${{ error: input.listError }}`,
       ),
     };
   }
@@ -71,9 +68,9 @@ export function linkPermissionRow(input: {
   const health = current === null ? null : peerLinkHealth(current, input.now);
   const live = current !== null && health?.kind !== "expired";
   const mintBlocker = !input.connected
-    ? m(msg("Connect to {target} to change this.", { target: input.targetLabel }))
+    ? m(msg`Connect to ${{ target: input.targetLabel }} to change this.`)
     : !input.mayMint
-      ? m(msg("This app may not grant access on {target}.", { target: input.targetLabel }))
+      ? m(msg`This app may not grant access on ${{ target: input.targetLabel }}.`)
       : null;
   const intermediary = input.intermediaries.find(
     ({ environmentId }) => environmentId !== input.sourceId,
@@ -85,14 +82,12 @@ export function linkPermissionRow(input: {
         ? null
         : { _tag: "Through", intermediary };
   const blocker = !input.canLink
-    ? m(msg("This app may not change links on {source}.", { source: input.sourceLabel }))
+    ? m(msg`This app may not change links on ${{ source: input.sourceLabel }}.`)
     : route === null
       ? mintBlocker
       : !input.reachable
         ? m(
-            msg("No other machine can reach {target} at an address this app knows.", {
-              target: input.targetLabel,
-            }),
+            msg`No other machine can reach ${{ target: input.targetLabel }} at an address this app knows.`,
           )
         : null;
   const grant = blocker === null ? route : null;
@@ -103,10 +98,7 @@ export function linkPermissionRow(input: {
   const routeNote =
     grant?._tag === "Through"
       ? m(
-          msg("{intermediary} links to {target} at full access, so it gets the pairing code.", {
-            intermediary: grant.intermediary.label,
-            target: input.targetLabel,
-          }),
+          msg`${{ intermediary: grant.intermediary.label }} links to ${{ target: input.targetLabel }} at full access, so it gets the pairing code.`,
         )
       : null;
   return {

@@ -61,7 +61,7 @@ export function ReactionPills(props: {
         return { signature: current.signature, values: next };
       });
       playOutcomeHaptic(false);
-      Dialog.alert(gt("Couldn't save the reaction"), gt("Try again in a moment."));
+      Dialog.alert(gt`Couldn't save the reaction`, gt`Try again in a moment.`);
       return;
     }
     props.onChanged?.();
@@ -91,7 +91,7 @@ export function ReactionPills(props: {
       ))}
       {props.canReact ? (
         <Menu
-          accessibilityLabel={gt("Add a reaction")}
+          accessibilityLabel={gt`Add a reaction`}
           actions={PULL_REQUEST_REACTION_ORDER.map((content) => ({
             id: content,
             title: `${pullRequestReactionEmoji(content)}  ${pullRequestReactionName(content, messages)}`,
@@ -190,7 +190,7 @@ export function PullRequestCommentFooter(props: {
       {canEdit && editableKind !== null ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Edit comment")}
+          accessibilityLabel={gt`Edit comment`}
           onPress={() => {
             props.onEdit?.();
             navigation.navigate("PullRequestEdit", {

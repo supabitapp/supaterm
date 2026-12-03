@@ -3,15 +3,15 @@ import type { ClientSettings } from "@supaterm/contracts/settings";
 
 import completionUrl from "./assets/notification-completion.mp3";
 import inputUrl from "./assets/notification-input.mp3";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 type NotificationMode = ClientSettings["notificationMode"];
 export const NOTIFICATION_MODE_LABELS = {
-  off: msg("Off", { $context: "notification setting, no notifications or sound" }),
+  off: msg({ context: "notification setting, no notifications or sound" })`Off`,
   notifications: msg("Notifications only"),
   sound: msg("Sound only"),
   "notifications-and-sound": msg("Notifications with sound"),
-} satisfies Record<NotificationMode, string>;
+} satisfies Record<NotificationMode, string | Msg>;
 
 export function hasNotificationSound(mode: NotificationMode) {
   return mode === "sound" || mode === "notifications-and-sound";

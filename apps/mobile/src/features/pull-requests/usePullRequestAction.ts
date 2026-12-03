@@ -16,7 +16,7 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, select } from "gt-react-native";
 export function usePullRequestAction(params: PullRequestParams, pr: PullRequestDetail | null) {
   const messages = useMessages();
   const gt = useGT();
@@ -52,13 +52,8 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        gt(
-          "Couldn't update this {term, select, mr {merge request} cr {change request} other {pull request}}",
-          {
-            term: changeRequestTermKind(sourceControlClients.get(pr?.provider).changeRequest),
-          },
-        ),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Couldn't update this ${select({ term: changeRequestTermKind(sourceControlClients.get(pr?.provider).changeRequest) }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
       return;
     }
@@ -67,7 +62,7 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
   const confirm = (action: PullRequestAction, title: string, message: string) =>
     Dialog.alert(title, message, [
       {
-        text: gt("Cancel"),
+        text: gt`Cancel`,
         style: "cancel",
       },
       {
@@ -81,7 +76,7 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
     confirm(
       "close",
       pullRequestActionLabel("close", terminology, messages),
-      gt("Close this {singular} without merging its changes?", { singular: terminology.singular }),
+      gt`Close this ${{ singular: terminology.singular }} without merging its changes?`,
     );
   };
   return {

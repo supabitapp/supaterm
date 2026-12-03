@@ -291,7 +291,7 @@ export function backgroundWorkNowItem(
             childThreadId !== undefined ? (
               <InlineButton
                 tone="muted"
-                aria-label={resolve(msg("Open subagent {label}", { label: item.label }))}
+                aria-label={resolve(msg`Open subagent ${{ label: item.label }}`)}
                 onClick={() => onOpenThread(childThreadId)}
               >
                 {item.label}

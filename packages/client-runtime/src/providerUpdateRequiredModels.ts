@@ -2,8 +2,8 @@ import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@supaterm/contracts
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 
 import { formatConjunctionList } from "./listFormat.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, select, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 const RUNTIME_NAMES: Partial<Record<string, string>> = {
   claudeAgent: "Claude Code",
@@ -69,7 +69,7 @@ export function providerUpdateChannelLags(
 export function formatProviderUpdateRequiredNotice(
   provider: UpdateRequiredProvider,
   searchQuery = "",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   const models = matchingUpdateRequiredModels(provider, searchQuery);
   if (models.length === 0) return null;
@@ -90,30 +90,15 @@ export function formatProviderUpdateRequiredNotice(
     provider.versionAdvisory?.updateCommand === HOMEBREW_STABLE_CASK_UPDATE_COMMAND
   ) {
     return resolve(
-      msg(
-        "Using {names} requires {providerName} {version} or newer, but the claude-code Homebrew cask only has {latestVersion}. Switch to the claude-code@latest cask: {command}",
-        {
-          providerName,
-          version,
-          names,
-          latestVersion: withV(latestVersion),
-          command: HOMEBREW_LATEST_CASK_SWITCH_COMMAND,
-        },
-      ),
+      msg`Using ${{ names }} requires ${{ providerName }} ${{ version }} or newer, but the claude-code Homebrew cask only has ${{ latestVersion: withV(latestVersion) }}. Switch to the claude-code@latest cask: ${{ command: HOMEBREW_LATEST_CASK_SWITCH_COMMAND }}`,
     );
   }
   if (latestVersion) {
     return resolve(
-      msg(
-        "{runtime, select, codex {Using {names} requires the Codex CLI {version} or newer, but the newest this install can update to is {latestVersion}. Install the Codex CLI another way or wait for a newer release.} other {Using {names} requires {providerName} {version} or newer, but the newest this install can update to is {latestVersion}. Install {providerName} another way or wait for a newer release.}}",
-        { runtime, providerName, version, names, latestVersion: withV(latestVersion) },
-      ),
+      msg`${select({ runtime }, { codex: part`Using ${{ names }} requires the Codex CLI ${{ version }} or newer, but the newest this install can update to is ${{ latestVersion: withV(latestVersion) }}. Install the Codex CLI another way or wait for a newer release.`, other: part`Using ${{ names }} requires ${{ providerName }} ${{ version }} or newer, but the newest this install can update to is ${{ latestVersion: withV(latestVersion) }}. Install ${{ providerName }} another way or wait for a newer release.` })}`,
     );
   }
   return resolve(
-    msg(
-      "{runtime, select, codex {Update the Codex CLI to {version} or newer to use {names}.} other {Update {providerName} to {version} or newer to use {names}.}}",
-      { runtime, providerName, version, names },
-    ),
+    msg`${select({ runtime }, { codex: part`Update the Codex CLI to ${{ version }} or newer to use ${{ names }}.`, other: part`Update ${{ providerName }} to ${{ version }} or newer to use ${{ names }}.` })}`,
   );
 }

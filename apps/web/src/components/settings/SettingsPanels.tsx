@@ -113,7 +113,7 @@ import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@supaterm/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 
@@ -212,8 +212,8 @@ function AboutVersionSection() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not confirm update"),
-            description: error instanceof Error ? error.message : gt("Update confirmation failed."),
+            title: gt`Could not confirm update`,
+            description: error instanceof Error ? error.message : gt`Update confirmation failed.`,
           }),
         );
         return;
@@ -228,8 +228,8 @@ function AboutVersionSection() {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Could not install update"),
-              description: error instanceof Error ? error.message : gt("Install failed."),
+              title: gt`Could not install update`,
+              description: error instanceof Error ? error.message : gt`Install failed.`,
             }),
           );
         })
@@ -246,11 +246,11 @@ function AboutVersionSection() {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Could not check for updates"),
+              title: gt`Could not check for updates`,
               description:
                 updatesDenial ??
                 result.state.message ??
-                gt("Automatic updates are not available in this build."),
+                gt`Automatic updates are not available in this build.`,
             }),
           );
         }
@@ -259,8 +259,8 @@ function AboutVersionSection() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not check for updates"),
-            description: error instanceof Error ? error.message : gt("Update check failed."),
+            title: gt`Could not check for updates`,
+            description: error instanceof Error ? error.message : gt`Update check failed.`,
           }),
         );
       });
@@ -273,18 +273,18 @@ function AboutVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt("Download"), install: gt("Install") };
+  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
   const statusLabel: Record<string, string> = {
-    checking: gt("Checking…"),
-    downloading: gt("Downloading…"),
+    checking: gt`Checking…`,
+    downloading: gt`Downloading…`,
     // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt("Up to Date") }),
+    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
   };
   const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt("Check for Updates");
+    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
   const description =
     action === "download" || action === "install"
-      ? gt("Update available.")
+      ? gt`Update available.`
       : (updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages) ?? null);
 
   return (
@@ -319,27 +319,29 @@ function AboutVersionSection() {
           description={
             nightlyDeniedBy !== undefined ? (
               selectedUpdateChannel === "nightly" ? (
-                gt(
-                  "{policy} Nightly builds are not available; switch to Stable to keep getting updates.",
-                  { policy: managedUpdatesMessage(nightlyDeniedBy, messages) },
-                )
+                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available; switch to Stable to keep getting updates.`
               ) : (
-                gt("{policy} Nightly builds are not available.", {
-                  policy: managedUpdatesMessage(nightlyDeniedBy, messages),
-                })
+                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available.`
               )
             ) : unswitchedMachines > 0 ? (
               <>
-                {gt(
-                  "{count, plural, one {{count} machine still runs {track}.} other {{count} machines still run {track}.}}",
+                {gt`${plural(
+                  { count: unswitchedMachines },
                   {
-                    count: unswitchedMachines,
-                    track: channelSwitchLabel(
-                      selectedUpdateChannel === "nightly" ? "latest" : "nightly",
-                      messages,
-                    ),
+                    one: part`${{ count: unswitchedMachines }} machine still runs ${{
+                      track: channelSwitchLabel(
+                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
+                        messages,
+                      ),
+                    }}.`,
+                    other: part`${{ count: unswitchedMachines }} machines still run ${{
+                      track: channelSwitchLabel(
+                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
+                        messages,
+                      ),
+                    }}.`,
                   },
-                )}{" "}
+                )}`}{" "}
                 {/* The dialog moves what it can and says why it skips the rest. */}
                 <Button
                   size="xs"
@@ -351,9 +353,7 @@ function AboutVersionSection() {
                 </Button>
               </>
             ) : (
-              gt(
-                "Switches this app and every connected machine whose database the target release supports.",
-              )
+              gt`Switches this app and every connected machine whose database the target release supports.`
             )
           }
           control={
@@ -368,7 +368,7 @@ function AboutVersionSection() {
               <SelectTrigger
                 size="sm"
                 className="w-full sm:w-40"
-                aria-label={gt("Update track")}
+                aria-label={gt`Update track`}
                 disabled={switchChannel !== null || updateRun !== null}
               >
                 <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
@@ -401,7 +401,7 @@ function AboutVersionSection() {
                 );
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Update track")}>
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Update track`}>
                 <SelectValue>{HOSTED_APP_CHANNEL_LABEL}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -446,149 +446,145 @@ export function useSettingsRestore(onRestored?: () => void) {
   const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
 
   const changedSettingLabels = [
-    ...(theme !== "system" ? [gt("Theme")] : []),
-    ...(!followSystem ? [gt("Follow system")] : []),
-    ...(themeHalves !== null ? [gt("Theme mix")] : []),
+    ...(theme !== "system" ? [gt`Theme`] : []),
+    ...(!followSystem ? [gt`Follow system`] : []),
+    ...(themeHalves !== null ? [gt`Theme mix`] : []),
     ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
-      ? [gt("Contrast")]
+      ? [gt`Contrast`]
       : []),
-    ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity
-      ? [gt("Glass opacity")]
-      : []),
+    ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? [gt`Glass opacity`] : []),
     ...(settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme
-      ? [gt("Diff colors")]
+      ? [gt`Diff colors`]
       : []),
-    ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? [gt("Chat width")] : []),
+    ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? [gt`Chat width`] : []),
     ...(settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth
-      ? [gt("HTML preview width")]
+      ? [gt`HTML preview width`]
       : []),
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
-      ? [gt("Render math")]
+      ? [gt`Render math`]
       : []),
-    ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt("Language")] : []),
+    ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
-      ? [gt("Time format")]
+      ? [gt`Time format`]
       : []),
     ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
-      ? [gt("Thread notifications")]
+      ? [gt`Thread notifications`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
-      ? [gt("In-app notifications")]
+      ? [gt`In-app notifications`]
       : []),
     ...(settings.sidebarThreadGrouping !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadGrouping
-      ? [gt("Thread grouping")]
+      ? [gt`Thread grouping`]
       : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
-      ? [gt("Project Grouping")]
+      ? [gt`Project Grouping`]
       : []),
     ...(settings.sidebarProjectSortOrder !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder
-      ? [gt("Project order")]
+      ? [gt`Project order`]
       : []),
     ...(settings.sidebarAutoMarkDoneAfterDays !==
     DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneAfterDays
-      ? [gt("Automatically mark inactive threads as Done")]
+      ? [gt`Automatically mark inactive threads as Done`]
       : []),
     ...(settings.sidebarAutoMarkDoneKeepPullRequests !==
     DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneKeepPullRequests
-      ? [gt("Keep threads with an open PR")]
+      ? [gt`Keep threads with an open PR`]
       : []),
     ...(settings.sidebarAutoMarkDoneOnMerge !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneOnMerge
-      ? [gt("Automatically mark merged threads as Done")]
+      ? [gt`Automatically mark merged threads as Done`]
       : []),
     ...(settings.autoResumeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads
-      ? [gt("Resume after usage limits")]
+      ? [gt`Resume after usage limits`]
       : []),
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
-      ? [gt("Snooze until limits reset")]
+      ? [gt`Snooze until limits reset`]
       : []),
     ...(!Equal.equals(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
-      ? [gt("Snooze options")]
+      ? [gt`Snooze options`]
       : []),
-    ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? [gt("Word wrap")] : []),
+    ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? [gt`Word wrap`] : []),
     ...getChangedTypographySettingLabels(settings),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
-      ? [gt("Collapse diff files")]
+      ? [gt`Collapse diff files`]
       : []),
     ...(settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace
-      ? [gt("Diff whitespace changes")]
+      ? [gt`Diff whitespace changes`]
       : []),
-    ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt("Diff layout")] : []),
+    ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt`Diff layout`] : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-      ? [gt("Open pull requests and changes panels proactively")]
+      ? [gt`Open pull requests and changes panels proactively`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
-      ? [gt("Show skills in slash menu")]
+      ? [gt`Show skills in slash menu`]
       : []),
     ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
-      ? [gt("Rich text composer")]
+      ? [gt`Rich text composer`]
       : []),
-    ...(settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut
-      ? [gt("Send shortcut")]
-      : []),
+    ...(settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? [gt`Send shortcut`] : []),
     ...(settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior
-      ? [gt("Follow-up behavior")]
+      ? [gt`Follow-up behavior`]
       : []),
     ...(settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget
-      ? [gt("Open subagents and side chats in")]
+      ? [gt`Open subagents and side chats in`]
       : []),
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
-      ? [gt("Tool calls in chat")]
+      ? [gt`Tool calls in chat`]
       : []),
     ...(settings.screenReaderAnnouncements !== DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements
-      ? [gt("Screen reader announcements")]
+      ? [gt`Screen reader announcements`]
       : []),
     ...(settings.screenReaderWindowTitle !== DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle
-      ? [gt("Screen reader window title")]
+      ? [gt`Screen reader window title`]
       : []),
     ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
-      ? [gt("Response streaming")]
+      ? [gt`Response streaming`]
       : []),
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
-      ? [gt("Provider update checks")]
+      ? [gt`Provider update checks`]
       : []),
     ...(settings.continueThreadsAfterServerUpdate !==
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
-      ? [gt("Continue threads after restarts")]
+      ? [gt`Continue threads after restarts`]
       : []),
-    ...(isBackgroundActivityDirty ? [gt("Background activity")] : []),
+    ...(isBackgroundActivityDirty ? [gt`Background activity`] : []),
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
-      ? [gt("Keep awake while agents work")]
+      ? [gt`Keep awake while agents work`]
       : []),
     ...(settings.pruneEventHistory !== DEFAULT_UNIFIED_SETTINGS.pruneEventHistory
-      ? [gt("Delete history older than a day")]
+      ? [gt`Delete history older than a day`]
       : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
-      ? [gt("New thread mode")]
+      ? [gt`New thread mode`]
       : []),
     ...(settings.newWorktreesStartFromOrigin !==
     DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin
-      ? [gt("New worktrees start from remote")]
+      ? [gt`New worktrees start from remote`]
       : []),
     ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
-      ? [gt("Add project base directory")]
+      ? [gt`Add project base directory`]
       : []),
     ...(settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout
-      ? [gt("Clone into host folders")]
+      ? [gt`Clone into host folders`]
       : []),
     ...(settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin
-      ? [gt("Unpin confirmation")]
+      ? [gt`Unpin confirmation`]
       : []),
     ...(settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive
-      ? [gt("Archive confirmation")]
+      ? [gt`Archive confirmation`]
       : []),
     ...(settings.confirmTerminalClose !== DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose
-      ? [gt("Terminal close confirmation")]
+      ? [gt`Terminal close confirmation`]
       : []),
     ...(settings.confirmThreadDelete !== DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete
-      ? [gt("Delete confirmation")]
+      ? [gt`Delete confirmation`]
       : []),
-    ...(isTextGenerationModelDirty ? [gt("Text generation model")] : []),
+    ...(isTextGenerationModelDirty ? [gt`Text generation model`] : []),
     ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
-      ? [gt("Thread title instructions")]
+      ? [gt`Thread title instructions`]
       : []),
     ...getChangedBrowserSettingLabels(settings, messages),
     ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
-      ? [gt("Agent browser access")]
+      ? [gt`Agent browser access`]
       : []),
   ];
 
@@ -597,8 +593,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     const api = readLocalApi();
     const confirmed = await (api ?? ensureLocalApi()).dialogs.confirm(
       [
-        gt("Restore default settings?"),
-        gt("This will reset: {settings}.", { settings: changedSettingLabels.join(", ") }),
+        gt`Restore default settings?`,
+        gt`This will reset: ${{ settings: changedSettingLabels.join(", ") }}.`,
       ].join("\n"),
       { variant: "destructive" },
     );
@@ -618,8 +614,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Couldn’t restore theme settings"),
-          description: gt("Try again."),
+          title: gt`Couldn’t restore theme settings`,
+          description: gt`Try again.`,
         }),
       );
     };
@@ -741,28 +737,28 @@ export function GeneralSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="notifications" title={gt("Notifications")}>
+      <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
         <SettingsRow
           {...searchableSetting("in-app-notifications")}
-          description={gt("Show toasts for other threads while Supaterm is focused.")}
+          description={gt`Show toasts for other threads while Supaterm is focused.`}
           control={
             <Switch
               checked={settings.inAppNotificationsEnabled}
               onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
-              aria-label={gt("In-app notifications")}
+              aria-label={gt`In-app notifications`}
             />
           }
         />
       </SettingsSection>
 
-      <SettingsSection id="sidebar" title={gt("Sidebar")}>
+      <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SettingsRow
           {...searchableSetting("thread-grouping")}
           resetAction={
             settings.sidebarThreadGrouping !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadGrouping ? (
               <SettingResetButton
-                label={gt("thread grouping", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`thread grouping`}
                 onClick={() =>
                   updateSettings({
                     sidebarThreadGrouping: DEFAULT_UNIFIED_SETTINGS.sidebarThreadGrouping,
@@ -779,11 +775,7 @@ export function GeneralSettingsPanel() {
                 if (option) updateSettings({ sidebarThreadGrouping: option.value });
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-44"
-                aria-label={gt("Thread grouping")}
-              >
+              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Thread grouping`}>
                 <SelectValue>
                   {m(
                     THREAD_GROUPING_OPTIONS.find(
@@ -809,7 +801,7 @@ export function GeneralSettingsPanel() {
             settings.sidebarProjectGroupingMode !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
               <SettingResetButton
-                label={gt("project grouping", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`project grouping`}
                 onClick={() =>
                   updateSettings({
                     sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
@@ -833,7 +825,7 @@ export function GeneralSettingsPanel() {
                   ),
                 });
               }}
-              aria-label={gt("Project grouping")}
+              aria-label={gt`Project grouping`}
             />
           }
         />
@@ -843,7 +835,7 @@ export function GeneralSettingsPanel() {
             settings.sidebarProjectSortOrder !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
               <SettingResetButton
-                label={gt("project order", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`project order`}
                 onClick={() =>
                   updateSettings({
                     sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
@@ -861,7 +853,7 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt("Project order")}>
+              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Project order`}>
                 <SelectValue>
                   {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
                 </SelectValue>
@@ -878,15 +870,13 @@ export function GeneralSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="confirmations" title={gt("Confirmations")}>
+      <SettingsSection id="confirmations" title={gt`Confirmations`}>
         <SettingsRow
           {...searchableSetting("unpin-confirmation")}
           resetAction={
             settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin ? (
               <SettingResetButton
-                label={gt("unpin confirmation", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`unpin confirmation`}
                 onClick={() =>
                   updateSettings({
                     confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
@@ -901,7 +891,7 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadUnpin: Boolean(checked) })
               }
-              aria-label={gt("Confirm thread unpinning")}
+              aria-label={gt`Confirm thread unpinning`}
             />
           }
         />
@@ -910,9 +900,9 @@ export function GeneralSettingsPanel() {
           resetAction={
             settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive ? (
               <SettingResetButton
-                label={gt("archive confirmation", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`archive confirmation`}
                 onClick={() =>
                   updateSettings({
                     confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
@@ -927,7 +917,7 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadArchive: Boolean(checked) })
               }
-              aria-label={gt("Confirm thread archiving")}
+              aria-label={gt`Confirm thread archiving`}
             />
           }
         />
@@ -936,9 +926,7 @@ export function GeneralSettingsPanel() {
           resetAction={
             settings.confirmThreadDelete !== DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete ? (
               <SettingResetButton
-                label={gt("delete confirmation", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`delete confirmation`}
                 onClick={() =>
                   updateSettings({
                     confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
@@ -953,7 +941,7 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadDelete: Boolean(checked) })
               }
-              aria-label={gt("Confirm thread deletion")}
+              aria-label={gt`Confirm thread deletion`}
             />
           }
         />
@@ -963,9 +951,9 @@ export function GeneralSettingsPanel() {
           resetAction={
             settings.confirmTerminalClose !== DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose ? (
               <SettingResetButton
-                label={gt("terminal close confirmation", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`terminal close confirmation`}
                 onClick={() =>
                   updateSettings({
                     confirmTerminalClose: DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose,
@@ -980,20 +968,20 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ confirmTerminalClose: Boolean(checked) })
               }
-              aria-label={gt("Confirm terminal closing")}
+              aria-label={gt`Confirm terminal closing`}
             />
           }
         />
       </SettingsSection>
 
-      <SettingsSection id="display" title={gt("Display")}>
+      <SettingsSection id="display" title={gt`Display`}>
         <SettingsRow
           {...searchableSetting("language")}
           description={<T>System default follows your browser or OS language.</T>}
           resetAction={
             settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
               <SettingResetButton
-                label={gt("language", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`language`}
                 onClick={() =>
                   updateSettings({
                     language: DEFAULT_UNIFIED_SETTINGS.language,
@@ -1011,16 +999,16 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Language")}>
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
                 <SelectValue>
                   {languageValue === SYSTEM_LANGUAGE
-                    ? gt("System default")
+                    ? gt`System default`
                     : nativeLanguageName(languageValue)}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
-                  {gt("System default")}
+                  {gt`System default`}
                 </SelectItem>
                 {SUPPORTED_LOCALES.map((locale) => (
                   <SelectItem hideIndicator key={locale} value={locale}>
@@ -1036,7 +1024,7 @@ export function GeneralSettingsPanel() {
           resetAction={
             settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
               <SettingResetButton
-                label={gt("time format", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`time format`}
                 onClick={() =>
                   updateSettings({
                     timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
@@ -1054,11 +1042,7 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label={gt("Timestamp format")}
-              >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
                 <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1087,34 +1071,29 @@ export function ChatSettingsPanel() {
   const followUpOverrideShortcut = {
     enter: `${modifierLabel} + Enter`,
     "mod-enter": `${modifierLabel} + Shift + Enter`,
-    "mod-enter-multiline": gt(
-      "{modifier} + Enter, or {modifier} + Shift + Enter in multiline prompts,",
-      { modifier: modifierLabel },
-    ),
+    "mod-enter-multiline": gt`${{ modifier: modifierLabel }} + Enter, or ${{ modifier: modifierLabel }} + Shift + Enter in multiline prompts,`,
   } as const;
   const sendShortcutOptions = [
     { value: "enter", label: "Enter" },
     {
       value: "mod-enter-multiline",
-      label: gt("{modifierLabel} + Enter for multiline prompts", { modifierLabel }),
+      label: gt`${{ modifierLabel }} + Enter for multiline prompts`,
     },
-    { value: "mod-enter", label: gt("{modifierLabel} + Enter always", { modifierLabel }) },
+    { value: "mod-enter", label: gt`${{ modifierLabel }} + Enter always` },
   ] as const;
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="composer" title={gt("Composer")}>
+      <SettingsSection id="composer" title={gt`Composer`}>
         <SettingsRow
           {...searchableSetting("composer-rich-text")}
           resetAction={
             settings.composerRichTextEnabled !==
             DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
               <SettingResetButton
-                label={gt("rich text composer", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`rich text composer`}
                 onClick={() =>
                   updateSettings({
                     composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
@@ -1129,7 +1108,7 @@ export function ChatSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ composerRichTextEnabled: Boolean(checked) })
               }
-              aria-label={gt("Rich text composer")}
+              aria-label={gt`Rich text composer`}
             />
           }
         />
@@ -1138,7 +1117,7 @@ export function ChatSettingsPanel() {
           resetAction={
             settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? (
               <SettingResetButton
-                label={gt("send shortcut", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`send shortcut`}
                 onClick={() =>
                   updateSettings({ sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut })
                 }
@@ -1156,7 +1135,7 @@ export function ChatSettingsPanel() {
               <SelectTrigger
                 size="sm"
                 className="w-auto min-w-0 max-w-full"
-                aria-label={gt("Send shortcut")}
+                aria-label={gt`Send shortcut`}
               >
                 <SelectValue>
                   {
@@ -1180,13 +1159,13 @@ export function ChatSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("skills-in-slash-menu")}
-          description={gt("Skills always appear when you type $.")}
+          description={gt`Skills always appear when you type $.`}
           resetAction={
             settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
               <SettingResetButton
-                label={gt("skills in slash menu", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`skills in slash menu`}
                 onClick={() =>
                   updateSettings({
                     showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
@@ -1201,24 +1180,20 @@ export function ChatSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
               }
-              aria-label={gt("Show skills in slash menu")}
+              aria-label={gt`Show skills in slash menu`}
             />
           }
         />
       </SettingsSection>
 
-      <SettingsSection id="follow-ups" title={gt("Follow-ups")}>
+      <SettingsSection id="follow-ups" title={gt`Follow-ups`}>
         <SettingsRow
           {...searchableSetting("follow-up-behavior")}
-          description={gt("While the agent runs. {shortcut} does the opposite once.", {
-            shortcut: followUpOverrideShortcut[settings.sendShortcut],
-          })}
+          description={gt`While the agent runs. ${{ shortcut: followUpOverrideShortcut[settings.sendShortcut] }} does the opposite once.`}
           resetAction={
             settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior ? (
               <SettingResetButton
-                label={gt("follow-up behavior", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`follow-up behavior`}
                 onClick={() =>
                   updateSettings({
                     followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
@@ -1239,10 +1214,10 @@ export function ChatSettingsPanel() {
               <SelectTrigger
                 size="sm"
                 className="w-auto min-w-0"
-                aria-label={gt("Follow-up behavior")}
+                aria-label={gt`Follow-up behavior`}
               >
                 <SelectValue>
-                  {settings.followUpBehavior === "queue" ? gt("Queue") : gt("Steer")}
+                  {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1258,24 +1233,18 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="side-threads" title={gt("Subagents and side chats")}>
+      <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
         <SettingsRow
           {...searchableSetting("side-thread-open-target")}
           description={
             settings.sideThreadOpenTarget === "panel"
-              ? gt(
-                  "Where a click opens a subagent, a side chat, or a thread on a linked environment. {modifier}-click or middle-click opens it in the main view instead.",
-                  { modifier: modifierLabel },
-                )
-              : gt(
-                  "Where a click opens a subagent, a side chat, or a thread on a linked environment. {modifier}-click or middle-click opens it in the side panel instead.",
-                  { modifier: modifierLabel },
-                )
+              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
+              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
           }
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
               <SettingResetButton
-                label={gt("Open subagents and side chats in")}
+                label={gt`Open subagents and side chats in`}
                 onClick={() =>
                   updateSettings({
                     sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
@@ -1296,10 +1265,10 @@ export function ChatSettingsPanel() {
               <SelectTrigger
                 size="sm"
                 className="w-auto min-w-0"
-                aria-label={gt("Open subagents and side chats in")}
+                aria-label={gt`Open subagents and side chats in`}
               >
                 <SelectValue>
-                  {settings.sideThreadOpenTarget === "panel" ? gt("Side panel") : gt("Main view")}
+                  {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1315,11 +1284,11 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="activity" title={gt("Activity")}>
+      <SettingsSection id="activity" title={gt`Activity`}>
         <ToolCallVisibilityRow />
       </SettingsSection>
 
-      <SettingsSection id="screen-reader" title={gt("Screen reader")}>
+      <SettingsSection id="screen-reader" title={gt`Screen reader`}>
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
       </SettingsSection>
@@ -1327,11 +1296,11 @@ export function ChatSettingsPanel() {
   );
 }
 
-const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string> = {
+const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string | Msg> = {
   showAll: msg("Show all"),
   hideSuccessful: msg("Hide successful"),
   hideAll: msg("Hide all"),
-  zen: msg("Zen", { $context: "tool call visibility" }),
+  zen: msg({ context: "tool call visibility" })`Zen`,
 };
 
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
@@ -1345,13 +1314,11 @@ function ToolCallVisibilityRow() {
   return (
     <SettingsRow
       {...searchableSetting("tool-call-visibility")}
-      description={gt(
-        "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-      )}
+      description={gt`Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.`}
       resetAction={
         settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility ? (
           <SettingResetButton
-            label={gt("tool calls in chat", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`tool calls in chat`}
             onClick={() =>
               updateSettings({ toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility })
             }
@@ -1365,7 +1332,7 @@ function ToolCallVisibilityRow() {
             if (isToolCallVisibility(value)) updateSettings({ toolCallVisibility: value });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Tool calls in chat")}>
+          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Tool calls in chat`}>
             <SelectValue>
               {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
             </SelectValue>
@@ -1400,16 +1367,14 @@ function ScreenReaderAnnouncementsRow() {
   return (
     <SettingsRow
       {...searchableSetting("screen-reader-announcements")}
-      description={gt(
-        "What a screen reader hears from the open thread: a turn starting, needing you, and ending. Status and messages adds what the agent writes before its last message. Everything adds each step.",
-      )}
+      description={gt`What a screen reader hears from the open thread: a turn starting, needing you, and ending. Status and messages adds what the agent writes before its last message. Everything adds each step.`}
       resetAction={
         settings.screenReaderAnnouncements !==
         DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements ? (
           <SettingResetButton
-            label={gt("screen reader announcements", {
-              $context: "setting name in a reset button label",
-            })}
+            label={gt({
+              context: "setting name in a reset button label",
+            })`screen reader announcements`}
             onClick={() =>
               updateSettings({
                 screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
@@ -1430,7 +1395,7 @@ function ScreenReaderAnnouncementsRow() {
           <SelectTrigger
             size="sm"
             className="w-full sm:w-48"
-            aria-label={gt("Screen reader announcements")}
+            aria-label={gt`Screen reader announcements`}
           >
             <SelectValue>
               {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
@@ -1457,15 +1422,13 @@ function ScreenReaderWindowTitleRow() {
   return (
     <SettingsRow
       {...searchableSetting("screen-reader-window-title")}
-      description={gt(
-        "Start the window title with the thread's status, like Needs approval, and its name, so screen readers read them first when you switch apps. Taskbars, shared screens, and time trackers see it too.",
-      )}
+      description={gt`Start the window title with the thread's status, like Needs approval, and its name, so screen readers read them first when you switch apps. Taskbars, shared screens, and time trackers see it too.`}
       resetAction={
         settings.screenReaderWindowTitle !== DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle ? (
           <SettingResetButton
-            label={gt("screen reader window title", {
-              $context: "setting name in a reset button label",
-            })}
+            label={gt({
+              context: "setting name in a reset button label",
+            })`screen reader window title`}
             onClick={() =>
               updateSettings({
                 screenReaderWindowTitle: DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle,
@@ -1478,7 +1441,7 @@ function ScreenReaderWindowTitleRow() {
         <Switch
           checked={settings.screenReaderWindowTitle}
           onCheckedChange={(checked) => updateSettings({ screenReaderWindowTitle: checked })}
-          aria-label={gt("Screen reader window title")}
+          aria-label={gt`Screen reader window title`}
         />
       }
     />
@@ -1497,7 +1460,7 @@ function DiffColorsSettingsRow() {
       resetAction={
         settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
           <SettingResetButton
-            label={gt("diff colors", { $context: "setting name in a reset button label" })}
+            label={gt({ context: "setting name in a reset button label" })`diff colors`}
             onClick={() =>
               updateSettings({ diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme })
             }
@@ -1513,7 +1476,7 @@ function DiffColorsSettingsRow() {
                 updateSettings({ diffColorScheme: value });
             }}
           >
-            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Diff colors")}>
+            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Diff colors`}>
               <span
                 aria-hidden="true"
                 className={
@@ -1526,9 +1489,7 @@ function DiffColorsSettingsRow() {
                 <span className="size-2 rounded-full bg-diff-addition" />
               </span>
               <SelectValue>
-                {settings.diffColorScheme === "blue-orange"
-                  ? gt("Blue & orange")
-                  : gt("Red & green")}
+                {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1554,15 +1515,15 @@ export function DiffsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="diffs" title={gt("Diffs")}>
+      <SettingsSection id="diffs" title={gt`Diffs`}>
         <SettingsRow
           {...searchableSetting("hide-whitespace-changes")}
           resetAction={
             settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace ? (
               <SettingResetButton
-                label={gt("diff whitespace changes", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`diff whitespace changes`}
                 onClick={() =>
                   updateSettings({
                     diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
@@ -1577,7 +1538,7 @@ export function DiffsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
               }
-              aria-label={gt("Hide whitespace changes by default")}
+              aria-label={gt`Hide whitespace changes by default`}
             />
           }
         />
@@ -1586,9 +1547,7 @@ export function DiffsSettingsPanel() {
           resetAction={
             settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed ? (
               <SettingResetButton
-                label={gt("collapse diff files", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`collapse diff files`}
                 onClick={() =>
                   updateSettings({
                     diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
@@ -1603,23 +1562,21 @@ export function DiffsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ diffFilesCollapsed: Boolean(checked) })
               }
-              aria-label={gt("Collapse diff files")}
+              aria-label={gt`Collapse diff files`}
             />
           }
         />
         <DiffColorsSettingsRow />
       </SettingsSection>
 
-      <SettingsSection id="pull-requests" title={gt("Pull requests")}>
+      <SettingsSection id="pull-requests" title={gt`Pull requests`}>
         <SettingsRow
           {...searchableSetting("proactive-panels")}
-          description={gt(
-            "Open the linked pull request, or Changes once edits reach 3 files or 50 lines.",
-          )}
+          description={gt`Open the linked pull request, or Changes once edits reach 3 files or 50 lines.`}
           resetAction={
             settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
               <SettingResetButton
-                label={gt("proactive panels", { $context: "setting name in a reset button label" })}
+                label={gt({ context: "setting name in a reset button label" })`proactive panels`}
                 onClick={() =>
                   updateSettings({
                     proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
@@ -1634,7 +1591,7 @@ export function DiffsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
               }
-              aria-label={gt("Open pull requests and changes panels proactively")}
+              aria-label={gt`Open pull requests and changes panels proactively`}
             />
           }
         />
@@ -1704,7 +1661,7 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="new-projects" title={gt("New projects")}>
+      <SettingsSection id="new-projects" title={gt`New projects`}>
         <SettingsRow
           serverScoped
           settingKeys={["addProjectBaseDirectory"]}
@@ -1713,9 +1670,9 @@ export function ThreadsSettingsPanel() {
             settings.addProjectBaseDirectory !==
             DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory ? (
               <SettingResetButton
-                label={gt("add project base directory", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`add project base directory`}
                 onClick={() =>
                   updateSettings({
                     addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
@@ -1731,9 +1688,9 @@ export function ThreadsSettingsPanel() {
               value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
               onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
               normalizeDraft={resolvePastedPath}
-              placeholder={mixedAddProjectBaseDirectory ? gt("Mixed") : "~/"}
+              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : "~/"}
               spellCheck={false}
-              aria-label={gt("Add project base directory")}
+              aria-label={gt`Add project base directory`}
             />
           }
         />
@@ -1741,13 +1698,13 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["ghqCloneLayout"]}
           {...searchableSetting("ghq-clone-layout")}
-          description={gt("Clones go to github.com/owner/repo under the folder above, like ghq.")}
+          description={gt`Clones go to github.com/owner/repo under the folder above, like ghq.`}
           resetAction={
             settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout ? (
               <SettingResetButton
-                label={gt("clone into host folders", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`clone into host folders`}
                 onClick={() =>
                   updateSettings({ ghqCloneLayout: DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout })
                 }
@@ -1759,7 +1716,7 @@ export function ThreadsSettingsPanel() {
               settingKeys={["ghqCloneLayout"]}
               checked={settings.ghqCloneLayout}
               onCheckedChange={(checked) => updateSettings({ ghqCloneLayout: Boolean(checked) })}
-              aria-label={gt("Clone into host folders")}
+              aria-label={gt`Clone into host folders`}
             />
           }
         />
@@ -1768,16 +1725,16 @@ export function ThreadsSettingsPanel() {
       <ProjectDefaultsSettings category="general" />
 
       {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt("Snooze")}>
+        <SettingsSection id="snooze" title={gt`Snooze`}>
           <SnoozePresetsRow />
         </SettingsSection>
       ) : null}
 
-      <SettingsSection id="limited-threads" title={gt("Usage limits")}>
+      <SettingsSection id="limited-threads" title={gt`Usage limits`}>
         <SettingsRow
           serverScoped
           {...searchableSetting("auto-resume-limited-threads")}
-          description={gt("Continue limited threads when their usage resets.")}
+          description={gt`Continue limited threads when their usage resets.`}
           settingKeys={["autoResumeLimitedThreads"]}
           control={
             <ScopedSwitch
@@ -1786,14 +1743,14 @@ export function ThreadsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
               }
-              aria-label={gt("Resume after usage limits")}
+              aria-label={gt`Resume after usage limits`}
             />
           }
         />
         <SettingsRow
           serverScoped
           {...searchableSetting("snooze-limited-threads")}
-          description={gt("Hide limited threads until their usage resets.")}
+          description={gt`Hide limited threads until their usage resets.`}
           settingKeys={["snoozeLimitedThreads"]}
           control={
             <ScopedSwitch
@@ -1802,14 +1759,14 @@ export function ThreadsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ snoozeLimitedThreads: Boolean(checked) })
               }
-              aria-label={gt("Snooze until limits reset")}
+              aria-label={gt`Snooze until limits reset`}
             />
           }
         />
       </SettingsSection>
 
       {hasServerTargets ? (
-        <SettingsSection id="auto-mark-done" title={gt("Auto-mark as Done")}>
+        <SettingsSection id="auto-mark-done" title={gt`Auto-mark as Done`}>
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoMarkDoneOnMerge"]}
@@ -1818,9 +1775,9 @@ export function ThreadsSettingsPanel() {
               settings.sidebarAutoMarkDoneOnMerge !==
               DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneOnMerge ? (
                 <SettingResetButton
-                  label={gt("automatically mark as Done on merge", {
-                    $context: "setting name in a reset button label",
-                  })}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`automatically mark as Done on merge`}
                   onClick={() =>
                     updateSettings({
                       sidebarAutoMarkDoneOnMerge:
@@ -1837,7 +1794,7 @@ export function ThreadsSettingsPanel() {
                 onCheckedChange={(checked) =>
                   updateSettings({ sidebarAutoMarkDoneOnMerge: Boolean(checked) })
                 }
-                aria-label={gt("Automatically mark merged threads as Done")}
+                aria-label={gt`Automatically mark merged threads as Done`}
               />
             }
           />
@@ -1846,14 +1803,14 @@ export function ThreadsSettingsPanel() {
             serverScoped
             settingKeys={["sidebarAutoMarkDoneAfterDays"]}
             {...searchableSetting("auto-mark-done-inactive-threads")}
-            description={gt("Mark threads with no recent activity as Done.")}
+            description={gt`Mark threads with no recent activity as Done.`}
             resetAction={
               settings.sidebarAutoMarkDoneAfterDays !==
               DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneAfterDays ? (
                 <SettingResetButton
-                  label={gt("automatically mark as Done", {
-                    $context: "setting name in a reset button label",
-                  })}
+                  label={gt({
+                    context: "setting name in a reset button label",
+                  })`automatically mark as Done`}
                   onClick={() =>
                     updateSettings({
                       sidebarAutoMarkDoneAfterDays:
@@ -1867,7 +1824,7 @@ export function ThreadsSettingsPanel() {
               <>
                 {settings.sidebarAutoMarkDoneAfterDays !== null ? (
                   <DaysField
-                    label={gt("Automatically mark inactive threads as Done")}
+                    label={gt`Automatically mark inactive threads as Done`}
                     value={settings.sidebarAutoMarkDoneAfterDays}
                     onCommit={(days, options) =>
                       updateSettings({ sidebarAutoMarkDoneAfterDays: days }, options)
@@ -1882,7 +1839,7 @@ export function ThreadsSettingsPanel() {
                       sidebarAutoMarkDoneAfterDays: checked ? AUTO_MARK_DONE_DEFAULT_DAYS : null,
                     })
                   }
-                  aria-label={gt("Automatically mark inactive threads as Done")}
+                  aria-label={gt`Automatically mark inactive threads as Done`}
                 />
               </>
             }
@@ -1891,17 +1848,15 @@ export function ThreadsSettingsPanel() {
             <SettingsRow
               serverScoped
               settingKeys={["sidebarAutoMarkDoneKeepPullRequests"]}
-              title={gt("Keep threads with an open PR")}
-              description={gt(
-                "Inactivity does not mark threads with an open pull request as Done.",
-              )}
+              title={gt`Keep threads with an open PR`}
+              description={gt`Inactivity does not mark threads with an open pull request as Done.`}
               resetAction={
                 settings.sidebarAutoMarkDoneKeepPullRequests !==
                 DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneKeepPullRequests ? (
                   <SettingResetButton
-                    label={gt("keep threads with an open PR", {
-                      $context: "setting name in a reset button label",
-                    })}
+                    label={gt({
+                      context: "setting name in a reset button label",
+                    })`keep threads with an open PR`}
                     onClick={() =>
                       updateSettings({
                         sidebarAutoMarkDoneKeepPullRequests:
@@ -1918,7 +1873,7 @@ export function ThreadsSettingsPanel() {
                   onCheckedChange={(checked) =>
                     updateSettings({ sidebarAutoMarkDoneKeepPullRequests: Boolean(checked) })
                   }
-                  aria-label={gt("Keep threads with an open PR")}
+                  aria-label={gt`Keep threads with an open PR`}
                 />
               }
             />
@@ -1926,18 +1881,18 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection id="text-generation" title={gt("Text generation")}>
+      <SettingsSection id="text-generation" title={gt`Text generation`}>
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
           {...searchableSetting("text-generation-model")}
-          description={gt("Writes thread titles and other generated text.")}
+          description={gt`Writes thread titles and other generated text.`}
           resetAction={
             hasServerTargets && isTextGenerationModelDirty ? (
               <SettingResetButton
-                label={gt("text generation model", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`text generation model`}
                 onClick={() =>
                   updateSettings({
                     textGenerationModelSelection:
@@ -1966,7 +1921,7 @@ export function ThreadsSettingsPanel() {
                   instanceEntries={textGenerationModelInstanceEntries}
                   modelOptionsByInstance={textGenerationModelOptionsByInstance}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  {...(mixedTextGenerationModel ? { triggerLabel: gt("Mixed") } : {})}
+                  {...(mixedTextGenerationModel ? { triggerLabel: gt`Mixed` } : {})}
                   getModelDisabledReason={textGenerationModelDisabledReason}
                   {...(environmentId
                     ? {
@@ -1983,7 +1938,7 @@ export function ThreadsSettingsPanel() {
                     if (reason) {
                       toastManager.add({
                         type: "error",
-                        title: gt("Text generation model not saved"),
+                        title: gt`Text generation model not saved`,
                         description: reason,
                       });
                       return;
@@ -2036,16 +1991,14 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["nextPromptSuggestionsEnabled"]}
           {...searchableSetting("next-prompt-suggestions")}
-          description={gt(
-            "After Claude or Codex replies, suggests what you might send next. Press Tab to use it. Threads on other providers get no suggestions.",
-          )}
+          description={gt`After Claude or Codex replies, suggests what you might send next. Press Tab to use it. Threads on other providers get no suggestions.`}
           resetAction={
             settings.nextPromptSuggestionsEnabled !==
             DEFAULT_UNIFIED_SETTINGS.nextPromptSuggestionsEnabled ? (
               <SettingResetButton
-                label={gt("Next prompt suggestions", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`Next prompt suggestions`}
                 onClick={() =>
                   updateSettings({
                     nextPromptSuggestionsEnabled:
@@ -2062,7 +2015,7 @@ export function ThreadsSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ nextPromptSuggestionsEnabled: Boolean(checked) })
               }
-              aria-label={gt("Next prompt suggestions")}
+              aria-label={gt`Next prompt suggestions`}
             />
           }
         />
@@ -2074,9 +2027,7 @@ export function ThreadsSettingsPanel() {
           resetAction={
             settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode ? (
               <SettingResetButton
-                label={gt("response streaming", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({ context: "setting name in a reset button label" })`response streaming`}
                 onClick={() =>
                   updateSettings({
                     responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
@@ -2097,11 +2048,11 @@ export function ThreadsSettingsPanel() {
               <SelectTrigger
                 size="sm"
                 className="w-full sm:w-56"
-                aria-label={gt("Response streaming")}
+                aria-label={gt`Response streaming`}
               >
                 <SelectValue>
                   {(value: ResponseStreamingMode | null) =>
-                    value === null ? gt("Mixed") : messages(RESPONSE_STREAMING_MODE_LABELS[value])
+                    value === null ? gt`Mixed` : messages(RESPONSE_STREAMING_MODE_LABELS[value])
                   }
                 </SelectValue>
               </SelectTrigger>
@@ -2140,24 +2091,14 @@ export function MaintenanceSettingsPanel() {
       environmentId: failedId,
       text:
         failure._tag === "InsufficientSpace"
-          ? gt(
-              "Nothing deleted on {environment}: the one-time backup needs {needed} of free disk space, and {free} is free.",
-              {
-                environment: label,
-                needed: formatBytes(failure.neededBytes),
-                free: formatBytes(failure.freeBytes),
-              },
-            )
-          : gt(
-              "Nothing deleted on {environment}: the one-time backup failed. The server log has the details.",
-              { environment: label },
-            ),
+          ? gt`Nothing deleted on ${{ environment: label }}: the one-time backup needs ${{ needed: formatBytes(failure.neededBytes) }} of free disk space, and ${{ free: formatBytes(failure.freeBytes) }} is free.`
+          : gt`Nothing deleted on ${{ environment: label }}: the one-time backup failed. The server log has the details.`,
     };
   });
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="updates" title={gt("Updates")}>
+      <SettingsSection id="updates" title={gt`Updates`}>
         <SettingsRow
           serverScoped
           settingKeys={["enableProviderUpdateChecks"]}
@@ -2166,9 +2107,9 @@ export function MaintenanceSettingsPanel() {
             settings.enableProviderUpdateChecks !==
             DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks ? (
               <SettingResetButton
-                label={gt("provider update checks", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`provider update checks`}
                 onClick={() =>
                   updateSettings({
                     enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2184,7 +2125,7 @@ export function MaintenanceSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ enableProviderUpdateChecks: Boolean(checked) })
               }
-              aria-label={gt("Check provider versions")}
+              aria-label={gt`Check provider versions`}
             />
           }
         />
@@ -2192,10 +2133,10 @@ export function MaintenanceSettingsPanel() {
           {...searchableSetting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt("Resume interrupted threads after an update, crash, or restart.")}
+          description={gt`Resume interrupted threads after an update, crash, or restart.`}
           status={
             !hasServerTargets
-              ? gt("All selected connected environments must support restart continuation.")
+              ? gt`All selected connected environments must support restart continuation.`
               : undefined
           }
           resetAction={
@@ -2203,9 +2144,9 @@ export function MaintenanceSettingsPanel() {
             settings.continueThreadsAfterServerUpdate !==
               DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate ? (
               <SettingResetButton
-                label={gt("continue threads after restarts", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`continue threads after restarts`}
                 onClick={() =>
                   updateSettings({
                     continueThreadsAfterServerUpdate:
@@ -2223,28 +2164,26 @@ export function MaintenanceSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ continueThreadsAfterServerUpdate: Boolean(checked) })
               }
-              aria-label={gt("Continue threads after restarts")}
+              aria-label={gt`Continue threads after restarts`}
             />
           }
         />
       </SettingsSection>
 
-      <SettingsSection id="background" title={gt("Background activity")}>
+      <SettingsSection id="background" title={gt`Background activity`}>
         <BackgroundActivitySettingsRow />
         <SettingsRow
           serverScoped
           settingKeys={["keepAwakeWhileAgentsWork"]}
           {...searchableSetting("keep-awake-while-agents-work")}
-          description={gt(
-            "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
-          )}
+          description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
           resetAction={
             settings.keepAwakeWhileAgentsWork !==
             DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ? (
               <SettingResetButton
-                label={gt("keep awake while agents work", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`keep awake while agents work`}
                 onClick={() =>
                   updateSettings({
                     keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
@@ -2260,7 +2199,7 @@ export function MaintenanceSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
-              aria-label={gt("Keep awake while agents work")}
+              aria-label={gt`Keep awake while agents work`}
             />
           }
         />
@@ -2268,15 +2207,13 @@ export function MaintenanceSettingsPanel() {
 
       <SettingsSection
         id="history"
-        title={gt("History", { $context: "settings section, stored event history" })}
+        title={gt({ context: "settings section, stored event history" })`History`}
       >
         <SettingsRow
           serverScoped
           settingKeys={["pruneEventHistory"]}
           {...searchableSetting("prune-event-history")}
-          description={gt(
-            "Keeps every conversation. Backs up the database once, then removes internal history older than a day so the database stops growing. Older Supaterm versions can't use the database afterwards.",
-          )}
+          description={gt`Keeps every conversation. Backs up the database once, then removes internal history older than a day so the database stops growing. Older Supaterm versions can't use the database afterwards.`}
           status={
             pruneBackupFailures.length === 0 ? null : (
               <span className="block text-destructive">
@@ -2291,9 +2228,9 @@ export function MaintenanceSettingsPanel() {
           resetAction={
             settings.pruneEventHistory !== DEFAULT_UNIFIED_SETTINGS.pruneEventHistory ? (
               <SettingResetButton
-                label={gt("delete history older than a day", {
-                  $context: "setting name in a reset button label",
-                })}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`delete history older than a day`}
                 onClick={() =>
                   updateSettings({ pruneEventHistory: DEFAULT_UNIFIED_SETTINGS.pruneEventHistory })
                 }
@@ -2305,7 +2242,7 @@ export function MaintenanceSettingsPanel() {
               settingKeys={["pruneEventHistory"]}
               checked={settings.pruneEventHistory}
               onCheckedChange={(checked) => updateSettings({ pruneEventHistory: Boolean(checked) })}
-              aria-label={gt("Delete history older than a day")}
+              aria-label={gt`Delete history older than a day`}
             />
           }
         />
@@ -2313,10 +2250,10 @@ export function MaintenanceSettingsPanel() {
 
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt("Diagnostics")}>
+      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
         <SettingsRow
           {...searchableSetting("diagnostics")}
-          description={gt("Inspect processes, resource use, and logs.")}
+          description={gt`Inspect processes, resource use, and logs.`}
           control={
             <Button
               render={
@@ -2342,14 +2279,11 @@ export function AboutSettingsPanel() {
   const primaryPolicy = usePrimaryManagedPolicy();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="about" title={gt("App")}>
+      <SettingsSection id="about" title={gt`App`}>
         {primaryPolicy ? (
           <SettingsRow
-            title={gt("Organization")}
-            description={gt(
-              "This environment is managed by {organization}. Some settings and features follow its policy.",
-              { organization: primaryPolicy.organization },
-            )}
+            title={gt`Organization`}
+            description={gt`This environment is managed by ${{ organization: primaryPolicy.organization }}. Some settings and features follow its policy.`}
             control={
               primaryPolicy.supportUrl ? (
                 <Button
@@ -2374,7 +2308,7 @@ export function AboutSettingsPanel() {
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...searchableSetting("welcome-page")}
-            description={gt("See your agents and import projects.")}
+            description={gt`See your agents and import projects.`}
             control={
               <Button size="sm" variant="outline" render={<Link to="/welcome" />}>
                 <T context="verb, opens a page">Open</T>
@@ -2384,7 +2318,7 @@ export function AboutSettingsPanel() {
         )}
       </SettingsSection>
 
-      <SettingsSection id="legal" title={gt("Legal")}>
+      <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
           {...searchableSetting("privacy-policy")}
           control={

@@ -102,7 +102,7 @@ export function SettingsIssueTrackerRouteScreen({
       (query.data?.accounts ?? []).some((account) => account.tracker === tracker.tracker)) &&
     environment?.serverConfig.environment.capabilities.issueTrackerAccounts === true;
   return (
-    <DetailPage title={tracker?.displayName ?? gt("Issue tracker")}>
+    <DetailPage title={tracker?.displayName ?? gt`Issue tracker`}>
       {!environment || !tracker ? (
         <Unavailable />
       ) : (
@@ -126,11 +126,8 @@ export function SettingsIssueTrackerRouteScreen({
           </SettingsSection>
           {usable && hasIssueTrackerTeams(tracker, issueTrackerBindings(query.data)) ? (
             <SettingsSection
-              title={gt("Projects")}
-              footer={gt(
-                "Pick one or more {tracker} {scopes} for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.",
-                { tracker: tracker.displayName, scopes: `${tracker.scopeNoun}s` },
-              )}
+              title={gt`Projects`}
+              footer={gt`Pick one or more ${{ tracker: tracker.displayName }} ${{ scopes: `${tracker.scopeNoun}s` }} for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`}
             >
               <IssueTrackerProjectRows
                 environmentId={environmentId}
@@ -144,10 +141,8 @@ export function SettingsIssueTrackerRouteScreen({
           ) : null}
           {canAddAccount ? (
             <SettingsSection
-              title={gt("Another account")}
-              footer={gt("Connect a second {tracker} workspace or user.", {
-                tracker: tracker.displayName,
-              })}
+              title={gt`Another account`}
+              footer={gt`Connect a second ${{ tracker: tracker.displayName }} workspace or user.`}
             >
               <IssueTrackerCredentialForm
                 sources={sources}

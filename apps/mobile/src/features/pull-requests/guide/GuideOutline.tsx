@@ -8,7 +8,7 @@ import { PullRequestMarkdown } from "../PullRequestMarkdown";
 import { Menu } from "../../../components/ui/Menu";
 
 import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 
 export function GuideOutline({
   guide,
@@ -27,27 +27,23 @@ export function GuideOutline({
       <View className="mb-5 flex-row items-center justify-between">
         <View className="flex-row items-baseline gap-2">
           <Text className="text-base font-supaterm-semibold">
-            {gt("{count, plural, one {{count} stops} other {{count} stops}}", {
-              count: guide.stops.length,
-            })}
+            {gt`${plural({ count: guide.stops.length }, { one: part`${{ count: guide.stops.length }} stops`, other: part`${{ count: guide.stops.length }} stops` })}`}
           </Text>
           <Text className="text-sm text-foreground-muted">
-            {gt("{count, plural, one {through {count} file} other {through {count} files}}", {
-              count: files.size,
-            })}
+            {gt`${plural({ count: files.size }, { one: part`through ${{ count: files.size }} file`, other: part`through ${{ count: files.size }} files` })}`}
           </Text>
         </View>
         <Menu
-          title={gt("Guide options")}
+          title={gt`Guide options`}
           actions={[
             {
               id: "word-wrap",
-              title: gt("Word wrap"),
+              title: gt`Word wrap`,
               image: "text.alignleft",
               state: appearance.codeWordBreak ? "on" : "off",
             },
             ...(onRewrite
-              ? [{ id: "rewrite", title: gt("Rewrite guide"), image: "arrow.clockwise" }]
+              ? [{ id: "rewrite", title: gt`Rewrite guide`, image: "arrow.clockwise" }]
               : []),
           ]}
           onPressAction={({ nativeEvent }) =>
@@ -58,7 +54,7 @@ export function GuideOutline({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Guide options")}
+            accessibilityLabel={gt`Guide options`}
             className="h-11 w-11 items-center justify-center rounded-full active:bg-grouped-card"
           >
             <SymbolView name="ellipsis" size={20} tintColorClassName="accent-icon-muted" />
@@ -78,10 +74,7 @@ export function GuideOutline({
           <Pressable
             key={`${guide.headSha}:${JSON.stringify(stop)}`}
             accessibilityRole="button"
-            accessibilityLabel={gt("Stop {position}: {title}", {
-              position: position + 1,
-              title: stop.title,
-            })}
+            accessibilityLabel={gt`Stop ${{ position: position + 1 }}: ${{ title: stop.title }}`}
             onPress={() => onOpen(position)}
             className="flex-row gap-4 active:opacity-60"
           >
@@ -100,7 +93,7 @@ export function GuideOutline({
                   <SymbolView name="eye" size={14} tintColorClassName="accent-warning-foreground" />
                 ) : null}
                 <Text className="shrink text-xs text-foreground-muted" numberOfLines={1}>
-                  {filename ?? gt("Context", { $context: "guide stop with no file" })}
+                  {filename ?? gt({ context: "guide stop with no file" })`Context`}
                   {paths.length > 1 ? ` +${paths.length - 1}` : ""}
                 </Text>
               </View>
@@ -113,12 +106,7 @@ export function GuideOutline({
       })}
       {guide.stops.length ? (
         <View className="self-end">
-          <Button
-            label={gt("Start tour")}
-            tone="text"
-            onPress={() => onOpen(0)}
-            icon="arrow.right"
-          />
+          <Button label={gt`Start tour`} tone="text" onPress={() => onOpen(0)} icon="arrow.right" />
         </View>
       ) : null}
     </View>

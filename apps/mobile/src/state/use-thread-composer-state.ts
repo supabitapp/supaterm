@@ -122,7 +122,7 @@ import { enqueueThreadOutboxMessage } from "./thread-outbox";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
 import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
-import { msg, useLocale, useMessages } from "gt-react-native";
+import { msg, useLocale, useMessages, plural, part } from "gt-react-native";
 import { m } from "../i18n/messages";
 
 const EMPTY_QUEUE_WORKFLOW_ATOM = Atom.make<null>(null).pipe(
@@ -159,10 +159,13 @@ export function appendReviewCommentToDraft(input: {
     if (rejectedCount > 0) {
       setPendingConnectionError(
         m(
-          msg(
-            "{count, plural, one {{count} comment attachment was not added. Messages can contain at most {max} attachments.} other {{count} comment attachments were not added. Messages can contain at most {max} attachments.}}",
-            { count: rejectedCount, max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS },
-          ),
+          msg`${plural(
+            { count: rejectedCount },
+            {
+              one: part`${{ count: rejectedCount }} comment attachment was not added. Messages can contain at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments.`,
+              other: part`${{ count: rejectedCount }} comment attachments were not added. Messages can contain at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments.`,
+            },
+          )}`,
         ),
       );
     }
@@ -459,9 +462,7 @@ export function useThreadComposerState() {
       Dialog.alert(
         m(msg("Too many attachments")),
         m(
-          msg("Remove attachments until there are at most {max}.", {
-            max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-          }),
+          msg`Remove attachments until there are at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}.`,
         ),
       );
       return;
@@ -471,10 +472,7 @@ export function useThreadComposerState() {
       Dialog.alert(
         m(msg("Queued message not updated")),
         m(
-          msg("A queued message can't move to a side chat. Remove {side} or {btw} to save it.", {
-            side: "/side",
-            btw: "/btw",
-          }),
+          msg`A queued message can't move to a side chat. Remove ${{ side: "/side" }} or ${{ btw: "/btw" }} to save it.`,
         ),
       );
       return;
@@ -647,9 +645,7 @@ export function useThreadComposerState() {
       Dialog.alert(
         m(msg("Too many attachments")),
         m(
-          msg("Remove attachments until there are at most {max}.", {
-            max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-          }),
+          msg`Remove attachments until there are at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}.`,
         ),
       );
       return null;
@@ -687,7 +683,7 @@ export function useThreadComposerState() {
         return null;
       if (thread.activeProviderThreadId === null) {
         Dialog.alert(
-          m(msg("Start a {provider} thread first", { provider: "Codex" })),
+          m(msg`Start a ${{ provider: "Codex" }} thread first`),
           m(msg("Send a message before you submit feedback.")),
         );
         return null;

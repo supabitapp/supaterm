@@ -353,11 +353,11 @@ export function UsageProviderChart({
   const ariaLabel =
     resolution === "hour"
       ? metric === "tokens"
-        ? gt("Hourly processed tokens by provider")
-        : gt("Hourly cost by provider")
+        ? gt`Hourly processed tokens by provider`
+        : gt`Hourly cost by provider`
       : metric === "tokens"
-        ? gt("Daily processed tokens by provider")
-        : gt("Daily cost by provider");
+        ? gt`Daily processed tokens by provider`
+        : gt`Daily cost by provider`;
 
   if (resolution === "day" && periods.length >= CALENDAR_MIN_DAYS) {
     return (
@@ -379,8 +379,8 @@ export function UsageProviderChart({
           <>
             <span aria-hidden className="w-3 border-t border-dashed border-muted-foreground" />
             {resolution === "hour"
-              ? gt("{value} hourly average", { value: format(average) })
-              : gt("{value} daily average", { value: format(average) })}
+              ? gt`${{ value: format(average) }} hourly average`
+              : gt`${{ value: format(average) }} daily average`}
           </>
         ) : null}
       </div>
@@ -483,7 +483,7 @@ export function UsageProviderChart({
           <caption>{ariaLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">{resolution === "hour" ? gt("Hour") : gt("Day")}</th>
+              <th scope="col">{resolution === "hour" ? gt`Hour` : gt`Day`}</th>
               {providers.map((provider) => (
                 <th key={provider} scope="col">
                   {PROVIDER_PRESENTATION[provider].label}

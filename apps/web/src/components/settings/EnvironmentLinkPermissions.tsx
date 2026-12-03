@@ -142,7 +142,7 @@ function SourceLinkRow({
     });
     setBusy(false);
     if (result._tag === "MintFailed" || result._tag === "LinkFailed") {
-      failureToast(gt("Could not link the environment"), result.failure);
+      failureToast(gt`Could not link the environment`, result.failure);
     }
   };
   const forget = async () => {
@@ -156,34 +156,21 @@ function SourceLinkRow({
       if (result.value.removed && result.value.endedThere !== true) {
         toastManager.add({
           type: "warning",
-          title: gt("{label} did not answer", { label: target.label }),
-          description: gt(
-            'Revoke "Supaterm · {source}" in {target}\'s Sharing & access to end the session there too.',
-            { source: source.label, target: target.label },
-          ),
+          title: gt`${{ label: target.label }} did not answer`,
+          description: gt`Revoke "Supaterm · ${{ source: source.label }}" in ${{ target: target.label }}'s Sharing & access to end the session there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt("Could not forget the link"), squashAtomCommandFailure(result));
+      failureToast(gt`Could not forget the link`, squashAtomCommandFailure(result));
     }
   };
   const choose = async (next: LinkChoice) => {
     if (busy || next === row.value) return;
     const confirmation =
       next === LINK_OFF
-        ? gt(
-            "Stop agents on {source} from working on {target}? {source} forgets the link, and its session on {target} ends too if it answers.",
-            { source: source.label, target: target.label },
-          )
+        ? gt`Stop agents on ${{ source: source.label }} from working on ${{ target: target.label }}? ${{ source: source.label }} forgets the link, and its session on ${{ target: target.label }} ends too if it answers.`
         : row.linked
-          ? gt(
-              "Let agents on {source} work on {target} at {access}? {source} links again with a new code. Its old session stays in {target}'s Sharing & access until you revoke it there, and a task starting over the old link right now may need starting again.",
-              {
-                source: source.label,
-                target: target.label,
-                access: messages(accessConfig[next].label),
-              },
-            )
+          ? gt`Let agents on ${{ source: source.label }} work on ${{ target: target.label }} at ${{ access: messages(accessConfig[next].label) }}? ${{ source: source.label }} links again with a new code. Its old session stays in ${{ target: target.label }}'s Sharing & access until you revoke it there, and a task starting over the old link right now may need starting again.`
           : null;
     if (
       confirmation !== null &&
@@ -241,13 +228,13 @@ function SourceLinkRow({
               {row.value === null
                 ? "…"
                 : row.value === LINK_OFF
-                  ? gt("Off", { $context: "agent link turned off" })
+                  ? gt({ context: "agent link turned off" })`Off`
                   : messages(accessConfig[row.value].label)}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
             <SelectItem value={LINK_OFF} disabled={!row.canForget}>
-              {gt("Off", { $context: "agent link turned off" })}
+              {gt({ context: "agent link turned off" })`Off`}
             </SelectItem>
             {AuthMcpClientAccess.literals.map((option) => (
               <LinkAccessOption

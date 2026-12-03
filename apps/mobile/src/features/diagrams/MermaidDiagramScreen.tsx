@@ -70,21 +70,21 @@ export function MermaidDiagramScreen(props: StaticScreenProps<MermaidDiagramRout
         onBack={() => navigation.goBack()}
         actions={[
           {
-            accessibilityLabel: gt("Zoom out"),
+            accessibilityLabel: gt`Zoom out`,
             icon: "minus.magnifyingglass",
             disabled: zoom <= PREVIEW_ZOOM.min,
             separateBackground: false,
             onPress: () => setZoom(stepPreviewZoom(zoom, -1)),
           },
           {
-            accessibilityLabel: gt("Reset zoom"),
+            accessibilityLabel: gt`Reset zoom`,
             icon: "arrow.uturn.backward",
             disabled: zoom === 1,
             separateBackground: false,
             onPress: () => setZoom(1),
           },
           {
-            accessibilityLabel: gt("Zoom in"),
+            accessibilityLabel: gt`Zoom in`,
             icon: "plus.magnifyingglass",
             disabled: zoom >= PREVIEW_ZOOM.max,
             separateBackground: false,

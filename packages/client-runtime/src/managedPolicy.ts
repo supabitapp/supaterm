@@ -5,13 +5,13 @@ import {
 } from "@supaterm/contracts";
 import { cliReleaseChannelOf } from "@supaterm/shared/cliRelease";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { managedNightlyDeniedMessage, managedUpdatesDenial } from "./contractLabels.ts";
 
 /** The reason a control the policy pins shows: "Managed by Example Corp." */
-export function managedByMessage(organization: string, resolve: MFunctionType = mFallback): string {
-  return resolve(msg("Managed by {organization}.", { organization }));
+export function managedByMessage(organization: string, resolve: M = mFallback): string {
+  return resolve(msg`Managed by ${{ organization }}.`);
 }
 
 /**
@@ -46,7 +46,7 @@ export function managedSettingLock(
 export function managedSettingDenial(
   policies: Iterable<ManagedPolicySummary | undefined>,
   paths: ReadonlyArray<string>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | undefined {
   const lock = managedSettingLock(policies, paths);
   return lock === undefined ? undefined : managedByMessage(lock.organization, resolve);
@@ -66,7 +66,7 @@ export interface ManagedInstanceLocks {
 export function managedInstanceLocks(
   policy: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ManagedInstanceLocks | undefined {
   const paths = policy?.limits?.providers?.lockedInstanceFields?.[driver];
   if (policy === undefined || paths === undefined || paths.length === 0) return undefined;
@@ -87,7 +87,7 @@ export function managedInstanceLocks(
 export function managedServerUpdateDenial(
   policy: ManagedPolicySummary | undefined,
   targetVersion: string | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | undefined {
   return (
     managedUpdatesDenial(policy, resolve) ??

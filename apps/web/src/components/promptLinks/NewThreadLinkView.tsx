@@ -131,7 +131,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       replace: true,
     }).catch(() => null);
     if (opened === null) {
-      setState({ status: "failed", message: gt("Supaterm could not open a new thread.") });
+      setState({ status: "failed", message: gt`Supaterm could not open a new thread.` });
       return;
     }
     setState({ status: "opened" });
@@ -179,7 +179,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (project === null) {
       setState({
         status: "failed",
-        message: gt("None of your machines can start a thread without a project right now."),
+        message: gt`None of your machines can start a thread without a project right now.`,
       });
       return;
     }
@@ -197,9 +197,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
       setState({
         status: "failed",
-        message: gt(
-          "This machine cannot clone from a link. Update Supaterm on it, or clone the repository from the command palette.",
-        ),
+        message: gt`This machine cannot clone from a link. Update Supaterm on it, or clone the repository from the command palette.`,
       });
       return;
     }
@@ -227,8 +225,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Clone failed"),
-            description: error instanceof Error ? error.message : gt("An error occurred."),
+            title: gt`Clone failed`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
           }),
         );
       }
@@ -242,17 +240,15 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (project === null) {
       setState({
         status: "failed",
-        message: gt("The clone started, but its project did not appear."),
+        message: gt`The clone started, but its project did not appear.`,
       });
       return;
     }
     if (link.kind === "pull-request") {
       setState({
         status: "failed",
-        title: gt("Cloning {repository}", {
-          repository: `${repository.owner}/${repository.name}`,
-        }),
-        message: gt("Open this link again when the clone finishes."),
+        title: gt`Cloning ${{ repository: `${repository.owner}/${repository.name}` }}`,
+        message: gt`Open this link again when the clone finishes.`,
       });
       return;
     }
@@ -334,10 +330,10 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
 
   switch (state.status) {
     case "opening":
-      return <LinkPage title={gt("Opening the link...")} />;
+      return <LinkPage title={gt`Opening the link...`} />;
     case "opened":
       return (
-        <LinkPage title={gt("This link is open")}>
+        <LinkPage title={gt`This link is open`}>
           <Button
             size="sm"
             variant="outline"
@@ -353,24 +349,21 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       );
     case "failed":
       return (
-        <LinkPage
-          title={state.title ?? gt("Could not open the link")}
-          description={state.message}
-        />
+        <LinkPage title={state.title ?? gt`Could not open the link`} description={state.message} />
       );
     case "missing-repository": {
       const name = `${state.repository.owner}/${state.repository.name}`;
       return (
         <LinkPage
-          title={gt("You don't have {repository}", { repository: name })}
-          description={gt("Clone it to work on it here, or start without a project.")}
+          title={gt`You don't have ${{ repository: name }}`}
+          description={gt`Clone it to work on it here, or start without a project.`}
         >
           <Button
             size="sm"
             className="min-w-0 max-w-full shrink"
             onClick={() => void cloneRepository(state.repository)}
           >
-            <span className="truncate">{gt("Clone {repository}", { repository: name })}</span>
+            <span className="truncate">{gt`Clone ${{ repository: name }}`}</span>
           </Button>
           <Button size="sm" variant="outline" onClick={() => void openWithoutProject()}>
             <T>Use without project</T>
@@ -415,10 +408,8 @@ function PullRequestLinkCheckout({
   const { owner, name, number } = link.pullRequest;
   return (
     <LinkPage
-      title={gt("Check out {pullRequest}?", { pullRequest: `${owner}/${name}#${number}` })}
-      description={gt(
-        "This puts the pull request's code in a new worktree and runs your project's setup script on it.",
-      )}
+      title={gt`Check out ${{ pullRequest: `${owner}/${name}#${number}` }}?`}
+      description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
     >
       <Button
         size="sm"
@@ -430,7 +421,7 @@ function PullRequestLinkCheckout({
           )
         }
       >
-        {handoff !== null ? gt("Checking out...") : gt("Check out")}
+        {handoff !== null ? gt`Checking out...` : gt`Check out`}
       </Button>
     </LinkPage>
   );

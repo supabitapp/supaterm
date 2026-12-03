@@ -171,7 +171,7 @@ export function usePullRequestThreads(
           },
         )
       )
-        throw new Error(gt("Remove some context from this thread's draft, then try again."));
+        throw new Error(gt`Remove some context from this thread's draft, then try again.`);
       const withContext = getComposerDraftSnapshot(draftKey);
       setComposerDraftText(
         draftKey,
@@ -186,7 +186,7 @@ export function usePullRequestThreads(
       if (thread) openThread(thread);
       else
         openThreadRoute({
-          draft: { draftId: draftKey, title: gt("Ask about #{number}", { number: pr.number }) },
+          draft: { draftId: draftKey, title: gt`Ask about #${{ number: pr.number }}` },
         });
     });
     pending.current = false;
@@ -194,8 +194,8 @@ export function usePullRequestThreads(
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Couldn't open a thread"),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Couldn't open a thread`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
     }
   };

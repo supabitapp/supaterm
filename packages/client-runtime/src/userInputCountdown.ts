@@ -1,10 +1,10 @@
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function userInputCountdown(
   deadline: string | null | undefined,
   now: number,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (deadline == null) return null;
   const expiresAt = Date.parse(deadline);
@@ -20,8 +20,8 @@ export function userInputCountdown(
   const time = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
   return {
     state: remaining <= 20 ? ("warning" as const) : ("counting" as const),
-    text: resolve(msg("Closes in {time}", { time })),
+    text: resolve(msg`Closes in ${{ time }}`),
     shortText: time,
-    label: resolve(msg("Question closes without an answer in {remaining} seconds.", { remaining })),
+    label: resolve(msg`Question closes without an answer in ${{ remaining }} seconds.`),
   };
 }

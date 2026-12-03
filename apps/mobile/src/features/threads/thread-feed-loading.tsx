@@ -18,7 +18,7 @@ export function ThreadFeedLoading(props: {
   return (
     <View
       accessible
-      accessibilityLabel={gt("Loading conversation")}
+      accessibilityLabel={gt`Loading conversation`}
       accessibilityState={{ busy: true }}
       pointerEvents="none"
       style={{

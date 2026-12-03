@@ -41,7 +41,7 @@ export function ThreadQueueMessage(props: {
       ? [
           {
             id: "steer",
-            title: gt("Send now"),
+            title: gt`Send now`,
             attributes: { disabled: !props.controls.canSend },
             image: "arrow.up",
           },
@@ -49,13 +49,13 @@ export function ThreadQueueMessage(props: {
       : []),
     {
       id: "edit",
-      title: gt("Edit", { $context: "verb, edits the queued message" }),
+      title: gt({ context: "verb, edits the queued message" })`Edit`,
       attributes: { disabled: !props.controls.canEdit },
       image: "pencil",
     },
     {
       id: "remove",
-      title: gt("Remove", { $context: "verb, removes the queued message" }),
+      title: gt({ context: "verb, removes the queued message" })`Remove`,
       attributes: { disabled: !props.controls.canDismiss, destructive: true },
       image: "trash",
     },
@@ -63,7 +63,7 @@ export function ThreadQueueMessage(props: {
   const accessibilityProps = {
     accessibilityRole: "button" as const,
     accessibilityLabel: props.title,
-    accessibilityHint: gt("Opens this message in the composer. Touch and hold for more actions."),
+    accessibilityHint: gt`Opens this message in the composer. Touch and hold for more actions.`,
     accessibilityState: { disabled: !props.controls.canOpen },
     accessibilityActions: actions.flatMap((action) =>
       action.attributes.disabled ? [] : [{ name: action.id, label: action.title }],
@@ -149,16 +149,15 @@ function QueuedRunSender(props: {
       ? {
           icon: "calendar.badge.clock" as const,
           label:
-            tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ??
-            gt("Automation"),
+            tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ?? gt`Automation`,
         }
       : attribution === "agent"
         ? {
             icon: "bubble.left.and.bubble.right" as const,
-            label: senderShell?.title.trim() || linkedSender?.title.trim() || gt("Agent"),
+            label: senderShell?.title.trim() || linkedSender?.title.trim() || gt`Agent`,
           }
         : attribution === "supaterm"
-          ? { icon: null, label: gt("Sent by Supaterm") }
+          ? { icon: null, label: gt`Sent by Supaterm` }
           : null;
   if (sender === null) return null;
   return (
@@ -257,7 +256,7 @@ function QueueAttachmentThumbnail(props: {
     // Its own press target, so tapping an image previews it instead of editing the message.
     <Pressable
       accessibilityRole="imagebutton"
-      accessibilityLabel={gt("Open {name}", { name: props.attachment.name })}
+      accessibilityLabel={gt`Open ${{ name: props.attachment.name }}`}
       hitSlop={6}
       onPress={props.onPress}
       className="active:opacity-70"

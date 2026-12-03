@@ -35,7 +35,7 @@ import {
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useShallow } from "zustand/react/shallow";
 import { JumpHintBadge, SidebarDraftDiscardButton, draftPenClassName } from "./SidebarThreadRow";
-import { useGT } from "gt-react";
+import { useGT, plural, part } from "gt-react";
 
 const DRAFTS_SHELF_EXPANDED_KEY = "supaterm:sidebar:drafts-expanded";
 
@@ -115,12 +115,16 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
       ? promptPreview
       : attachmentCount === 0 && props.terminalLabel !== null
         ? props.terminalLabel
-        : gt("{count, plural, one {{count} attachment} other {{count} attachments}}", {
-            count: attachmentCount,
-          });
+        : gt`${plural(
+            { count: attachmentCount },
+            {
+              one: part`${{ count: attachmentCount }} attachment`,
+              other: part`${{ count: attachmentCount }} attachments`,
+            },
+          )}`;
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
-    statusLabel: gt("Unsent draft"),
+    statusLabel: gt`Unsent draft`,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -209,7 +213,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         </TooltipTrigger>
         <ThreadHoverCardPopup side="right" align="start" sideOffset={4}>
           <ThreadHoverCard title={preview}>
-            <div>{gt("Unsent draft")}</div>
+            <div>{gt`Unsent draft`}</div>
             {props.projectDisplayName ? <div>{props.projectDisplayName}</div> : null}
           </ThreadHoverCard>
         </ThreadHoverCardPopup>
@@ -348,9 +352,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             weight="normal"
             data-testid="sidebar-drafts-shelf-toggle"
           >
-            {props.drafts.expanded
-              ? gt("Drafts")
-              : gt("Drafts ({count})", { count: draftIds.length })}
+            {props.drafts.expanded ? gt`Drafts` : gt`Drafts (${{ count: draftIds.length }})`}
           </CollapsibleSectionHeader>
         </li>
         {drafts.map(({ composer, draftId, session }) => {

@@ -38,12 +38,12 @@ export function ProjectActionsList({
             <span className="min-w-0 truncate">{script.name}</span>
             {script.runOnWorktreeCreate ? (
               <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground">
-                {gt("setup", { $context: "badge, action runs when a worktree is created" })}
+                {gt({ context: "badge, action runs when a worktree is created" })`setup`}
               </span>
             ) : null}
             {script.runOnDone ? (
               <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground">
-                {gt("on Done", { $context: "badge, action runs when the thread is marked Done" })}
+                {gt({ context: "badge, action runs when the thread is marked Done" })`on Done`}
               </span>
             ) : null}
             {script.previewUrl ? (
@@ -61,7 +61,7 @@ export function ProjectActionsList({
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt("Edit {name}", { name: script.name })}
+                aria-label={gt`Edit ${{ name: script.name }}`}
                 disabled={disabled}
                 onClick={() => onEdit(script)}
               >

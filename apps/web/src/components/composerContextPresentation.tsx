@@ -58,7 +58,7 @@ import {
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
-import { T, useGT, useMessages, msg } from "gt-react";
+import { T, useGT, useMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export interface ComposerImageContextAttachment extends Omit<ComposerImageAttachment, "file"> {
@@ -249,7 +249,7 @@ function useUploadStatusSuffix(
 ): string | null {
   const gt = useGT();
   const progress = useAttachmentUploadProgress(key, upload);
-  if (upload?.status === "failed") return gt("upload failed");
+  if (upload?.status === "failed") return gt`upload failed`;
   return progress;
 }
 
@@ -320,8 +320,8 @@ function FileContextChip(props: {
       suffix={suffix}
       accessibleLabel={
         isVideo && !needsReattach
-          ? gt("Preview video attachment, {name}, {size}", { name: props.record.name, size })
-          : gt("File attachment, {name}, {size}", { name: props.record.name, size })
+          ? gt`Preview video attachment, ${{ name: props.record.name }}, ${{ size }}`
+          : gt`File attachment, ${{ name: props.record.name }}, ${{ size }}`
       }
       onOpen={
         !needsReattach
@@ -331,9 +331,7 @@ function FileContextChip(props: {
       }
       tooltip={
         needsReattach
-          ? gt("{name} was not saved with this draft. Attach it again to send it.", {
-              name: props.record.name,
-            })
+          ? gt`${{ name: props.record.name }} was not saved with this draft. Attach it again to send it.`
           : attachmentTooltip(props.record, props.upload)
       }
     />
@@ -367,36 +365,28 @@ function previewAnnotationTooltip(
   if (annotation.elements.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} element} other {{count} elements}}", {
-          count: annotation.elements.length,
-        }),
+        msg`${plural({ count: annotation.elements.length }, { one: part`${{ count: annotation.elements.length }} element`, other: part`${{ count: annotation.elements.length }} elements` })}`,
       ),
     );
   }
   if (annotation.regions.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} region} other {{count} regions}}", {
-          count: annotation.regions.length,
-        }),
+        msg`${plural({ count: annotation.regions.length }, { one: part`${{ count: annotation.regions.length }} region`, other: part`${{ count: annotation.regions.length }} regions` })}`,
       ),
     );
   }
   if (annotation.strokes.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} drawing} other {{count} drawings}}", {
-          count: annotation.strokes.length,
-        }),
+        msg`${plural({ count: annotation.strokes.length }, { one: part`${{ count: annotation.strokes.length }} drawing`, other: part`${{ count: annotation.strokes.length }} drawings` })}`,
       ),
     );
   }
   if (annotation.styleChanges.length > 0) {
     targets.push(
       resolve(
-        msg("{count, plural, one {{count} style change} other {{count} style changes}}", {
-          count: annotation.styleChanges.length,
-        }),
+        msg`${plural({ count: annotation.styleChanges.length }, { one: part`${{ count: annotation.styleChanges.length }} style change`, other: part`${{ count: annotation.styleChanges.length }} style changes` })}`,
       ),
     );
   }
@@ -442,7 +432,7 @@ function ComposerPreviewAnnotationDetails({
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
-          alt={gt("Annotated preview crop")}
+          alt={gt`Annotated preview crop`}
           className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
         />
       ) : (
@@ -495,7 +485,7 @@ function UnresolvedContextChip(props: { label: string }) {
   return (
     <UnresolvedChip
       label={props.label}
-      tooltip={gt("This context is no longer available. Remove it or attach it again.")}
+      tooltip={gt`This context is no longer available. Remove it or attach it again.`}
     />
   );
 }

@@ -50,8 +50,8 @@ export function usePullRequestMaintainerEdits(
       playOutcomeHaptic(false);
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        gt("Could not save maintainer access"),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Could not save maintainer access`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
       return;
     }
@@ -62,10 +62,8 @@ export function usePullRequestMaintainerEdits(
     value,
     saving,
     subtitle: saving
-      ? gt("Saving…")
-      : gt(
-          "Maintainers can push to this branch. If your fork has workflows, this can also give access to its secrets.",
-        ),
+      ? gt`Saving…`
+      : gt`Maintainers can push to this branch. If your fork has workflows, this can also give access to its secrets.`,
     toggle: () => void save(!value),
   };
 }

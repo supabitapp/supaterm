@@ -88,9 +88,7 @@ export function UseInAnotherAppDialog({
       setError(
         failure instanceof Error
           ? failure.message
-          : gt("Could not get a code from {environment}. Try again.", {
-              environment: environment.label,
-            }),
+          : gt`Could not get a code from ${{ environment: environment.label }}. Try again.`,
       );
     }
   };
@@ -118,7 +116,7 @@ export function UseInAnotherAppDialog({
       />
       <DialogPopup className="max-w-md" showCloseButton={!pending}>
         <DialogHeader>
-          <DialogTitle>{gt("Use Supaterm in another app (MCP)")}</DialogTitle>
+          <DialogTitle>{gt`Use Supaterm in another app (MCP)`}</DialogTitle>
           <DialogDescription>
             <T>
               Add the URL to the app, then enter the code on the sign-in page it opens. The code
@@ -130,7 +128,7 @@ export function UseInAnotherAppDialog({
           {mcpUrl ? <CopyRow label="URL" value={mcpUrl} /> : null}
           <div className="space-y-2">
             <span id="mcp-approval-access-label" className="block text-sm font-medium">
-              {gt("What can the app do?")}
+              {gt`What can the app do?`}
             </span>
             <RadioGroup
               aria-labelledby="mcp-approval-access-label"
@@ -172,7 +170,7 @@ export function UseInAnotherAppDialog({
             onClick={() => void mint()}
           >
             {pending ? <Spinner /> : null}
-            {pending ? gt("Getting code…") : code ? gt("New code") : gt("Get code")}
+            {pending ? gt`Getting code…` : code ? gt`New code` : gt`Get code`}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -206,11 +204,11 @@ function LinkedLine({
       link.label;
     // A forwarded call keeps the lower of the app's level and the link's own.
     const level = levelRank(link.access) < levelRank(access) ? link.access : access;
-    return `${name} · ${link.status === "expired" ? gt("Expired") : m(accessConfig[level].label)}`;
+    return `${name} · ${link.status === "expired" ? gt`Expired` : m(accessConfig[level].label)}`;
   });
   return (
     <p className="text-xs text-muted-foreground">
-      {gt("Linked: {environments}", { environments: named.join(", ") })}
+      {gt`Linked: ${{ environments: named.join(", ") }}`}
     </p>
   );
 }
@@ -234,13 +232,9 @@ function ApprovalCode({
     );
   return (
     <div className="space-y-1.5">
-      <CopyRow label={gt("Code", { $context: "approval code" })} value={code.credential} />
+      <CopyRow label={gt({ context: "approval code" })`Code`} value={code.credential} />
       <p className="text-xs text-muted-foreground">
-        {gt("Approves {level} · one use · expires {minutes}:{seconds}", {
-          level: m(accessConfig[access].label),
-          minutes: Math.floor(left / 60),
-          seconds: String(left % 60).padStart(2, "0"),
-        })}
+        {gt`Approves ${{ level: m(accessConfig[access].label) }} · one use · expires ${{ minutes: Math.floor(left / 60) }}:${{ seconds: String(left % 60).padStart(2, "0") }}`}
       </p>
     </div>
   );
@@ -257,7 +251,7 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt("Copy {label}", { label })}
+        aria-label={gt`Copy ${{ label }}`}
         onClick={() => copyToClipboard(value, undefined)}
       >
         <Icon className="size-3.5" />

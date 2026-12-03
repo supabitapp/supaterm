@@ -18,7 +18,7 @@ import {
 import { formatShortcutLabel, shortcutForContext, shortcutKeyFromEvent } from "../../keybindings";
 import { isMacPlatform } from "../../lib/utils";
 import { METRIC_OPTIONS, WINDOW_OPTIONS } from "../usage/usageShortcuts";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -242,7 +242,7 @@ export function keybindingConflictLabels(
 
 export interface KeybindingGroup {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
   readonly rows: ReadonlyArray<KeybindingRow>;
 }
 
@@ -455,22 +455,20 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
     return resolve(msg("Queue: Edit Last Queued Message"));
   if (command === "thread.copyReference") return resolve(msg("Pull Request: Copy Link or Thread"));
   const usageMetric = METRIC_OPTIONS.find((option) => option.command === command);
-  if (usageMetric) return resolve(msg("Usage: {metric}", { metric: resolve(usageMetric.label) }));
+  if (usageMetric) return resolve(msg`Usage: ${{ metric: resolve(usageMetric.label) }}`);
   const usagePeriod = WINDOW_OPTIONS.find((option) => option.command === command);
   if (usagePeriod) {
-    return resolve(msg("Usage: Period: {period}", { period: resolve(usagePeriod.label) }));
+    return resolve(msg`Usage: Period: ${{ period: resolve(usagePeriod.label) }}`);
   }
   if (command === "view.reopenClosed") return resolve(msg("Reopen Closed Tab or Pane"));
   if (command.startsWith("pane.focus."))
-    return resolve(msg("Pane: Focus Pane {n}", { n: command.slice("pane.focus.".length) }));
+    return resolve(msg`Pane: Focus Pane ${{ n: command.slice("pane.focus.".length) }}`);
   if (command === "preview.focusUrl") return resolve(msg("Preview: Focus URL"));
   if (command === "preview.find") return resolve(msg("Preview: Find on Page"));
   const raw = String(command);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return resolve(
-      msg("Run Script: {name}", {
-        name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)),
-      }),
+      msg`Run Script: ${{ name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) }}`,
     );
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");

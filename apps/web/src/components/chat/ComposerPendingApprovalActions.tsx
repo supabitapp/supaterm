@@ -10,6 +10,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { msg, useGT, useMessages } from "gt-react";
+import type { Unresolved } from "~/i18n/messages";
 
 interface ComposerPendingApprovalActionsProps {
   presentation?: "composer" | "inline";
@@ -27,18 +28,18 @@ interface ComposerPendingApprovalActionsProps {
 const DEFAULT_APPROVAL_OPTIONS = [
   {
     decision: "cancel",
-    label: msg("Cancel", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Cancel`,
   },
   {
     decision: "decline",
-    label: msg("Decline", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Decline`,
   },
   { decision: "acceptForSession", label: msg("Always allow this session") },
   {
     decision: "accept",
-    label: msg("Approve", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Approve`,
   },
-] satisfies ReadonlyArray<ProviderApprovalOption>;
+] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
   presentation = "composer",
@@ -46,13 +47,15 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   isResponding,
   canRespond,
   disabled = false,
-  options = DEFAULT_APPROVAL_OPTIONS,
+  options: providerOptions,
   onRespondToApproval,
 }: ComposerPendingApprovalActionsProps) {
   const gt = useGT();
   const m = useMessages();
   // Provider options carry server-authored labels; only the built-in defaults are translated.
-  const optionLabel = (label: string) => (options === DEFAULT_APPROVAL_OPTIONS ? m(label) : label);
+  const options: ReadonlyArray<ProviderApprovalOption> =
+    providerOptions ??
+    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const primaryOptions = options.filter(
     (option) => option.decision === "decline" || option.decision === "accept",
   );
@@ -77,7 +80,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <>
             {option.warning ? <TriangleAlertIcon className="size-3 shrink-0" /> : null}
             <span className={presentation === "inline" ? "whitespace-normal" : "max-w-40 truncate"}>
-              {optionLabel(option.label)}
+              {option.label}
             </span>
           </>
         );
@@ -115,14 +118,14 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
             disabled={unavailable}
             render={
               presentation === "inline" ? (
-                <InlineButton tone="muted" aria-label={gt("More approval options")} />
+                <InlineButton tone="muted" aria-label={gt`More approval options`} />
               ) : (
-                <Button size="icon-xs" variant="outline" aria-label={gt("More approval options")} />
+                <Button size="icon-xs" variant="outline" aria-label={gt`More approval options`} />
               )
             }
           >
             {presentation === "inline" ? (
-              gt("More", { $context: "button that opens more approval options" })
+              gt({ context: "button that opens more approval options" })`More`
             ) : (
               <EllipsisIcon />
             )}
@@ -139,9 +142,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                   }}
                 >
                   {option.warning ? <TriangleAlertIcon className="size-3 text-warning" /> : null}
-                  <span className="min-w-0 whitespace-normal wrap-break-word">
-                    {optionLabel(option.label)}
-                  </span>
+                  <span className="min-w-0 whitespace-normal wrap-break-word">{option.label}</span>
                 </MenuItem>
               );
               return option.warning ? (

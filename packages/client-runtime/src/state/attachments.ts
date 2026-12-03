@@ -18,8 +18,8 @@ import {
   runAtomCommand,
   type AtomCommand,
 } from "./runtime.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export function createAttachmentEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -213,17 +213,15 @@ export function formatAttachmentSize(sizeBytes: number): string {
 export function fileAttachmentTooLargeMessage(
   name: string,
   maxUploadBytes: number,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const size =
     maxUploadBytes >= 1024 * 1024 && maxUploadBytes % (1024 * 1024) === 0
-      ? resolve(msg("{count} MB", { count: maxUploadBytes / (1024 * 1024) }))
+      ? resolve(msg`${{ count: maxUploadBytes / (1024 * 1024) }} MB`)
       : maxUploadBytes >= 1024 && maxUploadBytes % 1024 === 0
-        ? resolve(msg("{count} KB", { count: maxUploadBytes / 1024 }))
+        ? resolve(msg`${{ count: maxUploadBytes / 1024 }} KB`)
         : resolve(
-            msg("{count, plural, one {{count} byte} other {{count} bytes}}", {
-              count: maxUploadBytes,
-            }),
+            msg`${plural({ count: maxUploadBytes }, { one: part`${{ count: maxUploadBytes }} byte`, other: part`${{ count: maxUploadBytes }} bytes` })}`,
           );
-  return resolve(msg("''{name}'' exceeds the {size} attachment limit.", { name, size }));
+  return resolve(msg`'${{ name }}' exceeds the ${{ size }} attachment limit.`);
 }

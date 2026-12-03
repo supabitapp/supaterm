@@ -35,7 +35,7 @@ import {
 } from "./sheet-paint";
 import { externalUrl } from "./links";
 import { bufferedViewport, cachedViewport, retainCachedViewport } from "./sheet-viewport";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 const isSupersededError = Schema.is(SupersededError);
@@ -77,9 +77,13 @@ export default function Spreadsheet(props: {
         setPreview({ opened: { ...value, engine } });
         onDetails(
           m(
-            msg("{count, plural, one {{count} sheet} other {{count} sheets}}", {
-              count: value.tabs.length,
-            }),
+            msg`${plural(
+              { count: value.tabs.length },
+              {
+                one: part`${{ count: value.tabs.length }} sheet`,
+                other: part`${{ count: value.tabs.length }} sheets`,
+              },
+            )}`,
           ),
         );
       })
@@ -126,7 +130,7 @@ export default function Spreadsheet(props: {
       />
       <div
         role="tablist"
-        aria-label={gt("Sheets")}
+        aria-label={gt`Sheets`}
         className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2"
         onKeyDown={(event) => {
           // Focus moves before the worker confirms the selected sheet.

@@ -195,7 +195,7 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
           <Button
             size="icon-micro"
             variant="ghost-muted"
-            aria-label={gt("Background policy details")}
+            aria-label={gt`Background policy details`}
           >
             <InfoIcon className="size-3.5" />
           </Button>
@@ -401,7 +401,7 @@ export function SettingsRow({
       source === "project" || source === "mixed" ? (
         <SettingResetButton
           label={typeof title === "string" ? title : "override"}
-          tooltip={gt("Reset to inherited value")}
+          tooltip={gt`Reset to inherited value`}
           onClick={() => (onResetOverride ? onResetOverride() : clearOverrides(scopedKeys))}
         />
       ) : null
@@ -436,24 +436,22 @@ export function SettingsRow({
           .join(", ")
       : primaryEnvironment?.label;
     return environments
-      ? gt("This connection lacks permission to change settings on {environments}.", {
-          environments,
-        })
+      ? gt`This connection lacks permission to change settings on ${{ environments }}.`
       : context
-        ? gt("This connection lacks permission to change settings on the selected environment.")
-        : gt("This connection lacks permission to change settings on the primary environment.");
+        ? gt`This connection lacks permission to change settings on the selected environment.`
+        : gt`This connection lacks permission to change settings on the primary environment.`;
   };
   const unavailableReason = () => {
     if (!canWriteSettings) return lackingPermissionMessage();
     return context
-      ? gt("Reconnect the selected environment to change this setting.")
+      ? gt`Reconnect the selected environment to change this setting.`
       : messages(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE);
   };
   const lockedReason = () => {
     if (managedReason !== undefined) return managedReason;
     if (unavailable) return unavailableReason();
-    if (environmentWide) return gt("Environment-wide setting. Select an environment to change it.");
-    if (deviceReadOnly) return gt("Saved on this device. Select All projects to change it.");
+    if (environmentWide) return gt`Environment-wide setting. Select an environment to change it.`;
+    if (deviceReadOnly) return gt`Saved on this device. Select All projects to change it.`;
     return undefined;
   };
   const controlLockedReason = control ? lockedReason() : undefined;
@@ -471,19 +469,19 @@ export function SettingsRow({
       }),
     );
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
-    ? { state: "mixed", summary: gt("Mixed across selected environments") }
+    ? { state: "mixed", summary: gt`Mixed across selected environments` }
     : source === "project"
-      ? { state: "overridden", summary: gt("Overridden for this project") }
+      ? { state: "overridden", summary: gt`Overridden for this project` }
       : source === "supaterm.json"
-        ? { state: "inherited", summary: gt("Inherited from the repository's supaterm.json") }
+        ? { state: "inherited", summary: gt`Inherited from the repository's supaterm.json` }
         : source === "environment" && scopedKeys.length > 0
           ? {
               state: "inherited",
-              summary: gt("Inherited from {environment}", { environment: inheritedFrom }),
+              summary: gt`Inherited from ${{ environment: inheritedFrom }}`,
             }
           : customized
-            ? { state: "environment", summary: gt("Set on the environment") }
-            : { state: "default", summary: gt("Built-in default") };
+            ? { state: "environment", summary: gt`Set on the environment` }
+            : { state: "default", summary: gt`Built-in default` };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
       <SettingInheritance
@@ -575,9 +573,9 @@ export function SettingResetButton({
         variant="ghost-muted"
         disabled={disabled}
         icon={<UndoIcon className="size-3" />}
-        label={gt("Reset {title} to default", { title: label })}
-        confirmLabel={gt("Confirm reset {title}", { title: label })}
-        tooltip={tooltip ?? gt("Reset to default")}
+        label={gt`Reset ${{ title: label }} to default`}
+        confirmLabel={gt`Confirm reset ${{ title: label }}`}
+        tooltip={tooltip ?? gt`Reset to default`}
         confirmTooltip={confirmTooltip}
         onConfirm={onClick}
       />
@@ -590,7 +588,7 @@ export function SettingResetButton({
           <Button
             size="icon-micro"
             variant="ghost-muted"
-            aria-label={gt("Reset {title} to default", { title: label })}
+            aria-label={gt`Reset ${{ title: label }} to default`}
             disabled={disabled}
             onClick={(event) => {
               event.stopPropagation();
@@ -606,7 +604,7 @@ export function SettingResetButton({
           </Button>
         }
       />
-      <TooltipPopup side="top">{tooltip ?? gt("Reset to default")}</TooltipPopup>
+      <TooltipPopup side="top">{tooltip ?? gt`Reset to default`}</TooltipPopup>
     </Tooltip>
   );
 }

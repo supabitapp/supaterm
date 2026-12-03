@@ -69,7 +69,7 @@ export function SideChatHeaderActions(props: {
     if (result._tag === "Success") {
       useChatPaneStore.getState().unlinkSideChat({ kind: "server", threadRef });
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt("Could not promote the side chat"), result);
+      failureToast(gt`Could not promote the side chat`, result);
     }
   };
 
@@ -81,8 +81,8 @@ export function SideChatHeaderActions(props: {
       const confirmed = await settlePromise(() =>
         api.dialogs.confirm(
           [
-            gt('Delete side chat "{title}"?', { title: shell.title }),
-            gt("This permanently clears its conversation history."),
+            gt`Delete side chat "${{ title: shell.title }}"?`,
+            gt`This permanently clears its conversation history.`,
           ].join("\n"),
           { variant: "destructive" },
         ),
@@ -99,7 +99,7 @@ export function SideChatHeaderActions(props: {
       releaseComposerDraftUploads(threadRef);
       useComposerDraftStore.getState().clearDraftThread(threadRef);
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt("Could not delete the side chat"), result);
+      failureToast(gt`Could not delete the side chat`, result);
     }
   };
 
@@ -120,8 +120,8 @@ export function SideChatHeaderActions(props: {
         />
         <TooltipPopup side="bottom">
           {canAddToChat
-            ? gt("Adds this side chat to the main thread's next message.")
-            : gt("Available after the first message.")}
+            ? gt`Adds this side chat to the main thread's next message.`
+            : gt`Available after the first message.`}
         </TooltipPopup>
       </Tooltip>
       <Tooltip>
@@ -147,7 +147,7 @@ export function SideChatHeaderActions(props: {
             <Button
               variant="ghost-destructive"
               size="icon-xs"
-              aria-label={gt("Delete side chat")}
+              aria-label={gt`Delete side chat`}
               disabled={!canOperate || shell === null || busy}
               onClick={() => void deleteSideChat()}
             >

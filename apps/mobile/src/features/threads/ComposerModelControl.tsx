@@ -44,13 +44,13 @@ export function ComposerModelControl(props: {
       : descriptor && (descriptor.type === "boolean" || selectableChoices(descriptor).length > 0)
         ? typeof currentValue === "boolean"
           ? currentValue
-            ? gt("On")
-            : gt("Off")
+            ? gt`On`
+            : gt`Off`
           : (getProviderOptionCurrentLabel(
               descriptor,
               props.selectedModel,
               props.reportedModelSelection,
-            ) ?? gt("Default"))
+            ) ?? gt`Default`)
         : undefined;
   const badge = props.modelOption?.providerBadge;
   const providerNameLabel = badge
@@ -65,12 +65,12 @@ export function ComposerModelControl(props: {
 
   return (
     <ComposerInlineControl
-      accessibilityLabel={gt("Model and reasoning settings: {details}", {
+      accessibilityLabel={gt`Model and reasoning settings: ${{
         details: [props.label, badge?.showBadge ? badge.displayName : null, reasoningLabel]
           .filter(Boolean)
           .join(", "),
-      })}
-      accessibilityHint={gt("Choose a model and reasoning level")}
+      }}`}
+      accessibilityHint={gt`Choose a model and reasoning level`}
       compact
       disabled={props.disabled}
       emphasized

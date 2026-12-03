@@ -1222,10 +1222,7 @@ const requireQueuedEditModelApplied = Effect.fn(
   return yield* new EnvironmentRpcUnavailableError({
     environmentId: supervisor.target.environmentId,
     ...translatableMessage(
-      msg(
-        "Update Supaterm on {environment} to change a queued message's model. Your edit is still in the composer.",
-        { environment: supervisor.target.label },
-      ),
+      msg`Update Supaterm on ${{ environment: supervisor.target.label }} to change a queued message's model. Your edit is still in the composer.`,
     ),
   });
 });

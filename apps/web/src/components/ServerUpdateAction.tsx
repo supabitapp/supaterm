@@ -120,7 +120,7 @@ export function useServerUpdate() {
       if (!quiet) {
         toastManager.add({
           type: "error",
-          title: m(msg("{serverLabel} not updated", { serverLabel })),
+          title: m(msg`${{ serverLabel }} not updated`),
           description: denial,
         });
       }
@@ -149,7 +149,7 @@ export function useServerUpdate() {
       if (!quiet) {
         toastManager.add({
           type: "error",
-          title: m(msg("{serverLabel} update failed", { serverLabel })),
+          title: m(msg`${{ serverLabel }} update failed`),
           description: message,
         });
       }
@@ -159,26 +159,16 @@ export function useServerUpdate() {
       toastManager.add({
         type: "success",
         title: result.value.upToDate
-          ? m(msg("{serverLabel} is up to date", { serverLabel }))
-          : m(msg("{serverLabel} updated", { serverLabel })),
+          ? m(msg`${{ serverLabel }} is up to date`)
+          : m(msg`${{ serverLabel }} updated`),
         description:
           "upToDate" in result.value && result.value.upToDate
             ? m(
-                msg("Desktop app is current on its release feed at {version}.", {
-                  version: result.value.targetVersion,
-                }),
+                msg`Desktop app is current on its release feed at ${{ version: result.value.targetVersion }}.`,
               )
             : selfUpdate === "desktop-managed"
-              ? m(
-                  msg("Desktop app relaunched on {version}.", {
-                    version: result.value.targetVersion,
-                  }),
-                )
-              : m(
-                  msg("Reconnected on supaterm@{version}.", {
-                    version: result.value.targetVersion,
-                  }),
-                ),
+              ? m(msg`Desktop app relaunched on ${{ version: result.value.targetVersion }}.`)
+              : m(msg`Reconnected on supaterm@${{ version: result.value.targetVersion }}.`),
       });
     }
     return { status: "updated" };
@@ -224,10 +214,7 @@ export function ServerUpdatesAction({
       if (desktopTargets.length > 0) {
         const confirmed =
           (await requestConfirmDialog(
-            gt(
-              "Update the Supaterm desktop apps on {servers}? They will close and relaunch on those machines.",
-              { servers: desktopTargets.map((target) => target.serverLabel).join(", ") },
-            ),
+            gt`Update the Supaterm desktop apps on ${{ servers: desktopTargets.map((target) => target.serverLabel).join(", ") }}? They will close and relaunch on those machines.`,
             { initialFocus: "confirm" },
           )) ?? true;
         if (!confirmed) return;
@@ -245,7 +232,7 @@ export function ServerUpdatesAction({
       disabled={isPending || eligible.length === 0}
       onClick={() => void handleUpdate()}
     >
-      {label ?? gt("Update all")}
+      {label ?? gt`Update all`}
     </Button>
   );
 }
@@ -319,22 +306,16 @@ export function ServerUpdateAction({
     onCopy: ({ command }) => {
       toastManager.add({
         type: "success",
-        title: updatesInstall ? gt("Update command copied") : gt("Relaunch command copied"),
+        title: updatesInstall ? gt`Update command copied` : gt`Relaunch command copied`,
         description: updatesInstall
-          ? gt("Run `{command}` on {serverLabel}, then restart supaterm with your usual options.", {
-              command,
-              serverLabel,
-            })
-          : gt(
-              "Stop supaterm on {serverLabel}, then relaunch with `{command}` using the same subcommand and options. This does not update an installed supaterm command.",
-              { serverLabel, command },
-            ),
+          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart supaterm with your usual options.`
+          : gt`Stop supaterm on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed supaterm command.`,
       });
     },
     onError: (error) => {
       toastManager.add({
         type: "error",
-        title: gt("Could not copy update command"),
+        title: gt`Could not copy update command`,
         description: error.message,
       });
     },
@@ -350,10 +331,7 @@ export function ServerUpdateAction({
     if (isDesktopAppUpdate) {
       const confirmed =
         (await requestConfirmDialog(
-          gt(
-            "Update the Supaterm desktop app that runs the {serverLabel}? It will close and relaunch on that machine.",
-            { serverLabel },
-          ),
+          gt`Update the Supaterm desktop app that runs the ${{ serverLabel }}? It will close and relaunch on that machine.`,
           { initialFocus: "confirm" },
         )) ?? true;
       if (!confirmed) {
@@ -399,9 +377,9 @@ export function ServerUpdateAction({
   const actionLabel =
     manualCommand !== null
       ? updatesInstall
-        ? gt("Copy update command")
-        : gt("Copy relaunch command")
-      : (label ?? gt("Update", { $context: "verb, updates the server" }));
+        ? gt`Copy update command`
+        : gt`Copy relaunch command`
+      : (label ?? gt({ context: "verb, updates the server" })`Update`);
   const onClick =
     manualCommand !== null
       ? () => copyToClipboard(manualCommand, { command: manualCommand })
@@ -416,7 +394,7 @@ export function ServerUpdateAction({
               size="icon-xs"
               variant="ghost-muted"
               className={className}
-              aria-label={gt("{action} for {serverLabel}", { action: actionLabel, serverLabel })}
+              aria-label={gt`${{ action: actionLabel }} for ${{ serverLabel }}`}
               disabled={manualCommand === null && !canUpdate}
               onClick={onClick}
             />
@@ -471,22 +449,20 @@ export function OutdatedServerUpdateAction({
       if (isAtomCommandInterrupted(result)) return;
       toastManager.add({
         type: "error",
-        title: m(msg("{serverLabel} update failed", { serverLabel })),
+        title: m(msg`${{ serverLabel }} update failed`),
         description: updateFailureMessage(squashAtomCommandFailure(result)),
       });
       return;
     }
     toastManager.add({
       type: "success",
-      title: m(msg("{serverLabel} updated", { serverLabel })),
+      title: m(msg`${{ serverLabel }} updated`),
       description:
         "upToDate" in result.value && result.value.upToDate
           ? m(
-              msg("Already current on its release feed at {version}.", {
-                version: result.value.targetVersion,
-              }),
+              msg`Already current on its release feed at ${{ version: result.value.targetVersion }}.`,
             )
-          : m(msg("Reconnected on supaterm@{version}.", { version: result.value.targetVersion })),
+          : m(msg`Reconnected on supaterm@${{ version: result.value.targetVersion }}.`),
     });
   };
   if (fromVersion !== undefined && crossesReleaseTrack(fromVersion, targetVersion)) {
@@ -494,7 +470,7 @@ export function OutdatedServerUpdateAction({
   }
   return (
     <Button size="xs" variant="outline" onClick={() => void handleUpdate()}>
-      {label ?? gt("Update", { $context: "verb, updates the server" })}
+      {label ?? gt({ context: "verb, updates the server" })`Update`}
     </Button>
   );
 }

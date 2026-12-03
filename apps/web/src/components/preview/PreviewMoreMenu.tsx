@@ -23,15 +23,15 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { PREVIEW_FOCUS_SHORTCUT_OPTIONS } from "~/lib/previewFocus";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 
 const COLOR_SCHEME_OPTIONS: ReadonlyArray<{
   value: DesktopPreviewColorScheme;
-  label: string;
+  label: string | Msg;
 }> = [
-  { value: "system", label: msg("System", { $context: "color scheme" }) },
-  { value: "light", label: msg("Light", { $context: "color scheme" }) },
-  { value: "dark", label: msg("Dark", { $context: "color scheme" }) },
+  { value: "system", label: msg({ context: "color scheme" })`System` },
+  { value: "light", label: msg({ context: "color scheme" })`Light` },
+  { value: "dark", label: msg({ context: "color scheme" })`Dark` },
 ];
 
 function ZoomButton({
@@ -105,12 +105,7 @@ const MenuTriggerButton = () => {
         render={
           <MenuTrigger
             render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                type="button"
-                aria-label={gt("Preview menu")}
-              />
+              <Button variant="ghost" size="icon-xs" type="button" aria-label={gt`Preview menu`} />
             }
           />
         }
@@ -163,13 +158,13 @@ export function PreviewMoreMenu({
         {actions.toggleNativePictureInPicture ? (
           <MenuItem onClick={actions.toggleNativePictureInPicture} disabled={disabled}>
             {nativePictureInPicture
-              ? gt("Close separate preview window")
-              : gt("Open separate preview window")}
+              ? gt`Close separate preview window`
+              : gt`Open separate preview window`}
           </MenuItem>
         ) : null}
         {move ? <MenuItem onClick={move.onMove}>{move.label}</MenuItem> : null}
         <MenuItem onClick={onToggleDeviceToolbar} disabled={disabled}>
-          {deviceToolbarVisible ? gt("Hide device toolbar") : gt("Show device toolbar")}
+          {deviceToolbarVisible ? gt`Hide device toolbar` : gt`Show device toolbar`}
         </MenuItem>
         <MenuSub>
           <MenuSubTrigger disabled={disabled}>
@@ -200,7 +195,7 @@ export function PreviewMoreMenu({
           </span>
           <span className="flex items-center gap-1">
             <ZoomButton
-              label={gt("Zoom out")}
+              label={gt`Zoom out`}
               command="preview.zoomOut"
               variant="outline"
               disabled={disabled}
@@ -212,7 +207,7 @@ export function PreviewMoreMenu({
               {zoomLabel}
             </span>
             <ZoomButton
-              label={gt("Zoom in")}
+              label={gt`Zoom in`}
               command="preview.zoomIn"
               variant="outline"
               disabled={disabled}
@@ -221,7 +216,7 @@ export function PreviewMoreMenu({
               <PlusIcon />
             </ZoomButton>
             <ZoomButton
-              label={gt("Reset zoom")}
+              label={gt`Reset zoom`}
               command="preview.resetZoom"
               variant="ghost"
               disabled={disabled}
@@ -247,7 +242,7 @@ export function PreviewMoreMenu({
             {...confirm.bind("cookies", actions.clearCookies)}
             aria-describedby={confirm.armed === "cookies" ? cookiesHintId : undefined}
           >
-            {confirm.armed === "cookies" ? gt("Confirm clear") : <T>Clear cookies</T>}
+            {confirm.armed === "cookies" ? gt`Confirm clear` : <T>Clear cookies</T>}
           </MenuItem>
           {confirm.armed === "cookies" ? (
             <MenuDescription id={cookiesHintId}>
@@ -255,7 +250,7 @@ export function PreviewMoreMenu({
             </MenuDescription>
           ) : null}
           <MenuItem disabled={disabled} {...confirm.bind("cache", actions.clearCache)}>
-            {confirm.armed === "cache" ? gt("Confirm clear") : <T>Clear cache</T>}
+            {confirm.armed === "cache" ? gt`Confirm clear` : <T>Clear cache</T>}
           </MenuItem>
         </MenuGroup>
       </MenuPopup>

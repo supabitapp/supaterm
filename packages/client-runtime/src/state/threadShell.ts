@@ -26,8 +26,8 @@ import {
   threadKey,
   threadRefsEqual,
 } from "./entities.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, select, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 const EMPTY_THREADS: ReadonlyArray<OrchestrationV2ThreadShell> = Object.freeze([]);
 const EMPTY_SCOPED_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
@@ -224,7 +224,7 @@ const sameRequests = (
 
 export function childThreadInputsTitle(
   children: ReadonlyArray<Pick<EnvironmentThreadShell, "hasPendingApprovals" | "lineage">>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const approvals = children.filter((child) => child.hasPendingApprovals).length;
   const need = approvals === 0 ? "input" : approvals === children.length ? "approval" : "you";
@@ -240,10 +240,7 @@ export function childThreadInputsTitle(
         : resolve(msg("Subagent needs input"));
   }
   return resolve(
-    msg(
-      "{noun, select, sideChat {{count} side chats} subagent {{count} subagents} other {{count} threads}} need {need, select, approval {approval} you {you} other {input}}",
-      { noun, need, count: children.length },
-    ),
+    msg`${select({ noun }, { sideChat: part`${{ count: children.length }} side chats`, subagent: part`${{ count: children.length }} subagents`, other: part`${{ count: children.length }} threads` })} need ${select({ need }, { approval: "approval", you: "you", other: "input" })}`,
   );
 }
 

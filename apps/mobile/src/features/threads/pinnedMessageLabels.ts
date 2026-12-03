@@ -22,6 +22,6 @@ export function pinnedMessageCaption(
   const time = Number.isNaN(sentAt) ? "" : PIN_TIME_FORMATTER.format(sentAt);
   if (pin.role !== "user") return time;
   return time === ""
-    ? resolve(msg("You", { $context: "author of a pinned message" }))
-    : resolve(msg("You · {time}", { time }));
+    ? resolve(msg({ context: "author of a pinned message" })`You`)
+    : resolve(msg`You · ${{ time }}`);
 }

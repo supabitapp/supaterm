@@ -278,7 +278,7 @@ export function useProjectFileQuery(
         ? null
         : canReadFiles
           ? isMissing && !optimisticFile
-            ? m(msg("''{path}'' does not exist.", { path: relativePath }))
+            ? m(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, m)
           : (fileAccess.error ?? m(msg("This connection cannot read host files."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),

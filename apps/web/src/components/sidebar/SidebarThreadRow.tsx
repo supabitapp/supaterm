@@ -141,7 +141,7 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { isImeComposing } from "~/lib/imeComposition";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -161,7 +161,7 @@ export type SidebarProviderEntry = Pick<
 function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
-  return parts.suffix === null ? resolve(msg("now", { $context: "relative time" })) : parts.value;
+  return parts.suffix === null ? resolve(msg({ context: "relative time" })`now`) : parts.value;
 }
 
 // Subscribes to the minute tick itself, so the label keeps counting while the
@@ -254,10 +254,13 @@ function SidebarThreadWorkTime(props: { thread: SidebarThreadSummary }) {
 
 function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   return resolve(
-    msg(
-      "{count, plural, one {{count} terminal process running} other {{count} terminal processes running}}",
+    msg`${plural(
       { count },
-    ),
+      {
+        one: part`${{ count }} terminal process running`,
+        other: part`${{ count }} terminal processes running`,
+      },
+    )}`,
   );
 }
 
@@ -476,8 +479,8 @@ function SidebarThreadTooltip({
             <CircleAlertIcon className="size-3 shrink-0" />
             <div className="min-w-0 truncate">
               {thread.runtime.lastErrorClass === "usage_limit"
-                ? gt("Usage limit reached")
-                : gt("Error occurred")}
+                ? gt`Usage limit reached`
+                : gt`Error occurred`}
             </div>
           </div>
         ) : null}
@@ -560,7 +563,7 @@ export function SidebarDraftDiscardButton(props: {
           render={
             <button
               type="button"
-              aria-label={gt("Discard draft")}
+              aria-label={gt`Discard draft`}
               onClick={props.onClick}
               onPointerDown={(event) => event.stopPropagation()}
               className="pointer-events-none absolute inset-0 inline-flex cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100"
@@ -707,7 +710,7 @@ function ThreadRenameInput(props: {
       autoFocus
       value={props.title}
       dir="auto"
-      aria-label={gt("Thread title")}
+      aria-label={gt`Thread title`}
       onChange={(event) => props.onTitleChange(event.target.value)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={handleKeyDown}
@@ -856,7 +859,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topStatus =
     topStatusKind === "connecting"
       ? {
-          label: gt("Connecting", { $context: "thread status: environment reconnecting" }),
+          label: gt({ context: "thread status: environment reconnecting" })`Connecting`,
           icon: null,
           className: "text-secondary-label",
         }
@@ -864,52 +867,52 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? {
             label:
               status === "preparing"
-                ? gt("Setting up")
+                ? gt`Setting up`
                 : thread.goal?.status === "active"
-                  ? gt("Goal", { $context: "thread status: working on a goal" })
-                  : gt("Working", { $context: "thread status" }),
+                  ? gt({ context: "thread status: working on a goal" })`Goal`
+                  : gt({ context: "thread status" })`Working`,
             icon: "working" as const,
             className: "text-info-foreground",
           }
         : topStatusKind === "waiting"
           ? {
-              label: gt("Waiting", { $context: "thread status" }),
+              label: gt({ context: "thread status" })`Waiting`,
               icon: null,
               className: "text-muted-foreground",
             }
           : topStatusKind === "approval"
             ? {
-                label: gt("Approval", { $context: "thread status: needs approval" }),
+                label: gt({ context: "thread status: needs approval" })`Approval`,
                 icon: "approval" as const,
                 className: "text-warning-foreground",
               }
             : topStatusKind === "input"
               ? {
-                  label: gt("Input", { $context: "thread status: needs user input" }),
+                  label: gt({ context: "thread status: needs user input" })`Input`,
                   icon: "input" as const,
                   className: "text-indigo-600 dark:text-indigo-300",
                 }
               : topStatusKind === "limited"
                 ? {
-                    label: gt("Limited", { $context: "thread status: usage limited" }),
+                    label: gt({ context: "thread status: usage limited" })`Limited`,
                     icon: "failed" as const,
                     className: "text-warning-foreground",
                   }
                 : topStatusKind === "failed"
                   ? {
-                      label: gt("Failed", { $context: "thread status" }),
+                      label: gt({ context: "thread status" })`Failed`,
                       icon: "failed" as const,
                       className: "text-error-foreground",
                     }
                   : topStatusKind === "woke"
                     ? {
-                        label: gt("Woke", { $context: "thread status: woke from snooze" }),
+                        label: gt({ context: "thread status: woke from snooze" })`Woke`,
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
                     : topStatusKind === "ready"
                       ? {
-                          label: gt("Ready", { $context: "thread status" }),
+                          label: gt({ context: "thread status" })`Ready`,
                           icon: "done" as const,
                           className: "text-success-foreground",
                         }
@@ -1247,15 +1250,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const issueLabel =
     issueCount === 1 && firstIssue
       ? issueStatus
-        ? gt("Issue {key}: {title}, {state}", {
-            key: firstIssue.displayKey,
-            title: firstIssue.title,
-            state: issueStatus.label,
-          })
-        : gt("Issue {key}: {title}", { key: firstIssue.displayKey, title: firstIssue.title })
-      : gt("{count, plural, one {{count} linked issue} other {{count} linked issues}}", {
-          count: issueCount,
-        });
+        ? gt`Issue ${{ key: firstIssue.displayKey }}: ${{ title: firstIssue.title }}, ${{ state: issueStatus.label }}`
+        : gt`Issue ${{ key: firstIssue.displayKey }}: ${{ title: firstIssue.title }}`
+      : gt`${plural({ count: issueCount }, { one: part`${{ count: issueCount }} linked issue`, other: part`${{ count: issueCount }} linked issues` })}`;
   const issueBadge = firstIssue ? (
     <Tooltip>
       <TooltipTrigger
@@ -1315,7 +1312,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         render={
           <span
             role="img"
-            aria-label={gt("Unsent draft")}
+            aria-label={gt`Unsent draft`}
             data-testid={`sidebar-draft-indicator-${thread.id}`}
             className="inline-flex shrink-0 items-center"
           />
@@ -1340,7 +1337,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       />
     ) : (
       <PinIcon
-        aria-label={gt("Pinned")}
+        aria-label={gt`Pinned`}
         role="img"
         className="size-3 shrink-0 text-muted-foreground/65"
       />
@@ -1447,7 +1444,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={gt("Dismiss Woke notification")}
+                            aria-label={gt`Dismiss Woke notification`}
                             onClick={handleAcknowledgeWokeClick}
                             className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           >
@@ -1482,7 +1479,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         {snoozedMarkDoneSupported ? (
                           <SidebarParkedActionButton
                             action="mark-done"
-                            label={gt("Mark thread as Done")}
+                            label={gt`Mark thread as Done`}
                             shortcut={props.doneShortcut}
                             onClick={handleMarkDoneClick}
                             onSweepStart={handleSweepPointerDown}
@@ -1492,7 +1489,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         ) : null}
                         <SidebarParkedActionButton
                           action="unsnooze"
-                          label={gt("Wake thread now")}
+                          label={gt`Wake thread now`}
                           onClick={handleUnsnoozeClick}
                           onSweepStart={handleSweepPointerDown}
                         >
@@ -1502,7 +1499,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     ) : (
                       <SidebarParkedActionButton
                         action="reopen"
-                        label={gt("Reopen thread")}
+                        label={gt`Reopen thread`}
                         shortcut={props.doneShortcut}
                         onClick={handleReopenClick}
                         onSweepStart={handleSweepPointerDown}
@@ -1596,7 +1593,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               render={
                 <button
                   type="button"
-                  aria-label={gt("Dismiss Woke notification")}
+                  aria-label={gt`Dismiss Woke notification`}
                   onClick={handleAcknowledgeWokeClick}
                   onPointerDown={(event) => event.stopPropagation()}
                   className="inline-flex shrink-0 cursor-pointer items-center rounded-sm text-warning outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -1632,7 +1629,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               render={
                 <button
                   type="button"
-                  aria-label={gt("Mark thread as Done")}
+                  aria-label={gt`Mark thread as Done`}
                   onClick={handleMarkDoneClick}
                   onPointerDown={handleMarkDonePointerDown}
                   className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -1712,10 +1709,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "subagents":
         return runningSubagents ? (
           <span
-            aria-label={gt(
-              "{count, plural, one {# subagent running} other {# subagents running}}",
-              { count: runningSubagents },
-            )}
+            aria-label={gt`${plural({ count: runningSubagents }, { one: part`${n} subagent running`, other: part`${n} subagents running` })}`}
             className="inline-flex items-center gap-1"
           >
             <BotIcon className="size-3.5" />

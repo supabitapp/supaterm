@@ -1,5 +1,5 @@
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 export interface ThirdPartyLicenseEntry {
   readonly bundles: ReadonlyArray<string>;
   readonly kind: "custom" | "package";
@@ -111,7 +111,7 @@ const BUNDLE_LABELS: Readonly<Record<string, string>> = {
 
 export function formatLicenseBundles(
   bundles: ReadonlyArray<string>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return bundles
     .map((bundle) =>

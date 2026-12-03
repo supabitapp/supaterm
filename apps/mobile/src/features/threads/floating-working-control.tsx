@@ -24,7 +24,7 @@ import { BrowserPreviewButton } from "../browser/browser-preview-button";
 import { DevicePreviewButton } from "../devices/device-preview-button";
 import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-working-status";
 import { ShimmeringWorkContent } from "./thread-work-log";
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 
 const CONTROL_HEIGHT = 38.5;
 const CONTROL_GAP = 8;
@@ -182,22 +182,20 @@ export function FloatingWorkingControl(props: {
     hasQueue
       ? {
           onPress: props.onOpenQueue,
-          accessibilityLabel: gt("{count, plural, other {Open queue, {count} messages}}", {
-            count: props.queuedCount,
-          }),
+          accessibilityLabel: gt`${plural({ count: props.queuedCount }, { other: part`Open queue, ${{ count: props.queuedCount }} messages` })}`,
         }
       : null,
     agents !== null
       ? {
           onPress: props.onOpenAgents,
-          accessibilityLabel: gt("Open agents, {agents}", { agents: agents.accessibilityLabel }),
+          accessibilityLabel: gt`Open agents, ${{ agents: agents.accessibilityLabel }}`,
         }
       : null,
     props.devicePreview !== null
-      ? { onPress: props.devicePreview.onPress, accessibilityLabel: gt("View devices") }
+      ? { onPress: props.devicePreview.onPress, accessibilityLabel: gt`View devices` }
       : null,
     props.browserPreview !== null
-      ? { onPress: props.browserPreview.onPress, accessibilityLabel: gt("View browser") }
+      ? { onPress: props.browserPreview.onPress, accessibilityLabel: gt`View browser` }
       : null,
   ].filter((action) => action !== null);
   const statusInteractive =
@@ -258,7 +256,7 @@ export function FloatingWorkingControl(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={extensionStatus.label}
-          accessibilityHint={gt("Shows the full Pi status")}
+          accessibilityHint={gt`Shows the full Pi status`}
           onPress={extensionStatus.onPress}
           onLayout={(event) => setExtensionWidth(settleWidth(event.nativeEvent.layout.width))}
           style={{ maxWidth: availableLabelWidth * 0.5 }}
@@ -311,8 +309,8 @@ export function FloatingWorkingControl(props: {
       {agents !== null ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Open agents, {agents}", { agents: agents.accessibilityLabel })}
-          accessibilityHint={gt("Opens this turn's subagents")}
+          accessibilityLabel={gt`Open agents, ${{ agents: agents.accessibilityLabel }}`}
+          accessibilityHint={gt`Opens this turn's subagents`}
           onPress={props.onOpenAgents}
           onLayout={(event) => setAgentsWidth(settleWidth(event.nativeEvent.layout.width))}
           className="h-11 flex-row items-center gap-1.5 px-3 active:opacity-70"
@@ -327,10 +325,8 @@ export function FloatingWorkingControl(props: {
       {hasQueue ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("{count, plural, other {Open queue, {count} messages}}", {
-            count: props.queuedCount,
-          })}
-          accessibilityHint={gt("Opens queued messages to send now, edit, or remove")}
+          accessibilityLabel={gt`${plural({ count: props.queuedCount }, { other: part`Open queue, ${{ count: props.queuedCount }} messages` })}`}
+          accessibilityHint={gt`Opens queued messages to send now, edit, or remove`}
           onPress={props.onOpenQueue}
           onLayout={(event) => setQueueWidth(settleWidth(event.nativeEvent.layout.width))}
           style={{ maxWidth: Math.min(overlayWidth, windowWidth) * 0.45 }}
@@ -341,7 +337,12 @@ export function FloatingWorkingControl(props: {
           ) : null}
           <SymbolView name="list.number" size={13} tintColorClassName="accent-foreground" />
           <Text className="shrink font-supaterm-medium text-xs tabular-nums" numberOfLines={1}>
-            {gt("{count, plural, other {{count} queued}}", { count: props.queuedCount })}
+            {gt`${plural(
+              { count: props.queuedCount },
+              {
+                other: part`${{ count: props.queuedCount }} queued`,
+              },
+            )}`}
           </Text>
         </Pressable>
       ) : null}
@@ -411,7 +412,7 @@ export function FloatingWorkingControl(props: {
             style={[arrowTransformStyle, arrowContentStyle]}
           >
             <ControlPill
-              accessibilityLabel={gt("Scroll to end")}
+              accessibilityLabel={gt`Scroll to end`}
               activateOnPressIn
               className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
               disabled={!props.showScrollToEnd}
@@ -434,7 +435,7 @@ export function FloatingWorkingControl(props: {
       ) : (
         <View style={hiddenStyle}>
           <ControlPill
-            accessibilityLabel={gt("Scroll to end")}
+            accessibilityLabel={gt`Scroll to end`}
             activateOnPressIn
             className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
             icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
@@ -614,7 +615,7 @@ function ScrollToEndButton(props: { readonly disabled?: boolean; readonly onPres
   const gt = useGT();
   return (
     <ControlPill
-      accessibilityLabel={gt("Scroll to end")}
+      accessibilityLabel={gt`Scroll to end`}
       activateOnPressIn
       className="h-11 w-11 bg-transparent"
       disabled={props.disabled}

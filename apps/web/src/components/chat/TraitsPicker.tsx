@@ -57,7 +57,7 @@ import {
 } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
@@ -73,11 +73,11 @@ export function readPromptUltrathink(prompt: string): PromptUltrathink {
   return isClaudeUltrathinkPrompt(prompt.replace(/^Ultrathink:\s*/i, "")) ? "body" : "prefix";
 }
 
-const SAVED_OPTION_LABELS: Readonly<Record<string, string>> = {
-  agent: msg("Agent", { $context: "model option name" }),
-  effort: msg("Effort", { $context: "model option name" }),
+const SAVED_OPTION_LABELS: Readonly<Record<string, string | Msg>> = {
+  agent: msg({ context: "model option name" })`Agent`,
+  effort: msg({ context: "model option name" })`Effort`,
   reasoningEffort: msg("Reasoning effort"),
-  variant: msg("Reasoning", { $context: "model option name" }),
+  variant: msg({ context: "model option name" })`Reasoning`,
 };
 
 function savedOptionLabel(id: string, resolve: MessageResolver): string {
@@ -486,9 +486,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
               </div>
               {ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id ? (
                 <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
-                  {gt(
-                    'Your prompt contains "ultrathink" in the text. Remove it to change this option.',
-                  )}
+                  {gt`Your prompt contains "ultrathink" in the text. Remove it to change this option.`}
                 </div>
               ) : null}
               <MenuRadioGroup
@@ -544,8 +542,8 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                     <span className="flex w-full min-w-0 items-center justify-between gap-3">
                       <span>
                         {value === "on"
-                          ? gt("On", { $context: "option state" })
-                          : gt("Off", { $context: "option state" })}
+                          ? gt({ context: "option state" })`On`
+                          : gt({ context: "option state" })`Off`}
                       </span>
                     </span>
                   </MenuRadioItem>
@@ -594,7 +592,7 @@ function SpeedToggleControl({
       {...(choices
         ? { "aria-label": messages(SPEED_TOGGLE_LABELS[speedToggle.level]) }
         : {
-            "aria-label": gt("Fast mode"),
+            "aria-label": gt`Fast mode`,
             "aria-pressed": speedOn,
             onClick: () => onSelect(getSpeedToggleNextValue(speedToggle)),
           })}
@@ -640,8 +638,8 @@ function SpeedToggleControl({
               <span className="flex min-w-0 flex-1 flex-col">
                 <span>
                   {choice.level === "fast"
-                    ? gt("Fast", { $context: "model speed" })
-                    : gt("Ultrafast", { $context: "model speed" })}
+                    ? gt({ context: "model speed" })`Fast`
+                    : gt({ context: "model speed" })`Ultrafast`}
                 </span>
                 {choice.description ? (
                   <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">

@@ -218,9 +218,7 @@ export function describeUnavailableModelSelection(
     return {
       title: m(msg("Provider not allowed")),
       detail: m(
-        msg("{message} Choose another model.", {
-          message: disallowedProviderMessage(config?.managedPolicy?.organization, label, m),
-        }),
+        msg`${{ message: disallowedProviderMessage(config?.managedPolicy?.organization, label, m) }} Choose another model.`,
       ),
     };
   }

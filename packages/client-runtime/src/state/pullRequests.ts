@@ -1438,10 +1438,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           return yield* new EnvironmentRpcUnavailableError({
             environmentId: target.environmentId,
             ...translatableMessage(
-              msg(
-                "Update Supaterm on {environment} to submit this review. Its version cannot keep a review on the commits you read.",
-                { environment: target.label },
-              ),
+              msg`Update Supaterm on ${{ environment: target.label }} to submit this review. Its version cannot keep a review on the commits you read.`,
             ),
           });
         }

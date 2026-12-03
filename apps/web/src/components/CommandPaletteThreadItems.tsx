@@ -147,7 +147,7 @@ export function useCommandPaletteThreadItems(input: {
           projectTitle={projectTitle ?? null}
           environmentLabel={
             projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-            gt("Remote", { $context: "machine location" })
+            gt({ context: "machine location" })`Remote`
           }
           branch={thread.branch}
           worktreePath={thread.worktreePath}

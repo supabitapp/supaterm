@@ -55,22 +55,22 @@ export function TailnetAttentionCoordinator() {
     const alert =
       step.alert === "sign-in"
         ? {
-            title: gt("Built-in Tailscale needs you to sign in"),
-            body: gt("{machine} is off your tailnet until you sign in.", { machine }),
-            actionLabel: gt("Open settings"),
+            title: gt`Built-in Tailscale needs you to sign in`,
+            body: gt`${{ machine }} is off your tailnet until you sign in.`,
+            actionLabel: gt`Open settings`,
             act: openSettings,
           }
         : step.alert === "approval"
           ? {
-              title: gt("Approve {machine} in Tailscale", { machine }),
-              body: gt("Other devices can reach it once a tailnet admin approves it."),
-              actionLabel: link?.label ?? gt("Open settings"),
+              title: gt`Approve ${{ machine }} in Tailscale`,
+              body: gt`Other devices can reach it once a tailnet admin approves it.`,
+              actionLabel: link?.label ?? gt`Open settings`,
               act: link ? () => void readLocalApi()?.shell.openExternal(link.url) : openSettings,
             }
           : {
-              title: gt("Built-in Tailscale stopped"),
+              title: gt`Built-in Tailscale stopped`,
               body: view.account?.detail ?? "",
-              actionLabel: gt("Open settings"),
+              actionLabel: gt`Open settings`,
               act: openSettings,
             };
 

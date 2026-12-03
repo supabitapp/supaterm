@@ -71,7 +71,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     >
       {/* From md up, the window-corner toggle sits where the in-flow trigger would be. */}
       <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))] flex min-w-0 flex-1 items-center md:ml-[calc(var(--workspace-controls-left)+1px+var(--workspace-titlebar-control-size))]">
-        <SidebarTrigger className="md:hidden" aria-label={gt("Toggle main sidebar")} />
+        <SidebarTrigger className="md:hidden" aria-label={gt`Toggle main sidebar`} />
         <SidebarSearchButton />
         {isElectron ? (
           <div className="ml-auto hidden md:flex">
@@ -120,10 +120,10 @@ export function MainSidebarToggle({ className }: { className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<SidebarTrigger className={className} aria-label={gt("Toggle main sidebar")} />}
+        render={<SidebarTrigger className={className} aria-label={gt`Toggle main sidebar`} />}
       />
       <TooltipPopup side="bottom" shortcut={shortcut}>
-        {gt("Toggle main sidebar")}
+        {gt`Toggle main sidebar`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -138,7 +138,7 @@ function SidebarSearchButton() {
       <TooltipTrigger
         render={
           <Button
-            aria-label={gt("Search")}
+            aria-label={gt`Search`}
             onClick={() => {
               // The palette is a dialog over the whole app, so the sidebar sheet closes first.
               if (isMobile) setOpenMobile(false);
@@ -242,7 +242,7 @@ function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => voi
         <Tooltip>
           <TooltipTrigger
             render={
-              <MenuTrigger render={<SidebarMenuButton aria-label={gt("Help")} size="icon" />} />
+              <MenuTrigger render={<SidebarMenuButton aria-label={gt`Help`} size="icon" />} />
             }
           >
             <CircleHelpIcon />
@@ -338,27 +338,27 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         <>
           <SidebarUtilityItem
             icon={<SettingsIcon />}
-            label={gt("Settings")}
+            label={gt`Settings`}
             shortcut={settingsShortcut}
             onClick={handleSettingsClick}
           />
           {pullRequestsSupported ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
-              label={gt("Pull requests")}
+              label={gt`Pull requests`}
               onClick={handlePullRequestsClick}
             />
           ) : null}
           {issuesSupported ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
-              label={gt("Issues", { $context: "sidebar link to the list of issues" })}
+              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
               onClick={handleIssuesClick}
             />
           ) : null}
           <SidebarUtilityItem
             icon={<ChartColumnIcon />}
-            label={gt("Usage")}
+            label={gt`Usage`}
             shortcut={usageShortcut}
             onClick={handleUsageClick}
           />

@@ -34,7 +34,7 @@ export function ProjectCloneBanner(props: {
             {projectCloneProgressSummary(clone, m)}
           </Text>
         </View>
-        <BannerAction label={gt("Cancel")} onPress={props.onCancel} />
+        <BannerAction label={gt`Cancel`} onPress={props.onCancel} />
       </View>
     );
   }
@@ -53,9 +53,7 @@ export function ProjectCloneBanner(props: {
         )}
         numberOfLines={1}
       >
-        {cancelled
-          ? gt("Cancelled cloning {name}", { name })
-          : gt("Failed to clone {name}", { name })}
+        {cancelled ? gt`Cancelled cloning ${{ name }}` : gt`Failed to clone ${{ name }}`}
       </Text>
       {clone.error ? (
         <Text className="mt-0.5 text-xs text-danger-foreground" numberOfLines={3}>
@@ -64,10 +62,10 @@ export function ProjectCloneBanner(props: {
       ) : null}
       <View className="mt-2 flex-row justify-end gap-2">
         <BannerAction
-          label={confirm.armed === "remove" ? gt("Confirm removal") : gt("Remove project")}
+          label={confirm.armed === "remove" ? gt`Confirm removal` : gt`Remove project`}
           {...confirm.bind("remove", props.onRemove)}
         />
-        <BannerAction label={gt("Retry")} onPress={props.onRetry} />
+        <BannerAction label={gt`Retry`} onPress={props.onRetry} />
       </View>
     </View>
   );

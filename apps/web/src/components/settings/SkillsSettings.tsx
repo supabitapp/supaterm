@@ -17,15 +17,15 @@ function SelectedEnvironmentSkills({
   const busy = skills.pending !== null;
   const stateLabel =
     skills.pending === "Status"
-      ? gt("Checking…")
+      ? gt`Checking…`
       : skills.pending === null && skills.installed
-        ? gt("Installed")
+        ? gt`Installed`
         : null;
   const hasControl =
     stateLabel !== null || skills.canUninstall || skills.canInstall || skills.error;
   return (
     <SettingsRow
-      title={gt("Committee and advisor")}
+      title={gt`Committee and advisor`}
       description={
         <>
           <T>Install supaterm-commitee and supaterm-advisor skills.</T>
@@ -49,7 +49,7 @@ function SelectedEnvironmentSkills({
                 disabled={busy}
                 onClick={() => void skills.request("Uninstall")}
               >
-                {skills.pending === "Uninstall" ? gt("Uninstalling…") : gt("Uninstall")}
+                {skills.pending === "Uninstall" ? gt`Uninstalling…` : gt`Uninstall`}
               </Button>
             ) : null}
             {skills.canInstall ? (
@@ -59,7 +59,7 @@ function SelectedEnvironmentSkills({
                 disabled={busy}
                 onClick={() => void skills.request("Install")}
               >
-                {skills.pending === "Install" ? gt("Installing…") : gt("Install")}
+                {skills.pending === "Install" ? gt`Installing…` : gt`Install`}
               </Button>
             ) : null}
             {skills.error ? (
@@ -94,10 +94,8 @@ export function SkillsSettingsPanel() {
       <SettingsSection {...searchableSetting("orchestration-skills")}>
         {connectedEnvironments.length === 0 ? (
           <SettingsRow
-            title={gt("Committee and advisor")}
-            description={gt(
-              "Connect to an environment to install supaterm-commitee and supaterm-advisor skills.",
-            )}
+            title={gt`Committee and advisor`}
+            description={gt`Connect to an environment to install supaterm-commitee and supaterm-advisor skills.`}
           />
         ) : (
           <SelectedEnvironmentSkills
@@ -110,11 +108,8 @@ export function SkillsSettingsPanel() {
         )}
         {offline.length > 0 ? (
           <SettingsRow
-            title={gt("Offline environments")}
-            description={gt(
-              "Skipped: {environments}. Reconnect and install again to include them.",
-              { environments: offline.map((environment) => environment.label).join(", ") },
-            )}
+            title={gt`Offline environments`}
+            description={gt`Skipped: ${{ environments: offline.map((environment) => environment.label).join(", ") }}. Reconnect and install again to include them.`}
           />
         ) : null}
       </SettingsSection>

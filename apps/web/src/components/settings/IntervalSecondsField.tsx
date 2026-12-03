@@ -68,13 +68,11 @@ export function IntervalSecondsField({
       }}
     >
       <NumberFieldGroup>
-        <NumberFieldDecrement aria-label={gt("Decrease {label}", { label })} />
+        <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
         <NumberFieldInput
-          aria-label={gt("{label} in seconds", {
-            label: `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
-          })}
+          aria-label={gt`${{ label: `${label.charAt(0).toUpperCase()}${label.slice(1)}` }} in seconds`}
         />
-        <NumberFieldIncrement aria-label={gt("Increase {label}", { label })} />
+        <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
       </NumberFieldGroup>
     </NumberField>
   );

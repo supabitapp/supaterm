@@ -448,7 +448,7 @@ function terminalContextMenuItems(options: {
       disabled: !hasSelection,
     })),
     { id: "paste", label: m(msg("Paste")), ...(options.readOnly ? { disabled: true } : {}) },
-    { id: "select-all", label: m(msg("Select all", { $context: "select all terminal text" })) },
+    { id: "select-all", label: m(msg({ context: "select all terminal text" })`Select all`) },
     { id: "scroll-to-bottom", label: m(msg("Jump to latest")) },
   ];
 }
@@ -1234,9 +1234,7 @@ function TerminalSessionViewport({
         if (cancelled) return;
         const message =
           error instanceof Error ? error.message : m(msg("Unable to initialize libghostty-vt"));
-        mount.textContent = m(
-          msg("{message}. Close and reopen the terminal to retry.", { message }),
-        );
+        mount.textContent = m(msg`${{ message }}. Close and reopen the terminal to retry.`);
       });
 
     return () => {
@@ -1384,10 +1382,10 @@ function TerminalSidebarGroup({
   const terminalCount = terminalGroup.terminalIds.length;
   const isSplitGroup = terminalCount > 1;
   const groupLabel = !isSplitGroup
-    ? gt("Single", { $context: "terminal group with one terminal" })
+    ? gt({ context: "terminal group with one terminal" })`Single`
     : terminalGroup.splitDirection === "vertical"
-      ? gt("Stacked", { $context: "terminals split vertically" })
-      : gt("Side by side", { $context: "terminals split horizontally" });
+      ? gt({ context: "terminals split vertically" })`Stacked`
+      : gt({ context: "terminals split horizontally" })`Side by side`;
   const GroupIcon = !isSplitGroup
     ? SquareIcon
     : terminalGroup.splitDirection === "vertical"
@@ -1415,8 +1413,8 @@ function TerminalSidebarGroup({
       <div className="flex flex-col gap-0.5">
         {terminalGroup.terminalIds.map((terminalId) => {
           const isActive = terminalId === activeTerminalId;
-          const terminalLabel = terminalLabelById.get(terminalId) ?? gt("Terminal");
-          const closeTerminalLabel = gt("Close {terminal}", { terminal: terminalLabel });
+          const terminalLabel = terminalLabelById.get(terminalId) ?? gt`Terminal`;
+          const closeTerminalLabel = gt`Close ${{ terminal: terminalLabel }}`;
           return (
             <div
               key={terminalId}
@@ -1498,7 +1496,7 @@ export default function ThreadTerminalDrawer({
   const gt = useGT();
   const messages = useMessages();
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
-  const terminalArea = workspaceAreaProps("terminal", 5, gt("Terminal"));
+  const terminalArea = workspaceAreaProps("terminal", 5, gt`Terminal`);
   const isPanel = mode === "panel";
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
@@ -1645,11 +1643,11 @@ export default function ThreadTerminalDrawer({
       ...(runtimeEnv ? { runtimeEnv } : {}),
     };
   const splitTerminalActionLabel = hasReachedSplitLimit
-    ? gt("Split terminal horizontally (max {max} per group)", { max: MAX_TERMINALS_PER_GROUP })
-    : gt("Split terminal horizontally");
+    ? gt`Split terminal horizontally (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
+    : gt`Split terminal horizontally`;
   const splitTerminalVerticalActionLabel = hasReachedSplitLimit
-    ? gt("Split terminal vertically (max {max} per group)", { max: MAX_TERMINALS_PER_GROUP })
-    : gt("Split terminal vertically");
+    ? gt`Split terminal vertically (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
+    : gt`Split terminal vertically`;
   const splitTerminalShortcut = hasReachedSplitLimit ? undefined : splitShortcutLabel;
   const splitTerminalVerticalShortcut = hasReachedSplitLimit
     ? undefined
@@ -1824,7 +1822,7 @@ export default function ThreadTerminalDrawer({
         threadRef={threadRef}
         threadId={threadId}
         terminalId={terminalId}
-        terminalLabel={terminalLabelById.get(terminalId) ?? gt("Terminal")}
+        terminalLabel={terminalLabelById.get(terminalId) ?? gt`Terminal`}
         cwd={launchLocation.cwd}
         {...(launchLocation.worktreePath !== undefined
           ? { worktreePath: launchLocation.worktreePath }
@@ -1887,7 +1885,7 @@ export default function ThreadTerminalDrawer({
               disabled={!canOperateTerminal}
               className="p-1 text-foreground/90 transition-colors hover:bg-accent"
               onClick={onNewTerminalAction}
-              label={gt("New terminal")}
+              label={gt`New terminal`}
               shortcut={newShortcutLabel}
             >
               <PlusIcon className="size-3.25" />
@@ -1897,7 +1895,7 @@ export default function ThreadTerminalDrawer({
               disabled={!canOperateTerminal}
               className="p-1 text-foreground/90 transition-colors hover:bg-accent"
               onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-              label={gt("Close terminal")}
+              label={gt`Close terminal`}
               shortcut={closeShortcutLabel}
             >
               <TrashIcon className="size-3.25" />
@@ -1971,7 +1969,7 @@ export default function ThreadTerminalDrawer({
                     disabled={!canOperateTerminal}
                     className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
                     onClick={onNewTerminalAction}
-                    label={gt("New terminal")}
+                    label={gt`New terminal`}
                     shortcut={newShortcutLabel}
                   >
                     <PlusIcon className="size-3.25" />
@@ -1980,7 +1978,7 @@ export default function ThreadTerminalDrawer({
                     disabled={!canOperateTerminal}
                     className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
                     onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-                    label={gt("Close terminal")}
+                    label={gt`Close terminal`}
                     shortcut={closeShortcutLabel}
                   >
                     <TrashIcon className="size-3.25" />

@@ -51,7 +51,7 @@ export function ChatPaneActionsMenu({
               <MenuTrigger
                 render={
                   <Button
-                    aria-label={gt("Pane actions")}
+                    aria-label={gt`Pane actions`}
                     data-right-panel-toggle
                     size="icon-sm"
                     variant="ghost"
@@ -92,7 +92,7 @@ export function ChatPaneActionsMenu({
           {showThreadPanelControl ? (
             <MenuItem onClick={onToggleThreadPanel}>
               <SquareMenuIcon />
-              {threadPanelOpen ? gt("Hide thread details") : gt("Show thread details")}
+              {threadPanelOpen ? gt`Hide thread details` : gt`Show thread details`}
               {attention ? (
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
               ) : null}
@@ -103,14 +103,14 @@ export function ChatPaneActionsMenu({
           ) : null}
           <MenuItem disabled={!terminalAvailable} onClick={onToggleTerminal}>
             <SquareTerminalIcon />
-            {terminalOpen ? gt("Hide terminal") : gt("Show terminal")}
+            {terminalOpen ? gt`Hide terminal` : gt`Show terminal`}
             {terminalAvailable && terminalShortcutLabel ? (
               <MenuShortcut>{terminalShortcutLabel}</MenuShortcut>
             ) : null}
           </MenuItem>
           <MenuItem disabled={!rightPanelAvailable} onClick={onToggleRightPanel}>
             <PanelRightIcon />
-            {rightPanelOpen ? gt("Hide right panel") : gt("Show right panel")}
+            {rightPanelOpen ? gt`Hide right panel` : gt`Show right panel`}
             {rightPanelAvailable && rightPanelShortcutLabel ? (
               <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
             ) : null}

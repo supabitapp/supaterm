@@ -26,7 +26,7 @@ export function ProcessSignalActions({
           render={
             <InlineButton
               disabled={disabled}
-              aria-label={gt("Send {signal}", { signal: "SIGINT" })}
+              aria-label={gt`Send ${{ signal: "SIGINT" }}`}
               tone="muted"
               onClick={() => onSignal("SIGINT")}
             >
@@ -46,9 +46,7 @@ export function ProcessSignalActions({
             <InlineButton
               disabled={disabled}
               aria-label={
-                killArmed
-                  ? gt("Confirm {signal}", { signal: "SIGKILL" })
-                  : gt("Send {signal}", { signal: "SIGKILL" })
+                killArmed ? gt`Confirm ${{ signal: "SIGKILL" }}` : gt`Send ${{ signal: "SIGKILL" }}`
               }
               tone="destructive"
               {...confirm.bind("kill", () => onSignal("SIGKILL"))}
@@ -59,10 +57,7 @@ export function ProcessSignalActions({
         />
         <TooltipPopup side="top">
           {killArmed ? (
-            gt("Click again to send {signal} to process {pid}. The process can’t handle it.", {
-              signal: "SIGKILL",
-              pid,
-            })
+            gt`Click again to send ${{ signal: "SIGKILL" }} to process ${{ pid }}. The process can’t handle it.`
           ) : (
             <T>
               Send <Var>{"SIGKILL"}</Var>

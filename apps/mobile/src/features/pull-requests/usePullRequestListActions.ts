@@ -25,7 +25,7 @@ import { pullRequestTarget } from "./usePullRequestDiff";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, select as gtSelect } from "gt-react-native";
 export function usePullRequestListActions(
   environmentIds: readonly EnvironmentId[],
   onChanged: (
@@ -121,11 +121,8 @@ export function usePullRequestListActions(
       playOutcomeHaptic(false);
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt(
-          "Couldn't update this {term, select, mr {merge request} cr {change request} other {pull request}}",
-          { term: changeRequestTermKind(terminology) },
-        ),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Couldn't update this ${gtSelect({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
     }
   };
@@ -160,7 +157,7 @@ export function usePullRequestListActions(
       m,
     );
     Dialog.alert(`${label}?`, `#${entry.number} · ${entry.title}`, [
-      { text: gt("Cancel"), style: "cancel" },
+      { text: gt`Cancel`, style: "cancel" },
       {
         text: label,
         style: supported === "close" ? "destructive" : "default",
@@ -173,22 +170,26 @@ export function usePullRequestListActions(
     return [
       {
         id: "open",
-        title: gt(
-          "Open {term, select, mr {merge request} cr {change request} other {pull request}}",
+        title: gt`Open ${gtSelect(
           { term: changeRequestTermKind(terminology) },
-        ),
+          {
+            mr: "merge request",
+            cr: "change request",
+            other: "pull request",
+          },
+        )}`,
         image: "arrow.up.right",
       },
       ...(writableEnvironments.has(entry.environmentId) && entry.state === "open"
         ? [
             {
               id: "request-review",
-              title: gt("Request review"),
+              title: gt`Request review`,
               image: "person.badge.plus",
             },
             {
               id: entry.isDraft ? "ready" : "draft",
-              title: entry.isDraft ? gt("Mark ready for review") : gt("Convert to draft"),
+              title: entry.isDraft ? gt`Mark ready for review` : gt`Convert to draft`,
               image: "pencil",
             },
             {
@@ -209,10 +210,10 @@ export function usePullRequestListActions(
           : []),
       {
         id: "share",
-        title: gt("Share…"),
+        title: gt`Share…`,
         image: "square.and.arrow.up",
       },
-      { id: "copy", title: gt("Copy link"), image: "link" },
+      { id: "copy", title: gt`Copy link`, image: "link" },
       {
         id: "provider",
         title: openOnProviderLabel(entry.provider, m),

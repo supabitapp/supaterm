@@ -61,7 +61,7 @@ export function filePreviewName(source: FilePreviewItem): string {
   const name =
     source.name ??
     ("attachment" in source ? source.attachment.name : uriName) ??
-    m(msg("Preview", { $context: "fallback name of a previewed file" }));
+    m(msg({ context: "fallback name of a previewed file" })`Preview`);
   const extension = /\.(png|jpe?g|gif|webp|heic|heif|avif|svg|pdf|docx?|xlsx?|pptx?|txt|rtf)$/i;
   const filename =
     source.kind !== "image" || extension.test(name)

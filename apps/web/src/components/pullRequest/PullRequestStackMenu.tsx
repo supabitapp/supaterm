@@ -20,7 +20,7 @@ import { PullRequestStackLayers } from "./PullRequestStackLayers";
 import { PullRequestStackHeader } from "./PullRequestStackHeader";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { mergeHeadPin, readableFailure } from "./pullRequestDetail.logic";
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, T, useGT, Var, plural, select, part } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { m } from "~/i18n/messages";
 
@@ -93,7 +93,7 @@ export function PullRequestStackMenu({
     mergeHasClosed ||
     mergeLayers.length === 0 ||
     mergeLayers.some((layer) => layer.isDraft);
-  const staleReason = notice ?? gt("Checking the stack with the host…");
+  const staleReason = notice ?? gt`Checking the stack with the host…`;
   const rebaseDisabled = pending || stale || hasUnknownHead || hasClosed || unmerged.length === 0;
   const run = async (action: "merge" | "enable-auto-merge" | "update-branch") => {
     if (
@@ -170,13 +170,10 @@ export function PullRequestStackMenu({
               : m(msg("Stack rebased")),
         description:
           action === "merge"
-            ? m(msg("{host} merged the stack or added it to its merge queue.", { host: hostLabel }))
+            ? m(msg`${{ host: hostLabel }} merged the stack or added it to its merge queue.`)
             : action === "enable-auto-merge"
               ? m(
-                  msg("{host} merges the stack through #{number} once its requirements are met.", {
-                    host: hostLabel,
-                    number: reference.number,
-                  }),
+                  msg`${{ host: hostLabel }} merges the stack through #${{ number: reference.number }} once its requirements are met.`,
                 )
               : undefined,
       });
@@ -218,11 +215,7 @@ export function PullRequestStackMenu({
                   <Button
                     variant="ghost"
                     size="xs"
-                    aria-label={gt("Stack {number}, layer {position} of {size}", {
-                      number: stack.number,
-                      position,
-                      size: stack.layers.length,
-                    })}
+                    aria-label={gt`Stack ${{ number: stack.number }}, layer ${{ position }} of ${{ size: stack.layers.length }}`}
                   />
                 }
               >
@@ -272,8 +265,8 @@ export function PullRequestStackMenu({
                 >
                   <PullRequestGlyph.merged aria-hidden />
                   {confirm.armed === "menu-merge"
-                    ? gt("Confirm merge ({count})", { count: mergeLayers.length })
-                    : gt("Merge stack ({count})", { count: mergeLayers.length })}
+                    ? gt`Confirm merge (${{ count: mergeLayers.length }})`
+                    : gt`Merge stack (${{ count: mergeLayers.length }})`}
                 </MenuItem>
               ) : null}
               {canAutoMerge && !autoMergeArmed ? (
@@ -283,8 +276,8 @@ export function PullRequestStackMenu({
                 >
                   <ClockIcon aria-hidden />
                   {confirm.armed === "menu-auto-merge"
-                    ? gt("Confirm auto-merge ({count})", { count: mergeLayers.length })
-                    : gt("Auto-merge stack ({count})", { count: mergeLayers.length })}
+                    ? gt`Confirm auto-merge (${{ count: mergeLayers.length }})`
+                    : gt`Auto-merge stack (${{ count: mergeLayers.length }})`}
                 </MenuItem>
               ) : null}
               {autoMergeArmed && canCancelAutoMerge ? (
@@ -299,28 +292,16 @@ export function PullRequestStackMenu({
                   disabled={rebaseDisabled}
                 >
                   <RefreshCwIcon aria-hidden />
-                  {confirm.armed === "menu-rebase" ? gt("Confirm rebase") : gt("Rebase stack")}
+                  {confirm.armed === "menu-rebase" ? gt`Confirm rebase` : gt`Rebase stack`}
                 </MenuItem>
               ) : null}
               {confirm.armed === "menu-merge" ? (
                 <p className="px-2 py-1 text-xs text-muted-foreground">
-                  {gt(
-                    "Merges {count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}} into {base} using {method}.",
-                    { count: mergeLayers.length, term, base: stack.base, method: mergeMethod },
-                  )}
+                  {gt`Merges ${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })} into ${{ base: stack.base }} using ${{ method: mergeMethod }}.`}
                 </p>
               ) : confirm.armed === "menu-auto-merge" ? (
                 <p className="px-2 py-1 text-xs text-muted-foreground">
-                  {gt(
-                    "Merges {count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}} into {base} using {method} once each meets the requirements on {host}. This may happen immediately.",
-                    {
-                      count: mergeLayers.length,
-                      term,
-                      base: stack.base,
-                      method: mergeMethod,
-                      host: hostLabel,
-                    },
-                  )}
+                  {gt`Merges ${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })} into ${{ base: stack.base }} using ${{ method: mergeMethod }} once each meets the requirements on ${{ host: hostLabel }}. This may happen immediately.`}
                 </p>
               ) : confirm.armed === "menu-rebase" ? (
                 <p className="px-2 py-1 text-xs text-muted-foreground">
@@ -347,25 +328,13 @@ export function PullRequestStackMenu({
             stale
               ? staleReason
               : leadsWithAutoMerge
-                ? gt(
-                    "Auto-merge stack through #{number} into {base} ({count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}}) once its requirements are met",
-                    { number: reference.number, count: mergeLayers.length, term, base: stack.base },
-                  )
-                : gt(
-                    "Merge stack through #{number} into {base} ({count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}})",
-                    { number: reference.number, count: mergeLayers.length, term, base: stack.base },
-                  )
+                ? gt`Auto-merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })}) once its requirements are met`
+                : gt`Merge stack through #${{ number: reference.number }} into ${{ base: stack.base }} (${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })})`
           }
           armedTip={
             leadsWithAutoMerge
-              ? gt(
-                  "Click again to auto-merge {count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}} into {base} using {method}. This may happen immediately.",
-                  { count: mergeLayers.length, term, base: stack.base, method: mergeMethod },
-                )
-              : gt(
-                  "Click again to merge {count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}} into {base} using {method}",
-                  { count: mergeLayers.length, term, base: stack.base, method: mergeMethod },
-                )
+              ? gt`Click again to auto-merge ${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })} into ${{ base: stack.base }} using ${{ method: mergeMethod }}. This may happen immediately.`
+              : gt`Click again to merge ${plural({ count: mergeLayers.length }, { one: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`, other: part`${{ count: mergeLayers.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}` })} into ${{ base: stack.base }} using ${{ method: mergeMethod }}`
           }
         >
           <Button
@@ -386,13 +355,9 @@ export function PullRequestStackMenu({
             <InlineConfirmLabel
               armed={buttonArmed}
               idle={
-                pending
-                  ? gt("Working…")
-                  : leadsWithAutoMerge
-                    ? gt("Auto-merge stack")
-                    : gt("Merge stack")
+                pending ? gt`Working…` : leadsWithAutoMerge ? gt`Auto-merge stack` : gt`Merge stack`
               }
-              confirm={leadsWithAutoMerge ? gt("Confirm auto-merge") : gt("Confirm merge")}
+              confirm={leadsWithAutoMerge ? gt`Confirm auto-merge` : gt`Confirm merge`}
             />
           </Button>
         </InlineConfirmTooltip>

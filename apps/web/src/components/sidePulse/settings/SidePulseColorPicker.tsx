@@ -70,7 +70,7 @@ function ColorPanel({
       <div className="grid gap-3 p-3">
         <div onPointerDownCapture={startDrag}>
           <ColorHueSlider
-            label={gt("{label} hue", { label })}
+            label={gt`${{ label }} hue`}
             value={hsv.h}
             onChange={(h) => change({ ...hsv, h })}
             onInteractionEnd={endDrag}
@@ -89,7 +89,7 @@ function ColorPanel({
           }}
           onBlur={() => setHexDraft(null)}
           font="mono"
-          aria-label={gt("{label} hex", { label })}
+          aria-label={gt`${{ label }} hex`}
           spellCheck={false}
         />
       </div>
@@ -128,7 +128,7 @@ export function SidePulseColorPicker({
             type="button"
             size="icon-sm"
             variant="outline"
-            aria-label={gt("Change {label}", { label })}
+            aria-label={gt`Change ${{ label }}`}
           >
             <span
               aria-hidden

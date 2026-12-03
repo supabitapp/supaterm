@@ -5,7 +5,7 @@ import {
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
 } from "@supaterm/contracts";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 import { mFallback, msg } from "gt-i18n";
 
 export const PREVIEW_STREAM_BASE_PATH = "/api/preview-stream";
@@ -30,7 +30,7 @@ export interface PreviewStreamControl {
 
 export const previewStreamControlLabel = (
   control: PreviewStreamControl | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string =>
   !control
     ? resolve(msg("Connecting..."))
@@ -42,9 +42,7 @@ export const previewStreamControlLabel = (
           ? resolve(msg("Agent has control"))
           : control.controller === "another-viewer"
             ? resolve(msg("Another viewer has control"))
-            : resolve(
-                msg("Watching", { $context: "preview stream status, viewing without control" }),
-              );
+            : resolve(msg({ context: "preview stream status, viewing without control" })`Watching`);
 
 const isPreviewStreamDialog = (value: unknown): value is PreviewStreamControl["dialog"] =>
   value === null ||
@@ -499,7 +497,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
 
 export const previewStreamHostSetupMessage = (
   setup: PreviewStreamHostSetup,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) =>
   setup.need === "sandbox"
     ? resolve(

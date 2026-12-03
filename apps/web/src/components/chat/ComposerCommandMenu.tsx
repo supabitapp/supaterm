@@ -35,7 +35,7 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 export type ComposerCommandItem =
   | {
@@ -156,16 +156,16 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ? props.triggerKind === "skill" ||
                   props.triggerKind === "slash-command" ||
                   props.triggerKind === "slash-skill"
-                  ? gt("Searching workspace skills...")
+                  ? gt`Searching workspace skills...`
                   : props.triggerKind === "pull-request"
-                    ? gt("Finding pull request...")
-                    : gt("Searching workspace files...")
+                    ? gt`Finding pull request...`
+                    : gt`Searching workspace files...`
                 : (props.emptyStateText ??
                   (props.triggerKind === "skill"
-                    ? gt("No skills found.")
+                    ? gt`No skills found.`
                     : props.triggerKind === "path"
-                      ? gt("No matching files or folders.")
-                      : gt("No matching command.")))}
+                      ? gt`No matching files or folders.`
+                      : gt`No matching command.`))}
             </p>
           </div>
         )}
@@ -310,30 +310,30 @@ const SKILL_SOURCE_ICON_BY_KIND: Record<ProviderSkillSourceKind, IconComponent> 
 
 const SKILL_SOURCE_LABEL_BY_KIND: Record<
   ProviderSkillSourceKind,
-  { readonly label: string; readonly skillLabel: string }
+  { readonly label: string | Msg; readonly skillLabel: string }
 > = {
   app: {
-    label: msg("App", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`App`,
     skillLabel: msg("App Skill"),
   },
   repo: {
-    label: msg("Repo", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`Repo`,
     skillLabel: msg("Repo Skill"),
   },
   project: {
-    label: msg("Project", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`Project`,
     skillLabel: msg("Project Skill"),
   },
   personal: {
-    label: msg("Personal", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`Personal`,
     skillLabel: msg("Personal Skill"),
   },
   system: {
-    label: msg("System", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`System`,
     skillLabel: msg("System Skill"),
   },
   other: {
-    label: msg("Provider", { $context: "skill source badge" }),
+    label: msg({ context: "skill source badge" })`Provider`,
     skillLabel: msg("Provider Skill"),
   },
 };

@@ -19,24 +19,22 @@ export function promptAssistantAnnotation(
   Dialog.prompt({
     title:
       mode === "add"
-        ? m(msg("Annotate", { $context: "verb, dialog title" }))
-        : m(msg("Annotation", { $context: "noun, dialog title" })),
+        ? m(msg({ context: "verb, dialog title" })`Annotate`)
+        : m(msg({ context: "noun, dialog title" })`Annotation`),
     message: `“${assistantCitationExcerpt(citation)}”`,
     placeholder: m(msg("Add an optional comment")),
     initialValue: comment,
     confirmText:
       mode === "add"
-        ? m(msg("Add", { $context: "verb, confirm button" }))
-        : m(msg("Save", { $context: "verb, confirm button" })),
+        ? m(msg({ context: "verb, confirm button" })`Add`)
+        : m(msg({ context: "verb, confirm button" })`Save`),
     onConfirm: (next) => {
       const rejection =
         next.trim().length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH
           ? {
               title: m(msg("Comment is too long")),
               message: m(
-                msg("Comments can contain up to {count} characters.", {
-                  count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString(),
-                }),
+                msg`Comments can contain up to ${{ count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString() }} characters.`,
               ),
               retryable: true,
             }

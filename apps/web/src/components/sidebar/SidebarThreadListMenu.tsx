@@ -53,8 +53,8 @@ export function SidebarThreadListMenu({
           <SidebarHeaderIconButton
             label={
               hidesOfflineThreads
-                ? gt("Thread list options, offline environments hidden")
-                : gt("Thread list options")
+                ? gt`Thread list options, offline environments hidden`
+                : gt`Thread list options`
             }
           />
         }
@@ -76,7 +76,7 @@ export function SidebarThreadListMenu({
                 <T>Environment</T>
               </span>
               <span dir="auto" className="ml-6 max-w-32 truncate text-muted-foreground">
-                {environmentFilter.label ?? gt("All", { $context: "every environment" })}
+                {environmentFilter.label ?? gt({ context: "every environment" })`All`}
               </span>
             </MenuSubTrigger>
             <MenuSubPopup className="max-w-[min(18rem,var(--available-width))]">
@@ -89,7 +89,7 @@ export function SidebarThreadListMenu({
                 }}
               >
                 {[
-                  { value: ALL_ENVIRONMENTS, label: gt("All", { $context: "every environment" }) },
+                  { value: ALL_ENVIRONMENTS, label: gt({ context: "every environment" })`All` },
                   ...environmentFilter.items,
                 ].map((item) => (
                   <MenuRadioItem key={item.value} value={item.value} closeOnClick>

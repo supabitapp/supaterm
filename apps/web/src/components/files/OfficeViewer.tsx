@@ -17,7 +17,7 @@ import {
 
 import { FileSurfaceAction, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
 import { OFFICE_PREVIEW_MAX_BYTES, type OfficeWorkerResult } from "./officePreviewProtocol";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { previewFailureText } from "./previewFailureMessages";
@@ -184,7 +184,7 @@ function ExtendedOfficeViewer(props: {
           <T>No preview for this file</T>
         </p>
         <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-          {gt("{error} Save it or open it in another app.", { error })}
+          {gt`${{ error }} Save it or open it in another app.`}
         </p>
       </div>
     );
@@ -210,36 +210,30 @@ function ExtendedOfficeViewer(props: {
   const documentCount = previewDocument?.pages.length ?? 0;
   const documentDetails =
     navigation === "chapter"
-      ? gt("Chapter {page} of {count}", { page: String(page + 1), count: String(documentCount) })
+      ? gt`Chapter ${{ page: String(page + 1) }} of ${{ count: String(documentCount) }}`
       : navigation === "slide"
-        ? gt("{count, plural, one {{count} slide} other {{count} slides}}", {
-            count: documentCount,
-          })
+        ? gt`${plural({ count: documentCount }, { one: part`${{ count: documentCount }} slide`, other: part`${{ count: documentCount }} slides` })}`
         : navigation === "sheet"
-          ? gt("{count, plural, one {{count} sheet} other {{count} sheets}}", {
-              count: documentCount,
-            })
-          : gt("{count, plural, one {{count} page} other {{count} pages}}", {
-              count: documentCount,
-            });
+          ? gt`${plural({ count: documentCount }, { one: part`${{ count: documentCount }} sheet`, other: part`${{ count: documentCount }} sheets` })}`
+          : gt`${plural({ count: documentCount }, { one: part`${{ count: documentCount }} page`, other: part`${{ count: documentCount }} pages` })}`;
   const sheetName = (index: number) =>
-    workbook?.sheets[index]?.name ?? gt("Sheet {number}", { number: String(index + 1) });
+    workbook?.sheets[index]?.name ?? gt`Sheet ${{ number: String(index + 1) }}`;
   const pageTitle = (index: number) =>
     previewDocument?.pages[index]?.title ??
     (navigation === "chapter"
-      ? gt("Chapter {number}", { number: String(index + 1) })
-      : gt("Page {number}", { number: String(index + 1) }));
+      ? gt`Chapter ${{ number: String(index + 1) }}`
+      : gt`Page ${{ number: String(index + 1) }}`);
   const previousLabel = {
-    sheet: gt("Previous sheet"),
-    page: gt("Previous page"),
-    slide: gt("Previous slide"),
-    chapter: gt("Previous chapter"),
+    sheet: gt`Previous sheet`,
+    page: gt`Previous page`,
+    slide: gt`Previous slide`,
+    chapter: gt`Previous chapter`,
   }[navigation];
   const nextLabel = {
-    sheet: gt("Next sheet"),
-    page: gt("Next page"),
-    slide: gt("Next slide"),
-    chapter: gt("Next chapter"),
+    sheet: gt`Next sheet`,
+    page: gt`Next page`,
+    slide: gt`Next slide`,
+    chapter: gt`Next chapter`,
   }[navigation];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -261,7 +255,7 @@ function ExtendedOfficeViewer(props: {
                 }}
               >
                 <SelectTrigger
-                  aria-label={gt("Sheet", { $context: "noun, spreadsheet sheet picker" })}
+                  aria-label={gt({ context: "noun, spreadsheet sheet picker" })`Sheet`}
                   size="xs"
                 >
                   <SelectValue>{sheet ? sheetName(page) : undefined}</SelectValue>
@@ -284,7 +278,7 @@ function ExtendedOfficeViewer(props: {
                 }}
               >
                 <SelectTrigger
-                  aria-label={gt("Chapter", { $context: "noun, book chapter picker" })}
+                  aria-label={gt({ context: "noun, book chapter picker" })`Chapter`}
                   size="xs"
                 >
                   <SelectValue>{documentPage ? pageTitle(page) : undefined}</SelectValue>
@@ -301,8 +295,8 @@ function ExtendedOfficeViewer(props: {
           ) : (
             <span className="flex-1 text-center tabular-nums" aria-live="polite">
               {navigation === "slide"
-                ? gt("Slide {page} of {count}", { page: String(page + 1), count: String(count) })
-                : gt("Page {page} of {count}", { page: String(page + 1), count: String(count) })}
+                ? gt`Slide ${{ page: String(page + 1) }} of ${{ count: String(count) }}`
+                : gt`Page ${{ page: String(page + 1) }} of ${{ count: String(count) }}`}
             </span>
           )}
           <FileSurfaceAction
@@ -319,18 +313,12 @@ function ExtendedOfficeViewer(props: {
           className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
           role="status"
         >
-          {gt("Sheet {page} of {count}", { page: String(page + 1), count: String(count) })} ·{" "}
-          {gt("{count, plural, one {{formatted} row} other {{formatted} rows}}", {
-            count: sheet.rowCount,
-            formatted: sheet.rowCount.toLocaleString(),
-          })}{" "}
+          {gt`Sheet ${{ page: String(page + 1) }} of ${{ count: String(count) }}`} ·{" "}
+          {gt`${plural({ count: sheet.rowCount }, { one: part`${{ formatted: sheet.rowCount.toLocaleString() }} row`, other: part`${{ formatted: sheet.rowCount.toLocaleString() }} rows` })}`}{" "}
           ·{" "}
-          {gt("{count, plural, one {{formatted} column} other {{formatted} columns}}", {
-            count: sheet.columns,
-            formatted: sheet.columns.toLocaleString(),
-          })}
+          {gt`${plural({ count: sheet.columns }, { one: part`${{ formatted: sheet.columns.toLocaleString() }} column`, other: part`${{ formatted: sheet.columns.toLocaleString() }} columns` })}`}
           {fileSize !== undefined
-            ? ` · ${fileSize === 0 ? gt("0 bytes") : formatAttachmentSize(fileSize)}`
+            ? ` · ${fileSize === 0 ? gt`0 bytes` : formatAttachmentSize(fileSize)}`
             : ""}
         </div>
       ) : null}
@@ -345,7 +333,7 @@ function ExtendedOfficeViewer(props: {
             <DocumentPages
               html={documentPage.html}
               name={`${props.name}: ${pageTitle(page)}`}
-              details={`${documentDetails}${fileSize !== undefined ? ` · ${fileSize === 0 ? gt("0 bytes") : formatAttachmentSize(fileSize)}` : ""}`}
+              details={`${documentDetails}${fileSize !== undefined ? ` · ${fileSize === 0 ? gt`0 bytes` : formatAttachmentSize(fileSize)}` : ""}`}
             />
           </Suspense>
         </>
@@ -354,13 +342,9 @@ function ExtendedOfficeViewer(props: {
           <FileSurfaceNotice>
             {sheet.truncated
               ? props.kind === "ods"
-                ? gt(
-                    "Cell values only. Charts, images, and formatting are not shown. Limited to 500 rows and 50 columns.",
-                  )
-                : gt(
-                    "Cell values only. Charts, images, and formatting are not shown. Preview limited to 250,000 rows, 1,024 columns, and bounded cell text.",
-                  )
-              : gt("Cell values only. Charts, images, and formatting are not shown.")}
+                ? gt`Cell values only. Charts, images, and formatting are not shown. Limited to 500 rows and 50 columns.`
+                : gt`Cell values only. Charts, images, and formatting are not shown. Preview limited to 250,000 rows, 1,024 columns, and bounded cell text.`
+              : gt`Cell values only. Charts, images, and formatting are not shown.`}
           </FileSurfaceNotice>
           {sheet.rowCount === 0 ? (
             <p className="p-6 text-xs text-muted-foreground">

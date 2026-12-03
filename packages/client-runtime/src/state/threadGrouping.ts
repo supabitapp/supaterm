@@ -1,6 +1,6 @@
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 import { scopedProjectKey } from "../environment/index.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import type { ProjectGroup } from "./projectGrouping.ts";
@@ -57,7 +57,7 @@ export function groupInboxThreadsByProject<T extends GroupableThread>(
     readonly threads: readonly T[];
     readonly projects: readonly ThreadGroupingProject[];
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ThreadDisplayGroup<T>[] {
   const ordered = input.threads
     .map((thread) => ({ thread, activityAt: resolveThreadActivityAt(thread) }))

@@ -1,29 +1,29 @@
 import type { ThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
 const STATUS_LABEL_BY_STATUS: Partial<
-  Record<ThreadRowStatus, { label: string; className: string }>
+  Record<ThreadRowStatus, { label: string | Msg; className: string }>
 > = {
   approval: {
-    label: msg("Approval", { $context: "thread status, waiting for approval" }),
+    label: msg({ context: "thread status, waiting for approval" })`Approval`,
     className: "text-warning-foreground",
   },
   input: {
-    label: msg("Input", { $context: "thread status, waiting for user input" }),
+    label: msg({ context: "thread status, waiting for user input" })`Input`,
     className: "text-adaptive-indigo-600-300",
   },
   working: {
-    label: msg("Working", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Working`,
     className: "text-adaptive-sky-600-400",
   },
   failed: {
-    label: msg("Failed", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Failed`,
     className: "text-danger-foreground",
   },
   limited: {
-    label: msg("Limited", { $context: "thread status, usage limit reached" }),
+    label: msg({ context: "thread status, usage limit reached" })`Limited`,
     className: "text-warning-foreground",
   },
 };
@@ -41,12 +41,12 @@ export function resolveThreadListV2RowStatusLabel(
 ): { label: string; className: string } | undefined {
   if (!input.environmentConnected)
     return {
-      label: resolve(msg("Connecting", { $context: "thread status, environment not connected" })),
+      label: resolve(msg({ context: "thread status, environment not connected" })`Connecting`),
       className: input.mutedClassName,
     };
   if (input.status === "waiting")
     return {
-      label: resolve(msg("Waiting", { $context: "thread status" })),
+      label: resolve(msg({ context: "thread status" })`Waiting`),
       className: input.mutedClassName,
     };
   const label = STATUS_LABEL_BY_STATUS[input.status];
@@ -54,12 +54,12 @@ export function resolveThreadListV2RowStatusLabel(
   if (label && input.status === "working" && input.goalActive)
     return {
       ...label,
-      label: resolve(msg("Goal", { $context: "thread status, working toward a goal" })),
+      label: resolve(msg({ context: "thread status, working toward a goal" })`Goal`),
     };
   if (label) return { ...label, label: resolve(label.label) };
   if (input.isUnread)
     return {
-      label: resolve(msg("Ready", { $context: "thread status, turn finished" })),
+      label: resolve(msg({ context: "thread status, turn finished" })`Ready`),
       className: "text-adaptive-emerald-700-300",
     };
   return undefined;

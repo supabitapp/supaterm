@@ -21,7 +21,7 @@ vi.mock(import("./components/ThreadOutboxCoordinator"), () => ({
 
 function LanguageRoute() {
   const gt = useGT();
-  return <span>{gt("Language")}</span>;
+  return <span>{gt`Language`}</span>;
 }
 
 it("shows the update restart screen in the UI language", async () => {

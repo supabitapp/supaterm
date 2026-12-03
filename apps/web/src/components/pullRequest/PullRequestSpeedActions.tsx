@@ -16,7 +16,7 @@ import {
   usePullRequestActionRunner,
   usePullRequestDefaultMergeMethod,
 } from "./usePullRequestActions";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, select } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { m } from "~/i18n/messages";
 
@@ -89,13 +89,14 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
     <SpeedModeGroup
       busy={busy}
       pending={actionPending || closing}
-      label={gt(
-        "Quick actions for {term, select, mr {merge request} cr {change request} other {pull request}} #{number}",
+      label={gt`Quick actions for ${select(
+        { term: changeRequestTermKind(terminology) },
         {
-          term: changeRequestTermKind(terminology),
-          number: entry.number,
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
         },
-      )}
+      )} #${{ number: entry.number }}`}
     >
       {actions.map((action) => {
         const label = resolve(ACTIONS[action].label);
@@ -123,12 +124,9 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
             </TooltipTrigger>
             <TooltipPopup>
               {action === "merge" && entry.stack
-                ? gt(
-                    "Open this {term, select, mr {merge request} cr {change request} other {pull request}} to merge its stack",
-                    { term: changeRequestTermKind(terminology) },
-                  )
+                ? gt`Open this ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} to merge its stack`
                 : action === "close" && onCloseSweepStart
-                  ? gt("Close immediately, or drag across rows to close several")
+                  ? gt`Close immediately, or drag across rows to close several`
                   : resolve(ACTIONS[action].immediate)}
             </TooltipPopup>
           </Tooltip>
@@ -179,26 +177,26 @@ function SpeedModeGroup({
 
 const ACTIONS = {
   close: {
-    label: msg("Close", { $context: "verb, close a pull request" }),
-    numbered: msg("Close #{number}"),
+    label: msg({ context: "verb, close a pull request" })`Close`,
+    numbered: ({ number }: { number: number }) => msg`Close #${{ number }}`,
     immediate: msg("Close immediately"),
     Icon: PullRequestGlyph.closed,
   },
   merge: {
-    label: msg("Merge", { $context: "verb, merge a pull request" }),
-    numbered: msg("Merge #{number}"),
+    label: msg({ context: "verb, merge a pull request" })`Merge`,
+    numbered: ({ number }: { number: number }) => msg`Merge #${{ number }}`,
     immediate: msg("Merge immediately"),
     Icon: PullRequestGlyph.merged,
   },
   ready: {
     label: msg("Ready for review"),
-    numbered: msg("Ready for review #{number}"),
+    numbered: ({ number }: { number: number }) => msg`Ready for review #${{ number }}`,
     immediate: msg("Ready for review immediately"),
     Icon: PullRequestGlyph.pullRequest,
   },
   reopen: {
     label: msg("Reopen"),
-    numbered: msg("Reopen #{number}"),
+    numbered: ({ number }: { number: number }) => msg`Reopen #${{ number }}`,
     immediate: msg("Reopen immediately"),
     Icon: PullRequestGlyph.reopen,
   },

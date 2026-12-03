@@ -59,9 +59,7 @@ export const QuestionAutoDismissAnnouncer = memo(function QuestionAutoDismissAnn
         {countdown.text}
       </span>
       <span role="status">
-        {countdown.state === "counting"
-          ? ""
-          : gt("This question will close without an answer soon.")}
+        {countdown.state === "counting" ? "" : gt`This question will close without an answer soon.`}
       </span>
     </div>
   );

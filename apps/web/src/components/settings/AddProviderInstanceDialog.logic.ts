@@ -7,18 +7,18 @@ const IDENTITY_STEP = 1;
 const ACP_REGISTRY_IDENTITY_STEP = 1;
 
 export const ADD_PROVIDER_WIZARD_STEPS = [
-  msg("Provider", { $context: "wizard step" }),
-  msg("Identity", { $context: "wizard step" }),
-  msg("Config", { $context: "wizard step" }),
+  msg({ context: "wizard step" })`Provider`,
+  msg({ context: "wizard step" })`Identity`,
+  msg({ context: "wizard step" })`Config`,
 ] as const;
 export const ACP_REGISTRY_WIZARD_STEPS = [
-  msg("Provider", { $context: "wizard step" }),
-  msg("Identity", { $context: "wizard step" }),
-  msg("Sign in", { $context: "wizard step" }),
+  msg({ context: "wizard step" })`Provider`,
+  msg({ context: "wizard step" })`Identity`,
+  msg({ context: "wizard step" })`Sign in`,
 ] as const;
 export const LOCAL_ACP_WIZARD_STEPS = [
-  msg("Provider", { $context: "wizard step" }),
-  msg("Identity", { $context: "wizard step" }),
+  msg({ context: "wizard step" })`Provider`,
+  msg({ context: "wizard step" })`Identity`,
 ] as const;
 
 export interface ProviderIdentityDraft {
