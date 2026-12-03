@@ -231,6 +231,29 @@ describe("moveDraftToProject", () => {
     expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(other.id);
   });
 
+  it("leaves the draft when the add stops being wanted while the project's file loaded", async () => {
+    testState.projects = [from, to];
+    openDraftInWorktreeOnPinnedBranch();
+    let finishRead: (file: SupatermProjectFile | null) => void = () => {};
+    testState.heldProjectFile = new Promise((resolve) => {
+      finishRead = resolve;
+    });
+    let wanted = true;
+
+    const moving = moveWrittenDraftToProject({
+      draftId,
+      project: to,
+      logicalProjectKey: to.id,
+      serverConfig: serverConfigWith({ defaultThreadEnvMode: null }),
+      isWanted: () => wanted,
+    });
+    wanted = false;
+    finishRead(null);
+
+    await expect(moving).resolves.toBe(false);
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(from.id);
+  });
+
   it("leaves a draft that is already being sent where it is", () => {
     openDraftInWorktreeOnPinnedBranch();
     useComposerDraftStore

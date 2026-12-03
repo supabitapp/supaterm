@@ -642,6 +642,8 @@ function OpenCommandPaletteDialog(props: {
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
+  // Back and submenu moves stay local, so the palette store alone cannot tell a view was left.
+  const viewGeneration = useRef(0);
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
     null,
   );
@@ -669,6 +671,7 @@ function OpenCommandPaletteDialog(props: {
     const moved = await moveWrittenDraftToProject({
       draftId: addProjectDraftId,
       project,
+      ...(isCurrent ? { isWanted: isCurrent } : {}),
       logicalProjectKey: deriveLogicalProjectKeyFromSettings(
         project,
         selectProjectGroupingSettings(getClientSettings()),
@@ -1117,13 +1120,15 @@ function OpenCommandPaletteDialog(props: {
     )
     .slice(0, RECENT_THREAD_LIMIT);
 
-  function pushPaletteView(view: CommandPaletteView): void {
+  const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
+    viewGeneration.current += 1;
     browseNavigation.invalidate();
     dispatchSearch({ type: "push", view });
     setHighlightedItemValue(null);
-  }
+  });
 
   const popView = useStableCallback((): void => {
+    viewGeneration.current += 1;
     browseNavigation.invalidate();
     cloneLookupGeneration.current += 1;
     setIsRemoteProjectLookingUp(false);
@@ -2225,6 +2230,12 @@ function OpenCommandPaletteDialog(props: {
     return { ...group, items: group.items.map((item) => jumpItems.get(item.value) ?? item) };
   });
 
+  const captureViewCurrent = useStableCallback((): (() => boolean) => {
+    const palette = useCommandPaletteStore.getState();
+    const view = viewGeneration.current;
+    return () => useCommandPaletteStore.getState() === palette && viewGeneration.current === view;
+  });
+
   type AddProjectInput = {
     readonly environmentId: EnvironmentId;
     readonly rawCwd: string;
@@ -2245,8 +2256,7 @@ function OpenCommandPaletteDialog(props: {
     )}`;
     const pending = addProjectSubmission.current;
     if (pending?.key === key && pending.isCurrentView()) return;
-    const palette = useCommandPaletteStore.getState();
-    const submission = { key, isCurrentView: () => useCommandPaletteStore.getState() === palette };
+    const submission = { key, isCurrentView: captureViewCurrent() };
     addProjectSubmission.current = submission;
     const isLatest = () => addProjectSubmission.current === submission;
     await addProjectForEnvironment(input, () => isLatest() && submission.isCurrentView()).finally(
@@ -2415,8 +2425,7 @@ function OpenCommandPaletteDialog(props: {
         browseEnvironmentPlatform,
       );
       if (path.length === 0) return;
-      const paletteAtSubmit = useCommandPaletteStore.getState();
-      const isCurrent = () => useCommandPaletteStore.getState() === paletteAtSubmit;
+      const isCurrent = captureViewCurrent();
       workspaceFolderSubmitting.current = true;
       setWorkspaceFolderPending(true);
       setWorkspaceFolderError(null);

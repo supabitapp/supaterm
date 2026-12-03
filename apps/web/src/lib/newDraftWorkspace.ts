@@ -323,6 +323,8 @@ export async function moveWrittenDraftToProject(input: {
   readonly project: Project;
   readonly logicalProjectKey: string;
   readonly serverConfig: DraftServerConfig;
+  /** Whether the caller still wants the move once the project file has loaded. */
+  readonly isWanted?: () => boolean;
 }): Promise<boolean> {
   const store = useComposerDraftStore.getState();
   if (
@@ -341,5 +343,6 @@ export async function moveWrittenDraftToProject(input: {
   if (after?.projectId !== before?.projectId || after?.environmentId !== before?.environmentId) {
     return false;
   }
+  if (input.isWanted?.() === false) return false;
   return moveDraftToProject({ ...input, workspace });
 }

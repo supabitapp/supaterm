@@ -375,6 +375,26 @@ it.each([
   await expect.element(input).not.toBeInTheDocument();
 });
 
+it("stays on the view the user went back to when an earlier folder add replies", async () => {
+  setup();
+  const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
+  scopes.addProject.mockReturnValueOnce(added.promise);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+  await page.getByRole("combobox").fill("/workspace/next");
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("combobox").fill("");
+  await act(async () => {
+    added.resolve({ _tag: "Success", value: undefined });
+    await added.promise;
+  });
+
+  expect(scopes.addProject).toHaveBeenCalledOnce();
+  expect(scopes.openProject).not.toHaveBeenCalled();
+  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
+});
+
 it("keeps a workspace folder picker open when an earlier project add finishes", async () => {
   setup();
   const added = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
