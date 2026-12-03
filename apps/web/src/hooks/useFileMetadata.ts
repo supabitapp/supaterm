@@ -9,11 +9,7 @@ import {
   resolvePathLinkTarget,
   splitFilePathPosition,
 } from "@supaterm/shared/fileLinks";
-import {
-  isAbsolutePath,
-  isNetworkPath,
-  normalizeProjectPathForComparison,
-} from "@supaterm/shared/path";
+import { isAbsolutePath, isNetworkPath, normalizeFileMetadataPath } from "@supaterm/shared/path";
 import { safeDecodeURIComponent } from "@supaterm/shared/markdownLinks";
 import { useContext } from "react";
 
@@ -30,7 +26,7 @@ export function getFileMetadataQueryAtom(
 ) {
   const uri = /^file:\/\//iu.test(path) ? parseFileUrlHref(path) : null;
   const hostPath = splitFilePathPosition(path).path;
-  const targetPath = normalizeProjectPathForComparison(
+  const targetPath = normalizeFileMetadataPath(
     uri
       ? safeDecodeURIComponent(uri.path)
       : hostPath.startsWith("~/") || !cwd
