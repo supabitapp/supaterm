@@ -262,6 +262,8 @@ export interface GitResolveCommitResult {
 export interface GitRefreshCheckedOutBranchInput {
   cwd: string;
   targetCommit: string;
+  /** Branch the caller expects checked out; another branch switched in meanwhile is left alone. */
+  branch?: string | undefined;
   /**
    * Commit the checkout is allowed to be hard-reset away from: the upstream commit read before
    * the fetch. HEAD sitting there means the checkout holds no work of its own.

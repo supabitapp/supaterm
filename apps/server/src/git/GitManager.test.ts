@@ -7133,6 +7133,8 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["push", "origin", "author-push:feature/pr-existing"]);
         const pullHead = (yield* runGit(repoDir, ["rev-parse", "author-push"])).stdout.trim();
         yield* runGit(repoDir, ["checkout", "main"]);
+        // A user's recursing config must not make the move trip over a submodule it adds.
+        yield* runGit(repoDir, ["config", "submodule.recurse", "true"]);
 
         const { manager } = yield* makeManager({
           providerScenario: {
