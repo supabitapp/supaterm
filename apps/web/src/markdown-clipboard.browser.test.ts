@@ -1,6 +1,11 @@
+import { toHtml } from "hast-util-to-html";
 import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { CHAT_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
+import {
+  CHAT_MARKDOWN_REHYPE_PLUGINS,
+  CHAT_MARKDOWN_REMARK_PLUGINS,
+} from "@supaterm/shared/markdownPipeline";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -159,6 +164,58 @@ describe("copying rendered Markdown links", () => {
         type: "paragraph",
         children: [{ type: "link", url }],
       });
+    }
+  });
+
+  it.each([
+    {
+      source: 'abc<a href="https://example.com/"> there </a>friend',
+      text: "abc there friend",
+      links: [["https://example.com/", " there "]],
+    },
+    {
+      source: "[ label ](https://example.com/)!",
+      text: "label !",
+      links: [["https://example.com/", " label "]],
+    },
+    {
+      source:
+        "Visit[ https://example.com/](https://example.com/)now or[ hi@example.com ](mailto:hi@example.com)today.",
+      text: "Visit https://example.com/now or hi@example.com today.",
+      links: [
+        ["https://example.com/", " https://example.com/"],
+        ["mailto:hi@example.com", " hi@example.com "],
+      ],
+    },
+  ])("keeps link edge spaces when copying $source", ({ source, text, links }) => {
+    const container = document.createElement("div");
+    const renderMarkdown = (markdown: string) => {
+      const processor = unified()
+        .use(remarkParse)
+        .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+      container.innerHTML = toHtml(processor.runSync(processor.parse(markdown), markdown));
+      return container.querySelector("p")!;
+    };
+    const selection = window.getSelection()!;
+    document.body.append(container);
+    try {
+      const paragraph = renderMarkdown(source);
+      expect(paragraph.innerText).toBe(text);
+      selection.selectAllChildren(paragraph);
+      const copied = chatMarkdownClipboardPayload(selection);
+      const pasted = renderMarkdown(copied!.text);
+      expect(pasted.innerText).toBe(text);
+      expect(
+        [...pasted.querySelectorAll("a")].map((anchor) => [
+          anchor.getAttribute("href"),
+          anchor.textContent,
+        ]),
+      ).toEqual(links);
+    } finally {
+      selection.removeAllRanges();
+      container.remove();
     }
   });
 });
