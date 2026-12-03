@@ -180,36 +180,31 @@ describe("command dispatcher", () => {
     { layer: { "data-slot": "menu-popup" }, blocked: false },
     { layer: { "data-slot": "sheet-popup", "data-open": "" }, blocked: false },
   ])("leaves the view behind an open layer alone: $layer", ({ layer, blocked }) => {
-    const ran: string[] = [];
+    const guarded: ReadonlyArray<[string, KeybindingCommand]> = [
+      ["b", "rightPanel.toggle"],
+      ["w", "rightPanel.close"],
+      ["t", "terminal.toggle"],
+    ];
+    const ran: KeybindingCommand[] = [];
     const element = document.createElement("div");
     for (const [name, value] of Object.entries(layer)) element.setAttribute(name, value);
     document.body.append(element);
     using stack = new DisposableStack();
     stack.defer(() => element.remove());
+    const entries: ReadonlyArray<[string, KeybindingCommand]> = [...guarded, ["k", "chat.new"]];
     stack.defer(
       registerCommands(
-        {
-          "rightPanel.toggle": () => void ran.push("rightPanel.toggle"),
-          "rightPanel.close": () => void ran.push("rightPanel.close"),
-          "chat.new": () => void ran.push("chat.new"),
-        },
-        {
-          keybindings: () =>
-            bindings([
-              ["b", "rightPanel.toggle"],
-              ["w", "rightPanel.close"],
-              ["k", "chat.new"],
-            ]),
-        },
+        Object.fromEntries(entries.map(([, command]) => [command, () => void ran.push(command)])),
+        { keybindings: () => bindings(entries) },
       ),
     );
 
-    const pressed = ["b", "w", "k"].map(press);
+    const pressed = entries.map(([key]) => press(key));
 
-    expect(ran).toEqual(
-      blocked ? ["chat.new"] : ["rightPanel.toggle", "rightPanel.close", "chat.new"],
+    expect(ran).toEqual(blocked ? ["chat.new"] : entries.map(([, command]) => command));
+    expect(pressed.map((event) => event.defaultPrevented)).toEqual(
+      entries.map(([, command]) => !blocked || command === "chat.new"),
     );
-    expect(pressed.map((event) => event.defaultPrevented)).toEqual([!blocked, !blocked, true]);
   });
 
   it("routes a menu action to its newest handler", () => {

@@ -96,6 +96,7 @@ const OPEN_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([
 const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggle",
+  "terminal.toggle",
 ]);
 
 function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
