@@ -4,7 +4,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
@@ -29,7 +29,7 @@ test(
     });
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         yield* client["server.updateSettings"]({
           patch: {
             defaultProjectScripts: [
@@ -62,7 +62,7 @@ test(
         );
       }).pipe(Effect.scoped, Effect.timeout("30 seconds")),
     );
-    const { cli } = makeState(SUPATERM_HOME);
+    const { cli } = makeState(SCENARIO_HOME);
     const { stdout } = await runPromise(
       cli([
         "thread",
@@ -89,7 +89,7 @@ test(
     socket.end();
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         yield* client.subscribeWorktreeSetup({ threadId: ThreadId.make(thread.threadId) }).pipe(
           Stream.filter(
             (snapshot) =>

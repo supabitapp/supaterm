@@ -10,7 +10,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { environmentId, makeState, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -28,7 +28,7 @@ test(
     const environment = await runPromise(environmentId(origin));
     const project = await runPromise(
       Effect.gen(function* () {
-        const issued = yield* makeState(SUPATERM_HOME).cli([
+        const issued = yield* makeState(SCENARIO_HOME).cli([
           "auth",
           "session",
           "issue",

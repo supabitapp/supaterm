@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { MOBILE, MOBILE_T3_HOME } from "../e2e.config.ts";
+import { NATIVE_APPS } from "../e2e.config.ts";
 import { makeState, runPromise } from "./supaterm.ts";
 import { IOS, test } from "./supaterm-mobile.ts";
 
@@ -18,7 +18,9 @@ test(
     await screen.getByText("failed-checkout", { exact: false }).first().waitFor({
       timeout: 240_000,
     });
-    const primary = makeState(MOBILE_T3_HOME, { SUPATERM_PORT: String(MOBILE.serverPort) });
+    const primary = makeState(NATIVE_APPS.ios.home, {
+      SUPATERM_PORT: String(NATIVE_APPS.ios.serverPort),
+    });
     await runPromise(
       primary.cli(
         [

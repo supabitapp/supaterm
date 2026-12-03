@@ -3,7 +3,7 @@ import { CommandId, ThreadId } from "@supaterm/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
@@ -25,7 +25,7 @@ test(
 
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl ?? "");
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
         // Older versions saved pins without a manual order key.
         yield* client["orchestration.dispatchCommand"]({
           type: "thread.pin",
