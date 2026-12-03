@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import { FetchHttpClient } from "effect/http";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -40,7 +40,7 @@ test(
     await screen.getByRole("textbox").waitFor();
     await runPromise(
       Effect.gen(function* () {
-        const { stdout } = yield* makeState(SUPATERM_HOME).cli([
+        const { stdout } = yield* makeState(SCENARIO_HOME).cli([
           "auth",
           "session",
           "issue",

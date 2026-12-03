@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -17,7 +17,7 @@ test(
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const folder = yield* fs.makeTempDirectory({
-          directory: SUPATERM_HOME,
+          directory: SCENARIO_HOME,
           prefix: "services-",
         });
         const repository = path.join(folder, "api");
@@ -27,10 +27,7 @@ test(
           '{"defaultThreadEnvMode":"local"}',
         );
         yield* run("git", ["init", "--initial-branch=main"], { cwd: repository });
-        const { stdout } = yield* makeState(SUPATERM_HOME).cli(["project", "add", folder]);
-        const projectId = /Added project (\S+) /.exec(stdout)?.[1];
-        if (!projectId) throw new Error("The fixture project was not added");
-        supaterm.trackProject(projectId);
+        yield* makeState(SCENARIO_HOME).cli(["project", "add", folder]);
         return repository;
       }),
     );

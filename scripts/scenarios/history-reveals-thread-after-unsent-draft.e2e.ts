@@ -2,7 +2,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
@@ -13,7 +13,7 @@ test(
     await supaterm.project("other-project");
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         yield* client.subscribeServerConfig({}).pipe(
           Stream.filter((event) => {
             const providers =

@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -18,10 +18,10 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     const project = await supaterm.project("demo");
-    const { cli } = makeState(SUPATERM_HOME);
+    const { cli } = makeState(SCENARIO_HOME);
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         yield* client.subscribeServerConfig({}).pipe(
           Stream.filter((event) => {
             const providers =
@@ -59,7 +59,7 @@ test(
     const thread = decodeThread(started.stdout);
     const worktreePath = await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(SUPATERM_HOME, app.baseUrl);
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
         const { thread: projection } = yield* client["orchestration.getThreadProjection"](thread);
         yield* client["server.updateSettings"]({
           patch: {
