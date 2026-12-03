@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { observeKeyDown } from "../../shortcuts/dispatcher";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { PullRequestSearchInput } from "./PullRequestListFilters";
 import { PullRequestsColumn } from "./PullRequestsColumn";
 
@@ -36,14 +37,14 @@ function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElemen
   );
 }
 
-function dispatchFindShortcut() {
+function dispatchFindShortcut(target: EventTarget = window) {
   const event = new KeyboardEvent("keydown", {
     key: "f",
     ctrlKey: true,
     bubbles: true,
     cancelable: true,
   });
-  window.dispatchEvent(event);
+  target.dispatchEvent(event);
   return event;
 }
 
@@ -60,6 +61,46 @@ describe("PullRequestsColumn find shortcut", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Search pull requests" }))
       .toHaveFocus();
+  });
+
+  it("ignores Cmd/Ctrl+F while a dialog is open", async () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    await using screen = await render(
+      <>
+        {createColumn(false, scrollRef)}
+        <div role="dialog">
+          <input aria-label="View name" />
+        </div>
+      </>,
+    );
+    const dialogInput = screen.getByRole("textbox", { name: "View name" });
+    await userEvent.click(dialogInput);
+    expect(dispatchFindShortcut(dialogInput.element()).defaultPrevented).toBe(false);
+    await expect.element(dialogInput).toHaveFocus();
+  });
+
+  it("ignores Cmd/Ctrl+F while a menu is open", async () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    await using screen = await render(
+      <>
+        {createColumn(false, scrollRef)}
+        <Menu>
+          <MenuTrigger>Sort</MenuTrigger>
+          <MenuPopup>
+            <MenuItem>Newest</MenuItem>
+          </MenuPopup>
+        </Menu>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+    const menu = page.getByRole("menu");
+    await expect.element(menu).toHaveFocus();
+
+    expect(dispatchFindShortcut(menu.element()).defaultPrevented).toBe(false);
+    await expect.element(menu).toHaveFocus();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Search pull requests" }))
+      .not.toHaveFocus();
   });
 });
 
