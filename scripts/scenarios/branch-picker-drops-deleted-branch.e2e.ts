@@ -26,9 +26,8 @@ test(
         }
         if (!watched.has(this)) {
           watched.add(this);
-          this.addEventListener("message", (event) => {
-            if (typeof event.data !== "string") return;
-            for (const response of [JSON.parse(event.data)].flat()) {
+          window.readSocketFrames(this, (frame) => {
+            for (const response of [JSON.parse(frame)].flat()) {
               if (
                 response?._tag === "Exit" &&
                 response.exit?._tag === "Success" &&
@@ -44,9 +43,7 @@ test(
     });
 
     await supaterm.open("/");
-    const picker = browser
-      .locator('[data-slot="combobox-trigger"][aria-label="Branch: main"]:visible')
-      .first();
+    const picker = browser.locator('[role="combobox"][aria-label="Branch: main"]:visible').first();
     const oldBranch = screen.getByRole("option", /^old-feature\b/);
     await picker.click();
     await oldBranch.waitFor();
