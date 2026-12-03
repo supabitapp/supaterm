@@ -332,12 +332,9 @@ export function restorePastedMarkdownLinks(plain: string, html: string): string 
     const label = plain.slice(start, end);
     if (label === href || sameWebUrl(label, href)) continue;
     const prefix = plain.slice(resultEnd, start).replace(/(?<!\\)((?:\\\\)*)([!\\])$/, "$1\\$2");
-    const destination = href.replaceAll("&", "&amp;");
     parts.push(
       prefix,
-      label.replace(/\S(?:[^\n]*\S)?/g, (line) =>
-        markdownAnchor(escapeProse(line), destination, false),
-      ),
+      label.replace(/\S(?:[^\n]*\S)?/g, (line) => markdownAnchor(escapeProse(line), href, false)),
     );
     resultEnd = end;
   }
@@ -346,7 +343,10 @@ export function restorePastedMarkdownLinks(plain: string, html: string): string 
 }
 
 function markdownAnchor(label: string, href: string, inTableCell: boolean): string {
-  const destination = escapeTablePipes(href.replace(/[\\()]/g, "\\$&"), inTableCell);
+  const destination = escapeTablePipes(
+    href.replace(/[\\()]/g, "\\$&").replaceAll("&", "&amp;"),
+    inTableCell,
+  );
   return `[${label}](${destination})`;
 }
 
@@ -360,7 +360,8 @@ function serializeAnchor(anchor: Element, inTableCell: boolean): string {
   if (!label) return "";
   // The label arrives escaped; a bare address goes out as shown, since GFM links it again.
   const shown = label.replace(ESCAPED_PUNCTUATION, "$1");
-  if (shown === href || sameWebUrl(shown, href)) return escapeTablePipes(shown, inTableCell);
+  const bare = !/&#?[A-Za-z0-9]+;/.test(href) && (shown === href || sameWebUrl(shown, href));
+  if (bare) return escapeTablePipes(shown, inTableCell);
   // GFM autolinks a bare address only when it fits this shape.
   if (href === `mailto:${shown}` && /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?<=[a-zA-Z])$/.test(shown))
     return shown;
