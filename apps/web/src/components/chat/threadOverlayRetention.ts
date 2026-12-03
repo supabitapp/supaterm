@@ -16,12 +16,13 @@ export function registerThreadOverlay(
   retainers.push(retain);
 }
 
+export function retainThreadOverlays(shownThreadKeys: ReadonlySet<string>): void {
+  for (const retainOverlays of retainers) retainOverlays(shownThreadKeys);
+}
+
 /** Chat overlays and find belong to the thread they were opened in, so a thread off screen drops them. */
 export function startThreadOverlayRetention(router: AnyRouter): () => void {
-  const retain = () => {
-    const shown = readShownThreadKeys(router);
-    for (const retainOverlays of retainers) retainOverlays(shown);
-  };
+  const retain = () => retainThreadOverlays(readShownThreadKeys(router));
   const unsubscribes = [router.subscribe("onResolved", retain), useChatPaneStore.subscribe(retain)];
   return () => {
     for (const unsubscribe of unsubscribes) unsubscribe();
