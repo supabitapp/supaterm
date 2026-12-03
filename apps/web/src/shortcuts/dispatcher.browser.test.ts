@@ -184,6 +184,9 @@ describe("command dispatcher", () => {
       ["b", "rightPanel.toggle"],
       ["w", "rightPanel.close"],
       ["t", "terminal.toggle"],
+      ["d", "thread.mark-done"],
+      ["p", "thread.pin"],
+      ["r", "thread.regenerateTitle"],
     ];
     const ran: KeybindingCommand[] = [];
     const element = document.createElement("div");

@@ -97,6 +97,9 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggle",
   "terminal.toggle",
+  "thread.mark-done",
+  "thread.pin",
+  "thread.regenerateTitle",
 ]);
 
 function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
