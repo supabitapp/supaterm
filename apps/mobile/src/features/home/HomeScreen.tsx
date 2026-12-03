@@ -74,6 +74,7 @@ import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
+import { showMoreOlderDone } from "../../state/olderDoneShelf";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
@@ -567,10 +568,7 @@ export function HomeScreen(props: HomeScreenProps) {
         <ThreadListV2ShowMoreRow
           hiddenCount={item.hiddenCount}
           {...(item.state === undefined ? {} : { state: item.state })}
-          onPress={() => {
-            olderDoneShelf.retry();
-            showMoreDone();
-          }}
+          onPress={() => showMoreOlderDone(olderDoneShelf, showMoreDone)}
         />
       );
     }

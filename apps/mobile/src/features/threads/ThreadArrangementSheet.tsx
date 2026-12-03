@@ -29,7 +29,11 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { steadyNavigationThreadShellsAtom, steadyShellsHoldingAtom } from "../../state/threads";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
-import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../../state/olderDoneShelf";
+import {
+  showMoreOlderDone,
+  useOlderDoneShelf,
+  useOlderDoneShelfGrowth,
+} from "../../state/olderDoneShelf";
 import {
   pendingThreadOrderAtom,
   threadDropBusyAtom,
@@ -548,12 +552,13 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                           <Pressable
                             disabled={olderDoneShelf.loading}
                             className="flex-1 justify-center self-stretch"
-                            onPress={() => {
-                              olderDoneShelf.retry();
-                              setDoneVisibleCount(
-                                (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
-                              );
-                            }}
+                            onPress={() =>
+                              showMoreOlderDone(olderDoneShelf, () =>
+                                setDoneVisibleCount(
+                                  (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
+                                ),
+                              )
+                            }
                           >
                             <Text className="text-sm text-foreground-muted">
                               {olderDoneShelf.loading
