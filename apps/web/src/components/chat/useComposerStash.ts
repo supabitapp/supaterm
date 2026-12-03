@@ -310,7 +310,6 @@ export function useComposerStash(input: {
 
     let unrestoredFileNames: string[] = [];
     const expiredFileNames: string[] = [];
-    let restoredFileCount = 0;
     const stashedFiles = entry.files ?? [];
     if (stashedFiles.length > 0) {
       // The composer's attachment refs lag a render behind the store, so an
@@ -385,7 +384,9 @@ export function useComposerStash(input: {
         appendedFiles.push(restored);
       }
       const capacity = remainingComposerAttachmentSlots(
-        (draftNow?.images.length ?? 0) + composerFilesNow.length,
+        (draftNow?.images.length ?? 0) +
+          composerFilesNow.length +
+          countPreparingComposerImages(attachmentTargetKeyRef.current),
         pendingThreadImportsRef.current.get(composerTargetKey(composerDraftTarget)) ?? 0,
       );
       const filesToAppend = appendedFiles.slice(0, capacity);
@@ -437,19 +438,23 @@ export function useComposerStash(input: {
           setComposerTrigger(null);
           promptChanged = true;
         }
-        restoredFileCount = filesToAppend.length;
       }
     }
 
     let unrestoredImageNames: string[] = [];
     if (entry.attachments.length > 0) {
-      const existingIds = new Set(composerImagesRef.current.map((image) => image.id));
+      // The store, not the composer's refs: a paste that just finished is already in the store
+      // and no longer counted as preparing, and files restored above are already in it too.
+      const attachmentDraft = getComposerDraft(composerDraftTarget) ?? { images: [], files: [] };
+      const existingIds = new Set(attachmentDraft.images.map((image) => image.id));
       // Filter on the draft store's dedupe key here. Counting a duplicate
       // against capacity would burn a slot the store then refuses to fill,
       // pushing a genuinely unique image into the overflow list for nothing.
-      const existingDedupKeys = new Set(composerImagesRef.current.map(composerImageDedupKey));
+      const existingDedupKeys = new Set(attachmentDraft.images.map(composerImageDedupKey));
       const capacity = remainingComposerAttachmentSlots(
-        composerImagesRef.current.length + composerFilesRef.current.length + restoredFileCount,
+        attachmentDraft.images.length +
+          attachmentDraft.files.length +
+          countPreparingComposerImages(attachmentTargetKeyRef.current),
         pendingThreadImportsRef.current.get(composerTargetKey(composerDraftTarget)) ?? 0,
       );
       const pending = hydrateImagesFromPersisted(entry.attachments).filter(
