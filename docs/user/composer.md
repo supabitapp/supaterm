@@ -420,6 +420,11 @@ agent which machine you mean, so a prompt like "run the suite on @vps" works the
 machine is [linked](./remote-access.md#link-another-environment), and asks you to link it when it
 is not.
 
+To point the agent at another project's folder, type `@` followed by part of the project's
+name and pick it. Projects on the thread's machine are offered with their full paths, even when
+they sit outside the current workspace. The thread keeps its own workspace, and the agent's file
+access permissions still apply.
+
 To name a model for the agent, type `@` followed by part of the model or provider name, such as
 `@opus` or `@gpt`, and pick it from the list. A mention ends at a space, so join words with `:`,
 `/`, or `-`, as in `@claude:opus`. The list offers models from this server's providers that are

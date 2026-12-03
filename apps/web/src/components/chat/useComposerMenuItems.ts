@@ -9,6 +9,7 @@ import {
 } from "@supaterm/client-runtime/composerModelMentions";
 import {
   matchComposerEnvironmentItems,
+  matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@supaterm/client-runtime/composerThreadItems";
 import { useState } from "react";
@@ -37,7 +38,7 @@ import {
 } from "@supaterm/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useAtomValue } from "@effect/atom-react";
-import { useVisibleThreadShells } from "~/state/entities";
+import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { supportsPeerLinksAtom } from "~/state/peerLinks";
 import {
@@ -144,6 +145,7 @@ export function useComposerMenuItems({
     pullRequestTextQuery === debouncedPullRequestTextQuery ? pullRequestTextQuery : null;
   const isPathTrigger = composerTriggerKind === "path";
   const environmentThreadShells = useVisibleThreadShells(isPathTrigger);
+  const projects = useProjects();
   // Mounts older done threads matching the mention, here and on linked machines, which shells
   // may leave out.
   useThreadSearch(
@@ -255,6 +257,15 @@ export function useComposerMenuItems({
           composerModelCandidates(providerInstanceEntries, modelOptionsByInstance),
           composerTrigger.query,
         ),
+        ...matchComposerProjectItems({
+          projects,
+          environmentId,
+          query: composerTrigger.query,
+        }).map((item) => ({
+          ...item,
+          pathKind: "directory" as const,
+          searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },
+        })),
         ...workspaceEntries.entries.map((entry) => ({
           id: `path:${entry.kind}:${entry.path}`,
           type: "path" as const,
