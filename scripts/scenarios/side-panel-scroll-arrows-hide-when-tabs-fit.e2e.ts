@@ -31,7 +31,7 @@ test(
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {
-      await browser.keyboard.press("Control+p");
+      await browser.keyboard.press("ControlOrMeta+p");
       await screen.getByPlaceholder("Search files…").fill(name);
       await screen.getByRole("option", name, { exact: false }).tap();
       await screen
@@ -41,9 +41,7 @@ test(
     const arrows = screen.getByRole("group", "Scroll panel tabs");
     await arrows.waitFor();
     const drag = await browser.evaluate(() => {
-      const handle = document.querySelector(
-        '[data-preview-panel-mode="inline"] > [role="separator"]',
-      )!;
+      const handle = document.querySelector('[role="separator"]:has(+ #right-panel)')!;
       const viewport = document.querySelector(
         '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
       )!;
