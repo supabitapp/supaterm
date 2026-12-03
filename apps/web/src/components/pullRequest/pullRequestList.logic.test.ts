@@ -432,6 +432,23 @@ describe("remembered pull request list controls", () => {
       writePullRequestListPreferences({ involvement: "all", state: "open" }, denied),
     ).not.toThrow();
   });
+
+  it("keeps every control when long text is remembered", () => {
+    const storage = makeStorage();
+    const [long, kept] = [`${"a".repeat(198)}🇺🇸 rest`, "a".repeat(198)];
+    const labels = Array.from({ length: 11 }, (_, index) => `label-${index}`);
+    const text = (value: string) => ({ host: value, q: value, author: value });
+    const controls = { involvement: "authored", state: "merged" } as const;
+    writePullRequestListPreferences(
+      { ...controls, ...text(long), labels: [long, ...labels] },
+      storage,
+    );
+    expect(readPullRequestListPreferences(storage)).toEqual({
+      ...controls,
+      ...text(kept),
+      labels: [kept, ...labels.slice(0, 9)],
+    });
+  });
 });
 
 const ENV_1 = "env-1" as EnvironmentId;

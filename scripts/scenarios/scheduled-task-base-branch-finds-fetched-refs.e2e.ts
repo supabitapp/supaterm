@@ -34,8 +34,8 @@ test(
       ),
     );
 
-    await supaterm.open("/settings/scheduled-tasks");
-    await screen.getByRole("button", "New task").click();
+    await supaterm.open("/automations");
+    await screen.getByRole("button", "New automation").click();
     await screen.getByRole("combobox", "Base branch").tap();
     const search = screen.getByPlaceholder("Search refs...");
     await screen.getByRole("option", /^main\b/).waitFor();
@@ -66,7 +66,13 @@ test(
                 pushed = true;
                 return false;
               }
-              return event.remote.behindCount === 1;
+              // Supaterm pulls a clean default branch after the fetch, so it is never behind.
+              const { exitCode } = yield* run(
+                "git",
+                ["show-ref", "--verify", "--quiet", "refs/remotes/origin/review-target"],
+                { cwd: project, allowExit: [0, 1] },
+              );
+              return exitCode === 0;
             }),
           ),
           Stream.filter((fetched) => fetched),

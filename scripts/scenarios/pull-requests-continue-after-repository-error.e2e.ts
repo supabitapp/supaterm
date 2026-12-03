@@ -13,8 +13,8 @@ import { closeSync, openSync } from "node:fs";
 const host = "${HOST}";
 const args = process.argv.slice(2);
 const user = { login: "scenario-user" };
-if (args[0] === "auth") {
-  console.log(JSON.stringify([{ host: "https://" + host, user: user.login, active: true }]));
+if (args[0] === "login") {
+  console.log(JSON.stringify([{ name: "scenario", url: "https://" + host, user: user.login, default: "true" }]));
   process.exit(0);
 }
 if (args[0] !== "api") process.exit(0);
@@ -23,7 +23,8 @@ const repository = /^\/api\/v1\/repos\/(demo\/(?:steady|flaky))(\/pulls)?$/.exec
 const send = (body, status = 200) => {
   console.error("HTTP/1.1 " + status);
   console.log(JSON.stringify(body));
-  process.exit(status === 200 ? 0 : 1);
+  // tea exits 0 and reports the HTTP status on stderr.
+  process.exit(0);
 };
 if (url.pathname === "/api/v1/user") send(user);
 if (!repository) send([]);
@@ -64,10 +65,11 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     const seed = await supaterm.project("Pagination fixtures");
-    writeFakeCli({ directory: `${SCENARIO_HOME}/bin`, name: "gt", source: forgejoCli });
+    writeFakeCli({ directory: `${SCENARIO_HOME}/bin`, name: "tea", source: forgejoCli });
     const { cli } = makeState(SCENARIO_HOME);
     for (const name of ["steady", "flaky"]) {
-      const repository = `${SCENARIO_HOME}/${name}`;
+      // The server and its home outlive one attempt, so this attempt's clones sit by its seed.
+      const repository = `${seed}/../${name}`;
       await runPromise(run("git", ["clone", "--quiet", seed, repository]));
       await runPromise(
         run("git", ["remote", "set-url", "origin", `https://${HOST}/demo/${name}.git`], {

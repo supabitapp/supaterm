@@ -1015,6 +1015,7 @@ describe("VcsStatusBroadcaster", () => {
             localStatus: () => Effect.succeed(localStatus),
             currentBranch: () => Effect.succeed(localStatus.refName),
             readLocalStatusRefSnapshot: () => Effect.succeed("refs"),
+            readRefsGeneration: () => Effect.succeed(1),
             readRefSnapshot: () => Effect.succeed("refs"),
             remoteStatus: () => Effect.succeed(remoteStatus),
             invalidateLocalStatus: () => Effect.void,
@@ -1425,16 +1426,35 @@ describe("VcsStatusBroadcaster", () => {
     }).pipe(Effect.provide(layerTestFor(state)));
   });
 
-  it.effect("a remote poll publishes a new ref revision when only refs moved", () => {
+  it.effect.each([
+    { moved: "only refs moved", autoPull: false },
+    { moved: "the fetch was pulled into the default branch", autoPull: true },
+  ])("a remote poll publishes a new ref revision when $moved", ({ autoPull }) => {
     const state: Parameters<typeof layerTestFor>[0] = {
-      currentLocalStatus: baseLocalStatus,
+      currentLocalStatus: { ...baseLocalStatus, isDefaultRef: autoPull },
       currentRemoteStatus: baseRemoteStatus,
       localStatusCalls: 0,
       remoteStatusCalls: 0,
       localInvalidationCalls: 0,
       remoteInvalidationCalls: 0,
       refsGeneration: 1,
+      pullCurrentBranch: () =>
+        Effect.sync(() => {
+          state.currentRemoteStatus = baseRemoteStatus;
+          return {
+            status: "pulled" as const,
+            refName: "feature/status-broadcast",
+            upstreamRef: "origin/main",
+          };
+        }),
     };
+    const layerTest = layerTestFor(state).pipe(
+      Layer.provide(
+        Layer.succeed(VcsStatusBroadcaster.VcsAutoPullPolicy, {
+          isEnabled: () => Effect.succeed(autoPull),
+        }),
+      ),
+    );
 
     return Effect.gen(function* () {
       const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
@@ -1456,12 +1476,13 @@ describe("VcsStatusBroadcaster", () => {
         refsRevision: 1,
       });
       state.refsGeneration = 2;
+      if (autoPull) state.currentRemoteStatus = { ...baseRemoteStatus, behindCount: 1 };
       yield* TestClock.adjust("30 seconds");
       assert.deepStrictEqual(yield* Queue.take(remoteUpdates), {
         ...baseRemoteStatus,
         refsRevision: 2,
       });
-    }).pipe(Effect.provide(layerTestFor(state)));
+    }).pipe(Effect.provide(layerTest));
   });
 
   it.effect("a remote poll that moves no ref does not re-read local status", () => {

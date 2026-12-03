@@ -80,10 +80,7 @@ test(
     await projectPicker.tap();
     await screen.getByRole("option", "Nested package", { exact: true }).tap();
     await projectPicker.filter({ hasText: "Nested package" }).waitFor();
-    await browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-      .first()
-      .click();
+    await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
