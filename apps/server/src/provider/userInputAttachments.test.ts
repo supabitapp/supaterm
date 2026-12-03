@@ -496,6 +496,11 @@ describe("question answer paths", () => {
             ],
           },
           { cell_type: "raw", source: [rawSource] },
+          {
+            cell_type: "code",
+            source: ['banner = """top\n', "\n", "\n", 'bottom"""'],
+            outputs: [{ output_type: "stream", name: "stdout", text: "top\n\n\nbottom\n" }],
+          },
         ],
       });
       NodeFS.writeFileSync(path, notebook);
@@ -509,7 +514,11 @@ describe("question answer paths", () => {
       const extracted = NodeFS.readFileSync(`${path}.txt`, "utf8");
       expect(extracted).toContain("Output:\n301\n");
       expect(extracted).toContain("42\nNext line");
-      expect(extracted).toContain(`## Cell 3 (raw)\n${rawSource}`);
+      expect(extracted).toContain(`## Cell 3 (raw)\n${rawSource}\n\n## Cell 4 (code)`);
+      // Blank lines inside a string literal or saved output stay as written.
+      expect(extracted).toContain(
+        '## Cell 4 (code)\nbanner = """top\n\n\nbottom"""\nOutput:\ntop\n\n\nbottom',
+      );
       expect(extracted).toContain(
         "ZeroDivisionError: division by zero\nCell In[1], line 1\n----> 1 1 / 0\nZeroDivisionError: division by zero",
       );

@@ -430,42 +430,55 @@ function* notebook(source: string): Generator<string, void> {
     // Notebook fragments can split a terminal escape sequence.
     return NodeUtil.stripVTControlCharacters([...lines(value)].join(""));
   }
+  // Blank lines can belong to a string literal or saved output, so the extractor keeps them all
+  // and the separators below write exactly the line breaks the layout needs.
+  let tail = "\n\n";
+  function* text(value: string): Generator<string, void> {
+    if (!value) return;
+    yield value;
+    tail = (tail + value).slice(-2);
+  }
+  function* lineBreaks(count: 1 | 2): Generator<string, void> {
+    const present = tail.endsWith("\n\n") ? 2 : tail.endsWith("\n") ? 1 : 0;
+    if (count > present) yield* text("\n".repeat(count - present));
+  }
   for (const [index, cell] of book.cells.entries()) {
     if (index >= 10_000) throw new Truncation("Notebook cell limit");
     if (!cell || typeof cell !== "object") continue;
     const cellType = "cell_type" in cell ? cell.cell_type : undefined;
     const kind = NOTEBOOK_CELL_TYPES.find((type) => type === cellType) ?? "markdown";
-    yield `## Cell ${index + 1} (${kind})\n`;
-    if ("source" in cell) yield* lines(cell.source);
+    yield* lineBreaks(2);
+    yield* text(`## Cell ${index + 1} (${kind})\n`);
+    if ("source" in cell) for (const line of lines(cell.source)) yield* text(line);
     if ("outputs" in cell && Array.isArray(cell.outputs)) {
-      yield "\nOutput:\n";
+      yield* lineBreaks(1);
+      yield* text("Output:\n");
       for (const output of cell.outputs) {
         if (!output || typeof output !== "object") continue;
-        if ("text" in output) yield outputText(output.text);
+        if ("text" in output) yield* text(outputText(output.text));
         else if (
           "data" in output &&
           output.data &&
           typeof output.data === "object" &&
           "text/plain" in output.data
         )
-          yield outputText(output.data["text/plain"]);
+          yield* text(outputText(output.data["text/plain"]));
         else if ("output_type" in output && output.output_type === "error") {
-          if ("ename" in output) yield* lines(output.ename);
+          if ("ename" in output) for (const line of lines(output.ename)) yield* text(line);
           if ("evalue" in output) {
-            yield ": ";
-            yield* lines(output.evalue);
+            yield* text(": ");
+            for (const line of lines(output.evalue)) yield* text(line);
           }
-          yield "\n";
+          yield* lineBreaks(1);
           if ("traceback" in output)
             for (const line of lines(output.traceback)) {
-              yield NodeUtil.stripVTControlCharacters(line);
-              yield "\n";
+              yield* text(NodeUtil.stripVTControlCharacters(line));
+              yield* text("\n");
             }
         }
-        yield "\n";
+        yield* lineBreaks(1);
       }
     }
-    yield "\n\n";
   }
 }
 
@@ -935,7 +948,10 @@ export async function extractDocumentText(path: string, extension: string): Prom
     if (!(error instanceof Truncation)) throw error;
     truncated = true;
   }
-  result = result.replaceAll(/\n(?:[ \t]*\n){2,}/g, "\n\n").trim();
+  result =
+    extension === ".ipynb"
+      ? result.trimEnd()
+      : result.replaceAll(/\n(?:[ \t]*\n){2,}/g, "\n\n").trim();
   if (!result && !truncated) throw new Error("No text extracted");
   return truncated ? result.replace(/[\uD800-\uDBFF]$/, "").trimEnd() + TRUNCATED : result;
 }
