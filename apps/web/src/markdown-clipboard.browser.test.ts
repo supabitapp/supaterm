@@ -82,6 +82,22 @@ describe("restoring pasted Markdown links", () => {
       html: '<pre><code>pub fn new(v: <a href="https://doc.rust-lang.org/std/vec/struct.Vec.html">Vec</a>&lt;<a href="https://doc.rust-lang.org/std/primitive.u8.html">u8</a>&gt;) -&gt; Self</code></pre>',
       expected: "pub fn new(v: Vec<u8>) -> Self",
     },
+    {
+      case: "bare web addresses that URL normalization rewrites",
+      plain:
+        "See https://supaterm.com, https://de.wikipedia.org/wiki/Straße, https://SUPATERM.COM/docs, https://supaterm.com:443/docs, http://supaterm.com:80/docs, https://supaterm.com?q=1, and https://supaterm.com#top.",
+      html: '<p>See <a href="https://supaterm.com/">https://supaterm.com</a>, <a href="https://de.wikipedia.org/wiki/Stra%C3%9Fe">https://de.wikipedia.org/wiki/Straße</a>, <a href="https://supaterm.com/docs">https://SUPATERM.COM/docs</a>, <a href="https://supaterm.com/docs">https://supaterm.com:443/docs</a>, <a href="http://supaterm.com/docs">http://supaterm.com:80/docs</a>, <a href="https://supaterm.com/?q=1">https://supaterm.com?q=1</a>, and <a href="https://supaterm.com/#top">https://supaterm.com#top</a>.</p>',
+      expected:
+        "See https://supaterm.com, https://de.wikipedia.org/wiki/Straße, https://SUPATERM.COM/docs, https://supaterm.com:443/docs, http://supaterm.com:80/docs, https://supaterm.com?q=1, and https://supaterm.com#top.",
+    },
+    {
+      case: "URL-shaped labels whose destination differs or cannot autolink bare",
+      plain:
+        "Check https://supaterm.com, https://supaterm.com/docs, http://supaterm.com, and https://supaterm.com/a b.",
+      html: '<p>Check <a href="https://example.org/other">https://supaterm.com</a>, <a href="https://supaterm.com/docs/">https://supaterm.com/docs</a>, <a href="https://supaterm.com/">http://supaterm.com</a>, and <a href="https://supaterm.com/a%20b">https://supaterm.com/a b</a>.</p>',
+      expected:
+        "Check [https://supaterm.com](https://example.org/other), [https://supaterm.com/docs](https://supaterm.com/docs/), [http://supaterm.com](https://supaterm.com/), and [https://supaterm.com/a b](https://supaterm.com/a%20b).",
+    },
   ])("keeps $case", ({ plain, html, expected }) => {
     expect(restorePastedMarkdownLinks(plain, html)).toBe(expected);
   });
