@@ -627,7 +627,7 @@ export const make = Effect.gen(function* () {
   const readRemoteStatus = Effect.fn("VcsStatusBroadcaster.readRemoteStatus")(function* (
     cwd: string,
     options?: Parameters<GitWorkflowService.GitWorkflowService["Service"]["remoteStatus"]>[1],
-    poll = false,
+    readRefsRevision = false,
   ) {
     const branch = yield* workflow.currentBranch(cwd);
     // GitManager's remote TTL cache is keyed by cwd, not the checked-out branch.
@@ -644,9 +644,9 @@ export const make = Effect.gen(function* () {
       remote?.hasUpstream && latest?.remote !== previousRemote && latest?.remote?.branch === branch
         ? yield* workflow.upstreamDivergence(cwd)
         : null;
-    // Lets open branch pickers reload once a background fetch has moved refs.
+    // Lets open branch pickers reload once a background fetch or pull has moved refs.
     const refsRevision =
-      (poll ? yield* workflow.readRefsGeneration(cwd) : null) ??
+      (readRefsRevision ? yield* workflow.readRefsGeneration(cwd) : null) ??
       previousRemote?.value?.refsRevision;
     const value =
       remote === null
@@ -703,7 +703,7 @@ export const make = Effect.gen(function* () {
       yield* workflow.pullCurrentBranch(cwd);
       yield* workflow.invalidateStatus(cwd);
       yield* refreshLocalStatusCore(cwd);
-      const refreshedRemote = yield* readRemoteStatus(cwd, { refreshUpstream: false });
+      const refreshedRemote = yield* readRemoteStatus(cwd, { refreshUpstream: false }, true);
       yield* updateCachedRemoteStatus(cwd, refreshedRemote, { publish: true });
       return yield* getStatusParts(cwd);
     }).pipe(
