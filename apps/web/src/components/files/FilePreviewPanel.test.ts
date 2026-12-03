@@ -269,9 +269,50 @@ describe("document preview contents", () => {
     const fallbacks = openRtf(bytes("{\\rtf1\\b\\uc1\\u-10179\\_\\uc0\\u-8576 }"));
     if (fallbacks.type !== "document") throw new Error("Expected document");
     expect(fallbacks.pages[0]!.html).toBe("<p><strong>🚀</strong></p>");
+    const longFallback = openRtf(bytes(String.raw`{\rtf1\ansi\uc11\u945abcdefghijkZ}`));
+    if (longFallback.type !== "document") throw new Error("Expected document");
+    expect(longFallback.pages[0]!.html).toBe("<p>αZ</p>");
     const escapedBreak = openRtf(bytes("{\\rtf1\\b A\\u66\\\nC\\par D}"));
     if (escapedBreak.type !== "document") throw new Error("Expected document");
     expect(escapedBreak.pages[0]!.html).toBe("<p><strong>ABC</strong><br><strong>D</strong></p>");
+    const scripts = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi{\strike old} \strike on\strike0  off \striked1 dbl\striked0  plain x\super 2\nosupersub+H\sub 2\super+\nosupersub O {\sub scoped} \strike\super both\plain  reset}`,
+      ),
+    );
+    if (scripts.type !== "document") throw new Error("Expected document");
+    expect(scripts.pages[0]!.html).toBe(
+      "<p><s>old</s> <s>on</s> off <s>dbl</s> plain x<sup>2</sup>+H<sub>2</sub><sup>+</sup>O <sub>scoped</sub> <sup><s>both</s></sup> reset</p>",
+    );
+  });
+
+  it("starts a new RTF page at a paragraph with page break before", () => {
+    // Writer and Word save a paragraph style's "page break before" as \pagebb on the paragraph.
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi\pard\plain\pagebb First\par\pard\plain Same\par\pard\plain\pagebb Second\par}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages.map((page) => page.html.replaceAll(/<[^>]*>/g, ""))).toEqual([
+      "FirstSame",
+      "Second",
+    ]);
+  });
+
+  it("shows LibreOffice superscript and subscript runs raised or lowered with \\up and \\dn", () => {
+    // LibreOffice Writer writes x² and H₂O as \up and \dn with an \updnprop destination, not \super.
+    const source = String.raw`{\rtf1\ansi{\pard x}{{\*\updnprop8000}\up8
+2}{
+ and H}{{\*\updnprop8000}\dn2
+2}{
+O, then {\up0 level} again.}
+\par}`;
+    const result = openRtf(bytes(source));
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p>x<sup>2</sup> and H<sub>2</sub>O, then level again.<br></p>",
+    );
   });
 
   it("breaks lines at the paragraph and line breaks TextEdit writes", () => {
@@ -593,6 +634,17 @@ Third}`;
     expect(result.sheets[0]!.rows).toEqual([["PT03H30M00S"]]);
   });
 
+  it("keeps an ODS cell blank when its number format hides the value", async () => {
+    // Calc writes an empty display paragraph for a cell formatted to show nothing, such as ";;;".
+    const archive = new JSZip().file(
+      "content.xml",
+      `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Values"><table:table-row><table:table-cell office:value-type="float" office:value="12345"><text:p/></table:table-cell><table:table-cell office:value-type="float" office:value="7"><text:p>7</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`,
+    );
+    const result = await openDocument(archive, "ods");
+    if (result.type !== "ods") throw new Error("Expected workbook");
+    expect(result.sheets[0]!.rows).toEqual([["", "7"]]);
+  });
+
   it.each([1, 500])("ignores styled ODS filler after %s populated rows", async (count) => {
     const archive = new JSZip().file(
       "content.xml",
@@ -662,6 +714,111 @@ Third}`;
     expect(result.pages[0]!.html).toBe(
       `<table><tr><td colspan="2"><p>Quarter</p></td><td><p>Lead</p></td></tr><tr><td rowspan="2"><p>North</p></td><td><p>Q1</p></td><td><p>Lead A</p></td></tr><tr><td><p>Q2</p></td><td><p>Lead B</p></td></tr><tr><td colspan="50"><p>Total</p></td><td></td></tr>${'<tr><td colspan="2"><table><tr><td rowspan="2"></td></tr></table></td><td></td><td></td></tr>'.repeat(2)}</table>`,
     );
+  });
+
+  it("keeps bold, italic, underline and strikethrough from ODT character styles", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold" fo:font-style="italic" style:text-underline-style="solid" style:text-line-through-style="solid"/></style:style><style:style style:name="T2" style:family="text"><style:text-properties style:text-underline-style="none"/></style:style></office:automatic-styles><office:body><office:text><text:p>A <text:span text:style-name="T1">styled</text:span> <text:span text:style-name="T2">plain</text:span></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p>A <span><strong><em><u><s>styled</s></u></em></strong></span> <span>plain</span></p>",
+    );
+  });
+
+  it("resets bold inside an ODT span styled at normal weight", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="N" style:family="text"><style:text-properties fo:font-weight="normal"/></style:style><style:style style:name="I" style:family="text"><style:text-properties fo:font-style="italic"/></style:style></office:automatic-styles><office:body><office:text><text:p><text:span text:style-name="B">Bold <text:span text:style-name="N">normal</text:span> <text:span text:style-name="I">inherited</text:span> bold</text:span></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p><span><strong>Bold <span data-odf-normal-weight>normal</span> <span><em>inherited</em></span> bold</strong></span></p>",
+    );
+  });
+
+  it("resets italic inside an ODT span styled at normal font style", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="I" style:family="text"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="N" style:family="text"><style:text-properties fo:font-style="normal"/></style:style></office:automatic-styles><office:body><office:text><text:p><text:span text:style-name="I">Italic <text:span text:style-name="N">upright</text:span> italic</text:span></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p><span><em>Italic <span data-odf-normal-style>upright</span> italic</em></span></p>",
+    );
+  });
+
+  it("keeps bold, italic and underline set by ODT paragraph styles", async () => {
+    // LibreOffice writes these for a bold Table Heading or Title paragraph, or a paragraph styled in HTML.
+    const archive = new JSZip()
+      .file(
+        "styles.xml",
+        '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:styles><style:style style:name="Title" style:family="paragraph"><style:text-properties fo:font-weight="bold"/></style:style></office:styles></office:document-styles>',
+      )
+      .file(
+        "content.xml",
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="P1" style:family="paragraph" style:parent-style-name="Title"><style:text-properties fo:font-style="italic" style:text-underline-style="solid"/></style:style></office:automatic-styles><office:body><office:text><text:p text:style-name="Title">Bold</text:p><text:p text:style-name="P1">Both</text:p></office:text></office:body></office:document-content>',
+      );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p><strong>Bold</strong></p><p><strong><em><u>Both</u></em></strong></p>",
+    );
+  });
+
+  it("keeps bold, italic and underline from ODP character styles", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties fo:font-style="italic" style:text-underline-style="solid" fo:font-weight="bold"/></style:style></office:automatic-styles><office:body><office:presentation><draw:page draw:name="p1"><draw:frame><draw:text-box><text:p>Plain <text:span text:style-name="T1">Marked</text:span> end</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odp");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p>Plain <span><strong><em><u>Marked</u></em></strong></span> end</p>",
+    );
+  });
+
+  it("keeps superscript and subscript from ODT character styles", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties style:text-position="33% 80%"/></style:style><style:style style:name="T2" style:family="text"><style:text-properties style:text-position="-8% 80%"/></style:style><style:style style:name="T3" style:family="text"><style:text-properties style:text-position="0% 100%"/></style:style></office:automatic-styles><office:body><office:text><text:p>E=mc<text:span text:style-name="T1">2</text:span> H<text:span text:style-name="T2">2</text:span>O <text:span text:style-name="T1">up<text:span text:style-name="T3">base</text:span></text:span></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p>E=mc<span><sup>2</sup></span> H<span><sub>2</sub></span>O <span><sup>up</sup><span>base</span></span></p>",
+    );
+  });
+
+  it("keeps underline and strikethrough set by an ODT heading paragraph style", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="P2" style:family="paragraph"><style:text-properties fo:font-weight="bold" style:text-underline-style="solid"/></style:style><style:style style:name="P3" style:family="paragraph"><style:text-properties style:text-line-through-style="solid"/></style:style></office:automatic-styles><office:body><office:text><text:h text:style-name="P2" text:outline-level="2">Underlined</text:h><text:h text:style-name="P3" text:outline-level="3">Struck</text:h></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe("<h2><u>Underlined</u></h2><h2><s>Struck</s></h2>");
+  });
+
+  it("shows each ODP slide's number for a slide number field", async () => {
+    // Impress saves the field in a slide shape as the placeholder "<number>", not the slide number.
+    const field = "<text:page-number>&lt;number&gt;</text:page-number>";
+    const page = (name: string, paragraph: string) =>
+      `<draw:page draw:name="${name}"><draw:frame><draw:text-box>${paragraph}</draw:text-box></draw:frame></draw:page>`;
+    const archive = new JSZip().file(
+      "content.xml",
+      `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties style:text-position="33% 80%"/></style:style></office:automatic-styles><office:body><office:presentation>${page("One", `<text:p>Slide ${field}</text:p>`)}${page("Two", `<text:p>Slide <text:span text:style-name="T1">${field}</text:span></text:p>`)}</office:presentation></office:body></office:document-content>`,
+    );
+    const result = await openDocument(archive, "odp");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages.map((page) => page.html)).toEqual([
+      "<p>Slide 1</p>",
+      "<p>Slide <span><sup>2</sup></span></p>",
+    ]);
   });
 
   // LibreOffice writes every index as the templates it was built from, then the built index.

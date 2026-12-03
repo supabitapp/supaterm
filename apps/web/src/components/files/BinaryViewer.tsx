@@ -4,6 +4,7 @@ import { decodeFilePreviewText, filePreviewKind } from "@supaterm/shared/filePre
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { ChevronLeftIcon, ChevronRightIcon, FileIcon, FolderIcon } from "@supaterm/icons";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import {
   Select,
@@ -57,7 +58,7 @@ function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<
   const [url, setUrl] = useState<string | null>(null);
   const kind = filePreviewKind({ name: props.path });
   const text = (() => {
-    if (!["text", "markdown", "html", "mermaid"].includes(kind)) return null;
+    if (!["text", "markdown", "html", "mermaid", "unsupported"].includes(kind)) return null;
     try {
       return decodeFilePreviewText(props.bytes);
     } catch {
@@ -115,6 +116,10 @@ export default function BinaryViewer(props: {
   const [error, setError] = useState<string | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The worker answers entry requests in order; replies to members the user left are dropped.
+  const entryRepliesRef = useRef({ pending: 0, dismissed: 0 });
+  const archiveHeaderRef = useRef<HTMLDivElement | null>(null);
+  const archiveListRef = useRef<HTMLDivElement | null>(null);
   const send = (request: BinaryWorkerRequest) => {
     setBusy(true);
     setError(null);
@@ -152,8 +157,16 @@ export default function BinaryViewer(props: {
     );
     worker.addEventListener("message", (event: MessageEvent<BinaryWorkerResult>) => {
       if (controller.signal.aborted) return;
-      if (timerRef.current) clearTimeout(timerRef.current);
       const result = event.data;
+      const replies = entryRepliesRef.current;
+      if (replies.pending > 0 && (result.type === "entry" || result.type === "error")) {
+        replies.pending -= 1;
+        if (replies.dismissed > 0) {
+          replies.dismissed -= 1;
+          return;
+        }
+      }
+      if (timerRef.current) clearTimeout(timerRef.current);
       setBusy(false);
       if (result.type === "password") setIncorrectPassword(result.incorrect);
       else if (result.type === "error") setError(previewFailureText(result));
@@ -199,7 +212,14 @@ export default function BinaryViewer(props: {
     { path: string; entryPath: string; directory: boolean; size: number; modified: string | null }
   >();
   for (const item of archive?.entries ?? []) {
-    const name = item.path.replace(/^\/+|\/+$/g, "").replace(/\/{2,}/g, "/");
+    // Give directories a trailing slash so the root marker "." normalizes like "./".
+    const memberPath = item.directory ? `${item.path}/` : item.path;
+    const name = memberPath
+      .split("/")
+      .filter(
+        (segment, index, segments) => segment && (segment !== "." || index === segments.length - 1),
+      )
+      .join("/");
     if (!name.startsWith(folder)) continue;
     const rest = name.slice(folder.length);
     if (!rest) continue;
@@ -222,15 +242,31 @@ export default function BinaryViewer(props: {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {archive ? (
-        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs">
+        <div
+          ref={archiveHeaderRef}
+          className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs"
+        >
           <FileSurfaceAction
             label={selectedPath ? gt("Back to archive") : gt("Parent folder")}
             disabled={!selectedPath && !folder}
             onPress={() => {
-              setError(null);
-              setEntry(null);
-              if (selectedPath) setSelectedPath(null);
-              else setFolder(folder.replace(/(?:[^/]+)?\/$/, ""));
+              const nextFolder = selectedPath ? folder : folder.replace(/(?:[^/]+)?\/$/, "");
+              const reachesRoot = !nextFolder;
+              flushSync(() => {
+                setError(null);
+                setEntry(null);
+                const replies = entryRepliesRef.current;
+                if (selectedPath && replies.pending > replies.dismissed) {
+                  replies.dismissed += 1;
+                  if (timerRef.current) clearTimeout(timerRef.current);
+                  setBusy(false);
+                }
+                if (selectedPath) setSelectedPath(null);
+                else setFolder(nextFolder);
+              });
+              if (reachesRoot) {
+                archiveListRef.current?.focus({ preventScroll: true });
+              }
             }}
           >
             <ChevronLeftIcon className="size-3.5" />
@@ -332,7 +368,11 @@ export default function BinaryViewer(props: {
           <ArchiveFile key={entry.path} path={entry.path} bytes={entry.bytes} />
         ) : null
       ) : archive ? (
-        <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto">
+        <div
+          ref={archiveListRef}
+          tabIndex={-1}
+          className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto outline-none"
+        >
           <table
             aria-label={gt("Archive entries")}
             className="w-full border-separate border-spacing-0 text-xs"
@@ -366,12 +406,18 @@ export default function BinaryViewer(props: {
                         type="button"
                         className="flex w-full items-center gap-2 px-3 py-2 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         onClick={() => {
-                          if (item.directory) setFolder(`${item.path}/`);
-                          else {
-                            setSelectedPath(item.path);
-                            setEntry(null);
-                            send({ type: "entry", path: item.entryPath });
-                          }
+                          flushSync(() => {
+                            if (item.directory) setFolder(`${item.path}/`);
+                            else {
+                              setSelectedPath(item.path);
+                              setEntry(null);
+                              entryRepliesRef.current.pending += 1;
+                              send({ type: "entry", path: item.entryPath });
+                            }
+                          });
+                          archiveHeaderRef.current
+                            ?.querySelector<HTMLElement>("button:not(:disabled)")
+                            ?.focus({ preventScroll: true });
                         }}
                       >
                         {item.directory ? (
