@@ -14,7 +14,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
-import { revisionedQuery } from "~/state/revisionedQuery";
+import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
 import { msg, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 

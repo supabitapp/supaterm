@@ -39,7 +39,10 @@ import { type DraftId } from "../composerDraftStore";
 import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
-import { revisionedQuery } from "~/state/revisionedQuery";
+import {
+  revisionedQuery,
+  workingTreeStatusRevision,
+} from "@supaterm/client-runtime/state/revisionedQuery";
 import { cn } from "~/lib/utils";
 import {
   type DiffPanelSelection,
@@ -490,6 +493,16 @@ export default function DiffPanel({
         }
       : undefined;
   const canRefreshGitDiff = isGitRepo && isGitSelection && activeThread != null && gitCwd != null;
+  // The repository the preview reads; the same query as the thread folder's when they match.
+  const gitCwdStatusQuery = useEnvironmentQuery(
+    selectedGitScope === "unstaged" && activeThread && gitCwd
+      ? vcsEnvironment.status({
+          environmentId: activeThread.environmentId,
+          input: { cwd: gitCwd },
+        })
+      : null,
+  );
+  const statusRevision = workingTreeStatusRevision(gitCwdStatusQuery.data);
   // Read under the workspace mutation id, so each mutation refetches the diff; the panel stays
   // mounted while hidden, so a mutation made then is already reflected when it shows.
   const branchDiffPreviewAtom =
@@ -500,6 +513,7 @@ export default function DiffPanel({
             input: branchDiffPreviewInput,
           }),
           canRefreshGitDiff ? workspaceMutationId : undefined,
+          statusRevision === undefined ? {} : { detail: statusRevision },
         )
       : null;
   const branchDiffPreview = useEnvironmentQuery(branchDiffPreviewAtom, messages);
