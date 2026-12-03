@@ -227,7 +227,9 @@ for (const file of code) {
   const dir = NodePath.dirname(file);
   const prefix = `${NodePath.basename(file).replace(CODE, "")}.`;
   for (const entry of NodeFS.readdirSync(NodePath.join(root, dir))) {
-    if (entry.startsWith(prefix) && TEST.test(entry)) tests.add(NodePath.join(dir, entry));
+    if (entry.startsWith(prefix) && TEST.test(entry)) {
+      tests.add(NodePath.join(dir, entry).replaceAll("\\", "/"));
+    }
   }
 }
 // It reads files other than the ones beside it, so no changed file selects it.
