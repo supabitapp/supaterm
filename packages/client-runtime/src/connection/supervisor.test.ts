@@ -3138,6 +3138,59 @@ describe("EnvironmentSupervisor HTTP origin checks", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("switches to an alternate whose profile was relearned while it was preflighted", () =>
+    Effect.gen(function* () {
+      const alternate = tailnetRoute("bearer:tailnet-ip", "http://100.100.1.2:3773/");
+      const relearned = tailnetRoute("bearer:tailnet-ip", "http://100.100.1.3:3773/");
+      const entry = entryOf(
+        tailnetRoute("bearer:tailnet-dns", "https://old-host.tail1234.ts.net:4001/"),
+        [alternate],
+      );
+      const entryRef = yield* Ref.make(entry);
+      const dnsAlive = yield* Ref.make(true);
+      const dnsCheck = Ref.get(dnsAlive).pipe(
+        Effect.map((alive): ConnectionDriver.RouteCheck => (alive ? "answered" : "silent")),
+      );
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          connectionRouteId(route.target) === "bearer:tailnet-dns"
+            ? dnsCheck
+            : Effect.succeed("answered"),
+        checkHost: (prepared) =>
+          connectionRouteId(prepared.target) === "bearer:tailnet-dns"
+            ? dnsCheck
+            : Effect.succeed("answered"),
+        preflight: (route) =>
+          Effect.gen(function* () {
+            yield* Ref.set(entryRef, { ...entry, alternateRoutes: [relearned] });
+            return {
+              route,
+              prepared: { ...PREPARED_CONNECTION, target: route.target },
+              expiresAtNanos: (yield* Clock.monotonicTimeNanos) + 10_000_000_000n,
+            };
+          }),
+        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 1,
+      );
+      yield* Ref.set(dnsAlive, false);
+      yield* checkHttpOrigin(supervisor);
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* activeRouteId(supervisor)).toBe("bearer:tailnet-ip");
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect(
     "refreshes direct endpoints over the live session and switches to a renamed host when HTTP stops answering",
     () =>

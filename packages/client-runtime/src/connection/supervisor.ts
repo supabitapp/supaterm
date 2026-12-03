@@ -697,13 +697,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     if (next._tag === "BetterRouteAvailable") {
       if (next.generation !== lease.generation) return undefined;
       const routes = yield* currentRoutes;
-      const preferredIndex = routes.findIndex((route) => Equal.equals(route, next.preflight.route));
+      const preferredId = connectionRouteId(next.preflight.route.target);
+      // Recovery relearns routes while it preflights, so a route keeps its id but may change profile.
+      const preferredIndex = routes.findIndex((route) =>
+        next.replacesSilentOrigin === true
+          ? connectionRouteId(route.target) === preferredId
+          : Equal.equals(route, next.preflight.route),
+      );
       const activeIndex = routes.findIndex(
         (route) => connectionRouteId(route.target) === connectionRouteId(lease.prepared.target),
       );
       if (preferredIndex < 0 || preferredIndex === activeIndex) return undefined;
       if (next.replacesSilentOrigin === true) {
-        const preferredId = connectionRouteId(next.preflight.route.target);
         const stillUsable = usableRoutes(yield* Ref.get(currentEntry)).some(
           (route) => connectionRouteId(route.target) === preferredId,
         );
