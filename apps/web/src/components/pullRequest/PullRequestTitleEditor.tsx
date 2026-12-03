@@ -1,6 +1,7 @@
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@supaterm/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   capitalizeTerm,
   sourceControlClients,
@@ -42,17 +43,22 @@ export function PullRequestTitleEditor({
   } | null>(null);
   const titleDraft = titleScope?.pullRequestKey === pullRequestKey ? titleScope.text : null;
   const [titleSaving, setTitleSaving] = useState(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const closeTitleEditor = () => {
+    flushSync(() => setTitleScope(null));
+    editButtonRef.current?.focus({ preventScroll: true });
+  };
 
   const saveTitle = async (next: string) => {
     const title = next.trim();
     if (!canWriteSourceControl || titleSaving) return;
     if (title.length === 0 || title === detail.title) {
-      setTitleScope(null);
+      closeTitleEditor();
       return;
     }
     setTitleSaving(true);
     // The new title shows while the host takes it, so the editor closes at once.
-    setTitleScope(null);
+    closeTitleEditor();
     const result = await update({ environmentId, input: { ...reference, title } });
     setTitleSaving(false);
     if (result._tag === "Failure") {
@@ -83,6 +89,7 @@ export function PullRequestTitleEditor({
         </Tooltip>
         {canEditPullRequestChangeRequest(detail) ? (
           <PullRequestEditButton
+            ref={editButtonRef}
             aria-label={gt("Edit title")}
             onClick={() => setTitleScope({ pullRequestKey, text: detail.title })}
           />
@@ -91,7 +98,17 @@ export function PullRequestTitleEditor({
     );
   }
   return (
-    <div className="space-y-2">
+    <div
+      className="space-y-2"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        closeTitleEditor();
+      }}
+    >
       <Input
         autoFocus
         size="sm"
@@ -104,19 +121,11 @@ export function PullRequestTitleEditor({
           if (event.key === "Enter") {
             event.preventDefault();
             void saveTitle(titleDraft);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            setTitleScope(null);
           }
         }}
       />
       <div className="flex justify-end gap-2">
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={titleSaving}
-          onClick={() => setTitleScope(null)}
-        >
+        <Button size="xs" variant="ghost" disabled={titleSaving} onClick={closeTitleEditor}>
           <T>Cancel</T>
         </Button>
         <Button

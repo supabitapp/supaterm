@@ -281,7 +281,12 @@ export function usePullRequestCloseBatch(
       type: failures.length > 0 ? "error" : "success",
       title:
         failures.length > 0
-          ? m(msg("Closed {closed} of {total} pull requests", { closed, total: batch.length }))
+          ? m(
+              msg(
+                "{total, plural, one {Closed {closed} of {total} pull request} other {Closed {closed} of {total} pull requests}}",
+                { closed, total: batch.length },
+              ),
+            )
           : m(
               msg(
                 "{closed, plural, one {Closed {closed} pull request} other {Closed {closed} pull requests}}",
@@ -448,10 +453,8 @@ export function usePullRequestHandoffs({
           { term: changeRequestTermKind(terminology) },
         ),
       ),
-      data: {
-        onClose: () => {
-          cancelled = true;
-        },
+      onClose: () => {
+        cancelled = true;
       },
     });
     const projectRef = scopeProjectRef(environmentId, detail.projectId);

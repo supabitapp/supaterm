@@ -74,7 +74,9 @@ import {
 import { ComboboxItem } from "./ui/combobox";
 import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
+import { closeOpenPopups } from "./ui/open-popups";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -342,8 +344,9 @@ export function BranchToolbarBranchSelector({
     branchRefState.data?.nextCursor !== null && branchRefState.data?.nextCursor !== undefined;
   const isFetchingNextPage = branchRefState.isFetchingNextPage;
   const isInitialBranchesLoadPending = branchRefState.isPending && branchRefState.data === null;
-  const currentGitBranch =
-    branchStatusQuery.data?.refName ?? refs.find((refName) => refName.current)?.name ?? null;
+  const currentGitBranch = branchStatusQuery.data?.isRepo
+    ? branchStatusQuery.data.refName
+    : refs.find((refName) => refName.current)?.name;
   const sourceControlPresentation = getSourceControlPresentation(
     branchStatusQuery.data?.sourceControlProvider,
   );
@@ -678,11 +681,12 @@ export function BranchToolbarBranchSelector({
     ref,
     () => ({
       open: () => {
-        if (isInitialBranchesLoadPending || isBranchActionPending) return;
+        if (isInitialBranchesLoadPending || isBranchActionPending || isBranchMenuOpen) return;
+        closeOpenPopups();
         handleOpenChange(true);
       },
     }),
-    [handleOpenChange, isBranchActionPending, isInitialBranchesLoadPending],
+    [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
   );
 
   const triggerLabel = resolveBranchTriggerLabel(
@@ -703,6 +707,7 @@ export function BranchToolbarBranchSelector({
   const branchPr = resolveDisplayedThreadPr({
     threadBranch: branchPrBranch,
     gitStatus: branchStatusQuery.data,
+    pullRequests: serverThread?.pullRequests,
   });
   const {
     badge: prBadge,
@@ -762,22 +767,25 @@ export function BranchToolbarBranchSelector({
           value={itemValue}
           onClick={() => selectPickerItem(itemValue)}
         >
-          <div className="flex min-w-0 items-center gap-2 py-1">
-            <SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="flex min-w-0 flex-col items-start">
+          <PickerRowContent
+            className="my-1"
+            icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+            title={
               <span className="max-w-full truncate font-medium">
                 {gt(
                   "Checkout {term, select, mr {merge request} cr {change request} other {pull request}}",
                   { term: changeRequestTermKind(sourceControlPresentation.terminology) },
                 )}
               </span>
-              {prReference ? (
+            }
+            description={
+              prReference ? (
                 <span className="flex max-w-full text-muted-foreground text-xs">
                   <MiddleTruncate value={prReference} />
                 </span>
-              ) : null}
-            </span>
-          </div>
+              ) : undefined
+            }
+          />
         </ComboboxItem>
       );
     }
@@ -867,6 +875,8 @@ export function BranchToolbarBranchSelector({
           <ThreadPullRequestBadgeControl
             render={<ComposerControl size="xs" />}
             badge={prBadge}
+            environmentId={environmentId}
+            projectId={serverThread?.projectId ?? null}
             pullRequests={serverThread?.pullRequests ?? []}
             number={prNumber}
             url={prUrl}

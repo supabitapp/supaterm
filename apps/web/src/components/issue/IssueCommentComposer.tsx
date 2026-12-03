@@ -10,6 +10,7 @@ import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@supaterm/co
 import { msg, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "@supaterm/icons";
 import { useContext, useRef } from "react";
+import { flushSync } from "react-dom";
 
 import { m } from "~/i18n/messages";
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
@@ -63,6 +64,8 @@ export function IssueCommentComposer({
     if (blocked !== null) return;
     const pending = beginIssueCommentPost(registry, draftAtom, text);
     if (pending === null) return;
+    const form = textareaRef.current?.form;
+    if (form?.contains(document.activeElement)) form.focus({ preventScroll: true });
     const result = await comment({
       environmentId,
       input: {
@@ -71,7 +74,10 @@ export function IssueCommentComposer({
         ...(audiences ? { audience: pending.audience } : {}),
       },
     });
-    finishIssueCommentPost(registry, draftAtom, pending, result._tag === "Success");
+    flushSync(() =>
+      finishIssueCommentPost(registry, draftAtom, pending, result._tag === "Success"),
+    );
+    if (document.activeElement === form) textareaRef.current?.focus({ preventScroll: true });
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
@@ -94,7 +100,8 @@ export function IssueCommentComposer({
           className={audiences && audience === "internal" ? "bg-warning-surface" : undefined}
         >
           <form
-            className="relative z-10 flex flex-col"
+            tabIndex={-1}
+            className="relative z-10 flex flex-col outline-none"
             onSubmit={(event) => {
               event.preventDefault();
               submitAfterDictation();

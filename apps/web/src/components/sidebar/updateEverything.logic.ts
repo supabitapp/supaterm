@@ -77,6 +77,19 @@ export interface SkippedMachine {
 // fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
 const UPDATE_ON_THAT_MACHINE = msg("update Supaterm on that machine");
 
+/** The registry can know a release this app's own check has not found yet. Only a newer release on
+ * the app's track raises the version servers move to. */
+export function resolveFleetTargetVersion(
+  appTarget: string,
+  registryVersion: string | null,
+): string {
+  return registryVersion !== null &&
+    cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(appTarget) &&
+    compareSemverVersions(registryVersion, appTarget) > 0
+    ? registryVersion
+    : appTarget;
+}
+
 /** Skip current and app-hosted servers; the latter update with the app and would relaunch mid-run.
  * Desktop-managed servers use their own feed. */
 export function collectServerUpdateTargets(

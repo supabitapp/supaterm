@@ -20,6 +20,7 @@ import { useEnvironments } from "../state/environments";
 import {
   isProjectCloneToastSilenced,
   silenceProjectCloneToasts,
+  unsilenceProjectCloneToasts,
   useEnvironmentProjectClones,
   useProjectCloneToastHolds,
 } from "../state/projectClones";
@@ -204,6 +205,7 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
         actionProps: {
           children: m(msg("Retry")),
           onClick: () => {
+            unsilenceProjectCloneToasts(ref);
             void runCloneAction(m(msg("Failed to retry clone")), () =>
               retryClone({ environmentId, input: { projectId: clone.projectId } }),
             );

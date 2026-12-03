@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { InlineConfirmButton } from "../InlineConfirm";
 import { Button } from "../ui/button";
+import { OpenPopupRegistration } from "../ui/open-popups";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PullRequestCommentForm } from "./PullRequestCommentForm";
@@ -81,6 +82,7 @@ export function PullRequestComposer({
         setOpen(next);
       }}
     >
+      {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger
         render={<Button size="icon" variant="glass" />}
         aria-label={

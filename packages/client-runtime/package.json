@@ -239,6 +239,10 @@
       "types": "./src/supatermToolSummary.ts",
       "default": "./src/supatermToolSummary.ts"
     },
+    "./state/revisionedQuery": {
+      "types": "./src/state/revisionedQuery.ts",
+      "default": "./src/state/revisionedQuery.ts"
+    },
     "./state/auth": {
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"

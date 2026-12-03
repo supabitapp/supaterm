@@ -47,6 +47,7 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { msg, T, useGT, Var, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -219,7 +220,7 @@ function RetentionControl({
                   const shown =
                     draft !== null && input.value === new Intl.NumberFormat().format(draft);
                   if (enabling === "draft" && shown) commit(draft);
-                  input.blur();
+                  commitNumberFieldOnEnter(event);
                 } else if (event.key === "Escape" && (held || typeof enabling === "string")) {
                   // An unhandled Escape closes the settings page.
                   event.preventDefault();

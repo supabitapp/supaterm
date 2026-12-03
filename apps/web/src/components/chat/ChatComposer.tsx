@@ -297,6 +297,7 @@ const COMPOSER_SCROLL_GESTURE_RESET_MS = 120;
 
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
+import { closeOpenPopups } from "../ui/open-popups";
 import { PlayIcon, ReplyIcon } from "@supaterm/icons";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { managedRuntimeModeBannerItem } from "./ComposerManagedRuntimeMode";
@@ -3673,6 +3674,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
       );
       if (!trigger) return;
+      if (trigger.getAttribute("aria-expanded") !== "true") closeOpenPopups();
       trigger.focus({ preventScroll: true });
       trigger.click();
     },

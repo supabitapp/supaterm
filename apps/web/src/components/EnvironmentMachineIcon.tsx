@@ -80,7 +80,7 @@ export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, str
   server: msg("Server"),
   cloud: msg("Cloud VM"),
   linux: msg("Linux/WSL"),
-  desktop: msg("Desktop"),
+  desktop: msg("Desktop", { $context: "machine type" }),
   laptop: msg("Laptop"),
   "mac-mini": "Mac mini",
   "mac-studio": "Mac Studio",

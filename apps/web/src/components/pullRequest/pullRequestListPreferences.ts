@@ -43,7 +43,20 @@ const DEFAULT_PULL_REQUEST_LIST_PREFERENCES = {
   state: "open",
 } as const satisfies PullRequestListPreferences;
 
-const BoundedPreference = Schema.String.check(Schema.isMaxLength(200));
+const TEXT_MAX = 200;
+const BoundedPreference = Schema.String.check(Schema.isMaxLength(TEXT_MAX));
+const filterTextGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+export function boundPullRequestFilterText(value: string): string {
+  if (value.length <= TEXT_MAX) return value;
+  // Cut between grapheme clusters so a flag or joined emoji is never left half drawn.
+  let end = 0;
+  for (const { index, segment } of filterTextGraphemes.segment(value)) {
+    if (index + segment.length > TEXT_MAX) break;
+    end = index + segment.length;
+  }
+  return value.slice(0, end);
+}
 export const PullRequestListPreferencesSchema = Schema.Struct({
   involvement: PullRequestInvolvement,
   state: PullRequestListState,

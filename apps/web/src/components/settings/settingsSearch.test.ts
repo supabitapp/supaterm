@@ -8,6 +8,8 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@supaterm/client-runtime/source-c
 import * as Schema from "effect/Schema";
 import { decodeMsg } from "gt-react";
 
+import ja from "../../i18n/translations/ja.json";
+
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
@@ -188,6 +190,22 @@ describe("searchSettings", () => {
     ] as const) {
       expect(searchSettings(title)[0]?.id, title).toBe(id);
     }
+  });
+
+  it("finds the shared dictionary by its displayed Japanese heading", () => {
+    const japanese: Record<string, string> = {
+      "Shared dictionary": ja["1d6e4f086f8f60d5"],
+      "speech voice transcription vocabulary shared dictionary team environment glossary":
+        ja["8b5e3daa380995f3"],
+    };
+
+    expect(
+      searchSettings(
+        "共有辞書",
+        SETTINGS_SEARCH_ITEMS,
+        (message) => japanese[message] ?? message,
+      ).map((item) => item.id),
+    ).toContain("speech-project-dictionary");
   });
 
   it("keeps catalog result ids unique", () => {
@@ -390,6 +408,7 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/chat", "voice-language")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-transcription")).toBe("/settings/voice");
     expect(movedSettingsPath("/settings/threads", "voice-input")).toBe("/settings/voice");
+    expect(movedSettingsPath("/settings/integrations", "toString")).toBe("/settings/browser");
   });
 
   it("leaves current pages alone", () => {
@@ -397,6 +416,9 @@ describe("movedSettingsPath", () => {
     expect(movedSettingsPath("/settings/general", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "")).toBeNull();
     expect(movedSettingsPath("/settings/threads", "auto-resume-limited-threads")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "toString")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "constructor")).toBeNull();
+    expect(movedSettingsPath("/settings/general", "__proto__")).toBeNull();
     expect(movedSettingsPath("/settings/projects", "project-defaults")).toBeNull();
     expect(movedSettingsPath("/settings/connections", "remote-environments")).toBeNull();
     expect(movedSettingsPath("/settings/appearance", "theme")).toBeNull();

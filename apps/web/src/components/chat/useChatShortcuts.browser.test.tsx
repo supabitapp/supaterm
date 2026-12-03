@@ -1,11 +1,13 @@
 import type { KeybindingCommand } from "@supaterm/contracts";
 import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup } from "../ui/popover";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useChatShortcuts } from "./useChatShortcuts";
 
@@ -214,4 +216,60 @@ it.each([
   input.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(prevented);
   expect(received).toEqual(prevented ? [] : [key]);
+});
+
+it("closes an open menu when modelPicker.toggle opens and toggles the picker off on a second press", async () => {
+  function MenuAndPicker() {
+    const [open, setOpen] = useState(false);
+    const searchInputRef = useRef<HTMLInputElement | null>(null);
+    useChatShortcuts({
+      enabled: true,
+      isInputOwner: () => true,
+      keybindings: compileResolvedKeybindingsConfig([
+        { key: "ctrl+shift+m", command: "modelPicker.toggle" },
+      ]),
+      scriptKeybindings: [],
+      getShortcutContext: () => shortcutContext,
+      threadFindActive: false,
+      composerRef: {
+        current: {
+          isModelPickerOpen: () => open,
+          toggleModelPicker: () => setOpen((wasOpen) => !wasOpen),
+        } as Partial<ChatComposerHandle> as ChatComposerHandle,
+      },
+      branchToolbarRef: { current: null },
+      composerShortcutAvailability: { draftProjectControls: true, branchPicker: true },
+      closeThreadFind: () => {},
+      commands: {},
+      fallback: () => undefined,
+    });
+    return (
+      <>
+        <Menu>
+          <MenuTrigger>Actions</MenuTrigger>
+          <MenuPopup>
+            <MenuItem>Rename</MenuItem>
+          </MenuPopup>
+        </Menu>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverPopup initialFocus={searchInputRef}>
+            <input ref={searchInputRef} placeholder="Search models..." />
+          </PopoverPopup>
+        </Popover>
+      </>
+    );
+  }
+
+  await using screen = await render(<MenuAndPicker />, options);
+  await userEvent.click(screen.getByRole("button", { name: "Actions" }));
+  const item = page.getByRole("menuitem", { name: "Rename" });
+  await expect.element(item).toBeVisible();
+
+  await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
+  const searchInput = page.getByPlaceholder("Search models...");
+  await expect.element(item).not.toBeInTheDocument();
+  await expect.element(searchInput).toHaveFocus();
+
+  await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
+  await expect.element(searchInput).not.toBeInTheDocument();
 });

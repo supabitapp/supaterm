@@ -339,10 +339,9 @@ const NO_HIDDEN_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
 // Done-tail paging: recent history is the common lookup; the deep tail
 // stays behind an explicit Show more.
-const THREAD_NAVIGATION_COMMANDS: ReadonlyArray<KeybindingCommand> = [
+const THREAD_TRAVERSAL_COMMANDS: ReadonlyArray<KeybindingCommand> = [
   "thread.previous",
   "thread.next",
-  ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
 const DONE_TAIL_INITIAL_COUNT = 10;
 const DONE_TAIL_PAGE_COUNT = 25;
@@ -1156,6 +1155,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
+  // An unsent draft lists no row but is still a route, so returning to the
+  // previous thread counts as a new route; null is left for Settings' gap.
+  const routeRevealKey =
+    routeRowThreadKey === null && routeTarget?.kind === "draft"
+      ? `draft:${routeTarget.draftId}`
+      : routeRowThreadKey;
+
   const delegatedUnderParent = useDelegatedUnderParent();
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
@@ -1163,11 +1169,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // already lists the row; the active row's ref callback scrolls to it.
   const { widensScope: revealWidensScope } = resolveSidebarRouteReveal({
     reveal: routeReveal,
-    routeKey: routeRowThreadKey,
+    routeKey: routeRevealKey,
     routeKeyInPlace,
     scope: chosenScope,
     delegatedUnderParent,
-    findThread: (key) => threads.find((candidate) => threadShellKey(candidate) === key),
+    // An unsent draft's key names no thread, so it never scans the list.
+    findThread: (key) =>
+      key === routeRowThreadKey
+        ? threads.find((candidate) => threadShellKey(candidate) === key)
+        : undefined,
   });
   const sidebarScope = revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope;
   const {
@@ -1191,7 +1201,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedEnvironmentScopeId,
     setPersistedProjectScopeKeys,
   ]);
-  const revealActiveRow = useActiveRowReveal(routeReveal, routeRowThreadKey, routeKeyInPlace);
+  const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const scopeKey =
     scopedEnvironmentId === null && projectScopeKeys.length === 0
       ? null
@@ -1535,19 +1545,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const orderedKeys = orderedThreadKeysRef.current;
     const doneKeys = doneThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
-    const currentIndex = orderedKeys.indexOf(threadKey);
-    const nextCardKey =
+    const anchorKey = routeThreadKey === threadKey ? routeRowThreadKey : null;
+    const currentIndex = orderedKeys.indexOf(anchorKey ?? threadKey);
+    const nextCardRefs =
       currentIndex === -1
-        ? null
-        : ([...orderedKeys.slice(currentIndex + 1), ...orderedKeys.slice(0, currentIndex)].find(
-            (key) => !doneKeys.has(key) && !snoozedKeys.has(key) && !coParkingKeys?.has(key),
-          ) ?? null);
-    const nextThread = nextCardKey ? threadByKeyRef.current.get(nextCardKey) : null;
-    return nextThread
-      ? () => navigateToThread(scopeThreadRef(nextThread.environmentId, nextThread.id))
-      : shell
-        ? () => void handleNewThread(scopeProjectRef(shell.environmentId, shell.projectId))
-        : () => void router.navigate({ to: "/" });
+        ? []
+        : [...orderedKeys.slice(currentIndex + 1), ...orderedKeys.slice(0, currentIndex)].flatMap(
+            (key) => {
+              const thread = threadByKeyRef.current.get(key);
+              return thread &&
+                !doneKeys.has(key) &&
+                !snoozedKeys.has(key) &&
+                !coParkingKeys?.has(key)
+                ? [scopeThreadRef(thread.environmentId, thread.id)]
+                : [];
+            },
+          );
+    return () => {
+      // Another client can delete, mark done or snooze a candidate while the park is pending.
+      const now = new Date().toISOString();
+      const nextRef = nextCardRefs.find((ref) => {
+        const thread = readThreadShell(ref);
+        return (
+          thread !== null && thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now })
+        );
+      });
+      if (nextRef) navigateToThread(nextRef);
+      else if (shell) void handleNewThread(scopeProjectRef(shell.environmentId, shell.projectId));
+      else void router.navigate({ to: "/" });
+    };
   };
 
   const attemptMarkDone = (
@@ -1594,8 +1620,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
+  const attemptMarkDoneStable = useStableCallback(attemptMarkDone);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level markDoneAndAdvance registry
-  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDone), [attemptMarkDone]);
+  useEffect(() => registerMarkDoneAndAdvance(attemptMarkDoneStable), [attemptMarkDoneStable]);
   // Navigation skips threads marked done in this batch, since they all leave together. Pinned and
   // snoozed rows ARE included: marking done clears the pin and the snooze, so they park too.
   const markThreadsDone = (threadKeys: readonly string[]) => {
@@ -2907,22 +2934,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return { terminalOpen, previewOpen };
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers thread traversal and jump commands with the dispatcher for the sidebar's lifetime
-  useEffect(
-    () =>
+  useEffect(() => {
+    const scope = (commands: ReadonlyArray<KeybindingCommand>, capture: boolean) =>
       registerCommands(
         Object.fromEntries(
-          THREAD_NAVIGATION_COMMANDS.map((command) => [
+          commands.map((command) => [
             command,
             (invocation: CommandInvocation) => navigateForCommand(command, invocation),
           ]),
         ),
         {
+          capture,
           when: () => !isCommandPaletteOpen() && !isModelPickerOpen(),
           context: () => readRoutePanelsOpen(),
         },
-      ),
-    [],
-  );
+      );
+    // Traversal runs before a focused editor can consume the key. Jumps wait for the
+    // bubble phase, so a focused widget that uses the same keys keeps them.
+    const disposers = [
+      scope(THREAD_TRAVERSAL_COMMANDS, true),
+      scope(THREAD_JUMP_KEYBINDING_COMMANDS, false),
+    ];
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  }, []);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
@@ -3193,7 +3229,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRenaming={renamingThreadKey === threadKey}
                           renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
                           onContextMenu={handleThreadContextMenu}
-                          onMarkDone={attemptMarkDone}
+                          onMarkDone={attemptMarkDoneStable}
                           onActionSweepStart={startActionSweep}
                           onReopen={attemptReopen}
                           onSnooze={attemptSnooze}

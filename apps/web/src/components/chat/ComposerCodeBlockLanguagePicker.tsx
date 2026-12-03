@@ -19,6 +19,7 @@ import {
   ComboboxSearchInput,
   ComboboxTrigger,
 } from "../ui/combobox";
+import { composerFloatingLayerProps } from "./composerEventScope";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -87,7 +88,7 @@ export function ComposerCodeBlockLanguagePicker(props: {
           <span className="max-w-40 truncate">{codeLanguageLabel(props.language, messages)}</span>
           <ChevronDownIcon className="opacity-60" />
         </ComboboxTrigger>
-        <ComboboxPopup align="start" className="w-56">
+        <ComboboxPopup align="start" className="w-56" {...composerFloatingLayerProps}>
           <ComboboxSearchInput
             aria-label={gt("Search languages")}
             placeholder={gt("Search languages")}

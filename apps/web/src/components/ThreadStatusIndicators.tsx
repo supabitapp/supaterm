@@ -1,5 +1,4 @@
 import { contextMenuSourceOf } from "../contextMenuSource";
-import { pipe } from "effect/Function";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 
 import { pullRequestDetailToVcsStatus } from "@supaterm/client-runtime/state/pull-requests";
@@ -7,6 +6,8 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import {
   resolveEnvironmentMachineKind,
   type EnvironmentId,
+  type ProjectId,
+  type PullRequestSummary,
   type ScopedThreadRef,
   type ThreadLinkedPullRequest,
   type ThreadPullRequestLink,
@@ -21,11 +22,10 @@ import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useProject } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import {
+  isThreadPullRequestDismissed,
   pullRequestListLines,
   resolveThreadCurrentPullRequestLink,
-  resolveThreadPullRequestBadge,
   resolveThreadPullRequestChains,
-  visibleThreadPullRequests,
   type ThreadPullRequestBadge,
 } from "@supaterm/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
@@ -34,7 +34,12 @@ import { cn } from "../lib/utils";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 
 import { useEnvironmentQuery } from "../state/query";
-import { linkedPullRequestDetailAtom, useSharedPullRequestSummary } from "../state/pullRequests";
+import {
+  linkedPullRequestDetailAtom,
+  useLinkedThreadPullRequestSummary,
+  useSharedPullRequestSummary,
+  useSharedThreadPullRequestBadge,
+} from "../state/pullRequests";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { vcsEnvironment } from "../state/vcs";
 import {
@@ -90,10 +95,10 @@ export function useLinkedThreadPullRequest(
   pullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined,
   branchPullRequest?: ThreadLinkedPullRequest | null,
   enabled = true,
+  projectId?: ProjectId,
 ): LinkedThreadPullRequestStatus | null {
   const current = resolveThreadCurrentPullRequestLink(pullRequests ?? []);
-  // Callers key on the returned status, so it stays cached across the query hooks.
-  const currentStatus = current === null ? null : linkedPullRequestSnapshotStatus(current);
+  const currentStatus = useLinkedPullRequestStatus(environmentId, projectId ?? null, current);
   const fallback = current === null ? branchPullRequest : null;
   // The query atom and shared summary effect key on this object, and a sidebar row
   // must not touch the summary cache on every render.
@@ -105,24 +110,37 @@ export function useLinkedThreadPullRequest(
       : linkedPullRequestDetailAtom({ environmentId, input: reference }),
   );
   const detail = useSharedPullRequestSummary(environmentId, reference);
+  return currentStatus ?? (detail === null ? null : summaryStatus(detail));
+}
 
-  if (current !== null) return currentStatus;
-  return detail === null
-    ? null
-    : {
-        pr: pullRequestDetailToVcsStatus(detail),
-        sourceControlProvider: {
-          kind: detail.provider,
-          name: sourceControlClients.get(detail.provider).label,
-          baseUrl: "",
-        },
-      };
+function summaryStatus(detail: PullRequestSummary): LinkedThreadPullRequestStatus {
+  return {
+    pr: pullRequestDetailToVcsStatus(detail),
+    sourceControlProvider: {
+      kind: detail.provider,
+      name: sourceControlClients.get(detail.provider).label,
+      baseUrl: "",
+    },
+  };
+}
+
+export function useLinkedPullRequestStatus(
+  environmentId: EnvironmentId | null,
+  projectId: ProjectId | null,
+  link: ThreadPullRequestLink | null,
+): LinkedThreadPullRequestStatus | null {
+  const summary = useLinkedThreadPullRequestSummary(environmentId, projectId, link);
+  return summary === null
+    ? link === null
+      ? null
+      : linkedPullRequestSnapshotStatus(link)
+    : summaryStatus(summary);
 }
 
 /** The pull request a thread shows: its current link, else the one found for its branch. */
 export function useThreadDisplayedPullRequest(
   environmentId: EnvironmentId,
-  thread: Pick<EnvironmentThreadShell, "pullRequests" | "branchPullRequest"> | null,
+  thread: Pick<EnvironmentThreadShell, "projectId" | "pullRequests" | "branchPullRequest"> | null,
   branchPr: ThreadPr = null,
   branchSourceControlProvider?: VcsStatusResult["sourceControlProvider"],
 ) {
@@ -130,12 +148,19 @@ export function useThreadDisplayedPullRequest(
     environmentId,
     thread?.pullRequests,
     thread?.branchPullRequest,
+    true,
+    thread?.projectId,
   );
   const currentLink = resolveThreadCurrentPullRequestLink(thread?.pullRequests ?? []);
   const pr = linkedStatus?.pr ?? (currentLink === null ? branchPr : null);
+  const badge = useSharedThreadPullRequestBadge(
+    environmentId,
+    thread?.projectId,
+    thread?.pullRequests,
+  );
   return {
     currentLink,
-    badge: resolveThreadPullRequestBadge(thread?.pullRequests),
+    badge,
     pr,
     status: prStatusIndicator(
       pr,
@@ -157,7 +182,7 @@ function changeRequestTerminologyForUrl(url: string | undefined) {
   return (host ?? sourceControlClients.get(undefined)).changeRequest;
 }
 
-export function linkedPullRequestSnapshotStatus(
+function linkedPullRequestSnapshotStatus(
   link: ThreadPullRequestLink,
 ): LinkedThreadPullRequestStatus | null {
   const snapshot = link.snapshot;
@@ -329,6 +354,8 @@ function resolveThreadPullRequestBadgePresentation(
 export function ThreadPullRequestBadgeControl({
   render,
   badge,
+  environmentId,
+  projectId,
   pullRequests,
   number,
   url,
@@ -338,6 +365,8 @@ export function ThreadPullRequestBadgeControl({
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   badge: ThreadPullRequestBadge | null;
+  environmentId: EnvironmentId;
+  projectId: ProjectId | null;
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   number?: number | undefined;
   url?: string | undefined;
@@ -359,6 +388,8 @@ export function ThreadPullRequestBadgeControl({
       url={url}
       number={number}
       status={status}
+      environmentId={environmentId}
+      projectId={projectId}
       pullRequests={pullRequests}
       onOpenList={onOpenList}
       onOpenPullRequest={onOpenPullRequest}
@@ -391,6 +422,8 @@ function PullRequestBadge({
   url,
   number,
   status,
+  environmentId,
+  projectId,
   pullRequests,
   onOpenList,
   onOpenPullRequest,
@@ -401,6 +434,8 @@ function PullRequestBadge({
   url: string | undefined;
   number: number | undefined;
   status: PrStatusIndicator | null;
+  environmentId: EnvironmentId;
+  projectId: ProjectId | null;
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
@@ -412,7 +447,7 @@ function PullRequestBadge({
         onOpenList();
       }
     : onOpenPullRequest;
-  const hasLinkedPullRequests = visibleThreadPullRequests(pullRequests).length > 0;
+  const hasLinkedPullRequests = pullRequests.some((link) => link.source !== "stack-dismissed");
   const onContextMenu =
     url === undefined
       ? undefined
@@ -455,6 +490,8 @@ function PullRequestBadge({
         <div className="-mx-1 max-h-[calc(var(--available-height)-0.5rem-2px)] overflow-y-auto overscroll-contain">
           {hasLinkedPullRequests ? (
             <ThreadPullRequestsMiniList
+              environmentId={environmentId}
+              projectId={projectId}
               pullRequests={pullRequests}
               onOpenPullRequest={onOpenPullRequest}
             />
@@ -476,49 +513,65 @@ function PullRequestBadge({
 }
 
 export function ThreadPullRequestsMiniList({
+  environmentId,
+  projectId,
   pullRequests,
   onOpenPullRequest,
 }: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId | null;
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenPullRequest?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
 }) {
-  const messages = useMessages();
-  const lines = pipe(
-    visibleThreadPullRequests(pullRequests),
-    resolveThreadPullRequestChains,
-    pullRequestListLines,
-  );
+  const lines = pullRequestListLines(resolveThreadPullRequestChains(pullRequests));
   if (lines.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1">
-      {lines.map((line) => {
-        const snapshot = line.link.snapshot;
-        const presentation =
-          snapshot === null
-            ? null
-            : resolvePullRequestState(
-                { state: snapshot.state, isDraft: snapshot.isDraft },
-                messages,
-              );
-        return (
-          <ThreadPullRequestMiniListItem
-            key={`${line.link.host}/${line.link.repository}#${line.link.number}`}
-            number={line.link.number}
-            url={line.link.url}
-            title={snapshot?.title ?? line.link.repository}
-            presentation={presentation}
-            depth={line.depth}
-            onOpenPullRequest={onOpenPullRequest}
-          >
-            {line.stack ? (
-              <span className="ml-auto shrink-0 pl-1 text-3xs">
-                {line.stack.kind === "native" ? "stack" : "chain"} · {line.stack.size}
-              </span>
-            ) : null}
-          </ThreadPullRequestMiniListItem>
-        );
-      })}
+      {lines.map((line) => (
+        <LinkedPullRequestMiniListItem
+          key={`${line.link.host}/${line.link.repository}#${line.link.number}`}
+          environmentId={environmentId}
+          projectId={projectId}
+          line={line}
+          onOpenPullRequest={onOpenPullRequest}
+        />
+      ))}
     </ul>
+  );
+}
+
+function LinkedPullRequestMiniListItem({
+  environmentId,
+  projectId,
+  line,
+  onOpenPullRequest,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId | null;
+  line: ReturnType<typeof pullRequestListLines>[number];
+  onOpenPullRequest: ((event: MouseEvent<HTMLAnchorElement>, url: string) => void) | undefined;
+}) {
+  const messages = useMessages();
+  const pr = useLinkedPullRequestStatus(environmentId, projectId, line.link)?.pr ?? null;
+  return (
+    <ThreadPullRequestMiniListItem
+      number={line.link.number}
+      url={line.link.url}
+      title={pr?.title ?? line.link.repository}
+      presentation={
+        pr === null
+          ? null
+          : resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft ?? false }, messages)
+      }
+      depth={line.depth}
+      onOpenPullRequest={onOpenPullRequest}
+    >
+      {line.stack ? (
+        <span className="ml-auto shrink-0 pl-1 text-3xs">
+          {line.stack.kind === "native" ? "stack" : "chain"} · {line.stack.size}
+        </span>
+      ) : null}
+    </ThreadPullRequestMiniListItem>
   );
 }
 
@@ -624,6 +677,7 @@ export function resolveDisplayedThreadPr(input: {
   gitStatus: VcsStatusResult | null;
   linkedPullRequest?: ThreadLinkedPullRequest | null | undefined;
   linkedPullRequestStatus?: LinkedThreadPullRequestStatus | null | undefined;
+  pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
 }): ThreadPr | null {
   const { threadBranch, gitStatus, linkedPullRequest, linkedPullRequestStatus } = input;
   if (linkedPullRequest != null) {
@@ -633,7 +687,8 @@ export function resolveDisplayedThreadPr(input: {
     threadBranch !== null &&
     gitStatus !== null &&
     gitStatus.refName === threadBranch &&
-    gitStatus.pr?.state === "open"
+    gitStatus.pr?.state === "open" &&
+    !isThreadPullRequestDismissed(input.pullRequests ?? [], gitStatus.pr.url)
   ) {
     return gitStatus.pr;
   }
@@ -807,6 +862,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     thread.pullRequests,
     thread.branchPullRequest,
     leaseLiveStatus,
+    thread.projectId,
   );
   const gitStatus = useEnvironmentQuery(
     leaseLiveStatus &&
@@ -828,6 +884,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     gitStatus: visibleGitStatus,
     linkedPullRequest: thread.linkedPullRequest,
     linkedPullRequestStatus: linkedPullRequest,
+    pullRequests: thread.pullRequests,
   };
   const pr = linkedPullRequest?.pr ?? resolveDisplayedThreadPr(displayedPrInput);
   const prStatus = prStatusIndicator(
@@ -977,9 +1034,14 @@ export function ThreadSearchPullRequestNumber({
     thread.pullRequests,
     thread.branchPullRequest,
     enabled && matched,
+    thread.projectId,
+  );
+  const badge = useSharedThreadPullRequestBadge(
+    thread.environmentId,
+    thread.projectId,
+    matched ? thread.pullRequests : undefined,
   );
   if (!matched) return null;
-  const badge = resolveThreadPullRequestBadge(thread.pullRequests);
   const pr = linked?.pr ?? null;
   // Stored references already carry a number, so the badge shows before PR details load.
   const stored =

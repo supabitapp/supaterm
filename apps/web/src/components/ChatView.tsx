@@ -293,7 +293,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
 import { filesystemEnvironment } from "../state/filesystem";
-import { revisionedQuery } from "../state/revisionedQuery";
+import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
 import { usePaginatedBranches } from "../state/queries";
 import { useEnvironmentScope } from "~/state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
@@ -3611,6 +3611,7 @@ export default function ChatView(props: ChatViewProps) {
 
   const rightPanelProps = {
     open: rightPanelOpen,
+    threadKey: activeThreadKey,
     maximized: rightPanelMaximized,
     keybindings,
     getShortcutContext: getShortcutContextStable,

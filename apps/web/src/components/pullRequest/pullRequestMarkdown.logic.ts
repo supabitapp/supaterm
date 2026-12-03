@@ -2,6 +2,8 @@ import {
   changeRequestReferenceAutolinker,
   expandGithubEmojiAliases,
   resolveChangeRequestMediaUrl,
+  splitPullRequestBody as splitBody,
+  type PullRequestBodySegment as BodySegment,
 } from "@supaterm/client-runtime/pull-request-markdown";
 import {
   sourceControlClients,
@@ -12,14 +14,178 @@ import {
   CHAT_MARKDOWN_REMARK_PLUGINS,
 } from "@supaterm/shared/markdownPipeline";
 import type { Nodes } from "hast";
+import type { FootnoteDefinition, FootnoteReference, Nodes as MarkdownNodes, Root } from "mdast";
+import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified, type PluggableList } from "unified";
 
-export {
-  splitPullRequestBody,
-  type PullRequestBodySegment,
-} from "@supaterm/client-runtime/pull-request-markdown";
+type FootnoteMode = "omit" | "omit-seeded" | "only";
+
+/** `footnotes` is how a markdown segment renders the body's footnotes. */
+export type PullRequestBodySegment = BodySegment & { readonly footnotes?: FootnoteMode };
+
+const footnoteParser = unified().use(remarkParse).use(remarkGfm);
+
+function visitFootnotes(
+  node: MarkdownNodes,
+  onDefinition: (definition: FootnoteDefinition) => void,
+  onReference: (reference: FootnoteReference) => void,
+): void {
+  if (node.type === "footnoteDefinition") return onDefinition(node);
+  if (node.type === "footnoteReference") return onReference(node);
+  if (!("children" in node)) return;
+  for (const child of node.children) visitFootnotes(child, onDefinition, onReference);
+}
+
+/** The label of each footnote `body` defines, by identifier, first definition first. */
+function footnoteLabels(body: string): ReadonlyMap<string, string> {
+  const labels = new Map<string, string>();
+  visitFootnotes(
+    footnoteParser.parse(body),
+    (definition) => {
+      if (!labels.has(definition.identifier)) {
+        labels.set(definition.identifier, definition.label ?? definition.identifier);
+      }
+    },
+    () => {},
+  );
+  return labels;
+}
+
+/** The labels `markdown` cites outside its notes, in order and once per citation. */
+function footnoteCitations(
+  markdown: string,
+  labels: ReadonlyMap<string, string>,
+  stubs: string,
+): string[] {
+  if (!markdown.includes("[^")) return [];
+  const citations: string[] = [];
+  visitFootnotes(
+    footnoteParser.parse(`${stubs}\n\n<!-- -->\n\n${markdown}`),
+    () => {},
+    (reference) => {
+      const label = labels.get(reference.identifier);
+      if (label !== undefined) citations.push(label);
+    },
+  );
+  return citations;
+}
+
+/** How much text the footnote stubs and seeds may add across all segments. */
+const FOOTNOTE_PREFIX_MAX_ADDED_LENGTH = 256 * 1024;
+
+/**
+ * Lifted media renders each markdown segment as its own document. A segment that cites footnotes
+ * leads with one-line stubs and the citations before it, so numbers and ids match the whole body,
+ * and one trailing segment renders the body's notes.
+ */
+export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBodySegment> {
+  const segments = splitBody(body);
+  if (segments.length < 2 || !body.includes("[^")) return segments;
+  const labels = footnoteLabels(body);
+  if (labels.size === 0) return segments;
+  const stubs = [...labels.values()].map((label) => `[^${label}]: .`).join("\n");
+  const cited: string[] = [];
+  const withStubs: PullRequestBodySegment[] = [];
+  let added = 0;
+  for (const segment of segments) {
+    const citations =
+      segment.kind === "markdown" ? footnoteCitations(segment.text, labels, stubs) : [];
+    if (segment.kind !== "markdown" || citations.length === 0) {
+      withStubs.push(segment);
+      continue;
+    }
+    // The comment closes the last stub, so a segment opening with indented code stays code.
+    const seed = cited.map((label) => `[^${label}]`).join(" ") || "<!-- -->";
+    const prefix = `${stubs}\n\n${seed}\n\n`;
+    // Seeds grow with segments times citations; past the budget the body renders as one document.
+    added += prefix.length;
+    if (added > FOOTNOTE_PREFIX_MAX_ADDED_LENGTH) {
+      const text = body.replace(/^(?:\r|\n)+/u, "");
+      return [
+        {
+          id: "markdown:0",
+          kind: "markdown",
+          text: text.trimEnd(),
+          sourceOffset: body.length - text.length,
+        },
+      ];
+    }
+    const footnotes = cited.length > 0 ? "omit-seeded" : "omit";
+    cited.push(...citations);
+    const bomLength = segment.sourceOffset === 0 && segment.text.startsWith("\uFEFF") ? 1 : 0;
+    withStubs.push({
+      ...segment,
+      text: prefix + segment.text.slice(bomLength),
+      sourceOffset: segment.sourceOffset + bomLength - prefix.length,
+      footnotes,
+    });
+  }
+  if (cited.length === 0) return segments;
+  return [
+    ...withStubs,
+    { id: "footnotes", kind: "markdown", text: body, sourceOffset: 0, footnotes: "only" },
+  ];
+}
+
+/** Citations that only number the notes: they still count, but render nothing. */
+function hiddenCitations(references: FootnoteReference[]) {
+  for (const reference of references) reference.data = { ...reference.data, hChildren: [] };
+  return { type: "paragraph" as const, data: { hName: "span" }, children: references };
+}
+
+/** Renders a split segment's share of the body's footnotes; see `splitPullRequestBody`. */
+function remarkPullRequestFootnotes(mode: FootnoteMode) {
+  const strip = (node: MarkdownNodes, definitions: FootnoteDefinition[]) => {
+    if (!("children" in node)) return;
+    const kept = node.children.filter((child) => {
+      if (child.type !== "footnoteDefinition") return true;
+      definitions.push(child);
+      return false;
+    });
+    node.children = kept as typeof node.children;
+    for (const child of kept) strip(child, definitions);
+  };
+  return (tree: Root) => {
+    const definitions: FootnoteDefinition[] = [];
+    strip(tree, definitions);
+    if (mode === "omit-seeded") {
+      const [seed] = tree.children;
+      if (seed?.type === "paragraph") {
+        tree.children[0] = hiddenCitations(
+          seed.children.filter((child) => child.type === "footnoteReference"),
+        );
+      }
+    } else if (mode === "only") {
+      const references: FootnoteReference[] = [];
+      visitFootnotes(
+        tree,
+        () => {},
+        (reference) => references.push(reference),
+      );
+      tree.children = [hiddenCitations(references), ...definitions];
+    }
+  };
+}
+
+const footnotePlugins = new WeakMap<PluggableList, Map<FootnoteMode, PluggableList>>();
+
+/** Kept per plugin list, so a segment keeps sharing its renderer's parse cache. */
+export function pullRequestFootnotePlugins(
+  plugins: PluggableList | undefined,
+  footnotes: FootnoteMode,
+): PluggableList {
+  const base = plugins ?? NO_PLUGINS;
+  let byMode = footnotePlugins.get(base);
+  if (byMode === undefined) footnotePlugins.set(base, (byMode = new Map()));
+  let withMode = byMode.get(footnotes);
+  if (withMode === undefined) {
+    withMode = [...base, [remarkPullRequestFootnotes, footnotes]];
+    byMode.set(footnotes, withMode);
+  }
+  return withMode;
+}
 
 type MarkdownNode = {
   type: string;
