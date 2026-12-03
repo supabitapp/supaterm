@@ -672,12 +672,11 @@ function useNewTaskFlowValue(
     if (!option) {
       return;
     }
-    const selection = withRememberedModelOptions(
-      options ? { ...option.selection, options } : option.selection,
-    );
-    updateComposerDraftSettings(selectedProjectDraftKey, {
-      modelSelection: selection,
-    });
+    const selection = options
+      ? { ...option.selection, options }
+      : withRememberedModelOptions(option.selection);
+    rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+    updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
     setStickyComposerModelSelection(selection);
   };
   const setSelectedModelOptions = (options: ReadonlyArray<ProviderOptionSelection> | undefined) => {
