@@ -180,6 +180,25 @@ describe("serializeRenderedMarkdownFragment", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    ["Use #", String.raw`Use \#`],
+    ["Comments start with ###", String.raw`Comments start with \###`],
+    ["#", String.raw`\#`],
+  ])("keeps trailing hashes in copied headings: %s", (heading, escaped) => {
+    const container = new FakeElement("DIV").append(
+      new FakeElement("H2").append(new FakeText(heading)),
+      new FakeElement("P").append(new FakeText("Score: 5 #")),
+    );
+    const copied = serializeRenderedMarkdownFragment(asNode(container));
+
+    expect(copied).toBe(`## ${escaped}\n\nScore: 5 #`);
+    expect(userMarkdown.parse(copied).children[0]).toMatchObject({
+      type: "heading",
+      depth: 2,
+      children: [{ type: "text", value: heading }],
+    });
+  });
+
   it("copies the complete quote, source, and comment instead of the comment-only chip label", () => {
     const citation = {
       version: 1 as const,
