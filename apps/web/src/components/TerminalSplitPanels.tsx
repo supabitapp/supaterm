@@ -96,7 +96,7 @@ export function TerminalSplitPanels({
                 index > 0 && (direction === "vertical" ? "border-t" : "border-l"),
                 terminalId === activeTerminalId ? "border-border" : "border-border/70",
               )}
-              onPointerDown={() => {
+              onPointerDownCapture={() => {
                 if (terminalId !== activeTerminalId) onActiveTerminalChange(terminalId);
               }}
             >
