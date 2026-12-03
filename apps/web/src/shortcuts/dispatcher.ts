@@ -80,6 +80,7 @@ function isLive(scope: CommandScope): boolean {
 }
 
 function resolveKeyCommand(scope: CommandScope, event: KeyboardEvent): KeybindingCommand | null {
+  if (event.isComposing || event.keyCode === 229) return null;
   const { options } = scope;
   const keybindings = options.keybindings?.() ?? appAtomRegistry.get(primaryServerKeybindingsAtom);
   const match = { context: { ...readFocusContext(event), ...options.context?.(event) } };
