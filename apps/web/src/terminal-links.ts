@@ -10,10 +10,8 @@ export interface TerminalLinkMatch {
   start: number;
   end: number;
   /**
-   * `text` cut after its `:line:col` or after the `(line)` of a pdb frame, or with its closing
-   * `(line,col)`, `:[line,col]` or `:line` and its number, each read as a position. Only the
-   * filesystem can tell grep's `./a.js:1:function` or MSBuild's `/a.cs(1,2)` from a name that
-   * holds those characters, so this stands in when `text` as a whole is not a file.
+   * A shorter or position-normalized reading of `text`. The filesystem can distinguish a
+   * literal name from an adjacent diagnostic or punctuation.
    */
   fallback?: { text: string; end: number };
 }
@@ -79,8 +77,7 @@ const SCHEME_URL_PATTERN = /(?<![A-Za-z\d+.-])[+-]?[A-Za-z][A-Za-z\d+.-]+:\/\/[^
 const SCP_REMOTE_PATTERN = /(?<![\w.@-])[\w.-]+@[\w.-]+:[^\s"'`<>]+/gu;
 
 function trimClosingDelimiters(rawValue: string, kind: TerminalLinkKind, emphasis: string): string {
-  // A URL or path that is ASCII up to a full-width mark ends there, as the chat renderer ends it.
-  const stop = scriptPunctuationAfterAscii(rawValue);
+  const stop = kind === "url" ? scriptPunctuationAfterAscii(rawValue) : -1;
   const value = stop > 0 ? rawValue.slice(0, stop) : rawValue;
   const trailingPunctuation =
     kind === "path" ? TRAILING_PATH_PUNCTUATION_PATTERN : TRAILING_PUNCTUATION_PATTERN;
@@ -171,15 +168,22 @@ function collectMatches(
     if (trimmed.length === 0) continue;
     if (kind === "path" && isTerminalUrl(trimmed)) continue;
 
+    const hasPosition = /:\d+(?:-\d+)?$/u.test(trimmed);
+    const scriptCut =
+      kind === "path" && quotedPath === undefined && !hasPosition
+        ? scriptPunctuationAfterAscii(trimmed)
+        : -1;
     const cut =
       kind === "path" && quotedPath === undefined
         ? POSITION_BEFORE_TEXT_PATTERN.exec(trimmed)?.[0]
         : undefined;
     // What follows `main.c:10` in `main.c:10:5` is its column, not text.
     const fallback =
-      cut !== undefined && !POSITIONS_ONLY_PATTERN.test(trimmed.slice(cut.length))
-        ? cut
-        : undefined;
+      scriptCut > 0
+        ? trimClosingDelimiters(trimmed.slice(0, scriptCut), kind, "")
+        : cut !== undefined && !POSITIONS_ONLY_PATTERN.test(trimmed.slice(cut.length))
+          ? cut
+          : undefined;
     const text =
       kind === "path" && /^:\s+(?:error|warning) TS\d+:/u.test(line.slice(start + trimmed.length))
         ? trimmed.replace(/\((\d+),(\d+)\)$/, ":$1:$2")
@@ -199,7 +203,7 @@ function collectMatches(
         ? POSITION_BEFORE_FUNCTION_PATTERN.exec(text)?.[0]
         : undefined;
     const lineAfterPath =
-      kind === "path" && !/:\d+(?:-\d+)?$/u.test(trimmed)
+      kind === "path" && !hasPosition
         ? (quotedPath !== undefined ? LINE_AFTER_QUOTE_PATTERN : LINE_AFTER_PATH_PATTERN).exec(
             line.slice(start + trimmed.length),
           )?.[1]
