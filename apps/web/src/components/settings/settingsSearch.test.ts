@@ -314,12 +314,14 @@ describe("auto-mark-done search availability", () => {
 describe("settings section availability", () => {
   it("hides Codex Micro without the desktop keyboard bridge", () => {
     expect(isSettingsSectionAvailable("/settings/codex-micro")).toBe(false);
+    expect(isSettingsSectionAvailable("/settings/gadgets")).toBe(false);
     expect(isSettingsSectionAvailable("/settings/general")).toBe(true);
     expect(searchSettings("codex micro")).toEqual([]);
 
     vi.stubGlobal("window", { desktopBridge: {} });
     try {
       expect(isSettingsSectionAvailable("/settings/codex-micro")).toBe(false);
+      expect(isSettingsSectionAvailable("/settings/gadgets")).toBe(false);
       expect(searchSettings("codex micro")).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
@@ -330,6 +332,7 @@ describe("settings section availability", () => {
     vi.stubGlobal("window", { desktopBridge: { codexMicro: {} } });
     try {
       expect(isSettingsSectionAvailable("/settings/codex-micro")).toBe(true);
+      expect(isSettingsSectionAvailable("/settings/gadgets")).toBe(true);
       expect(searchSettings("codex micro").map((item) => item.id)).toContain("codex-micro-enabled");
     } finally {
       vi.unstubAllGlobals();

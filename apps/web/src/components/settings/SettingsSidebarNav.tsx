@@ -23,6 +23,7 @@ import {
   ShieldIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
+  ToolboxIcon,
   WrenchIcon,
   XIcon,
 } from "@supaterm/icons";
@@ -74,6 +75,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/snap-shot": CameraViewfinderIcon,
   "/settings/codex-micro": ControlPadIcon,
   "/settings/sidepulse": LightbulbIcon,
+  "/settings/gadgets": ToolboxIcon,
   "/settings/providers": BotIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/skills": PuzzleIcon,
@@ -94,6 +96,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
   "/settings/diagnostics": "/settings/maintenance",
   "/settings/open-source-licenses": "/settings/about",
+  "/settings/codex-micro": "/settings/gadgets",
+  "/settings/sidepulse": "/settings/gadgets",
 };
 
 const SETTINGS_NAV_SECTIONS = SETTINGS_NAV_GROUPS.map((group) => ({

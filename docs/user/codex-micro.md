@@ -7,9 +7,9 @@ once its keymap has agent keys; see [Creator Micro 2](#creator-micro-2).
 
 ## Turning it on
 
-Open **Settings** > **Codex Micro** and turn on **Enable Codex Micro**, then connect the keyboard.
-Supaterm only looks for the keyboard while this is on. The page shows whether the keyboard is
-connected and its battery level.
+Open **Settings** > **Gadgets** > **Codex Micro** and turn on **Enable Codex Micro**, then connect
+the keyboard. Supaterm only looks for the keyboard while this is on. The page shows whether the
+keyboard is connected and its battery level.
 
 - **macOS** needs Input Monitoring for key presses. If the page shows **Not granted**, choose
   **Open System Settings** and turn Supaterm on under **Privacy & Security** > **Input Monitoring**.
@@ -77,4 +77,4 @@ key 1, through `KV_OAI_AG05` for agent key 6. The keyboard lights those keys onl
 has them. The other keys, the stick, and the knob run Supaterm commands only where the keymap uses
 the Codex Micro keycodes; everything else keeps typing what it is mapped to.
 
-**Settings** > **Codex Micro** warns when the keymap maps fewer than six agent keys.
+**Settings** > **Gadgets** > **Codex Micro** warns when the keymap maps fewer than six agent keys.

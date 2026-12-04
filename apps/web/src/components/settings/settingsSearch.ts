@@ -33,6 +33,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/codex-micro"
   | "/settings/sidepulse"
+  | "/settings/gadgets"
   | "/settings/providers"
   | "/settings/threads"
   | "/settings/skills"
@@ -102,6 +103,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/codex-micro": "Codex Micro",
   "/settings/sidepulse": "SidePulse",
+  "/settings/gadgets": msg("Gadgets"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/skills": msg("Skills"),
@@ -134,8 +136,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
       "/settings/diffs",
       "/settings/keybindings",
       "/settings/snap-shot",
-      "/settings/codex-micro",
-      "/settings/sidepulse",
+      "/settings/gadgets",
     ],
   },
   {
@@ -164,9 +165,15 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
 ];
 
+export const GADGET_SETTINGS_PATHS = [
+  "/settings/codex-micro",
+  "/settings/sidepulse",
+] as const satisfies ReadonlyArray<SettingsPath>;
+
 const SETTINGS_SECTION_AVAILABILITY: Partial<Record<SettingsPath, () => boolean>> = {
   "/settings/codex-micro": () => getCodexMicroBridge() !== null,
   "/settings/sidepulse": () => getSidePulseBridge() !== null,
+  "/settings/gadgets": () => GADGET_SETTINGS_PATHS.some(isSettingsSectionAvailable),
 };
 
 /** An unavailable section is hidden from navigation and search, and its route redirects. */
@@ -1410,6 +1417,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/codex-micro": null,
   "/settings/sidepulse": null,
+  "/settings/gadgets": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,

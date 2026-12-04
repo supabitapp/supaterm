@@ -13,6 +13,7 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/snap-shot",
   "/settings/codex-micro",
   "/settings/sidepulse",
+  "/settings/gadgets",
   "/settings/connections",
   // Access picks its environment on the page itself.
   "/settings/access",

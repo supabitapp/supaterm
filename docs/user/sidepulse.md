@@ -6,7 +6,7 @@ windows.
 
 ## Turning it on
 
-Open **Settings** > **SidePulse** and turn on **SidePulse**, then insert the device.
+Open **Settings** > **Gadgets** > **SidePulse** and turn on **SidePulse**, then insert the device.
 Supaterm finds it once its volume mounts, and the page shows each connected device. Turning
 SidePulse off, or quitting Supaterm, turns the LEDs off. While SidePulse is off, Supaterm doesn't
 open any removable volume.
