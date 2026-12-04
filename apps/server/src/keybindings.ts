@@ -139,6 +139,16 @@ const SAVED_DEFAULT_MOVES = [
 }>;
 type SavedDefaultMove = (typeof SAVED_DEFAULT_MOVES)[number];
 
+const RENAMED_SAVED_COMMANDS: ReadonlyMap<string, KeybindingRule["command"]> = new Map([
+  ["composer.voice", "composer.dictation"],
+]);
+
+function renameSavedCommand(entry: unknown): unknown {
+  if (!Predicate.hasProperty(entry, "command") || !Predicate.isString(entry.command)) return entry;
+  const command = RENAMED_SAVED_COMMANDS.get(entry.command);
+  return command ? { ...entry, command } : entry;
+}
+
 function moveSavedDefault(rules: readonly KeybindingRule[], move: SavedDefaultMove) {
   const commandRules = rules.filter((rule) => rule.command === move.command);
   const [previous] = commandRules;
@@ -517,6 +527,14 @@ const make = Effect.gen(function* () {
         yield* completeSavedDefaultMoves(SAVED_DEFAULT_MOVES);
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
+      }
+
+      const savedEntries = decodeRawKeybindingsEntriesExit(yield* readRawConfig);
+      if (savedEntries._tag === "Success") {
+        const renamedEntries = savedEntries.value.map(renameSavedCommand);
+        if (renamedEntries.some((entry, index) => entry !== savedEntries.value[index])) {
+          yield* writeConfigAtomically(renamedEntries);
+        }
       }
 
       const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig();

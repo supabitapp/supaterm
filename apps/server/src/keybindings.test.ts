@@ -281,16 +281,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
   it.effect("upgrades saved mark Done and voice defaults once without touching others", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      const previousDefaults: Partial<Record<KeybindingRule["command"], string>> = {
-        "thread.mark-done": "mod+shift+s",
-        "composer.dictation": "mod+shift+space",
-      };
-      yield* writeKeybindingsConfig(
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
         keybindingsConfigPath,
-        SharedKeybindings.DEFAULT_KEYBINDINGS.map((rule) => ({
-          ...rule,
-          key: previousDefaults[rule.command] ?? rule.key,
-        })),
+        JSON.stringify(
+          SharedKeybindings.DEFAULT_KEYBINDINGS.map((rule) => {
+            if (rule.command === "thread.mark-done") return { ...rule, key: "mod+shift+s" };
+            if (rule.command === "composer.dictation") {
+              return { ...rule, key: "mod+shift+space", command: "composer.voice" };
+            }
+            return rule;
+          }),
+        ),
       );
 
       const keybindings = yield* Keybindings.Keybindings;
