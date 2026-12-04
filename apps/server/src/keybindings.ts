@@ -4,6 +4,7 @@ import {
   KeybindingShortcut,
   KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
+  RenamedKeybindingCommand,
   ResolvedKeybindingRule,
   ResolvedKeybindingsConfig,
   type ServerRemoveKeybindingInput,
@@ -139,15 +140,12 @@ const SAVED_DEFAULT_MOVES = [
 }>;
 type SavedDefaultMove = (typeof SAVED_DEFAULT_MOVES)[number];
 
-const RENAMED_SAVED_COMMANDS: ReadonlyMap<string, KeybindingRule["command"]> = new Map([
-  ["composer.voice", "composer.dictation"],
-  ["thread.settle", "thread.mark-done"],
-]);
+const decodeRenamedKeybindingCommandExit = Schema.decodeUnknownExit(RenamedKeybindingCommand);
 
 function renameSavedCommand(entry: unknown): unknown {
-  if (!Predicate.hasProperty(entry, "command") || !Predicate.isString(entry.command)) return entry;
-  const command = RENAMED_SAVED_COMMANDS.get(entry.command);
-  return command ? { ...entry, command } : entry;
+  if (!Predicate.hasProperty(entry, "command")) return entry;
+  const renamed = decodeRenamedKeybindingCommandExit(entry.command);
+  return renamed._tag === "Success" ? { ...entry, command: renamed.value } : entry;
 }
 
 function moveSavedDefault(rules: readonly KeybindingRule[], move: SavedDefaultMove) {

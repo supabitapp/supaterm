@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
 import { ForwardCompatibleArray, TrimmedString } from "./baseSchemas.ts";
 
 const MAX_KEYBINDING_VALUE_LENGTH = 64;
@@ -205,6 +206,25 @@ export const KeybindingCommand = Schema.Union([
   SCRIPT_RUN_COMMAND_PATTERN,
 ]);
 export type KeybindingCommand = typeof KeybindingCommand.Type;
+
+const renamedCommand = <
+  const From extends string,
+  const To extends (typeof STATIC_KEYBINDING_COMMANDS)[number],
+>(
+  from: From,
+  to: To,
+) =>
+  Schema.Literal(from).pipe(
+    Schema.decodeTo(Schema.Literal(to), {
+      decode: SchemaGetter.transform(() => to),
+      encode: SchemaGetter.forbidden(() => `${from} was renamed to ${to}.`),
+    }),
+  );
+
+export const RenamedKeybindingCommand = Schema.Union([
+  renamedCommand("composer.voice", "composer.dictation"),
+  renamedCommand("thread.settle", "thread.mark-done"),
+]);
 
 export const KeybindingValue = TrimmedString.check(
   Schema.isMinLength(1),

@@ -71,8 +71,8 @@ describe("CodexMicroLayout", () => {
     expect(decodeClientSettings(encoded)).toEqual(settings);
   });
 
-  it("clears a saved command this build does not know and keeps the rest", () => {
-    const unknown = { type: "command", command: "composer.voice" };
+  it("renames saved commands, clears ones this build does not know, and keeps the rest", () => {
+    const unknown = { type: "command", command: "someFuture.toggle" };
     const settings = decodeClientSettings({
       codexMicro: {
         enabled: true,
@@ -81,11 +81,27 @@ describe("CodexMicroLayout", () => {
           slots: {
             ACT07: { keycapId: "TERM", action: { type: "open-settings" } },
             ACT06: { keycapId: "FAST", action: unknown },
+            ACT08: { keycapId: "REJ", action: { type: "command", command: "composer.voice" } },
           },
         },
-        customAgentKeys: { AG00: { type: "action", action: unknown } },
+        customAgentKeys: {
+          AG00: { type: "action", action: unknown },
+          AG01: { type: "action", action: { type: "command", command: "thread.settle" } },
+        },
       },
     });
+
+    expect(settings.codexMicro.layout.slots.ACT08).toEqual({
+      keycapId: "REJ",
+      action: { type: "command", command: "composer.dictation" },
+    });
+    expect(settings.codexMicro.customAgentKeys.AG01).toEqual({
+      type: "action",
+      action: { type: "command", command: "thread.mark-done" },
+    });
+    const encoded = encodeClientSettings(settings);
+    expect(JSON.stringify(encoded)).not.toMatch(/composer\.voice|thread\.settle/);
+    expect(decodeClientSettings(encoded)).toEqual(settings);
 
     expect(settings.codexMicro.enabled).toBe(true);
     expect(settings.codexMicro.brightness).toBe(35);

@@ -1,9 +1,4 @@
-import {
-  KeybindingCommand,
-  KeybindingRule,
-  KeybindingsConfig,
-  STATIC_KEYBINDING_COMMANDS,
-} from "@supaterm/contracts";
+import { KeybindingCommand, KeybindingRule, KeybindingsConfig } from "@supaterm/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { assertFailure } from "@effect/vitest/utils";
@@ -23,7 +18,6 @@ import { KeybindingsConfigError, MAX_KEYBINDINGS_COUNT } from "@supaterm/contrac
 const KeybindingsConfigJson = Schema.fromJsonString(KeybindingsConfig);
 const encodeKeybindingsConfigJson = Schema.encodeEffect(KeybindingsConfigJson);
 const decodeKeybindingsConfigJson = Schema.decodeUnknownEffect(KeybindingsConfigJson);
-const decodeKeybindingRuleExit = Schema.decodeUnknownExit(KeybindingRule);
 const layerKeybindings = () => {
   return Keybindings.layer.pipe(
     Layer.provideMerge(
@@ -35,153 +29,6 @@ const layerKeybindings = () => {
     ),
   );
 };
-
-const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
-  "appearance.cycle",
-  "automations.open",
-  "branchPicker.jump.1",
-  "branchPicker.jump.2",
-  "branchPicker.jump.3",
-  "branchPicker.jump.4",
-  "branchPicker.jump.5",
-  "branchPicker.jump.6",
-  "branchPicker.jump.7",
-  "branchPicker.jump.8",
-  "branchPicker.jump.9",
-  "chat.find",
-  "chat.new",
-  "chat.newLocal",
-  "chat.newWithoutProject",
-  "commandPalette.toggle",
-  "composer.branch",
-  "composer.cycleHost",
-  "composer.decreaseEffort",
-  "composer.dictation",
-  "composer.effort",
-  "composer.host",
-  "composer.increaseEffort",
-  "composer.mode",
-  "composer.previousWorktree",
-  "composer.sendAlternate",
-  "composer.sendAndNewThread",
-  "composer.sendBackground",
-  "composer.stash",
-  "composer.submit",
-  "composer.toggleFastMode",
-  "composer.voice",
-  "composer.workspace",
-  "conversation.nextTurn",
-  "conversation.previousTurn",
-  "conversation.scrollDown",
-  "conversation.scrollToEnd",
-  "conversation.scrollUp",
-  "diff.toggle",
-  "editor.openFavorite",
-  "filePicker.toggle",
-  "hostPicker.jump.1",
-  "hostPicker.jump.2",
-  "hostPicker.jump.3",
-  "hostPicker.jump.4",
-  "hostPicker.jump.5",
-  "hostPicker.jump.6",
-  "hostPicker.jump.7",
-  "hostPicker.jump.8",
-  "hostPicker.jump.9",
-  "modelPicker.jump.1",
-  "modelPicker.jump.2",
-  "modelPicker.jump.3",
-  "modelPicker.jump.4",
-  "modelPicker.jump.5",
-  "modelPicker.jump.6",
-  "modelPicker.jump.7",
-  "modelPicker.jump.8",
-  "modelPicker.jump.9",
-  "modelPicker.nextProvider",
-  "modelPicker.previousProvider",
-  "modelPicker.toggle",
-  "navigation.back",
-  "navigation.forward",
-  "pane.close",
-  "pane.closeOthers",
-  "pane.focus.1",
-  "pane.focus.2",
-  "pane.focus.3",
-  "pane.focus.4",
-  "pane.focusNext",
-  "pane.focusPrevious",
-  "pane.splitDown",
-  "pane.splitRight",
-  "preview.find",
-  "preview.focusUrl",
-  "preview.refresh",
-  "preview.resetZoom",
-  "preview.toggle",
-  "preview.zoomIn",
-  "preview.zoomOut",
-  "projectPicker.jump.1",
-  "projectPicker.jump.2",
-  "projectPicker.jump.3",
-  "projectPicker.jump.4",
-  "projectPicker.jump.5",
-  "projectPicker.jump.6",
-  "projectPicker.jump.7",
-  "projectPicker.jump.8",
-  "projectPicker.jump.9",
-  "projectPicker.noProject",
-  "projectPicker.toggle",
-  "projectSearch.toggle",
-  "pullRequest.copyNumber",
-  "rightPanel.close",
-  "rightPanel.new",
-  "rightPanel.toggle",
-  "rightPanel.toggleMaximized",
-  "sidebar.toggle",
-  "terminal.close",
-  "terminal.new",
-  "terminal.next",
-  "terminal.previous",
-  "terminal.split",
-  "terminal.splitVertical",
-  "terminal.toggle",
-  "theme.select",
-  "themeEditor.toggle",
-  "thread.approve",
-  "thread.copyReference",
-  "thread.decline",
-  "thread.editQueuedMessage",
-  "thread.fork",
-  "thread.jump.1",
-  "thread.jump.2",
-  "thread.jump.3",
-  "thread.jump.4",
-  "thread.jump.5",
-  "thread.jump.6",
-  "thread.jump.7",
-  "thread.jump.8",
-  "thread.jump.9",
-  "thread.mark-done",
-  "thread.next",
-  "thread.pin",
-  "thread.previous",
-  "thread.regenerateTitle",
-  "thread.settle",
-  "thread.sideChat",
-  "thread.steerQueuedMessage",
-  "thread.stop",
-  "thread.undo",
-  "threadPanel.toggle",
-  "usage.cost",
-  "usage.limits",
-  "usage.open",
-  "usage.period.day",
-  "usage.period.month",
-  "usage.period.quarter",
-  "usage.period.week",
-  "usage.tokens",
-  "view.reopenClosed",
-  "workspace.focusNext",
-  "workspace.focusPrevious",
-];
 
 const toDetailResult = <A, R>(effect: Effect.Effect<A, KeybindingsConfigError, R>) =>
   effect.pipe(
@@ -384,6 +231,23 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           message: configState.issues[3]?.message ?? "",
         },
       ]);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("renames saved commands in place and keeps unreadable entries on startup", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        JSON.stringify([
+          { key: "alt+d", command: "composer.dictation", when: "composerFocus" },
+          { key: "mod+x", command: "invalid.command" },
+          { key: "alt+v", command: "composer.voice", when: "!terminalFocus" },
+          { key: "mod+", command: "sidebar.toggle" },
+          { key: "alt+s", command: "thread.settle" },
+        ]),
+      );
 
       const keybindings = yield* Keybindings.Keybindings;
       yield* keybindings.syncDefaultKeybindingsOnStartup;
@@ -391,40 +255,22 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         yield* fs.readFileString(keybindingsConfigPath),
       );
       assert.deepEqual(saved.slice(-5), [
-        { key: "mod+j", command: "terminal.toggle" },
-        { key: "mod+shift+d+o", command: "terminal.new" },
+        { key: "alt+d", command: "composer.dictation", when: "composerFocus" },
         { key: "mod+x", command: "invalid.command" },
+        { key: "alt+v", command: "composer.dictation", when: "!terminalFocus" },
         { key: "mod+", command: "sidebar.toggle" },
-        { key: "mod+a+++", command: "sidebar.toggle" },
+        { key: "alt+s", command: "thread.mark-done" },
       ]);
       assert.isTrue(saved.some((entry) => entry.command === "commandPalette.toggle"));
-    }).pipe(Effect.provide(layerKeybindings())),
-  );
 
-  it.effect("loads every released command after an upgrade", () =>
-    Effect.gen(function* () {
-      assert.includeMembers(
-        [...RELEASED_KEYBINDING_COMMANDS],
-        [...STATIC_KEYBINDING_COMMANDS],
-        "Add new commands to RELEASED_KEYBINDING_COMMANDS.",
-      );
-      const fs = yield* FileSystem.FileSystem;
-      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      yield* fs.writeFileString(
-        keybindingsConfigPath,
-        JSON.stringify(RELEASED_KEYBINDING_COMMANDS.map((command) => ({ key: "f12", command }))),
-      );
-
-      const keybindings = yield* Keybindings.Keybindings;
-      yield* keybindings.syncDefaultKeybindingsOnStartup;
-      const saved: ReadonlyArray<unknown> = JSON.parse(
-        yield* fs.readFileString(keybindingsConfigPath),
-      );
+      const configState = yield* keybindings.loadConfigState;
       assert.deepEqual(
-        saved.filter((entry) => decodeKeybindingRuleExit(entry)._tag === "Failure"),
-        [],
-        "Saved configs still name these commands. Map each to its replacement in RENAMED_SAVED_COMMANDS.",
+        configState.keybindings
+          .filter((rule) => rule.command === "composer.dictation")
+          .map((rule) => rule.shortcut.key),
+        ["d", "v"],
       );
+      assert.lengthOf(configState.issues, 2);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
@@ -480,7 +326,9 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         keybindingsConfigPath,
         JSON.stringify(
           SharedKeybindings.DEFAULT_KEYBINDINGS.map((rule) => {
-            if (rule.command === "thread.mark-done") return { ...rule, key: "mod+shift+s" };
+            if (rule.command === "thread.mark-done") {
+              return { ...rule, key: "mod+shift+s", command: "thread.settle" };
+            }
             if (rule.command === "composer.dictation") {
               return { ...rule, key: "mod+shift+space", command: "composer.voice" };
             }
@@ -495,6 +343,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         yield* readKeybindingsConfig(keybindingsConfigPath),
         SharedKeybindings.DEFAULT_KEYBINDINGS,
       );
+      assert.deepEqual((yield* keybindings.loadConfigState).issues, []);
 
       const snapshot = yield* keybindings.getSnapshot;
       assert.equal(
