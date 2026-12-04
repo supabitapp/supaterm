@@ -1,0 +1,40 @@
+---
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "../lib/site";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={["store-badges", className]}>
+  <a href={IOS_APP_STORE_URL} target="_blank" rel="noopener noreferrer">
+    <img src="/badges/app-store.svg" alt="Download on the App Store" width="120" height="40" />
+  </a>
+  <a href={ANDROID_PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+    <img src="/badges/google-play.png" alt="Get it on Google Play" width="134" height="40" />
+  </a>
+</div>
+
+<style>
+  /* Apple and Google require the official artwork unmodified, at least 40px tall, with
+     clear space of a quarter of the badge height; Google Play may not be smaller. */
+  .store-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .store-badges a {
+    display: block;
+    line-height: 0;
+    border-radius: 8px;
+  }
+
+  .store-badges img {
+    height: 40px;
+    width: auto;
+  }
+</style>

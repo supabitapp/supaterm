@@ -128,6 +128,10 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
             <a href="/privacy-policy">Privacy</a>
             <a href="/security-policy">Security</a>
           </div>
+          <p class="footer-legal">
+            Apple, the Apple logo, and App Store are trademarks of Apple Inc., registered in the U.S. and
+            other countries. Google Play and the Google Play logo are trademarks of Google LLC.
+          </p>
         </div>
       </footer>
     </div>
@@ -471,6 +475,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 20px;
+  }
+
+  .footer-legal {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--fg-dim);
   }
 
   .footer-links a {
