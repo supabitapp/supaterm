@@ -576,7 +576,7 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
-  it("hides a withdrawn reply after its replacement completes", () => {
+  it("hides a withdrawn reply and a reply holding only Codex markers", () => {
     const reply = assistantMessage();
     const withdrawn: OrchestrationV2TurnItem = {
       ...reply,
@@ -585,7 +585,17 @@ describe("buildThreadFeed", () => {
       status: "cancelled",
       text: "",
     };
-    const feed = buildThreadFeed([projected(withdrawn, 0), projected(reply, 1)]);
+    const markerOnly: OrchestrationV2TurnItem = {
+      ...reply,
+      ...base("item-marker", "2026-06-20T00:00:02.000Z", 1),
+      messageId: MessageId.make("message-marker"),
+      text: '::browser-complete{title="Checked the page"}',
+    };
+    const feed = buildThreadFeed([
+      projected(withdrawn, 0),
+      projected(markerOnly, 1),
+      projected(reply, 2),
+    ]);
     expect(feed).toMatchObject([{ type: "message", message: { text: "Done" } }]);
   });
 
