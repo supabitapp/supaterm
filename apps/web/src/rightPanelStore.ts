@@ -435,7 +435,8 @@ const withThreadPanelPopover = (
   threadKey: string,
   open: boolean,
 ): Record<string, true> => {
-  if (threadKey in byThreadKey === open) return byThreadKey;
+  const wasOpen = threadKey in byThreadKey;
+  if (wasOpen === open) return byThreadKey;
   if (open) return { ...byThreadKey, [threadKey]: true };
   const { [threadKey]: _removed, ...rest } = byThreadKey;
   return rest;
@@ -459,15 +460,15 @@ const updateThread = (
   const current = state.byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
   const byThreadKey = updateThreadStateMap(state.byThreadKey, threadKey, updater);
   const next = byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
+  const panelOpened = !current.isOpen && next.isOpen;
+  const panelClosed = current.isOpen && !next.isOpen;
   const popoverOpen = threadKey in state.threadPanelPopoverOpenByThreadKey;
   return {
     byThreadKey,
-    threadPanelInlineOpen:
-      state.threadPanelInlineOpen || (current.isOpen && !next.isOpen && popoverOpen),
-    threadPanelPopoverOpenByThreadKey:
-      !current.isOpen && next.isOpen
-        ? withThreadPanelPopover(state.threadPanelPopoverOpenByThreadKey, threadKey, false)
-        : state.threadPanelPopoverOpenByThreadKey,
+    threadPanelInlineOpen: state.threadPanelInlineOpen || (panelClosed && popoverOpen),
+    threadPanelPopoverOpenByThreadKey: panelOpened
+      ? withThreadPanelPopover(state.threadPanelPopoverOpenByThreadKey, threadKey, false)
+      : state.threadPanelPopoverOpenByThreadKey,
   };
 };
 
