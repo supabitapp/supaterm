@@ -992,6 +992,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/snap-shot",
     targetId: "snap-shot-enabled",
   },
+  {
+    id: "gadgets",
+    title: msg("Gadgets"),
+    to: "/settings/gadgets",
+    searchTerms: [msg("hardware accessories")],
+  },
   ...CODEX_MICRO_SETTINGS_SEARCH_ITEMS,
   ...SIDE_PULSE_SETTINGS_SEARCH_ITEMS,
   {

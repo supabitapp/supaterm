@@ -317,6 +317,7 @@ describe("settings section availability", () => {
     expect(isSettingsSectionAvailable("/settings/gadgets")).toBe(false);
     expect(isSettingsSectionAvailable("/settings/general")).toBe(true);
     expect(searchSettings("codex micro")).toEqual([]);
+    expect(searchSettings("gadgets")).toEqual([]);
 
     vi.stubGlobal("window", { desktopBridge: {} });
     try {
@@ -334,6 +335,7 @@ describe("settings section availability", () => {
       expect(isSettingsSectionAvailable("/settings/codex-micro")).toBe(true);
       expect(isSettingsSectionAvailable("/settings/gadgets")).toBe(true);
       expect(searchSettings("codex micro").map((item) => item.id)).toContain("codex-micro-enabled");
+      expect(searchSettings("gadgets").map((item) => item.id)).toContain("gadgets");
     } finally {
       vi.unstubAllGlobals();
     }

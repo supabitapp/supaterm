@@ -45,6 +45,7 @@ import {
 } from "../ui/sidebar";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import {
+  GADGET_SETTINGS_PATHS,
   searchSettings,
   isSettingsSectionAvailable,
   SETTINGS_NAV_GROUPS,
@@ -96,8 +97,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
   "/settings/diagnostics": "/settings/maintenance",
   "/settings/open-source-licenses": "/settings/about",
-  "/settings/codex-micro": "/settings/gadgets",
-  "/settings/sidepulse": "/settings/gadgets",
+  ...Object.fromEntries(GADGET_SETTINGS_PATHS.map((path) => [path, "/settings/gadgets"] as const)),
 };
 
 const SETTINGS_NAV_SECTIONS = SETTINGS_NAV_GROUPS.map((group) => ({

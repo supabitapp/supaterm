@@ -20,18 +20,26 @@ export function GadgetsSettings() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="gadgets" title={gt`Gadgets`}>
-        {GADGET_SETTINGS_PATHS.filter(isSettingsSectionAvailable).map((to) => (
-          <SettingsRow
-            key={to}
-            title={messages(SETTINGS_SECTION_LABELS[to])}
-            description={messages(GADGET_DESCRIPTIONS[to])}
-            control={
-              <Button render={<Link to={to} />} size="sm" variant="outline">
-                <T>Configure</T>
-              </Button>
-            }
-          />
-        ))}
+        {GADGET_SETTINGS_PATHS.filter(isSettingsSectionAvailable).map((to) => {
+          const gadget = messages(SETTINGS_SECTION_LABELS[to]);
+          return (
+            <SettingsRow
+              key={to}
+              title={gadget}
+              description={messages(GADGET_DESCRIPTIONS[to])}
+              control={
+                <Button
+                  render={<Link to={to} />}
+                  size="sm"
+                  variant="outline"
+                  aria-label={gt`Configure ${{ gadget }}`}
+                >
+                  <T>Configure</T>
+                </Button>
+              }
+            />
+          );
+        })}
       </SettingsSection>
     </SettingsPageContainer>
   );
