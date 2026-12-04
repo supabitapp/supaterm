@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 
 import {
+  isCodexMarkerOnlyMarkdown,
   remarkCodexDirectives,
   renderCodexDirectivesForCopy,
   renderCodexInlineDirectivesAsMarkdown,
@@ -30,6 +32,7 @@ const FOLLOW_UP =
   ':codex-followup[Prepare print version]{prompt="Prepare the document for printing."}';
 const ARTIFACT_TEMPLATE =
   '::artifact-template{skill_name="artifact-template-hello-world" skill_directory="/Users/test/.codex/skills/artifact-template-hello-world" display_name="Hello World" artifact_kind="document"}';
+const BROWSER_COMPLETE = '::browser-complete{title="Checked backup progress"}';
 
 function parse(markdown: string): TestNode {
   const processor = unified().use(remarkParse).use(remarkCodexDirectives);
@@ -117,6 +120,37 @@ describe.each([
 
     expect(link?.type).toBe("link");
     expect(parseMarkdownFileLink(link?.url ?? "")).toEqual({ path: "/tmp/a&copy;.txt", line: 7 });
+  });
+});
+
+describe("browser-complete marker", () => {
+  it("renders nothing for the standalone marker", () => {
+    const processor = unified().use(remarkParse).use(remarkCodexDirectives).use(remarkRehype);
+    const markdown = `Done.\n\n${BROWSER_COMPLETE}`;
+    const hast = processor.runSync(processor.parse(markdown), { value: markdown }) as TestNode;
+    expect(hast.children?.filter((child) => child.type !== "text" || child.value?.trim())).toEqual([
+      expect.objectContaining({ type: "element", tagName: "p" }),
+    ]);
+  });
+
+  it("drops the marker from copied and native Markdown", () => {
+    const markdown = `Done.\n\n${BROWSER_COMPLETE}\n\n- ${FOLLOW_UP}`;
+    expect(renderCodexDirectivesForCopy(markdown)).toBe("Done.\n\n\n\n- Prepare print version");
+    expect(renderCodexInlineDirectivesAsMarkdown(markdown)).toBe(
+      "Done.\n\n\n\n- Prepare print version",
+    );
+  });
+
+  it.each([
+    [BROWSER_COMPLETE, true],
+    [`${BROWSER_COMPLETE}\n\n::browser-complete`, true],
+    [`Done.\n\n${BROWSER_COMPLETE}`, false],
+    [`See :browser-complete{title="x"} here.`, false],
+    [`\`\`\`\n${BROWSER_COMPLETE}\n\`\`\``, false],
+    [`${BROWSER_COMPLETE} trailing`, false],
+    ["", false],
+  ])("treats %j as marker-only: %s", (markdown, markerOnly) => {
+    expect(isCodexMarkerOnlyMarkdown(markdown)).toBe(markerOnly);
   });
 });
 

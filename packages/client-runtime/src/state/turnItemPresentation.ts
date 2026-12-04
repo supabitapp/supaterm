@@ -4,6 +4,8 @@ import {
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 
+import { isCodexMarkerOnlyMarkdown } from "@supaterm/shared/codexMarkdownDirectives";
+
 import type { ThreadStructureTurnItem } from "./models.ts";
 
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
@@ -24,6 +26,14 @@ export function turnItemIsWithdrawnReply(item: OrchestrationV2TurnItem): boolean
     item.status === "cancelled" &&
     item.text.length === 0 &&
     !item.attachments?.length
+  );
+}
+
+export function turnItemIsMarkerOnlyReply(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "assistant_message" &&
+    !item.attachments?.length &&
+    isCodexMarkerOnlyMarkdown(item.text)
   );
 }
 

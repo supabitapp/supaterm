@@ -41,6 +41,7 @@ import type {
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@supaterm/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@supaterm/client-runtime/state/thread-execution";
 import {
+  turnItemIsMarkerOnlyReply,
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
 } from "@supaterm/client-runtime/state/turn-item-presentation";
@@ -604,7 +605,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
-    if (turnItemIsWithdrawnReply(item)) continue;
+    if (turnItemIsWithdrawnReply(item) || turnItemIsMarkerOnlyReply(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
