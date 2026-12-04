@@ -144,6 +144,7 @@ describe("browser-complete marker", () => {
   it.each([
     [BROWSER_COMPLETE, true],
     [`${BROWSER_COMPLETE}\n\n::browser-complete`, true],
+    [`\uFEFF  ${BROWSER_COMPLETE}\n`, true],
     [`Done.\n\n${BROWSER_COMPLETE}`, false],
     [`See :browser-complete{title="x"} here.`, false],
     [`\`\`\`\n${BROWSER_COMPLETE}\n\`\`\``, false],

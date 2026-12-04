@@ -23,6 +23,7 @@ const CODEX_FILE_CITATION_NAME = "codex-file-citation";
 const CODEX_FOLLOW_UP_NAME = "codex-followup";
 const CODEX_ARTIFACT_TEMPLATE_NAME = "artifact-template";
 const CODEX_BROWSER_COMPLETE_NAME = "browser-complete";
+const CODEX_BROWSER_COMPLETE_START = /^\s*::browser-complete/;
 
 export const CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES = [
   "dataCodexArtifactTemplate",
@@ -394,10 +395,9 @@ export function renderCodexDirectivesForCopy(markdown: string): string {
 }
 
 export function isCodexMarkerOnlyMarkdown(markdown: string): boolean {
-  return (
-    markdown.includes(`::${CODEX_BROWSER_COMPLETE_NAME}`) &&
-    renderCodexDirectivesForCopy(markdown).trim().length === 0
-  );
+  if (!CODEX_BROWSER_COMPLETE_START.test(markdown)) return false;
+  const blocks = parseCodexMarkdown(markdown).children ?? [];
+  return blocks.every((block) => block.data?.codexHidden === true);
 }
 
 export function splitCodexArtifactTemplateMarkdown(
