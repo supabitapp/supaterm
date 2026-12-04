@@ -14,7 +14,8 @@ import { cn } from "../../lib/utils";
 import { usePresence } from "../../hooks/usePresence";
 import { animationsSettled } from "../../lib/motion";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
-import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
+import { selectThreadPanelPopoverOpen, useRightPanelStore } from "../../rightPanelStore";
+import { useThreadDetailsOpen } from "../../threadDetailsOpen";
 import { useChatCanvas } from "./ChatCanvasContext";
 import {
   THREAD_DETAILS_CARD_GAP,
@@ -47,11 +48,9 @@ export function ThreadDetailsCard({
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const detailsFocusKey = `details:${threadRef.environmentId}:${threadRef.threadId}`;
   const popoverSideOffset = canvas?.detailsPopoverSideOffset ?? 0;
-  const inlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
-  );
+  const inlineOpen = useThreadDetailsOpen();
   const popoverOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
+    selectThreadPanelPopoverOpen(state.threadPanelPopoverOpenByThreadKey, threadRef),
   );
   const threadKey = `${threadRef.environmentId}:${threadRef.threadId}`;
   const measurementKey = `${threadKey}:${preferredPlacement?.width ?? "popup"}:${contentKey}`;
@@ -72,7 +71,7 @@ export function ThreadDetailsCard({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the popover flag in the right panel store when the derived mode turns inline
   useLayoutEffect(() => {
     if (mode === "inline" && popoverOpen)
-      useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", false);
+      useRightPanelStore.getState().setThreadPanelPopoverOpen(threadRef, false);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const { environmentId, threadId } = threadRef;
@@ -170,7 +169,7 @@ export function ThreadDetailsCard({
           details.cancel();
           return;
         }
-        useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
+        useRightPanelStore.getState().setThreadPanelPopoverOpen(threadRef, open);
       }}
     >
       {placement ? (

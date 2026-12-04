@@ -15,11 +15,8 @@ import {
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
-import {
-  selectThreadPanelOpen,
-  type RightPanelSurface,
-  useRightPanelStore,
-} from "../../rightPanelStore";
+import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import { readThreadDetailsOpen, setThreadDetailsOpen } from "../../threadDetailsOpen";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
@@ -242,18 +239,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef || routeKind === "draft") return;
-    const store = useRightPanelStore.getState();
-    if (threadPanelPresentation === "inline") {
-      const open = selectThreadPanelOpen(
-        store.threadPanelVisibilityByThreadKey,
-        activeThreadRef,
-        "inline",
-      );
-      if (!open) requestWorkspaceFocus({ area: "details" });
-      else if (document.activeElement?.closest('[data-workspace-area="details"]'))
-        requestWorkspaceContentFocus();
+    if (threadPanelPresentation === "popover") {
+      useRightPanelStore.getState().toggleThreadPanelPopover(activeThreadRef);
+      return;
     }
-    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);
+    const open = readThreadDetailsOpen();
+    if (!open) requestWorkspaceFocus({ area: "details" });
+    else if (document.activeElement?.closest('[data-workspace-area="details"]'))
+      requestWorkspaceContentFocus();
+    setThreadDetailsOpen(!open);
   };
   const toggleThreadPanelStable = useStableCallback(toggleThreadPanel);
 

@@ -158,7 +158,7 @@ function setup(failedBaseRef: string | null) {
       gitRepositoryPathByThreadKey: {},
     });
     useDiffPanelSessionStore.setState({ collapsedFileKeysByScopeKey: {} });
-    useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
+    useRightPanelStore.setState({ byThreadKey: {} });
   };
   reset();
   state.diffFilesCollapsed = false;
