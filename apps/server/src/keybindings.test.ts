@@ -197,6 +197,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           { key: "mod+x", command: "invalid.command" },
           { key: "mod+", command: "sidebar.toggle" },
           { key: "mod+a+++", command: "sidebar.toggle" },
+          { key: "alt+v", command: "composer.voice" },
         ]),
       );
 
@@ -206,6 +207,12 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       });
 
       assert.isTrue(configState.keybindings.some((entry) => entry.command === "terminal.toggle"));
+      assert.deepEqual(
+        configState.keybindings
+          .filter((entry) => entry.command === "composer.dictation")
+          .map((entry) => entry.shortcut.key),
+        ["v"],
+      );
       assert.isFalse(
         configState.keybindings.some((entry) => String(entry.command) === "invalid.command"),
       );
@@ -747,6 +754,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         keybindingsConfigPath,
         JSON.stringify([
           { key: "mod+r", command: "script.run-tests.run" },
+          { key: "alt+v", command: "composer.voice" },
           futureCommand,
           badShortcut,
         ]),
@@ -761,16 +769,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.equal(saved.issues.length, 2);
       assert.deepEqual(yield* persisted, [
         { key: "mod+r", command: "script.run-tests.run" },
+        { key: "alt+v", command: "composer.dictation" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },
       ]);
 
       const removed = yield* keybindings.removeKeybindingRule({
-        key: "mod+r",
-        command: "script.run-tests.run",
+        key: "alt+v",
+        command: "composer.dictation",
       });
       assert.deepEqual(yield* persisted, [
+        { key: "mod+r", command: "script.run-tests.run" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },
@@ -779,7 +789,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(removed.issues, issues);
       assert.deepEqual(
         issues.map((issue) => issue.kind === "keybindings.invalid-entry" && issue.index),
-        [0, 1],
+        [1, 2],
       );
     }).pipe(Effect.provide(layerKeybindings())),
   );

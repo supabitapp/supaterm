@@ -397,7 +397,7 @@ const make = Effect.gen(function* () {
     );
 
     return rawConfig.map((entry) => {
-      const rule = decodeSavedRule(entry);
+      const rule = decodeSavedRule(renameSavedCommand(entry));
       return { value: rule ?? entry, rule };
     });
   });
@@ -426,7 +426,7 @@ const make = Effect.gen(function* () {
     const keybindings: KeybindingRule[] = [];
     const issues: ServerConfigIssue[] = [];
     for (const [index, entry] of decodedEntries.value.entries()) {
-      const decodedRule = decodeKeybindingRuleExit(entry);
+      const decodedRule = decodeKeybindingRuleExit(renameSavedCommand(entry));
       if (decodedRule._tag === "Failure") {
         const detail = Cause.pretty(decodedRule.cause);
         issues.push(invalidEntryIssue(index, detail));
