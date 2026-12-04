@@ -83,6 +83,7 @@ vi.mock(import("~/state/vcs"), async (importOriginal) => {
 
 import { render } from "../../../test/render";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { setThreadDetailsOpen } from "../../threadDetailsOpen";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
@@ -115,10 +116,8 @@ function setup(input: {
   state.workspaceRoot = input.workspaceRoot;
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
-  useRightPanelStore.setState({
-    threadPanelInlineOpen: true,
-    threadPanelPopoverOpenByThreadKey: {},
-  });
+  useRightPanelStore.setState({ threadPanelPopoverOpenByThreadKey: {} });
+  setThreadDetailsOpen(true);
   const anchor = document.createElement("div");
   document.body.append(anchor);
   return {

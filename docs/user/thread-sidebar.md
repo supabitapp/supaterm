@@ -371,6 +371,7 @@ and keeps the agent, the terminal, and Supaterm running. Stop needs terminal
 access to the environment and is not available on Windows.
 
 Showing or hiding the thread details card applies to every thread and is remembered after a restart.
+When a window or pane is too narrow for the card, it opens as a popover for the current thread only.
 
 To choose what the thread details card shows, right-click the card or open
 **Settings → Appearance → Thread details**. Hidden rows keep their keyboard
