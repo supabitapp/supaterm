@@ -197,6 +197,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           { key: "mod+x", command: "invalid.command" },
           { key: "mod+", command: "sidebar.toggle" },
           { key: "mod+a+++", command: "sidebar.toggle" },
+          { key: "alt+v", command: "composer.voice" },
         ]),
       );
 
@@ -206,6 +207,12 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       });
 
       assert.isTrue(configState.keybindings.some((entry) => entry.command === "terminal.toggle"));
+      assert.deepEqual(
+        configState.keybindings
+          .filter((entry) => entry.command === "composer.dictation")
+          .map((entry) => entry.shortcut.key),
+        ["v"],
+      );
       assert.isFalse(
         configState.keybindings.some((entry) => String(entry.command) === "invalid.command"),
       );
@@ -231,6 +238,46 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           message: configState.issues[3]?.message ?? "",
         },
       ]);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("renames saved commands in place and keeps unreadable entries on startup", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        JSON.stringify([
+          { key: "alt+d", command: "composer.dictation", when: "composerFocus" },
+          { key: "mod+x", command: "invalid.command" },
+          { key: "alt+v", command: "composer.voice", when: "!terminalFocus" },
+          { key: "mod+", command: "sidebar.toggle" },
+          { key: "alt+s", command: "thread.settle" },
+        ]),
+      );
+
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const saved: ReadonlyArray<Record<string, unknown>> = JSON.parse(
+        yield* fs.readFileString(keybindingsConfigPath),
+      );
+      assert.deepEqual(saved.slice(-5), [
+        { key: "alt+d", command: "composer.dictation", when: "composerFocus" },
+        { key: "mod+x", command: "invalid.command" },
+        { key: "alt+v", command: "composer.dictation", when: "!terminalFocus" },
+        { key: "mod+", command: "sidebar.toggle" },
+        { key: "alt+s", command: "thread.mark-done" },
+      ]);
+      assert.isTrue(saved.some((entry) => entry.command === "commandPalette.toggle"));
+
+      const configState = yield* keybindings.loadConfigState;
+      assert.deepEqual(
+        configState.keybindings
+          .filter((rule) => rule.command === "composer.dictation")
+          .map((rule) => rule.shortcut.key),
+        ["d", "v"],
+      );
+      assert.lengthOf(configState.issues, 2);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
@@ -281,16 +328,20 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
   it.effect("upgrades saved mark Done and voice defaults once without touching others", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      const previousDefaults: Partial<Record<KeybindingRule["command"], string>> = {
-        "thread.mark-done": "mod+shift+s",
-        "composer.dictation": "mod+shift+space",
-      };
-      yield* writeKeybindingsConfig(
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
         keybindingsConfigPath,
-        SharedKeybindings.DEFAULT_KEYBINDINGS.map((rule) => ({
-          ...rule,
-          key: previousDefaults[rule.command] ?? rule.key,
-        })),
+        JSON.stringify(
+          SharedKeybindings.DEFAULT_KEYBINDINGS.map((rule) => {
+            if (rule.command === "thread.mark-done") {
+              return { ...rule, key: "mod+shift+s", command: "thread.settle" };
+            }
+            if (rule.command === "composer.dictation") {
+              return { ...rule, key: "mod+shift+space", command: "composer.voice" };
+            }
+            return rule;
+          }),
+        ),
       );
 
       const keybindings = yield* Keybindings.Keybindings;
@@ -299,6 +350,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         yield* readKeybindingsConfig(keybindingsConfigPath),
         SharedKeybindings.DEFAULT_KEYBINDINGS,
       );
+      assert.deepEqual((yield* keybindings.loadConfigState).issues, []);
 
       const snapshot = yield* keybindings.getSnapshot;
       assert.equal(
@@ -702,6 +754,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         keybindingsConfigPath,
         JSON.stringify([
           { key: "mod+r", command: "script.run-tests.run" },
+          { key: "alt+v", command: "composer.voice" },
           futureCommand,
           badShortcut,
         ]),
@@ -716,16 +769,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.equal(saved.issues.length, 2);
       assert.deepEqual(yield* persisted, [
         { key: "mod+r", command: "script.run-tests.run" },
+        { key: "alt+v", command: "composer.dictation" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },
       ]);
 
       const removed = yield* keybindings.removeKeybindingRule({
-        key: "mod+r",
-        command: "script.run-tests.run",
+        key: "alt+v",
+        command: "composer.dictation",
       });
       assert.deepEqual(yield* persisted, [
+        { key: "mod+r", command: "script.run-tests.run" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },
@@ -734,7 +789,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(removed.issues, issues);
       assert.deepEqual(
         issues.map((issue) => issue.kind === "keybindings.invalid-entry" && issue.index),
-        [0, 1],
+        [1, 2],
       );
     }).pipe(Effect.provide(layerKeybindings())),
   );

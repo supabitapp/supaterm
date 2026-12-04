@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 
 import { EnvironmentId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { KeybindingCommand } from "./keybindings.ts";
+import { KeybindingCommand, RenamedKeybindingCommand } from "./keybindings.ts";
 
 export const CODEX_MICRO_AGENT_KEYS = ["AG00", "AG01", "AG02", "AG03", "AG04", "AG05"] as const;
 export const CodexMicroAgentKey = Schema.Literals(CODEX_MICRO_AGENT_KEYS);
@@ -89,8 +89,12 @@ const discardRemovedAction = <S extends Schema.Top>(schema: S) =>
       encode: SchemaGetter.forbidden(() => "Removed actions cannot be encoded."),
     }),
   );
+const RenamedCommandAction = Schema.Struct({
+  type: Schema.Literal("command"),
+  command: RenamedKeybindingCommand,
+});
 const SavedAction = Schema.NullOr(
-  Schema.Union([CodexMicroAction, RemovedAction.pipe(discardRemovedAction)]),
+  Schema.Union([CodexMicroAction, RenamedCommandAction, RemovedAction.pipe(discardRemovedAction)]),
 );
 
 /** An absent action means the keycap's own default action. */
@@ -202,6 +206,7 @@ export type CodexMicroAgentAssignment = typeof CodexMicroAgentAssignment.Type;
 const assignmentWithDefault = Schema.NullOr(
   Schema.Union([
     CodexMicroAgentAssignment,
+    Schema.Struct({ type: Schema.Literal("action"), action: RenamedCommandAction }),
     Schema.Struct({ type: Schema.Literal("action"), action: RemovedAction }).pipe(
       discardRemovedAction,
     ),

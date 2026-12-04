@@ -4,6 +4,7 @@ import {
   KeybindingShortcut,
   KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
+  RenamedKeybindingCommand,
   ResolvedKeybindingRule,
   ResolvedKeybindingsConfig,
   type ServerRemoveKeybindingInput,
@@ -139,6 +140,14 @@ const SAVED_DEFAULT_MOVES = [
 }>;
 type SavedDefaultMove = (typeof SAVED_DEFAULT_MOVES)[number];
 
+const decodeRenamedKeybindingCommandExit = Schema.decodeUnknownExit(RenamedKeybindingCommand);
+
+function renameSavedCommand(entry: unknown): unknown {
+  if (!Predicate.hasProperty(entry, "command")) return entry;
+  const renamed = decodeRenamedKeybindingCommandExit(entry.command);
+  return renamed._tag === "Success" ? { ...entry, command: renamed.value } : entry;
+}
+
 function moveSavedDefault(rules: readonly KeybindingRule[], move: SavedDefaultMove) {
   const commandRules = rules.filter((rule) => rule.command === move.command);
   const [previous] = commandRules;
@@ -214,6 +223,14 @@ const decodeResolvedKeybindingFromConfigExit = Schema.decodeExit(ResolvedKeybind
 const decodeRawKeybindingsEntriesExit = Schema.decodeUnknownExit(RawKeybindingsEntries);
 const encodeRawKeybindingsEntriesPrettyJson = Schema.encodeEffect(RawKeybindingsEntriesPrettyJson);
 const isSameResolvedKeybindingRule = Schema.toEquivalence(ResolvedKeybindingRule);
+
+function decodeSavedRule(entry: unknown): KeybindingRule | null {
+  const decodedRule = decodeKeybindingRuleExit(entry);
+  return decodedRule._tag === "Success" &&
+    decodeResolvedKeybindingFromConfigExit(decodedRule.value)._tag === "Success"
+    ? decodedRule.value
+    : null;
+}
 
 export interface KeybindingsConfigState {
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -380,14 +397,8 @@ const make = Effect.gen(function* () {
     );
 
     return rawConfig.map((entry) => {
-      const decodedRule = decodeKeybindingRuleExit(entry);
-      if (
-        decodedRule._tag === "Success" &&
-        decodeResolvedKeybindingFromConfigExit(decodedRule.value)._tag === "Success"
-      ) {
-        return { value: decodedRule.value, rule: decodedRule.value };
-      }
-      return { value: entry, rule: null };
+      const rule = decodeSavedRule(renameSavedCommand(entry));
+      return { value: rule ?? entry, rule };
     });
   });
 
@@ -415,7 +426,7 @@ const make = Effect.gen(function* () {
     const keybindings: KeybindingRule[] = [];
     const issues: ServerConfigIssue[] = [];
     for (const [index, entry] of decodedEntries.value.entries()) {
-      const decodedRule = decodeKeybindingRuleExit(entry);
+      const decodedRule = decodeKeybindingRuleExit(renameSavedCommand(entry));
       if (decodedRule._tag === "Failure") {
         const detail = Cause.pretty(decodedRule.cause);
         issues.push(invalidEntryIssue(index, detail));
@@ -519,20 +530,20 @@ const make = Effect.gen(function* () {
         return;
       }
 
-      const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig();
-      if (runtimeConfig.issues.length > 0) {
+      const savedEntries = decodeRawKeybindingsEntriesExit(yield* readRawConfig);
+      if (savedEntries._tag === "Failure") {
         yield* Effect.logWarning(
-          "skipping startup keybindings default sync because config has issues",
-          {
-            path: keybindingsConfigPath,
-            issues: runtimeConfig.issues,
-          },
+          "skipping startup keybindings default sync because config is not a JSON array",
+          { path: keybindingsConfigPath },
         );
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
+      const entries = savedEntries.value.map(renameSavedCommand);
+      const entryRules = entries.map(decodeSavedRule);
+      const savedRules = entryRules.filter(Predicate.isNotNull);
       const pendingMoves = yield* pendingSavedDefaultMoves;
-      const customConfig = pendingMoves.reduce(moveSavedDefault, runtimeConfig.keybindings);
+      const customConfig = pendingMoves.reduce(moveSavedDefault, savedRules);
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -583,7 +594,7 @@ const make = Effect.gen(function* () {
         }
       }
 
-      const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - customConfig.length);
+      const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - entries.length);
       const defaultsToAppend = missingDefaults.slice(0, availableSlots);
       const skippedDefaults = missingDefaults.slice(availableSlots);
       if (skippedDefaults.length > 0) {
@@ -593,8 +604,19 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0 || customConfig !== runtimeConfig.keybindings) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      if (
+        defaultsToAppend.length > 0 ||
+        customConfig !== savedRules ||
+        entries.some((entry, index) => entry !== savedEntries.value[index])
+      ) {
+        const movedRules = new Map(savedRules.map((rule, index) => [rule, customConfig[index]]));
+        yield* writeConfigAtomically([
+          ...defaultsToAppend,
+          ...entries.map((entry, index) => {
+            const rule = entryRules[index];
+            return rule ? (movedRules.get(rule) ?? rule) : entry;
+          }),
+        ]);
       }
       if (pendingMoves.length > 0) yield* completeSavedDefaultMoves(pendingMoves);
       yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
