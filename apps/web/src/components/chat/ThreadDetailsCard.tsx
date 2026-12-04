@@ -47,11 +47,9 @@ export function ThreadDetailsCard({
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const detailsFocusKey = `details:${threadRef.environmentId}:${threadRef.threadId}`;
   const popoverSideOffset = canvas?.detailsPopoverSideOffset ?? 0;
-  const inlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
-  );
+  const inlineOpen = useRightPanelStore((state) => state.threadPanelInlineOpen);
   const popoverOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
+    selectThreadPanelOpen(state, threadRef, "popover"),
   );
   const threadKey = `${threadRef.environmentId}:${threadRef.threadId}`;
   const measurementKey = `${threadKey}:${preferredPlacement?.width ?? "popup"}:${contentKey}`;

@@ -370,6 +370,8 @@ Select a server to open it in the browser panel. **Stop** ends the server's job
 and keeps the agent, the terminal, and Supaterm running. Stop needs terminal
 access to the environment and is not available on Windows.
 
+Showing or hiding the thread details card applies to every thread and is remembered after a restart.
+
 To choose what the thread details card shows, right-click the card or open
 **Settings → Appearance → Thread details**. Hidden rows keep their keyboard
 shortcuts, such as Open in editor and project scripts. **Reset to default** brings
@@ -399,7 +401,7 @@ focuses its pane.
 Drag a pane by the grip in its header onto another pane's edge to move it there,
 or onto the middle to swap the two. Drag the lines between panes to resize them.
 Each pane's **⋯** menu at its top right splits it right or down, closes it, and shows
-or hides its thread details, terminal, and right panel. Reopen a closed pane with
+or hides thread details, its terminal, and its right panel. Reopen a closed pane with
 `mod+shift+t`. When the window is too small for every pane, it shows the focused one
 with arrows to switch between them, and restores the split when there is room again.
 Each browser tab remembers its own arrangement; a new tab or a restarted desktop app
