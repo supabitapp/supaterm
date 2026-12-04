@@ -6,9 +6,11 @@ A command center for ur coding agents
 
 Download at https://supaterm.com
 
-## iOS app
+## Mobile app
 
-[Join the Supaterm beta on TestFlight](https://testflight.apple.com/join/VUJkRPwq).
+[App Store](https://apps.apple.com/app/supaterm/id6823077549) ·
+[Google Play](https://play.google.com/store/apps/details?id=com.supaterm.mobile) ·
+[iOS beta on TestFlight](https://testflight.apple.com/join/VUJkRPwq)
 
 ## Command line
 

@@ -1,10 +1,11 @@
 ---
-import { iconSvgElements, Terminal } from "@supaterm/icons/nodes";
+import { iconSvgElements, Smartphone, Terminal } from "@supaterm/icons/nodes";
 import type { ComponentProps } from "astro/types";
 import { Image } from "astro:assets";
 import iconStable from "../assets/icon.webp";
 import iconNightly from "../assets/icon-nightly.webp";
 import CommandLine from "../components/CommandLine.astro";
+import StoreBadges from "../components/StoreBadges.astro";
 import Layout from "../layouts/Layout.astro";
 import { RELEASES_URL } from "../lib/releases";
 
@@ -17,7 +18,7 @@ const imageProps = {
 } satisfies Partial<ComponentProps<typeof Image>>;
 ---
 
-<Layout title="Download | Supaterm" description="Download Supaterm for macOS, Windows, or Linux.">
+<Layout title="Download | Supaterm" description="Download Supaterm for macOS, Windows, Linux, iOS, or Android.">
   <div class="download-page" id="download-page" data-channel="stable" data-installer="true">
     <script is:inline>
       // Set the channel before first paint so ?channel=nightly never flashes the stable page.
@@ -131,7 +132,15 @@ const imageProps = {
         </p>
       </section>
 
-      <section class="platform-section platform-section--cli" data-rise style="--d:420ms">
+      <section class="platform-section">
+        <div class="platform-header" data-rise style="--d:420ms">
+          <svg fill="currentColor" stroke="none" class="platform-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
+          <h2 class="platform-name">iOS and Android</h2>
+        </div>
+        <StoreBadges />
+      </section>
+
+      <section class="platform-section platform-section--cli" data-rise style="--d:480ms">
         <div class="platform-header">
           <svg fill="currentColor" stroke="none" class="platform-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Terminal)}></svg>
           <h2 class="platform-name">Terminal</h2>
@@ -152,7 +161,7 @@ const imageProps = {
       </section>
     </div>
 
-    <p class="releases-link" data-rise style="--d:480ms">
+    <p class="releases-link" data-rise style="--d:540ms">
       All builds are on the{" "}
       <a id="releases-page-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
         GitHub releases page<span aria-hidden="true"> &#8599;</span>
