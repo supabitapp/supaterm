@@ -263,7 +263,12 @@ function hideDirective(node: MarkdownAstNode): void {
   delete node.children;
 }
 
-function transformCodexDirectives(node: MarkdownAstNode, source: string, insideLink = false): void {
+function transformCodexDirectives(
+  node: MarkdownAstNode,
+  source: string,
+  hideMarkers: boolean,
+  insideLink = false,
+): void {
   if (node.type === "textDirective" && node.name === CODEX_FILE_CITATION_NAME) {
     renderFileCitation(node, source, insideLink);
     return;
@@ -276,17 +281,22 @@ function transformCodexDirectives(node: MarkdownAstNode, source: string, insideL
     return;
   }
   if (node.type === "leafDirective" && node.name === CODEX_BROWSER_COMPLETE_NAME) {
-    hideDirective(node);
+    if (hideMarkers) hideDirective(node);
+    else restoreLeafDirective(node, source);
     return;
   }
 
   const childrenInsideLink = insideLink || node.type === "link" || node.type === "linkReference";
   for (const child of node.children ?? []) {
-    transformCodexDirectives(child, source, childrenInsideLink);
+    transformCodexDirectives(child, source, hideMarkers, childrenInsideLink);
   }
 }
 
-function attachCodexDirectives(this: Processor) {
+interface CodexDirectiveOptions {
+  readonly hideMarkers?: boolean;
+}
+
+function attachCodexDirectives(this: Processor, options: CodexDirectiveOptions = {}) {
   const data = this.data();
   const micromarkExtensions = data.micromarkExtensions ?? (data.micromarkExtensions = []);
   const fromMarkdownExtensions = data.fromMarkdownExtensions ?? (data.fromMarkdownExtensions = []);
@@ -294,7 +304,11 @@ function attachCodexDirectives(this: Processor) {
   fromMarkdownExtensions.push(CODEX_DIRECTIVE_FROM_MARKDOWN);
 
   return (tree: unknown, file: MarkdownFile) => {
-    transformCodexDirectives(tree as MarkdownAstNode, String(file.value));
+    transformCodexDirectives(
+      tree as MarkdownAstNode,
+      String(file.value),
+      options.hideMarkers !== false,
+    );
   };
 }
 

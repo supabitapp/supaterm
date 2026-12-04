@@ -247,6 +247,15 @@ it("indexes insight bodies without hidden fences and keeps user and plan text li
   expect(assistantSegments(`\`\`\`text\n${text}\n\`\`\``)?.join("\n")).toContain("★ Insight");
 });
 
+it("drops Codex browser-complete markers from replies but keeps them in user text", () => {
+  const marker = '::browser-complete{title="Checked backup"}';
+  const text = `Backup checked.\n\n${marker}`;
+  expect(assistantSegments(text)).toEqual(["Backup checked."]);
+  expect(searchableMessageSegments({ role: "user", text, streaming: false })?.join("\n")).toContain(
+    marker,
+  );
+});
+
 it("indexes image destinations rendered as file chips", () => {
   expect(
     assistantSegments(
