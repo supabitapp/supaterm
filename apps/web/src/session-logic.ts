@@ -41,7 +41,7 @@ import type {
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@supaterm/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@supaterm/client-runtime/state/thread-execution";
 import {
-  turnItemIsWithdrawnReply,
+  turnItemIsHiddenReply,
   turnItemIsWorkspacePreparation,
 } from "@supaterm/client-runtime/state/turn-item-presentation";
 
@@ -604,7 +604,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
-    if (turnItemIsWithdrawnReply(item)) continue;
+    if (turnItemIsHiddenReply(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
@@ -977,7 +977,8 @@ function reuseTimelineEntries(
     // Reasoning and plan text re-derive below; only assistant text patches the message.
     if (
       item.item.type === "assistant_message" &&
-      isStreamingTurnItemTextUpdate(previousItem, item)
+      isStreamingTurnItemTextUpdate(previousItem, item) &&
+      turnItemIsHiddenReply(previousItem.item) === turnItemIsHiddenReply(item.item)
     ) {
       replacements.set(previousItem, item);
       continue;

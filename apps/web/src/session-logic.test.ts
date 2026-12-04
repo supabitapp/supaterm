@@ -1705,6 +1705,25 @@ describe("incremental v2 timeline entries", () => {
     expect(beforeMessage.message.text).toBe("Partial");
   });
 
+  it.each([
+    ['::browser-complete{title="Chec', '::browser-complete{title="Checked"}'],
+    ['::browser-complete{title="Checked"}', '::browser-complete{title="Checked"}\n\nDone.'],
+  ])("re-derives a streaming reply that becomes or stops being marker-only", (before, after) => {
+    const { visibleTurnItems } = makeStreamingTimelineFixture(before);
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState({ visibleTurnItems });
+    const last = visibleTurnItems.at(-1)!;
+    if (last.item.type !== "assistant_message") throw new Error("Expected assistant fixture");
+    const nextInput = {
+      visibleTurnItems: [
+        ...visibleTurnItems.slice(0, -1),
+        { ...last, item: { ...last.item, text: after } },
+      ],
+    };
+    expect(deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous).entries).toEqual(
+      deriveTimelineEntriesFromVisibleTurnItems(nextInput),
+    );
+  });
+
   it("appends committed items in canonical order even when their timestamps go backwards", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
     const input = { visibleTurnItems: fixture.visibleTurnItems };

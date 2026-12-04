@@ -22,6 +22,8 @@ const UNDERSCORE = 95;
 const CODEX_FILE_CITATION_NAME = "codex-file-citation";
 const CODEX_FOLLOW_UP_NAME = "codex-followup";
 const CODEX_ARTIFACT_TEMPLATE_NAME = "artifact-template";
+const CODEX_BROWSER_COMPLETE_NAME = "browser-complete";
+const CODEX_BROWSER_COMPLETE_START = /^\s*::browser-complete/;
 
 export const CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES = [
   "dataCodexArtifactTemplate",
@@ -48,6 +50,7 @@ interface MarkdownAstNode {
     codexArtifactTemplate?: CodexArtifactTemplate;
     codexFileCitationMarkdown?: string;
     codexFollowUp?: true;
+    codexHidden?: true;
     hName?: string;
     hProperties?: Record<string, unknown>;
   };
@@ -140,7 +143,10 @@ function codexDirectiveSyntax(): Extension {
       ],
     },
     flow: {
-      [COLON]: restrictedDirective(leafDirective, 2, CODEX_ARTIFACT_TEMPLATE_NAME),
+      [COLON]: [
+        restrictedDirective(leafDirective, 2, CODEX_ARTIFACT_TEMPLATE_NAME),
+        restrictedDirective(leafDirective, 2, CODEX_BROWSER_COMPLETE_NAME),
+      ],
     },
   };
 }
@@ -247,7 +253,22 @@ function renderArtifactTemplate(node: MarkdownAstNode, source: string): void {
   delete node.url;
 }
 
-function transformCodexDirectives(node: MarkdownAstNode, source: string, insideLink = false): void {
+function hideDirective(node: MarkdownAstNode): void {
+  node.type = "text";
+  node.value = "";
+  node.data = { codexHidden: true };
+  delete node.name;
+  delete node.attributes;
+  delete node.url;
+  delete node.children;
+}
+
+function transformCodexDirectives(
+  node: MarkdownAstNode,
+  source: string,
+  hideMarkers: boolean,
+  insideLink = false,
+): void {
   if (node.type === "textDirective" && node.name === CODEX_FILE_CITATION_NAME) {
     renderFileCitation(node, source, insideLink);
     return;
@@ -259,14 +280,23 @@ function transformCodexDirectives(node: MarkdownAstNode, source: string, insideL
     renderArtifactTemplate(node, source);
     return;
   }
+  if (node.type === "leafDirective" && node.name === CODEX_BROWSER_COMPLETE_NAME) {
+    if (hideMarkers) hideDirective(node);
+    else restoreLeafDirective(node, source);
+    return;
+  }
 
   const childrenInsideLink = insideLink || node.type === "link" || node.type === "linkReference";
   for (const child of node.children ?? []) {
-    transformCodexDirectives(child, source, childrenInsideLink);
+    transformCodexDirectives(child, source, hideMarkers, childrenInsideLink);
   }
 }
 
-function attachCodexDirectives(this: Processor) {
+interface CodexDirectiveOptions {
+  readonly hideMarkers?: boolean;
+}
+
+function attachCodexDirectives(this: Processor, options: CodexDirectiveOptions = {}) {
   const data = this.data();
   const micromarkExtensions = data.micromarkExtensions ?? (data.micromarkExtensions = []);
   const fromMarkdownExtensions = data.fromMarkdownExtensions ?? (data.fromMarkdownExtensions = []);
@@ -274,7 +304,11 @@ function attachCodexDirectives(this: Processor) {
   fromMarkdownExtensions.push(CODEX_DIRECTIVE_FROM_MARKDOWN);
 
   return (tree: unknown, file: MarkdownFile) => {
-    transformCodexDirectives(tree as MarkdownAstNode, String(file.value));
+    transformCodexDirectives(
+      tree as MarkdownAstNode,
+      String(file.value),
+      options.hideMarkers !== false,
+    );
   };
 }
 
@@ -302,6 +336,10 @@ function collectDirectiveMatches(node: MarkdownAstNode, matches: DirectiveMatch[
   if (start !== undefined && end !== undefined) {
     if (node.data?.codexFileCitationMarkdown !== undefined) {
       matches.push({ start, end, markdown: node.data.codexFileCitationMarkdown });
+      return;
+    }
+    if (node.data?.codexHidden) {
+      matches.push({ start, end, markdown: "" });
       return;
     }
     if (node.data?.codexArtifactTemplate !== undefined) {
@@ -340,7 +378,8 @@ function renderDirectiveMatches(
 export function renderCodexInlineDirectivesAsMarkdown(markdown: string): string {
   if (
     !markdown.includes(`:${CODEX_FILE_CITATION_NAME}`) &&
-    !markdown.includes(`:${CODEX_FOLLOW_UP_NAME}`)
+    !markdown.includes(`:${CODEX_FOLLOW_UP_NAME}`) &&
+    !markdown.includes(`::${CODEX_BROWSER_COMPLETE_NAME}`)
   ) {
     return markdown;
   }
@@ -356,7 +395,8 @@ export function renderCodexDirectivesForCopy(markdown: string): string {
   if (
     !markdown.includes(`:${CODEX_FILE_CITATION_NAME}`) &&
     !markdown.includes(`:${CODEX_FOLLOW_UP_NAME}`) &&
-    !markdown.includes(`::${CODEX_ARTIFACT_TEMPLATE_NAME}`)
+    !markdown.includes(`::${CODEX_ARTIFACT_TEMPLATE_NAME}`) &&
+    !markdown.includes(`::${CODEX_BROWSER_COMPLETE_NAME}`)
   ) {
     return markdown;
   }
@@ -366,6 +406,12 @@ export function renderCodexDirectivesForCopy(markdown: string): string {
     if (match.template === undefined) return undefined;
     return `${match.template.displayName} (${codexArtifactTemplatePresentationLabel(match.template.artifactKind)})`;
   });
+}
+
+export function isCodexMarkerOnlyMarkdown(markdown: string): boolean {
+  if (!CODEX_BROWSER_COMPLETE_START.test(markdown)) return false;
+  const blocks = parseCodexMarkdown(markdown).children ?? [];
+  return blocks.every((block) => block.data?.codexHidden === true);
 }
 
 export function splitCodexArtifactTemplateMarkdown(

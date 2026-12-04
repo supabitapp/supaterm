@@ -298,8 +298,10 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
 // Users type paths like ~/a and (~/b, which GFM's single-tilde strikethrough hides as <del>.
 // Appended after the base list, this reconfigures its remark-gfm entry; ~~double~~ still strikes.
 // Users also indent lines with spaces, which CommonMark drops from a paragraph.
+// A Codex marker a user pastes is their text, not metadata.
 export const CHAT_USER_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   [remarkGfm, { singleTilde: false }],
+  [remarkCodexDirectives, { hideMarkers: false }],
   remarkEnableLeadingWhitespace,
 ];
 

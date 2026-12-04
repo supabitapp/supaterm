@@ -4,6 +4,8 @@ import {
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 
+import { isCodexMarkerOnlyMarkdown } from "@supaterm/shared/codexMarkdownDirectives";
+
 import type { ThreadStructureTurnItem } from "./models.ts";
 
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
@@ -17,13 +19,11 @@ export function turnItemIsWorkspacePreparation(item: OrchestrationV2TurnItem): b
   );
 }
 
-/** A reply the provider withdrew after a retry replaced it; it has nothing to show. */
-export function turnItemIsWithdrawnReply(item: OrchestrationV2TurnItem): boolean {
+/** A reply with nothing to show: withdrawn after a retry replaced it, or only Codex markers. */
+export function turnItemIsHiddenReply(item: OrchestrationV2TurnItem): boolean {
+  if (item.type !== "assistant_message" || item.attachments?.length) return false;
   return (
-    item.type === "assistant_message" &&
-    item.status === "cancelled" &&
-    item.text.length === 0 &&
-    !item.attachments?.length
+    (item.status === "cancelled" && item.text.length === 0) || isCodexMarkerOnlyMarkdown(item.text)
   );
 }
 
