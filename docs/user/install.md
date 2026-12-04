@@ -128,10 +128,11 @@ folder paths, so in the web app use **Add project** instead.
 
 ## Mobile app
 
-On iPhone and iPad, [join the Supaterm beta on TestFlight](https://testflight.apple.com/join/VUJkRPwq).
-The link and a QR code are also in **Settings → About → Mobile app** on web and desktop.
-On Android, build the client using the [mobile development guide](../../apps/mobile/README.md).
-The phone connects to a server on another machine. Follow
+Get Supaterm from the [App Store](https://apps.apple.com/app/supaterm/id6823077549) on iPhone
+and iPad, or from [Google Play](https://play.google.com/store/apps/details?id=com.supaterm.mobile)
+on Android. To try builds before they reach the stores,
+[join the beta on TestFlight](https://testflight.apple.com/join/VUJkRPwq); the link and a QR code
+are also in **Settings → About → Mobile app** on web and desktop. The phone connects to a server on another machine. Follow
 [remote access](./remote-access.md) to pair it with a pairing URL or QR code.
 
 If the app crashes during launch, open Settings → Diagnostics on the next launch
