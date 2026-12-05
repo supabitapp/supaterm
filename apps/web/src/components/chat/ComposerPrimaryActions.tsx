@@ -11,12 +11,13 @@ import { CheckIcon, CornerUpRightIcon, ListPlusIcon, PlayIcon } from "@supaterm/
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { useSoftwareKeyboardOpen } from "~/hooks/useSoftwareKeyboardOpen";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { composerSendShortcutLabels, type ComposerSendAction } from "../../composer-logic";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipShortcutLabel, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   type ActiveTurnComposerAction,
   alternateComposerDispatchAction,
@@ -250,35 +251,33 @@ export function ComposerStopButton(props: {
   const gt = useGT();
   const { canOperateThread, stopping } = props;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            className={cn(
-              "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 ease-out hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 motion-reduce:transition-none [&_svg]:pointer-events-none",
-              props.insidePendingAction ? "size-8 sm:size-7" : "size-8 sm:h-8 sm:w-8",
-            )}
-            onPointerDown={
-              props.preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined
-            }
-            disabled={!canOperateThread || stopping}
-            onClick={() => {
-              if (!canOperateThread || stopping) return;
-              props.onStop();
-            }}
-            aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
-          />
-        }
-      >
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-          <rect x="2" y="2" width="8" height="8" rx="1.5" />
-        </svg>
-      </TooltipTrigger>
-      <TooltipPopup shortcut={shortcutLabelForCommand(props.keybindings, "thread.stop")}>
-        {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <button
+          type="button"
+          className={cn(
+            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 ease-out hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 motion-reduce:transition-none [&_svg]:pointer-events-none",
+            props.insidePendingAction ? "size-8 sm:size-7" : "size-8 sm:h-8 sm:w-8",
+          )}
+          onPointerDown={props.preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
+          disabled={!canOperateThread || stopping}
+          onClick={() => {
+            if (!canOperateThread || stopping) return;
+            props.onStop();
+          }}
+          aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
+        />
+      }
+      label={
+        <TooltipShortcutLabel shortcut={shortcutLabelForCommand(props.keybindings, "thread.stop")}>
+          {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
+        </TooltipShortcutLabel>
+      }
+    >
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="2" width="8" height="8" rx="1.5" />
+      </svg>
+    </SharedTooltipTrigger>
   );
 }
 
@@ -306,7 +305,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const action = resolveComposerPrimaryAction({
     ...facts,
     stopPhase: stop.phase,
-    alternateModifier: shortcutModifiers.metaKey || shortcutModifiers.ctrlKey,
+    alternateModifier: isMacPlatform(navigator.platform)
+      ? shortcutModifiers.metaKey
+      : shortcutModifiers.ctrlKey,
   });
   const disabled = action.busy || action.blocked !== null;
   const stopping = action.stop === "stopping";

@@ -54,6 +54,8 @@ const catalog: AcpRegistrySupport.AcpRegistryCatalog["Service"] = {
   resolve: () => Effect.succeed(resolved),
   search: () => Effect.die("unused"),
   prepare: () => Effect.die("unused"),
+  refreshIndex: () => Effect.succeed(false),
+  invalidateIndex: () => Effect.void,
   uninstallManagedBinary: () => Effect.die("unused"),
 };
 
@@ -518,4 +520,33 @@ it("formatFailureDetail handles all cause types and formatting edge cases cleanl
   });
   const expectedLong = `The ACP agent could not complete sign-in. ${"A".repeat(500)}…`;
   assert.strictEqual(formatFailureDetail(baseWithPeriod, longError), expectedLong);
+
+  // 8. A surrogate pair straddling the limit is dropped whole, not split
+  const straddlingError = new AcpRequestError({
+    method: "authenticate",
+    code: -32000,
+    errorMessage: `${"A".repeat(499)}🔑 Try again.`,
+  });
+  assert.strictEqual(
+    formatFailureDetail(baseWithPeriod, straddlingError),
+    `The ACP agent could not complete sign-in. ${"A".repeat(499)}…`,
+  );
+  const endingError = new AcpRequestError({
+    method: "authenticate",
+    code: -32000,
+    errorMessage: `${"A".repeat(498)}🔑 Try again.`,
+  });
+  assert.strictEqual(
+    formatFailureDetail(baseWithPeriod, endingError),
+    `The ACP agent could not complete sign-in. ${"A".repeat(498)}🔑…`,
+  );
+  const flagError = new AcpRequestError({
+    method: "authenticate",
+    code: -32000,
+    errorMessage: `${"A".repeat(498)}🇧🇪 Try again.`,
+  });
+  assert.strictEqual(
+    formatFailureDetail(baseWithPeriod, flagError),
+    `The ACP agent could not complete sign-in. ${"A".repeat(498)}…`,
+  );
 });

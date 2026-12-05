@@ -1,4 +1,6 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
+  AcpRegistryOperationError,
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
@@ -17,6 +19,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
+import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
@@ -38,6 +41,10 @@ interface AcpSessionProject {
   readonly workspaceRoot: string;
 }
 
+const isAcpRegistryOperationError = Schema.is(AcpRegistryOperationError);
+
+type SessionOwnership = Pick<AcpRegistrySession, "importedThreadId" | "nativeHistoryPending">;
+
 function needsImport(session: AcpRegistrySession) {
   return session.importedThreadId === null || session.nativeHistoryPending === true;
 }
@@ -48,7 +55,10 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
   toastManager.add({
     type: "error",
     title,
-    description: error instanceof Error ? error.message : m(msg("The ACP operation failed.")),
+    description:
+      error instanceof Error
+        ? (thrownErrorMessage(error, m) ?? error.message)
+        : m(msg("The ACP operation failed.")),
   });
 }
 
@@ -64,7 +74,10 @@ function parseProviderHeaders(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : m(msg("Headers must be valid JSON.")),
+      error:
+        error instanceof Error
+          ? (thrownErrorMessage(error, m) ?? error.message)
+          : m(msg("Headers must be valid JSON.")),
     };
   }
   if (
@@ -116,11 +129,13 @@ function InstanceSessionManagement(
   const { projectId } = props;
   const projectGeneration = useRef(0);
   const deletionsDuringList = useRef<Set<string> | null>(null);
+  const ownershipDuringList = useRef<Map<string, SessionOwnership> | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Late continuations must not act on a replaced project scope.
   useLayoutEffect(() => {
     return () => {
       projectGeneration.current += 1;
       deletionsDuringList.current = null;
+      ownershipDuringList.current = null;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retiring a project invalidates its pending operations even when the instance stays mounted.
   }, [projectId]);
@@ -191,6 +206,8 @@ function InstanceSessionManagement(
     if (projectId === null || !canStart(operation)) return;
     const deletedSessionIds = new Set<string>();
     deletionsDuringList.current = deletedSessionIds;
+    const ownershipUpdates = new Map<string, SessionOwnership>();
+    ownershipDuringList.current = ownershipUpdates;
     const result = await track(
       operation,
       listSessions({
@@ -204,18 +221,31 @@ function InstanceSessionManagement(
     );
     if (generation !== projectGeneration.current) return;
     deletionsDuringList.current = null;
+    ownershipDuringList.current = null;
     if (result._tag === "Success") {
-      // A pending list can return a snapshot taken before a deletion completed.
-      const listedSessions = result.value.sessions.filter(
-        (session) => !deletedSessionIds.has(session.sessionId),
-      );
+      // A pending list can return a snapshot taken before a deletion or import completed.
+      const listedSessions = result.value.sessions
+        .filter((session) => !deletedSessionIds.has(session.sessionId))
+        .map((session) => {
+          const ownership = ownershipUpdates.get(session.sessionId);
+          return ownership === undefined ? session : { ...session, ...ownership };
+        });
       setSessions((current) =>
         cursor === undefined ? listedSessions : [...current, ...listedSessions],
       );
-      setNextCursor(result.value.nextCursor);
+      setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
       return;
     }
     reportFailure(gt`Could not list ACP sessions`, result);
+  };
+
+  const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
+    ownershipDuringList.current?.set(sessionId, ownership);
+    setSessions((current) =>
+      current.map((candidate) =>
+        candidate.sessionId === sessionId ? { ...candidate, ...ownership } : candidate,
+      ),
+    );
   };
 
   const importNativeSession = async (session: AcpRegistrySession) => {
@@ -242,18 +272,24 @@ function InstanceSessionManagement(
     );
     if (generation !== projectGeneration.current) return;
     if (result._tag === "Success") {
-      setSessions((current) =>
-        current.map((candidate) =>
-          candidate.sessionId === session.sessionId
-            ? { ...candidate, importedThreadId: result.value.threadId, nativeHistoryPending: false }
-            : candidate,
-        ),
-      );
+      recordOwnership(session.sessionId, {
+        importedThreadId: result.value.threadId,
+        nativeHistoryPending: false,
+      });
       toastManager.add({
         type: "success",
         title: result.value.imported ? gt`ACP session imported` : gt`ACP session already imported`,
       });
       return;
+    }
+    const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
+    const threadId = isAcpRegistryOperationError(error) ? error.threadId : undefined;
+    if (threadId !== undefined) {
+      // The thread now owns the native session; only its history copy needs a retry.
+      recordOwnership(session.sessionId, {
+        importedThreadId: threadId,
+        nativeHistoryPending: true,
+      });
     }
     reportFailure(gt`Could not import ACP session`, result);
   };
@@ -675,7 +711,10 @@ function InstanceSessionManagement(
                           if (value !== null) updateDraft({ apiType: value });
                         }}
                       >
-                        <SelectTrigger aria-label={`${provider.providerId} protocol`} size="sm">
+                        <SelectTrigger
+                          aria-label={gt`${{ provider: provider.providerId }} protocol`}
+                          size="sm"
+                        >
                           <SelectValue>{draft.apiType}</SelectValue>
                         </SelectTrigger>
                         <SelectPopup>

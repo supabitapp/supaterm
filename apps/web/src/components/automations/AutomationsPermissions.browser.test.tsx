@@ -139,6 +139,7 @@ vi.mock(import("../../state/queries"), async (original) => ({
     refs: [],
     error: null,
     isPending: false,
+    isLoadingFirstPage: false,
     isRefreshing: false,
     isFetchingNextPage: false,
     refresh: () => {},
@@ -251,7 +252,7 @@ const click = (element: HTMLElement) => act(async () => element.click());
 describe("automation permissions", () => {
   let screen: Screen;
 
-  async function setupTest() {
+  async function setupTest(locale?: string) {
     await using resources = new AsyncDisposableStack();
 
     state.environments = [environment(primaryId, "Local"), environment(remoteId, "Remote")];
@@ -277,7 +278,9 @@ describe("automation permissions", () => {
     state.toggle.mockReset().mockResolvedValue({ _tag: "Success" });
     state.run.mockReset().mockResolvedValue({ _tag: "Success" });
     state.remove.mockReset().mockResolvedValue({ _tag: "Success" });
-    screen = resources.use(await renderUi(null, { router: false }));
+    screen = resources.use(
+      await renderUi(null, { router: false, ...(locale === undefined ? {} : { locale }) }),
+    );
 
     return resources.move();
   }
@@ -484,4 +487,29 @@ describe("automation permissions", () => {
     expect(state.run).not.toHaveBeenCalled();
     expect(state.remove).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { locale: "en", one: "minute", other: "minutes" },
+    { locale: "de", one: "Minute", other: "Minuten" },
+  ])(
+    "labels intervals of 1, 15 and 1.5 as $one or $other in $locale",
+    async ({ locale, one, other }) => {
+      await using _test = await setupTest(locale);
+      state.tasks.set(primaryId, [
+        { ...task(primaryProjectId), schedule: { type: "interval", everyMs: 60_000 } },
+      ]);
+      state.search = { environmentId: primaryId, taskId };
+      await renderPage();
+      const interval = page.elementLocator(document.getElementById("scheduled-task-interval")!);
+      const unit = () =>
+        document.getElementById("scheduled-task-interval")?.parentElement?.nextElementSibling;
+
+      await expect.element(interval).toHaveValue(1);
+      expect(unit()?.textContent).toBe(one);
+      await userEvent.fill(interval, "15");
+      await vi.waitFor(() => expect(unit()?.textContent).toBe(other));
+      await userEvent.fill(interval, "1.5");
+      await vi.waitFor(() => expect(unit()?.textContent).toBe(other));
+    },
+  );
 });

@@ -96,6 +96,7 @@ import * as BackgroundTaskOutput from "./orchestration-v2/BackgroundTaskOutput.t
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as BuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -914,6 +915,7 @@ it.effect("shell snapshots omit idle children and older done threads only on req
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.succeed(ShellSyncGeneration.ShellSyncGeneration, { id: "generation:config-test" }),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
@@ -1125,7 +1127,7 @@ it.live.each([
     }).pipe(Effect.scoped),
 );
 
-it.effect.each(["pending", "cached"] as const)(
+it.effect.each(["pending", "cached", "omit-keybindings", "expired-editors"] as const)(
   "%s endpoint discovery preserves initial config and updates through discovery and ACK",
   (discovery) =>
     Effect.gen(function* () {
@@ -1145,17 +1147,24 @@ it.effect.each(["pending", "cached"] as const)(
       const remoteDiscoveryStarted = yield* Deferred.make<void>();
       const finishRemoteDiscovery = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
+      const omitKeybindings = discovery === "omit-keybindings";
       const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
+          // An expired cache answers stale at once; only the settled read sees its refresh.
           resolveAvailableEditors: () =>
             Deferred.succeed(discoveryStarted, undefined).pipe(
-              Effect.andThen(Deferred.await(finishDiscovery)),
-              Effect.as([]),
+              Effect.andThen(
+                discovery === "expired-editors" ? Effect.void : Deferred.await(finishDiscovery),
+              ),
+              Effect.as(discovery === "expired-editors" ? [] : (["file-manager"] as const)),
             ),
-          resolveFileManagerRevealKind: () => Effect.undefined,
+          resolveSettledAvailableEditors: () =>
+            Deferred.await(finishDiscovery).pipe(Effect.as(["file-manager"] as const)),
+          resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
+          resolveSettledFileManagerRevealKind: () => Effect.succeed("file-explorer"),
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed([]),
@@ -1244,28 +1253,28 @@ it.effect.each(["pending", "cached"] as const)(
         _tag: "Request",
         id: requestId,
         tag: WS_METHODS.subscribeServerConfig,
-        payload: {},
+        payload: omitKeybindings ? { omitKeybindings: true } : {},
         headers: Headers.empty,
       });
       yield* Deferred.await(discoveryStarted);
       assert.isTrue(yield* Deferred.isDone(remoteDiscoveryStarted));
 
-      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
-      yield* Deferred.succeed(finishDiscovery, undefined);
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
+      assert.deepEqual(snapshot.config.availableEditors, []);
       assert.deepEqual(snapshot.config.remoteOpenTargets, discovery === "cached" ? targets : []);
       assert.deepEqual(snapshot.config.directEndpoints, bound);
       assert.isTrue(snapshot.config.settings.defaultAutoPull);
       assert.equal(snapshot.config.shellSyncGeneration, "generation:config-test");
-      assert.deepEqual(snapshot.config.keybindings, initialKeybindings);
+      assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
+      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: false });
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
         command: "terminal.toggle",
       });
       yield* acknowledge;
-      yield* Deferred.await(keybindingsSubscribed);
+      if (!omitKeybindings) yield* Deferred.await(keybindingsSubscribed);
       yield* Deferred.await(settingsSubscribed);
 
       // Later updates expose a dropped buffered event as a value mismatch, not a timeout.
@@ -1277,9 +1286,12 @@ it.effect.each(["pending", "cached"] as const)(
       const expectedSettings = [duringDiscovery, latestSettings].map((value) =>
         ServerSettings.redactServerSettingsForClient(value, { secretReferences: true }),
       );
-      const expectedKeybindings = [duringAck.keybindings, latestKeybindings.keybindings];
+      const expectedKeybindings = omitKeybindings
+        ? []
+        : [duringAck.keybindings, latestKeybindings.keybindings];
       // The two sources can interleave, but each must retain its own publication order.
-      for (let i = 0; i < 4; i++) {
+      const expectedUpdateCount = expectedSettings.length + expectedKeybindings.length;
+      for (let i = 0; i < expectedUpdateCount; i++) {
         const event = yield* Queue.take(responses);
         if (event.type === "settingsUpdated") {
           assert.deepEqual(event.payload.settings, expectedSettings.shift());
@@ -1308,6 +1320,17 @@ it.effect.each(["pending", "cached"] as const)(
         assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
         yield* acknowledge;
       }
+      yield* Deferred.succeed(finishDiscovery, undefined);
+      const resolvedEditors = yield* Queue.take(responses);
+      assert.equal(resolvedEditors.type, "snapshot");
+      if (resolvedEditors.type !== "snapshot") return yield* Effect.die("Missing editors");
+      assert.deepEqual(resolvedEditors.config.availableEditors, ["file-manager"]);
+      assert.equal(resolvedEditors.config.shellRevealInFileManagerKind, "file-explorer");
+      assert.deepEqual(
+        resolvedEditors.config.keybindings,
+        omitKeybindings ? [] : latestKeybindings.keybindings,
+      );
+      yield* acknowledge;
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
     }).pipe(
       Effect.provide(
@@ -1568,7 +1591,9 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       layerUnusedConfigRpcServices,
       Layer.mock(ExternalLauncher.ExternalLauncher)({
         resolveAvailableEditors: () => Effect.succeed([]),
+        resolveSettledAvailableEditors: () => Effect.succeed([]),
         resolveFileManagerRevealKind: () => Effect.undefined,
+        resolveSettledFileManagerRevealKind: () => Effect.undefined,
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.sync(() => registryProviders),
@@ -1934,10 +1959,16 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
         })),
       );
     const responses = yield* Queue.unbounded<unknown>();
+    const providersStarted = yield* Deferred.make<void>();
+    const releaseLimits = yield* Deferred.make<void>();
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.succeed([provider]),
+        refreshUsageLimits: () =>
+          Deferred.succeed(providersStarted, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseLimits)),
+          ),
         refreshWorkspaceSnapshot: (input) =>
           Effect.map(scan(input.scanCwd ?? input.cwd), (snapshot) => [
             { ...provider, workspaceSnapshots: [{ ...snapshot, cwd: input.cwd }] },
@@ -2032,6 +2063,17 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
       ["finalize"],
       "the thread's removed worktree should list the project's skills",
     );
+
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("limits-only"),
+      tag: WS_METHODS.serverRefreshProviders,
+      payload: { limitsOnly: true },
+      headers: Headers.empty,
+    });
+    yield* Deferred.await(providersStarted);
+    yield* Deferred.succeed(releaseLimits, undefined);
+    assert.deepEqual(yield* Queue.take(responses), { providers: [] });
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -2901,9 +2943,10 @@ const acpSessionRpcs = WsRpcGroup.omit(
     > => !(acpSessionTags as ReadonlyArray<string>).includes(tag),
   ),
 );
-const acpStores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-  Layer.provideMerge(SqlitePersistence.layerMemory),
-);
+const acpStores = Layer.mergeAll(
+  EventStore.layer,
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
+).pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
 
 const seedAcpThread = Effect.fn(function* (
   sessionId: string,
@@ -3080,6 +3123,8 @@ it.effect("listing ACP sessions reaches only an agent that advertises listing", 
 
 it.effect("ACP session RPCs list a thread missing its history and repair it on import", () =>
   Effect.gen(function* () {
+    const otherProjectId = ProjectId.make("project:acp-other");
+    let ownerRoot = "/workspace/acp";
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const pending = yield* seedAcpThread("pending", { imported: false, ran: false });
@@ -3090,7 +3135,12 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       ran: true,
       nativeId: "owned-session",
     });
-    const repaired: Array<ThreadId> = [];
+    const crossProject = yield* seedAcpThread("existing-pending-thread", {
+      imported: false,
+      ran: false,
+      nativeId: "cross-project",
+    });
+    const repaired: Array<{ threadId: ThreadId; workspaceRoot: string }> = [];
     const deleted: Array<string> = [];
     const session = (sessionId: string) => ({
       sessionId,
@@ -3108,9 +3158,14 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
         }),
       },
       acpSessionManagement: {
-        listSessions: () =>
+        listSessions: ({ cwd }: { readonly cwd: string }) =>
           Effect.succeed({
-            sessions: ["new", "pending", "complete", "ran", "owned-session"].map(session),
+            sessions:
+              cwd === "/workspace/acp"
+                ? ["new", "pending", "complete", "ran", "owned-session", "cross-project"].map(
+                    session,
+                  )
+                : [],
             nextCursor: null,
             canLoad: true,
             canResume: true,
@@ -3134,11 +3189,11 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(ProjectService.ProjectService)({
-        getById: () =>
+        getById: (id) =>
           Effect.succeedSome({
-            id: acpProjectId,
+            id,
             title: "ACP",
-            workspaceRoot: "/workspace/acp",
+            workspaceRoot: id === acpProjectId ? ownerRoot : "/workspace/acp",
             defaultModelSelection: null,
             scripts: [],
             createdAt: "2026-10-23T00:00:00.000Z",
@@ -3165,8 +3220,8 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       // Repairing an existing thread must not launch another one.
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
       Layer.mock(AgentSessionImporter.AgentSessionImporter)({
-        importNativeHistory: ({ threadId }) =>
-          Effect.sync(() => repaired.push(threadId)).pipe(Effect.as(1)),
+        importNativeHistory: ({ threadId, workspaceRoot }) =>
+          Effect.sync(() => repaired.push({ threadId, workspaceRoot })).pipe(Effect.as(1)),
       }),
       Layer.succeed(SqlClient.SqlClient, sql),
     );
@@ -3208,6 +3263,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
         ["complete", complete, undefined],
         ["ran", ran, undefined],
         ["owned-session", owned, undefined],
+        ["cross-project", crossProject, true],
       ],
     );
 
@@ -3217,14 +3273,14 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       sessionId: "pending",
     });
     assert.deepEqual(imported, { threadId: pending, imported: true });
-    assert.deepEqual(repaired, [pending]);
+    assert.deepEqual(repaired, [{ threadId: pending, workspaceRoot: "/workspace/acp" }]);
     const reopened = yield* client[WS_METHODS.serverImportAcpRegistrySession]({
       instanceId: acpInstanceId,
       projectId: acpProjectId,
       sessionId: "owned-session",
     });
     assert.deepEqual(reopened, { threadId: owned, imported: false });
-    assert.deepEqual(repaired, [pending]);
+    assert.deepEqual(repaired, [{ threadId: pending, workspaceRoot: "/workspace/acp" }]);
     const deletion = yield* client[WS_METHODS.serverDeleteAcpRegistrySession]({
       instanceId: acpInstanceId,
       projectId: acpProjectId,
@@ -3232,6 +3288,29 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
     }).pipe(Effect.exit);
     assert.isTrue(Exit.isFailure(deletion));
     assert.deepEqual(deleted, []);
+
+    // The owner project moved, and a new project now points to the session's original directory.
+    ownerRoot = "/workspace/moved";
+    const otherListing = yield* client[WS_METHODS.serverListAcpRegistrySessions]({
+      instanceId: acpInstanceId,
+      projectId: otherProjectId,
+    });
+    const pendingElsewhere = otherListing.sessions.find(
+      ({ sessionId }) => sessionId === "cross-project",
+    );
+    assert.strictEqual(pendingElsewhere?.nativeHistoryPending, true);
+
+    const retried = yield* client[WS_METHODS.serverImportAcpRegistrySession]({
+      instanceId: acpInstanceId,
+      projectId: otherProjectId,
+      sessionId: "cross-project",
+    });
+    assert.strictEqual(retried.imported, true);
+    assert.strictEqual(retried.threadId, crossProject);
+    assert.deepEqual(repaired, [
+      { threadId: pending, workspaceRoot: "/workspace/acp" },
+      { threadId: crossProject, workspaceRoot: "/workspace/acp" },
+    ]);
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

@@ -1,6 +1,7 @@
 import { XIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { TooltipShortcutLabel } from "~/components/ui/tooltip";
 
 interface PanelTabCloseButtonProps {
   children: ReactNode;
@@ -34,9 +35,9 @@ export function PanelTabCloseButton({
   if (!tooltip) return button;
 
   return (
-    <Tooltip>
-      <TooltipTrigger render={button} />
-      <TooltipPopup shortcut={shortcut}>{tooltip}</TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={button}
+      label={<TooltipShortcutLabel shortcut={shortcut ?? null}>{tooltip}</TooltipShortcutLabel>}
+    />
   );
 }

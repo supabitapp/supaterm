@@ -1,19 +1,66 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { PluggableList } from "unified";
 import { describe, expect, it } from "vite-plus/test";
 
+import { remarkCodexDirectives } from "@supaterm/shared/codexMarkdownDirectives";
 import { remarkNormalizeListItemIndentation } from "@supaterm/shared/markdownListIndentation";
+import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 
-function renderMarkdown(markdown: string): string {
+function renderMarkdown(markdown: string, remarkPlugins: PluggableList = []): string {
   return renderToStaticMarkup(
-    <ReactMarkdown remarkPlugins={[remarkGfm, remarkNormalizeListItemIndentation]}>
+    <ReactMarkdown
+      remarkPlugins={[
+        remarkGfm,
+        remarkNormalizeListItemIndentation,
+        remarkCodexDirectives,
+        ...remarkPlugins,
+      ]}
+    >
       {markdown}
     </ReactMarkdown>,
   );
 }
 
 describe("remarkNormalizeListItemIndentation", () => {
+  it.each([
+    "-       Read [the guide][guide].\n\n[guide]: https://example.com/guide",
+    '> [guide]: https://example.com/guide\n>   "Guide"\n\n-       Read [the guide][GUIDE].',
+    ">>[my\n> > guide]: https://example.com/guide\n\n-       Read [the guide][my guide].",
+  ])("uses document reference definitions in recovered items: %j", (markdown) => {
+    expect(renderMarkdown(markdown)).toBe(renderMarkdown(markdown.replace("-       ", "- ")));
+    expect(renderMarkdown(markdown)).toContain('<a href="https://example.com/guide"');
+  });
+
+  it.each([
+    ["-     \tfoo\n          bar", '<span data-leading-whitespace="">  </span>bar'],
+    ["-        foo\n      \tbar", "\nbar"],
+  ])("keeps continuation indentation aligned to tab stops: %j", (markdown, expected) => {
+    expect(renderMarkdown(markdown, CHAT_USER_MARKDOWN_REMARK_PLUGINS)).toContain(expected);
+  });
+
+  it("recovers tab-indented list text after a leading byte order mark", () => {
+    const markdown = "-     \tfoo\n          bar";
+    expect(renderMarkdown(`\uFEFF${markdown}`)).toBe(renderMarkdown(markdown));
+  });
+
+  it.each(["\u2028", "\u2029"])(
+    "preserves tabs after Unicode separators in inline code: %j",
+    (separator) => {
+      const code = `before${separator}\tafter`;
+      expect(renderMarkdown(`-       \`${code}\``)).toBe(
+        `<ul>\n<li><code>${code}</code></li>\n</ul>`,
+      );
+    },
+  );
+
+  it("renders a leading directive in over-indented list content", () => {
+    expect(renderMarkdown('-       :codex-file-citation{path="src/a.ts"}')).toBe(
+      '<ul>\n<li><a href="src/a.ts">a.ts</a></li>\n</ul>',
+    );
+  });
+
   it("renders same-line over-indented list content as list text", () => {
     const html = renderMarkdown(`why did you do this?
 
@@ -36,6 +83,14 @@ describe("remarkNormalizeListItemIndentation", () => {
 
     expect(html).toContain("<strong>first block</strong>");
     expect(html).toContain('<a href="https://example.com">second block</a>');
+    expect(
+      renderMarkdown(
+        "-       Read [the guide][guide].\n\n        [guide]: /local\n\n[guide]: /document",
+      ),
+    ).toContain('<a href="/local">the guide</a>');
+    expect(renderMarkdown("-       first\n\n        ```\n        \tcode\n        ```")).toContain(
+      "<pre><code>\tcode\n</code></pre>",
+    );
   });
 
   it("recursively normalizes lists in recovered tail blocks", () => {

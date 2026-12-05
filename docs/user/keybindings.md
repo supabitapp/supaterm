@@ -230,11 +230,11 @@ with `mod+w` once its right panel is closed. `pane.splitRight` and
 
 ## Reserved shortcuts
 
-In the desktop app, `mod+w` closes the focused terminal or the active right-panel
-tab, then the focused pane when threads are side by side. When nothing remains to
-close, it does nothing; it never closes the window. In a browser, `mod+w`
-closes the browser tab; rebind `rightPanel.close` and `terminal.close` to an available
-shortcut such as `alt+w`.
+In the desktop app, `mod+w` closes the focused terminal, the right-panel tabs you
+selected with Shift-click, or the active right-panel tab, then the focused pane when
+threads are side by side. When nothing remains to close, it does nothing; it never
+closes the window. In a browser, `mod+w` closes the browser tab; rebind
+`rightPanel.close` and `terminal.close` to an available shortcut such as `alt+w`.
 
 `mod+shift+t` reopens the last closed tab across the app, including files,
 diffs, pull requests, browsers, devices, and side-by-side panes, in the order you

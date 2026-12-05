@@ -239,6 +239,7 @@ export function FontFamilyPicker({
                 extraData={extraData}
                 keyExtractor={(item) => item}
                 renderItem={({ item, index }) => renderItem(item, index)}
+                recycleItems={false}
                 estimatedItemSize={30}
                 drawDistance={360}
                 onScroll={handleMetricsChange}

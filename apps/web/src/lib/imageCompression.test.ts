@@ -9,8 +9,9 @@ import {
   MAX_STASH_IMAGE_DATA_URL_CHARS,
   prepareImageForAttachment,
   readComposerImageThumbnail,
-  readImageColorSpace,
 } from "./imageCompression";
+
+import { readImageColorSpace } from "./imageCanvas";
 
 const mocks = vi.hoisted(() => ({
   heicTo: vi.fn(),
@@ -167,6 +168,33 @@ describe("compressImageForStash", () => {
 
     expect(result.ok && result.image.recompressed).toBe(true);
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it("encodes on the main thread when the image worker fails during the canvas snapshot", async () => {
+    stubCanvasPipeline(() => 120_000);
+    const workers: EventTarget[] = [];
+    const postMessage = vi.fn();
+    vi.stubGlobal(
+      "Worker",
+      class extends EventTarget {
+        postMessage = postMessage;
+        terminate() {}
+        constructor() {
+          super();
+          workers.push(this);
+        }
+      },
+    );
+    vi.mocked(createImageBitmap).mockImplementation(async (source) => {
+      if (source instanceof OffscreenCanvas) workers[0]?.dispatchEvent(new Event("error"));
+      return { width: 4000, height: 3000, close() {} } as ImageBitmap;
+    });
+
+    const result = await compressImageForStash(makeFile(4_000_000));
+
+    expect(result.ok && result.image.mimeType).toBe("image/webp");
+    expect(workers).toHaveLength(1);
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it("re-encodes an oversized image to WebP within the budget", async () => {
@@ -519,6 +547,24 @@ describe("readImageColorSpace", () => {
     const length = payload.length + 2;
     return [0xff, 0xe2, length >> 8, length & 0xff, ...payload];
   }
+
+  const jpeg = (...prefix: number[]) =>
+    new Blob([
+      new Uint8Array([
+        0xff,
+        0xd8,
+        ...prefix,
+        ...jpegIccSegment(1, 1, displayP3IccProfile()),
+        0xff,
+        0xd9,
+      ]),
+    ]);
+
+  it("skips JPEG fill bytes and standalone markers before the ICC profile", async () => {
+    await expect(readImageColorSpace(jpeg())).resolves.toBe("display-p3");
+    await expect(readImageColorSpace(jpeg(0xff))).resolves.toBe("display-p3");
+    await expect(readImageColorSpace(jpeg(0xff, 0x01, 0xff, 0xd0))).resolves.toBe("display-p3");
+  });
 
   it("assembles JPEG ICC profile chunks by sequence number, not file order", async () => {
     const profile = displayP3IccProfile();

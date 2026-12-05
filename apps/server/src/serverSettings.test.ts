@@ -14,6 +14,7 @@ import {
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
+  type SettingsSecretValue,
 } from "@supaterm/contracts";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import { createModelSelection } from "@supaterm/shared/model";
@@ -1616,11 +1617,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         instanceId: opencode,
         instance: {
           ...client.providerInstances[opencode]!,
-          config: { ...clientConfig, serverUrl: "http://127.0.0.1:4097" },
+          config: { ...clientConfig, binaryPath: "/opt/opencode" },
         },
       });
       assert.deepInclude(edited.providerInstances[opencode]?.config, {
-        serverUrl: "http://127.0.0.1:4097",
+        binaryPath: "/opt/opencode",
         serverPassword: "legacy-password",
       });
     }).pipe(Effect.provide(layerServerSettings())),
@@ -1825,6 +1826,82 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "easDeviceHosts.[].accessToken",
       ]);
     }),
+  );
+
+  it.effect("a kept secret is dropped when the address it is sent to changes", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const openCode = ProviderInstanceId.make("opencode");
+      const reference = {
+        provider: SecretProviderId.make("personal"),
+        reference: "op://Private/OpenCode/password",
+      };
+      const patch = (input: {
+        readonly serverUrl: string;
+        readonly secret: SettingsSecretValue;
+      }) => ({
+        providerInstances: {
+          [openCode]: {
+            driver: ProviderDriverKind.make("opencode"),
+            config: { serverUrl: input.serverUrl, serverPassword: input.secret },
+          },
+        },
+      });
+      const saved = { serverUrl: "http://127.0.0.1:4096" };
+      const elsewhere = { serverUrl: "http://elsewhere.test:4096" };
+      const secret = (settings: ServerSettings) =>
+        (settings.providerInstances[openCode]?.config as { serverPassword?: unknown } | undefined)
+          ?.serverPassword;
+      yield* decodeServerSettingsPatch({
+        secretProviders: {
+          personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
+        },
+      }).pipe(Effect.flatMap(service.updateSettings));
+
+      yield* service.updateSettings(patch({ ...saved, secret: "saved-fixture" }));
+      assert.deepEqual(
+        secret(yield* service.updateSettings(patch({ ...saved, secret: SECRET_REDACTED }))),
+        "saved-fixture",
+      );
+      assert.deepEqual(
+        secret(yield* service.updateSettings(patch({ ...elsewhere, secret: SECRET_REDACTED }))),
+        "",
+      );
+      assert.deepEqual(
+        secret(yield* service.updateSettings(patch({ ...saved, secret: "typed-fixture" }))),
+        "typed-fixture",
+      );
+
+      yield* service.updateSettings(patch({ ...saved, secret: reference }));
+      assert.deepEqual(
+        secret(yield* service.updateSettings(patch({ ...elsewhere, secret: reference }))),
+        "",
+      );
+
+      const sameAddress = [
+        { serverUrl: "http://127.0.0.1:4096/" },
+        { serverUrl: "HTTP://127.0.0.1:4096" },
+      ];
+      const otherAddress = [
+        { serverUrl: "http://127.0.0.1:4097" },
+        { serverUrl: "https://127.0.0.1:4096" },
+        { serverUrl: "http://127.0.0.1:4096/api" },
+        { serverUrl: "http://127.0.0.1:4096/?team=a" },
+      ];
+      for (const [addresses, expected] of [
+        [sameAddress, "saved-fixture"],
+        [otherAddress, ""],
+      ] as const) {
+        for (const address of addresses) {
+          yield* service.updateSettings(patch({ ...saved, secret: "saved-fixture" }));
+          assert.deepEqual(
+            secret(yield* service.updateSettings(patch({ ...address, secret: SECRET_REDACTED }))),
+            expected,
+            JSON.stringify(address),
+          );
+        }
+      }
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
   it.effect("removing a secret provider unsets every field that read from it", () =>
@@ -2276,6 +2353,123 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         { name: "TOKEN", value: "", sensitive: true },
       ]);
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
+  it.effect("never pairs a settings read with the token of a save it overlapped", () => {
+    // Set once a save stores "new-token": its next secret read waits until released.
+    let paused:
+      | { readonly entered: Deferred.Deferred<void>; readonly release: Deferred.Deferred<void> }
+      | undefined;
+    let pauseNextGet: typeof paused;
+    const layerSecret = Layer.effect(
+      ServerSecretStore.ServerSecretStore,
+      Effect.map(ServerSecretStore.ServerSecretStore, (store) => ({
+        ...store,
+        set: (name: string, value: Uint8Array) =>
+          store.set(name, value).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (new TextDecoder().decode(value) === "new-token") pauseNextGet = paused;
+              }),
+            ),
+          ),
+        get: (name: string) =>
+          Effect.suspend(() => {
+            const held = pauseNextGet;
+            pauseNextGet = undefined;
+            return held === undefined
+              ? store.get(name)
+              : Deferred.succeed(held.entered, undefined).pipe(
+                  Effect.andThen(Deferred.await(held.release)),
+                  Effect.andThen(store.get(name)),
+                );
+          }),
+      })),
+    ).pipe(Layer.provide(ServerSecretStore.layer));
+    const layerSettings = ServerSettingsModule.layer.pipe(
+      Layer.provide(layerSecret),
+      Layer.provide(ManagedPolicy.layerTest()),
+      Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
+      Layer.provideMerge(
+        Layer.fresh(
+          ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-settings-secret-race-test-" }),
+        ),
+      ),
+    );
+    const linear = (url: string, token: string) => ({
+      mcpServers: {
+        linear: {
+          enabled: true,
+          transport: {
+            type: "http" as const,
+            url,
+            headers: [{ name: "Authorization", value: token, sensitive: true }],
+          },
+        },
+      },
+    });
+    const endpoint = (settings: ServerSettings) => {
+      const transport = settings.mcpServers.linear?.transport;
+      return transport?.type === "http" ? `${transport.url} ${transport.headers[0]?.value}` : "";
+    };
+    return Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      yield* serverSettings.updateSettings(linear("https://old.example/mcp", "old-token"));
+      paused = { entered: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() };
+
+      // The save stops after storing the new token, before it updates the settings.
+      const save = yield* serverSettings
+        .updateSettings(linear("https://new.example/mcp", "new-token"))
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(paused.entered);
+      const read = endpoint(yield* serverSettings.getSettings);
+      yield* Deferred.succeed(paused.release, undefined);
+      yield* Fiber.join(save);
+
+      assert.equal(read, "https://old.example/mcp old-token");
+      assert.equal(
+        endpoint(yield* serverSettings.getSettings),
+        "https://new.example/mcp new-token",
+      );
+    }).pipe(Effect.provide(layerSettings));
+  });
+
+  it.effect("sends each change with the token saved alongside it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+        const changes = yield* serverSettings.subscribeChanges;
+        const save = (url: string, token: string) =>
+          serverSettings.updateSettings({
+            mcpServers: {
+              linear: {
+                enabled: true,
+                transport: {
+                  type: "http",
+                  url,
+                  headers: [{ name: "Authorization", value: token, sensitive: true }],
+                },
+              },
+            },
+          });
+
+        // Both saves land before the first change is read.
+        yield* save("https://old.example/mcp", "old-token");
+        yield* save("https://new.example/mcp", "new-token");
+
+        const received = yield* changes.pipe(Stream.take(2), Stream.runCollect);
+        assert.deepEqual(
+          Array.from(received, (settings) => {
+            const transport = settings.mcpServers.linear?.transport;
+            return transport?.type === "http" ? [transport.url, transport.headers[0]?.value] : [];
+          }),
+          [
+            ["https://old.example/mcp", "old-token"],
+            ["https://new.example/mcp", "new-token"],
+          ],
+        );
+      }),
+    ).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
   it.effect("drops a replaced MCP server's secret when the renamed one has none stored", () =>
@@ -2758,6 +2952,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.deepEqual(settings.projectSettingsOverrides, {});
 
       assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), broken);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps auto mark-done off while settings.json cannot be parsed", () =>
+    Effect.gen(function* () {
+      const serverConfig = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fileSystem.writeFileString(
+        serverConfig.settingsPath,
+        '{"sidebarAutoMarkDoneOnMerge": f',
+      );
+
+      const settings = yield* serverSettings.getSettings;
+      assert.isNull(settings.sidebarAutoMarkDoneAfterDays);
+      assert.isFalse(settings.sidebarAutoMarkDoneOnMerge);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 });

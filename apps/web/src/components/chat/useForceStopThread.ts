@@ -54,7 +54,14 @@ export function useForceStopThread(environmentId: EnvironmentId) {
         type: "info",
         title: m(msg("Turn stopped; the agent process kept running")),
         description: m(
-          msg`${plural({ others }, { "=0": "It is shared with other working threads. Stop those to free it.", one: part`It is shared with ${{ others }} working thread. Stop those to free it.`, other: part`It is shared with ${{ others }} working threads. Stop those to free it.` })}`,
+          msg`${plural(
+            { others },
+            {
+              "=0": "It is shared with other working threads. Stop those to free it.",
+              one: part`It is shared with ${{ others }} working thread. Stop that thread to free it.`,
+              other: part`It is shared with ${{ others }} working threads. Stop those to free it.`,
+            },
+          )}`,
         ),
       });
     }

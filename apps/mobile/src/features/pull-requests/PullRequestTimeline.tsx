@@ -22,6 +22,7 @@ import { byTimestamp, relativeTime } from "../../lib/time";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
+import { collapsedTimelineCommentMarkdown } from "./PullRequestTimeline.logic";
 import { pullRequestDescriptionContent } from "./pullRequestDescriptionContent";
 import { normalizedReviewState } from "./pullRequestStatus";
 import type { PullRequestParams } from "./usePullRequestDiff";
@@ -151,7 +152,9 @@ function TimelineComment({
         >
           <View style={long && !expanded ? { maxHeight: 240, overflow: "hidden" } : undefined}>
             <PullRequestMarkdown
-              markdown={long && !expanded ? comment.body.slice(0, 1200) : comment.body}
+              markdown={
+                long && !expanded ? collapsedTimelineCommentMarkdown(comment.body) : comment.body
+              }
               imageGroupMarkdown={comment.body}
             />
           </View>

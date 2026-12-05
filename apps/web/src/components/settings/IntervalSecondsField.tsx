@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import {
   NumberField,
   NumberFieldDecrement,
@@ -71,6 +72,7 @@ export function IntervalSecondsField({
         <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
         <NumberFieldInput
           aria-label={gt`${{ label: `${label.charAt(0).toUpperCase()}${label.slice(1)}` }} in seconds`}
+          onKeyDown={commitNumberFieldOnEnter}
         />
         <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
       </NumberFieldGroup>

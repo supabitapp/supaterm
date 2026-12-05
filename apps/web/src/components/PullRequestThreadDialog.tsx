@@ -37,7 +37,7 @@ import { Input } from "./ui/input";
 import { Spinner } from "./ui/spinner";
 import { toastManager } from "./ui/toast";
 import { isImeComposing } from "~/lib/imeComposition";
-import { useGT, select } from "gt-react";
+import { useGT, select, part } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
 interface PullRequestThreadDialogProps {
@@ -191,7 +191,7 @@ export function PullRequestThreadDialog({
   const errorMessage =
     validationMessage ??
     (checkoutError?.target === checkoutTarget ? checkoutError.message : null) ??
-    (resolvedPullRequest === null ? pullRequestResolution.error : null);
+    (!isResolving && resolvedPullRequest === null ? pullRequestResolution.error : null);
 
   return (
     <Dialog
@@ -284,7 +284,15 @@ export function PullRequestThreadDialog({
                   </p>
                 </div>
                 <span className={cn("shrink-0 text-xs capitalize", statusTone)}>
-                  {resolvedPullRequest.state}
+                  {gt({ context: "pull request state, capitalized by CSS" })`${select(
+                    { state: resolvedPullRequest.state },
+                    {
+                      open: "open",
+                      closed: "closed",
+                      merged: "merged",
+                      other: part`${{ state: resolvedPullRequest.state }}`,
+                    },
+                  )}`}
                 </span>
               </div>
             </div>

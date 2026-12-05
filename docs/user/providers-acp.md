@@ -51,6 +51,9 @@ version published by the Registry. Their commands are available in a new server 
 sign-in and direct use. Removing an agent's last provider instance removes Supaterm-managed binary files
 but keeps package installs. To use an existing local binary, set **Executable override** explicitly.
 
+Supaterm checks the Registry for new versions in the background and installs them for Supaterm-managed
+agents on the next provider check. Refreshing providers in Settings checks the Registry right away.
+
 ## Signing in
 
 Open the agent's account section in **Settings → Providers** on web or desktop. Choose
@@ -113,8 +116,8 @@ so use its sandbox and permission controls when that matters.
 
 When a registry agent asks for approval, Supaterm answers by the thread's
 [permission mode](./permission-modes.md): **Supervised** shows the request in the conversation,
-**Auto-accept edits** approves edits and shows the rest, and **Auto** and **Full access** approve
-automatically. File reads and searches never wait for approval.
+**Auto-accept edits** approves edits inside the thread's folders and shows the rest, and **Auto**
+and **Full access** approve automatically. File reads and searches never wait for approval.
 
 Devin runs its commands through Supaterm's terminals, and those commands follow the thread's
 permission mode. For other agents, Supaterm shows the command, output, and exit status the agent
@@ -130,9 +133,12 @@ Checkpoint rollback restores your files as usual. ACP agents cannot rewind their
 so the next turn after a rollback starts a fresh agent session and Supaterm sends it the kept
 conversation, without the turns you rolled back.
 
-Registry instances are not used for Supaterm's app-owned text generation, such as thread titles, commit
-messages, branch names, or pull request descriptions. Configure a text-generation-capable provider
-for those actions.
+Select an ACP model in **Settings → Threads → Text generation model** to use it for generated text,
+such as thread titles, commit messages, branch names, and pull request descriptions. A source control
+writer model, when one is configured, writes the commit messages, branch names, and pull request
+descriptions instead. Each request opens a separate session outside
+the project checkout. Supaterm requests session deletion when the agent supports it. The agent controls
+whether it retains session history.
 
 ## Advanced configuration
 

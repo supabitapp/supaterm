@@ -1,15 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  AuthProvidersManageScope,
   AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
   type EnvironmentId,
   type UsageBucket,
+  type UsageAccessRequest,
   type UsageSummary,
   type UsageProviderKind,
   type UsageSummaryInput,
 } from "@supaterm/contracts";
 import { refreshUsage, usageSummaryInput } from "@supaterm/client-runtime/state/usage";
-import { resolveUsageAccess } from "@supaterm/client-runtime/state/usage-access";
+import {
+  resolveUsageAccess,
+  unansweredUsageAccessRequests,
+} from "@supaterm/client-runtime/state/usage-access";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 
@@ -17,7 +22,7 @@ import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@supaterm/s
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
-import { environmentSession, readEnvironmentScope } from "./session";
+import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 
@@ -26,6 +31,8 @@ export interface EnvironmentUsageStatus {
   readonly label: string;
   readonly isPending: boolean;
   readonly canReadDiagnostics: boolean;
+  /** Agents still waiting for a usage access answer that this session may save. */
+  readonly accessRequests: readonly UsageAccessRequest[];
   readonly isConnected: boolean;
   readonly error: string | null;
   readonly summary: UsageSummary | null;
@@ -54,6 +61,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           label: presentation.entry.target.label,
           isConnected,
           ...access,
+          accessRequests: [],
           summary: null,
         });
         continue;
@@ -73,6 +81,11 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         label: presentation.entry.target.label,
         isPending: result.waiting,
         canReadDiagnostics: true,
+        accessRequests: unansweredUsageAccessRequests({
+          canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
+          summary,
+          config: get(serverEnvironment.configValueAtom(environmentId)),
+        }),
         isConnected,
         error:
           result._tag === "Failure" ? m(msg("This environment could not report usage.")) : null,
@@ -88,8 +101,11 @@ export interface UsageView {
   readonly environments: readonly EnvironmentUsageStatus[];
   readonly selectedEnvironments: readonly EnvironmentUsageStatus[];
   readonly isPending: boolean;
-
-  readonly shown: { readonly window: UsageSummaryInput; readonly merged: MergedUsage } | null;
+  readonly shown: {
+    readonly window: UsageSummaryInput;
+    readonly merged: MergedUsage;
+    readonly environments: readonly EnvironmentUsageStatus[];
+  } | null;
   readonly isPartial: boolean;
   readonly refresh: (input?: UsageSummaryInput) => Promise<void>;
 }
@@ -228,6 +244,7 @@ export function useUsage(
     setLastAnswered({
       window: input,
       merged,
+      environments: selectedEnvironments,
       selection: selectedEnvironmentIds,
       hidden: hiddenProviders,
     });
@@ -237,8 +254,8 @@ export function useUsage(
     lastAnswered?.selection === selectedEnvironmentIds && lastAnswered.hidden === hiddenProviders
       ? lastAnswered
       : null;
-
-  const shown = isPending ? kept : { window: input, merged };
+  const fresh = { window: input, merged, environments: selectedEnvironments };
+  const shown = isPending ? kept : fresh;
 
   return {
     merged,

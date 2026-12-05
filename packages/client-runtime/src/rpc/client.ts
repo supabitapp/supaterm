@@ -2,6 +2,7 @@ import {
   EnvironmentAuthorizationError,
   clientRpcRequiredScopes,
   authScopeRequiredResponse,
+  type AuthEnvironmentScope,
   type EnvironmentId,
   type ClientGuardedRpcTag,
   ORCHESTRATION_V2_WS_METHODS,
@@ -20,7 +21,14 @@ import { RpcClientError } from "effect/rpc";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { MarkedText } from "../errors/translatable.ts";
+import { msg } from "gt-i18n";
+import {
+  MarkedText,
+  markedTextEnglish,
+  messageFromError,
+  translatableMessage,
+  withI18nMessage,
+} from "../errors/translatable.ts";
 
 export class EnvironmentRpcUnavailableError extends Schema.TaggedError<EnvironmentRpcUnavailableError>()(
   "EnvironmentRpcUnavailableError",
@@ -68,6 +76,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.serverGetDatabaseStorage
   | typeof WS_METHODS.subscribeTerminalMetadata
   | typeof WS_METHODS.subscribePreviewEvents
+  | typeof WS_METHODS.subscribeHtmlPreviewTheme
   | typeof WS_METHODS.subscribeDiscoveredLocalServers
   | typeof WS_METHODS.subscribeDeviceState
   | typeof WS_METHODS.subscribeResourceTelemetry
@@ -119,6 +128,17 @@ export const isLostTransportCause = (cause: Cause.Cause<unknown>) =>
 
 const isEnvironmentAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 
+export function scopeRequiredError(scope: AuthEnvironmentScope): EnvironmentAuthorizationError {
+  const text = msg`This connection requires ${{ scope }}.`;
+  return withI18nMessage(
+    new EnvironmentAuthorizationError({
+      ...authScopeRequiredResponse(scope),
+      message: markedTextEnglish([text]),
+    }),
+    text,
+  );
+}
+
 /** A subscription never retries an authorization failure on its own. */
 export const isAuthorizationFailure = (cause: Cause.Cause<unknown>) =>
   cause.reasons.some(
@@ -164,7 +184,7 @@ export const currentSession = Effect.fn("EnvironmentRpc.currentSession")(functio
           Effect.fail(
             new EnvironmentRpcUnavailableError({
               environmentId: supervisor.target.environmentId,
-              message: `${supervisor.target.label} is not connected.`,
+              ...translatableMessage(msg`${{ host: supervisor.target.label }} is not connected.`),
             }),
           ),
         onSome: Effect.succeed,
@@ -191,14 +211,7 @@ export class RpcPermissionGuard extends Context.Reference<{
   defaultValue: () => ({
     authorize: (_environmentId, method, input) => {
       const scope = clientRpcRequiredScopes(method, input)[0];
-      return scope === undefined
-        ? Effect.void
-        : Effect.fail(
-            new EnvironmentAuthorizationError({
-              ...authScopeRequiredResponse(scope),
-              message: `This connection requires ${scope}.`,
-            }),
-          );
+      return scope === undefined ? Effect.void : Effect.fail(scopeRequiredError(scope));
     },
   }),
 }) {}
@@ -286,6 +299,8 @@ interface SubscriptionOptions<TTag extends EnvironmentSubscriptionRpcTag> {
   ) => Effect.Effect<void, never, never>;
   readonly retryExpectedFailureAfter?: Duration.Input;
   readonly resubscribe?: Stream.Stream<unknown, never, never>;
+  /** Start subscribing while the socket is synchronizing initial config, before `session` publishes. */
+  readonly includeOpeningSession?: boolean;
 }
 
 function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
@@ -306,16 +321,30 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
     Effect.gen(function* () {
       const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
       const observer = yield* EnvironmentRpcSubscriptionObserver;
-      const sessionChanges = SubscriptionRef.changes(supervisor.session);
+      const openingSession =
+        options?.includeOpeningSession === true ? supervisor.openingSession : undefined;
+      const readSession = () =>
+        openingSession === undefined
+          ? SubscriptionRef.get(supervisor.session)
+          : SubscriptionRef.get(supervisor.session).pipe(
+              Effect.filterOrElse(Option.isSome, () => SubscriptionRef.get(openingSession)),
+            );
+      const sessionChanges =
+        openingSession === undefined
+          ? SubscriptionRef.changes(supervisor.session)
+          : Stream.merge(
+              SubscriptionRef.changes(supervisor.session),
+              SubscriptionRef.changes(openingSession),
+            ).pipe(
+              Stream.mapEffect(readSession),
+              Stream.changesWith(
+                (previous, next) => Option.getOrNull(previous) === Option.getOrNull(next),
+              ),
+            );
       const sessions =
         options?.resubscribe === undefined
           ? sessionChanges
-          : Stream.merge(
-              sessionChanges,
-              options.resubscribe.pipe(
-                Stream.mapEffect(() => SubscriptionRef.get(supervisor.session)),
-              ),
-            );
+          : Stream.merge(sessionChanges, options.resubscribe.pipe(Stream.mapEffect(readSession)));
       return sessions.pipe(
         Stream.switchMap(
           Option.match({
@@ -455,6 +484,11 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
                       if (options?.onDefect !== undefined && Cause.hasDies(cause)) {
                         return Stream.empty;
                       }
+                      // Closing an RpcClient (e.g. a failed opening route) fails its open streams
+                      // with an interrupt. Park until the next session rather than end for good.
+                      if (Cause.hasInterruptsOnly(cause)) {
+                        return Stream.empty;
+                      }
                       return Stream.failCause(cause);
                     }),
                   ),
@@ -579,7 +613,7 @@ export const refreshVcsBranch = Effect.fn("EnvironmentRpc.refreshVcsBranch")(fun
       (error) =>
         new EnvironmentRpcUnavailableError({
           environmentId: supervisor.target.environmentId,
-          message: error.message,
+          ...messageFromError(error),
         }),
     ),
   );

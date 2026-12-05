@@ -11,6 +11,7 @@ import type {
 } from "@supaterm/contracts";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@supaterm/shared/video";
 import { MessageCircleIcon, MousePointerClickIcon } from "@supaterm/icons";
 import { createContext, type MouseEvent, type ReactElement, type ReactNode, use } from "react";
@@ -18,7 +19,10 @@ import { createContext, type MouseEvent, type ReactElement, type ReactNode, use 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
 import { useTheme } from "~/hooks/useTheme";
-import type { AttachmentUploadState } from "~/lib/attachmentUploadState";
+import {
+  attachmentUploadFailureText,
+  type AttachmentUploadState,
+} from "~/lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "~/hooks/useAttachmentUploadProgress";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import {
@@ -48,7 +52,6 @@ import {
 } from "./contextPresentationRegistry";
 import type { ContextChipKind } from "./ContextChip";
 import { MiddleTruncate } from "./ui/middle-truncate";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import {
   ContextChipPopover,
   ContextChipShell,
@@ -60,6 +63,7 @@ import {
 } from "./contextChipParts";
 import { T, useGT, useMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export interface ComposerImageContextAttachment extends Omit<ComposerImageAttachment, "file"> {
   readonly file: File | null;
@@ -256,9 +260,11 @@ function useUploadStatusSuffix(
 function attachmentTooltip(
   attachment: Pick<ComposerImageContextAttachment | ComposerFileAttachment, "name" | "sizeBytes">,
   upload: AttachmentUploadState | undefined,
+  resolve: MessageResolver,
+  locale: string | undefined,
 ): string {
-  const lines = [attachment.name, formatAttachmentSize(attachment.sizeBytes)];
-  if (upload?.status === "failed") lines.push("", upload.reason);
+  const lines = [attachment.name, formatAttachmentSize(attachment.sizeBytes, resolve, locale)];
+  if (upload?.status === "failed") lines.push("", attachmentUploadFailureText(upload, resolve));
   return lines.join("\n");
 }
 
@@ -267,24 +273,23 @@ function ImageContextChip(props: {
   upload: AttachmentUploadState | undefined;
 }) {
   const actions = use(ComposerContextActionsContext);
+  const messages = useMessages();
+  const locale = useFormattingLocale();
   const suffix = useUploadStatusSuffix(props.record.id, props.upload);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ImageChipButton
-            name={props.record.name}
-            previewUrl={props.record.previewUrl}
-            size={formatAttachmentSize(props.record.sizeBytes)}
-            suffix={suffix}
-            onClick={() => actions.expandImage(props.record.id)}
-          />
-        }
-      />
-      <TooltipPopup side="top" className="whitespace-pre-wrap">
-        {attachmentTooltip(props.record, props.upload)}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <ImageChipButton
+          name={props.record.name}
+          previewUrl={props.record.previewUrl}
+          size={formatAttachmentSize(props.record.sizeBytes, messages, locale)}
+          suffix={suffix}
+          onClick={() => actions.expandImage(props.record.id)}
+        />
+      }
+      label={attachmentTooltip(props.record, props.upload, messages, locale)}
+      className="whitespace-pre-wrap"
+    />
   );
 }
 
@@ -293,12 +298,14 @@ function FileContextChip(props: {
   upload: AttachmentUploadState | undefined;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const locale = useFormattingLocale();
   const actions = use(ComposerContextActionsContext);
   const { resolvedTheme } = useTheme();
   const needsReattach = composerFileNeedsReattach(props.record);
   const uploadSuffix = useUploadStatusSuffix(props.record.id, props.upload);
-  const suffix = needsReattach ? "attach again" : uploadSuffix;
-  const size = formatAttachmentSize(props.record.sizeBytes);
+  const suffix = needsReattach ? gt`attach again` : uploadSuffix;
+  const size = formatAttachmentSize(props.record.sizeBytes, messages, locale);
   const isVideo = videoMimeType(props.record) !== null;
   return (
     <FileChip
@@ -332,7 +339,7 @@ function FileContextChip(props: {
       tooltip={
         needsReattach
           ? gt`${{ name: props.record.name }} was not saved with this draft. Attach it again to send it.`
-          : attachmentTooltip(props.record, props.upload)
+          : attachmentTooltip(props.record, props.upload, messages, locale)
       }
     />
   );
@@ -480,6 +487,29 @@ function ReviewCommentContextChip(props: {
   );
 }
 
+function PreviewAnnotationContextChip(props: {
+  annotation: PreviewAnnotationPayload;
+  screenshot: ComposerImageAttachment | undefined;
+  detailsMode: ContextPresentationCapability["details"];
+}) {
+  const messages = useMessages();
+  return (
+    <ContextChip
+      icon={<MousePointerClickIcon />}
+      label={previewAnnotationContextLabel(props.annotation, messages)}
+      kindLabel={msg("Preview annotation")}
+      details={
+        <ComposerPreviewAnnotationDetails
+          annotation={props.annotation}
+          screenshot={props.screenshot}
+        />
+      }
+      detailsMode={props.detailsMode}
+      kind="preview-annotation"
+    />
+  );
+}
+
 function UnresolvedContextChip(props: { label: string }) {
   const gt = useGT();
   return (
@@ -574,18 +604,10 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       canRender: (entry) => entry.kind === "preview-annotation",
       render: (entry, context, definition) =>
         entry.kind === "preview-annotation" ? (
-          <ContextChip
-            icon={<MousePointerClickIcon />}
-            label={previewAnnotationContextLabel(entry.record)}
-            kindLabel={msg("Preview annotation")}
-            details={
-              <ComposerPreviewAnnotationDetails
-                annotation={entry.record}
-                screenshot={entry.screenshot}
-              />
-            }
+          <PreviewAnnotationContextChip
+            annotation={entry.record}
+            screenshot={entry.screenshot}
             detailsMode={definition.capabilities.details}
-            kind="preview-annotation"
           />
         ) : (
           <UnresolvedContextChip label={context.label} />

@@ -17,6 +17,7 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -27,7 +28,10 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isAutoMarkDoneCandidate, isSnoozed, resolveAutoMarkDoneAt } from "./ThreadDoneService.ts";
 
-const layerSql = ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
+const layerSql = ProjectionStore.layer.pipe(
+  Layer.provide(NodeCrypto.layerDigest),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+);
 const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
 const old = DateTime.subtract(now, { days: 10 });
 const providerInstanceId = ProviderInstanceId.make("codex");
@@ -496,6 +500,80 @@ it.effect("sql: lists only active threads with pull request links, oldest first"
   }).pipe(Effect.provide(layerSql)),
 );
 
+it.effect("sql: pull request sweeps decode only threads written since the last read", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const unchanged = yield* createThread("sweep-unchanged", {
+      pullRequests: [pullRequestLink(1)],
+    });
+    const changed = yield* createThread("sweep-changed", { pullRequests: [pullRequestLink(2)] });
+    const archived = yield* createThread("sweep-archived", {
+      archivedAt: old,
+      pullRequests: [pullRequestLink(3)],
+    });
+    const byId = (threads: ReadonlyArray<ProjectionStore.ProjectionThreadPullRequests>) =>
+      new Map(threads.map((thread) => [thread.id, thread]));
+
+    const first = byId(yield* store.getThreadsWithPullRequests());
+    const withArchived = byId(
+      yield* store.getThreadsWithPullRequests(undefined, { includeArchived: true }),
+    );
+    // The other variant reuses rows it shares with the active read.
+    assert.strictEqual(withArchived.get(unchanged), first.get(unchanged));
+    assert.isDefined(withArchived.get(archived));
+
+    yield* createThread("sweep-changed", {
+      pullRequests: [pullRequestLink(2), pullRequestLink(4)],
+    });
+    const sweepSpans: Array<Tracer.NativeSpan> = [];
+    const tracer = Tracer.make({
+      span(options) {
+        const span = new Tracer.NativeSpan(options);
+        if (span.name === "ProjectionStore.getThreadsWithPullRequests") sweepSpans.push(span);
+        return span;
+      },
+    });
+    const second = byId(yield* store.getThreadsWithPullRequests().pipe(Effect.withTracer(tracer)));
+    assert.deepEqual(
+      [
+        "orchestration_v2.projection_row_count",
+        "orchestration_v2.decode_cache_hit_count",
+        "orchestration_v2.decode_cache_miss_count",
+      ].map((key) => sweepSpans[0]?.attributes.get(key)),
+      [2, 1, 1],
+    );
+    assert.strictEqual(second.get(unchanged), first.get(unchanged));
+    assert.notStrictEqual(second.get(changed), first.get(changed));
+    assert.deepEqual(
+      second.get(changed)?.pullRequests?.map((link) => link.number),
+      [2, 4],
+    );
+  }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect("sql: pull request sweeps evict threads that leave both variants", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const leaving = yield* createThread("sweep-leaving", { pullRequests: [pullRequestLink(1)] });
+    const readBoth = Effect.gen(function* () {
+      const active = yield* store.getThreadsWithPullRequests();
+      yield* store.getThreadsWithPullRequests(undefined, { includeArchived: true });
+      return active.find((thread) => thread.id === leaving);
+    });
+
+    const first = yield* readBoth;
+    assert.isDefined(first);
+    yield* createThread("sweep-leaving", { pullRequests: [] });
+    assert.isUndefined(yield* readBoth);
+
+    // The identical payload returns, so only an evicted entry decodes afresh.
+    yield* createThread("sweep-leaving", { pullRequests: [pullRequestLink(1)] });
+    const restored = yield* readBoth;
+    assert.deepEqual(restored, first);
+    assert.notStrictEqual(restored, first);
+  }).pipe(Effect.provide(layerSql)),
+);
+
 it.effect("sql: an reopened-only shell read skips done threads", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -620,5 +698,105 @@ it.effect("sql: a subagent thread becomes a candidate once its parent is done", 
       },
     });
     assert.deepEqual(new Set(yield* ids()), new Set([child, orphan]));
+  }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect("sql: a finished subagent waits for its active parent to hold the result", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const parent = yield* createThread("result-parent");
+    const child = yield* createThread("result-child", {
+      lineage: { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: parent },
+    });
+    const ids = () =>
+      store.getAutoMarkDoneCandidates().pipe(Effect.map((rows) => rows.map((row) => row.id)));
+    assert.deepEqual(yield* ids(), [parent]);
+
+    const taskId = NodeId.make("node:result-task");
+    for (const state of ["pending", "delivered"] as const) {
+      yield* store.apply({
+        id: EventId.make(`event:settlement:result-task:${state}`),
+        type: "subagent.updated",
+        threadId: parent,
+        nodeId: taskId,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId,
+        occurredAt: now,
+        payload: {
+          id: taskId,
+          threadId: parent,
+          runId: null,
+          parentNodeId: NodeId.make("node:result-parent"),
+          origin: "app_owned",
+          createdBy: "agent",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId,
+          providerThreadId: null,
+          childThreadId: child,
+          nativeTaskRef: null,
+          prompt: "Reply PONG",
+          title: null,
+          model: null,
+          completionDelivery: { state, observedByRunId: null },
+          status: "completed",
+          result: "PONG",
+          startedAt: old,
+          completedAt: old,
+          updatedAt: now,
+        },
+      });
+      if (state === "pending") {
+        yield* createRun(child, "completed");
+        assert.deepEqual(yield* ids(), [parent]);
+      }
+    }
+    assert.deepEqual(new Set(yield* ids()), new Set([parent, child]));
+  }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect("sql: a provider-native subagent with no run settles once its task ends", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const parent = yield* createThread("native-parent");
+    const child = yield* createThread("native-child", {
+      lineage: { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: parent },
+    });
+    const ids = () =>
+      store.getAutoMarkDoneCandidates().pipe(Effect.map((rows) => rows.map((row) => row.id)));
+    const taskId = NodeId.make("node:native-task");
+    for (const status of ["running", "completed"] as const) {
+      yield* store.apply({
+        id: EventId.make(`event:settlement:native-task:${status}`),
+        type: "subagent.updated",
+        threadId: parent,
+        nodeId: taskId,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId,
+        occurredAt: now,
+        payload: {
+          id: taskId,
+          threadId: parent,
+          runId: null,
+          parentNodeId: NodeId.make("node:native-parent"),
+          origin: "provider_native",
+          createdBy: "agent",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId,
+          providerThreadId: null,
+          childThreadId: child,
+          nativeTaskRef: null,
+          prompt: "Explore",
+          title: null,
+          model: null,
+          status,
+          result: status === "completed" ? "Done" : null,
+          startedAt: old,
+          completedAt: status === "completed" ? old : null,
+          updatedAt: now,
+        },
+      });
+      if (status === "running") assert.deepEqual(yield* ids(), [parent]);
+    }
+    assert.deepEqual(new Set(yield* ids()), new Set([parent, child]));
   }).pipe(Effect.provide(layerSql)),
 );

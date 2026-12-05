@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as EffectAcpErrors from "effect-acp/errors";
@@ -8,7 +9,10 @@ const CLIENT_FILE_MAX_BYTES = 8 * 1024 * 1024;
 
 function isInsideRoot(path: Path.Path, root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  );
 }
 
 /** Resolve all symlinks, including the final component, before checking workspace containment. */
@@ -16,42 +20,43 @@ const resolveClientFilePath = Effect.fn("AntigravityClientFiles.resolveClientFil
   function* (input: {
     readonly fileSystem: FileSystem.FileSystem;
     readonly path: Path.Path;
+    readonly cwd?: string | null;
     readonly allowedRoots: ReadonlyArray<string>;
     readonly requestPath: string;
   }) {
     const { path } = input;
-    const resolved = path.resolve(input.requestPath);
     const outside = EffectAcpErrors.AcpRequestError.invalidParams(
       `Path '${input.requestPath}' is outside the session workspace.`,
     );
-    const real = yield* input.fileSystem.realPath(resolved).pipe(
-      Effect.catch(() =>
-        Effect.gen(function* () {
-          // Fall back to the parent only for missing files, never dangling or unreadable links.
-          const entryExists = yield* input.fileSystem.readLink(resolved).pipe(
-            Effect.as(true),
-            Effect.catch(() => input.fileSystem.exists(resolved)),
-            Effect.orElseSucceed(() => true),
-          );
-          if (entryExists) return yield* outside;
-          let parent = path.dirname(resolved);
-          while (true) {
-            const canonical = yield* input.fileSystem.realPath(parent).pipe(Effect.result);
-            if (canonical._tag === "Success") {
-              return path.join(canonical.success, path.relative(parent, resolved));
-            }
-            const existing = yield* input.fileSystem.readLink(parent).pipe(
-              Effect.as(true),
-              Effect.catch(() => input.fileSystem.exists(parent)),
-              Effect.orElseSucceed(() => true),
-            );
-            const next = path.dirname(parent);
-            if (existing || next === parent) return yield* outside;
-            parent = next;
-          }
-        }),
-      ),
-    );
+    let resolved: string;
+    if (path.isAbsolute(input.requestPath)) {
+      resolved = path.resolve(input.requestPath);
+    } else if (input.cwd !== null && input.cwd !== undefined) {
+      resolved = path.resolve(input.cwd, input.requestPath);
+    } else {
+      return yield* outside;
+    }
+    // Canonicalize the deepest existing ancestor, so a link above missing directories cannot escape.
+    let candidate = resolved;
+    const missingSuffix: Array<string> = [];
+    let real: string;
+    while (true) {
+      const canonical = yield* input.fileSystem.realPath(candidate).pipe(Effect.option);
+      if (Option.isSome(canonical)) {
+        real = path.join(canonical.value, ...missingSuffix);
+        break;
+      }
+      // Walk up only past missing entries, never dangling or unreadable links.
+      const entryExists = yield* input.fileSystem.readLink(candidate).pipe(
+        Effect.as(true),
+        Effect.catch(() => input.fileSystem.exists(candidate)),
+        Effect.orElseSucceed(() => true),
+      );
+      const parent = path.dirname(candidate);
+      if (entryExists || parent === candidate) return yield* outside;
+      missingSuffix.unshift(path.basename(candidate));
+      candidate = parent;
+    }
     const roots = yield* Effect.forEach(input.allowedRoots, (root) =>
       input.fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root)),
     );
@@ -66,6 +71,7 @@ export const readAntigravityClientTextFile = Effect.fn("AntigravityClientFiles.r
   function* (input: {
     readonly fileSystem: FileSystem.FileSystem;
     readonly path: Path.Path;
+    readonly cwd?: string | null;
     readonly allowedRoots: ReadonlyArray<string>;
     readonly request: EffectAcpSchema.ReadTextFileRequest;
   }): Effect.fn.Return<EffectAcpSchema.ReadTextFileResponse, EffectAcpErrors.AcpError> {

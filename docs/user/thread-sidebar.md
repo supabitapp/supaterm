@@ -225,6 +225,12 @@ when the thread is marked Done** enabled in Settings > Projects > Actions. You c
 that action so Supaterm can stop its terminal and child processes. Commands started through an
 agent's own shell tools are managed by the provider.
 
+You can mark a thread as Done or snooze it while its environment is offline. The thread
+shows **Pending** (**Waiting to sync** on mobile), and the change is sent when the
+environment reconnects. Undo, **Reopen**, or **Wake** before then cancels it. If the thread
+changed there in the meantime, the environment's state wins and your change is dropped. A
+thread waiting to be marked Done cannot be snoozed until it syncs.
+
 To reclaim disk space from Done work, turn on **Run in the thread's worktree when the
 thread is marked Done** for one of the project's actions, or set `"runOnDone": true` on a
 `supaterm.json` script, for example `cargo clean`. It runs each time a thread in its own
@@ -377,6 +383,7 @@ To choose what the thread details card shows, right-click the card or open
 **Settings → Appearance → Thread details**. Hidden rows keep their keyboard
 shortcuts, such as Open in editor and project scripts. **Reset to default** brings
 back the standard rows. Enable **Agent tasks** to see the current step and completion count. Expand the count to see the full task list.
+Drag the grip at an item's left edge to move it on the card.
 
 ## Customize thread rows
 
@@ -470,6 +477,8 @@ you confirm; one day means 24 hours. On web and desktop, you can also snooze
 several selected threads together. Choose **Wake thread** to bring a thread back early, or
 **Mark as Done** to move it straight to the Done shelf. On mobile, both appear when you swipe a
 snoozed thread or open its menu.
+
+Choose **Snooze → Indefinitely** to keep a thread snoozed until you wake it.
 
 A snoozed thread keeps working in the background. It comes back early for an
 approval, a new question, a failed run, or a message or answer you send.

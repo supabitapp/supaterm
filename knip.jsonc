@@ -54,7 +54,6 @@
         "graphql.config.ts",
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
-        "src/process-launcher.ts!",
         "scripts/cli.ts",
         "scripts/desktop-launch-fixture.ts",
         "scripts/evaluate-thread-titles.ts",
@@ -75,7 +74,6 @@
       "ignoreDependencies": [
         "@effect/platform-node-shared",
         "@supaterm/web",
-        "@napi-rs/keyring",
         "ffi-rs",
         "transcribe-cpp",
       ],
@@ -100,7 +98,7 @@
     },
     "apps/web": {
       // The first dev start (scripts/dev-runner.ts) runs this directly.
-      "entry": ["scripts/warm-dep-cache.ts"],
+      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts"],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.

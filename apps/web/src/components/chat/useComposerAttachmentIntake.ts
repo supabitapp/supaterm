@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { getFormattingLocale } from "~/i18n/runtime";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { AttachmentExits } from "./composerAttachmentMotion";
 import { changeQuestionAttachmentPreparation } from "../../questionAttachments";
@@ -89,8 +90,10 @@ export function useComposerAttachmentIntake(input: {
   readonly countReservedAttachments: () => number;
   readonly addComposerImage: (image: ComposerImageAttachment) => string[];
   readonly addComposerImagesToDraft: (images: ComposerImageAttachment[]) => string[];
+  /** Added ids get inline chips; committed ids also count files that replaced reattach markers. */
   readonly addComposerFilesToDraft: (files: ComposerFileAttachment[]) => {
     readonly addedIds: ReadonlyArray<string>;
+    readonly committedIds: ReadonlyArray<string>;
   };
   readonly removeComposerImageFromDraft: (imageId: string) => void;
   readonly exitImage: AttachmentExits<ComposerImageAttachment>["exit"];
@@ -131,15 +134,17 @@ export function useComposerAttachmentIntake(input: {
     names: new Set(),
   });
 
-  const addComposerAttachments = async (
+  /** Resolves with whether inline references were inserted and how many attachments the draft took. */
+  const stageComposerAttachments = async (
     files: File[],
     options?: {
       readonly source?: ChatFileAttachment["source"];
       readonly selection?: { start: number; end: number };
       readonly skipImageInlineChip?: boolean;
     },
-  ): Promise<boolean> => {
-    if (!activeThreadId || files.length === 0 || isRevertingCheckpointRef.current) return false;
+  ): Promise<{ readonly inserted: boolean; readonly staged: number }> => {
+    const notStaged = { inserted: false, staged: 0 };
+    if (!activeThreadId || files.length === 0 || isRevertingCheckpointRef.current) return notStaged;
     if (
       pendingUserInputs.length > 0 &&
       (!supportsQuestionAttachments ||
@@ -150,7 +155,7 @@ export function useComposerAttachmentIntake(input: {
         type: "error",
         title: m(msg("This question cannot accept attachments.")),
       });
-      return false;
+      return notStaged;
     }
     // Captured before the awaits below: the user may switch threads while a
     // large image is being compressed, and the attachments and errors belong
@@ -194,6 +199,11 @@ export function useComposerAttachmentIntake(input: {
       if (matchingReattachMarker) {
         replacedReattachMarkerIds.add(matchingReattachMarker.id);
       }
+      // Rejected before it reserves a slot that a readable image later in the batch needs.
+      if (attachmentKind === "image" && file.size === 0) {
+        error = gt`'${{ name: file.name }}' could not be read as an image.`;
+        continue;
+      }
       if (!matchingReattachMarker && reservedCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
         error = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`;
         continue;
@@ -210,7 +220,7 @@ export function useComposerAttachmentIntake(input: {
           continue;
         }
         if (file.size <= 0) {
-          error = `'${file.name}' is empty or could not be read.`;
+          error = gt`'${{ name: file.name }}' is empty or could not be read.`;
           continue;
         }
         if (file.size > fileStagingLimit) {
@@ -237,9 +247,12 @@ export function useComposerAttachmentIntake(input: {
     }
     setThreadError(threadId, error);
     let insertedAny = false;
+    let stagedCount = 0;
     if (acceptedFiles.length > 0) {
-      const storedIds = new Set(addComposerFilesToDraft(acceptedFiles).addedIds);
+      const { addedIds, committedIds } = addComposerFilesToDraft(acceptedFiles);
+      const storedIds = new Set(addedIds);
       const storedFiles = acceptedFiles.filter((file) => storedIds.has(file.id));
+      stagedCount = committedIds.length;
       if (storedFiles.length > 0) {
         insertedAny = insertAttachmentReferences(
           storedFiles.map(fileContextReference),
@@ -252,13 +265,13 @@ export function useComposerAttachmentIntake(input: {
           type: "info",
           title: m(msg`Large paste attached as ${{ name: attached.name }}`),
           description: m(
-            msg`${{ size: formatAttachmentSize(attached.sizeBytes) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
+            msg`${{ size: formatAttachmentSize(attached.sizeBytes, m, getFormattingLocale()) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
           ),
           data: { hideCopyButton: true },
         });
       }
     }
-    if (acceptedImages.length === 0) return insertedAny;
+    if (acceptedImages.length === 0) return { inserted: insertedAny, staged: stagedCount };
 
     // The store drops a repeated image only after compressing it, so a likely repeat prepares
     // without a tile instead of flashing one. Only the store decides it is a duplicate.
@@ -305,8 +318,8 @@ export function useComposerAttachmentIntake(input: {
         compressionErrors.set(
           id,
           result.reason === "unreadable"
-            ? `'${file.name}' could not be read as an image.`
-            : `'${file.name}' is too large to attach, even after compression.`,
+            ? gt`'${{ name: file.name }}' could not be read as an image.`
+            : gt`'${{ name: file.name }}' is too large to attach, even after compression.`,
         );
         continue;
       }
@@ -349,16 +362,20 @@ export function useComposerAttachmentIntake(input: {
                 : [],
         ),
     );
+    const compressionError = [...compressionErrors].findLast(([id]) =>
+      isPreparingComposerImage(completionTargetKey, id),
+    )?.[1];
     // Keep the placeholders until the draft decides whether the recovered images fit,
     // so a held send can be cancelled before the last placeholder disappears.
     const stillPreparingIds = removePreparingComposerImages(
       completionTargetKey,
       new Set(preparingImages.map((image) => image.id)),
-      { cancelSubmission: compressionErrors.size > 0 || unrestoredImageNames.length > 0 },
+      { cancelSubmission: compressionError !== undefined || unrestoredImageNames.length > 0 },
     );
     if (questionAttachmentTarget && !movedThread)
       changeQuestionAttachmentPreparation(questionAttachmentTarget, -stillPreparingIds.size);
     const storedImages = nextImages.filter((image) => storedImageIds.has(image.id));
+    stagedCount += storedImages.length;
     // The draft may be gone by now; revoking a URL the store already revoked is harmless.
     for (const image of nextImages) {
       if (!storedImageIds.has(image.id)) URL.revokeObjectURL(image.previewUrl);
@@ -378,9 +395,6 @@ export function useComposerAttachmentIntake(input: {
     // now other work (a failed send, an overlapping paste) may have set a
     // thread error this call knows nothing about, and clearing it would
     // swallow that message.
-    const compressionError = [...compressionErrors].findLast(([id]) =>
-      stillPreparingIds.has(id),
-    )?.[1];
     const completionErrors = compressionError === undefined ? [] : [compressionError];
     if (unrestoredImageNames.length > 0) {
       completionErrors.push(
@@ -396,8 +410,13 @@ export function useComposerAttachmentIntake(input: {
       const serialized = await serializeComposerImages(storedImages, []);
       await draftStore.appendPersistedAttachments(movedThread, storedImages, serialized);
     }
-    return insertedImageReferences || insertedAny;
+    return { inserted: insertedImageReferences || insertedAny, staged: stagedCount };
   };
+
+  const addComposerAttachments = async (
+    files: File[],
+    options?: Parameters<typeof stageComposerAttachments>[1],
+  ): Promise<boolean> => (await stageComposerAttachments(files, options)).inserted;
 
   const removeComposerImage = (imageId: string) => {
     if (
@@ -517,6 +536,7 @@ It is referenced in your text; removing it also removes every reference.`,
 
   return {
     addComposerAttachments,
+    stageComposerAttachments,
     removeComposerImage,
     foldPastedText,
   };

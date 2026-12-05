@@ -21,6 +21,7 @@ import { Platform, StyleSheet } from "react-native";
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useNativePaste } from "../lib/useNativePaste";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
+import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
 import {
@@ -132,6 +133,7 @@ export function ComposerEditor({
   ...props
 }: ComposerEditorProps) {
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const nativeRef = useRef<NativeComposerEditorRef>(null);
   const mostRecentEventCountRef = useRef(0);
   const [mostRecentEventCount, setMostRecentEventCount] = useState(0);
@@ -180,9 +182,19 @@ export function ComposerEditor({
         theme,
         textColor: chipTextColor,
         resolve: messages,
+        locale,
       }),
     );
-  }, [inlineTokens, props.value, props.context, skillLabels, theme, chipTextColor, messages]);
+  }, [
+    inlineTokens,
+    props.value,
+    props.context,
+    skillLabels,
+    theme,
+    chipTextColor,
+    messages,
+    locale,
+  ]);
   // Every render resolves against the snapshot history, so a render whose
   // (value, selection) lags the acknowledged native state is stamped behind
   // the native revision and rejected by the editor instead of re-applying a

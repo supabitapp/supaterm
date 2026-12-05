@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
@@ -17,7 +18,7 @@ import { pinOrderKeyBetween } from "@supaterm/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
-import { readEnvironmentScope } from "../../state/session";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 import {
   environmentThreadShells,
@@ -42,6 +43,7 @@ import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { msg, plural, part } from "gt-react-native";
 import { m } from "../../i18n/messages";
+import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
@@ -83,8 +85,22 @@ function actionFailureTitle(action: ThreadListAction): string {
   return m(msg("Could not delete thread"));
 }
 
-function checkThreadOperationPermission(thread: EnvironmentThreadShell, title: string): boolean {
-  if (readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)) return true;
+/**
+ * Mark done, snooze and their undo queue while the environment is offline, so `triage` allows them
+ * until the host has answered without the scope.
+ */
+function checkThreadOperationPermission(
+  thread: EnvironmentThreadShell,
+  title: string,
+  triage = false,
+): boolean {
+  if (
+    triage
+      ? !readEnvironmentScopeDenied(thread.environmentId, AuthOrchestrationOperateScope)
+      : readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
+  ) {
+    return true;
+  }
   Dialog.alert(title, m(msg("This connection cannot change threads.")));
   return false;
 }
@@ -117,8 +133,10 @@ function useThreadActionExecutor(
     thread: EnvironmentThreadShell,
     onStarted?: () => void,
     restoreReopenedAt?: string | null,
+    onSucceeded?: (value: unknown) => void,
   ) => {
-    if (!checkThreadOperationPermission(thread, actionFailureTitle(action))) return false;
+    const triage = action === "mark-done" || action === "reopen";
+    if (!checkThreadOperationPermission(thread, actionFailureTitle(action), triage)) return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
     // Drop only a repeat of the latest pending action; Mark done → Reopen → Mark done must all send.
     if (latestPendingActions.current.get(key)?.action === action) {
@@ -180,6 +198,7 @@ function useThreadActionExecutor(
         Dialog.alert(actionFailureTitle(action), actionFailureMessage(action, result.cause));
         return false;
       }
+      onSucceeded?.(result.value);
       if (action === "archive" || action === "delete") {
         for (const kind of ["mark-done", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
       }
@@ -222,7 +241,7 @@ function createDeleteThreadConfirmation(
     Dialog.confirm({
       title,
       message,
-      confirmText: "Delete",
+      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
       destructive: true,
       onConfirm: () => {
         void executeAction("delete", thread);
@@ -284,12 +303,29 @@ export function useThreadListActions(): {
       claim,
       undo: async () => {
         try {
+          let cancelledOnDevice = false;
           await ThreadUndo.executeThreadUndo(
             plan,
             async (step) => {
+              if (
+                cancelledOnDevice &&
+                !ThreadUndo.restoresAfterDeviceCancel(
+                  step,
+                  appAtomRegistry
+                    .get(environmentThreadShells.threadShellsAtom)
+                    .find(
+                      (shell) =>
+                        shell.environmentId === thread.environmentId && shell.id === thread.id,
+                    ),
+                )
+              ) {
+                return true;
+              }
               switch (step.action) {
                 case "reopen":
-                  return reopenThread(thread, step.restoreReopenedAt);
+                  return reopenThread(thread, step.restoreReopenedAt, (value) => {
+                    cancelledOnDevice = ThreadUndo.cancelledOnDevice(value);
+                  });
                 case "unsnooze":
                   return unsnoozeThread(thread);
                 case "pin":
@@ -307,7 +343,7 @@ export function useThreadListActions(): {
                     action === "Unpinned"
                       ? m(msg("Could not undo unpin"))
                       : m(msg("Could not undo marking as Done"));
-                  if (!checkThreadOperationPermission(thread, failureTitle)) return false;
+                  if (!checkThreadOperationPermission(thread, failureTitle, true)) return false;
                   const result = await snoozeMutation({
                     environmentId: thread.environmentId,
                     input: { threadId: thread.id, snoozedUntil: step.snoozedUntil },
@@ -317,7 +353,7 @@ export function useThreadListActions(): {
                     Dialog.alert(
                       m(msg("Could not restore snooze")),
                       error instanceof Error
-                        ? error.message
+                        ? (errorDisplayMessage(error, m) ?? error.message)
                         : m(msg("The thread could not be snoozed.")),
                     );
                     return false;
@@ -331,7 +367,9 @@ export function useThreadListActions(): {
         } catch (error) {
           Dialog.alert(
             m(msg("Could not undo thread action")),
-            error instanceof Error ? error.message : m(msg("Try again.")),
+            error instanceof Error
+              ? (errorDisplayMessage(error, m) ?? error.message)
+              : m(msg("Try again.")),
           );
         }
       },
@@ -359,7 +397,9 @@ export function useThreadListActions(): {
     return succeeded;
   };
   const snoozeThread = async (thread: EnvironmentThreadShell, snoozedUntil: string) => {
-    if (!checkThreadOperationPermission(thread, m(msg("Could not snooze thread")))) return false;
+    if (!checkThreadOperationPermission(thread, m(msg("Could not snooze thread")), true)) {
+      return false;
+    }
     const key = scopedThreadKey(thread.environmentId, thread.id);
     if (snoozeInFlightThreadKeys.current.has(key)) {
       return false;
@@ -410,8 +450,8 @@ export function useThreadListActions(): {
         const error = Cause.squash(result.cause);
         Dialog.alert(
           m(msg("Could not snooze thread")),
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
+          error instanceof Error && errorDisplayMessage(error, m) !== null
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : m(msg("The thread could not be snoozed.")),
         );
         return false;
@@ -424,7 +464,9 @@ export function useThreadListActions(): {
     });
   };
   const unsnoozeThread = async (thread: EnvironmentThreadShell) => {
-    if (!checkThreadOperationPermission(thread, m(msg("Could not wake thread")))) return false;
+    if (!checkThreadOperationPermission(thread, m(msg("Could not wake thread")), true)) {
+      return false;
+    }
     const key = scopedThreadKey(thread.environmentId, thread.id);
     if (snoozeInFlightThreadKeys.current.has(key)) {
       return false;
@@ -458,8 +500,8 @@ export function useThreadListActions(): {
         const error = Cause.squash(result.cause);
         Dialog.alert(
           m(msg("Could not wake thread")),
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
+          error instanceof Error && errorDisplayMessage(error, m) !== null
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : m(msg("The thread could not be woken.")),
         );
         return false;
@@ -470,8 +512,11 @@ export function useThreadListActions(): {
       snoozeInFlightThreadKeys.current.delete(key);
     });
   };
-  const reopenThread = async (thread: EnvironmentThreadShell, restoreReopenedAt?: string | null) =>
-    (await executeAction("reopen", thread, undefined, restoreReopenedAt)) === true;
+  const reopenThread = async (
+    thread: EnvironmentThreadShell,
+    restoreReopenedAt?: string | null,
+    onSucceeded?: (value: unknown) => void,
+  ) => (await executeAction("reopen", thread, undefined, restoreReopenedAt, onSucceeded)) === true;
   const pinThread = async (thread: EnvironmentThreadShell, restoreOrderKey?: string | null) => {
     if (!checkThreadOperationPermission(thread, m(msg("Could not pin thread")))) return false;
     if (!environmentConfigLoaded(thread.environmentId)) {
@@ -514,8 +559,8 @@ export function useThreadListActions(): {
       const error = Cause.squash(result.cause);
       Dialog.alert(
         m(msg("Could not pin thread")),
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
+        error instanceof Error && errorDisplayMessage(error, m) !== null
+          ? (errorDisplayMessage(error, m) ?? error.message)
           : m(msg("The thread could not be pinned.")),
       );
       return false;
@@ -552,8 +597,8 @@ export function useThreadListActions(): {
       const error = Cause.squash(result.cause);
       Dialog.alert(
         m(msg("Could not unpin thread")),
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
+        error instanceof Error && errorDisplayMessage(error, m) !== null
+          ? (errorDisplayMessage(error, m) ?? error.message)
           : m(msg("The thread could not be unpinned.")),
       );
       return false;
@@ -582,8 +627,8 @@ export function useThreadListActions(): {
       const error = Cause.squash(result.cause);
       Dialog.alert(
         m(msg("Could not update automatic completion")),
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
+        error instanceof Error && errorDisplayMessage(error, m) !== null
+          ? (errorDisplayMessage(error, m) ?? error.message)
           : m(msg("The automatic completion setting could not be changed.")),
       );
       return false;
@@ -619,8 +664,8 @@ export function useThreadListActions(): {
         const error = Cause.squash(result.cause);
         Dialog.alert(
           m(msg("Could not regenerate title")),
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
+          error instanceof Error && errorDisplayMessage(error, m) !== null
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : m(msg("The thread title could not be regenerated.")),
         );
         return false;
@@ -655,8 +700,8 @@ export function useThreadListActions(): {
         const error = Cause.squash(result.cause);
         Dialog.alert(
           m(msg("Could not rename thread")),
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
+          error instanceof Error && errorDisplayMessage(error, m) !== null
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : m(msg("The thread could not be renamed.")),
         );
       });
@@ -804,8 +849,8 @@ export function useThreadListActions(): {
           const error = Cause.squash(result.cause);
           Dialog.alert(
             m(msg("Could not move thread")),
-            error instanceof Error && error.message.trim().length > 0
-              ? error.message
+            error instanceof Error && errorDisplayMessage(error, m) !== null
+              ? (errorDisplayMessage(error, m) ?? error.message)
               : m(msg("The thread could not be moved.")),
           );
           return false;
@@ -823,20 +868,41 @@ export function useThreadListActions(): {
 
   const confirmDeleteThread = createDeleteThreadConfirmation(executeAction);
 
+  // Stable, so a list that re-renders does not re-render every row these reach.
   // `moveThread` looks up its own row, and refuses while a list holds older rows.
   return {
-    archiveThread: (thread) => archiveThread(liveThread(thread)),
-    confirmDeleteThread: (thread) => confirmDeleteThread(liveThread(thread)),
-    markThreadDone: (thread) => markThreadDone(liveThread(thread)),
-    snoozeThread: (thread, snoozedUntil) => snoozeThread(liveThread(thread), snoozedUntil),
-    unsnoozeThread: (thread) => unsnoozeThread(liveThread(thread)),
-    reopenThread: (thread) => reopenThread(liveThread(thread)),
-    pinThread: (thread) => pinThread(liveThread(thread)),
-    unpinThread: (thread) => unpinThread(liveThread(thread)),
-    setThreadAutoMarkDone: (thread, enabled) => setThreadAutoMarkDone(liveThread(thread), enabled),
-    moveThread,
-    renameThread: (thread) => renameThread(liveThread(thread)),
-    regenerateThreadTitle: (thread) => regenerateThreadTitle(liveThread(thread)),
+    archiveThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      archiveThread(liveThread(thread)),
+    ),
+    confirmDeleteThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      confirmDeleteThread(liveThread(thread)),
+    ),
+    markThreadDone: useStableCallback((thread: EnvironmentThreadShell) =>
+      markThreadDone(liveThread(thread)),
+    ),
+    snoozeThread: useStableCallback((thread: EnvironmentThreadShell, snoozedUntil: string) =>
+      snoozeThread(liveThread(thread), snoozedUntil),
+    ),
+    unsnoozeThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      unsnoozeThread(liveThread(thread)),
+    ),
+    reopenThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      reopenThread(liveThread(thread)),
+    ),
+    pinThread: useStableCallback((thread: EnvironmentThreadShell) => pinThread(liveThread(thread))),
+    unpinThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      unpinThread(liveThread(thread)),
+    ),
+    setThreadAutoMarkDone: useStableCallback((thread: EnvironmentThreadShell, enabled: boolean) =>
+      setThreadAutoMarkDone(liveThread(thread), enabled),
+    ),
+    moveThread: useStableCallback(moveThread),
+    renameThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      renameThread(liveThread(thread)),
+    ),
+    regenerateThreadTitle: useStableCallback((thread: EnvironmentThreadShell) =>
+      regenerateThreadTitle(liveThread(thread)),
+    ),
   };
 }
 

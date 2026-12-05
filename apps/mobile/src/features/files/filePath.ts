@@ -67,6 +67,28 @@ export function resolveFileLinkPath(
   return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);
 }
 
+function normalizeDotSegments(path: string): string {
+  const root = /^(?:[A-Za-z]:)?[\\/]*/.exec(path)?.[0] ?? "";
+  const separator = root.includes("\\") ? "\\" : "/";
+  const segments: string[] = [];
+  for (const segment of path.slice(root.length).split(separator)) {
+    if (segment === "..") segments.pop();
+    else if (segment !== "" && segment !== ".") segments.push(segment);
+  }
+  return root + segments.join(separator);
+}
+
+export function resolveMarkdownFileLinkPath(
+  workspaceRoot: string,
+  markdownDirectory: string,
+  targetPath: string,
+): string | null {
+  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
+    return resolveFileLinkPath(workspaceRoot, targetPath);
+  }
+  return normalizeDotSegments(resolveWorkspaceFilePath(markdownDirectory, targetPath));
+}
+
 export function resolveWorkspaceRelativeFilePath(
   workspaceRoot: string | null | undefined,
   targetPath: string,

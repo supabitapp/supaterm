@@ -9,7 +9,7 @@ paths = ['''apps/server/src/peer/fixtures/localhost-key\.pem''']
 description = "The Cursor SDK patch's minified bundle assigns vR8.MemoPrefix, which reads as a generic API key"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''patches/@cursor__sdk@1\.4\.2\.patch''']
+paths = ['''patches/@cursor__sdk@1\.5\.4\.patch''']
 regexes = ['''^vR8\.MemoPrefix=void$''']
 
 [[allowlists]]
@@ -18,3 +18,10 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''apps/(web|mobile|desktop)/src/i18n/translations/[A-Za-z-]+\.json''']
 regexes = ['''^[0-9a-f]{16}$''']
+
+[[allowlists]]
+description = "Recorded Claude transcripts carry API message ids, which read as generic API keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''apps/server/src/orchestration-v2/testkit/fixtures/[^/]+/claude_transcript\.ndjson''']
+regexes = ['''^msg_[0-9A-Za-z]+$''']

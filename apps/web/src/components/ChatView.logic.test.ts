@@ -2,8 +2,10 @@ import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
 import { referenceContextReference } from "../lib/composerContextRecords";
 import {
+  formatComposerContextReference,
   modelContextRecord,
   threadContextRecord,
+  toKindScopedComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
 import {
   prepareRevertedMessageAttachments,
@@ -11,7 +13,7 @@ import {
   deriveTimelineWorking,
   deriveAvailableRevertTurnCounts,
   planComposerTurn,
-  sendTitleFallbackLabels,
+  deriveComposerSendTitle,
   snapshotComposerSend,
   mergeDirectPreviewAnnotation,
   deriveThreadPendingBackgroundTasks,
@@ -992,6 +994,83 @@ describe("waitForRevertedMessage", () => {
     });
   });
 
+  it("restores the rewound message's inline image chip pointing at the restored image", async () => {
+    const { state, projection } = projectionAtom();
+    vi.spyOn(session, "readPreparedConnection").mockReturnValue({
+      httpBaseUrl: "http://localhost",
+    } as never);
+    using _fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+    useComposerDraftStore.setState({ draftsByThreadKey: {}, draftThreadsByThreadKey: {} });
+    const record = {
+      version: 1 as const,
+      kind: "image" as const,
+      contextId: toKindScopedComposerContextId("image", "draft-image"),
+      label: "red.png",
+      attachmentId: "sent-image",
+      name: "red.png",
+      mimeType: "image/png",
+      sizeBytes: 3,
+    };
+    const result = await rewindToMessage({
+      message: {
+        id: messageId,
+        role: "user",
+        runId: projection.messages[0]!.runId,
+        streaming: false,
+        createdAt: "2026-03-29T00:00:10.000Z",
+        updatedAt: "2026-03-29T00:00:10.000Z",
+        text: `Look at this image ${formatComposerContextReference(record)} and describe it`,
+        attachments: [
+          {
+            type: "image",
+            id: "sent-image",
+            name: "red.png",
+            mimeType: "image/png",
+            sizeBytes: 3,
+          },
+        ],
+        context: { version: 1, records: [record] },
+      },
+      environmentId: threadRef.environmentId,
+      routeThreadRef: threadRef,
+      threadId: threadRef.threadId,
+      turnCount: 1,
+      restoreFiles: false,
+      checkpoint: undefined,
+      draftTarget: threadRef,
+      composerHasPendingAttachments: false,
+      createAssetUrl: async () =>
+        AsyncResult.success({ relativeUrl: "/attachment/red.png", expiresAt: 0 }),
+      revertThreadCheckpoint: async () => {
+        appAtomRegistry.set(state, {
+          data: Option.some({
+            ...projection,
+            providerThreads: projection.providerThreads.map((providerThread) => ({
+              ...providerThread,
+              lastRunOrdinal: 1,
+            })),
+            runs: projection.runs.map((run) =>
+              run.ordinal > 1 ? { ...run, status: "rolled_back" as const } : run,
+            ),
+          }),
+        });
+        return AsyncResult.success(undefined);
+      },
+    });
+
+    const draft = useComposerDraftStore.getState().getComposerDraft(threadRef)!;
+    const [image] = draft.images;
+    const prompt = `Look at this image ${formatComposerContextReference({
+      kind: "image",
+      contextId: toKindScopedComposerContextId("image", image!.id),
+      label: "red.png",
+    })} and describe it`;
+    expect(result).toEqual({ error: null, prompt });
+    expect(draft.prompt).toBe(prompt);
+  });
+
   it("rejects with the projected reason when the rollback fails for good", async () => {
     const { state, projection } = projectionAtom();
     const waiting = waitForRevertedMessage(threadRef, 1, requestId, async () => {});
@@ -1335,11 +1414,10 @@ describe("snapshotComposerSend", () => {
   });
 
   it("titles a message without text after its first terminal context", () => {
-    expect(sendTitleFallbackLabels(snapshotComposerSend(contents))).toEqual([
+    expect(deriveComposerSendTitle(snapshotComposerSend({ ...contents, prompt: "" }))).toBe(
       "Terminal 1 line 9",
-      undefined,
-      undefined,
-    ]);
+    );
+    expect(deriveComposerSendTitle(snapshotComposerSend(contents))).toBe("run Terminal 1 line 9");
   });
 });
 
@@ -1444,7 +1522,27 @@ describe("deriveThreadPendingBackgroundTasks", () => {
   const projection = (overrides: object) =>
     ({ ...base, ...overrides }) as unknown as ReturnType<typeof makeThreadProjectionFixture>;
 
-  it.each(["queued", "preparing", "running"])(
+  it("uses the server's full background roster when older subagent rows are outside loaded history", () => {
+    const pendingBackgroundTasks = [
+      { taskId: "older-child-1", kind: "subagent" },
+      { taskId: "older-child-2", kind: "subagent" },
+      { taskId: "recent-child", kind: "subagent" },
+      { taskId: "shell-1", kind: "command", awaited: true },
+    ] as const;
+    const detail = projection({
+      runs: [run(3, "completed")],
+      turnItems: [item(3, "subagent", "recent-child", "")],
+    });
+
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks, runtime: null }),
+    ).toEqual(pendingBackgroundTasks);
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks: [], runtime: null }),
+    ).toEqual([]);
+  });
+
+  it.each(["queued", "preparing", "running"] as const)(
     "keeps an earlier run's background shell while a %s follow-up run has a foreground command",
     (followUpStatus) => {
       expect(
@@ -1456,6 +1554,17 @@ describe("deriveThreadPendingBackgroundTasks", () => {
               item(2, "command_execution", "shell-2", "sleep 15"),
             ],
           }),
+          {
+            pendingBackgroundTasks: [],
+            runtime: {
+              status: followUpStatus,
+              activeRunId: followUpStatus === "queued" ? null : RunId.make("run-2"),
+              providerInstanceId: base.thread.providerInstanceId,
+              providerName: null,
+              lastError: null,
+              updatedAt: now,
+            },
+          },
         ),
       ).toEqual([{ taskId: "shell-1", description: "sleep 600", kind: "command" }]);
     },

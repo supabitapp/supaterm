@@ -67,6 +67,21 @@ describe("Restore device defaults", () => {
     expect(state.settings?.fontSmoothing).toBe(true);
   });
 
+  it("lists and resets a reordered Thread details panel", async () => {
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      threadDetailsOrder: ["git", "branch"],
+    } as UnifiedSettings;
+    await using screen = await render(<RestoreProbe />);
+
+    await expect
+      .element(screen.getByRole("button", { name: "Restore: Thread details" }))
+      .toBeInTheDocument();
+    await screen.getByRole("button").click();
+    await expect.element(screen.getByRole("button", { name: "Restore: nothing" })).toBeVisible();
+    expect(state.settings?.threadDetailsOrder).toEqual([]);
+  });
+
   it("does not list snooze options that only differ from the defaults in row order", async () => {
     // After 3 PM the Snooze row lists "Today 6 PM" before "In 3 hours" and saves in that order.
     const [oneHour, threeHours, today, ...later] = DEFAULT_SNOOZE_PRESETS;

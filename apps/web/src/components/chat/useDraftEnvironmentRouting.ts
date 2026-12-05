@@ -44,6 +44,7 @@ import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 import { msg, useGT } from "gt-react";
 import { m } from "~/i18n/messages";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 interface DraftEnvironmentRoutingInput {
   readonly draftId: DraftId | null;
@@ -506,6 +507,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         const nextPrompt = replaceTriagePlaybookLink(prompt, triagePrompt);
         if (nextPrompt !== prompt) setPrompt(draftId, nextPrompt);
       }
+      const moved = changesProject(currentDraft, projectRef);
       carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
@@ -522,7 +524,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ...workspace,
         });
       }
-      seedDraftModelSelection(draftId, projectRef);
+      if (moved) seedDraftModelSelection(draftId, projectRef);
     };
     const finish = () => {
       if (environmentChangeRef.current === request) {
@@ -552,7 +554,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           stackedThreadToast({
             type: "error",
             title: m(msg("Could not switch machine")),
-            description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+            description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
           }),
         );
       }

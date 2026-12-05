@@ -44,7 +44,7 @@ import {
   resolveSelectableModel,
   withLegacyUltracodeEffort,
 } from "@supaterm/shared/model";
-import { formatDuration } from "@supaterm/shared/orchestrationTiming";
+import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -62,6 +62,11 @@ import type { M } from "gt-i18n";
 
 // Preparing runs show their workspace setup instead.
 const PROVIDER_STARTING_RUN_STATUSES = new Set(["starting", "running"]);
+const LIVE_PROVIDER_SESSION_STATUSES = new Set(["ready", "running", "waiting"]);
+
+function sessionNeedsLaunch(session: Pick<OrchestrationV2ProviderSession, "status"> | undefined) {
+  return session === undefined || !LIVE_PROVIDER_SESSION_STATUSES.has(session.status);
+}
 
 const EMPTY_EXTENSION_STATUSES: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]> =
   [];
@@ -216,11 +221,12 @@ function summarizeThreadRun(
       projection.messages.findLast(
         (message) => message.runId === run.id && message.role === "assistant",
       )?.id ?? null,
-    // A run counts as running before its provider opens; until a turn appears,
-    // the provider can still be launching for minutes. Some providers keep
-    // preparing after their turn opens and report that step until the first output.
+    // A run counts as running before its provider opens, which can take minutes. A live
+    // session reaches its turn at once unless it reports a slow step, and some providers
+    // keep reporting that step after their turn opens, until the first output.
     ...(turnStatus === undefined
-      ? PROVIDER_STARTING_RUN_STATUSES.has(run.status)
+      ? PROVIDER_STARTING_RUN_STATUSES.has(run.status) &&
+        (phase !== undefined || sessionNeedsLaunch(session))
         ? providerStarting(run, session, phase, providers)
         : {}
       : turnStatus === "pending" || turnStatus === "running"
@@ -417,7 +423,10 @@ export function formatProviderSubagentStatus(
       ? Number.NaN
       : Date.parse(status.completedAt);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return label;
-  const elapsed = formatDuration(Math.max(1_000, Math.floor((end - start) / 1_000) * 1_000));
+  const elapsed = formatDuration(
+    Math.max(1_000, Math.floor((end - start) / 1_000) * 1_000),
+    resolve,
+  );
   return live
     ? resolve(msg`${{ label }} ${{ elapsed }}`)
     : resolve(msg`${{ label }} in ${{ elapsed }}`);
@@ -742,7 +751,7 @@ export function presentRunStop(
     | Extract<ThreadStructure["turnItems"][number], { type: "run_interrupt_request" }>
     | undefined;
   for (const item of projection.turnItems) {
-    if (item.runId !== run.id) continue;
+    if (item.runId !== run.id || item.status === "cancelled") continue;
     if (item.type === "run_interrupt_result") return null;
     if (item.type === "run_interrupt_request") request = item;
   }
@@ -918,7 +927,7 @@ export function presentProviderGoal(
     );
   }
   if (goal.timeUsedSeconds !== undefined && goal.timeUsedSeconds >= 60) {
-    usage.push(formatDuration(goal.timeUsedSeconds * 1_000));
+    usage.push(formatDuration(goal.timeUsedSeconds * 1_000, resolve));
   }
   if (goal.checks !== undefined && goal.checks > 0) {
     usage.push(

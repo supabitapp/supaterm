@@ -20,6 +20,7 @@ import { undeliveredCreationShell } from "./pendingThreadCreation";
 import { webThreadOutbox } from "./threadOutbox";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
+import { environmentPresentations } from "./presentation";
 
 export { threadFamilies };
 export const olderDoneThreads = createOlderDoneThreadAtoms(
@@ -28,6 +29,7 @@ export const olderDoneThreads = createOlderDoneThreadAtoms(
 );
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
+  connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   snapshotAtom: directThreadEnvironment.snapshotAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
 });
@@ -37,6 +39,7 @@ const environmentThreads = createEnvironmentThreadStateAtoms(
   connectionAtomRuntime,
   (environmentId, threadId) => threadDetailReadyAtom({ environmentId, threadId }),
 );
+export const environmentThreadStateAtom = environmentThreads.stateAtom;
 const messagePins = createOptimisticMessagePins(environmentThreads.stateAtom);
 export const threadEnvironment = {
   ...directThreadEnvironment,
@@ -63,6 +66,7 @@ const sidebarSnapshotAtom = Atom.family((environmentId: EnvironmentId) =>
 );
 export const sidebarThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
+  connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   snapshotAtom: sidebarSnapshotAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
 });

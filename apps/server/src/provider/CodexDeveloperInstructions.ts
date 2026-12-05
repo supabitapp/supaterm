@@ -4,7 +4,7 @@ import { buildRuntimeInstructions } from "@supaterm/provider-core/server/runtime
 import {
   SUPATERM_BROWSER_TOOL_INSTRUCTIONS,
   SUPATERM_DEVICE_TOOL_INSTRUCTIONS,
-  SUPATERM_ORCHESTRATION_SECTIONS,
+  supatermOrchestrationSections,
 } from "@supaterm/provider-core/server/orchestrationInstructions";
 
 export const CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES = 4_000;
@@ -12,6 +12,7 @@ export const CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES = 4_000;
 export interface SupatermToolAvailability {
   readonly browser: boolean;
   readonly device: boolean;
+  readonly nativeSubagents?: boolean;
 }
 
 const normalizeAvailability = (
@@ -25,15 +26,13 @@ const normalizeAvailability = (
  * agent-browser, and raw simctl/adb, so leaving them in would talk it out of the only automation
  * it still has.
  */
-const toolInstructions = (availability: boolean | SupatermToolAvailability): string => {
-  const tools = normalizeAvailability(availability);
-  return [
+const toolInstructions = (tools: SupatermToolAvailability): string =>
+  [
     tools.browser ? SUPATERM_BROWSER_TOOL_INSTRUCTIONS : "",
     tools.device ? SUPATERM_DEVICE_TOOL_INSTRUCTIONS : "",
   ]
     .filter(Boolean)
     .join("\n\n");
-};
 
 export interface CodexRuntimeInfo {
   readonly model: string;
@@ -50,11 +49,12 @@ export function buildCodexAdditionalContext(
   runtime: CodexRuntimeInfo,
   toolsAvailable: boolean | SupatermToolAvailability = true,
 ): Record<string, V2TurnStartParams__AdditionalContextEntry> {
-  const tools = toolInstructions(toolsAvailable);
+  const availability = normalizeAvailability(toolsAvailable);
+  const tools = toolInstructions(availability);
 
   return {
     ...Object.fromEntries(
-      SUPATERM_ORCHESTRATION_SECTIONS.map((section, index) => [
+      supatermOrchestrationSections(availability.nativeSubagents).map((section, index) => [
         `supaterm_orchestration_${String(index + 1).padStart(2, "0")}`,
         { kind: "application" as const, value: section },
       ]),

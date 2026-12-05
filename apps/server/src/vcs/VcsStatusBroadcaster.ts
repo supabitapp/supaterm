@@ -558,7 +558,7 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const latest = yield* getCachedStatus(cwd);
         const refreshUpstream = !Duration.isZero(yield* automaticFetchInterval);
-        const remote = latest?.remote ?? (yield* readRemoteStatus(cwd, { refreshUpstream }));
+        const remote = latest?.remote ?? (yield* readRemoteStatus(cwd, { refreshUpstream })).remote;
         yield* updateCachedRemoteStatus(cwd, remote);
         const parts = yield* getStatusParts(cwd);
         return mergeGitStatusParts(parts.local, parts.remote);
@@ -627,16 +627,24 @@ export const make = Effect.gen(function* () {
   const readRemoteStatus = Effect.fn("VcsStatusBroadcaster.readRemoteStatus")(function* (
     cwd: string,
     options?: Parameters<GitWorkflowService.GitWorkflowService["Service"]["remoteStatus"]>[1],
-    readRefsRevision = false,
+    readPollInputs = false,
   ) {
     const branch = yield* workflow.currentBranch(cwd);
     // GitManager's remote TTL cache is keyed by cwd, not the checked-out branch.
     yield* workflow.invalidateRemoteStatus(cwd);
     const previousRemote = (yield* getCachedStatus(cwd))?.remote;
     const { statusDetails, ...remoteOptions } = options ?? {};
+    const poll = readPollInputs
+      ? yield* workflow.readStatusPoll(cwd, branch, remoteOptions.refreshUpstream !== false)
+      : null;
+    const details = poll?.details ?? statusDetails;
     const remote = yield* workflow.remoteStatus(
       { cwd },
-      statusDetails?.branch === branch ? { ...remoteOptions, statusDetails } : remoteOptions,
+      {
+        ...remoteOptions,
+        ...(readPollInputs ? { refreshUpstream: false } : {}),
+        ...(details?.branch === branch ? { statusDetails: details } : {}),
+      },
     );
     const latest = yield* getCachedStatus(cwd);
     // An overlapping turn refresh and fetch can both move divergence during the forge lookup.
@@ -645,9 +653,7 @@ export const make = Effect.gen(function* () {
         ? yield* workflow.upstreamDivergence(cwd)
         : null;
     // Lets open branch pickers reload once a background fetch or pull has moved refs.
-    const refsRevision =
-      (readRefsRevision ? yield* workflow.readRefsGeneration(cwd) : null) ??
-      previousRemote?.value?.refsRevision;
+    const refsRevision = poll?.refsGeneration ?? previousRemote?.value?.refsRevision;
     const value =
       remote === null
         ? remote
@@ -660,12 +666,21 @@ export const make = Effect.gen(function* () {
           };
     const currentBranch = yield* workflow.currentBranch(cwd);
     const cached = yield* getCachedStatus(cwd);
-    if (branch !== currentBranch || cached?.local?.value.refName !== currentBranch) {
+    const refreshedLocal =
+      branch !== currentBranch || cached?.local?.value.refName !== currentBranch;
+    // Read before the local refresh: a base that moves after it changes the next poll's stamp.
+    const inputStamp = branch === currentBranch && poll ? yield* poll.inputStampAfterLookup : null;
+    if (refreshedLocal) {
       yield* refreshLocalStatusCore(cwd);
     }
-    return branch === currentBranch
-      ? { branch, value, fingerprint: fingerprintStatusPart(value) }
-      : null;
+    return {
+      remote:
+        branch === currentBranch
+          ? { branch, value, fingerprint: fingerprintStatusPart(value) }
+          : null,
+      inputStamp,
+      refreshedLocal,
+    };
   });
 
   const maybeAutoPull = Effect.fn("VcsStatusBroadcaster.maybeAutoPull")(function* (
@@ -703,7 +718,11 @@ export const make = Effect.gen(function* () {
       yield* workflow.pullCurrentBranch(cwd);
       yield* workflow.invalidateStatus(cwd);
       yield* refreshLocalStatusCore(cwd);
-      const refreshedRemote = yield* readRemoteStatus(cwd, { refreshUpstream: false }, true);
+      const { remote: refreshedRemote } = yield* readRemoteStatus(
+        cwd,
+        { refreshUpstream: false },
+        true,
+      );
       yield* updateCachedRemoteStatus(cwd, refreshedRemote, { publish: true });
       return yield* getStatusParts(cwd);
     }).pipe(
@@ -729,32 +748,34 @@ export const make = Effect.gen(function* () {
     options?: {
       readonly refreshUpstream?: boolean;
       readonly policyCwds?: ReadonlyArray<string>;
-      /** Refs seen by this caller's last local read; skips the re-read while they hold. */
-      readonly refsAtLocalRead?: Ref.Ref<string | null>;
-      readonly poll?: boolean;
+      /** Git inputs seen before this poller's last full local read. */
+      readonly inputsAtLocalRead?: Ref.Ref<string | null>;
     },
   ) {
     return yield* withRemoteWriteLock(
       cwd,
       Effect.gen(function* () {
-        const { poll, ...remoteOptions } = options ?? {};
-        const remoteRead = yield* readRemoteStatus(cwd, remoteOptions, poll);
+        const inputsAtLocalRead = options?.inputsAtLocalRead;
+        const {
+          remote: remoteRead,
+          inputStamp,
+          refreshedLocal,
+        } = yield* readRemoteStatus(cwd, options, inputsAtLocalRead !== undefined);
         const pulled =
           options?.refreshUpstream === false
             ? null
             : yield* maybeAutoPull(cwd, remoteRead, options?.policyCwds ?? [cwd]);
-        if (pulled !== null) return pulled.remote;
+        if (pulled !== null) {
+          if (inputsAtLocalRead !== undefined) yield* Ref.set(inputsAtLocalRead, null);
+          return pulled.remote;
+        }
         // Base refs and merge bases can move without changing divergence counts.
-        const refsAtLocalRead = options?.refsAtLocalRead;
-        if (refsAtLocalRead === undefined) {
-          yield* refreshLocalStatusCore(cwd);
-        } else {
-          const refs = yield* workflow.readLocalStatusRefSnapshot(cwd);
-          if (refs === null || refs !== (yield* Ref.get(refsAtLocalRead))) {
-            yield* Ref.set(refsAtLocalRead, null);
-            yield* refreshLocalStatusCore(cwd);
-            yield* Ref.set(refsAtLocalRead, refs);
-          }
+        if (inputsAtLocalRead === undefined) {
+          if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
+        } else if (inputStamp === null || inputStamp !== (yield* Ref.get(inputsAtLocalRead))) {
+          yield* Ref.set(inputsAtLocalRead, null);
+          if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
+          yield* Ref.set(inputsAtLocalRead, inputStamp);
         }
         return yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
       }),
@@ -769,7 +790,7 @@ export const make = Effect.gen(function* () {
           const refreshUpstream = !Duration.isZero(yield* automaticFetchInterval);
           // Bump the PR lookup epoch after earlier remote writers have finished.
           yield* workflow.invalidateStatus(cwd);
-          const remoteRead = yield* readRemoteStatus(cwd, { refreshUpstream });
+          const { remote: remoteRead } = yield* readRemoteStatus(cwd, { refreshUpstream });
           // Without a fetch, the cached behind count cannot justify an automatic pull.
           const pulled = refreshUpstream
             ? yield* maybeAutoPull(cwd, remoteRead, [policyCwd])
@@ -780,7 +801,7 @@ export const make = Effect.gen(function* () {
           yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
           // A fetch, ours or not, can move the base used for local Changes totals.
           const refs =
-            refsBeforeLocalRead === null ? null : yield* workflow.readLocalStatusRefSnapshot(cwd);
+            refsBeforeLocalRead === null ? null : yield* workflow.readStatusRefreshRefs(cwd);
           if (refs === null || refs !== refsBeforeLocalRead) {
             yield* refreshLocalStatusCore(cwd);
           }
@@ -813,7 +834,7 @@ export const make = Effect.gen(function* () {
       const parts = yield* getStatusParts(cwd);
       return withRefsDigest(mergeGitStatusParts(parts.local, parts.remote), refs);
     }
-    const refsBeforeLocalRead = yield* workflow.readLocalStatusRefSnapshot(cwd);
+    const refsBeforeLocalRead = yield* workflow.readStatusRefreshRefs(cwd);
     yield* refreshLocalStatusCore(cwd);
     const { status, refs } = yield* refreshRemoteAndLocalTotals(cwd, rawCwd, refsBeforeLocalRead);
     return withRefsDigest(
@@ -849,7 +870,7 @@ export const make = Effect.gen(function* () {
           // the previous branch after an agent checks out another branch.
           const statusDetails = upstreamReads.get(cwd);
           upstreamReads.delete(cwd);
-          const remoteRead = yield* readRemoteStatus(cwd, {
+          const { remote: remoteRead } = yield* readRemoteStatus(cwd, {
             refreshUpstream: false,
             refreshMissingPullRequest: true,
             ...(statusDetails ? { statusDetails } : {}),
@@ -867,7 +888,7 @@ export const make = Effect.gen(function* () {
   ) {
     const consecutiveFailuresRef = yield* Ref.make(0);
     const needsInitialRefreshRef = yield* Ref.make(refreshImmediately);
-    const refsAtLocalReadRef = yield* Ref.make<string | null>(null);
+    const inputsAtLocalReadRef = yield* Ref.make<string | null>(null);
     const refreshRemoteStatusIfEnabled = Effect.gen(function* () {
       const configuredInterval = yield* automaticFetchInterval;
       const activeInterval = Duration.isZero(configuredInterval)
@@ -897,8 +918,7 @@ export const make = Effect.gen(function* () {
       const exit = yield* refreshRemoteStatus(cwd, {
         refreshUpstream: !Duration.isZero(configuredInterval),
         policyCwds: [...demandCwds.keys()],
-        refsAtLocalRead: refsAtLocalReadRef,
-        poll: true,
+        inputsAtLocalRead: inputsAtLocalReadRef,
       }).pipe(Effect.exit);
       if (Exit.isSuccess(exit)) {
         yield* Ref.set(needsInitialRefreshRef, false);
@@ -1212,13 +1232,58 @@ export const make = Effect.gen(function* () {
     const headPath = existingHead ?? (yield* awaitInitializedHead(cwd, ready));
     if (headPath === null) return;
     const headDirectory = path.dirname(headPath);
+    const isDir = (dir: string) =>
+      fs.stat(dir).pipe(
+        Effect.map((info) => info.type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      );
+    const reftableDirs: Array<string> = [];
+    const headReftable = path.resolve(headDirectory, "reftable");
+    if (yield* isDir(headReftable)) {
+      reftableDirs.push(headReftable);
+      const common = yield* fs.readFileString(path.join(headDirectory, "commondir")).pipe(
+        Effect.map((v) => (v.trim() ? path.resolve(headDirectory, v.trim(), "reftable") : null)),
+        Effect.orElseSucceed(() => null),
+      );
+      if (common && common !== headReftable && (yield* isDir(common))) reftableDirs.push(common);
+    }
+    const readyDirs = new Set<string>();
+    const markReady = (dir: string) => {
+      readyDirs.add(dir);
+      if (readyDirs.size < 1 + reftableDirs.length) return;
+      Deferred.doneUnsafe(watching, Exit.void);
+      Deferred.doneUnsafe(ready, Exit.void);
+    };
+    const watchReftable = (dir: string) =>
+      fs.watch(dir, { onReady: () => markReady(dir) }).pipe(
+        Stream.takeUntilEffect((e) =>
+          e._tag === "Remove"
+            ? fs.exists(dir).pipe(Effect.map((ok) => !ok))
+            : Effect.succeed(false),
+        ),
+        Stream.filter((e) => path.basename(e.path) === "tables.list" && e._tag !== "Remove"),
+        Stream.catchIf(
+          (e) => e.reason._tag === "NotFound",
+          () => Stream.empty,
+        ),
+        Stream.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Stream.failCause(cause)
+            : Stream.drain(
+                Stream.fromEffect(
+                  Effect.logWarning("VCS reftable watch failed", {
+                    cwdLength: cwd.length,
+                    ...remoteRefreshFailureDiagnostics(cause),
+                  }),
+                ),
+              ),
+        ),
+        Stream.ensuring(Effect.sync(() => markReady(dir))),
+      );
     // Git replaces HEAD by renaming HEAD.lock, which a watch on the file itself would lose.
     yield* fs
       .watch(headDirectory, {
-        onReady: () => {
-          Deferred.doneUnsafe(watching, Exit.void);
-          Deferred.doneUnsafe(ready, Exit.void);
-        },
+        onReady: () => markReady(headDirectory),
       })
       .pipe(
         // On Windows a watch outlives its deleted directory and reports it ~150k times a second.
@@ -1227,7 +1292,20 @@ export const make = Effect.gen(function* () {
             ? fs.exists(headDirectory).pipe(Effect.map((exists) => !exists))
             : Effect.succeed(false),
         ),
-        Stream.filter((event) => path.basename(event.path) === "HEAD"),
+        // Commits rewrite index; soft resets and other ref moves through HEAD unlink HEAD.lock
+        // after updating the branch ref (filtering to Remove avoids firing while the lock is held).
+        Stream.filter((event) => {
+          const name = path.basename(event.path);
+          return (
+            name === "HEAD" || name === "index" || (name === "HEAD.lock" && event._tag === "Remove")
+          );
+        }),
+        // Reftable repos keep a static HEAD placeholder and replace tables.list (and commondir's in worktrees).
+        (headEvents) =>
+          reftableDirs.reduce(
+            (merged, dir) => Stream.merge(merged, watchReftable(dir), { haltStrategy: "left" }),
+            headEvents,
+          ),
         // A new repository may have moved HEAD before its watch was ready, so it reads once then.
         (headEvents) =>
           existingHead === null

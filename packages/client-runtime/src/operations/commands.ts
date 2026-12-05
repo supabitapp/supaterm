@@ -33,6 +33,7 @@ import { derivePendingBackgroundWork } from "@supaterm/shared/orchestrationV2Pen
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Context from "effect/Context";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -41,11 +42,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
+  currentSession,
   EnvironmentRpcUnavailableError,
   getInitialServerConfig,
   isLostTransportCause,
   request,
+  requestInSession,
 } from "../rpc/client.ts";
+import type { RpcSession } from "../rpc/session.ts";
 import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
 import { translatableMessage } from "../errors/translatable.ts";
 import { msg } from "gt-i18n";
@@ -304,8 +308,34 @@ const allocateCommandId = Effect.fn("EnvironmentCommands.allocateCommandId")(fun
   return CommandId.make(yield* random.uuidV4());
 });
 
-const dispatch = (command: OrchestrationV2Command) =>
-  request(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, command);
+const CommandDispatchObserver = Context.Reference<((session: RpcSession) => void) | undefined>(
+  "EnvironmentCommands/DispatchObserver",
+  { defaultValue: () => undefined },
+);
+
+export function withCommandDispatch<A, E, R, D>(
+  effect: Effect.Effect<A, E, R>,
+  onDispatch: (session: RpcSession) => D,
+) {
+  return Effect.suspend(() => {
+    let dispatched: D | undefined;
+    return effect.pipe(
+      Effect.provideService(CommandDispatchObserver, (session) => {
+        dispatched = onDispatch(session);
+      }),
+      Effect.map((value) => ({ value, dispatched })),
+    );
+  });
+}
+
+const dispatch = Effect.fnUntraced(function* (command: OrchestrationV2Command) {
+  const observe = yield* CommandDispatchObserver;
+  if (observe === undefined)
+    return yield* request(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, command);
+  const session = yield* currentSession();
+  observe(session);
+  return yield* requestInSession(session, ORCHESTRATION_V2_WS_METHODS.dispatchCommand, command);
+});
 
 // The socket can close after the server accepted the frame but before it answered.
 // The server replays an accepted commandId from its receipt, so the same command
@@ -361,7 +391,9 @@ const dispatchMessage = Effect.fn("EnvironmentCommands.dispatchMessage")(functio
         Effect.fail(
           new EnvironmentRpcUnavailableError({
             environmentId: supervisor.target.environmentId,
-            message: `${supervisor.target.label} did not confirm the message within 60 seconds.`,
+            ...translatableMessage(
+              msg`${{ host: supervisor.target.label }} did not confirm the message within 60 seconds.`,
+            ),
           }),
         ),
     }),
@@ -859,6 +891,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
             : input.message.text,
         ...(context ? { context } : {}),
         attachments,
+        ...(input.titleSeed === undefined ? {} : { titleSeed: input.titleSeed }),
         ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
         ...(input.sourceProposedPlan === undefined
           ? {}

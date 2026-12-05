@@ -91,11 +91,12 @@ it.live(
       expect(result._tag, "an unavailable cleanup shell must fail uninstall").toBe("Failure");
       const [, args, options] = spawned[0]!;
       expect(args.at(-1)).toBe(
-        '""%SUPATERM_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%SUPATERM_UNINSTALL_RUNTIME%""',
+        '"start "" /wait "%SUPATERM_UNINSTALL_CONHOST%" --headless "%SUPATERM_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%SUPATERM_UNINSTALL_RUNTIME%""',
       );
       expect(options).toMatchObject({
         cwd: String.raw`C:\Windows\System32`,
         env: {
+          SUPATERM_UNINSTALL_CONHOST: String.raw`C:\Windows\System32\conhost.exe`,
           SUPATERM_UNINSTALL_PING: String.raw`C:\Windows\System32\ping.exe`,
           SUPATERM_UNINSTALL_RUNTIME: runtimeDir,
         },
@@ -109,15 +110,26 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
     it.effect.each([
       {
         label: "names another home's service it leaves installed",
+        installedBaseDir: "/home/me/.supaterm",
         otherFromRead: 1,
         removed: [],
         output: "--base-dir '/home/me/.supaterm'",
       },
       {
         label: "leaves a service that serves another home by the time it is removed",
+        installedBaseDir: "/home/me/.supaterm",
         otherFromRead: 2,
         removed: [],
         output: "Left the background service: it now serves another Supaterm home.",
+      },
+      {
+        // A unit that names no home Supaterm can read, such as a quoted Environment= line.
+        label: "names a service whose home it cannot read instead of saying nothing is installed",
+        installedBaseDir: undefined,
+        otherFromRead: Infinity,
+        removed: [],
+        output:
+          "A Supaterm service definition was found, but its Supaterm home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/supaterm.service.",
       },
     ])("$label", (input) =>
       Effect.gen(function* () {
@@ -135,7 +147,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
                 supported: true,
                 installed: true,
                 current: true,
-                installedBaseDir: "/home/me/.supaterm",
+                ...(input.installedBaseDir === undefined
+                  ? {}
+                  : { installedBaseDir: input.installedBaseDir }),
                 ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.supaterm" } : {}),
                 unitPath: "/home/me/.config/systemd/user/supaterm.service",
                 logPath: "/home/me/.supaterm/userdata/logs/boot-service.log",

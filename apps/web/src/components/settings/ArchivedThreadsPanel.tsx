@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ContextMenuSource } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -27,6 +28,7 @@ import { Separator } from "../ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -46,7 +48,10 @@ function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unkno
     stackedThreadToast({
       type: "error",
       title,
-      description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+      description:
+        error instanceof Error
+          ? (thrownErrorMessage(error, m) ?? error.message)
+          : m(msg("An error occurred.")),
     }),
   );
 }
@@ -361,48 +366,42 @@ export function ArchivedThreadsPanel() {
         </TableCell>
         <TableCell>
           <span className="flex justify-end gap-0.5 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-label={gt`Unarchive ${{ title: row.title }}`}
-                    disabled={pendingAction !== null}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void unarchiveRows([row]);
-                    }}
-                    size="icon-xs"
-                    type="button"
-                    variant="ghost-muted"
-                  >
-                    <ArchiveXIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">{gt`Unarchive`}</TooltipPopup>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-label={gt`Delete ${{ title: row.title }}`}
-                    disabled={pendingAction !== null}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void deleteRows([row]);
-                    }}
-                    size="icon-xs"
-                    type="button"
-                    variant="ghost-destructive"
-                  >
-                    <TrashIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T context="verb, deletes a thread">Delete</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  aria-label={gt`Unarchive ${{ title: row.title }}`}
+                  disabled={pendingAction !== null}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void unarchiveRows([row]);
+                  }}
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost-muted"
+                >
+                  <ArchiveXIcon />
+                </Button>
+              }
+              label={gt`Unarchive`}
+            />
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  aria-label={gt`Delete ${{ title: row.title }}`}
+                  disabled={pendingAction !== null}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void deleteRows([row]);
+                  }}
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost-destructive"
+                >
+                  <TrashIcon />
+                </Button>
+              }
+              label={<T context="verb, deletes a thread">Delete</T>}
+            />
           </span>
         </TableCell>
       </TableRow>

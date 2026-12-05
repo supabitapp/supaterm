@@ -263,7 +263,7 @@ function LinkedPullRequests(props: {
           <Pressable
             key={`${link.repository}#${link.number}`}
             accessibilityRole="button"
-            accessibilityLabel={gt`${{ status: status.label }} pull request ${{ number: link.number }}, ${{ title: link.title }}`}
+            accessibilityLabel={gt`${{ status: status.label }} pull request ${{ number: String(link.number) }}, ${{ title: link.title }}`}
             onPress={() =>
               sameHost
                 ? navigation.dispatch(
@@ -677,7 +677,13 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
             refreshControl={
               <RefreshControl
                 refreshing={pullRefresh.refreshing}
-                onRefresh={() => void pager.refresh(registry, pullRefresh.onRefresh)}
+                onRefresh={() =>
+                  void pager.refresh(registry, () =>
+                    pullRefresh.onRefresh(async () =>
+                      issueEnvironment.oweDetailRefresh(registry, detailAtom),
+                    ),
+                  )
+                }
               />
             }
             contentContainerStyle={{
@@ -758,7 +764,11 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                           onPress={() => void loadOlder()}
                         />
                       ) : null}
-                      {timeline.length === 0 ? (
+                      {detail.commentsUnavailable ? (
+                        <Text className="text-sm text-foreground-muted">
+                          <T>Comments could not be loaded.</T>
+                        </Text>
+                      ) : timeline.length === 0 ? (
                         <Text className="text-sm text-foreground-muted">
                           <T>Nothing has happened here yet.</T>
                         </Text>

@@ -4,11 +4,27 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../../test/render";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 
-const state = vi.hoisted(() => ({ providers: [] as ServerProvider[] }));
+const state = vi.hoisted(() => ({
+  providers: [] as ServerProvider[],
+  translate: (text: string) => text,
+}));
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effect/atom-react")>()),
   useAtomValue: () => state.providers,
 }));
+vi.mock("../ProviderUpdateLaunchNotification.logic", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../ProviderUpdateLaunchNotification.logic")>();
+  return {
+    ...original,
+    getProviderUpdateSidebarPillView: (
+      ...args: Parameters<typeof original.getProviderUpdateSidebarPillView>
+    ) => {
+      const view = original.getProviderUpdateSidebarPillView(...args);
+      return view && { ...view, title: state.translate(view.title) };
+    },
+  };
+});
 vi.mock("../../state/server", () => ({ primaryServerProvidersAtom: {} }));
 
 const checkedAt = "2026-10-19T03:00:00.000Z";
@@ -38,6 +54,7 @@ function provider(status: "running" | "succeeded" | "failed"): ServerProvider {
 
 function setup(providers: ServerProvider[]) {
   state.providers = providers;
+  state.translate = (text) => text;
 }
 
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -76,4 +93,15 @@ describe("SidebarProviderUpdatePill exit", () => {
     await advance(180);
     expect(screen.container.textContent).toBe("");
   });
+});
+
+it("shows a pill's new text when its key is unchanged", async () => {
+  setup([provider("running")]);
+  await using screen = await render(<SidebarProviderUpdatePill />);
+  expect(screen.container.textContent).toContain("Updating Claude");
+
+  state.providers = [provider("running")];
+  state.translate = (text) => text.toUpperCase();
+  await screen.rerender(<SidebarProviderUpdatePill />);
+  expect(screen.container.textContent).toContain("UPDATING CLAUDE");
 });

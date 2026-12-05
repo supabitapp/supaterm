@@ -59,7 +59,9 @@ export function UsageCalendarHeatmap({
       .filter((band) => band.value > 0 && providers.includes(band.provider))
       .map((band) => `${PROVIDER_PRESENTATION[band.provider].label} ${format(band.value)}`);
     return [
-      index === lastIndex ? gt`${{ day: formatDayShort(day) }} so far` : formatDayShort(day),
+      index === lastIndex
+        ? gt`${{ day: formatDayShort(day, locale) }} so far`
+        : formatDayShort(day, locale),
       format(column.total),
       ...split,
     ].join(" · ");
@@ -70,7 +72,7 @@ export function UsageCalendarHeatmap({
     peak === null
       ? emptySummary
       : [
-          gt`Highest ${{ day: formatDayShort(peak.day) }}`,
+          gt`Highest ${{ day: formatDayShort(peak.day, locale) }}`,
           format(peak.value),
           average > 0 ? gt`${{ amount: format(average) }} a day on average` : undefined,
         ]

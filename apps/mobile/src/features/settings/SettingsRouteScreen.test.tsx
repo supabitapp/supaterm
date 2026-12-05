@@ -41,7 +41,10 @@ vi.mock("../layout/workspace/workspace-tab-navigation", () => ({
 vi.mock("../layout/workspace/useSelectWorkspaceTab", () => ({
   useSelectWorkspaceTab: () => () => {},
 }));
-vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({ useWorkspaceTabs: () => null }));
+vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
+  useWorkspaceTabControls: () => null,
+  useWorkspaceTabsSelector: () => undefined,
+}));
 vi.mock("./components/SettingsRow", () => ({
   SettingsRow: ({ label }: { label: string }) => <li>{label}</li>,
 }));

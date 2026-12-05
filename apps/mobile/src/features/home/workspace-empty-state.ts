@@ -1,3 +1,4 @@
+import { connectionErrorText } from "@supaterm/client-runtime/connection";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -63,7 +64,7 @@ function resolveMissingShellEmptyState(
             ? resolve(msg("Client not supported"))
             : resolve(msg("Environment unavailable")),
         detail:
-          phase.error ??
+          connectionErrorText(phase, resolve) ??
           resolve(
             msg(
               "The saved environment is offline. Check the URL or start the environment, then retry.",

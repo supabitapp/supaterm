@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -12,6 +13,7 @@ import {
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
+import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -85,7 +87,7 @@ const layerTestFor = (
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(ServerSettings.layerTest()),
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "project-service-test-" })),
-    Layer.provide(NodeServices.layer),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 
 const layerTest = layerTestFor(layerMetadata);
@@ -333,6 +335,56 @@ it.layer(layerTest)("ProjectService", (it) => {
         { path: path.join(moved, "web"), name: "web", discovered: true },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "checks tracked folder containment and duplicates across symlinks",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* ProjectService.ProjectService;
+        const projectId = ProjectId.make("project:tracked-folders-symlink");
+        const fileSystem = yield* FileSystem.FileSystem;
+        const work = yield* fileSystem.realPath(
+          yield* fileSystem.makeTempDirectoryScoped({ prefix: "project-tracked-symlink-" }),
+        );
+        yield* fileSystem.makeDirectory(`${work}/parent/child`, { recursive: true });
+        yield* fileSystem.makeDirectory(`${work}/api`);
+        yield* fileSystem.symlink(`${work}/parent/child`, `${work}/project-link`);
+        yield* fileSystem.symlink(`${work}/api`, `${work}/api-link`);
+        const folder = (folderPath: string) => ({ path: folderPath, name: "Folder" });
+        const expectInvalid = (error: ProjectService.ProjectServiceError, detail: string) => {
+          assert.equal(error._tag, "ProjectInvalidError");
+          assert.include(error.message, detail);
+        };
+        const create = (key: string, trackedFolders: ReadonlyArray<ProjectTrackedFolder>) =>
+          service.create({
+            commandId: CommandId.make(`command:tracked-symlink:create:${key}`),
+            projectId,
+            title: "Symlinked",
+            workspaceRoot: `${work}/project-link`,
+            trackedFolders,
+          });
+
+        for (const [key, trackedFolders, detail] of [
+          ["own-folder", [folder(`${work}/parent/child`)], "always part of it"],
+          ["parent", [folder(`${work}/parent`)], "contains the project's own folder"],
+          ["duplicate", [folder(`${work}/api`), folder(`${work}/api-link`)], "listed twice"],
+        ] as const) {
+          expectInvalid(yield* create(key, trackedFolders).pipe(Effect.flip), detail);
+        }
+
+        yield* create("valid", [folder(`${work}/api-link`)]);
+        expectInvalid(
+          yield* service
+            .update({
+              commandId: CommandId.make("command:tracked-symlink:update"),
+              projectId,
+              trackFolders: [folder(`${work}/api`)],
+            })
+            .pipe(Effect.flip),
+          "listed twice",
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("records the outcome and duration of a committed project command", () =>
@@ -1087,6 +1139,62 @@ it.effect("serializes two projects claiming the same workspace root", () =>
     yield* Deferred.succeed(releaseFirst, undefined);
     assert.equal((yield* Fiber.join(first)).id, "project:race:first");
     assert.equal((yield* Fiber.join(second))._tag, "ProjectConflictError");
+  }).pipe(Effect.provide(layerProjectServiceDependencies)),
+);
+
+it.effect("only starts one background folder scan per root while discovery is blocked", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const blocked = ProjectId.make("project:blocked");
+    const healthy = ProjectId.make("project:healthy");
+    const root = yield* fs.makeTempDirectoryScoped();
+    const rows = Arr.map([blocked, healthy] as const, (id) => ({
+      project_id: id,
+      title: id,
+      workspace_root: path.join(root, id === blocked ? "blocked" : "healthy"),
+      scripts_json: "[]",
+      created_at: "2026-10-01T00:00:00.000Z",
+      updated_at: "2026-10-01T00:00:00.000Z",
+    }));
+    yield* sql`INSERT INTO projection_projects ${sql.insert(rows)}`;
+    const entered = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const healthyScan = yield* Deferred.make<void>();
+    const restarted = yield* Deferred.make<void>();
+    let starts = 0;
+    const service = yield* ProjectService.make.pipe(
+      Effect.provideService(FileSystem.FileSystem, {
+        ...fs,
+        readFileString: Effect.fnUntraced(function* (file) {
+          if (file === path.join(root, "blocked", "supaterm.json")) {
+            starts++;
+            if (starts > 1) {
+              yield* Deferred.succeed(restarted, undefined);
+            } else {
+              yield* Deferred.succeed(entered, undefined);
+              yield* Deferred.await(release);
+            }
+          } else if (file === path.join(root, "healthy", "supaterm.json")) {
+            yield* Deferred.succeed(healthyScan, undefined);
+          }
+          return '{"ignoreRepositories":["."]}';
+        }),
+      }),
+    );
+    yield* service.getById(blocked);
+    yield* Deferred.await(entered);
+    yield* TestClock.adjust("31 seconds");
+    yield* service.getById(blocked);
+    yield* service.getById(healthy);
+    yield* Deferred.await(healthyScan);
+    assert.equal(starts, 1);
+    yield* Deferred.succeed(release, undefined);
+    yield* TestClock.adjust("31 seconds");
+    yield* service.getById(blocked);
+    yield* Deferred.await(restarted);
+    assert.equal(starts, 2);
   }).pipe(Effect.provide(layerProjectServiceDependencies)),
 );
 

@@ -30,16 +30,19 @@ export function feedbackBannerItem(
           size="xs"
           variant="ghost"
           onClick={() => {
-            void writeTextToClipboard(submission.feedbackId, "Codex feedback thread ID").catch(
-              (error: unknown) => {
-                toastManager.add({
-                  type: "error",
-                  title: m(msg("Could not copy thread ID")),
-                  description:
-                    error instanceof Error ? error.message : m(msg("An error occurred.")),
-                });
-              },
-            );
+            void writeTextToClipboard(submission.feedbackId, {
+              target: "Codex feedback thread ID",
+              unavailableMessage: msg(
+                "Clipboard API is unavailable while copying Codex feedback thread ID.",
+              ),
+              failureMessage: msg("Failed to copy Codex feedback thread ID to the clipboard."),
+            }).catch((error: unknown) => {
+              toastManager.add({
+                type: "error",
+                title: m(msg("Could not copy thread ID")),
+                description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+              });
+            });
           }}
         >
           {resolve(msg("Copy ID"))}

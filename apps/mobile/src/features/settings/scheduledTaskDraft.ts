@@ -195,7 +195,13 @@ export function changeDraftProject(
   projectId: ProjectId,
 ): ScheduledTaskDraft {
   if (projectId === draft.projectId) return draft;
-  return { ...unbindDraftFromThread(draft), projectId, repositories: undefined };
+  return {
+    ...unbindDraftFromThread(draft),
+    projectId,
+    baseRef: "",
+    repositories: undefined,
+    checkoutPath: "",
+  };
 }
 
 export function createDraft(

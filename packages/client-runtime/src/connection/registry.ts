@@ -57,6 +57,7 @@ import {
   mergeLearnedRoutes,
   routeHttpBaseUrl,
   routesAfterRemoving,
+  targetWithLabel,
   upsertRoute,
 } from "./routes.ts";
 import { msg } from "gt-i18n";
@@ -108,11 +109,16 @@ export class EnvironmentRegistry extends Context.Service<
     /**
      * Succeeds with `false` and changes nothing when the environment is
      * platform-managed, since the host owns that entry. With `knownAddressOnly`, it fails like
-     * `assertKnownAddress`, checked under the environment's lease.
+     * `assertKnownAddress`, checked under the environment's lease. A route added to a saved
+     * environment keeps the saved label unless `useRegistrationLabel` marks it as a requested edit.
      */
     readonly register: (
       registration: ConnectionRegistration,
-      options?: { readonly knownAddressOnly?: boolean },
+      options?: {
+        readonly knownAddressOnly?: boolean;
+        readonly useRegistrationLabel?: boolean;
+        readonly sshTunnelClaim?: string;
+      },
     ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
     /**
      * Fails when the route would add a new address to a saved user environment. Pairing that does
@@ -587,26 +593,37 @@ export const make = Effect.gen(function* () {
     ) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
-        detail: `That address claims to be ${saved.target.label}, which is already saved. Add it as a route from that environment's settings instead.`,
+        ...translatableDetail(
+          msg`That address claims to be ${{ host: saved.target.label }}, which is already saved. Add it as a route from that environment's settings instead.`,
+        ),
       });
     }
   });
 
   const register = Effect.fn("EnvironmentRegistry.register")(function* (
     registration: ConnectionRegistration,
-    options?: { readonly knownAddressOnly?: boolean },
+    options?: {
+      readonly knownAddressOnly?: boolean;
+      readonly useRegistrationLabel?: boolean;
+      readonly sshTunnelClaim?: string;
+    },
   ) {
     const registered = connectionRegistrationCatalogEntry(registration);
     const environmentId = registered.target.environmentId;
-    const route: ConnectionRoute = { target: registered.target, profile: registered.profile };
+    const incoming: ConnectionRoute = { target: registered.target, profile: registered.profile };
     return yield* withLeaseLock(
       environmentId,
       Effect.gen(function* () {
         if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return false;
-        if (options?.knownAddressOnly === true) yield* assertKnownAddress(route);
+        if (options?.knownAddressOnly === true) yield* assertKnownAddress(incoming);
         const previous = (yield* SubscriptionRef.get(entries)).get(environmentId);
         let entry = registered;
         if (previous !== undefined) {
+          // Keep the saved label (a local rename) unless the registration is a requested edit.
+          const route =
+            options?.useRegistrationLabel === true
+              ? incoming
+              : { ...incoming, target: targetWithLabel(incoming.target, previous.target.label) };
           const existing = connectionRoutes(previous);
           const sameAddress = findRouteToSameAddress(existing, route);
           const routes =
@@ -628,7 +645,11 @@ export const make = Effect.gen(function* () {
           }
           entry = next.entry;
         }
-        yield* registrations.register(registration, persistedRoutes(entry));
+        yield* registrations.register(
+          registration,
+          persistedRoutes(entry),
+          options?.sshTunnelClaim,
+        );
         yield* Ref.update(persistedEnvironmentIds, (current) =>
           new Set(current).add(environmentId),
         );
@@ -966,6 +987,8 @@ export const make = Effect.gen(function* () {
       readonly sourceSession: RpcSession.RpcSession;
     } & ConnectionRouteAdvertisements,
   ) {
+    // Keep lock acquisition interruptible. Once locked, publish the result of a
+    // catalog write even if the session closes while desktop IPC is pending.
     return yield* withLeaseLock(
       input.environmentId,
       Effect.gen(function* () {
@@ -1023,11 +1046,11 @@ export const make = Effect.gen(function* () {
         return Option.some(next);
       }).pipe(Effect.uninterruptible),
     ).pipe(
-      Effect.catch((error) =>
+      Effect.tapError((error) =>
         Effect.logWarning("Could not save routes learned from the environment.", {
           environmentId: input.environmentId,
           error,
-        }).pipe(Effect.as(Option.none<ConnectionCatalogEntry>())),
+        }),
       ),
     );
   });
@@ -1088,7 +1111,7 @@ export const make = Effect.gen(function* () {
     if (requestedLabel === "") {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
-        detail: "Environment label cannot be empty.",
+        ...translatableDetail(msg("Environment label cannot be empty.")),
       });
     }
     yield* withLeaseLock(
@@ -1100,7 +1123,7 @@ export const make = Effect.gen(function* () {
         if (nextLabel === undefined) {
           return yield* new ConnectionBlockedError({
             reason: "configuration",
-            detail: "Only local environments can reset their label.",
+            ...translatableDetail(msg("Only local environments can reset their label.")),
           });
         }
         const next = withEnvironmentLabel(entry, nextLabel);

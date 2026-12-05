@@ -34,6 +34,8 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { leaseRelayOrigin } from "../relay/gateway.ts";
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 
 export type ConnectionDriverProgress =
   | {
@@ -42,11 +44,13 @@ export type ConnectionDriverProgress =
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;
       readonly prepared: PreparedConnection;
+      readonly session?: RpcSession.RpcSession;
     }
   | {
       // The socket opened; the stage stays synchronizing until the first snapshot.
       readonly stage: "synchronizing";
       readonly prepared: PreparedConnection;
+      readonly session: RpcSession.RpcSession;
       readonly transportOpened: true;
     };
 
@@ -150,8 +154,14 @@ const TRANSIENT_FAILURE_RANK: Record<ConnectionTransientReason, number> = {
   "endpoint-unavailable": 2,
   "remote-unavailable": 2,
 };
+const HOST_REFUSAL_RANK = 0;
 const failureRank = (failure: ConnectionAttemptError) =>
-  failure._tag === "ConnectionBlockedError" ? 0 : TRANSIENT_FAILURE_RANK[failure.reason];
+  failure._tag === "ConnectionTransientError"
+    ? TRANSIENT_FAILURE_RANK[failure.reason]
+    : // A relay refusal cannot explain why a direct route failed.
+      failure.hop === "relay" || failure.hop === "tunnel"
+      ? HOST_REFUSAL_RANK - 1
+      : HOST_REFUSAL_RANK;
 
 /** The origin that reaches a route's address from here, through a leased relay tunnel if it has one. */
 export const leaseRouteOrigin = (route: ConnectionRoute, httpBaseUrl: string) => {
@@ -222,7 +232,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   // Each route gets its own scope so a half-open session closes before the next try.
-  const attempt = Effect.fnUntraced(function* (route: ConnectionRoute) {
+  const attempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent = false) {
     const routeScope = yield* Scope.fork(connectionScope);
     const timeout = (duration: number) =>
       Effect.timeoutOrElse({
@@ -231,7 +241,9 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
           Effect.fail(
             new ConnectionTransientError({
               reason: "timeout",
-              detail: `${route.target.label} did not respond during connection setup.`,
+              ...translatableDetail(
+                msg`${{ host: route.target.label }} did not respond during connection setup.`,
+              ),
             }),
           ),
       });
@@ -248,6 +260,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
             reportProgress({
               stage: "synchronizing",
               prepared: lease.prepared,
+              session: lease.session,
               transportOpened: true,
             }),
           ),
@@ -264,7 +277,12 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     if (result.failure.reason === "unsupported") return yield* result.failure;
     if (isHostCredentialRefusal(result.failure))
       refusedRouteIds.push(connectionRouteId(route.target));
-    if (failure === undefined || failureRank(result.failure) > failureRank(failure))
+    // A route that never answered cannot explain why a host that answered refused.
+    const hostRefused = failure !== undefined && failureRank(failure) === HOST_REFUSAL_RANK;
+    if (
+      failure === undefined ||
+      (failureRank(result.failure) > failureRank(failure) && !(silent && hostRefused))
+    )
       failure = result.failure;
     // The failed route may have opened its socket; the next route starts over.
     yield* reportProgress({ stage: "preparing" });
@@ -303,15 +321,17 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     if (Option.isSome(lease)) return lease.value;
   }
   for (const index of silent.sort((a, b) => a - b)) {
-    const lease = yield* attempt(routes[index]!);
+    const lease = yield* attempt(routes[index]!, true);
     if (Option.isSome(lease)) return lease.value;
   }
   return yield* (
     failure ??
-      new ConnectionTransientError({
-        reason: "endpoint-unavailable",
-        detail: `${entry.target.label} did not answer on any saved route.`,
-      })
+    new ConnectionTransientError({
+      reason: "endpoint-unavailable",
+      ...translatableDetail(
+        msg`${{ host: entry.target.label }} did not answer on any saved route.`,
+      ),
+    })
   );
 });
 
@@ -450,7 +470,7 @@ export const make = Effect.gen(function* () {
             : yield* resolver.prepare(routeEntry(entry, route));
         yield* reportProgress({ stage: "opening", prepared });
         const session = yield* sessions.connect(prepared);
-        yield* reportProgress({ stage: "synchronizing", prepared });
+        yield* reportProgress({ stage: "synchronizing", prepared, session });
         return { prepared, session } satisfies RouteConnection;
       }),
       reportProgress,

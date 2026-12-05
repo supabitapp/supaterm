@@ -188,6 +188,29 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       Effect.result,
     );
 
+  it.effect("keeps leading spaces only in a relative startup directory", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-cwd-spaces-" });
+      const resolveCwd = (cwd: string) =>
+        resolveServerConfig({ ...minimalWebFlags(baseDir), cwd: Option.some(cwd) }, Option.none(), {
+          prepareDirectories: false,
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              NetService.layer,
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            ),
+          ),
+          Effect.map((config) => config.cwd),
+        );
+      expect(yield* resolveCwd(" project ")).toBe(path.resolve(" project"));
+      const absolute = path.join(baseDir, "project");
+      expect(yield* resolveCwd(`  ${absolute}  `)).toBe(absolute);
+    }),
+  );
+
   it.effect("refuses a manual web launch while a lock-aware server owns the Supaterm home", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -848,6 +871,32 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     autoBootstrapProjectFromCwd: Option.none<boolean>(),
     logWebSocketEvents: Option.none<boolean>(),
   });
+
+  it.effect("uses the same unbracketed IPv6 wildcard for port selection and startup", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-ipv6-host-" })),
+      );
+      const config = yield* resolveServerConfig(
+        { ...minimalWebFlags(baseDir), port: Option.none() },
+        Option.none(),
+        {
+          selectAutomaticPort: (_preferred, host) =>
+            Effect.succeed(host === "::" ? 50_123 : 50_124),
+        },
+      ).pipe(
+        Effect.provide(
+          Layer.merge(
+            NetService.layer,
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_HOST: "[::]" } })),
+          ),
+        ),
+      );
+
+      expect(config.host).toBe("::");
+      expect(config.port).toBe(50_123);
+    }),
+  );
 
   it.effect("uses the automatic port selector only when no port is configured", () =>
     Effect.gen(function* () {

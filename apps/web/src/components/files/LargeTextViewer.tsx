@@ -1,23 +1,33 @@
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { toastManager } from "~/components/ui/toast";
+import { m } from "~/i18n/messages";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { Spinner } from "~/components/ui/spinner";
 import { parseDelimitedPreview } from "@supaterm/shared/delimitedPreview";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useClientSettings } from "~/hooks/useSettings";
 import { FileSurfaceFailure, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
-import { PREVIEW_PAGE_ROWS, type TextPreviewResult } from "./largeTextProtocol";
-import VirtualTablePreview from "./VirtualTablePreview";
-import { msg, T, useGT, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import {
+  LARGE_TEXT_MAX_COLUMNS,
+  PREVIEW_PAGE_ROWS,
+  type TextPreviewResult,
+} from "./largeTextProtocol";
 import { previewFailureText } from "./previewFailureMessages";
+import VirtualTablePreview from "./VirtualTablePreview";
 
 const FIRST_SCREEN_BYTES = 16 * 1024;
+const PREFIX_WAIT_MS = 1_000;
 
 function firstScreen(text: string, delimiter: "," | "\t" | null, complete: boolean) {
   if (!text || text.includes("\0")) return [];
   const rows = delimiter
     ? parseDelimitedPreview(text, delimiter, {
         maxRows: PREVIEW_PAGE_ROWS * 2 + 1,
-        maxColumns: 1024,
+        maxColumns: LARGE_TEXT_MAX_COLUMNS + 1,
         maxCellLength: FIRST_SCREEN_BYTES,
+        inputComplete: complete,
       }).rows
     : text
         .replace(/\r?\n$|\r$/, "")
@@ -34,6 +44,7 @@ type Meta = Extract<TextPreviewResult, { type: "meta" }>;
 function firstScreenState(text: string, delimiter: "," | "\t" | null, complete: boolean) {
   const rows = firstScreen(text, delimiter, complete);
   if (!rows.length) return null;
+  const widest = rows.reduce((max, row) => Math.max(max, row.length), 1);
   return {
     pages: new Map(
       [0, PREVIEW_PAGE_ROWS].flatMap((start) =>
@@ -45,7 +56,8 @@ function firstScreenState(text: string, delimiter: "," | "\t" | null, complete: 
     meta: {
       type: "meta",
       count: rows.length,
-      columns: rows.reduce((max, row) => Math.max(max, row.length), 1),
+      columns: Math.min(LARGE_TEXT_MAX_COLUMNS, widest),
+      columnsTruncated: widest > LARGE_TEXT_MAX_COLUMNS,
       complete: false,
     } satisfies Meta as Meta,
   };
@@ -65,6 +77,7 @@ export default function LargeTextViewer(props: {
   readonly name: string;
   readonly src?: string;
   readonly text?: string;
+  readonly truncated?: boolean;
   readonly sizeBytes?: number;
   readonly onRetry?: () => void;
   readonly copyContents?: RefObject<(() => Promise<string>) | null>;
@@ -75,6 +88,9 @@ export default function LargeTextViewer(props: {
   readonly wordWrap?: boolean;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
+  const countFormat = new Intl.NumberFormat(locale);
+  const messages = useMessages();
   const [initial] = useState(() => {
     const cached = props.src === undefined ? undefined : recentFirstScreens.get(props.src);
     return cached ? firstScreenState(cached.text, props.delimiter, cached.complete) : null;
@@ -83,7 +99,10 @@ export default function LargeTextViewer(props: {
   const [pages, setPages] = useState(initial?.pages ?? new Map<number, string[][]>());
   const [error, setError] = useState<string | null>(null);
   const worker = useRef<Worker | null>(null);
+  const workerReady = useRef(false);
+  const clipboardSession = useRef<{ writing: boolean; staged?: string }>({ writing: false });
   const copyPending = useRef<{
+    waitingForIndex: boolean;
     resolve: (text: string) => void;
     reject: (cause: Error) => void;
   } | null>(null);
@@ -107,13 +126,18 @@ export default function LargeTextViewer(props: {
       setPages(screen.pages);
       setMeta(screen.meta);
     };
+    let workerStarted = false;
+    let prefixTimer: ReturnType<typeof setTimeout> | undefined;
     const startWorker = () => {
-      if (controller.signal.aborted) return;
+      clearTimeout(prefixTimer);
+      if (workerStarted || controller.signal.aborted) return;
+      workerStarted = true;
       const engine = new Worker(new URL("./largeText.worker.ts", import.meta.url), {
         type: "module",
       });
       worker.current = engine;
       engine.addEventListener("message", (event: MessageEvent<TextPreviewResult>) => {
+        if (controller.signal.aborted) return;
         const result = event.data;
         if (result.type === "copy") {
           copyPending.current?.resolve(result.text);
@@ -124,6 +148,10 @@ export default function LargeTextViewer(props: {
           if (result.operation !== "copy") setError(previewFailureText(result));
         } else if (result.type === "meta") {
           indexed = true;
+          if (result.complete && !workerReady.current) {
+            workerReady.current = true;
+            if (copyPending.current?.waitingForIndex) engine.postMessage({ type: "copy" }, []);
+          }
           if (prefetched) {
             // Keeps the painted first screen until the worker's own pages replace it.
             prefetched = false;
@@ -157,6 +185,7 @@ export default function LargeTextViewer(props: {
         }
       });
       engine.addEventListener("error", () => {
+        if (controller.signal.aborted) return;
         copyPending.current?.reject(new Error(m(msg("The text viewer stopped."))));
         copyPending.current = null;
         setError(m(msg("Could not load the text viewer. Close the file and try again.")));
@@ -166,6 +195,7 @@ export default function LargeTextViewer(props: {
           type: "open",
           src: props.src,
           text: props.text,
+          truncated: props.truncated,
           sizeBytes: props.sizeBytes,
           delimiter: props.delimiter,
         },
@@ -187,15 +217,22 @@ export default function LargeTextViewer(props: {
     } else if (props.text !== undefined) {
       paintFirstScreen(
         props.text.slice(0, FIRST_SCREEN_BYTES),
-        props.text.length <= FIRST_SCREEN_BYTES,
+        !props.truncated && props.text.length <= FIRST_SCREEN_BYTES,
       );
       scheduleWorker();
     } else if (props.src) {
       const src = props.src;
+      // A stalled prefix must neither hold back the worker nor keep its connection busy.
+      const prefix = new AbortController();
+      controller.signal.addEventListener("abort", () => prefix.abort(), { once: true });
+      prefixTimer = setTimeout(() => {
+        prefix.abort();
+        startWorker();
+      }, PREFIX_WAIT_MS);
       void fetch(src, {
         headers: { Range: `bytes=0-${FIRST_SCREEN_BYTES - 1}` },
         cache: "no-store",
-        signal: controller.signal,
+        signal: prefix.signal,
       })
         .then(async (response) => {
           if (
@@ -218,30 +255,75 @@ export default function LargeTextViewer(props: {
     } else startWorker();
     return () => {
       controller.abort();
+      clearTimeout(prefixTimer);
       copyPending.current?.reject(new Error(m(msg("Preview closed."))));
       copyPending.current = null;
       worker.current?.terminate();
       worker.current = null;
+      workerReady.current = false;
+      clipboardSession.current = { writing: false };
       pending.current.clear();
     };
-  }, [props.src, props.text, props.delimiter, props.sizeBytes]);
-  useImperativeHandle(
-    props.copyContents,
-    () => () =>
-      new Promise<string>((resolve, reject) => {
-        if (!worker.current) {
-          reject(new Error(m(msg("The file is unavailable."))));
+  }, [props.src, props.text, props.truncated, props.delimiter, props.sizeBytes]);
+  const readContents = (waitForIndex: boolean) =>
+    new Promise<string>((resolve, reject) => {
+      if (!worker.current && !waitForIndex) {
+        reject(new Error(m(msg("The file is unavailable."))));
+        return;
+      }
+      if (copyPending.current) {
+        reject(new Error(m(msg("Another copy is in progress."))));
+        return;
+      }
+      const waitingForIndex = waitForIndex && !workerReady.current;
+      copyPending.current = { resolve, reject, waitingForIndex };
+      if (!waitingForIndex) worker.current?.postMessage({ type: "copy" }, []);
+    });
+  useImperativeHandle(props.copyContents, () => () => readContents(false), [readContents]);
+  const copyAll = async (clipboard: DataTransfer) => {
+    const session = clipboardSession.current;
+    const available = props.text ?? session.staged;
+    if (available !== undefined) {
+      clipboard.setData("text/plain", available);
+      delete session.staged;
+      return;
+    }
+    if (session.writing || copyPending.current) {
+      toastManager.add({ type: "info", title: m(msg("Another copy is in progress.")) });
+      return;
+    }
+
+    session.writing = true;
+    try {
+      const text = readContents(true);
+      if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        // Start the write within the copy gesture while the worker reads the full file.
+        const data = text.then((value) => new Blob([value], { type: "text/plain" }));
+        void data.catch(() => undefined);
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "text/plain": data })]);
+          session.writing = false;
           return;
+        } catch {
+          // A fresh native copy gesture can write the text if this async write is rejected.
         }
-        if (copyPending.current) {
-          reject(new Error(m(msg("Another copy is in progress."))));
-          return;
-        }
-        copyPending.current = { resolve, reject };
-        worker.current.postMessage({ type: "copy" }, []);
-      }),
-    [],
-  );
+      }
+      const staged = await text;
+      if (clipboardSession.current === session) {
+        session.staged = staged;
+        toastManager.add({ type: "info", title: gt`File ready to copy. Press Copy again.` });
+      }
+    } catch (cause) {
+      if (clipboardSession.current === session) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not copy file`,
+          description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
+        });
+      }
+    }
+    session.writing = false;
+  };
   if (error)
     return (
       <FileSurfaceFailure message={error} {...(props.onRetry ? { onRetry: props.onRetry } : {})} />
@@ -260,20 +342,36 @@ export default function LargeTextViewer(props: {
         {!meta.complete
           ? null
           : props.delimiter
-            ? `${gt`${plural({ count: rowCount }, { one: part`${{ formatted: rowCount.toLocaleString() }} row`, other: part`${{ formatted: rowCount.toLocaleString() }} rows` })}`} · ${gt`${plural({ count: columnCount }, { one: part`${{ formatted: columnCount.toLocaleString() }} column`, other: part`${{ formatted: columnCount.toLocaleString() }} columns` })}`}`
-            : gt`${plural({ count: meta.count }, { one: part`${{ formatted: meta.count.toLocaleString() }} line`, other: part`${{ formatted: meta.count.toLocaleString() }} lines` })}`}
+            ? `${gt`${plural(
+                { count: rowCount },
+                {
+                  one: part`${{ formatted: countFormat.format(rowCount) }} row`,
+                  other: part`${{ formatted: countFormat.format(rowCount) }} rows`,
+                },
+              )}`} · ${gt`${plural(
+                { count: columnCount },
+                {
+                  one: part`${{ formatted: countFormat.format(columnCount) }} column`,
+                  other: part`${{ formatted: countFormat.format(columnCount) }} columns`,
+                },
+              )}`}`
+            : gt`${plural(
+                { count: meta.count },
+                {
+                  one: part`${{ formatted: countFormat.format(meta.count) }} line`,
+                  other: part`${{ formatted: countFormat.format(meta.count) }} lines`,
+                },
+              )}`}
         {meta.complete && meta.sizeBytes !== undefined
-          ? ` · ${meta.sizeBytes === 0 ? gt`0 bytes` : formatAttachmentSize(meta.sizeBytes)}`
+          ? ` · ${meta.sizeBytes === 0 ? gt`0 bytes` : formatAttachmentSize(meta.sizeBytes, messages, locale)}`
           : null}
       </div>
       {!meta.complete ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-          <FileSurfaceNotice>
-            <T>Loading the rest of the file…</T>
-          </FileSurfaceNotice>
+        <div className="pointer-events-none absolute right-4 bottom-3 z-20">
+          <Spinner size="md" tone="muted" />
         </div>
       ) : null}
-      {meta.columns === 1024 ? (
+      {meta.columnsTruncated ? (
         <FileSurfaceNotice>
           <T>Showing the first 1,024 columns. Source and Save retain every column.</T>
         </FileSurfaceNotice>
@@ -282,6 +380,8 @@ export default function LargeTextViewer(props: {
         <VirtualTablePreview
           name={props.name}
           count={meta.count}
+          indexing={!meta.complete}
+          onCopyAll={copyAll}
           columns={meta.columns}
           header={header}
           source={!props.delimiter}

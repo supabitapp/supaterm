@@ -15,6 +15,7 @@ import {
   MIN_SCHEDULED_TASK_INTERVAL_MS,
   ProviderInstanceId,
   resolveEnvironmentMachineKind,
+  trimAsciiWhitespace,
 } from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
@@ -28,7 +29,7 @@ import {
   type WorktreeRepositoryChoice,
   type WorktreeRepositorySelection,
 } from "@supaterm/client-runtime/state/thread-repositories";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, plural, T, useGT, useMessages } from "gt-react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useWorktreeRepositoryChoices } from "../../hooks/useWorktreeRepositoryChoices";
@@ -387,7 +388,7 @@ function ScheduledTaskDestination({
             <ComboboxEmpty>
               <T>No threads found.</T>
             </ComboboxEmpty>
-            <ComboboxList className="max-h-72">
+            <ComboboxList scrollAreaClassName="max-h-72">
               {items.map((value, index) => (
                 <ComboboxItem key={value} index={index} value={value}>
                   <span className="block truncate">
@@ -490,7 +491,8 @@ export function AutomationEditorDialog({
     { choices: repositoryChoices, chosen: draft.repositories },
     m,
   );
-  const automaticBaseRef = draft.workspaceMode === "worktree" && !draft.baseRef.trim();
+  const automaticBaseRef =
+    draft.workspaceMode === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefs = usePaginatedBranches({
     environmentId,
     cwd: automaticBaseRef ? (selectedProject?.workspaceRoot ?? null) : null,
@@ -1067,7 +1069,13 @@ export function AutomationEditorDialog({
                     }
                   />
                   <span className="text-xs text-muted-foreground">
-                    <T>minutes</T>
+                    {gt`${plural(
+                      { count: Number(draft.intervalMinutes) },
+                      {
+                        one: "minute",
+                        other: "minutes",
+                      },
+                    )}`}
                   </span>
                 </div>
               )}

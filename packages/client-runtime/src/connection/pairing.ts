@@ -3,6 +3,8 @@ import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
@@ -13,7 +15,9 @@ import type { PairingFallback } from "./routes.ts";
 function differentMachineError(label: string) {
   return new ConnectionBlockedError({
     reason: "configuration",
-    detail: `That address reaches ${label}, a different machine. Add it as its own environment instead.`,
+    ...translatableDetail(
+      msg`That address reaches ${{ host: label }}, a different machine. Add it as its own environment instead.`,
+    ),
   });
 }
 
@@ -40,7 +44,7 @@ const reachDescriptor = Effect.fnUntraced(
       Effect.fail(
         new ConnectionTransientError({
           reason: "timeout",
-          detail: "That address did not respond during pairing.",
+          ...translatableDetail(msg("That address did not respond during pairing.")),
         }),
       ),
   }),

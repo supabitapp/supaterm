@@ -1,4 +1,7 @@
-import type { ThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
+import {
+  isThreadRowConnectionStatus,
+  type ThreadRowStatus,
+} from "@supaterm/client-runtime/state/thread-row-status";
 import { msg, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -28,10 +31,14 @@ const STATUS_LABEL_BY_STATUS: Partial<
   },
 };
 
-/** Cached work status becomes live again only after its environment connects. */
+const CONNECTION_STATUS_LABEL = {
+  connecting: msg({ context: "thread status, environment not connected" })`Connecting`,
+  reconnecting: msg({ context: "thread status, environment reconnecting" })`Reconnecting`,
+  offline: msg({ context: "thread status, environment offline" })`Offline`,
+} satisfies Partial<Record<ThreadRowStatus, string | Msg>>;
+
 export function resolveThreadListV2RowStatusLabel(
   input: {
-    readonly environmentConnected: boolean;
     readonly status: ThreadRowStatus;
     readonly isUnread: boolean;
     readonly goalActive: boolean;
@@ -39,9 +46,9 @@ export function resolveThreadListV2RowStatusLabel(
   },
   resolve: MessageResolver = m,
 ): { label: string; className: string } | undefined {
-  if (!input.environmentConnected)
+  if (isThreadRowConnectionStatus(input.status))
     return {
-      label: resolve(msg({ context: "thread status, environment not connected" })`Connecting`),
+      label: resolve(CONNECTION_STATUS_LABEL[input.status]),
       className: input.mutedClassName,
     };
   if (input.status === "waiting")

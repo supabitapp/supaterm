@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -89,6 +91,7 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
 import {
   useGitStackedAction,
@@ -260,7 +263,7 @@ function getPublishProviderReadiness(
     };
   }
   if (discovered.status !== "available") {
-    return { ready: false, hint: discovered.installHint };
+    return { ready: false, hint: sourceControlInstallHintText(discovered.installHint, resolve) };
   }
   if (discovered.auth.status === "unauthenticated") {
     return {
@@ -525,7 +528,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
       if (result._tag === "Failure") {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
-          setPublishError(error instanceof Error ? error.message : gt`An error occurred.`);
+          setPublishError(thrownErrorMessage(error, m) ?? gt`An error occurred.`);
         }
         return;
       }
@@ -607,27 +610,26 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant="warning-outline"
-                              size="micro"
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                openSourceControlSettings();
-                              }}
-                            >
-                              <T>Setup Required</T>
-                            </Button>
-                          }
-                        />
-                        <TooltipPopup side="top" align="end">
-                          {readiness.hint ??
-                            gt`Open Settings -> Source control & issues to configure this provider.`}
-                        </TooltipPopup>
-                      </Tooltip>
+                      <SharedTooltipTrigger
+                        render={
+                          <Button
+                            variant="warning-outline"
+                            size="micro"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              openSourceControlSettings();
+                            }}
+                          >
+                            <T>Setup Required</T>
+                          </Button>
+                        }
+                        label={
+                          readiness.hint ??
+                          gt`Open Settings -> Source control & issues to configure this provider.`
+                        }
+                        align="end"
+                      />
                     </div>
                   );
                 }
@@ -1212,7 +1214,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Action failed`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           timeout: errorToastTiming.timeout,
           ...(scopedToastData !== undefined ? { data: scopedToastData } : {}),
         }),
@@ -1302,7 +1304,7 @@ function CheckoutGitActionsControl({
             stackedThreadToast({
               type: "error",
               title: gt`Pull failed`,
-              description: error instanceof Error ? error.message : gt`An error occurred.`,
+              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
               timeout: errorToastTiming.timeout,
               ...(threadToastData !== undefined ? { data: threadToastData } : {}),
             }),
@@ -1374,7 +1376,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Unable to open file`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           ...(threadToastData !== undefined ? { data: threadToastData } : {}),
         }),
       );
@@ -1412,7 +1414,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Git initialization failed`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           ...(threadToastData !== undefined ? { data: threadToastData } : {}),
         }),
       );
@@ -1588,29 +1590,27 @@ function CheckoutGitActionsControl({
               </PopoverPopup>
             </Popover>
           ) : (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    data-toolbar-control=""
-                    variant="ghost"
-                    size="xs"
-                    part="primary"
-                    panel
-                    disabled={!canWriteSourceControl || isGitActionRunning || quickAction.disabled}
-                    onClick={runQuickAction}
-                  />
-                }
-              >
-                <GitQuickActionIcon
-                  quickAction={quickAction}
-                  SourceControlIcon={SourceControlIcon}
-                  className={THREAD_DETAILS_PANEL_ICON_CLASS}
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  data-toolbar-control=""
+                  variant="ghost"
+                  size="xs"
+                  part="primary"
+                  panel
+                  disabled={!canWriteSourceControl || isGitActionRunning || quickAction.disabled}
+                  onClick={runQuickAction}
                 />
-                <span className="not-sr-only ml-0 truncate">{quickAction.label}</span>
-              </TooltipTrigger>
-              <TooltipPopup side="top">{quickAction.label}</TooltipPopup>
-            </Tooltip>
+              }
+              label={quickAction.label}
+            >
+              <GitQuickActionIcon
+                quickAction={quickAction}
+                SourceControlIcon={SourceControlIcon}
+                className={THREAD_DETAILS_PANEL_ICON_CLASS}
+              />
+              <span className="not-sr-only ml-0 truncate">{quickAction.label}</span>
+            </SharedTooltipTrigger>
           )}
           {gitActionProgress ? (
             // Use the disabled menu's slot for elapsed time, preserving the status label's width.
@@ -1628,33 +1628,33 @@ function CheckoutGitActionsControl({
                   }
                 }}
               >
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <MenuTrigger
-                        render={
-                          <ThreadDetailsControl
-                            aria-label={gt`Git action options`}
-                            data-toolbar-control=""
-                            size="sm"
-                            variant="ghost"
-                            part="secondary"
-                            panel
-                          />
-                        }
-                        disabled={isGitActionRunning || !hasGitMenuContent}
-                      />
-                    }
-                  >
-                    <ChevronDownIcon
-                      aria-hidden="true"
-                      className={THREAD_DETAILS_PANEL_CHEVRON_CLASS}
+                <SharedTooltipTrigger
+                  render={
+                    <MenuTrigger
+                      render={
+                        <ThreadDetailsControl
+                          aria-label={gt`Git action options`}
+                          data-toolbar-control=""
+                          size="sm"
+                          variant="ghost"
+                          part="secondary"
+                          panel
+                        />
+                      }
+                      disabled={isGitActionRunning || !hasGitMenuContent}
                     />
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">
-                    <T>Git action options</T>
-                  </TooltipPopup>
-                </Tooltip>
+                  }
+                  label={
+                    <>
+                      <T>Git action options</T>
+                    </>
+                  }
+                >
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className={THREAD_DETAILS_PANEL_CHEVRON_CLASS}
+                  />
+                </SharedTooltipTrigger>
                 <MenuPopup align="end" anchor={panelAnchorRef} className="w-(--anchor-width)">
                   {gitItems}
                 </MenuPopup>
@@ -1956,7 +1956,7 @@ function CheckoutGitActionsControl({
               <p className="text-xs text-muted-foreground">{featureBranchUnavailableReason}</p>
             )}
           </DialogHeader>
-          <DialogFooter variant="bare" className="sm:flex-wrap sm:items-center">
+          <DialogFooter variant="bare" className="sm:items-center">
             <Button
               className="w-full sm:mr-auto sm:w-auto"
               variant="outline"

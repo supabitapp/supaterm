@@ -40,7 +40,11 @@ export function PairingLinkCreatedDialog({
     toastManager.add({ type: "success", title: m(msg("Device connected successfully")) });
   }, [connected, onClose, result]);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "pairing link or code",
+    target: {
+      target: "pairing link or code",
+      unavailableMessage: msg("Clipboard API is unavailable while copying pairing link or code."),
+      failureMessage: msg("Failed to copy pairing link or code to the clipboard."),
+    },
     onError: () =>
       toastManager.add({
         type: "error",

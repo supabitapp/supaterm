@@ -95,6 +95,7 @@ export const PreviewAutomationStatus = Schema.Struct({
         type: Schema.String,
         message: Schema.String,
         defaultValue: Schema.String,
+        authChallengeId: Schema.optional(Schema.String),
       }),
     ),
   ),
@@ -139,6 +140,7 @@ export const PreviewAutomationDialogInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
   accept: Schema.Boolean,
   promptText: Schema.optional(Schema.String),
+  authChallengeId: Schema.optional(Schema.String),
 });
 export type PreviewAutomationDialogInput = typeof PreviewAutomationDialogInput.Type;
 
@@ -356,7 +358,7 @@ export type PreviewAutomationDragInput = typeof PreviewAutomationDragInput.Type;
 
 export const PreviewAutomationUploadInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
-  paths: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(20)),
+  paths: Schema.Array(Schema.String.check(Schema.isNonEmpty())).check(Schema.isMaxLength(20)),
   selector: Schema.optional(LegacySelector),
   locator: Schema.optional(Locator).annotate({
     description: "Set files on this <input type=file> instead of the open picker.",

@@ -8,10 +8,14 @@ import {
   type DeviceSummary,
   DeviceToolUnavailableError,
   LOCAL_DEVICE_HOST_ID,
+  type ThreadId,
 } from "@supaterm/contracts";
+import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
+import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as DeviceService from "../../../device/DeviceService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -83,6 +87,9 @@ const requireDeviceAccess = McpInvocationContext.requireThreadMcpCapability("dev
   ),
 );
 
+const slicePrefix = (text: string, max: number) =>
+  text.slice(0, splitsSurrogatePair(text, max) ? max - 1 : max);
+
 export const resolveHostId = Effect.fn("handlers.resolveHostId")(function* (
   hosts: ReadonlyArray<DeviceHostSummary>,
   hostId: string | undefined,
@@ -94,10 +101,10 @@ export const resolveHostId = Effect.fn("handlers.resolveHostId")(function* (
   if (labelMatches.length === 1) return labelMatches[0]!.id;
   const candidates = labelMatches.length > 1 ? labelMatches : hosts;
   const listed = [
-    ...candidates.slice(0, 10).map((host) => `${host.label.slice(0, 64)} (${host.id})`),
+    ...candidates.slice(0, 10).map((host) => `${slicePrefix(host.label, 64)} (${host.id})`),
     ...(candidates.length > 10 ? [`${candidates.length - 10} more`] : []),
   ].join(", ");
-  const selector = hostId.slice(0, 128);
+  const selector = slicePrefix(hostId, 128);
   return yield* new DeviceToolUnavailableError({
     reason:
       labelMatches.length > 1
@@ -200,6 +207,52 @@ const pickDevice = Effect.fn("handlers.pickDevice")(function* (
   return candidates.find((device) => device.booted) ?? candidates[0]!;
 });
 
+/**
+ * agent-device refuses a device another session holds, and a thread keeps its session after its
+ * run ends. Releases the claims of threads that are no longer running and returns the rest, which
+ * may still be using it.
+ */
+const settleClaims = Effect.fn("handlers.settleClaims")(function* (opened: {
+  readonly threadId: ThreadId;
+  readonly hostId: DeviceHostId;
+  readonly deviceId: DeviceId;
+}) {
+  const devices = yield* DeviceService.DeviceService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const holders: Array<string> = [];
+  for (const claim of yield* devices.agentClaims(opened)) {
+    let holder: string | undefined;
+    // Read once the device lifecycle lock is held, so a holder that resumed while the release
+    // queued for the lock keeps its session. An unreadable thread is treated as running.
+    const idle = threads.getThreadShell(claim.threadId).pipe(
+      Effect.option,
+      Effect.map((shell) => {
+        const thread = Option.getOrUndefined(shell);
+        holder = thread ? `'${slicePrefix(thread.title, 64)}' (${thread.id})` : claim.threadId;
+        return (
+          Option.isSome(shell) &&
+          (!thread ||
+            // Work the thread resumes after keeps the device; a dev server left running does not.
+            (thread.activeRunId === null &&
+              !backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])))
+        );
+      }),
+    );
+    const released = yield* devices
+      .releaseIdleClaim(claim, idle)
+      .pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not release an idle thread's device claim", { cause }).pipe(
+            Effect.as(false),
+          ),
+        ),
+      );
+    // No holder means the claim had already retired before the check.
+    if (!released && holder) holders.push(holder);
+  }
+  return holders;
+});
+
 const toolError = (error: DeviceError | DeviceToolUnavailableError) => error;
 
 const handlers = {
@@ -216,7 +269,11 @@ const handlers = {
       }
       const hostId = yield* resolveHostId(state.hosts, input?.hostId);
       const open = state.sessions
-        .filter((session) => session.threadId === scope.thread.threadId)
+        .filter(
+          (session) =>
+            session.threadId === scope.thread.threadId &&
+            (hostId === undefined || session.hostId === hostId),
+        )
         .map((session) => ({ hostId: session.hostId, deviceId: session.deviceId }));
       return {
         hostStatuses: Object.fromEntries(
@@ -271,6 +328,7 @@ const handlers = {
         hostId: session.hostId,
         deviceId: session.deviceId,
       };
+      const holders = yield* settleClaims(opened);
       const agent = yield* devices.agentTarget(opened);
       const cloud = after.hosts.some((host) => host.id === device.hostId && host.kind === "eas");
       const targetArgs = [
@@ -288,7 +346,16 @@ const handlers = {
       return {
         device,
         agentDevice: { command, targetArgs, session: agent.session },
-        quickStart: agentDeviceQuickStart(device, [], command, cloud),
+        quickStart: [
+          ...(holders.length > 0
+            ? [
+                holders.length === 1
+                  ? `Thread ${holders[0]} also has this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for that thread.`
+                  : `Threads ${holders.join(", ")} also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.`,
+              ]
+            : []),
+          agentDeviceQuickStart(device, [], command, cloud),
+        ].join("\n"),
       };
     }).pipe(Effect.mapError(toolError)),
   ),

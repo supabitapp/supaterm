@@ -7,6 +7,8 @@ import {
   type ExecutionEnvironmentDescriptor,
 } from "@supaterm/contracts";
 
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 import { ConnectionBlockedError } from "./model.ts";
 
 export function orchestrationProtocolCompatibilityError(
@@ -19,11 +21,15 @@ export function orchestrationProtocolCompatibilityError(
   return serverProtocolVersion > ORCHESTRATION_PROTOCOL_VERSION
     ? new ConnectionBlockedError({
         reason: "unsupported",
-        detail: `This client is not supported by this server. Update your app or use a compatible release to connect to ${descriptor.label}.`,
+        ...translatableDetail(
+          msg`This client is not supported by this server. Update your app or use a compatible release to connect to ${{ host: descriptor.label }}.`,
+        ),
       })
     : new ConnectionBlockedError({
         reason: "unsupported",
-        detail: `This client requires a newer server. Update Supaterm on ${descriptor.label} to connect.`,
+        ...translatableDetail(
+          msg`This client requires a newer server. Update Supaterm on ${{ host: descriptor.label }} to connect.`,
+        ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });
 }

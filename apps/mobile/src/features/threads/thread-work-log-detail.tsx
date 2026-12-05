@@ -2,9 +2,9 @@ import { useMemo, type ReactNode } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
-import { isJavaScriptReplTool } from "@supaterm/shared/toolActivity";
 import {
   isJsonToolText,
+  toolArgumentLanguage,
   toolCallLines,
   turnItemOutputImages,
   turnItemOutputText,
@@ -23,7 +23,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import type { MarkdownImageRenderer } from "../../native/SelectableMarkdownText";
 import { cn } from "../../lib/cn";
-import { highlightCommand, type HighlightedLines } from "../../lib/highlights";
+import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
 import { formatItemFullDetail, type ThreadFeedActivity } from "../../lib/threadActivity";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useTurnItemDetail } from "../../state/queries";
@@ -68,15 +68,11 @@ function HighlightedCodeText({
   readonly code: string;
   readonly lines: HighlightedLines | null;
 }) {
-  let offset = 0;
-  const highlighted = lines?.flatMap((line, lineIndex) => {
+  const highlighted = (lines ? withTokenStarts(lines) : undefined)?.flatMap((line, lineIndex) => {
     const separator = lineIndex > 0 ? "\n" : "";
-    offset += separator.length;
     return [
       separator,
-      ...line.map((token) => {
-        const start = offset;
-        offset += token.content.length;
+      ...line.map(({ token, start }) => {
         // Plain RN Text inherits the mono font; AppText would reset it to sans.
         return (
           <RNText key={start} style={token.color ? { color: token.color } : undefined}>
@@ -127,14 +123,15 @@ export function ThreadWorkLogDetail(props: {
           : shownItem.type === "web_search"
             ? toolCallLines({ args: { query: shownItem.patterns?.join(", ") } })
             : null;
-  const highlightsCode =
-    shownItem.type === "dynamic_tool" && isJavaScriptReplTool(shownItem.toolName);
   const failedExitCode =
     call && shownItem.type === "command_execution" && shownItem.exitCode
       ? shownItem.exitCode
       : null;
   const fullDetail =
-    !reasoning && !call && !row.workEntry.questionAnswer
+    !reasoning &&
+    !call &&
+    !row.workEntry.questionAnswer &&
+    !(shownItem.type === "notification" && row.fetchesDetail)
       ? fetchedItem && !isRead
         ? formatItemFullDetail(row.projectedItem, fetchedItem)
         : row.getFullDetail()
@@ -147,7 +144,11 @@ export function ThreadWorkLogDetail(props: {
       ? turnItemOutputText(shownItem)
       : fetchedItem
         ? (turnItemOutputText(fetchedItem) ??
-          (outputImages.length > 0 || viewedImagePath ? null : gt`No output.`))
+          (fetchedItem.type === "notification"
+            ? fetchedItem.summary
+            : outputImages.length > 0 || viewedImagePath
+              ? null
+              : gt`No output.`))
         : fetchedDetail.error
           ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
           : row.fetchesDetail
@@ -200,47 +201,50 @@ export function ThreadWorkLogDetail(props: {
               <CommandCodeText key="command" command={call.command} theme={props.themeAppearance} />
             ) : null,
             ...withOccurrenceKeys(
-              [
-                ...(call.args ?? []).map(([key, value]) => {
-                  const language: "html" | "typescript" | "json" | null =
-                    key === "html"
-                      ? "html"
-                      : key === "code" && highlightsCode
-                        ? "typescript"
-                        : isJsonToolText(value)
-                          ? "json"
-                          : null;
-                  return language ? { name: key, code: value, language } : `${key} ${value}`;
-                }),
-                call.argsText,
-              ].flatMap((line) => (line ? [line] : [])),
-              (line) => (typeof line === "string" ? line : `${line.name} ${line.code}`),
-            ).map(({ item: line, key }) =>
-              typeof line === "string" ? (
+              [...(call.args ?? []), call.argsText].flatMap((line) => (line ? [line] : [])),
+              (line) => (typeof line === "string" ? line : `${line.key} ${line.text}`),
+            ).map(({ item: line, key }) => {
+              if (typeof line === "string") {
+                return (
+                  <Text
+                    key={key}
+                    selectable
+                    className="font-mono text-2xs leading-normal text-foreground"
+                  >
+                    {isJsonToolText(line) ? (
+                      <ToolCodeText code={line} language="json" theme={props.themeAppearance} />
+                    ) : (
+                      line
+                    )}
+                  </Text>
+                );
+              }
+              const language = toolArgumentLanguage(
+                line,
+                shownItem.type === "dynamic_tool" ? shownItem : undefined,
+              );
+              const value = language ? (
+                <ToolCodeText code={line.text} language={language} theme={props.themeAppearance} />
+              ) : (
+                line.text
+              );
+              return language && !line.inlineJson ? (
+                <View key={key}>
+                  <Text className="font-mono text-2xs leading-normal text-foreground-muted">
+                    {line.key}
+                  </Text>
+                  {value}
+                </View>
+              ) : (
                 <Text
                   key={key}
                   selectable
                   className="font-mono text-2xs leading-normal text-foreground"
                 >
-                  {isJsonToolText(line) ? (
-                    <ToolCodeText code={line} language="json" theme={props.themeAppearance} />
-                  ) : (
-                    line
-                  )}
+                  {line.key} {value}
                 </Text>
-              ) : (
-                <View key={key}>
-                  <Text className="font-mono text-2xs leading-normal text-foreground-muted">
-                    {line.name}
-                  </Text>
-                  <ToolCodeText
-                    code={line.code}
-                    language={line.language}
-                    theme={props.themeAppearance}
-                  />
-                </View>
-              ),
-            ),
+              );
+            }),
           ]
         ) : fullDetail ? (
           <Text selectable className="font-mono text-2xs leading-normal text-foreground-muted">

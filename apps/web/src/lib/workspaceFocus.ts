@@ -159,13 +159,16 @@ export function createWorkspaceFocusController(doc: Document) {
   };
   doc.addEventListener("focusin", remember);
 
-  const focusArea = (area: HTMLElement, restore = true) => {
+  const focusArea = (area: HTMLElement, restore = true, keepScroll = false) => {
     const key = area.dataset.workspaceFocusKey ?? areaKey(area);
     const previous = restore ? lastFocused.get(key) : undefined;
+    // Recovering from a removed row lands on a control already in view instead of
+    // scrolling the list back to its first one.
     const belongs = (element: HTMLElement) =>
       workspaceArea(element) === area &&
       isWorkspaceElementVisible(element) &&
-      !element.matches(":disabled");
+      !element.matches(":disabled") &&
+      (!keepScroll || element === area || isInScrollView(element));
     const preferred = Array.from(
       area.querySelectorAll<HTMLElement>(
         '[data-workspace-focus-default], [data-sidebar-row][aria-current="page"], [data-settings-section][aria-current="page"], .xterm-helper-textarea, [contenteditable="true"]',
@@ -219,7 +222,7 @@ export function createWorkspaceFocusController(doc: Document) {
       const root = target.getRootNode();
       const active = root instanceof ShadowRoot ? root.activeElement : doc.activeElement;
       if (active === target || (active && target.contains(active))) {
-        if (target !== area && !isConversation) revealInScrollers(target);
+        if (target !== area && !isConversation && !keepScroll) revealInScrollers(target);
         // Focusing the already focused area fires no focusin, as when F6 has nowhere else to go.
         if (standsInFor(target, area)) markKeyboardArea(target);
         return true;
@@ -227,7 +230,7 @@ export function createWorkspaceFocusController(doc: Document) {
     }
     return false;
   };
-  const focus = (name: string, restore = true, selector?: string) => {
+  const focus = (name: string, restore = true, selector?: string, keepScroll = false) => {
     const areas = Array.from(doc.querySelectorAll<HTMLElement>(AREA_SELECTOR)).filter(
       isWorkspaceElementVisible,
     );
@@ -253,7 +256,7 @@ export function createWorkspaceFocusController(doc: Document) {
       target.focus({ preventScroll: true });
       return doc.activeElement === target;
     }
-    return focusArea(area, restore);
+    return focusArea(area, restore, keepScroll);
   };
   const move = (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
     // HTML context menus close on blur, unlike modal dialogs and Base UI popups.
@@ -321,6 +324,9 @@ export function createWorkspaceFocusController(doc: Document) {
         )
       : undefined;
     const label = lost.getAttribute("aria-label");
+    // Removal fires focusout while the row is still laid out, so its list and place are known.
+    const list = scrollingAncestors(lost)[0];
+    const lostTop = lost.getBoundingClientRect().top;
     requestAnimationFrame(() => {
       if (
         doc.activeElement !== doc.body ||
@@ -338,8 +344,25 @@ export function createWorkspaceFocusController(doc: Document) {
           isWorkspaceElementVisible(element) &&
           !element.matches(":disabled"),
       );
+      const distance = (element: HTMLElement) =>
+        Math.abs(element.getBoundingClientRect().top - lostTop);
+      const neighbour =
+        !lost.isConnected && list?.isConnected && lostArea?.dataset.workspaceArea !== "conversation"
+          ? Array.from(list.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+              .filter(
+                (element) =>
+                  element.tabIndex >= 0 &&
+                  isWorkspaceElementVisible(element) &&
+                  isInScrollView(element),
+              )
+              .reduce<HTMLElement | undefined>(
+                (best, element) => (!best || distance(element) < distance(best) ? element : best),
+                undefined,
+              )
+          : undefined;
       if (remounted) remounted.focus({ preventScroll: true });
-      else if (!recoveryArea || !focus(recoveryArea)) {
+      else if (neighbour) neighbour.focus({ preventScroll: true });
+      else if (!recoveryArea || !focus(recoveryArea, true, undefined, true)) {
         if (dialog && isWorkspaceElementVisible(dialog)) dialog.focus({ preventScroll: true });
         // A dialog without a tabindex cannot take focus.
         if (doc.activeElement !== dialog) focus("content");

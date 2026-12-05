@@ -13,6 +13,7 @@ import { serializeAssistantCitation } from "./assistantCitations.ts";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
+  composerContextProviderTextForDisplay,
   environmentContextRecord,
   formatComposerContextHref,
   formatComposerContextReference,
@@ -92,6 +93,28 @@ describe("labels and reference links", () => {
       source: reference,
       start: 1,
     });
+  });
+
+  it("ignores context links inside fenced code blocks", () => {
+    const example = "[example](supaterm-context://v1/file/demo)";
+    const live = "[live](supaterm-context://v1/file/live)";
+    for (const block of [
+      `~~~md\r\n${example}\r\n~~~`,
+      `> \`\`\`md\n> ${example}\n> \`\`\``,
+      `- \`\`\`md\n  ${example}\n  \`\`\``,
+    ]) {
+      const text = `${block}\n${live}`;
+      const occurrences = collectComposerContextReferences(text);
+      expect(
+        occurrences.map((o) => o.contextId),
+        JSON.stringify(block),
+      ).toEqual(["live"]);
+      expect(text.slice(occurrences[0]!.start, occurrences[0]!.end)).toBe(live);
+    }
+    // An unclosed fence runs to the end, where a newly attached chip lands.
+    expect(
+      collectComposerContextReferences(`\`\`\`md\nfoo() ${live}`).map((o) => o.contextId),
+    ).toEqual(["live"]);
   });
 
   it("recognizes a prompt made only of image references", () => {
@@ -466,6 +489,31 @@ describe("provider projection", () => {
     expect(projected).not.toMatch(/https?:/);
   });
 
+  it("shows a context-tag label without its envelope in answer display text", () => {
+    const annotation: ComposerContextRecord = {
+      version: 1,
+      contextId: ctx("preview-annotation_a1"),
+      kind: "preview-annotation",
+      label: "Fix <CONTEXT> and </supaterm_context> parsing",
+      annotationId: "a1",
+      pageUrl: "http://localhost:3000/",
+      pageTitle: "Home",
+      comment: "Fix <CONTEXT> and </supaterm_context> parsing",
+      targetSummary: "Page",
+      styleChanges: [],
+      elements: [],
+    };
+    const projected = projectComposerContextForProvider({
+      text: `see ${formatComposerContextReference(annotation)}`,
+      records: [annotation],
+    });
+    expect(composerContextProviderTextForDisplay(projected)).toBe(
+      "see [Preview annotation: Fix <CONTEXT> and </supaterm_context> parsing]",
+    );
+    const literal = projected.replace("&lt;CONTEXT>", "&lt;div>");
+    expect(composerContextProviderTextForDisplay(literal)).toBe(literal);
+  });
+
   it("marks duplicate identities unavailable instead of choosing one payload", () => {
     const projected = projectComposerContextForProvider({
       text: "[log](supaterm-context://v1/terminal/ctx_t)",
@@ -474,6 +522,71 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="terminal" id="ctx_t" unavailable="true"/>');
     expect(projected).not.toContain("another payload");
     expect(projected).not.toContain("boom");
+  });
+
+  it("sends a BOM-prefixed fenced context link example as written", () => {
+    const text = "\uFEFF```md\n[example](supaterm-context://v1/file/demo)\n```";
+    expect(projectComposerContextForProvider({ text, records: [] })).toBe(text);
+  });
+
+  it("keeps fenced context link examples literal while projecting prose references", () => {
+    const link = "[example](supaterm-context://v1/file/demo)";
+    const fenced = `\`\`\`md\n${link}\n\`\`\``;
+    expect(projectComposerContextForProvider({ text: fenced, records: [] })).toBe(fenced);
+    const withControl = `${fenced}\n${link}`;
+    expect(projectComposerContextForProvider({ text: withControl, records: [] })).toBe(
+      `${fenced}\n[File: example; ref=demo]\n\n<supaterm_context version="1">\n<context kind="file" id="demo" unavailable="true"/>\n</supaterm_context>`,
+    );
+    // An unclosed fence ends with its list item, and a four-space indent opens no fence.
+    for (const before of ["- ~~~md\n  example", "    ~~~"]) {
+      expect(projectComposerContextForProvider({ text: `${before}\n\n${link}`, records: [] })).toBe(
+        `${before}\n\n[File: example; ref=demo]\n\n<supaterm_context version="1">\n<context kind="file" id="demo" unavailable="true"/>\n</supaterm_context>`,
+      );
+    }
+    // A fence-like last line indented four spaces is content, so the fence is still open.
+    for (const open of [`\`\`\`\n${link}\n    \`\`\``, `> \`\`\`\n> ${link}\n>     \`\`\``]) {
+      expect(projectComposerContextForProvider({ text: open, records: [] }), open).toContain(
+        "[File: example; ref=demo]",
+      );
+    }
+    const threeSpaceCloser = `\`\`\`\n${link}\n   \`\`\``;
+    expect(projectComposerContextForProvider({ text: threeSpaceCloser, records: [] })).toBe(
+      threeSpaceCloser,
+    );
+  });
+
+  it("keeps inline-code context link examples literal while projecting prose references", () => {
+    const link = "[example](supaterm-context://v1/file/demo)";
+    const inline = `Show the literal syntax: \`${link}\``;
+    expect(projectComposerContextForProvider({ text: inline, records: [] })).toBe(inline);
+    expect(projectComposerContextForProvider({ text: `${inline} ${link}`, records: [] })).toBe(
+      `${inline} [File: example; ref=demo]\n\n<supaterm_context version="1">\n<context kind="file" id="demo" unavailable="true"/>\n</supaterm_context>`,
+    );
+    // A backtick in a chip's own label can pair with one outside it without hiding the chip.
+    for (const [text, marker] of [
+      ["[a`b](supaterm-context://v1/file/demo) then `c`", "[File: a`b; ref=demo] then `c`"],
+      [
+        "Review `unfinished [draft`notes.md](supaterm-context://v1/file/demo) please",
+        "Review `unfinished [File: draft`notes.md; ref=demo] please",
+      ],
+    ] as const) {
+      expect(projectComposerContextForProvider({ text, records: [] }).split("\n")[0]).toBe(marker);
+    }
+    // A chip the user wrapped in backticks still carries its attached record.
+    const chip = projectComposerContextForProvider({
+      text: inline,
+      records: [
+        {
+          version: 1,
+          kind: "mention",
+          contextId: ctx("demo"),
+          label: "example",
+          path: "src/example.ts",
+        },
+      ],
+    });
+    expect(chip).toContain("`[Mention: example; ref=demo]`");
+    expect(chip).toContain("path: src/example.ts");
   });
 });
 

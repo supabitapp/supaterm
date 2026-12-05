@@ -10,10 +10,10 @@ import * as GitLab from "@supaterm/source-control-gitlab/shared/definition";
 export { canonicalizePullRequestUrl as canonicalizeGitCafePullRequestUrl } from "@supaterm/source-control-gitcafe/shared/definition";
 
 /**
- * GitHub comes first to preserve the client default for repositories with an unknown host.
- * GitCafe and Cursor Origin claim URLs first because GitHub and Forgejo accept the same routes on
- * any hostname.
- * Remote recognition needs its own order because host labels can overlap (`gitea.github.example`).
+ * GitHub comes first as the client default for unknown hosts. GitCafe and Cursor Origin claim URLs
+ * first: GitHub and Forgejo accept the same routes on any hostname. GitLab's `/-/` routes claim
+ * before GitHub's, which a nested project path can also match. Remote recognition needs its own
+ * order because host labels can overlap (`gitea.github.example`).
  */
 export const builtInSourceControlDefinitions = makeSourceControlDefinitionRegistry(
   [
@@ -30,6 +30,7 @@ export const builtInSourceControlDefinitions = makeSourceControlDefinitionRegist
       GitCafe.definition.kind,
       CursorOrigin.definition.kind,
       AzureDevOps.definition.kind,
+      GitLab.definition.kind,
     ],
     recognizeRemotesIn: [
       GitCafe.definition.kind,

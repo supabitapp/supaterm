@@ -153,7 +153,13 @@ export function pullRequestChecksSummary(
   if (required)
     return {
       label: resolve(
-        msg`${plural({ count: required }, { one: part`${{ count: required }} need attention`, other: part`${{ count: required }} need attention` })}`,
+        msg`${plural(
+          { count: required },
+          {
+            one: part`${{ count: required }} needs attention`,
+            other: part`${{ count: required }} need attention`,
+          },
+        )}`,
       ),
       title: resolve(msg("Checks need attention")),
       count: resolve(

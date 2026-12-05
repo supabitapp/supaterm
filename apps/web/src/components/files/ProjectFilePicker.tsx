@@ -12,6 +12,7 @@ import { type CommandPaletteActionItem } from "../CommandPalette.logic";
 import { CommandPaletteResults } from "../CommandPaletteResults";
 import {
   getProjectFilePickerMatches,
+  groupMatchRanges,
   PROJECT_FILE_PICKER_RESULT_LIMIT,
 } from "./ProjectFilePicker.logic";
 import { useProjectFilePickerQuery } from "./projectFilesQueryState";
@@ -30,17 +31,17 @@ function HighlightedFuzzyText(props: {
   if (!props.active) return props.value;
 
   const parts: ReactNode[] = [];
-  let start = 0;
-  for (const index of props.indices) {
-    if (start < index) parts.push(props.value.slice(start, index));
+  let cursor = 0;
+  for (const [start, end] of groupMatchRanges(props.indices)) {
+    if (cursor < start) parts.push(props.value.slice(cursor, start));
     parts.push(
-      <strong className="font-semibold text-foreground" key={index}>
-        {props.value[index]}
+      <strong className="font-semibold text-foreground" key={start}>
+        {props.value.slice(start, end)}
       </strong>,
     );
-    start = index + 1;
+    cursor = end;
   }
-  if (start < props.value.length) parts.push(props.value.slice(start));
+  if (cursor < props.value.length) parts.push(props.value.slice(cursor));
 
   return <span className="text-muted-foreground">{parts}</span>;
 }
@@ -119,6 +120,11 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     },
   }));
 
+  // Kept rows never re-trigger the primitive's auto-highlight event, so default to the first row.
+  const activeItemValue = items.some((item) => item.value === highlightedItemValue)
+    ? highlightedItemValue
+    : (items[0]?.value ?? null);
+
   const emptyStateMessage = getEmptyStateMessage(query, result.error, result.isPending, messages);
 
   return (
@@ -129,6 +135,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
       footerActionLabel={gt`Open file`}
       inputProps={{ placeholder: gt`Search files…` }}
       mode="none"
+      items={items.map((item) => item.value)}
       onItemHighlighted={(value) => {
         setHighlightedItemValue(typeof value === "string" ? value : null);
       }}
@@ -144,11 +151,11 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         groups={
           items.length > 0 ? [{ value: "project-files", label: target.projectName, items }] : []
         }
-        highlightedItemValue={highlightedItemValue}
+        highlightedItemValue={activeItemValue}
         isActionsOnly={false}
         keybindings={keybindings}
         onExecuteItem={(item) => {
-          if (item.kind !== "action") return;
+          if (item.kind !== "action" || result.isPending) return;
           props.setOpen(false);
           void item.run();
         }}

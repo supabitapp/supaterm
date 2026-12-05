@@ -2,17 +2,12 @@ import { resolveLocaleSelection } from "@supaterm/client-runtime/locales";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { getNativeLocales, GTProvider, initializeGT, useLocale } from "gt-react-native";
-import { createContext, use, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
+import { FormattingLocaleContext } from "./formattingLocale";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
-
-const FormattingLocaleContext = createContext(DEFAULT_LOCALE);
-
-export function useFormattingLocale(): string {
-  return use(FormattingLocaleContext);
-}
 
 // Committed catalogs, so forks and offline installs never reach GT's CDN. English is the source.
 // Required on demand: Metro runs every statically imported module at startup, and only one

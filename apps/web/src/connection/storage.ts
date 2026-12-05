@@ -14,6 +14,7 @@ import {
   setRoutesInCatalog,
   replaceCatalogValue,
   Persistence,
+  ThreadTriageOutboxStore,
   makeStoredShellSnapshotEncoder,
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
@@ -43,6 +44,7 @@ import * as Stream from "effect/Stream";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
+import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "supaterm:connection-runtime";
 const DATABASE_VERSION = 5;
@@ -94,40 +96,71 @@ const encodeStoredServerConfig = Schema.encodeEffect(StoredServerConfigJson);
 const decodeStoredVcsRefs = Schema.decodeUnknownEffect(StoredVcsRefsJson);
 const encodeStoredVcsRefs = Schema.encodeEffect(StoredVcsRefsJson);
 
-function catalogError(operation: string, cause: unknown) {
+const CATALOG_FAILURE = {
+  open: ({ cause }: { cause: string }) =>
+    msg`Could not open the local connection catalog: ${{ cause }}`,
+  read: ({ cause }: { cause: string }) =>
+    msg`Could not read the local connection catalog: ${{ cause }}`,
+  write: ({ cause }: { cause: string }) =>
+    msg`Could not write the local connection catalog: ${{ cause }}`,
+  remove: ({ cause }: { cause: string }) =>
+    msg`Could not remove the local connection catalog: ${{ cause }}`,
+  decode: ({ cause }: { cause: string }) =>
+    msg`Could not decode the local connection catalog: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) =>
+    msg`Could not encode the local connection catalog: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) =>
+    msg`Could not load the local connection catalog: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) =>
+    msg`Could not save the local connection catalog: ${{ cause }}`,
+  "save pull request routing permissions in": ({ cause }: { cause: string }) =>
+    msg`Could not save pull request routing permissions in the local connection catalog: ${{ cause }}`,
+};
+
+function catalogError(operation: keyof typeof CATALOG_FAILURE, cause: unknown) {
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: `Could not ${operation} the local connection catalog: ${String(cause)}`,
+    detail: m(CATALOG_FAILURE[operation]({ cause: String(cause) })),
   });
 }
 
-function persistenceError(
-  operation:
-    | "list-targets"
-    | "list-disabled-targets"
-    | "list-platform-labels"
-    | "register-connection"
-    | "set-connection-routes"
-    | "remove-connection"
-    | "set-connection-enabled"
-    | "set-platform-label"
-    | "load-shell"
-    | "save-shell"
-    | "load-thread"
-    | "save-thread"
-    | "remove-thread"
-    | "load-server-config"
-    | "save-server-config"
-    | "load-vcs-refs"
-    | "save-vcs-refs"
-    | "remove-vcs-refs"
-    | "clear-vcs-refs"
-    | "clear-environment",
-  cause: unknown,
-) {
+const PERSISTENCE_FAILURE = {
+  "list-targets": ({ cause }: { cause: string }) => msg`Could not list targets: ${{ cause }}`,
+  "list-disabled-targets": ({ cause }: { cause: string }) =>
+    msg`Could not list disabled targets: ${{ cause }}`,
+  "list-platform-labels": ({ cause }: { cause: string }) =>
+    msg`Could not list platform labels: ${{ cause }}`,
+  "register-connection": ({ cause }: { cause: string }) =>
+    msg`Could not register connection: ${{ cause }}`,
+  "set-connection-routes": ({ cause }: { cause: string }) =>
+    msg`Could not set connection routes: ${{ cause }}`,
+  "remove-connection": ({ cause }: { cause: string }) =>
+    msg`Could not remove connection: ${{ cause }}`,
+  "set-connection-enabled": ({ cause }: { cause: string }) =>
+    msg`Could not set connection enabled: ${{ cause }}`,
+  "set-platform-label": ({ cause }: { cause: string }) =>
+    msg`Could not set platform label: ${{ cause }}`,
+  "load-shell": ({ cause }: { cause: string }) => msg`Could not load shell: ${{ cause }}`,
+  "save-shell": ({ cause }: { cause: string }) => msg`Could not save shell: ${{ cause }}`,
+  "load-thread": ({ cause }: { cause: string }) => msg`Could not load thread: ${{ cause }}`,
+  "save-thread": ({ cause }: { cause: string }) => msg`Could not save thread: ${{ cause }}`,
+  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove thread: ${{ cause }}`,
+  "load-server-config": ({ cause }: { cause: string }) =>
+    msg`Could not load server config: ${{ cause }}`,
+  "save-server-config": ({ cause }: { cause: string }) =>
+    msg`Could not save server config: ${{ cause }}`,
+  "load-vcs-refs": ({ cause }: { cause: string }) => msg`Could not load vcs refs: ${{ cause }}`,
+  "save-vcs-refs": ({ cause }: { cause: string }) => msg`Could not save vcs refs: ${{ cause }}`,
+  "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Could not remove vcs refs: ${{ cause }}`,
+  "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Could not clear vcs refs: ${{ cause }}`,
+  "clear-environment": ({ cause }: { cause: string }) =>
+    msg`Could not clear environment: ${{ cause }}`,
+};
+
+function persistenceError(operation: keyof typeof PERSISTENCE_FAILURE, cause: unknown) {
   return new Persistence.ConnectionPersistenceError({
     operation,
-    message: `Could not ${operation.replaceAll("-", " ")}: ${String(cause)}`,
+    message: m(PERSISTENCE_FAILURE[operation]({ cause: String(cause) })),
   });
 }
 
@@ -497,7 +530,10 @@ const encodeCatalog = Effect.fn("web.connectionStorage.encodeCatalog")(function*
 
 export interface CatalogBackend {
   readonly read: Effect.Effect<string | null, ConnectionTransientError>;
-  readonly write: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
+  readonly write: (
+    raw: string,
+    sshTunnelClaim?: string,
+  ) => Effect.Effect<void, ConnectionTransientError>;
   readonly quarantine?: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
 }
 
@@ -509,9 +545,9 @@ export function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
         try: () => bridge.getConnectionCatalog(),
         catch: (cause) => catalogError("load", cause),
       }),
-      write: (raw) =>
+      write: (raw, sshTunnelClaim) =>
         Effect.tryPromise({
-          try: () => bridge.setConnectionCatalog(raw),
+          try: () => bridge.setConnectionCatalog(raw, sshTunnelClaim),
           catch: (cause) => catalogError("save", cause),
         }).pipe(
           Effect.flatMap((stored) =>
@@ -542,6 +578,7 @@ interface CatalogStore {
   readonly read: Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
   readonly update: (
     transform: (catalog: ConnectionCatalogDocumentType) => ConnectionCatalogDocumentType,
+    sshTunnelClaim?: string,
   ) => Effect.Effect<void, ConnectionTransientError>;
 }
 
@@ -593,11 +630,11 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
 
   const read = lock.withPermits(1)(loadUnlocked());
   const update: CatalogStore["update"] = Effect.fn("web.connectionStorage.updateCatalog")(
-    function* (transform) {
+    function* (transform, sshTunnelClaim) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
           const next = transform(yield* loadUnlocked());
-          yield* backend.write(yield* encodeCatalog(next));
+          yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
         }),
       );
@@ -769,9 +806,12 @@ export const layer = Layer.effectContext(
         },
       ),
       register: Effect.fn("Persistence.ConnectionRegistrationStore.register")(
-        function (registration, routes) {
+        function (registration, routes, sshTunnelClaim) {
           return catalog
-            .update((document) => registerConnectionInCatalog(document, registration, routes))
+            .update(
+              (document) => registerConnectionInCatalog(document, registration, routes),
+              sshTunnelClaim,
+            )
             .pipe(Effect.mapError((cause) => persistenceError("register-connection", cause)));
         },
       ),
@@ -1120,6 +1160,7 @@ export const layer = Layer.effectContext(
       Context.add(ProfileStore.ConnectionProfileStore, profileStore),
       Context.add(CredentialStore.ConnectionCredentialStore, credentialStore),
       Context.add(Persistence.EnvironmentCacheStore, cacheStore),
+      Context.add(ThreadTriageOutboxStore, browserThreadTriageOutboxStore),
       Context.add(EnvironmentQueryStore, queryStore),
     );
   }),

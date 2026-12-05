@@ -247,6 +247,7 @@ const RawWorkflowRunsSchema = Schema.Struct({
   workflow_runs: Schema.Array(
     Schema.Struct({
       id: Schema.Int,
+      pull_requests: Schema.optional(Schema.Array(Schema.Struct({ number: Schema.Int }))),
       name: Schema.optional(Schema.NullOr(Schema.String)),
       html_url: Schema.optional(Schema.NullOr(Schema.String)),
       status: Schema.optional(Schema.NullOr(Schema.String)),
@@ -419,6 +420,7 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
 }
 
 export interface GitHubWorkflowRunApproval {
+  readonly pullRequestNumbers: ReadonlyArray<number>;
   readonly id: number;
   readonly name: string;
   readonly url: string | null;
@@ -1252,6 +1254,7 @@ export function decodeWorkflowRunsJson(
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
   return Result.succeed({
     runs: decoded.success.workflow_runs.map((run) => ({
+      pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
       id: run.id,
       name: trimmed(run.name) ?? `Workflow run ${run.id}`,
       url: trimmed(run.html_url),
@@ -1279,6 +1282,7 @@ export function decodeUnfinishedWorkflowRunsJson(
     decoded.success.workflow_runs
       .filter((run) => UNFINISHED_WORKFLOW_RUN_STATUSES.has(run.status ?? ""))
       .map((run) => ({
+        pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
         id: run.id,
         name: trimmed(run.name) ?? `Workflow run ${run.id}`,
         url: trimmed(run.html_url),
@@ -1352,6 +1356,9 @@ export function toPullRequestCommitStats(result: PullRequestCommitStats.Result) 
               {
                 additions: Math.max(0, commit.additions),
                 deletions: Math.max(0, commit.deletions),
+                ...(commit.changedFilesIfAvailable === null
+                  ? {}
+                  : { changedFiles: Math.max(0, commit.changedFilesIfAvailable) }),
               },
             ] as const,
           ]
@@ -1509,7 +1516,7 @@ type ReviewThreadsPullRequest = NonNullable<
 function toReviewThreadEntries(threads: ReviewThreadPage, viewer: string | null) {
   const threadNodes = nodesOf(threads);
   const entries = threadNodes.flatMap((thread): ReadonlyArray<GitHubReviewThreadEntry> => {
-    const path = trimmed(thread.path);
+    const path = thread.path || null;
     const id = trimmed(thread.id);
     const loaded = nodesOf(thread.comments);
     // Hidden comments are left out, as in `toComments`; a thread with none left is dropped.
@@ -1968,9 +1975,10 @@ function toFilesPatch(entries: ReadonlyArray<unknown>): GitHubPullRequestFilesPa
       // A file with no hunks is still a file that changed: a pure rename has none to give, and
       // a binary one has none that can be shown. Both are listed, and only the second is a hole
       // in the patch — leaving them out entirely would drop them from the change altogether.
+      // GitHub's larger file pages also drop a modified file's patch and report it as 0/0.
       const additions = value.additions ?? 0;
       const deletions = value.deletions ?? 0;
-      if (additions + deletions > 0) {
+      if (additions + deletions > 0 || status === "modified") {
         truncated = true;
         omittedFileStats.push({ path: value.filename, additions, deletions });
       }

@@ -1,12 +1,20 @@
 import { CheckIcon } from "@supaterm/icons";
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  isValidElement,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
 import { Button, type ButtonSize, type ButtonVariant } from "./ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { useSharedTooltip, withSharedTooltip } from "./ui/shared-tooltip";
+import { Tooltip, TooltipPopup, TooltipShortcutLabel, TooltipTrigger } from "./ui/tooltip";
 
 const ICON_SWAP_CLASS =
   "col-start-1 row-start-1 transition-[opacity,scale,filter] duration-200 ease-drawer motion-reduce:transition-none";
@@ -109,9 +117,24 @@ export function InlineConfirmTooltip({
   armedTip: ReactNode;
   /** The key for the unarmed action; the armed confirmation shows none. */
   shortcut?: string | null | undefined;
-  side?: ComponentProps<typeof TooltipPopup>["side"];
+  side?: "top" | "bottom" | "left" | "right";
   children?: ReactNode;
 }) {
+  const label = armed ? armedTip : tip;
+  const labelShortcut = armed ? null : (shortcut ?? null);
+  const sharedTooltip = useSharedTooltip({
+    render: () => <TooltipShortcutLabel shortcut={labelShortcut}>{label}</TooltipShortcutLabel>,
+    contentKey: label,
+    side,
+  });
+  if (sharedTooltip && isValidElement(render)) {
+    const closesOnClick = armed || !required;
+    return withSharedTooltip(
+      render,
+      closesOnClick ? sharedTooltip : { ...sharedTooltip, onPointerDown: () => {} },
+      children,
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger closeOnClick={armed || !required} render={render}>

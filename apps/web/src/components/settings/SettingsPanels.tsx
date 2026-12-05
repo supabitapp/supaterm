@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
 import { NotificationSettings } from "./NotificationSettings";
@@ -71,7 +73,9 @@ import { ensureLocalApi, readLocalApi } from "../../localApi";
 import { formatBytes } from "../../lib/formatBytes";
 import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
@@ -219,7 +223,10 @@ function AboutVersionSection() {
           stackedThreadToast({
             type: "error",
             title: gt`Could not confirm update`,
-            description: error instanceof Error ? error.message : gt`Update confirmation failed.`,
+            description:
+              error instanceof Error
+                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                : gt`Update confirmation failed.`,
           }),
         );
         return;
@@ -235,7 +242,10 @@ function AboutVersionSection() {
             stackedThreadToast({
               type: "error",
               title: gt`Could not install update`,
-              description: error instanceof Error ? error.message : gt`Install failed.`,
+              description:
+                error instanceof Error
+                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                  : gt`Install failed.`,
             }),
           );
         })
@@ -266,7 +276,10 @@ function AboutVersionSection() {
           stackedThreadToast({
             type: "error",
             title: gt`Could not check for updates`,
-            description: error instanceof Error ? error.message : gt`Update check failed.`,
+            description:
+              error instanceof Error
+                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                : gt`Update check failed.`,
           }),
         );
       });
@@ -509,11 +522,12 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Snooze options`]
       : []),
     ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? [gt`Word wrap`] : []),
-    ...getChangedTypographySettingLabels(settings),
+    ...getChangedTypographySettingLabels(settings, messages),
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings))
+    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
       : []),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
@@ -1259,7 +1273,9 @@ export function ChatSettingsPanel() {
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
               <SettingResetButton
-                label={gt`Open subagents and side chats in`}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`where subagents and side chats open`}
                 onClick={() =>
                   updateSettings({
                     sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,

@@ -8,6 +8,10 @@ history. Only an agent is needed to start chatting.
 To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
 
+To import more projects later, go to **Settings → Projects → Import projects and their threads**
+and select **Open**. It scans the environment shown there and opens the full project list. Pick
+another environment in Settings to import from it.
+
 The page sets up one computer. In a browser with no computer connected yet, such
 as the hosted web app, it first asks for a pairing link.
 [Install the CLI](./install.md#command-line) on the computer you want to use,
@@ -59,8 +63,12 @@ without one. Checked projects are still imported.
 
 ## Projects
 
-Supaterm finds directories that Claude Code, Codex or Pi has used. Git repositories
-are listed first, newest activity on top. When the remote is on GitHub, the
+Supaterm finds directories that Claude Code, Codex or Pi has used. It reads their history
+only after you select **Find my projects**, and only for agents that are turned on. Leave
+**Also show my usage stats from these agents** checked to allow them in [Usage](./usage.md)
+too, which reads their sign-in to check limits.
+
+Git repositories are listed first, newest activity on top. When the remote is on GitHub, the
 group shows the repository as `owner/name`. Clones with the same remote share
 one group. Directories that are not git repositories sit under "Other folders".
 

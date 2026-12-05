@@ -5,6 +5,7 @@ import { Atom } from "effect/reactivity";
 
 import { useIsPaneInputOwner } from "../../chatPanes/paneScope";
 import { environmentCatalog } from "../../connection/catalog";
+import { useThreadHtmlPreviewTheme } from "../../hooks/useHtmlRenderTheme";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 
@@ -33,5 +34,6 @@ export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRe
   // A split pane opens once the user is in it.
   const reading = useIsPaneInputOwner();
   useAtomMount(threadVisitTracker(reading ? props.threadRef : null));
+  useThreadHtmlPreviewTheme(props.threadRef);
   return null;
 }

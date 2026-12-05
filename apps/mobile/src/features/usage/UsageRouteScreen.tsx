@@ -38,6 +38,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
 import { UsageChartCard, UsageSummary } from "./UsageChartCard";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
@@ -56,10 +57,26 @@ const VIEW_OPTIONS = [
 ] as const satisfies readonly { value: UsageView; label: string | Msg }[];
 
 const WINDOW_OPTIONS = [
-  { value: 1, label: "24h", accessibilityLabel: msg("Past 24 hours") },
-  { value: 7, label: "7d", accessibilityLabel: msg("Past 7 days") },
-  { value: 30, label: "30d", accessibilityLabel: msg("Past 30 days") },
-  { value: 90, label: "90d", accessibilityLabel: msg("Past 90 days") },
+  {
+    value: 1,
+    label: msg({ context: "short label for the past 24 hours" })`24h`,
+    accessibilityLabel: msg("Past 24 hours"),
+  },
+  {
+    value: 7,
+    label: msg({ context: "short label for the past 7 days" })`7d`,
+    accessibilityLabel: msg("Past 7 days"),
+  },
+  {
+    value: 30,
+    label: msg({ context: "short label for the past 30 days" })`30d`,
+    accessibilityLabel: msg("Past 30 days"),
+  },
+  {
+    value: 90,
+    label: msg({ context: "short label for the past 90 days" })`90d`,
+    accessibilityLabel: msg("Past 90 days"),
+  },
 ] as const;
 
 const CHART_HEIGHT = 180;
@@ -83,6 +100,7 @@ function UsageScreen(props: {
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const windowOptions = WINDOW_OPTIONS.map((option) => ({
     ...option,
+    label: m(option.label),
     accessibilityLabel: m(option.accessibilityLabel),
   }));
   const insets = useSafeAreaInsets();
@@ -127,6 +145,13 @@ function UsageScreen(props: {
   );
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
+  );
+  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
+    environment.accessRequests.map((request) => ({
+      ...request,
+      environmentId: environment.environmentId,
+      environmentLabel: environment.label,
+    })),
   );
 
   const days = enumerateDays(window.sinceDay, window.untilDay);
@@ -279,7 +304,9 @@ function UsageScreen(props: {
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-6"
             >
-              {showingLimits ? (
+              {accessPrompts.length > 0 ? (
+                <UsageAccessCard prompts={accessPrompts} />
+              ) : showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
                   failedLabels={limits.failedLabels}
@@ -491,7 +518,13 @@ function ProviderSection(props: {
             )}
             <Text className="text-sm text-foreground-muted">
               {metric === "cost"
-                ? gt`${{ share: formatPercent(share) }} of cost · ${{ tokens: formatTokens(provider.totalTokens) }} tokens`
+                ? gt`${{ share: formatPercent(share) }} of cost · ${{ tokens: formatTokens(provider.totalTokens) }} ${plural(
+                    { n: Math.round(provider.totalTokens) },
+                    {
+                      one: "token",
+                      other: "tokens",
+                    },
+                  )}`
                 : gt`${{ share: formatPercent(share) }} of tokens · ${{ cost: formatUsd(provider.costUsd) }}`}
             </Text>
           </View>
@@ -638,7 +671,7 @@ function CostSection(props: { readonly merged: MergedUsage; readonly wide: boole
             <ShareBar
               label={gt`By speed`}
               segments={bySpeed}
-              aside={`${formatUsd(speedCost.premium)} premium`}
+              aside={gt`${{ cost: formatUsd(speedCost.premium) }} premium`}
             />
           </View>
         ) : null}
@@ -742,10 +775,24 @@ function ModelsSection(props: {
               </Text>
               <Text className="text-sm text-foreground-muted">
                 {metric === "tokens"
-                  ? gt`${{ share: formatPercent(model.tokenShare) }} of tokens · ${{ cost: isModelCostUnknown(model) ? "no known rates" : formatUsd(model.costUsd) }}`
+                  ? isModelCostUnknown(model)
+                    ? gt`${{ share: formatPercent(model.tokenShare) }} of tokens · no known rates`
+                    : gt`${{ share: formatPercent(model.tokenShare) }} of tokens · ${{ cost: formatUsd(model.costUsd) }}`
                   : isModelCostUnknown(model)
-                    ? gt`no known rates · ${{ tokens: formatTokens(model.totalTokens) }} tokens`
-                    : gt`${{ share: formatPercent(model.costShare) }} of cost · ${{ tokens: formatTokens(model.totalTokens) }} tokens`}
+                    ? gt`no known rates · ${{ tokens: formatTokens(model.totalTokens) }} ${plural(
+                        { n: Math.round(model.totalTokens) },
+                        {
+                          one: "token",
+                          other: "tokens",
+                        },
+                      )}`
+                    : gt`${{ share: formatPercent(model.costShare) }} of cost · ${{ tokens: formatTokens(model.totalTokens) }} ${plural(
+                        { n: Math.round(model.totalTokens) },
+                        {
+                          one: "token",
+                          other: "tokens",
+                        },
+                      )}`}
               </Text>
             </View>
             <Text className="text-base tabular-nums text-foreground">

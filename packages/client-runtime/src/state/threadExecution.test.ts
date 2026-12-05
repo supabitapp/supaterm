@@ -18,6 +18,8 @@ import {
 import * as DateTime from "effect/DateTime";
 import { createModelCapabilities, createModelSelection } from "@supaterm/shared/model";
 import { usageLimitBlockedRun } from "@supaterm/shared/orchestrationV2ThreadError";
+import { mFallback, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
@@ -32,6 +34,7 @@ import {
   deriveThreadActivityRun,
   deriveThreadRuntime,
   formatModelSelectionEffort,
+  formatProviderSubagentStatus,
   formatSubagentEffort,
   isBackgroundWorkStopPending,
   presentPendingBackgroundWork,
@@ -418,6 +421,21 @@ describe("thread execution presentation", () => {
       instanceId: openRun.providerInstanceId,
       driver: session.driver,
     });
+    // A live session reaches its turn at once, so only a reported step shows before it.
+    const live = { ...starting, providerSessions: [{ ...session, status: "ready" as const }] };
+    expect(deriveThreadActivityRun(live)?.providerStartingLabel).toBeUndefined();
+    expect(
+      deriveThreadActivityRun({
+        ...live,
+        providerSessions: [{ ...session, status: "ready" as const, startupPhase: "launch" }],
+      })?.providerStartingLabel,
+    ).toBe("Starting Claude");
+    expect(
+      deriveThreadActivityRun({
+        ...starting,
+        providerSessions: [{ ...session, status: "stopped" as const }],
+      })?.providerStartingLabel,
+    ).toBe("Starting Claude");
 
     const providerTurnId = ProviderTurnId.make("provider-turn-starting");
     const turnStarted = {
@@ -1021,6 +1039,42 @@ describe("presentProviderGoal", () => {
         false,
       ).usage,
     ).toBe("1m / 1m tokens");
+  });
+});
+
+// A Japanese translation of the minutes-and-seconds duration only.
+const MINUTES_AND_SECONDS = JSON.stringify([["minutes"], "m ", ["seconds"], "s"]);
+const japaneseUnits = ((message: string | Msg, values?: Parameters<M>[1]) => {
+  if (typeof message === "string" || JSON.stringify(message.tree) !== MINUTES_AND_SECONDS) {
+    return mFallback(message, values);
+  }
+  const { minutes, seconds } = { ...message.values, ...values };
+  return `${String(minutes)}分${String(seconds)}秒`;
+}) as M;
+
+describe("duration units follow the app language", () => {
+  it("in the goal usage line", () => {
+    expect(
+      presentProviderGoal(
+        { objective: "Ship the feature", status: "paused", timeUsedSeconds: 125 },
+        false,
+        japaneseUnits,
+      ).usage,
+    ).toBe("2分5秒");
+  });
+
+  it("in the provider subagent status", () => {
+    expect(
+      formatProviderSubagentStatus(
+        {
+          status: "completed",
+          startedAt: "2026-07-28T10:00:00.000Z",
+          completedAt: "2026-07-28T10:02:05.000Z",
+        },
+        0,
+        japaneseUnits,
+      ),
+    ).toBe("Completed in 2分5秒");
   });
 });
 

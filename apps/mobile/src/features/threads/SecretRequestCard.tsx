@@ -122,7 +122,7 @@ function PendingSecretRequestForm(props: {
   const sources =
     item.fields !== undefined || !canUseReferences || config?.secretProviderSettings !== true
       ? NO_SOURCES
-      : secretRequestSources(config, config.settings.secretProviders);
+      : secretRequestSources(config, config.settings.secretProviders, messages);
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [reference, setReference] = useState("");

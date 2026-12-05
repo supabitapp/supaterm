@@ -1,21 +1,26 @@
-import { collectExternalUsageLinks } from "@supaterm/shared/usageLimitsCopy";
-import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { CHATGPT_USAGE_URL } from "@supaterm/shared/usageLimits";
+import { collectExternalUsageLinks } from "@supaterm/shared/usageLimitsCopy";
+import { T, useMessages, Var } from "gt-react-native";
+import { use } from "react";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { environmentPresentations } from "../../state/presentation";
-import { T, useMessages, Var } from "gt-react-native";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 
 export function ChatGptUsageSummary({
   selectedEnvironmentIds,
 }: {
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
 }) {
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  );
   const m = useMessages();
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const selected =
     selectedEnvironmentIds === null
       ? presentations

@@ -39,7 +39,7 @@ import { projectEnvironment } from "~/state/projects";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
-import { T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages } from "gt-react";
 
 export const ProposedPlanCard = memo(function ProposedPlanCard({
   planMarkdown,
@@ -82,7 +82,11 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
     reportFailure: false,
   });
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "plan",
+    target: {
+      target: "plan",
+      unavailableMessage: msg("Clipboard API is unavailable while copying plan."),
+      failureMessage: msg("Failed to copy plan to the clipboard."),
+    },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
@@ -310,7 +314,13 @@ function SavePlanToWorkspaceForm({
   const [savePath, setSavePath] = useState(initialPath);
   const savePathInputId = useId();
   return (
-    <>
+    <form
+      className="flex min-h-0 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canWriteFiles && !saving) onSave(savePath);
+      }}
+    >
       <DialogHeader>
         <DialogTitle>
           <T>Save plan to workspace</T>
@@ -350,10 +360,10 @@ function SavePlanToWorkspaceForm({
         <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
           <T>Cancel</T>
         </Button>
-        <Button size="sm" onClick={() => onSave(savePath)} disabled={!canWriteFiles || saving}>
+        <Button type="submit" size="sm" disabled={!canWriteFiles || saving}>
           {saving ? gt`Saving...` : gt`Save`}
         </Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }

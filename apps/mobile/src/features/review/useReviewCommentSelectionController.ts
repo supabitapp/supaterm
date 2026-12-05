@@ -12,6 +12,7 @@ import {
   clearReviewCommentTarget,
   completeReviewCommentRange,
   formatReviewSelectedRangeLabel,
+  reviewCommentRangeText,
   getSelectedReviewCommentLines,
   nextReviewSheetId,
   reviewCommentSelectionScope,
@@ -21,7 +22,7 @@ import {
 } from "./reviewCommentSelection";
 import type { NativeReviewDiffData } from "./nativeReviewDiffAdapter";
 import type { ReviewSectionItem } from "./reviewModel";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 export function useReviewCommentSelectionController(input: {
   readonly environmentId?: EnvironmentId;
@@ -31,6 +32,7 @@ export function useReviewCommentSelectionController(input: {
 }) {
   const gt = useGT();
   const { environmentId, nativeReviewDiffData, selectedSection, threadId } = input;
+  const messages = useMessages();
   const navigation = useNavigation();
   const [sheetId] = useState(nextReviewSheetId);
   // Scoping the selection to this sheet, thread, section and diff drops it when the sheet
@@ -74,7 +76,12 @@ export function useReviewCommentSelectionController(input: {
 
   const selectionAction = hasRangeTarget
     ? {
-        title: gt`Comment on ${{ range: formatReviewSelectedRangeLabel(activeCommentTarget) }}`,
+        title: gt`Comment on ${{
+          range: reviewCommentRangeText(
+            formatReviewSelectedRangeLabel(activeCommentTarget),
+            messages,
+          ),
+        }}`,
         onOpenComment: openReviewCommentSheet,
       }
     : pendingRange

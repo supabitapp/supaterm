@@ -1,5 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Vite config runs before any Effect runtime.
-import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
 
 import { vite as gtCompiler } from "@generaltranslation/compiler";
@@ -14,11 +12,9 @@ import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
-import {
-  DEV_PROXIED_ORIGIN_PRESERVING_PREFIXES,
-  DEV_PROXIED_PATH_PREFIXES,
-} from "@supaterm/shared/devProxy";
+import { DEV_PROXIED_PATH_PREFIXES } from "@supaterm/shared/devProxy";
 
+import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
@@ -80,6 +76,12 @@ const unitTestProject = {
   },
 } satisfies TestProjectInlineConfiguration;
 
+// Starting the browser project costs several seconds; skip whichever project
+// a run of named test files does not need.
+const namedTestFiles = await cliTestFiles();
+const namesBrowserTest = namedTestFiles?.some((file) => /\.browser\.test\.tsx?$/.test(file));
+const namesUnitTest = namedTestFiles?.some((file) => !/\.browser\.test\.tsx?$/.test(file));
+
 // Hash checkout paths to ports 20000-23999; Vitest's fixed port collides under inherited strictPort.
 // Stay below ephemeral ranges: Windows reserves Hyper-V/WSL blocks there and EACCES is not skipped.
 const browserTestApiPort = 20_000 + ((Hash.string(import.meta.dirname) >>> 0) % 4_000);
@@ -111,6 +113,7 @@ const browserTestProject = {
       "@betteroffice/xlsx/headless",
       "@supaterm/mermaid > pele",
       "fast-xml-parser",
+      "parse5",
       "entities",
       "dompurify",
       "heic-to/csp",
@@ -144,34 +147,6 @@ const browserTestProject = {
         },
         pointerUp: async ({ page }) => {
           await page.mouse.up();
-        },
-      },
-    },
-  },
-} satisfies TestProjectInlineConfiguration;
-
-// Render scenarios count React commits; they run only through scripts/render-metrics.ts,
-// which reads the per-scenario reports this command writes.
-const renderScenariosProject = {
-  ...browserTestProject,
-  test: {
-    ...browserTestProject.test,
-    name: "renders",
-    include: ["test/*.renders.tsx"],
-    // App scenarios mount the whole app per test, which outlasts 15s on a loaded machine.
-    hookTimeout: 60_000,
-    testTimeout: 60_000,
-    setupFiles: ["./test/renderCounter.ts", ...browserTestProject.test.setupFiles],
-    browser: {
-      ...browserTestProject.test.browser,
-      // Vitest names each instance in place, so a shared array would clash with the browser project.
-      instances: [{ browser: "chromium" }],
-      commands: {
-        ...browserTestProject.test.browser.commands,
-        writeRenderReport: async (_context, scenario: string, json: string) => {
-          const directory = process.env.SUPATERM_RENDER_REPORT_DIR;
-          if (!directory) throw new Error("SUPATERM_RENDER_REPORT_DIR is not set");
-          await NodeFSP.writeFile(`${directory}/${scenario}.json`, json);
         },
       },
     },
@@ -249,6 +224,81 @@ function chunkCycleGuardPlugin(): Plugin {
   };
 }
 
+// Vite emits every `new URL("x.wasm", import.meta.url)` it sees before tree-shaking, so engines we
+// never call (Office "lean" and preflight WASM) still ship in every server archive. A hashed name can
+// only be loaded by output that spells it; unhashed ones (PDF.js decoders) are looked up by name.
+function dropUnreferencedAssetsPlugin(): Plugin {
+  return {
+    name: "supaterm:drop-unreferenced-assets",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const files = Object.values(bundle);
+      const candidates = files
+        .filter(
+          (file) =>
+            file.type === "asset" &&
+            /\.(?:wasm|m?js)$/.test(file.fileName) &&
+            !file.names.some((name) => file.fileName.endsWith(`/${name}`)),
+        )
+        .map(({ fileName }) => ({
+          fileName,
+          name: fileName.slice(fileName.lastIndexOf("/") + 1),
+          referencedBy: new Set<string>(),
+        }));
+      if (candidates.length === 0) return;
+
+      // A suffix lookup lets us check each extension occurrence without rescanning the bundle per asset.
+      const suffixLength = candidates.reduce(
+        (length, { name }) => Math.min(length, name.length),
+        12,
+      );
+      const candidatesBySuffix = new Map<string, typeof candidates>();
+      for (const candidate of candidates) {
+        const suffix = candidate.name.slice(-suffixLength);
+        const matches = candidatesBySuffix.get(suffix);
+        if (matches) matches.push(candidate);
+        else candidatesBySuffix.set(suffix, [candidate]);
+      }
+
+      const decoder = new TextDecoder();
+      for (const file of files) {
+        const content = file.type === "chunk" ? file.code : file.source;
+        if (
+          typeof content !== "string" &&
+          !/\.(?:m?js|css|html|json|webmanifest)$/.test(file.fileName)
+        )
+          continue;
+
+        const source = typeof content === "string" ? content : decoder.decode(content);
+        for (const match of source.matchAll(/\.(?:wasm|m?js)/g)) {
+          const end = match.index + match[0].length;
+          const matches = candidatesBySuffix.get(source.substring(end - suffixLength, end));
+          for (const candidate of matches ?? []) {
+            if (candidate.fileName !== file.fileName && source.endsWith(candidate.name, end)) {
+              candidate.referencedBy.add(file.fileName);
+            }
+          }
+        }
+      }
+
+      let removed = true;
+      while (removed) {
+        removed = false;
+        for (const candidate of candidates) {
+          const referenced = Array.from(candidate.referencedBy).some(
+            (fileName) => fileName in bundle,
+          );
+          if (referenced || !(candidate.fileName in bundle)) continue;
+          delete bundle[candidate.fileName];
+          delete bundle[`${candidate.fileName}.map`];
+          removed = true;
+        }
+      }
+    },
+  };
+}
+
 // Bundled dev never evicts emitted files from memory (vitejs/vite#23781), so hashed names keep
 // a copy of every changed chunk from every rebuild. Fixed names overwrite the previous copy.
 function bundledDevStableNamesPlugin(): Plugin {
@@ -292,6 +342,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
+      dropUnreferencedAssetsPlugin(),
       builtDev
         ? undefined
         : thirdPartyLicensesPlugin({
@@ -369,7 +420,9 @@ export default defineConfig(({ command, mode }) => {
                 prefix,
                 {
                   target: devProxyTarget,
-                  changeOrigin: !DEV_PROXIED_ORIGIN_PRESERVING_PREFIXES.has(prefix),
+                  // Keep the client's Host: OAuth metadata and cookie Origin checks
+                  // compare against the URL the client used.
+                  changeOrigin: false,
                   ...(prefix === "/ws" || prefix === "/api" ? { ws: true } : {}),
                 },
               ]),
@@ -399,6 +452,7 @@ export default defineConfig(({ command, mode }) => {
       sourcemap: buildSourcemap,
       ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
       rolldownOptions: {
+        input: ["index.html", "epub-preview.html"],
         output: {
           // PDF.js resolves decoder modules and ICC data relative to wasmUrl.
           assetFileNames: (asset) =>
@@ -410,9 +464,8 @@ export default defineConfig(({ command, mode }) => {
     },
     test: {
       projects: [
-        defineProject(unitTestProject),
-        defineProject(browserTestProject),
-        defineProject(renderScenariosProject),
+        ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
+        ...(namesBrowserTest === false ? [] : [defineProject(browserTestProject)]),
       ],
     },
   };

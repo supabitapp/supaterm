@@ -257,7 +257,7 @@ else
   rm -rf "$target_dir"
   mv "$staging" "$target_dir"
   # When a concurrent install published first, mv moved this copy inside it; keep only theirs.
-  rm -rf "${target_dir}/${staging##*/}"
+  rm -rf "${target_dir:?}/${staging##*/}"
   trap - EXIT
 fi
 
@@ -381,7 +381,8 @@ fi
 first_supaterm="$(command -v supaterm 2>/dev/null | tr -s / || true)"
 case "$first_supaterm" in "" | "${bin_dir}/supaterm") first_supaterm= ;; esac
 if [ -n "$first_supaterm" ]; then
-  printf '  Another supaterm at %s runs first, so run %s%s/supaterm%s to use this one.\n\n' "$first_supaterm" "$bold" "$bin_dir" "$reset"
+  shown="$(printf '%sx' "${bin_dir}/supaterm" | sed "s/'/'\\\\''/g")"
+  printf "  Another supaterm at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_supaterm" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %ssupaterm%s to get started.\n\n' "$bold" "$reset" ;;

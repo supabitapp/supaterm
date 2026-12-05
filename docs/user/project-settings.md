@@ -147,6 +147,10 @@ Submodules still follow **Submodules** above, also under excluded paths; set it 
 them empty. The first sparse worktree turns on Git's `extensions.worktreeConfig` for the repository.
 This needs Git 2.35 or newer.
 
+A project folder that sits inside a repository without being committed to it cannot start a
+worktree. Supaterm names that repository's root instead of checking out the whole parent tree. Add
+the repository root as the project, or run `git init` in the folder and create an initial commit.
+
 ## Worktree location
 
 New worktrees go in the `worktrees` folder of the Supaterm home directory. To put them somewhere else,

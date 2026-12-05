@@ -11,6 +11,7 @@ import type {
   ServerProviderSlashCommand,
 } from "@supaterm/contracts";
 import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
+import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 
@@ -207,7 +208,7 @@ const CommandRow = memo(function CommandRow(props: {
         {props.isCommandMenuSkill && props.item.type === "skill" ? (
           <>
             <Text className="text-foreground-muted">skill:</Text>
-            {props.item.skill.name}
+            {formatProviderSkillDisplayName(props.item.skill)}
           </>
         ) : (
           props.item.label

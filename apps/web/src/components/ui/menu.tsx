@@ -118,8 +118,9 @@ function MenuSearchInput({
               (key === "ArrowLeft" || key === "ArrowRight") &&
               !(shiftKey || ctrlKey || altKey || metaKey) &&
               event.currentTarget.value === "";
-            if (!emptyHorizontal && key !== "ArrowDown" && key !== "Escape")
+            if (!emptyHorizontal && key !== "ArrowDown" && key !== "ArrowUp" && key !== "Escape") {
               event.stopPropagation();
+            }
             onKeyDown?.(event);
           }}
         />

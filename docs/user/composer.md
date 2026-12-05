@@ -23,8 +23,9 @@ is on styled text, its Markdown shows instead, such as `**bold**`, and the
 markers edit like any other text: delete them to remove the style, or change
 `**` to `*` for italic. The style updates when your cursor leaves. To write
 plain Markdown with no styling, turn off **Settings → Chat → Rich text
-composer**. Lines starting with `- `, `1. `, `- [ ] `, `> `, `# ` or `---`
-become lists, task lists, quotes, headings and rules; ` ``` ` followed by Enter
+composer**; the composer then also stops continuing and nesting lists and
+wrapping selected text in Markdown markers. Lines starting with `- `, `1. `,
+`- [ ] `, `> `, `# ` or `---` become lists, task lists, quotes, headings and rules; ` ``` ` followed by Enter
 opens a code block. What you typed is what the agent receives, markers and
 numbering included, and `#1234` without a space still looks up a pull request.
 
@@ -66,6 +67,11 @@ in split screen.
 To mark up an image before sending it on web or desktop, open its preview
 and choose **Draw on image**. Choose **Done** to replace the attachment with
 your drawing, or **Cancel** to keep the original.
+
+In the desktop app, when the thread's environment runs on this computer, drag a
+folder onto the composer or choose **Folder…** from the attach button to add its
+path. Nothing is uploaded, so there is no size limit; the agent reads the folder
+in place.
 
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
@@ -266,14 +272,19 @@ memory. The action is available only when the provider supports rewind.
 On web and desktop, press `Cmd+S` on macOS or `Ctrl+S` on Windows and Linux to save
 the current prompt and its attachments for later. Wait for uploads to finish first.
 With an empty composer, the same shortcut restores a single stash or opens the
-stash menu when there are several. To delete a stash, press its **X** twice;
-Escape cancels.
+stash menu when there are several. While you edit a
+[queued message](#queued-messages), the same shortcut moves it out of the queue and
+into the stash. To delete a stash, press its **X** twice; Escape cancels.
 
 To send every stash, press **Send all** in the stash menu twice. Each stash goes out
 as its own message, oldest first, and waits in the queue while the agent works, so you
 can still edit or remove it there. Send all needs an empty composer in a thread that
 has already started. It stops at a stash that cannot be sent as saved, such as one
 with missing images, and leaves it in the composer for you to check.
+
+The stash holds up to 100 prompts, and images take up most of its browser
+storage. When it is full, stashing leaves the composer as it is; restore or
+delete a stash to make room. Stashes are never discarded automatically.
 
 Stashes containing uploaded files must be restored in their original environment.
 Those files are retained for 24 hours. After an upload expires, restore the prompt

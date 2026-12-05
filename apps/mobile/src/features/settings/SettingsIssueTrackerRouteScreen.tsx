@@ -91,7 +91,7 @@ export function SettingsIssueTrackerRouteScreen({
   const sources =
     canUseReferences &&
     environment?.serverConfig.environment.capabilities.issueTrackerSecretReferences === true
-      ? configuredSecretSources(environment.serverConfig.settings.secretProviders)
+      ? configuredSecretSources(environment.serverConfig.settings.secretProviders, messages)
       : [];
   const disabled = !canWrite || !canEdit;
   const usable = tracker?.connected === true && tracker.account !== null;

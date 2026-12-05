@@ -49,9 +49,11 @@ const makeHarness = Effect.fn(function* (options: {
   readonly writeAllowed?: boolean;
   readonly previousSession?: TerminalSessionSnapshot;
   readonly shell?: string | null;
+  readonly trigger?: "setup" | "done";
 }) {
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const opens: TerminalOpenInput[] = [];
+  const closes: Array<string | undefined> = [];
   const openedSessions: TerminalSessionSnapshot[] = [];
   let session = options.previousSession;
   const writes = yield* Queue.unbounded<string>();
@@ -81,8 +83,9 @@ const makeHarness = Effect.fn(function* (options: {
         return () => listeners.delete(listener);
       }),
     write: (input) => Queue.offer(writes, input.data).pipe(Effect.asVoid),
-    close: () =>
+    close: (input) =>
       Effect.sync(() => {
+        closes.push(input.terminalId);
         session = undefined;
       }).pipe(
         Effect.andThen(
@@ -110,6 +113,7 @@ const makeHarness = Effect.fn(function* (options: {
   const start = runner.runForThread({
     threadId,
     worktreePath: "/repo/.supaterm/worktrees/feature",
+    ...(options.trigger ? { trigger: options.trigger } : {}),
     observeCompletion: { onOutputLine: (line) => Queue.offer(outputLines, line) },
     ...(options.writeAllowed === undefined
       ? {}
@@ -127,13 +131,14 @@ const makeHarness = Effect.fn(function* (options: {
           command: options.command ?? "vp i",
           icon: "configure",
           runOnWorktreeCreate: true,
+          ...(options.trigger === "done" ? { runOnDone: true } : {}),
         },
       ],
     },
   });
   const emit = (terminalEvent: TerminalEvent) =>
     Effect.forEach([...listeners], (listener) => listener(terminalEvent), { discard: true });
-  return { start, listeners, writes, outputLines, closed, emit, openedSessions, opens };
+  return { start, listeners, writes, outputLines, closed, closes, emit, openedSessions, opens };
 });
 
 const setup = Effect.fn(function* (
@@ -143,6 +148,7 @@ const setup = Effect.fn(function* (
     readonly writeAllowed?: boolean;
     readonly previousSession?: TerminalSessionSnapshot;
     readonly shell?: string | null;
+    readonly trigger?: "setup" | "done";
   } = {},
 ) {
   const harness = yield* makeHarness(options);
@@ -235,6 +241,22 @@ describe("ProjectSetupScriptRunner", () => {
     }),
   );
 
+  it.effect("closes a successful Done script shell even while its prompt is still busy", () =>
+    Effect.gen(function* () {
+      const { result, completion, writes, emit, closes } = yield* setup({ trigger: "done" });
+      if (result.status !== "started") return yield* Effect.die("Done script did not start");
+      const doneEvent = { ...event, terminalId: result.terminalId };
+      yield* emit({ ...doneEvent, type: "output", data: "% \x1b[?2004h" });
+      const sentinel = (yield* Queue.take(writes)).match(/__SUPATERM_SETUP_DONE___[a-f0-9]+:/)?.[0];
+      // No prompt follows: the prompt hook is still running when the wait for it ends.
+      yield* emit({ ...doneEvent, type: "output", data: `\r\n${sentinel}0\r\n` });
+      const done = yield* completion.pipe(Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(done)).toMatchObject({ exitCode: 0 });
+      expect(closes).toEqual([result.terminalId]);
+    }),
+  );
+
   it.effect("drops whole escape sequences from output lines", () =>
     Effect.gen(function* () {
       const { outputLines, emit } = yield* setup();
@@ -257,13 +279,26 @@ describe("ProjectSetupScriptRunner", () => {
     }),
   );
 
-  it.effect("types into a quiet shell that has no line editor", () =>
+  it.effect("types into a quiet shell that has no line editor and completes at its prompt", () =>
     Effect.gen(function* () {
-      const { writes } = yield* setup({ command: "printf '%s\\n' 'setup-ready'\n".repeat(120) });
+      const { writes, emit, completion } = yield* setup({
+        command: "printf '%s\\n' 'setup-ready'\n".repeat(120),
+      });
       yield* TestClock.adjust("3 seconds");
       const submitted = yield* Queue.take(writes);
       expect(submitted).toContain("setup-ready");
       expect(submitted).not.toContain("\x1b[200~");
+
+      // A program the script ran left bracketed paste off; this shell's prompt never turns it on.
+      const sentinel = submitted.match(/__SUPATERM_SETUP_DONE___[a-f0-9]+:/)?.[0];
+      yield* emit({
+        ...event,
+        type: "output",
+        data: `\x1b[?2004h\x1b[?2004l\r\n${sentinel}0\r\n$ `,
+      });
+      const done = yield* completion.pipe(Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("999 millis");
+      expect(done.pollUnsafe()).toBeDefined();
     }),
   );
 

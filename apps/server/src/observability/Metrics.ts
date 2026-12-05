@@ -9,6 +9,7 @@ import { compactMetricAttributes, outcomeFromExit } from "./Attributes.ts";
 
 export const rpcRequestsTotal = Metric.counter("supaterm_rpc_requests_total", {
   description: "Total RPC requests handled by the websocket RPC server.",
+  incremental: true,
 });
 
 export const rpcRequestDuration = Metric.timer("supaterm_rpc_request_duration", {
@@ -17,6 +18,7 @@ export const rpcRequestDuration = Metric.timer("supaterm_rpc_request_duration", 
 
 export const orchestrationCommandsTotal = Metric.counter("supaterm_orchestration_commands_total", {
   description: "Total orchestration commands dispatched, by outcome.",
+  incremental: true,
 });
 
 export const orchestrationCommandDuration = Metric.timer(
@@ -30,6 +32,7 @@ export const orchestrationEffectClaimsTotal = Metric.counter(
   "supaterm_orchestration_effect_claims_total",
   {
     description: "Total completed orchestration effect outbox claim attempts by result.",
+    incremental: true,
   },
 );
 
@@ -78,6 +81,7 @@ export const serverEventLoopDelayMax = Metric.gauge("supaterm_server_event_loop_
 
 export const runsTotal = Metric.counter("supaterm_runs_total", {
   description: "Runs that finished, by outcome. A later rollback does not count again.",
+  incremental: true,
 });
 
 export const runDuration = Metric.timer("supaterm_run_duration", {
@@ -90,6 +94,7 @@ export const runQueueWait = Metric.timer("supaterm_run_queue_wait", {
 
 export const gitCommandsTotal = Metric.counter("supaterm_git_commands_total", {
   description: "Total git commands executed by the server runtime.",
+  incremental: true,
 });
 
 export const gitCommandDuration = Metric.timer("supaterm_git_command_duration", {
@@ -98,10 +103,12 @@ export const gitCommandDuration = Metric.timer("supaterm_git_command_duration", 
 
 export const terminalSessionsTotal = Metric.counter("supaterm_terminal_sessions_total", {
   description: "Total terminal sessions started.",
+  incremental: true,
 });
 
 export const secretRequestsTotal = Metric.counter("supaterm_secret_requests_total", {
   description: "Secrets agents asked users for, by how each request ended.",
+  incremental: true,
 });
 
 export const metricAttributes = (

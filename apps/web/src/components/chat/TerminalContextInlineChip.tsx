@@ -1,11 +1,11 @@
+import { useGT, useMessages } from "gt-react";
 import { TerminalIcon } from "@supaterm/icons";
 
 import type { ContextPresentationCapability } from "../contextPresentationRegistry";
 import { ContextChipPopover, ContextChipShell } from "../contextChipParts";
-import { useGT } from "gt-react";
+import { terminalContextDisplayLabel } from "~/lib/terminalContext";
 
 interface TerminalContextInlineChipProps {
-  label: string;
   terminalLabel: string;
   lineStart: number;
   lineEnd: number;
@@ -15,8 +15,10 @@ interface TerminalContextInlineChipProps {
 }
 
 export function TerminalContextInlineChip(props: TerminalContextInlineChipProps) {
+  const { terminalLabel, lineStart, lineEnd, text, detailsMode, expired = false } = props;
   const gt = useGT();
-  const { label, terminalLabel, lineStart, lineEnd, text, detailsMode, expired = false } = props;
+  const resolve = useMessages();
+  const label = terminalContextDisplayLabel(props, resolve);
 
   if (!expired && text.length > 0 && detailsMode === "popover") {
     return (

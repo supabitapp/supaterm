@@ -17,6 +17,7 @@ import { isThreadWorking } from "./threadInbox.ts";
 import { resolveThreadListDurationStartedAt } from "./threadTiming.ts";
 import { createEnvironmentThreadShellAtoms } from "./threadShell.ts";
 import { PrimaryConnectionTarget } from "../connection/model.ts";
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { sortActiveThreadsByOrderKey } from "./threadSort.ts";
 
 const environmentId = EnvironmentId.make("environment");
@@ -233,13 +234,16 @@ describe("optimistic thread creation", () => {
         ],
       ]),
     });
+    const connectionPhaseAtom = () => Atom.make<EnvironmentConnectionPhase>("connected");
     const server = createEnvironmentThreadShellAtoms({
       hiddenThreadTagsAtom: () => Atom.make(null),
       catalogValueAtom,
+      connectionPhaseAtom,
       snapshotAtom: h.source,
     });
     const sidebar = createEnvironmentThreadShellAtoms({
       catalogValueAtom,
+      connectionPhaseAtom,
       snapshotAtom: h.creation.snapshotAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
     });

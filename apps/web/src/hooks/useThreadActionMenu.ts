@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
@@ -23,6 +24,8 @@ import { useRouter } from "@tanstack/react-router";
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
+  canMarkLatestRunUnread,
+  isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
@@ -34,7 +37,7 @@ import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks"
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
-import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
 import { readThreadShell, useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -59,7 +62,7 @@ function failureToast(title: string, error: unknown) {
     stackedThreadToast({
       type: "error",
       title,
-      description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+      description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
 }
@@ -108,7 +111,11 @@ export function useThreadActionMenu(input: {
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
   const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
-    target: "branch name",
+    target: {
+      target: "branch name",
+      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
+      failureMessage: msg("Failed to copy branch name to the clipboard."),
+    },
     onError: (error) => failureToast(m(msg("Failed to copy branch")), error),
   });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
@@ -129,11 +136,13 @@ export function useThreadActionMenu(input: {
     );
     if (
       threadActionRequiresOperate(action) &&
-      !readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
+      !(isThreadTriageAction(action)
+        ? threadTriagePermitted(threadRef.environmentId)
+        : readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope))
     ) {
       failureToast(
         m(msg("Thread action unavailable")),
-        new Error("This connection cannot change threads."),
+        new Error(m(msg("This connection cannot change threads."))),
       );
       return;
     }
@@ -342,6 +351,7 @@ export function useThreadActionMenu(input: {
       items: buildThreadActionMenuItems(
         {
           canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
+          canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
           branch: thread.branch ?? null,
           projectFilter: null,
@@ -352,7 +362,7 @@ export function useThreadActionMenu(input: {
           canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
           isRegeneratingTitle: thread.titleRegeneration != null,
           isRunning: !threadRuntimeCanArchive(thread.runtime),
-          hasCompletedRun: thread.latestRun?.completedAt != null,
+          hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
           snoozePresets,
           canMoveWorkspace:
             thread.lineage.relationshipToParent !== "subagent" &&

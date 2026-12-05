@@ -1,4 +1,8 @@
-import { AssetWorkspaceAssetNotFoundError } from "@supaterm/contracts";
+import {
+  AssetSourceControlMediaUrlValidationError,
+  AssetWorkspaceAssetNotFoundError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import * as Dialog from "./Dialog";
 import { useContext, useEffect, useEffectEvent, useState, type ComponentType } from "react";
@@ -46,6 +50,7 @@ class PreviewResolutionError extends Schema.TaggedError<PreviewResolutionError>(
 const isPreviewResolutionError = Schema.is(PreviewResolutionError);
 
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
+const isUnproxiedMediaError = Schema.is(AssetSourceControlMediaUrlValidationError);
 
 function remotePreviewFailureMessage(error: unknown): string {
   if (!isAssetNotFoundError(error)) {
@@ -82,6 +87,11 @@ async function resolvePreviewUri(
       return value;
     })
     .catch((error: unknown) => {
+      // The server cannot fetch this host (an older release, or the host turned off), so the
+      // inline image loaded it directly; the preview does the same.
+      if (item.resource._tag === SOURCE_CONTROL_MEDIA_ASSET && isUnproxiedMediaError(error)) {
+        return item.resource.url;
+      }
       throw new PreviewResolutionError({
         cause: error,
         fallbackMessage: remotePreviewFailureMessage(error),
@@ -124,7 +134,7 @@ function ResolvedFilePreview(
   const onResolutionError = useEffectEvent((error: unknown) => {
     const failure = isPreviewResolutionError(error)
       ? error
-      : new PreviewResolutionError({ cause: error, fallbackMessage: "Try again." });
+      : new PreviewResolutionError({ cause: error, fallbackMessage: m(msg("Try again.")) });
     if (props.onOpenError) props.onOpenError(failure.cause);
     else Dialog.alert(gt`Could not open preview`, failure.fallbackMessage);
     props.onRequestClose();

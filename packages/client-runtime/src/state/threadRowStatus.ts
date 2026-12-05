@@ -1,5 +1,5 @@
 import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts";
-import type { EnvironmentThreadShell } from "./models.ts";
+import { type EnvironmentThreadShell, resolveThreadConnectionStatus } from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSnooze.ts";
 
 /**
@@ -7,6 +7,7 @@ import { hasUnseenRunFailure } from "./threadSnooze.ts";
  * work rather than a false Done; commands left running, such as a dev server, read as ready.
  */
 export type ThreadRowStatus =
+  | ThreadRowConnectionStatus
   | "approval"
   | "input"
   | "working"
@@ -15,6 +16,12 @@ export type ThreadRowStatus =
   | "limited"
   | "ready";
 
+export type ThreadRowConnectionStatus = "connecting" | "reconnecting" | "offline";
+
+export function isThreadRowConnectionStatus(status: string): status is ThreadRowConnectionStatus {
+  return status === "connecting" || status === "reconnecting" || status === "offline";
+}
+
 type ThreadRowStatusInput = Pick<
   EnvironmentThreadShell,
   | "hasPendingApprovals"
@@ -22,9 +29,15 @@ type ThreadRowStatusInput = Pick<
   | "pendingSubagentRequest"
   | "runtime"
   | "blockedOnThreadWait"
->;
+  | "connectionPhase"
+  | "remoteWorking"
+> & {
+  readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"];
+};
 
 export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowStatus {
+  const connectionStatus = resolveThreadConnectionStatus(thread);
+  if (connectionStatus !== null) return connectionStatus;
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return "approval";
   }
@@ -40,6 +53,7 @@ export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowS
   if (thread.runtime?.status === "idle") {
     return "waiting";
   }
+  if (thread.remoteWorking) return "working";
   if (thread.runtime?.status === "failed") {
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }

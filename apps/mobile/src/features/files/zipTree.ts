@@ -145,6 +145,12 @@ export function zipDownloadTimeLeft(
         msg`${plural({ seconds }, { one: gtPart`About ${{ seconds }} second left`, other: gtPart`About ${{ seconds }} seconds left` })}`,
       )
     : resolve(
-        msg`${plural({ minutes: Math.ceil(seconds / 60) }, { other: gtPart`About ${{ minutes: Math.ceil(seconds / 60) }} minutes left` })}`,
+        msg`${plural(
+          { minutes: Math.ceil(seconds / 60) },
+          {
+            one: gtPart`About ${{ minutes: Math.ceil(seconds / 60) }} minute left`,
+            other: gtPart`About ${{ minutes: Math.ceil(seconds / 60) }} minutes left`,
+          },
+        )}`,
       );
 }

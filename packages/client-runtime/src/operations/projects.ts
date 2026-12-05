@@ -10,7 +10,12 @@ import type {
   SourceControlRepositoryInfo,
 } from "@supaterm/contracts";
 import { SourceControlProviderKind } from "@supaterm/contracts";
-import { cloneUrlRepositoryPath } from "@supaterm/shared/cloneUrl";
+import {
+  cloneUrlProtocol,
+  cloneUrlRepositoryPath,
+  isScpLikeCloneUrl,
+  withoutScpQuery,
+} from "@supaterm/shared/cloneUrl";
 import {
   isAbsolutePath,
   isExplicitRelativePath,
@@ -36,6 +41,7 @@ import { sourceControlClients } from "../sourceControlClients.ts";
 import type { SourceControlDefinition } from "../sourceControlClients.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { sourceControlInstallHintText } from "../contractLabels.ts";
 
 export type AddProjectRemoteSource = SourceControlProviderKind | "url";
 
@@ -199,7 +205,9 @@ export function buildAddProjectRemoteSourceReadiness(
     if (source === "url") return READY;
     const provider = providerByKind.get(source);
     if (!provider) return { ready: false, hint: resolve(UNAVAILABLE_HINT) };
-    if (provider.status !== "available") return { ready: false, hint: provider.installHint };
+    if (provider.status !== "available") {
+      return { ready: false, hint: sourceControlInstallHintText(provider.installHint, resolve) };
+    }
     if (provider.auth.status === "unauthenticated") {
       return {
         ready: false,
@@ -229,12 +237,18 @@ export function getAddProjectInitialQuery(baseDirectory: string | null | undefin
 
 export function getCloneDirectoryName(repositoryOrRemoteUrl: string | null | undefined): string {
   const trimmed = (repositoryOrRemoteUrl ?? "").trim();
-  // A local path keeps `#` and `?` in its name; in a URL they start a query or fragment.
+  // Local paths keep both delimiters. SSH remotes keep a literal # in the repository path.
   const isLocalPath =
     !trimmed.includes("://") && (isHostPath(trimmed) || isExplicitRelativePath(trimmed));
-  const withoutQuery = isLocalPath ? trimmed : (trimmed.split(/[?#]/)[0] ?? "");
+  const withoutQuery = isLocalPath
+    ? trimmed
+    : isScpLikeCloneUrl(trimmed)
+      ? withoutScpQuery(trimmed)
+      : trimmed.split(cloneUrlProtocol(trimmed) === "ssh" ? "?" : /[?#]/, 1)[0]!;
   const schemeIndex = withoutQuery.indexOf("://");
-  const hasHost = schemeIndex >= 0 || /^[^/\\:]+@[^/\\:]+:/.test(withoutQuery);
+  const hasHost =
+    (schemeIndex >= 0 && !/^file:\/\/\//i.test(withoutQuery)) ||
+    /^[^/\\:]+@[^/\\:]+:/.test(withoutQuery);
   const pathPart = schemeIndex >= 0 ? withoutQuery.slice(schemeIndex + "://".length) : withoutQuery;
   const segments = pathPart.split(/[/\\:]+/).filter((segment) => segment.trim().length > 0);
   if (hasHost && segments.length < 2) {
@@ -245,7 +259,8 @@ export function getCloneDirectoryName(repositoryOrRemoteUrl: string | null | und
   if (hasHost && segments.length === 2 && /^\d+$/.test(lastSegment)) {
     return "";
   }
-  return lastSegment.endsWith(".git") ? lastSegment.slice(0, -".git".length) : lastSegment;
+  const name = lastSegment.endsWith(".git") ? lastSegment.slice(0, -".git".length) : lastSegment;
+  return name === "." || name === ".." ? "" : name;
 }
 
 /** The folder a clone gets below its base: `<repo>`, or `<host>/<owner>/<repo>` like ghq. */

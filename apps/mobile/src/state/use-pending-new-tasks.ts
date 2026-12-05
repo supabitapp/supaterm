@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
 import * as Equal from "effect/Equal";
 import { Atom } from "effect/reactivity";
+import { useMessages } from "gt-react-native";
 import { useMemo } from "react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { appAtomRegistry } from "./atom-registry";
@@ -86,6 +87,7 @@ const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
 }).pipe(Atom.withLabel("mobile:pending-new-tasks:send-gate"));
 
 export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
+  const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const draftTasks = useAtomValue(pendingDraftTasksAtom);
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
@@ -93,13 +95,14 @@ export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   const visibleMessages = flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter(
     (message) => !hiddenKeys.has(threadKey(message)),
   );
-  return [...draftTasks, ...buildPendingQueuedTasks(visibleMessages, sendGate)];
+  return [...draftTasks, ...buildPendingQueuedTasks(visibleMessages, sendGate, resolve)];
 }
 
 /** The list's threads, with creations the outbox is sending placed as working. */
 export function useLaunchingThreads(
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): ReadonlyArray<EnvironmentThreadShell> {
+  const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const outcomes = useAtomValue(pendingThreadCreationOutcomesAtom);
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
@@ -112,6 +115,6 @@ export function useLaunchingThreads(
         outcome.kind === "delivered" ? [outcome.message] : [],
       ),
     ];
-    return withLaunchingThreads({ threads, launches });
-  }, [threads, queuedMessagesByThreadKey, outcomes, sendGate]);
+    return withLaunchingThreads({ threads, launches }, resolve);
+  }, [threads, queuedMessagesByThreadKey, outcomes, sendGate, resolve]);
 }

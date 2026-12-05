@@ -68,6 +68,7 @@ const CORE_WHEN_VARIABLES = [
   "terminalFocus",
   "terminalOpen",
   "previewOpen",
+  "composerEmpty",
   "isWeb",
   "isDesktop",
   "true",
@@ -149,6 +150,11 @@ export function parseWhenExpressionDraft(
   return { ok: true, value: ast };
 }
 
+export const KEYBINDING_SOURCE_LABELS = {
+  Custom: msg({ context: "keybinding source badge" })`Custom`,
+  Project: msg({ context: "keybinding source badge" })`Project`,
+};
+
 function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
   if (String(binding.command).startsWith("script.")) {
     return "Project";
@@ -213,7 +219,9 @@ function keybindingRowId(command: KeybindingCommand, key: string, when: string):
 
 function conflictsWithWhen(leftWhen: string, rightWhen: string): boolean {
   if (leftWhen === "false" || rightWhen === "false") return false;
-  return leftWhen.length === 0 || rightWhen.length === 0 || leftWhen === rightWhen;
+  // An empty condition and "true" are both always active.
+  const always = (when: string) => when.length === 0 || when === "true";
+  return always(leftWhen) || always(rightWhen) || leftWhen === rightWhen;
 }
 
 export function keybindingConflictLabels(
@@ -250,7 +258,15 @@ const KEYBINDING_GROUPS = [
   {
     id: "navigation",
     title: msg("Navigation"),
-    prefixes: ["sidebar", "rightPanel", "commandPalette", "filePicker", "projectSearch", "editor"],
+    prefixes: [
+      "navigation",
+      "sidebar",
+      "rightPanel",
+      "commandPalette",
+      "filePicker",
+      "projectSearch",
+      "editor",
+    ],
   },
   { id: "threads", title: msg("Threads"), prefixes: ["thread", "chat", "pullRequest"] },
   { id: "panes", title: msg("Chat panes"), prefixes: ["pane"] },
@@ -366,20 +382,37 @@ export function buildKeybindingRows(
   return rowsWithConflicts;
 }
 
+// Labels and queries can arrive decomposed (macOS input, pasted text), so "é" must match "e\u0301".
+function matchesSearchQuery(text: string, query: string): boolean {
+  return text.normalize("NFC").toLowerCase().includes(query.trim().normalize("NFC").toLowerCase());
+}
+
+export function commandMatchesQuery(
+  command: KeybindingCommand,
+  query: string,
+  resolve: MessageResolver = m,
+): boolean {
+  return matchesSearchQuery(`${command} ${commandLabel(command, resolve)}`, query);
+}
+
 export function filterKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
   query: string,
   resolve: MessageResolver = m,
+  platform = navigator.platform,
 ): ReadonlyArray<KeybindingRow> {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length === 0) return rows;
+  if (query.trim().length === 0) return rows;
+  const matches = (text: string) => matchesSearchQuery(text, query);
   return rows.filter((row) => {
     return (
-      row.command.toLowerCase().includes(normalizedQuery) ||
-      commandLabel(row.command, resolve).toLowerCase().includes(normalizedQuery) ||
-      row.key.toLowerCase().includes(normalizedQuery) ||
-      row.when.toLowerCase().includes(normalizedQuery) ||
-      row.source.toLowerCase().includes(normalizedQuery)
+      matches(row.command) ||
+      matches(commandLabel(row.command, resolve)) ||
+      matches(row.key) ||
+      // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
+      matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
+      matches(row.when) ||
+      matches(row.source) ||
+      (row.source !== "Default" && matches(resolve(KEYBINDING_SOURCE_LABELS[row.source])))
     );
   });
 }
@@ -440,32 +473,138 @@ export function buildKeybindingCommandOptions(
   return [...commands].toSorted((left, right) => compareCommands(left, right, commandLabel));
 }
 
+const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+  "workspace.focusNext": msg("Focus Next Workspace Area"),
+  "workspace.focusPrevious": msg("Focus Previous Workspace Area"),
+  "composer.sendAlternate": msg("Composer: Opposite Queue or Steer Action"),
+  "composer.sendBackground": msg("Composer: Start in Background"),
+  "composer.sendAndNewThread": msg("Composer: Send and Start New Thread"),
+  "composer.dictation": msg("Composer: Start or Finish Dictation"),
+  "thread.steerQueuedMessage": msg("Queue: Send First Queued Message"),
+  "thread.editQueuedMessage": msg("Queue: Edit Last Queued Message"),
+  "thread.copyReference": msg("Pull Request: Copy Link or Thread"),
+  "sidebar.toggle": msg("Sidebar: Toggle"),
+  "navigation.back": msg("Navigation: Back"),
+  "navigation.forward": msg("Navigation: Forward"),
+  "terminal.toggle": msg("Terminal: Toggle"),
+  "terminal.split": msg("Terminal: Split"),
+  "terminal.splitVertical": msg("Terminal: Split Vertical"),
+  "terminal.new": msg("Terminal: New"),
+  "terminal.close": msg("Terminal: Close"),
+  "terminal.previous": msg("Terminal: Previous"),
+  "terminal.next": msg("Terminal: Next"),
+  "rightPanel.toggle": msg("Right Panel: Toggle"),
+  "rightPanel.new": msg("Right Panel: New"),
+  "threadPanel.toggle": msg("Thread Panel: Toggle"),
+  "rightPanel.toggleMaximized": msg("Right Panel: Toggle Maximized"),
+  "rightPanel.close": msg("Right Panel: Close"),
+  "pullRequest.copyNumber": msg("Pull Request: Copy Number"),
+  "diff.toggle": msg("Diff: Toggle"),
+  "preview.toggle": msg("Preview: Toggle"),
+  "preview.refresh": msg("Preview: Refresh"),
+  "preview.zoomIn": msg("Preview: Zoom In"),
+  "preview.zoomOut": msg("Preview: Zoom Out"),
+  "preview.resetZoom": msg("Preview: Reset Zoom"),
+  "commandPalette.toggle": msg("Command Palette: Toggle"),
+  "filePicker.toggle": msg("File Picker: Toggle"),
+  "projectSearch.toggle": msg("Project Search: Toggle"),
+  "projectPicker.toggle": msg("Project Picker: Toggle"),
+  "projectPicker.noProject": msg("Project Picker: No Project"),
+  "usage.open": msg("Usage: Toggle"),
+  "automations.open": msg("Automations: Open"),
+  "theme.select": msg("Theme: Select"),
+  "appearance.cycle": msg("Appearance: Cycle"),
+  "themeEditor.toggle": msg("Theme Editor: Toggle"),
+  "composer.stash": msg("Composer: Stash"),
+  "composer.submit": msg("Composer: Submit"),
+  "composer.toggleFastMode": msg("Composer: Toggle Fast Mode"),
+  "composer.host": msg("Composer: Host"),
+  "composer.cycleHost": msg("Composer: Cycle Host"),
+  "composer.effort": msg("Composer: Effort"),
+  "composer.increaseEffort": msg("Composer: Increase Effort"),
+  "composer.decreaseEffort": msg("Composer: Decrease Effort"),
+  "composer.mode": msg("Composer: Mode"),
+  "composer.workspace": msg("Composer: Workspace"),
+  "composer.previousWorktree": msg("Composer: Previous Worktree"),
+  "composer.branch": msg("Composer: Branch"),
+  "chat.new": msg("Chat: New"),
+  "chat.newLocal": msg("Chat: New Local"),
+  "chat.newWithoutProject": msg("Chat: New Without Project"),
+  "chat.find": msg("Chat: Find"),
+  "conversation.scrollUp": msg("Conversation: Scroll Up"),
+  "conversation.scrollDown": msg("Conversation: Scroll Down"),
+  "conversation.scrollToEnd": msg("Conversation: Scroll To End"),
+  "conversation.previousTurn": msg("Conversation: Previous Turn"),
+  "conversation.nextTurn": msg("Conversation: Next Turn"),
+  "editor.openFavorite": msg("Editor: Open Favorite"),
+  "modelPicker.toggle": msg("Model Picker: Toggle"),
+  "modelPicker.previousProvider": msg("Model Picker: Previous Provider"),
+  "modelPicker.nextProvider": msg("Model Picker: Next Provider"),
+  "thread.stop": msg("Thread: Stop"),
+  "thread.approve": msg("Thread: Approve"),
+  "thread.decline": msg("Thread: Decline"),
+  "thread.previous": msg("Thread: Previous"),
+  "thread.next": msg("Thread: Next"),
+  "thread.fork": msg("Thread: Fork"),
+  "thread.sideChat": msg("Thread: Side Chat"),
+  "thread.mark-done": msg("Thread: Mark Done"),
+  "thread.pin": msg("Thread: Pin"),
+  "thread.regenerateTitle": msg("Thread: Regenerate Title"),
+  "thread.undo": msg("Thread: Undo"),
+  "pane.splitRight": msg("Pane: Split Right"),
+  "pane.splitDown": msg("Pane: Split Down"),
+  "pane.close": msg("Pane: Close"),
+  "pane.closeOthers": msg("Pane: Close Others"),
+  "pane.focusNext": msg("Pane: Focus Next"),
+  "pane.focusPrevious": msg("Pane: Focus Previous"),
+};
+
+// Whole labels: search titles keep the encoded message, which cannot nest another one.
+const USAGE_COMMAND_LABELS: Record<
+  (typeof METRIC_OPTIONS)[number]["command"] | (typeof WINDOW_OPTIONS)[number]["command"],
+  string
+> = {
+  "usage.cost": msg("Usage: Cost"),
+  "usage.tokens": msg("Usage: Tokens"),
+  "usage.limits": msg("Usage: Limits"),
+  "usage.period.day": msg("Usage: Period: Past 24h"),
+  "usage.period.week": msg("Usage: Period: 7 days"),
+  "usage.period.month": msg("Usage: Period: 30 days"),
+  "usage.period.quarter": msg("Usage: Period: 90 days"),
+};
+
+const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+  "view.reopenClosed": msg("Reopen Closed Tab or Pane"),
+  "preview.focusUrl": msg("Preview: Focus URL"),
+  "preview.find": msg("Preview: Find on Page"),
+};
+
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
-  if (command === "workspace.focusNext") return resolve(msg("Focus Next Workspace Area"));
-  if (command === "workspace.focusPrevious") return resolve(msg("Focus Previous Workspace Area"));
-  if (command === "composer.sendAlternate")
-    return resolve(msg("Composer: Opposite Queue or Steer Action"));
-  if (command === "composer.sendBackground") return resolve(msg("Composer: Start in Background"));
-  if (command === "composer.sendAndNewThread")
-    return resolve(msg("Composer: Send and Start New Thread"));
-  if (command === "composer.dictation") return resolve(msg("Composer: Start or Finish Dictation"));
-  if (command === "thread.steerQueuedMessage")
-    return resolve(msg("Queue: Send First Queued Message"));
-  if (command === "thread.editQueuedMessage")
-    return resolve(msg("Queue: Edit Last Queued Message"));
-  if (command === "thread.copyReference") return resolve(msg("Pull Request: Copy Link or Thread"));
-  const usageMetric = METRIC_OPTIONS.find((option) => option.command === command);
-  if (usageMetric) return resolve(msg`Usage: ${{ metric: resolve(usageMetric.label) }}`);
-  const usagePeriod = WINDOW_OPTIONS.find((option) => option.command === command);
-  if (usagePeriod) {
-    return resolve(msg`Usage: Period: ${{ period: resolve(usagePeriod.label) }}`);
-  }
-  if (command === "view.reopenClosed") return resolve(msg("Reopen Closed Tab or Pane"));
-  if (command.startsWith("pane.focus."))
-    return resolve(msg`Pane: Focus Pane ${{ n: command.slice("pane.focus.".length) }}`);
-  if (command === "preview.focusUrl") return resolve(msg("Preview: Focus URL"));
-  if (command === "preview.find") return resolve(msg("Preview: Find on Page"));
+  const label = COMMAND_LABELS[command];
+  if (label) return resolve(label);
+  const usageLabel = USAGE_COMMAND_LABELS[command as keyof typeof USAGE_COMMAND_LABELS];
+  if (usageLabel) return resolve(usageLabel);
+  const lateLabel = LATE_COMMAND_LABELS[command];
+  if (lateLabel) return resolve(lateLabel);
   const raw = String(command);
+  if (raw.startsWith("pane.focus.")) {
+    return resolve(msg`Pane: Focus Pane ${{ n: raw.slice("pane.focus.".length) }}`);
+  }
+  if (raw.startsWith("thread.jump.")) {
+    return resolve(msg`Thread: Jump: ${{ n: raw.slice("thread.jump.".length) }}`);
+  }
+  if (raw.startsWith("modelPicker.jump.")) {
+    return resolve(msg`Model Picker: Jump: ${{ n: raw.slice("modelPicker.jump.".length) }}`);
+  }
+  if (raw.startsWith("projectPicker.jump.")) {
+    return resolve(msg`Project Picker: Jump: ${{ n: raw.slice("projectPicker.jump.".length) }}`);
+  }
+  if (raw.startsWith("hostPicker.jump.")) {
+    return resolve(msg`Host Picker: Jump: ${{ n: raw.slice("hostPicker.jump.".length) }}`);
+  }
+  if (raw.startsWith("branchPicker.jump.")) {
+    return resolve(msg`Branch Picker: Jump: ${{ n: raw.slice("branchPicker.jump.".length) }}`);
+  }
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return resolve(
       msg`Run Script: ${{ name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) }}`,
@@ -490,8 +629,14 @@ function recordedLayoutShortcutKey(
 ): string {
   const physicalKey = shortcutKeyFromEvent(event, platform);
   const layoutKey = event.key.toLowerCase();
-  if (event.altKey || layoutKey.length !== 1) return physicalKey;
-
+  if (layoutKey.length !== 1 || (event.altKey && isMacPlatform(platform))) return physicalKey;
+  // A non-Latin letter (Cyrillic, Greek, ...) stops matching once the user switches to a Latin layout.
+  if (/^\p{L}$/u.test(layoutKey) && !/\p{Script=Latin}/u.test(layoutKey)) {
+    return /^Key[A-Z]$/.test(event.code) ? event.code.slice(3).toLowerCase() : physicalKey;
+  }
+  if (event.altKey) return physicalKey;
+  // Normalize only US shifted glyphs at their US position. Other layouts can
+  // produce the same glyph without Shift or at a different position.
   const unshiftedKey = event.shiftKey ? US_SHIFTED_TO_UNSHIFTED_KEYS.get(layoutKey) : undefined;
   return unshiftedKey === physicalKey ? physicalKey : layoutKey;
 }

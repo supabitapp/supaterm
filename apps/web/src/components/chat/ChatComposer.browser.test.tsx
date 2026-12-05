@@ -20,6 +20,8 @@ import { buildComposerPromptHistoryEntries } from "./composerPromptHistory";
 // The real layer positions itself from the composer's on-screen rect, which a test page lacks.
 vi.mock("./ComposerCommandMenuLayer", () => ({
   ComposerCommandMenuLayer: ({ children }: { children: ReactNode }) => children,
+  DeferredComposerCommandMenuLayer: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? children : null,
 }));
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-local");
@@ -116,6 +118,7 @@ function composerProps(
     onCompactContext: noop,
     onSend: async () => {},
     onPrepareVoiceSend: () => null,
+    onSteerNextQueuedMessage: () => false,
     onResume: noop,
     onInterrupt: noop,
     onSelectActivePendingUserInputOption: noop,

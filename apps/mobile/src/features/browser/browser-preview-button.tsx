@@ -1,8 +1,8 @@
+import { Select, T, useGT, Var, plural, part } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
 
 export function BrowserPreviewButton(props: {
   readonly count: number;
@@ -33,9 +33,9 @@ export function BrowserPreviewButton(props: {
       {!compact ? (
         <AppText className="font-supaterm-medium text-xs text-foreground">
           <T>
-            <Plural n={props.count} _1="One tab open">
+            <Select value={props.count === 1 ? "singular" : "other"} singular="One tab open">
               <Var>{props.count}</Var> tabs open
-            </Plural>
+            </Select>
           </T>
         </AppText>
       ) : props.count > 1 ? (

@@ -1,6 +1,6 @@
 import { ThreadDetailsComboboxControl } from "./chat/ThreadDetailsControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "./ui/tooltip";
+import { TooltipShortcutLabel } from "./ui/tooltip";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { PlusIcon, ScaleIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
@@ -28,6 +28,7 @@ import {
 } from "./ui/combobox";
 import { Kbd } from "./ui/kbd";
 import { T, useGT } from "gt-react";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -126,10 +127,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       </span>
     );
     return (
-      <Tooltip>
-        <TooltipTrigger render={lockedRow} />
-        <TooltipPopup>{activeEnvironment?.label ?? gt`Run on`}</TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger render={lockedRow} label={activeEnvironment?.label ?? gt`Run on`} />
     );
   }
 
@@ -154,41 +152,41 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       }}
       items={environmentItems}
     >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <ThreadDetailsComboboxControl
-              panel={displayMode === "panel"}
-              className="min-w-0 max-w-full"
-              aria-label={gt`Run on`}
-              data-composer-shortcut="composer.host"
-              data-composer-context-control
-            />
-          }
-        >
-          {autoEnvironmentLabel ? (
-            <ScaleIcon
-              className={
-                displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"
-              }
-              aria-hidden="true"
-            />
-          ) : (
-            <EnvironmentMachineIcon
-              kind={activeEnvironment?.machine ?? "server"}
-              className={
-                displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"
-              }
-            />
-          )}
-          <ComposerContextLabel displayMode={displayMode}>
+      <SharedTooltipTrigger
+        render={
+          <ThreadDetailsComboboxControl
+            panel={displayMode === "panel"}
+            className="min-w-0 max-w-full"
+            aria-label={gt`Run on`}
+            data-composer-shortcut="composer.host"
+            data-composer-context-control
+          />
+        }
+        label={
+          <TooltipShortcutLabel shortcut={hostShortcut}>
             {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
-          </ComposerContextLabel>
-        </TooltipTrigger>
-        <TooltipPopup shortcut={hostShortcut}>
+          </TooltipShortcutLabel>
+        }
+      >
+        {autoEnvironmentLabel ? (
+          <ScaleIcon
+            className={
+              displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"
+            }
+            aria-hidden="true"
+          />
+        ) : (
+          <EnvironmentMachineIcon
+            kind={activeEnvironment?.machine ?? "server"}
+            className={
+              displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"
+            }
+          />
+        )}
+        <ComposerContextLabel displayMode={displayMode}>
           {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
-        </TooltipPopup>
-      </Tooltip>
+        </ComposerContextLabel>
+      </SharedTooltipTrigger>
       <ComboboxPopup
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
         {...(displayMode === "panel"

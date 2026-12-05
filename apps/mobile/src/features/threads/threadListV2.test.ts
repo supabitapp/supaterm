@@ -26,6 +26,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { m } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -35,11 +36,13 @@ import {
   getThreadListV2OrderedSection,
   layoutThreadListV2RowMenuActions,
   resolveThreadListV2SnoozeMenuSelection,
+  resolveThreadListV2SnoozePresetsByEnvironment,
   resolveThreadListV2WokeAt,
   resolveThreadListV2SwipeActions,
   threadHasUnseenCompletion,
   threadListV2ListItemsAreEqual,
   threadListV2RowAccessibilityLabel,
+  threadListV2ShowMoreAccessibilityLabel,
   type ThreadListV2ListItem,
 } from "./threadListV2";
 
@@ -105,6 +108,23 @@ describe("resolveThreadListV2SnoozeMenuSelection", () => {
         snoozedUntil: new Date(selectedAt.getTime() + 45 * 60 * 1_000).toISOString(),
       }),
     });
+  });
+});
+
+describe("resolveThreadListV2SnoozePresetsByEnvironment", () => {
+  it("shares default presets and keeps custom settings and wake times per environment", () => {
+    const otherDefault = EnvironmentId.make("environment-2");
+    const custom = EnvironmentId.make("environment-3");
+    const settings = new Map([
+      [environmentId, undefined],
+      [otherDefault, undefined],
+      [custom, [{ kind: "after", minutes: 360 }] as const],
+    ]);
+
+    const presets = resolveThreadListV2SnoozePresetsByEnvironment(settings, NOW, m, "en");
+    expect(presets.get(environmentId)).toBe(presets.get(otherDefault));
+    expect(presets.get(custom)?.map(({ id }) => id)).toEqual(["after:360", "indefinite"]);
+    expect(presets.get(custom)?.[0]?.snoozedUntil).toBe("2026-06-02T06:00:00.000Z");
   });
 });
 
@@ -223,6 +243,16 @@ describe("queued messages keep a done thread active", () => {
       ["done", "slim"],
     ]);
     expect(layout.doneCount).toBe(1);
+  });
+});
+
+describe("threadListV2ShowMoreAccessibilityLabel", () => {
+  it.each([
+    [1, "Show 1 more Done thread"],
+    [2, "Show 2 more Done threads"],
+    [26, "Show 25 more Done threads"],
+  ])("announces the next page for %i hidden Done threads", (hiddenCount, expected) => {
+    expect(threadListV2ShowMoreAccessibilityLabel(hiddenCount)).toBe(expected);
   });
 });
 
@@ -2635,6 +2665,20 @@ describe("Working section", () => {
     ]);
     expect(layout.workingCount).toBe(1);
     expect(layout.workingShelfHeaderIndex).toBe(4);
+  });
+
+  it("preserves pins and Working membership across connection loss and recovery", () => {
+    const before = build({ workingShelfExpanded: true });
+    for (const connectionPhase of ["reconnecting", "offline", "connected"] as const) {
+      const layout = build({
+        workingShelfExpanded: true,
+        threads: threads.map((thread) => ({ ...thread, connectionPhase })),
+      });
+      expect(ids(layout)).toEqual(ids(before));
+      expect(layout.workingCount).toBe(before.workingCount);
+      expect(layout.items[0]?.thread.id).toBe("pinned-working");
+      expect(layout.items[0]?.thread.runtime?.status).toBe("running");
+    }
   });
 
   it("keeps an inactive row in Working during the shared grace and returns it on expiry", () => {

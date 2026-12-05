@@ -14,6 +14,7 @@ import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import type { McpToolExposureMode } from "@supaterm/provider-core/server/mcpSession";
 import { formatThreadLink } from "@supaterm/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -157,6 +158,8 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge Supaterm reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** Set from `supaterm-tool-exposure` when an ACP client defers optional Supaterm MCP tools. */
+  readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 /**

@@ -17,9 +17,10 @@ export type PullRequestComposerTrigger = {
   | { readonly kind: "reference"; readonly sigil: PullRequestReferenceSigil }
 );
 
-// Logins are ASCII, but the query also matches display names, which can be in any script.
-// Combining marks (\p{M}) attach to the letter before them, so they cannot start a name.
-const TOKEN = /^(?:@([\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*)?|([#!])([\p{L}\p{N}_-]*))$/u;
+// Logins are ASCII, but queries also match display names and reference titles in any script.
+// Combining marks (\p{M}) attach to the letter before them, so they cannot start a query.
+const TOKEN =
+  /^(?:@([\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*)?|([#!])([\p{L}\p{N}_-][\p{L}\p{M}\p{N}_-]*)?)$/u;
 
 /** What a pull request's host can complete; absent fields complete nothing. */
 export type PullRequestCompletionSupport = Pick<
@@ -68,11 +69,23 @@ export function insertPullRequestCompletion(
   return { ...inserted, cursor: inserted.cursor + 1 };
 }
 
+const MAX_COMPLETION_SEARCH_UNITS = 100;
+
 /** The key a debounce delays: the trigger's sigil and its host search, or `null` with no trigger. */
 export function pullRequestCompletionKey(
   trigger: Pick<PullRequestComposerTrigger, "sigil" | "query"> | null,
 ): string | null {
-  return trigger === null ? null : `${trigger.sigil}${trigger.query.slice(0, 100)}`;
+  if (trigger === null) return null;
+  // Only an oversized query is composed: some hosts route on a short query's UTF-16 length.
+  const query =
+    trigger.query.length > MAX_COMPLETION_SEARCH_UNITS
+      ? trigger.query.normalize("NFC")
+      : trigger.query;
+  let end = MAX_COMPLETION_SEARCH_UNITS;
+  const before = query.charCodeAt(end - 1);
+  const after = query.charCodeAt(end);
+  if (before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff) end -= 1;
+  return `${trigger.sigil}${query.slice(0, end)}`;
 }
 
 /**
@@ -88,9 +101,16 @@ export function debouncedPullRequestCompletionSearch(
     : undefined;
 }
 
-/** Lowercases completion text, dropping the dot lowercasing "İ" adds so it matches a plain "i". */
-function foldPullRequestCompletionSearch(text: string): string {
-  return text.toLowerCase().replace(/(?<=i)\u0307/g, "");
+/**
+ * Case-folds completion text into NFC so decomposed accents match precomposed ones; final sigma
+ * "ς" lowercases apart from "σ", so it is merged, and the dot lowercasing "İ" adds is dropped.
+ */
+export function foldPullRequestCompletionSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/(?<=i)\u0307/g, "")
+    .normalize("NFC")
+    .replace(/ς/g, "σ");
 }
 
 export function narrowPullRequestMentions<A extends { login: string; name: string | null }>(

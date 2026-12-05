@@ -143,6 +143,8 @@ function layerProjectionStore(
       listOlderDoneThreads: () => Effect.die("unused listOlderDoneThreads"),
       readShellSnapshot: () => Effect.die("unused readShellSnapshot"),
       getThreadShell: () => Effect.die("unused getThreadShell"),
+      hasProviderThread: () => Effect.die("unused hasProviderThread"),
+      getForkSourceRunIds: () => Effect.die("unused getForkSourceRunIds"),
       getThreadTitles: () => Effect.die("unused getThreadTitles"),
       getThreadLinkMetadata: () => Effect.die("unused getThreadLinkMetadata"),
       getThread: () => Effect.die("unused getThread"),
@@ -172,6 +174,7 @@ function layerProjectionStore(
       getSubagentCount: () => Effect.die("unused subagent count"),
       getRunCount: () => Effect.die("unused run count"),
       listAppOwnedChildThreadIds: () => Effect.die("unused listAppOwnedChildThreadIds"),
+      listLiveNestedThreads: () => Effect.die("unused listLiveNestedThreads"),
       getNextTurnItemOrdinal: () => Effect.die("unused ordinal read"),
       getTurnItem: () => Effect.die("unused turn item read"),
       getMessagesById: () => Effect.die("unused getMessagesById"),
@@ -435,6 +438,7 @@ it.effect("steers a running turn with its sender and the thread's MCP app model 
                   server: "tools",
                   tool: "picker",
                   text: "Pressed: blue",
+                  updatedAt: "2026-11-23T14:02:17.000Z",
                 },
               ]),
           }),
@@ -459,7 +463,11 @@ it.effect("steers a running turn with its sender and the thread's MCP app model 
       '[Supaterm: the agent in Supaterm thread "thread:steer-sender" sent this message, not the user.]\n\nWhat did the app report?',
     );
     assert.deepEqual("appContext" in steered[0]! ? steered[0].appContext : undefined, [
-      { key: "mcp_app_turn-item_call-1", text: "Pressed: blue" },
+      {
+        key: "mcp_app_turn-item_call-1",
+        text: "Pressed: blue",
+        updatedAt: "2026-11-23T14:02:17.000Z",
+      },
     ]);
   }),
 );

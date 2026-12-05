@@ -12,6 +12,7 @@ import {
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   issuesSupported: false,
@@ -138,6 +139,7 @@ import { act, render as renderUi } from "../../../test/render";
 import { useUiStateStore } from "~/uiStateStore";
 import { ThreadDetailsPrRow } from "./ThreadDetailsPrRow";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
 
 const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
 
@@ -492,6 +494,41 @@ it("names the first linked issue and reveals more issues on demand", async () =>
   await expect.element(extra).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Show 1 more" }).click();
   await expect.element(extra).toBeVisible();
+  // The details card leaves this list out of its density measurement.
+  expect(extra.element().closest("[data-thread-details-issue-list]")).not.toBeNull();
   await screen.getByRole("button", { name: "Show less" }).click();
   await expect.element(extra).not.toBeInTheDocument();
+});
+
+it("replaces the focused pull request card with the hovered action tooltip", async () => {
+  await using screen = await setup();
+  await act(async () => {
+    await screen.rerender(
+      <div style={{ width: 320, paddingTop: 320 }}>
+        <SharedTooltipProvider>
+          <ThreadDetailsPrRow
+            environmentId={EnvironmentId.make("environment")}
+            pr={null}
+            number={1}
+            status={null}
+            project={repositoryProject as never}
+            title="Test PR"
+            composerTarget={threadRef}
+            onOpen={vi.fn()}
+          />
+        </SharedTooltipProvider>
+      </div>,
+    );
+  });
+  const popups = () => document.querySelectorAll('[data-slot="tooltip-popup"]');
+
+  await userEvent.keyboard("{Tab}");
+  await expect.element(screen.getByRole("button", { name: /Test PR/ })).toHaveFocus();
+  await expect.element(page.getByText("main ← feature")).toBeVisible();
+  expect(popups()).toHaveLength(1);
+
+  await userEvent.hover(screen.getByRole("button", { name: "Merge", exact: true }));
+  await expect.element(page.getByText(/Merge this pull request/)).toBeVisible();
+  await expect.element(page.getByText("main ← feature")).not.toBeInTheDocument();
+  expect(popups()).toHaveLength(1);
 });

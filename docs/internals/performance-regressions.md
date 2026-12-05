@@ -1,14 +1,25 @@
 # Performance regression checks
 
-The v2 transport has a focused regression command:
+One benchmark per surface, a CI gate on wire size, and a startup profiler:
 
-```bash
-vp run test:perf:v2-wire
-```
+| Checks                 | Run                               | Source                                                                       |
+| :--------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
+| Server process         | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
+| Web client             | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
+| Thread payload budgets | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
+| Cold start             | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
 
-It exercises the real v2 projection and client reducers. This matters because the older
-built-app benchmark fixtures seed v1 orchestration events; running those fixtures against a v2
-client can produce reassuring timings while missing the active transport path.
+Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
+each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
+machine, which alternates them (A B, then B A) so drift lands on both sides.
+
+[`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
+rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
+comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web runs seed. A
+benchmark imports shared code from `core`, never from another benchmark. Mobile render counts
+come from [`measure-renders.mts`](mobile-development.md#measuring-renders).
+
+## Wire and payload budgets
 
 The v2 checks pin these invariants:
 
@@ -24,6 +35,13 @@ The v2 checks pin these invariants:
   a run that is still in progress are the exception: all of them accompany the window.
 - Older activity is fetched in bounded HTTP pages and merged without disturbing the live scroll
   window.
+- A jump far back leaves a gap. Reaching an old entry by loading every row after it costs seconds
+  on a long thread, so a client that sends `detach` gets the page around the entry and records the
+  rows it skipped as a gap
+  ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). Only
+  a timeline that draws gaps may ask: the web chat view and the mobile thread feed do. Pages beside
+  a gap are placed by turn-item ordinal, so the server never detaches a thread that shows a fork's
+  ancestry. Rows below a gap can start mid-run, with their prompt unloaded.
 - Clients with confirmed history paging opt into socket snapshot fallbacks that use the same
   bounded recent-history window and carry the cursor needed to fetch older history. Older clients
   and WebSocket-only starts retain the compatible full-snapshot fallback.
@@ -66,9 +84,9 @@ The v2 checks pin these invariants:
   projection-based validation. Explicit start sends already skipped that read, so this saving
   does not apply to every client send path.
 
-When changing projection schemas, paging, shell synchronization, or thread state, run this command
-alongside the focused package typechecks and a real-client pass on every affected surface. The
-transport performance fixtures validate contract encoding and compare pre-compression RPC JSON
+When changing projection schemas, paging, shell synchronization, or thread state, run the transfer
+budget test and the tests beside the code you touch, alongside the focused package typechecks and a
+real-client pass on every affected surface. The transport performance fixtures validate contract encoding and compare pre-compression RPC JSON
 for the same synthetic workload, preserving historical application-object counts separately.
 These are neither compressed WebSocket captures nor measurements of server RSS, and command
 fixtures exclude unrelated settings calls and subscription events. Payload budgets belong in
@@ -101,10 +119,10 @@ machine refresh sends back an empty provider list.
 
 ## Server process metrics
 
-`node scripts/server-metrics.ts run --out <file>` starts a checkout's server against throwaway
-state, a fake Anthropic API and the real `claude` CLI, and records server CPU, wakeups, RSS and
-heap at rest, with quiet Claude threads and with 5 streaming, plus how long a new thread takes to
-reach the API. Only the server process is measured.
+`node scripts/metrics/server/server-metrics.ts run --out <file>` starts a checkout's server
+against throwaway state, a fake Anthropic API and the real `claude` CLI, and records server CPU,
+wakeups, RSS and heap at rest, with quiet Claude threads and with 5 streaming, plus how long a new
+thread takes to reach the API. Only the server process is measured.
 
 - Compare refs with `ab <checkoutA> <checkoutB>`, not with two files from different times. It
   alternates the two on one machine, and `compare` flags a metric only when the bootstrap interval
@@ -121,7 +139,7 @@ reach the API. Only the server process is measured.
 - Upper bounds no user hits daily, such as 20 clients reconnecting at once, run only with
   `--stress`; the default reconnect is a user's 3 devices holding 10 threads each.
 - `--quick` shortens every window for a per-PR or nightly check; `compare` refuses to mix quick
-  and full runs. `server-metrics --help` says which scenario to trust for what.
+  and full runs. `--help` says which scenario to trust for what.
 - The quiet and streaming windows save a CPU and an allocation profile, so a regression comes with
   the functions that cost it.
 
@@ -129,6 +147,54 @@ Run it on macOS and Windows too, and on Linux with `--no-agent-scope`. Only Linu
 scopes, so other platforms take per-process paths a Linux server with a systemd user manager never
 runs. A one-second `ps -A` poll per Claude session cost 0.1.11 about 18% of a core with 20 open
 threads on macOS and went unnoticed on Linux.
+
+## Client switch metrics
+
+`report:client` builds the web app for production, seeds a server with replayed threads (no paid
+model), a large diff, a pull request on a fake GitHub and a local page, and drives headless Chromium
+like a person. `--help` lists the cases and groups `--cases` takes. It launches Playwright's
+Chromium headless shell, which installing dependencies does not download; install it once per
+machine for the pinned `playwright-core` with `node scripts/node_modules/playwright-core/cli.js
+install --only-shell chromium`.
+
+- The harness, seed and replay agent come from the script, so an older checkout works as A; a case
+  it cannot run is skipped and named. `compare` refuses files whose workload (cases, rounds, long
+  thread length) differs, and takes each run's median as one sample: samples from one page are not
+  independent, so it gates only with 2+ runs a side.
+- **Switches** are sidebar clicks from a small hub thread. A case's first visit and its revisits
+  are separate metrics, since a first visit is the thread's first open in that page. Paints under
+  Event Timing's 16 ms threshold count as 16 ms.
+- The Device surface has no device stream in the harness, so its case measures the empty state, not
+  a streaming device. Panel cases also record the open surface's DOM size, which is deterministic;
+  `*.census.json` in the artifacts says what dominates it.
+- Memory (heap and DOM after GC) is sampled on load, after the first visits, and after every
+  measured round has run, not per switch. Renderer CPU is sampled while the working thread streams
+  its replayed turn; a window the turn ended before or during is skipped and named. `--soak <n>` repeats every
+  case n times and fits heap, DOM and listener growth per iteration over the soak's later half. It
+  runs in a second browser with V8's compiling tiers off: compiled code keeps growing for dozens of
+  iterations as more functions get hot, which reads as a leak when it is only warm-up.
+
+`--renders` counts React commits and component renders per step, the subtrees React bailed out
+of not counted, with the top components and a cause per render (`mount`, `state#<hook slot>`,
+`props:<changed keys>`, `parent-same-props<-Parent`, `context`). It also counts them in the two
+streaming windows, where nothing is clicked or typed; their CPU then includes the probe, so
+`compare` leaves it out. Step and switch counts barely move between runs, so `compare` gates on
+them and they catch what timing noise hides. A window's count follows how many of the replay's
+bursts it catches, which varies run to run; `compare` gates on it all the same, so trust it only
+across repeated runs or with `noise` floors.
+The probe slows commits, so compare renders runs with renders runs. Names need `--unminified`;
+`--slot-diff A,B` diffs those components' changed hook slots into `renders.ndjson`.
+
+`--trace` traces one extra round with a CPU profile and maps it through the build's sourcemaps.
+Per step, the task that ran its input splits into forced style and layout (top call sites at the
+end) and JS: self time by package, then inclusive time by source file and by library, each counted
+once per sample, since summing nested frames counts a library many times. Long tasks before the
+step settled follow with their top sources. A keyboard shortcut usually renders in a later task,
+so read its long tasks, not its input task.
+
+`noise <ab dirs of one checkout against itself> --out floors.json` measures each metric's A/A
+spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
+`ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
 
 ## Event store and startup
 

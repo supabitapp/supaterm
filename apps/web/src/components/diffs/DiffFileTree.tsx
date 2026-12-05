@@ -19,7 +19,6 @@ import {
   subscribeOncePerTask,
 } from "../files/fileTreeExpansion";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   buildDiffFileTreeUpdates,
   compareDiffFileTreeEntries,
@@ -29,6 +28,7 @@ import {
 } from "./diffFileTree.logic";
 import { diffFileTreePositions } from "@supaterm/client-runtime/diff-file-order";
 import { T, useGT } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export type { DiffFileTreeEntry } from "./diffFileTree.logic";
 
@@ -204,28 +204,24 @@ export function DiffFileTree({
         <span className="ml-auto tabular-nums">{entries.length}</span>
         {headerAccessory}
         {directoryPaths.length > 0 ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={
-                    allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`
-                  }
-                  onClick={() =>
-                    setAllDirectoriesExpanded(model, directoryPaths, !allDirectoriesExpanded)
-                  }
-                />
-              }
-            >
-              <Icon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipPopup>
-              {allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label={
+                  allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`
+                }
+                onClick={() =>
+                  setAllDirectoriesExpanded(model, directoryPaths, !allDirectoriesExpanded)
+                }
+              />
+            }
+            label={allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
+          >
+            <Icon className="size-3.5" />
+          </SharedTooltipTrigger>
         ) : null}
       </div>
       <FileTree

@@ -13,7 +13,7 @@ import {
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Clock from "effect/Clock";
-import { isWslSharePath } from "@supaterm/shared/path";
+import { isWslSharePath, normalizeProjectPathForComparison } from "@supaterm/shared/path";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -238,17 +238,22 @@ export const make = Effect.gen(function* () {
   // Clients read `trackedFolders` off the project, so the stored list is brought back in step
   // with the disk when a project is read, at most this often. Server work reads the disk itself.
   const folderSyncDue = new Map<ProjectId, number>();
+  const scanningRoots = new Set<string>();
   const syncFolders = Effect.fn("ProjectService.syncFolders")(function* (row: {
     readonly projectId: ProjectId;
     readonly workspaceRoot: string;
     readonly trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
   }) {
     const now = yield* Clock.currentTimeMillis;
-    if ((folderSyncDue.get(row.projectId) ?? 0) > now) return;
+    // A pending filesystem read can outlive the refresh interval and still hold a libuv worker.
+    if ((folderSyncDue.get(row.projectId) ?? 0) > now || scanningRoots.has(row.workspaceRoot))
+      return;
+    scanningRoots.add(row.workspaceRoot);
     folderSyncDue.set(row.projectId, now + FOLDER_SYNC_INTERVAL_MS);
     const discovered = yield* discoverFolders(row.workspaceRoot).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
+      Effect.ensuring(Effect.sync(() => scanningRoots.delete(row.workspaceRoot))),
     );
     if (sameProjectFolders(mergeProjectFolders(discovered, row.trackedFolders), row.trackedFolders))
       return;
@@ -332,39 +337,46 @@ export const make = Effect.gen(function* () {
       Effect.provideService(Path.Path, path),
     );
 
-  const normalizeTrackedFolders = (
+  const normalizeTrackedFolders = Effect.fn("ProjectService.normalizeTrackedFolders")(function* (
     projectId: ProjectId,
     workspaceRoot: string,
     folders: ReadonlyArray<ProjectTrackedFolder>,
     known: ReadonlyArray<ProjectTrackedFolder> = [],
-  ) => {
+  ) {
     const invalid = (detail: string) => Effect.fail(new ProjectInvalidError({ projectId, detail }));
+    const realPath = (target: string) =>
+      fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => target));
+    // Compared by what a symlink points at, so an alias cannot pass for another folder.
+    const realRoot = yield* realPath(workspaceRoot);
     const normalized: Array<ProjectTrackedFolder> = [];
+    const seen = new Set<string>();
     // The server finds the repositories inside the project folder itself; callers add the rest.
     for (const folder of folders.filter((entry) => entry.discovered !== true)) {
       if (!path.isAbsolute(folder.path)) {
-        return invalid(`Tracked folder '${folder.path}' must be an absolute path.`);
+        return yield* invalid(`Tracked folder '${folder.path}' must be an absolute path.`);
       }
       const folderPath = path.resolve(folder.path);
-      if (isWithinRoot(path, workspaceRoot, folderPath)) {
-        return invalid(
-          folderPath === workspaceRoot
+      const real = yield* realPath(folderPath);
+      if (isWithinRoot(path, workspaceRoot, folderPath) || isWithinRoot(path, realRoot, real)) {
+        return yield* invalid(
+          folderPath === workspaceRoot || real === realRoot
             ? "The project's own folder is always part of it; track other folders."
             : `Tracked folder '${folderPath}' contains the project's own folder.`,
         );
       }
-      if (normalized.some((existing) => existing.path === folderPath)) {
-        return invalid(`Tracked folder '${folderPath}' is listed twice.`);
+      if (seen.has(real)) {
+        return yield* invalid(`Tracked folder '${folderPath}' is listed twice.`);
       }
+      seen.add(real);
       normalized.push({ path: folderPath, name: folder.name });
     }
     if (normalized.length > PROJECT_TRACKED_FOLDERS_MAX) {
-      return invalid(
+      return yield* invalid(
         `A project tracks at most ${PROJECT_TRACKED_FOLDERS_MAX} added folders; ${normalized.length} were given.`,
       );
     }
     // Only a folder being added has to be there: one already tracked may have gone missing since.
-    return Effect.forEach(
+    return yield* Effect.forEach(
       normalized.filter((folder) => !known.some((existing) => existing.path === folder.path)),
       (folder) =>
         fileSystem.stat(folder.path).pipe(
@@ -376,7 +388,7 @@ export const make = Effect.gen(function* () {
         ),
       { discard: true },
     ).pipe(Effect.andThen(withDiscovered(workspaceRoot, normalized)));
-  };
+  });
 
   // Git for Windows can't trust an index written inside the distro and rereads every file across the
   // share, so git status can hit its timeout. Checked before normalizing, which already stats the share.
@@ -456,7 +468,10 @@ export const make = Effect.gen(function* () {
         projectId,
         workspaceRoot === undefined
           ? planAndCommit
-          : workspaceLocks.withLock(workspaceRoot, planAndCommit),
+          : workspaceLocks.withLock(
+              normalizeProjectPathForComparison(workspaceRoot),
+              planAndCommit,
+            ),
       )
       .pipe(Effect.mapError(dispatchError));
     if (outcome === null) return;
@@ -533,7 +548,14 @@ export const make = Effect.gen(function* () {
             .list({ includeDeleted: true })
             .pipe(
               Effect.map((rows) =>
-                Option.fromUndefinedOr(rows.find((row) => row.workspaceRoot === normalized)),
+                Option.fromUndefinedOr(
+                  rows.find((row) => row.workspaceRoot === normalized) ??
+                    rows.find(
+                      (row) =>
+                        normalizeProjectPathForComparison(row.workspaceRoot) ===
+                        normalizeProjectPathForComparison(normalized),
+                    ),
+                ),
               ),
             )
         : projects.findActiveByWorkspaceRoot(normalized)

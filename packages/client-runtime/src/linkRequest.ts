@@ -16,6 +16,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@supaterm/shared/hostClassif
 import * as Option from "effect/Option";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
+import { errorDisplayMessage } from "./errors/translatable.ts";
 import { connectionRouteKind, connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -109,8 +110,10 @@ const originOf = (url: string) => {
 export const linkDestination = (address: string): string => originOf(address) ?? address.trim();
 
 /** What the card calls the other environment: where the address asked for leads, never a name it answers with. */
-export const linkRequestTargetName = (item: Pick<LinkRequestItem, "url">): string =>
-  item.url === undefined ? "a machine" : linkDestination(item.url);
+export const linkRequestTargetName = (
+  item: Pick<LinkRequestItem, "url">,
+  resolve: M = mFallback,
+): string => (item.url === undefined ? resolve(msg("a machine")) : linkDestination(item.url));
 
 /** A machine the user could link a thread's environment to. */
 export interface LinkableMachine {
@@ -300,6 +303,7 @@ export function linkRequestTarget(
   item: Pick<LinkRequestItem, "environmentId" | "url">,
   machines: ReadonlyArray<LinkableMachine>,
   choice: string | null,
+  resolve: M = mFallback,
 ): LinkRequestTarget {
   const asked = item.url === undefined ? undefined : originOf(item.url);
   // Two machines on separate networks can share a private address.
@@ -319,7 +323,7 @@ export function linkRequestTarget(
   return {
     kind: "machine",
     environmentId: machine?.environmentId ?? (chosen as EnvironmentId),
-    label: machine?.label ?? linkRequestTargetName(item),
+    label: machine?.label ?? linkRequestTargetName(item, resolve),
     urls: machine?.urls ?? [],
     ...(machine?.relayUrl === undefined ? {} : { relayUrl: machine.relayUrl }),
     linked: machine?.linked ?? false,
@@ -456,7 +460,7 @@ export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallba
     typeof failure.message === "string" &&
     failure.message.trim().length > 0
   ) {
-    return failure.message;
+    return errorDisplayMessage(failure, resolve) ?? failure.message;
   }
   return resolve(msg("Could not answer the request. Try again."));
 }

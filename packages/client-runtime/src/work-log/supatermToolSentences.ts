@@ -314,6 +314,23 @@ const SUPATERM_TOOL_SENTENCES: ReadonlyMap<string, SupatermToolSentence> = new M
     },
   ],
   [
+    "Search\nSearching\nSearched\npull requests",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching pull requests",
+            completed: "Searched pull requests",
+            failed: "Failed to search pull requests",
+            declined: "Declined to search pull requests",
+            stopped: "Stopped searching pull requests",
+            other: "Searching pull requests",
+          },
+        )}`,
+    },
+  ],
+  [
     "List\nListing\nListed\nissues",
     {
       detail: ({ status }: { status: string }) =>

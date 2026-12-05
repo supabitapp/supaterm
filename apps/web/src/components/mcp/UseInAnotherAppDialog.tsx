@@ -12,7 +12,7 @@ import {
 import { CheckIcon, CopyIcon, PlugIcon } from "@supaterm/icons";
 import { useState } from "react";
 
-import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { authEnvironment } from "~/state/auth";
 import { useManagedPolicy } from "~/state/managedPolicy";
@@ -242,7 +242,10 @@ function ApprovalCode({
 
 function CopyRow({ label, value }: { readonly label: string; readonly value: string }) {
   const gt = useGT();
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ timeout: 1500, target: label });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    timeout: 1500,
+    target: namedClipboardTarget(label),
+  });
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">

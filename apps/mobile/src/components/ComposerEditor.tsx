@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "./ui/Dialog";
 import { ComposerContextId } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -27,6 +28,7 @@ import { importComposerContextClipboard } from "../lib/composerContextClipboard"
 import { replaceDraftQuote } from "../state/annotationDrafts";
 import { startComposerDraftOperation } from "../state/composerDraftOperations";
 import { appAtomRegistry } from "../state/atom-registry";
+import { queuedEditAttachmentIds } from "../state/queued-run-edit";
 import { mobilePreferencesAtom } from "../state/preferences";
 import { useOpenThreadLink } from "../features/threads/useOpenThreadLink";
 import { useLinkedEnvironments } from "../state/peerLinks";
@@ -39,7 +41,8 @@ import {
   composerMentionPath,
   type ComposerDocumentAttachment,
 } from "../lib/composerContext";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, plural, part } from "gt-react-native";
+import { m } from "../i18n/messages";
 
 export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly draftKey?: string | null;
@@ -121,6 +124,7 @@ export function ComposerEditor({
         retained.context?.records.length ?? 0,
         environmentId,
         linkedEnvironments,
+        queuedEditAttachmentIds(draftKey),
       );
       if (signal.aborted) return;
       if (!result) {
@@ -137,11 +141,17 @@ export function ComposerEditor({
       const warnings: string[] = [];
       if (result.failures.length > 0)
         warnings.push(
-          "Some attachments could not be copied. Reconnect to the source environment and copy them again.",
+          gt`Some attachments could not be copied. Reconnect to the source environment and copy them again.`,
         );
       if (result.skippedThreads.length > 0)
         warnings.push(
-          `${result.skippedThreads.map((title) => `"${title}"`).join(", ")} ${result.skippedThreads.length === 1 ? "is" : "are"} on another machine.`,
+          gt`${plural(
+            { count: result.skippedThreads.length },
+            {
+              one: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} is on another machine.`,
+              other: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} are on another machine.`,
+            },
+          )}`,
         );
       if (warnings.length > 0)
         Dialog.alert(
@@ -155,7 +165,9 @@ export function ComposerEditor({
       const error = squashAtomCommandFailure(settled);
       Dialog.alert(
         gt`Could not paste context`,
-        error instanceof Error ? error.message : gt`Try copying again.`,
+        error instanceof Error
+          ? (errorDisplayMessage(error, m) ?? error.message)
+          : gt`Try copying again.`,
       );
     }
   };

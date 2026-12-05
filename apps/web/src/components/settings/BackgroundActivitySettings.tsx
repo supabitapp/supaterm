@@ -5,7 +5,7 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { SettingsIcon } from "@supaterm/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type BackgroundActivityProfile } from "@supaterm/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
@@ -24,7 +24,6 @@ import {
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
@@ -36,6 +35,7 @@ import { IntervalSecondsField } from "./IntervalSecondsField";
 import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, string> = {
   balanced: msg("Balanced"),
@@ -92,9 +92,11 @@ function backgroundActivityProfileSettings(profile: BackgroundActivityProfile) {
 function BackgroundActivityAdvancedDialog({
   open,
   onOpenChange,
+  finalFocus,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly finalFocus: () => HTMLElement | null;
 }) {
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
@@ -119,7 +121,7 @@ function BackgroundActivityAdvancedDialog({
 
   return (
     <Dialog open={open && canWriteSettings} onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-xl">
+      <DialogPopup className="max-w-xl" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>
             <T>Background Activity</T>
@@ -368,6 +370,8 @@ export function BackgroundActivitySettingsRow() {
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const [backgroundActivityDialogOpen, setBackgroundActivityDialogOpen] = useState(false);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const configureButtonRef = useRef<HTMLButtonElement>(null);
   const mixedBackgroundActivity = useScopedSettingsMixed(["backgroundActivity"]);
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const activeBackgroundActivityProfile = resolvedBackgroundActivity.profile;
@@ -418,6 +422,7 @@ export function BackgroundActivitySettingsRow() {
             }}
           >
             <SelectTrigger
+              ref={profileTriggerRef}
               size="sm"
               className="w-full sm:w-40"
               aria-label={gt`Background activity profile`}
@@ -448,27 +453,29 @@ export function BackgroundActivitySettingsRow() {
             </SelectPopup>
           </Select>
           {backgroundActivityProfileOption === "advanced" && isEnvironmentScope ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="outline"
-                    aria-label={gt`Configure advanced background activity`}
-                    onClick={() => setBackgroundActivityDialogOpen(true)}
-                  >
-                    <SettingsIcon className="size-4" />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T>Configure background activity</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  ref={configureButtonRef}
+                  size="icon-sm"
+                  variant="outline"
+                  aria-label={gt`Configure advanced background activity`}
+                  onClick={() => setBackgroundActivityDialogOpen(true)}
+                >
+                  <SettingsIcon className="size-4" />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Configure background activity</T>
+                </>
+              }
+            />
           ) : null}
           <BackgroundActivityAdvancedDialog
             open={backgroundActivityDialogOpen && isEnvironmentScope}
             onOpenChange={setBackgroundActivityDialogOpen}
+            finalFocus={() => configureButtonRef.current ?? profileTriggerRef.current}
           />
         </>
       }

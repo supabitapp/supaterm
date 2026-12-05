@@ -19,12 +19,15 @@ the host's own relay reconnect cap. Offline states and authentication failures
 wait for a wakeup instead of spending attempts on unchanged conditions, so the cap
 only paces failures that may clear on their own.
 
-Foregrounding, a network change, an explicit retry, and an offline report probe
-the established session. A failed probe reconnects, and so does a replacement
-session that connects first after a long mobile resume (below). Offline reports
-are often wrong, for example for a loopback server. Mobile resume preserves a
-healthy session so its subscriptions can resume without downloading another
-shell snapshot. The OS can kill a suspended socket without a close event, so a
+Foregrounding, a network change, an explicit retry, an offline report, and a
+request the socket leaves unanswered probe the established session. A request
+that sees no frame for about 2 seconds starts that probe, so a socket that stalls
+while connected is replaced within seconds by the silent socket check below
+instead of waiting for the ping timeout. A failed probe reconnects, and so does a
+replacement session that connects first after a long mobile resume (below).
+Offline reports are often wrong, for example for a loopback server. Mobile resume
+preserves a healthy session so its subscriptions can resume without downloading
+another shell snapshot. The OS can kill a suspended socket without a close event, so a
 probe still unanswered after 500 ms asks the host for its public descriptor over
 a fresh request on the session's own origin, again each second until it answers.
 If the host answers while the socket delivers no frame, the socket is dead and is
@@ -56,8 +59,10 @@ before a new handshake finishes, so a healthy session is rarely swapped, and a
 swap costs only a resubscription. A dead socket is replaced without waiting out
 the silent check, about 2.5 seconds sooner on a tailnet. When the old lease ends first,
 the reconnect adopts the replacement, including its progress toward the first
-snapshot. Relay sockets close when iOS suspends the native tunnel, and an SSH
-tunnel costs too much to open on speculation, so neither one races.
+snapshot. A lease the replacement takes over closes in the background, because a
+dead socket takes a second to close. Relay sockets close when iOS suspends the
+native tunnel, and an SSH tunnel costs too much to open on speculation, so neither
+one races.
 
 A replacement session to the same server process may resume the shell from the
 in-memory cursor instead of reloading the HTTP snapshot. Resume covers only rows

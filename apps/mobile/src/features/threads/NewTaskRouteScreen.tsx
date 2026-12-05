@@ -11,7 +11,10 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
+import {
+  groupIconFallbacks,
+  pickableProjectGroups,
+} from "@supaterm/client-runtime/state/project-grouping";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
@@ -43,7 +46,8 @@ import {
   resolveNewTaskScratchOption,
 } from "./new-task-project-selection";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { T, useGT, useMessages } from "gt-react-native";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { T, useGT, useMessages, plural, part } from "gt-react-native";
 
 type NewTaskRouteParams = {
   /** Set by compose: the choice starts this new draft rather than retargeting one beneath. */
@@ -126,8 +130,18 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           ? gt`Choose a project for the image you shared`
           : gt`Choose a project for the file you shared`
         : incomingShare.attachments.every((attachment) => attachment.type === "image")
-          ? gt`Choose a project for the ${{ count: incomingShare.attachments.length }} images you shared`
-          : gt`Choose a project for the ${{ count: incomingShare.attachments.length }} files you shared`
+          ? gt`${plural(
+              { count: incomingShare.attachments.length },
+              {
+                other: part`Choose a project for the ${{ count: incomingShare.attachments.length }} images you shared`,
+              },
+            )}`
+          : gt`${plural(
+              { count: incomingShare.attachments.length },
+              {
+                other: part`Choose a project for the ${{ count: incomingShare.attachments.length }} files you shared`,
+              },
+            )}`
     : null;
   const screenTitle = incomingShare ? gt`Start a task` : gt`Choose project`;
   const projectEmptyState = resolveNewTaskProjectEmptyState(catalogState.phase, messages);
@@ -182,9 +196,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         if (signal?.aborted) return;
         Dialog.alert(
           gt`Could not change project`,
-          error instanceof Error
-            ? error.message
-            : gt`The shared content reservation could not be updated.`,
+          errorDisplayMessage(error, messages) ??
+            gt`The shared content reservation could not be updated.`,
         );
         return;
       }
@@ -251,9 +264,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         const error = squashAtomCommandFailure(result);
         Dialog.alert(
           gt`Could not start without a project`,
-          error instanceof Error
-            ? error.message
-            : gt`The folder for threads without a project could not be created.`,
+          errorDisplayMessage(error, messages) ??
+            gt`The folder for threads without a project could not be created.`,
         );
       }
       return;
@@ -481,7 +493,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       title={scope.title}
                       subtitle={
                         hasMultipleProjects
-                          ? `${scope.projects.length} workspaces`
+                          ? gt`${plural(
+                              { count: scope.projects.length },
+                              {
+                                other: part`${{ count: scope.projects.length }} workspaces`,
+                              },
+                            )}`
                           : selectionTarget.workspaceRoot
                       }
                       subtitleNumberOfLines={1}
@@ -496,6 +513,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                           size={24}
                           projectTitle={scope.representative.title}
                           workspaceRoot={scope.representative.workspaceRoot}
+                          fallbackProjects={groupIconFallbacks(
+                            scope.projects,
+                            scope.representative,
+                          )}
                         />
                       }
                     />
@@ -521,6 +542,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                           size={20}
                           projectTitle={scope.representative.title}
                           workspaceRoot={scope.representative.workspaceRoot}
+                          fallbackProjects={groupIconFallbacks(
+                            scope.projects,
+                            scope.representative,
+                          )}
                         />
                       </View>
                       <View className="min-w-0 flex-1">
@@ -533,7 +558,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                           numberOfLines={1}
                         >
                           {hasMultipleProjects
-                            ? `${scope.projects.length} workspaces`
+                            ? gt`${plural(
+                                { count: scope.projects.length },
+                                {
+                                  other: part`${{ count: scope.projects.length }} workspaces`,
+                                },
+                              )}`
                             : selectionTarget.workspaceRoot}
                         </Text>
                       </View>

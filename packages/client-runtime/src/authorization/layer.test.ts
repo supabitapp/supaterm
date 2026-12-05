@@ -68,9 +68,16 @@ const presentation = Layer.succeed(
   }),
 );
 
-function makeHarness(responses: ReadonlyArray<RecordedResponse>) {
+function makeHarness(
+  responses: ReadonlyArray<RecordedResponse>,
+  options: { readonly directWebSocketHeaders?: boolean } = {},
+) {
   const fetch = recordedFetch(responses);
-  const layer = RemoteEnvironmentAuthorization.layer.pipe(
+  const authLayer =
+    options.directWebSocketHeaders === true
+      ? RemoteEnvironmentAuthorization.layerWithOptions({ directWebSocketHeaders: true })
+      : RemoteEnvironmentAuthorization.layer;
+  const layer = authLayer.pipe(
     Layer.provide(Layer.mergeAll(layerRemoteHttpClient(fetch.fetchFn), presentation)),
   );
   return { layer, fetch };
@@ -130,17 +137,40 @@ const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBear
 });
 
 describe("RemoteEnvironmentAuthorization", () => {
-  it.effect("prepares a cold direct bearer connection with one descriptor request", () =>
+  it.effect.each([
+    { label: "mints a WebSocket ticket by default", directWebSocketHeaders: false },
+    {
+      label: "sends Bearer headers when directWebSocketHeaders is enabled",
+      directWebSocketHeaders: true,
+    },
+  ])("prepares a cold direct bearer connection ($label)", ({ directWebSocketHeaders }) =>
     Effect.gen(function* () {
-      const harness = makeHarness([Response.json(DESCRIPTOR), websocketTicket("cold-ticket")]);
+      const harness = makeHarness(
+        [
+          Response.json(DESCRIPTOR),
+          ...(directWebSocketHeaders ? [] : [websocketTicket("cold-ticket")]),
+        ],
+        { directWebSocketHeaders },
+      );
 
       const prepared = yield* prepareDirectBearer(harness);
 
-      expect(prepared.socketUrl).toContain("wsTicket=cold-ticket");
-      expect(harness.fetch.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
-        "/.well-known/supaterm/environment",
-        "/api/auth/websocket-ticket/rpc",
-      ]);
+      expect(prepared).toMatchObject(
+        directWebSocketHeaders
+          ? {
+              socketUrl: expect.stringContaining(`${ENDPOINT.wsBaseUrl}/ws?`),
+              socketHeaders: { authorization: "Bearer bearer-token" },
+            }
+          : { socketUrl: expect.stringContaining("wsTicket=cold-ticket") },
+      );
+      if (directWebSocketHeaders) {
+        expect(prepared.socketUrl).not.toContain("wsTicket=");
+      }
+      expect(harness.fetch.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(
+        directWebSocketHeaders
+          ? ["/.well-known/supaterm/environment"]
+          : ["/.well-known/supaterm/environment", "/api/auth/websocket-ticket/rpc"],
+      );
     }),
   );
 

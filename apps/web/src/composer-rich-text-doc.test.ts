@@ -6,6 +6,7 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { splitBlockKeepMarks } from "@tiptap/pm/commands";
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { serializeComposerFileLink } from "@supaterm/shared/composerTrigger";
+import { fromMarkdown } from "mdast-util-from-markdown";
 
 import {
   collapseExpandedComposerCursor,
@@ -958,6 +959,25 @@ describe("composer rich text document model", () => {
     expect(stored).toBe("````\ninitial\n```\nsecret\n````");
     expect(buildDocJson(stored, () => ({ label: "", description: null })).content).toHaveLength(1);
     expect(roundTrip(stored).value).toBe(stored);
+  });
+
+  it.each([
+    { fence: "```", body: "initial\n  ```\nsecret", outer: "````" },
+    { fence: "~~~", body: "initial\n   ~~~\nsecret", outer: "~~~~" },
+  ])("writes code holding an indented $fence closing fence inside a longer fence", (input) => {
+    const doc = ProseMirrorNode.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "codeBlock",
+          attrs: { fence: input.fence, close: `\n${input.fence}` },
+          content: [{ type: "text", text: input.body }],
+        },
+      ],
+    });
+    const stored = serializeEditorDoc(doc).value;
+    expect(stored).toBe(`${input.outer}\n${input.body}\n${input.outer}`);
+    expect(fromMarkdown(stored).children.map((node) => node.type)).toEqual(["code"]);
   });
 
   it("closes an unclosed fence that has a block after it", () => {

@@ -15,7 +15,7 @@ import { cn } from "~/lib/utils";
 import { UsageCalendarHeatmap } from "./UsageCalendarHeatmap";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import { observeResize } from "~/lib/observeResize";
-import { T, useMessages, useGT } from "gt-react";
+import { T, useLocale, useMessages, useGT } from "gt-react";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 260;
@@ -78,13 +78,20 @@ export function buildPeriodColumns(
   });
 }
 
-function niceScale(peak: number, count: number): { max: number; ticks: readonly number[] } {
+function niceScale(
+  peak: number,
+  count: number,
+  minStep: number,
+): { max: number; ticks: readonly number[] } {
   if (peak <= 0) return { max: 0, ticks: [0] };
 
   const rawStep = peak / count;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const normalized = rawStep / magnitude;
-  const step = (normalized > 5 ? 10 : normalized > 2 ? 5 : normalized > 1 ? 2 : 1) * magnitude;
+  const step = Math.max(
+    (normalized > 5 ? 10 : normalized > 2 ? 5 : normalized > 1 ? 2 : 1) * magnitude,
+    minStep,
+  );
 
   const max = Math.ceil(peak / step) * step;
   const ticks: number[] = [];
@@ -94,14 +101,15 @@ function niceScale(peak: number, count: number): { max: number; ticks: readonly 
 
 const PLACEHOLDER_TICKS = Array.from({ length: TICK_COUNT + 1 }, (_, index) => index);
 
-function chartScale(
+export function chartScale(
   columns: readonly DayColumn[],
   loadingProviders: ReadonlySet<UsageProviderKind>,
+  minStep: number,
 ) {
   const peak = columns.reduce((max, column) => Math.max(max, column.total), 0);
   return peak === 0 && loadingProviders.size > 0
     ? { max: TICK_COUNT, ticks: PLACEHOLDER_TICKS, labeled: false }
-    : { ...niceScale(peak, TICK_COUNT), labeled: true };
+    : { ...niceScale(peak, TICK_COUNT, minStep), labeled: true };
 }
 
 // Leave room above the top gridline so the constant-width stroke is not
@@ -325,6 +333,7 @@ export function UsageProviderChart({
   hour12,
 }: UsageProviderChartProps) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const periods = resolution === "hour" ? hours : days;
   const totals: readonly (DailyTotals | HourlyTotals)[] = resolution === "hour" ? hourly : daily;
@@ -332,7 +341,8 @@ export function UsageProviderChart({
     totals.map((entry) => ["hourStart" in entry ? entry.hourStart : entry.day, entry]),
   );
   const columns = buildPeriodColumns(periods, byPeriod, metric);
-  const scale = chartScale(columns, loadingProviders);
+  // Labels show whole tokens or whole cents, so finer steps would repeat a label.
+  const scale = chartScale(columns, loadingProviders, metric === "tokens" ? 1 : 0.01);
   const seriesTotal = (provider: UsageProviderKind) =>
     columns.reduce((sum, column) => sum + bandValue(column, provider), 0);
   const series = providers.toSorted((a, b) => seriesTotal(b) - seriesTotal(a));
@@ -347,12 +357,14 @@ export function UsageProviderChart({
   const toY = (value: number) => valueToY(value, scale.max);
   const seriesClassName = (loading: boolean) =>
     cn("transition-opacity", loading && "opacity-40 delay-150");
-  const format = metric === "tokens" ? formatTokens : formatUsd;
+  const format = metric === "tokens" ? formatTokens : (value: number) => formatUsd(value, locale);
   const formatPeriod = (period: string) =>
-    resolution === "hour" ? formatHourShort(period, timeZone, hour12) : formatDayShort(period);
+    resolution === "hour"
+      ? formatHourShort(period, timeZone, hour12, locale)
+      : formatDayShort(period, locale);
   const formatTooltipPeriod = (period: string) =>
     resolution === "hour" && referenceTime !== undefined
-      ? formatRelativeHourShort(period, referenceTime, timeZone, hour12, m)
+      ? formatRelativeHourShort(period, referenceTime, timeZone, hour12, m, locale)
       : formatPeriod(period);
   const ariaLabel =
     resolution === "hour"

@@ -10,7 +10,7 @@ describe("mobileApplicationStateWakeup", () => {
 
   it("keeps connections during a temporary inactive state", () => {
     expect(mobileApplicationStateWakeup("active", "inactive")).toBeNull();
-    expect(mobileApplicationStateWakeup("inactive", "active")).toBe("application-resumed");
+    expect(mobileApplicationStateWakeup("inactive", "active")).toBeNull();
   });
 
   it("ignores repeated app-state reports", () => {

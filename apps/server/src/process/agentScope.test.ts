@@ -48,10 +48,17 @@ describe("classifyScope", () => {
   });
 });
 
+interface FakeUnit {
+  activeState: string;
+  result: string;
+  oomPolicy?: string;
+  controlGroup?: string;
+}
+
 const withFakeSystemd = <A, E>(
   body: (input: {
     readonly scope: Effect.Success<typeof make>;
-    readonly units: Map<string, { activeState: string; result: string; oomPolicy?: string }>;
+    readonly units: Map<string, FakeUnit>;
     readonly calls: ReadonlyArray<ReadonlyArray<string>>;
     readonly failingVerbs: Set<string>;
     readonly stateDir: string;
@@ -61,20 +68,27 @@ const withFakeSystemd = <A, E>(
     oomPolicy = true,
     leftovers = false,
     liveOwner = false,
+    noBinSh = false,
+    noScopes = false,
+    relativePath = false,
   }: {
     readonly oomPolicy?: boolean;
     readonly leftovers?: boolean;
     readonly liveOwner?: boolean;
+    readonly noBinSh?: boolean;
+    readonly noScopes?: boolean;
+    readonly relativePath?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
     const bin = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-agent-scope-"));
     const cgroupRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-cgroup-"));
     const fileSystem = yield* FileSystem.FileSystem;
-    for (const name of ["systemd-run", "systemctl", "agent"]) {
+    for (const name of ["systemd-run", "systemctl", "agent", "sh"]) {
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }
-    const units = new Map<string, { activeState: string; result: string; oomPolicy?: string }>();
+    const searchPath = relativePath ? NodePath.relative(process.cwd(), bin) : bin;
+    const units = new Map<string, FakeUnit>();
     const calls: Array<ReadonlyArray<string>> = [];
     const failingVerbs = new Set<string>();
     const output = (stdout: string, code = 0): ProcessRunner.ProcessRunOutput => ({
@@ -102,7 +116,8 @@ const withFakeSystemd = <A, E>(
           return output(
             state === undefined
               ? "LoadState=not-found\nActiveState=inactive\nResult=success\n"
-              : `LoadState=loaded\nActiveState=${state.activeState}\nResult=${state.result}\nOOMPolicy=${state.oomPolicy ?? ""}\nControlGroup=/${unit}\n`,
+              : `LoadState=loaded\nActiveState=${state.activeState}\nResult=${state.result}\n` +
+                  `OOMPolicy=${state.oomPolicy ?? ""}\nControlGroup=${state.controlGroup ?? `/${unit}`}\n`,
           );
         }),
     });
@@ -114,9 +129,14 @@ const withFakeSystemd = <A, E>(
       Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: liveOwner }),
       Effect.provideService(ProcessRunner.ProcessRunner, runner),
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { PATH: bin, XDG_RUNTIME_DIR: "/run/user/1" }),
+      Effect.provideService(
+        HostProcess.Environment,
+        noScopes ? { PATH: searchPath } : { PATH: searchPath, XDG_RUNTIME_DIR: "/run/user/1" },
+      ),
       Effect.provideService(FileSystem.FileSystem, {
         ...fileSystem,
+        exists: (path) =>
+          noBinSh && path === "/bin/sh" ? Effect.succeed(false) : fileSystem.exists(path),
         readFileString: (path, encoding) =>
           path === "/proc/meminfo"
             ? Effect.sync(() => `MemTotal:       16384 kB\nSwapTotal:      ${memory.swapKb} kB\n`)
@@ -158,7 +178,7 @@ const stopsOf = (calls: ReadonlyArray<ReadonlyArray<string>>) =>
 
 /** An active scope as systemd and the kernel report it, with the agent itself gone. */
 const exitedAgent = (
-  units: Map<string, { activeState: string; result: string; oomPolicy?: string }>,
+  units: Map<string, FakeUnit>,
   cgroupRoot: string,
   unit: string,
   {
@@ -202,6 +222,29 @@ const launchCodex = (
   );
 
 describe("AgentScope service", () => {
+  it.effect("launches through sh from PATH when the host has no /bin/sh", () =>
+    Effect.gen(function* () {
+      const withScopes = yield* withFakeSystemd(({ scope }) =>
+        scope.wrap({ command: "agent", args: [], name: "t" }),
+      );
+      expect(withScopes.command).toBe("/bin/sh");
+      for (const noScopes of [false, true]) {
+        for (const relativePath of [false, true]) {
+          const launch = yield* withFakeSystemd(
+            ({ scope }) => scope.wrap({ command: "agent", args: [], name: "t" }),
+            { noBinSh: true, noScopes, relativePath },
+          );
+          expect(NodePath.basename(launch.command)).toBe("sh");
+          expect(launch.command).not.toBe("/bin/sh");
+          expect(NodePath.isAbsolute(launch.command)).toBe(true);
+          expect(launch.shell).toBe(launch.command);
+          expect(NodePath.basename(String(launch.args.at(-1)))).toBe("agent");
+          if (noScopes) expect(launch.args).not.toContain("--scope");
+        }
+      }
+    }),
+  );
+
   it.effect("keeps a shared runtime's OOM attribution through joins and reattachments", () =>
     withFakeSystemd(({ scope, units }) =>
       Effect.gen(function* () {
@@ -231,6 +274,7 @@ describe("AgentScope service", () => {
       }),
     ),
   );
+
   it.effect("labels a thread from its newest scope until its next session clears it", () =>
     withFakeSystemd(({ scope, units }) =>
       Effect.gen(function* () {
@@ -350,6 +394,7 @@ describe("AgentScope service", () => {
         units.set("app-supaterm-agents.slice", {
           activeState: "active",
           result: "success",
+          controlGroup: "/agents",
         });
         const agent = yield* scope.wrap({
           command: "agent",
@@ -358,13 +403,13 @@ describe("AgentScope service", () => {
           threadId: "a",
         });
         const codex = yield* launchCodex(scope, "b");
-        const owned = NodePath.join("/app-supaterm-agents.slice", ownedAgentSlice(stateDir));
+        const owned = NodePath.join("/agents", ownedAgentSlice(stateDir));
         for (const unit of [unitOf(agent), unitOf(codex)]) {
           NodeFS.mkdirSync(NodePath.join(cgroupRoot, owned, unit), { recursive: true });
         }
 
         const groups = yield* scope.controlGroups;
-        expect(groups?.slice).toBe("/app-supaterm-agents.slice");
+        expect(groups?.slice).toBe("/agents");
         expect(groups?.scopes.toSorted((a, b) => a.agent.localeCompare(b.agent))).toEqual([
           { path: NodePath.join(owned, unitOf(agent)), threadId: "a", agent: "claude" },
           { path: NodePath.join(owned, unitOf(codex)), threadId: undefined, agent: "codex" },

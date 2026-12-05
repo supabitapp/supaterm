@@ -7,13 +7,13 @@ import {
   composerChipSizeSuffix,
   contextChipAccent,
   contextChipIcon,
+  contextChipLabel,
   contextChipPresentation,
   contextRecordFileName,
 } from "./composerChipPresentation";
 import { composerContextEditorTokens } from "./composerContext";
 import { contextChipIconUri } from "./contextChipIconSource";
 import type { MobileThemeVariables } from "./mobileTheme";
-import { msg } from "gt-react-native";
 import { type MessageResolver } from "../i18n/messages";
 
 type ComposerEditorToken = ReturnType<typeof composerContextEditorTokens>[number];
@@ -28,7 +28,7 @@ function chipLabel(
     case "skill":
       return skillLabels.get(token.value) ?? token.value;
     case "context-reference":
-      return available ? token.label : resolve(msg`${{ label: token.label }} · unavailable`);
+      return contextChipLabel(token.label, available, resolve);
     case "citation":
       return assistantCitationLabel(token.citation);
     case "mention":
@@ -44,6 +44,7 @@ export function composerEditorChips(input: {
   readonly theme: MobileThemeVariables;
   readonly textColor: string;
   readonly resolve: MessageResolver;
+  readonly locale?: string;
 }) {
   return composerContextEditorTokens(input.text, input.tokens, input.skillLabels).map((token) => {
     const record =
@@ -66,7 +67,10 @@ export function composerEditorChips(input: {
       end: token.end,
       accent: contextChipAccent(presentation.accent, input.theme, input.textColor),
       label: chipLabel(token, record !== undefined, input.skillLabels, input.resolve),
-      detail: token.type === "context-reference" ? composerChipSizeSuffix(record) : "",
+      detail:
+        token.type === "context-reference"
+          ? composerChipSizeSuffix(record, input.resolve, input.locale)
+          : "",
       iconUri: contextChipIconUri(icon),
       tintsIcon: icon.kind === "chip",
     };

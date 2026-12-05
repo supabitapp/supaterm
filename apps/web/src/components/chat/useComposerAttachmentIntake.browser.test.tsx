@@ -160,7 +160,7 @@ it.each(["available", "full", "duplicate"] as const)(
             countReservedAttachments: () => 0,
             addComposerImage: (image) => store.addImages(question, [image]),
             addComposerImagesToDraft: (images) => store.addImages(question, images),
-            addComposerFilesToDraft: () => ({ addedIds: [] }),
+            addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
             removeComposerImageFromDraft: () => {},
             exitImage: (_id, remove) => remove(),
             insertAttachmentReferences: () => false,
@@ -216,6 +216,61 @@ it.each(["available", "full", "duplicate"] as const)(
     }
   },
 );
+
+it("gives the last attachment slot to a readable image after an empty one", async () => {
+  const store = useComposerDraftStore.getState();
+  const target = DraftId.make("intake-empty-image");
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
+  compression.prepare.mockReset().mockImplementation(compress);
+  const setThreadError = vi.fn();
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={{
+        activeThreadId: ThreadId.make("intake-empty-image-thread"),
+        activePendingProgress: null,
+        activePendingIsResponding: false,
+        pendingUserInputs: [],
+        supportsQuestionAttachments: false,
+        isLiteralPendingAnswer: false,
+        projectSelectionRequired: false,
+        questionAttachmentTarget: null,
+        attachmentTargetKey: target,
+        fileStagingLimit: null,
+        promptRef: { current: "" },
+        composerImagesRef: { current: [] },
+        composerFilesRef: { current: [] },
+        composerEditorRef: { current: null },
+        isRevertingCheckpointRef: { current: false },
+        setThreadError,
+        countReservedAttachments: () => PROVIDER_SEND_TURN_MAX_ATTACHMENTS - 1,
+        addComposerImage: (image) => store.addImages(target, [image]),
+        addComposerImagesToDraft: (images) => store.addImages(target, images),
+        addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
+        removeComposerImageFromDraft: () => {},
+        exitImage: (_id, remove) => remove(),
+        insertAttachmentReferences: () => false,
+      }}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+
+  await act(() =>
+    intake.addComposerAttachments([
+      new File([], "empty.png", { type: "image/png" }),
+      pastedImage(),
+    ]),
+  );
+
+  expect(compression.prepare).toHaveBeenCalledOnce();
+  expect(store.getComposerDraft(target)?.images).toHaveLength(1);
+  expect(setThreadError).toHaveBeenCalledWith(
+    expect.anything(),
+    "'empty.png' could not be read as an image.",
+  );
+});
 
 it("saves recovered image records alongside existing records and drops stale results", async () => {
   const target = DraftId.make("intake-recovery-persisted-records");
@@ -284,7 +339,7 @@ it("prepares a repeated paste without a tile, and still keeps a different image"
       composerImagesRef.current.length + getPreparingComposerImages(target).length,
     addComposerImage: (image) => addImages([image]),
     addComposerImagesToDraft: addImages,
-    addComposerFilesToDraft: () => ({ addedIds: [] }),
+    addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
     removeComposerImageFromDraft: () => {},
     exitImage: (_id, remove) => remove(),
     insertAttachmentReferences: () => false,
@@ -369,7 +424,7 @@ it.each(["thread", "session"] as const)(
       countReservedAttachments: () => getPreparingComposerImages(targetKey).length,
       addComposerImage: (image) => store.addImages(target, [image]),
       addComposerImagesToDraft: (images) => store.addImages(target, images),
-      addComposerFilesToDraft: () => ({ addedIds: [] }),
+      addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
       removeComposerImageFromDraft: (id) => store.removeImage(target, id),
       exitImage: (_id, remove) => remove(),
       insertAttachmentReferences: () => false,
@@ -450,7 +505,7 @@ it("returns focus to the composer editor after confirming removal of a reference
       countReservedAttachments: () => images.length,
       addComposerImage: () => [],
       addComposerImagesToDraft: () => [],
-      addComposerFilesToDraft: () => ({ addedIds: [] }),
+      addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
       removeComposerImageFromDraft: (id) => {
         composerImagesRef.current = composerImagesRef.current.filter((image) => image.id !== id);
         setImages(composerImagesRef.current);

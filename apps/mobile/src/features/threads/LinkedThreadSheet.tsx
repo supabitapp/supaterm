@@ -21,6 +21,7 @@ import type * as React from "react";
 import { AppState, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -82,7 +83,7 @@ function ActivityRow(props: {
             : null;
   const callText = call
     ? (call.command ??
-      call.args?.map(([key, value]) => `${key}: ${value}`).join("\n") ??
+      call.args?.map(({ key, text }) => `${key}: ${text}`).join("\n") ??
       call.argsText)
     : null;
   const body = !open
@@ -193,7 +194,7 @@ function FailureCard(props: {
       </Text>
       <Text className="text-sm text-danger-foreground">
         {props.failure.detail}
-        {props.stale ? gt` Showing what was read before.` : ""}
+        {props.stale ? ` ${gt`Showing what was read before.`}` : ""}
       </Text>
       {props.failure.retryable ? (
         <View className="mt-2 self-start">
@@ -349,9 +350,12 @@ export function LinkedThreadView(props: {
         >
           {view === null || projection === null ? (
             failure === null ? (
-              <Text className="pt-6 text-sm text-foreground-muted">
-                {gt`Reading from ${{ label }}…`}
-              </Text>
+              <View className="flex-row items-center gap-2 pt-6">
+                <AppActivityIndicator size="small" />
+                <Text className="text-sm text-foreground-muted">
+                  {gt`Reading from ${{ label }}…`}
+                </Text>
+              </View>
             ) : (
               <FailureCard failure={failure} stale={false} onRetry={retry} />
             )
@@ -362,7 +366,8 @@ export function LinkedThreadView(props: {
                   <Button
                     size="compact"
                     tone="text"
-                    label={view.history.loading ? gt`Loading earlier…` : gt`Load earlier`}
+                    label={gt`Load earlier`}
+                    loading={view.history.loading}
                     disabled={view.history.loading}
                     onPress={view.loadEarlier}
                   />
@@ -401,7 +406,7 @@ export function LinkedThreadView(props: {
               <Button
                 tone="secondary"
                 label={gt`Connect to interact`}
-                disabled={connectState.phase === "connecting"}
+                loading={connectState.phase === "connecting"}
                 onPress={() => void connect()}
               />
             }

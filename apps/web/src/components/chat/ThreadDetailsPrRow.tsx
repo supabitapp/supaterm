@@ -85,7 +85,7 @@ import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -363,88 +363,92 @@ export function ThreadDetailsPrRow({
   // rest of the answer lives — styled like the sidebar's thread tooltip, title above icon-led
   // detail rows, so the two read as one family.
   const rowTooltip =
-    detail === null || statePresentation === null ? (
-      <TooltipPopup side="top">
-        {status?.tooltip ??
-          gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`}
-      </TooltipPopup>
-    ) : (
-      <TooltipPopup
-        side="top"
-        align="start"
-        sideOffset={4}
-        variant="glass"
-        className="max-w-80 text-left whitespace-normal"
-      >
-        <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
-          <div className="flex min-w-0 items-baseline gap-1.5 text-xs leading-none">
-            <span className="min-w-0 truncate font-medium text-foreground">{detail.title}</span>
-            <span className="shrink-0 text-muted-foreground">#{detail.number}</span>
-          </div>
-          <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">
-            <div className="flex min-w-0 items-center gap-2">
-              <statePresentation.Icon
-                aria-hidden
-                className={cn("size-3 shrink-0", statePresentation.toneClassName)}
-              />
-              <div className="min-w-0 truncate text-foreground/75">{statePresentation.label}</div>
-            </div>
-            <div className="flex min-w-0 items-center gap-2">
-              <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 truncate text-foreground/75">
-                {detail.baseBranch} ← {detail.headBranch}
+    detail === null || statePresentation === null
+      ? {
+          label:
+            status?.tooltip ??
+            gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`,
+        }
+      : ({
+          align: "start",
+          sideOffset: 4,
+          variant: "glass",
+          className: "max-w-80 text-left whitespace-normal",
+          label: (
+            <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
+              <div className="flex min-w-0 items-baseline gap-1.5 text-xs leading-none">
+                <span className="min-w-0 truncate font-medium text-foreground">{detail.title}</span>
+                <span className="shrink-0 text-muted-foreground">#{detail.number}</span>
               </div>
-            </div>
-            {detail.state === "open" && checksState !== "none" ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <PullRequestCheckStatusIcon
-                  status={
-                    checksState === "failing"
-                      ? "failure"
-                      : checksState === "pending"
-                        ? "pending"
-                        : "success"
-                  }
-                />
-                <div className="min-w-0 truncate text-foreground/75">
-                  {describePullRequestChecks(detail.checks, messages)}
+              <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">
+                <div className="flex min-w-0 items-center gap-2">
+                  <statePresentation.Icon
+                    aria-hidden
+                    className={cn("size-3 shrink-0", statePresentation.toneClassName)}
+                  />
+                  <div className="min-w-0 truncate text-foreground/75">
+                    {statePresentation.label}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-            {autoMergeArmed ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <PullRequestGlyph.merged aria-hidden className="size-3 shrink-0 text-info" />
-                <div className="min-w-0 truncate text-foreground/75">{armedAutoMergeLabel}</div>
-              </div>
-            ) : null}
-            {detail.isDraft && conflicting ? (
-              <div className="flex min-w-0 items-start gap-2 text-destructive">
-                <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
-                <div className="min-w-0 flex-1 wrap-break-word">
-                  <T>
-                    Merge conflicts with <Var>{detail.baseBranch}</Var>
-                  </T>
+                <div className="flex min-w-0 items-center gap-2">
+                  <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 truncate text-foreground/75">
+                    {detail.baseBranch} ← {detail.headBranch}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-            <div className="flex min-w-0 items-center gap-2">
-              <DiffIcon className="size-3 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
-                <PullRequestDiffStat additions={detail.additions} deletions={detail.deletions} />
+                {detail.state === "open" && checksState !== "none" ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PullRequestCheckStatusIcon
+                      status={
+                        checksState === "failing"
+                          ? "failure"
+                          : checksState === "pending"
+                            ? "pending"
+                            : "success"
+                      }
+                    />
+                    <div className="min-w-0 truncate text-foreground/75">
+                      {describePullRequestChecks(detail.checks, messages)}
+                    </div>
+                  </div>
+                ) : null}
+                {autoMergeArmed ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PullRequestGlyph.merged aria-hidden className="size-3 shrink-0 text-info" />
+                    <div className="min-w-0 truncate text-foreground/75">{armedAutoMergeLabel}</div>
+                  </div>
+                ) : null}
+                {detail.isDraft && conflicting ? (
+                  <div className="flex min-w-0 items-start gap-2 text-destructive">
+                    <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
+                    <div className="min-w-0 flex-1 wrap-break-word">
+                      <T>
+                        Merge conflicts with <Var>{detail.baseBranch}</Var>
+                      </T>
+                    </div>
+                  </div>
+                ) : null}
+                <div className="flex min-w-0 items-center gap-2">
+                  <DiffIcon className="size-3 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
+                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
+                    <PullRequestDiffStat
+                      additions={detail.additions}
+                      deletions={detail.deletions}
+                    />
+                  </div>
+                </div>
+                {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
+                  <PullRequestChangeBreakdownRows
+                    environmentId={environmentId}
+                    reference={reference}
+                    className="pl-5 text-foreground/75"
+                  />
+                ) : null}
               </div>
             </div>
-            {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
-              <PullRequestChangeBreakdownRows
-                environmentId={environmentId}
-                reference={reference}
-                className="pl-5 text-foreground/75"
-              />
-            ) : null}
-          </div>
-        </div>
-      </TooltipPopup>
-    );
+          ),
+        } as const);
 
   const trailingAction =
     rowAction === "resolve"
@@ -547,30 +551,30 @@ export function ThreadDetailsPrRow({
     onStopWatching && (detail?.state ?? pr?.state ?? "open") === "open" ? (
       <>
         <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <ThreadDetailsControl
-                type="button"
-                variant="ghost"
-                size="sm"
-                part={detail === null ? "secondary" : "icon-segment"}
-                className="group/watch"
-                aria-label={gt`Stop watching #${{ number }}`}
-                onClick={onStopWatching}
-              />
-            }
-          >
-            <EyeIcon aria-hidden className="size-3.5 group-hover/watch:hidden" />
-            <EyeOffIcon aria-hidden className="hidden size-3.5 group-hover/watch:block" />
-          </TooltipTrigger>
-          <TooltipPopup side="top">
-            <T>
-              Watching: the agent wakes when checks finish, someone comments, or the branch
-              conflicts. Click to stop.
-            </T>
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <ThreadDetailsControl
+              type="button"
+              variant="ghost"
+              size="sm"
+              part={detail === null ? "secondary" : "icon-segment"}
+              className="group/watch"
+              aria-label={gt`Stop watching #${{ number }}`}
+              onClick={onStopWatching}
+            />
+          }
+          label={
+            <>
+              <T>
+                Watching: the agent wakes when checks finish, someone comments, or the branch
+                conflicts. Click to stop.
+              </T>
+            </>
+          }
+        >
+          <EyeIcon aria-hidden className="size-3.5 group-hover/watch:hidden" />
+          <EyeOffIcon aria-hidden className="hidden size-3.5 group-hover/watch:block" />
+        </SharedTooltipTrigger>
       </>
     ) : null;
 
@@ -581,28 +585,24 @@ export function ThreadDetailsPrRow({
       <>
         <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
         <Menu>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <MenuTrigger
-                  render={
-                    <ThreadDetailsControl
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      part="secondary"
-                      aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
-                    />
-                  }
-                >
-                  <EllipsisIcon aria-hidden className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
-                </MenuTrigger>
-              }
-            />
-            <TooltipPopup side="top">
-              {gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <MenuTrigger
+                render={
+                  <ThreadDetailsControl
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    part="secondary"
+                    aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
+                  />
+                }
+              >
+                <EllipsisIcon aria-hidden className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
+              </MenuTrigger>
+            }
+            label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
+          />
           <MenuPopup align="end" anchor={rowRef} className="w-(--anchor-width)">
             {rowAction === "fix" || rowAction === "resolve" ? (
               <>
@@ -667,24 +667,22 @@ export function ThreadDetailsPrRow({
     <>
       {detail ? (
         <div ref={rowRef} className={THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  part="link-primary"
-                  aria-label={openAriaLabel}
-                  onClick={onOpen}
-                  onAuxClick={onOpen}
-                />
-              }
-            >
-              {rowContent}
-            </TooltipTrigger>
-            {rowTooltip}
-          </Tooltip>
+          <SharedTooltipTrigger
+            {...rowTooltip}
+            render={
+              <ThreadDetailsControl
+                type="button"
+                variant="ghost"
+                size="sm"
+                part="link-primary"
+                aria-label={openAriaLabel}
+                onClick={onOpen}
+                onAuxClick={onOpen}
+              />
+            }
+          >
+            {rowContent}
+          </SharedTooltipTrigger>
           {watchSegment}
           {checksRollup !== null && !conflicting && !detail.isDraft ? (
             <>
@@ -726,35 +724,14 @@ export function ThreadDetailsPrRow({
         </div>
       ) : watchSegment ? (
         <div className={THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  part="link-primary"
-                  aria-label={openAriaLabel}
-                  onClick={onOpen}
-                  onAuxClick={onOpen}
-                />
-              }
-            >
-              {rowContent}
-            </TooltipTrigger>
-            {rowTooltip}
-          </Tooltip>
-          {watchSegment}
-        </div>
-      ) : (
-        <Tooltip>
-          <TooltipTrigger
+          <SharedTooltipTrigger
+            {...rowTooltip}
             render={
               <ThreadDetailsControl
                 type="button"
                 variant="ghost"
                 size="sm"
-                part="row"
+                part="link-primary"
                 aria-label={openAriaLabel}
                 onClick={onOpen}
                 onAuxClick={onOpen}
@@ -762,9 +739,26 @@ export function ThreadDetailsPrRow({
             }
           >
             {rowContent}
-          </TooltipTrigger>
-          {rowTooltip}
-        </Tooltip>
+          </SharedTooltipTrigger>
+          {watchSegment}
+        </div>
+      ) : (
+        <SharedTooltipTrigger
+          {...rowTooltip}
+          render={
+            <ThreadDetailsControl
+              type="button"
+              variant="ghost"
+              size="sm"
+              part="row"
+              aria-label={openAriaLabel}
+              onClick={onOpen}
+              onAuxClick={onOpen}
+            />
+          }
+        >
+          {rowContent}
+        </SharedTooltipTrigger>
       )}
     </>
   );

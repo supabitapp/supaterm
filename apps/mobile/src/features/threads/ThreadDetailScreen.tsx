@@ -14,18 +14,21 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thread-creation";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useSelectedThreadComposerMetadata } from "../../state/use-thread-detail";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { toolCallVisibilityAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@supaterm/client-runtime/state/thread-visits";
-import { useChildThreadInputs } from "../../state/entities";
+import { useChildThreadInputs, useEnvironmentServerConfig } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
 import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
+import { useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
+  isIndefiniteSnooze,
   isThreadWokeUnseen,
   snoozeWakeLabel,
   threadWokeAt,
@@ -86,7 +89,7 @@ import {
   type ProviderSubagentStatus,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { formatModelSlugName, resolveSelectableModel } from "@supaterm/shared/model";
-import { isProviderNativeSubagentThread } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@supaterm/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@supaterm/client-runtime/state/composer-dispatch";
@@ -149,11 +152,10 @@ import {
 } from "../../lib/layout";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
 import { environmentCatalog } from "../../connection/catalog";
-import { deviceEnvironment } from "../../state/device";
-import { useEnvironmentQuery } from "../../state/query";
-import { threadDevicePreviews } from "../devices/threadDevicePreviews";
+import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
-import { useThreadServerBrowserTabs } from "../../state/preview";
+import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
+import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
@@ -169,6 +171,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { threadStreamHaptics } from "./threadStreamHaptics";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentScopeDenied } from "../../state/session";
 import type { RunStopPresentation } from "@supaterm/client-runtime/state/thread-execution";
 import type { PendingUserInputDraftAnswer } from "@supaterm/client-runtime/state/pending-user-input";
 import {
@@ -230,7 +233,6 @@ import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 
 export interface ThreadDetailScreenProps {
-  readonly header?: React.ReactNode;
   readonly draftMode?: {
     /** viewportHeight excludes the composer so draft chrome can resize it without feedback. */
     readonly content: (
@@ -392,6 +394,24 @@ function useThreadOutcomeHaptics(state: {
 // iOS questions overlay the controls; Android questions stack with child approvals.
 const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animated.View;
 
+// A child, so focus and app state changes do not re-render the thread body.
+// The native stack keeps covered screens mounted, so gate on focus too.
+function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }) {
+  const screenIsFocused = useIsFocused();
+  const appIsActive = useAppActive();
+  const threadRef = screenIsFocused && appIsActive ? props.threadRef : null;
+  const config = useEnvironmentServerConfig(threadRef?.environmentId ?? null);
+  const theme = useHtmlRenderTheme();
+  useAtomMount(threadStreamHaptics(threadRef));
+  useAtomMount(
+    previewEnvironment.htmlPreviewTheme(
+      config?.environment.capabilities.htmlPreviewTheme === true ? threadRef : null,
+      theme,
+    ),
+  );
+  return null;
+}
+
 /**
  * Hands the feed the screen width measured for a native column; elsewhere keeps the inherited one.
  * Always the same element, so the feed below is not remounted when the width arrives.
@@ -496,10 +516,10 @@ function ThreadDetailBody(
   const { session: voiceInputSession } = useGlobalVoiceInput();
   const { reportedModelSelection, queuedCount, turnSubagents } =
     useSelectedThreadComposerMetadata();
-  const deviceState = useEnvironmentQuery(
-    deviceEnvironment.state({ environmentId: props.environmentId, input: {} }),
+  const devicePreviewCount = useThreadDevicePreviewCount(
+    props.environmentId,
+    props.selectedThread.id,
   );
-  const devicePreviews = threadDevicePreviews(deviceState.data, props.selectedThread.id);
   const openDevicePreview = () => {
     Keyboard.dismiss();
     if (
@@ -514,10 +534,11 @@ function ThreadDetailBody(
       threadId: props.selectedThread.id,
     });
   };
-  const browserTabs = useThreadServerBrowserTabs({
+  const serverBrowserEnabled = !props.draftMode && props.serverConfig != null;
+  const browserTabCount = useThreadServerBrowserTabCount({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
-    enabled: !props.draftMode && props.serverConfig != null,
+    enabled: serverBrowserEnabled,
   });
   const openBrowserPreview = (tabId?: string) => {
     Keyboard.dismiss();
@@ -663,6 +684,10 @@ function ThreadDetailBody(
   });
   const unsnoozeThread = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
   const reopenThread = useAtomCommand(threadEnvironment.reopen, { reportFailure: false });
+  const canTriageThread = !useEnvironmentScopeDenied(
+    props.environmentId,
+    AuthOrchestrationOperateScope,
+  );
   const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata, { reportFailure: false });
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const anyRunStop = useAtomValue(
@@ -705,7 +730,14 @@ function ThreadDetailBody(
     if (result.value.outcome === "shared") {
       Dialog.alert(
         gt`Turn stopped; the agent process kept running`,
-        gt`${plural({ count: others }, { "=0": "It is shared with other working threads. Stop those to free it.", one: part`It is shared with ${{ count: others }} working thread. Stop those to free it.`, other: part`It is shared with ${{ count: others }} working threads. Stop those to free it.` })}`,
+        gt`${plural(
+          { count: others },
+          {
+            "=0": "It is shared with other working threads. Stop those to free it.",
+            one: part`It is shared with ${{ count: others }} working thread. Stop that thread to free it.`,
+            other: part`It is shared with ${{ count: others }} working threads. Stop those to free it.`,
+          },
+        )}`,
       );
     }
   };
@@ -758,7 +790,9 @@ function ThreadDetailBody(
     latestRunCompletedAt: props.selectedThread.latestRun?.completedAt ?? null,
   });
   const runStatusAction = async (action: "stop" | "wake" | "reopen" | "dismiss") => {
-    if (statusPending || !props.canOperateThread) return;
+    const permitted =
+      action === "wake" || action === "reopen" ? canTriageThread : props.canOperateThread;
+    if (statusPending || !permitted) return;
     const request: BackgroundWorkStopRequest = {
       threadKey: selectedThreadKey,
       taskIds:
@@ -816,7 +850,7 @@ function ThreadDetailBody(
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         gt`Could not update thread`,
-        error instanceof Error ? error.message : gt`Try again.`,
+        errorDisplayMessage(error, messages) ?? gt`Try again.`,
       );
     }
   };
@@ -885,14 +919,17 @@ function ThreadDetailBody(
         ? gt({ context: "verb, thread action" })`Reopen`
         : gt`Dismiss`;
     const wake =
-      lifecycleSnoozed && snoozedUntil !== null
+      lifecycleSnoozed &&
+      snoozedUntil !== null &&
+      !isIndefiniteSnooze(snoozedUntil) &&
+      Date.parse(snoozedUntil) > Date.parse(lifecycleNow)
         ? snoozeWakeLabel(snoozedUntil, { now: lifecycleNow }, messages)
-        : "now";
+        : null;
     return {
       key: "lifecycle",
       icon: done && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? wake === "now"
+        ? wake === null
           ? gt({ context: "thread state" })`Snoozed`
           : gt`Snoozed, ${{ time: wake }} left`
         : done
@@ -907,7 +944,8 @@ function ThreadDetailBody(
               : gt`Dismissing...`
           : actionLabel,
         accessibilityLabel: actionLabel,
-        disabled: !props.canOperateThread || statusPending,
+        disabled:
+          !(lifecycleSnoozed || done ? canTriageThread : props.canOperateThread) || statusPending,
         onPress: () =>
           void runStatusAction(lifecycleSnoozed ? "wake" : done ? "reopen" : "dismiss"),
       },
@@ -1037,8 +1075,8 @@ function ThreadDetailBody(
     reservesStatusRoom ||
     queuedCount > 0 ||
     agentsSegment !== null ||
-    devicePreviews.length > 0 ||
-    browserTabs.tabs.length > 0;
+    devicePreviewCount > 0 ||
+    browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
   const freshSessionAvailable =
@@ -1377,7 +1415,6 @@ function ThreadDetailBody(
       ? null
       : { width: Math.max(0, columnWidth - controlInsets.left - controlInsets.right) };
   const selectedInstanceId = props.selectedThread.modelSelection.instanceId;
-  useAtomMount(threadStreamHaptics(selectedThreadDetailRef));
   useThreadOutcomeHaptics({
     threadKey: selectedThreadKey,
     live: props.threadSyncStatus === "live",
@@ -1541,7 +1578,7 @@ function ThreadDetailBody(
       const error = squashAtomCommandFailure(edited);
       Dialog.alert(
         gt`Could not edit message`,
-        error instanceof Error ? error.message : gt`Please try again.`,
+        errorDisplayMessage(error, messages) ?? gt`Please try again.`,
       );
       return;
     }
@@ -1626,6 +1663,7 @@ function ThreadDetailBody(
 
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
+      <ThreadViewEffects threadRef={selectedThreadDetailRef} />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
         props.draftMode.content(
@@ -1741,8 +1779,7 @@ function ThreadDetailBody(
           key={selectedThreadKey}
           environmentId={props.environmentId}
           threadId={props.selectedThread.id}
-          tabs={browserTabs.tabs}
-          loaded={browserTabs.loaded}
+          enabled={serverBrowserEnabled}
           top={navigationHeaderHeight + 8}
           onOpen={openBrowserPreview}
         />
@@ -1821,13 +1858,13 @@ function ThreadDetailBody(
                     // The command popover opens over the pill's slot.
                     hidden={composerMenuOpen}
                     devicePreview={
-                      devicePreviews.length > 0
-                        ? { count: devicePreviews.length, onPress: openDevicePreview }
+                      devicePreviewCount > 0
+                        ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabs.tabs.length > 0
-                        ? { count: browserTabs.tabs.length, onPress: () => openBrowserPreview() }
+                      browserTabCount > 0
+                        ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
                     showScrollToEnd={showScrollToEndButton}
@@ -2119,7 +2156,7 @@ function ThreadDetailBody(
                           props.queuedRunEdit === null
                             ? null
                             : {
-                                existingAttachments: props.queuedRunEdit.existingAttachments,
+                                edit: props.queuedRunEdit,
                                 saving: props.isSavingQueuedEdit,
                                 onRemoveExistingAttachment: props.onRemoveQueuedEditAttachment,
                               }

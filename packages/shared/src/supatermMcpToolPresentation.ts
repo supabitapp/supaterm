@@ -77,6 +77,7 @@ export type SupatermMcpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
@@ -108,6 +109,12 @@ function tool(
 
 // Codex registers "supaterm-direct" for Supaterm tools kept out of Code Mode.
 const SUPATERM_MCP_SERVER_ALIASES = new Set(["supaterm", "supaterm-direct", "supaterm_direct"]);
+
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "pull requests"],
+  "search-repo-prs",
+  "pull-request",
+);
 
 const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = {
   link_pull_request: tool(
@@ -591,6 +598,10 @@ export function resolveSupatermMcpToolDefinition(
   const name = toolName == null ? null : resolveSupatermMcpToolName(toolName);
   if (name === null || !Object.hasOwn(SUPATERM_MCP_TOOLS, name)) return null;
   const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
   const action = fields?.action;
   const counterpart =
     (typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined) ??

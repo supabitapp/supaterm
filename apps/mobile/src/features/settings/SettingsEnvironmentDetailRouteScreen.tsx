@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -40,6 +41,7 @@ import {
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
 import { T, useGT, useMessages, Var } from "gt-react-native";
+import { m } from "../../i18n/messages";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -75,6 +77,10 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const [connectionExpanded, setConnectionExpanded] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef(false);
+  const [updatingProviders, setUpdatingProviders] = useState<
+    ReadonlySet<ServerProvider["instanceId"]>
+  >(() => new Set());
+  const updatingProvidersRef = useRef(new Set<ServerProvider["instanceId"]>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [releaseCheck, checkRelease] = useAtom(environmentReleaseCheckAtom(environmentId), {
@@ -93,7 +99,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     ) ?? false;
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const busy = !connected || pending !== null || running || providerBusy;
+  // Provider updates run concurrently on the server; only environment-wide actions wait for them.
+  const providerUpdateBlocked = !connected || pending !== null || running;
+  const busy = providerUpdateBlocked || providerBusy || updatingProviders.size > 0;
   const disabled = !allowed || busy;
   const version = config?.environment.serverVersion;
   const checkedRelease = release?.fromVersion === version ? release : null;
@@ -110,10 +118,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     const result = await settlePromise(action);
     pendingRef.current = false;
     setPending(null);
+    reportFailure(result);
+  }
+
+  function reportFailure(result: Awaited<ReturnType<typeof settlePromise>>) {
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       setError(
-        cause instanceof Error ? cause.message : gt`The action could not be completed. Try again.`,
+        cause instanceof Error
+          ? (errorDisplayMessage(cause, m) ?? cause.message)
+          : gt`The action could not be completed. Try again.`,
       );
     }
   }
@@ -122,7 +136,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     if (disabled || !targetVersion || !capabilities || !supportsEnvironmentUpdate(capabilities))
       return;
     Dialog.alert(
-      gt`Update ${{ environment: environment?.environmentLabel ?? "environment" }}?`,
+      environment
+        ? gt`Update ${{ environment: environment.environmentLabel }}?`
+        : gt`Update environment?`,
       capabilities.serverSelfUpdate === "desktop-managed"
         ? gt`Install ${{ product: "Supaterm" }} ${{ version: targetVersion }}. The desktop app will close and relaunch. Running threads may be interrupted.`
         : gt`Install ${{ product: "Supaterm" }} ${{ version: targetVersion }}. The server will restart and reconnect. Running threads may be interrupted.`,
@@ -161,21 +177,33 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     );
   }
   function requestProviderUpdate(provider: ServerProvider) {
+    const instanceId = provider.instanceId;
     if (
-      busy ||
+      providerUpdateBlocked ||
+      pendingRef.current ||
+      updatingProvidersRef.current.has(instanceId) ||
       !readEnvironmentScope(environmentId, AuthProvidersManageScope) ||
       !canUpdateEnvironmentProvider(provider)
     )
       return;
-    void run(provider.instanceId, async () => {
+    updatingProvidersRef.current.add(instanceId);
+    setUpdatingProviders((previous) => new Set(previous).add(instanceId));
+    setError(null);
+    setNotice(null);
+    void settlePromise(async () => {
       const result = await updateProvider({
         environmentId,
-        input: {
-          provider: provider.driver,
-          instanceId: provider.instanceId,
-        },
+        input: { provider: provider.driver, instanceId },
       });
       if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
+    }).then((result) => {
+      updatingProvidersRef.current.delete(instanceId);
+      setUpdatingProviders((previous) => {
+        const next = new Set(previous);
+        next.delete(instanceId);
+        return next;
+      });
+      reportFailure(result);
     });
   }
   return (
@@ -225,12 +253,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
             ) : !allowed ? (
               <Text className="px-2 text-sm text-foreground-muted">
                 {AsyncResult.isFailure(sessionResult) || session === null || !session.authenticated
-                  ? sessionPermissionsUnavailableMessage({
-                      connected,
-                      failed: AsyncResult.isFailure(sessionResult),
-                      rejected:
-                        !AsyncResult.isFailure(sessionResult) && session?.authenticated === false,
-                    })
+                  ? sessionPermissionsUnavailableMessage(
+                      {
+                        connected,
+                        failed: AsyncResult.isFailure(sessionResult),
+                        rejected:
+                          !AsyncResult.isFailure(sessionResult) && session?.authenticated === false,
+                      },
+                      messages,
+                    )
                   : gt`This connection does not have permission to manage the environment.`}
               </Text>
             ) : null}
@@ -339,7 +370,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           return;
                         const result = await refreshProviders({
                           environmentId,
-                          input: { reloadSecrets: true },
+                          input: { refreshModels: true, reloadSecrets: true },
                         });
                         if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
                         setNotice(gt`Provider status refreshed.`);
@@ -382,7 +413,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                               }
                             >
                               {provider.updateState.message ??
-                                gt`Update ${{ provider: provider.updateState.status }}`}
+                                {
+                                  queued: gt`Update queued`,
+                                  running: gt`Update running`,
+                                  succeeded: gt`Update succeeded`,
+                                  failed: gt`Update failed`,
+                                  unchanged: gt`Update unchanged`,
+                                }[provider.updateState.status]}
                             </Text>
                           ) : null}
                           {provider.compatibilityAdvisory?.message ? (
@@ -406,8 +443,12 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           <SettingsActionRow
                             icon="arrow.up.circle"
                             label={gt`Update ${{ provider: provider.displayName ?? provider.driver }}`}
-                            disabled={busy || !canManageProviders}
-                            loading={pending === provider.instanceId}
+                            disabled={
+                              providerUpdateBlocked ||
+                              updatingProviders.has(provider.instanceId) ||
+                              !canManageProviders
+                            }
+                            loading={updatingProviders.has(provider.instanceId)}
                             onPress={() => requestProviderUpdate(provider)}
                           />
                         ) : null}

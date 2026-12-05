@@ -19,6 +19,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { useShortcutLabel } from "~/hooks/useShortcutLabel";
@@ -100,22 +101,22 @@ interface Props {
 const MenuTriggerButton = () => {
   const gt = useGT();
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <MenuTrigger
-            render={
-              <Button variant="ghost" size="icon-xs" type="button" aria-label={gt`Preview menu`} />
-            }
-          />
-        }
-      >
-        <EllipsisVerticalIcon />
-      </TooltipTrigger>
-      <TooltipPopup>
-        <T context="more actions menu">More</T>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <MenuTrigger
+          render={
+            <Button variant="ghost" size="icon-xs" type="button" aria-label={gt`Preview menu`} />
+          }
+        />
+      }
+      label={
+        <>
+          <T context="more actions menu">More</T>
+        </>
+      }
+    >
+      <EllipsisVerticalIcon />
+    </SharedTooltipTrigger>
   );
 };
 

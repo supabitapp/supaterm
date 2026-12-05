@@ -302,6 +302,7 @@ function layerPairingOnboarding(
   calls: Array<Call> = [],
   servers: Record<string, Server> = { [REMOTE]: pairingServer(options) },
   provision?: ClientCapabilities.SshEnvironmentGateway["Service"]["provision"],
+  savedCredential?: BearerConnectionCredential,
 ) {
   const dependencies = Layer.mergeAll(
     layerClientPresentation,
@@ -320,7 +321,7 @@ function layerPairingOnboarding(
     Layer.succeed(
       CredentialStore.ConnectionCredentialStore,
       CredentialStore.make({
-        get: () => Effect.succeedNone,
+        get: () => Effect.succeed(Option.fromUndefinedOr(savedCredential)),
         put: () => Effect.void,
         remove: () => Effect.void,
       }),
@@ -850,7 +851,7 @@ describe("connection onboarding", () => {
     }),
   );
 
-  it.effect("turns a switched-off environment back on when it is paired again", () =>
+  it.effect("turns a switched-off environment back on, keeping its label, when paired again", () =>
     Effect.gen(function* () {
       const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
       const onboarding = yield* ConnectionOnboarding;
@@ -869,7 +870,7 @@ describe("connection onboarding", () => {
         new BearerConnectionTarget({
           environmentId,
           connectionId: PAIRED_PROFILE.connectionId,
-          label: PAIRED_PROFILE.label,
+          label: "Old label",
         }),
       );
     }).pipe(Effect.provide(layerPairingOnboarding())),
@@ -1061,6 +1062,53 @@ describe("connection onboarding", () => {
     },
   );
 
+  it.effect("turns a switched-off environment back on when connected over SSH", () => {
+    const target = {
+      alias: "devbox",
+      hostname: "devbox.example.test",
+      username: "developer",
+      port: 22,
+    };
+    const settlements: boolean[] = [];
+    return Effect.gen(function* () {
+      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+      const onboarding = yield* ConnectionOnboarding;
+      yield* registerSwitchedOffEnvironment;
+
+      const environmentId = yield* onboarding.registerSsh({
+        target,
+        expectedEnvironmentId: PAIRED_ENVIRONMENT_ID,
+      });
+
+      expect(environmentId).toBe(PAIRED_ENVIRONMENT_ID);
+      const entry = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
+      expect(entry?.enabled).toBe(true);
+      expect(entry?.unsupportedReason).toBeUndefined();
+      expect(entry?.target.label).toBe("Old label");
+      expect(settlements).toEqual([true]);
+    }).pipe(
+      Effect.provide(
+        layerPairingOnboarding(undefined, [], undefined, () =>
+          Effect.succeed({
+            environmentId: PAIRED_ENVIRONMENT_ID,
+            label: "Remote development box",
+            bootstrap: {
+              target,
+              httpBaseUrl: "http://127.0.0.1:3201",
+              wsBaseUrl: "ws://127.0.0.1:3201",
+              pairingToken: "pairing-token",
+            },
+            bearerToken: "bearer-token",
+            finishTunnelClaim: (retain) =>
+              Effect.sync(() => {
+                settlements.push(retain);
+              }),
+          }),
+        ),
+      ),
+    );
+  });
+
   it.effect("refuses a new address when the environment is saved during the exchange", () => {
     const exchangeReached = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -1089,6 +1137,35 @@ describe("connection onboarding", () => {
       expect(yield* SubscriptionRef.get(registry.entries)).toEqual(before);
     }).pipe(Effect.provide(layerPairingOnboarding(undefined, [], { [ATTACKER]: gated })));
   });
+
+  it.effect("an edited label replaces the saved one", () =>
+    Effect.gen(function* () {
+      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+      const onboarding = yield* ConnectionOnboarding;
+      yield* registerSwitchedOffEnvironment;
+
+      yield* onboarding.updateBearer({
+        environmentId: PAIRED_ENVIRONMENT_ID,
+        label: "Studio",
+        httpBaseUrl: PAIRED_PROFILE.httpBaseUrl,
+      });
+
+      const entry = (yield* SubscriptionRef.get(registry.entries)).get(PAIRED_ENVIRONMENT_ID);
+      expect(entry === undefined ? [] : connectionRoutes(entry).map((r) => r.target.label)).toEqual(
+        ["Studio"],
+      );
+    }).pipe(
+      Effect.provide(
+        layerPairingOnboarding(
+          undefined,
+          [],
+          undefined,
+          undefined,
+          new BearerConnectionCredential({ token: "old-token" }),
+        ),
+      ),
+    ),
+  );
 
   it.effect("adds a new address as a route when pairing targets that environment", () =>
     Effect.gen(function* () {

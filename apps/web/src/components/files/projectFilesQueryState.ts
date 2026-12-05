@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
@@ -15,7 +16,7 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
-import { msg, useMessages } from "gt-react";
+import { msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 const EMPTY_PROJECT_FILE_PATH = "";
@@ -178,7 +179,7 @@ function failureCause<A>(result: AsyncResult.AsyncResult<A, unknown>): unknown {
 
 function errorMessage(cause: unknown, resolve: MessageResolver): string | null {
   if (cause === null) return null;
-  return cause instanceof Error ? cause.message : resolve(msg("Workspace query failed."));
+  return thrownErrorMessage(cause, resolve) ?? resolve(msg("Workspace query failed."));
 }
 
 const isProjectReadFileError = Schema.is(ProjectReadFileError);
@@ -234,7 +235,8 @@ export function useProjectFilePickerQuery(
   );
 
   return {
-    entries: search.isPending ? [] : search.entries,
+    // Kept entries answer the earlier query, so pickers must not open one while this is pending.
+    entries: search.entries,
     error: search.error,
     isPending: search.isPending,
     matchedQuery: search.searchedQuery,
@@ -248,7 +250,6 @@ export function useProjectFileQuery(
   enabled = true,
   resolve: MessageResolver = m,
 ): ProjectFileQueryState {
-  const m = useMessages();
   // Read media-like paths too; a failed read is how folders with those names are detected.
   const fileAccess = useFilesystemReadAccess(environmentId, resolve);
   const { canReadFiles } = fileAccess;
@@ -278,9 +279,9 @@ export function useProjectFileQuery(
         ? null
         : canReadFiles
           ? isMissing && !optimisticFile
-            ? m(msg`'${{ path: relativePath }}' does not exist.`)
-            : errorMessage(cause, m)
-          : (fileAccess.error ?? m(msg("This connection cannot read host files."))),
+            ? resolve(msg`'${{ path: relativePath }}' does not exist.`)
+            : errorMessage(cause, resolve)
+          : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),
     readError,
     isNotFile,

@@ -5,7 +5,7 @@ import {
   confirmTerminalClose,
   type TerminalCloseTarget,
 } from "./terminalCloseConfirm";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
 type BrowserControllersByTabId = Readonly<
@@ -34,7 +34,15 @@ export function agentControlledBrowserCloseConfirmation(
     ].join("\n");
   }
   return [
-    m(msg`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`),
+    m(
+      msg`${plural(
+        { count: activeBrowserCount },
+        {
+          one: part`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`,
+          other: part`Close ${{ count: activeBrowserCount }} browsers while the agent is using them?`,
+        },
+      )}`,
+    ),
     m(
       msg(
         "The agent is actively controlling these browsers. Closing them may interrupt the current browser actions.",

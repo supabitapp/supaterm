@@ -7,6 +7,7 @@ import type {
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadShellSnapshot,
   OrchestrationV2ShellStreamItem,
+  OrchestrationV2StoredEvent,
   ProjectId,
 } from "@supaterm/contracts";
 import {
@@ -532,6 +533,25 @@ export const loadOlderDoneThreadsPage = Effect.fn("ShellStream.loadOlderDoneThre
 const turnItemCanChangeUserWait = (item: { readonly type: string }) =>
   item.type === "secret_request" || item.type === "link_request" || item.type === "user_message";
 
+type ShellApplicationEvent = ChangedApplicationAggregate & { readonly acknowledgesCommand?: true };
+
+/** Optimistic client updates wait for these receipts, even when the command changed nothing. */
+const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
+  OrchestrationV2StoredEvent["event"]["type"]
+>([
+  "thread.marked-done",
+  "thread.reopened",
+  "thread.snoozed",
+  "thread.unsnoozed",
+  "thread.auto-mark-done-set",
+  "thread.pinned",
+  "thread.unpinned",
+  "thread.pin-reordered",
+  "thread.active-reordered",
+  "thread.model-selection-updated",
+  "thread.provider-switched",
+]);
+
 /** Focused subagents receive these updates through their thread subscription. */
 export function shouldPublishShellApplicationEvent(
   stored: ApplicationStoredEvent,
@@ -562,20 +582,30 @@ export function shouldPublishShellApplicationEvent(
 }
 
 /** Shell updates refetch the aggregate, so keep only which one changed and when. */
-export function toShellApplicationEvent(
-  stored: ApplicationStoredEvent,
-): ChangedApplicationAggregate {
+export function toShellApplicationEvent(stored: ApplicationStoredEvent): ShellApplicationEvent {
   return "aggregateKind" in stored
     ? { aggregateKind: "project", aggregateId: stored.aggregateId, sequence: stored.sequence }
-    : { aggregateKind: "thread", aggregateId: stored.event.threadId, sequence: stored.sequence };
+    : {
+        aggregateKind: "thread",
+        aggregateId: stored.event.threadId,
+        sequence: stored.sequence,
+        ...(ACKNOWLEDGED_THREAD_EVENTS.has(stored.event.type) && { acknowledgesCommand: true }),
+      };
 }
 
 export function coalesceShellApplicationEvents(
-  events: ReadonlyArray<ChangedApplicationAggregate>,
-): ReadonlyArray<ChangedApplicationAggregate> {
-  const latestByAggregate = new Map<string, ChangedApplicationAggregate>();
+  events: ReadonlyArray<ShellApplicationEvent>,
+): ReadonlyArray<ShellApplicationEvent> {
+  const latestByAggregate = new Map<string, ShellApplicationEvent>();
   for (const stored of events) {
-    latestByAggregate.set(`${stored.aggregateKind}:${stored.aggregateId}`, stored);
+    const key = `${stored.aggregateKind}:${stored.aggregateId}`;
+    const previous = latestByAggregate.get(key);
+    latestByAggregate.set(
+      key,
+      previous && "acknowledgesCommand" in previous
+        ? { ...stored, acknowledgesCommand: true }
+        : stored,
+    );
   }
   return Array.from(latestByAggregate.values()).sort(
     (left, right) => left.sequence - right.sequence,
@@ -766,6 +796,7 @@ export function skipUnchangedThreadShells<A extends OrchestrationV2ShellStreamIt
           const previous = lastSent.get(item.thread.id);
           if (
             previous !== undefined &&
+            !("acknowledgesCommand" in item) &&
             now - previous.sentAt < UNCHANGED_THREAD_SHELL_RESEND_MS &&
             sameThreadShell(
               { ...item.thread, updatedAt: previous.thread.updatedAt },
@@ -783,12 +814,12 @@ export function skipUnchangedThreadShells<A extends OrchestrationV2ShellStreamIt
 }
 
 export function shellStreamItemFromThreadShell(input: {
-  readonly stored: ChangedApplicationAggregate;
+  readonly stored: ShellApplicationEvent;
   readonly shell: OrchestrationV2ThreadShell | null;
 }): Extract<
   OrchestrationV2ShellStreamItem,
   { readonly kind: "thread.updated" | "thread.removed" }
-> {
+> & { readonly acknowledgesCommand?: true } {
   if (input.shell !== null) {
     if (input.shell.archivedAt !== null) {
       return {
@@ -803,6 +834,7 @@ export function shellStreamItemFromThreadShell(input: {
       sequence: input.stored.sequence,
       location: "active",
       thread: input.shell,
+      ...("acknowledgesCommand" in input.stored && { acknowledgesCommand: true }),
     };
   }
 

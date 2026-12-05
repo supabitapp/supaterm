@@ -166,9 +166,13 @@ function completionSentinelPattern(token: string): RegExp {
 }
 
 // ECMA-48: CSI, OSC, then any other escape as intermediates (0x20-0x2F) and one final byte.
+// An escape still open at the end continues in the next write, so none of it is text yet.
 function stripTerminalControl(text: string): string {
   return text
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[ -/]*[0-~]/g, "")
+    .replace(
+      /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b(?:\[[0-?]*[ -/]*|\][^\x07\x1b]*\x1b?|[ -/]*)$|\x1b[ -/]*[0-~]/g,
+      "",
+    )
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
 }
 
@@ -302,9 +306,14 @@ export const make = Effect.gen(function* () {
       const done = yield* Deferred.make<ProjectSetupScriptCompletion>();
       // The shell redraws its prompt just after the sentinel. Closing before
       // that would read the redraw as new activity and keep an idle shell.
+      // A line editor's redraw also needs bracketed paste back on: zsh enables it after drawing the
+      // prompt, bash before it, often in a separate write.
       const promptReturned = yield* Deferred.make<void>();
       let lineBuffer = "";
       let settled = false;
+      let lineEditor = false;
+      let reading = false;
+      let carry = "";
 
       const settle = (exitCode: number | null) =>
         Effect.suspend(() => {
@@ -349,6 +358,9 @@ export const make = Effect.gen(function* () {
           return Effect.void;
         }
         if (event.type === "output") {
+          const text = carry + event.data;
+          carry = text.slice(-(BRACKETED_PASTE_ON.length - 1));
+          reading = lineEditorReading(text, reading);
           lineBuffer += event.data;
           // A bare carriage return is how installers redraw a progress line in
           // place; each redraw becomes a short line of its own instead of being
@@ -366,7 +378,7 @@ export const make = Effect.gen(function* () {
           return Effect.forEach(lines, handleLine, { discard: true }).pipe(
             Effect.andThen(
               Effect.suspend(() =>
-                settled && lineBuffer.length > 0
+                settled && (reading || !lineEditor) && stripTerminalControl(lineBuffer).length > 0
                   ? Deferred.succeed(promptReturned, undefined).pipe(Effect.asVoid)
                   : Effect.void,
               ),
@@ -393,7 +405,11 @@ export const make = Effect.gen(function* () {
       const abandon = settle(null).pipe(
         Effect.andThen(Deferred.succeed(promptReturned, undefined)),
       );
-      return { completion, unsubscribe, flushPartialLine, abandon };
+      // Programs the script runs can toggle bracketed paste too, so only the startup prompt decides.
+      const expectLineEditor = Effect.sync(() => {
+        lineEditor = true;
+      });
+      return { completion, unsubscribe, flushPartialLine, abandon, expectLineEditor };
     },
   );
 
@@ -579,14 +595,17 @@ export const make = Effect.gen(function* () {
     });
     const { completionShell, commandLine } = yield* Effect.gen(function* () {
       const shell = yield* terminalManager
-        .open({
-          threadId: input.threadId,
-          terminalId,
-          stopOnDone: script.stopOnDone ?? false,
-          cwd,
-          worktreePath: input.worktreePath,
-          env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
-        })
+        .open(
+          {
+            threadId: input.threadId,
+            terminalId,
+            stopOnDone: script.stopOnDone ?? false,
+            cwd,
+            worktreePath: input.worktreePath,
+            env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
+          },
+          { closeOnInterrupt: true },
+        )
         .pipe(
           Effect.andThen(() =>
             terminalManager
@@ -654,7 +673,11 @@ export const make = Effect.gen(function* () {
     const commandWriter = yield* (
       completionShell === "powershell" || completionShell === null
         ? Effect.succeed("ready" as const)
-        : readiness.wait
+        : readiness.wait.pipe(
+            Effect.tap((shell) =>
+              shell === "ready" ? (observed?.expectLineEditor ?? Effect.void) : Effect.void,
+            ),
+          )
     ).pipe(
       Effect.flatMap((shell) => {
         if (shell === "exited" || commandLine === null) return Effect.void;
@@ -688,11 +711,23 @@ export const make = Effect.gen(function* () {
           Effect.ignore,
         ),
       ),
-      Effect.tap(({ exitCode }) =>
-        exitCode === 0
-          ? terminalManager.closeIdle({ threadId: input.threadId, terminalId })
-          : Effect.void,
-      ),
+      Effect.tap(({ exitCode }) => {
+        if (exitCode !== 0) return Effect.void;
+        // Nothing closes a Done script shell later, so a prompt hook still running (a git prompt)
+        // must not fail an idle check and leave it holding the done worktree.
+        if (trigger === "done") {
+          return terminalManager.close({ threadId: input.threadId, terminalId }).pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("failed to close Done script terminal", {
+                ...errorContext,
+                terminalId,
+                error: error.message,
+              }),
+            ),
+          );
+        }
+        return terminalManager.closeIdle({ threadId: input.threadId, terminalId });
+      }),
     );
 
     return {

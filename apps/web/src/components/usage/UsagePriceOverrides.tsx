@@ -46,7 +46,7 @@ import {
   type UsagePriceTarget,
   type UsagePriceWriteResult,
 } from "./usagePriceTargets";
-import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
+import { msg, T, useGT, Var, useMessages, plural, part, type Msg } from "gt-react";
 
 const managedByMsg = (policy: ManagedPolicySummary | undefined) => {
   const lock = managedSettingLock([policy], ["usagePriceOverrides", "usageModelAliases"]);
@@ -200,7 +200,15 @@ export function UsagePriceOverrides({
   const locked = pending || failedDestinations.length > 0;
   const hasChanges = stagedDrafts.length > 0;
   const destinationLabel =
-    selected.length === 1 ? selected[0]!.label : `${selected.length} environments`;
+    selected.length === 1
+      ? selected[0]!.label
+      : gt`${plural(
+          { count: selected.length },
+          {
+            one: part`${{ count: selected.length }} environments`,
+            other: part`${{ count: selected.length }} environments`,
+          },
+        )}`;
   const selectionLabel = selectedIds === null ? gt`All environments` : destinationLabel;
   const discard = () => {
     setDrafts([]);
@@ -490,7 +498,7 @@ export function UsagePriceOverrides({
                                 <Input
                                   size="compact"
                                   value={row.alias ?? aliasCell.value}
-                                  aria-label={gt`Map ${{ model: row.model || "new model" }} to model`}
+                                  aria-label={gt`Map ${{ model: row.model || gt`new model` }} to model`}
                                   list="usage-alias-models"
                                   placeholder={row.isNew ? gt`Optional` : aliasCell.placeholder}
                                   autoComplete="off"
@@ -523,7 +531,7 @@ export function UsagePriceOverrides({
                                     <Input
                                       size="compact"
                                       inputMode="decimal"
-                                      aria-label={gt`${{ field: messages(field.label) }} price for ${{ model: row.model || "new model" }}`}
+                                      aria-label={gt`${{ field: messages(field.label) }} price for ${{ model: row.model || gt`new model` }}`}
                                       value={value}
                                       placeholder={
                                         row.isNew
@@ -609,7 +617,7 @@ export function UsagePriceOverrides({
               <p className="text-xs text-muted-foreground">
                 {gt`Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.`}
                 {selected.length > 1
-                  ? gt` Mixed cells keep each environment’s rate until you edit them.`
+                  ? ` ${gt`Mixed cells keep each environment’s rate until you edit them.`}`
                   : ""}
               </p>
             </>
@@ -643,7 +651,7 @@ export function UsagePriceOverrides({
           ) : null}
         </DialogPanel>
         <DialogFooter variant="bare" className="items-center sm:justify-between">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground sm:flex-1">
             {hasChanges ? gt`Changes apply to ${{ destination: destinationLabel }}` : ""}
           </span>
           <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">

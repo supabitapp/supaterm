@@ -2,6 +2,9 @@ import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
+const mocks = vi.hoisted(() => ({
+  draftSelection: vi.fn((): { start: number; end: number } | null => ({ start: 4, end: 4 })),
+}));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("../../state/queries", () => ({
   useComposerPathSearch: () => ({ entries: [], isPending: false }),
@@ -11,7 +14,7 @@ vi.mock("../../state/queries", () => ({
 vi.mock("../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: vi.fn(),
   setComposerDraftContext: vi.fn(),
-  useComposerDraftSelection: () => ({ start: 4, end: 4 }),
+  useComposerDraftSelection: () => mocks.draftSelection(),
 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "context-id" }));
 vi.mock("../../state/server", () => ({
@@ -22,7 +25,7 @@ vi.mock("../../state/server", () => ({
 }));
 vi.mock("../../state/preferences", async () => {
   const { Atom } = await import("effect/reactivity");
-  return { showSkillsInSlashMenuAtom: Atom.make(false) };
+  return { showSkillsInSlashMenuAtom: Atom.make(true) };
 });
 
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -58,5 +61,52 @@ it("/model clears only its trigger and opens the model picker", async () => {
 
   expect(onOpenModelPicker).toHaveBeenCalledOnce();
   expect(onChangeDraftMessage).toHaveBeenCalledWith(" fix this");
+  act(() => root.unmount());
+});
+
+it("/ ranks a skill whose name matches exactly above skills that only mention it", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  mocks.draftSelection.mockReturnValue(null);
+  const skill = (name: string, description: string) => ({
+    name,
+    description,
+    path: `/skills/${name}/SKILL.md`,
+    enabled: true,
+  });
+  const provider = {
+    instanceId: "codex",
+    driver: "codex",
+    slashCommands: [],
+    skills: [
+      skill("lint", "Run lint before review"),
+      skill("ship", "Open a pull request after review"),
+      skill("review", "Review the current diff"),
+    ],
+  } as unknown as NonNullable<
+    Parameters<typeof useComposerCommandMenu>[0]["selectedProviderStatus"]
+  >;
+  let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
+  function Probe() {
+    const current = useComposerCommandMenu({
+      draftMessage: "/review",
+      ownerKey: "draft",
+      environmentId: null,
+      projectCwd: null,
+      selectedProviderStatus: provider,
+      hasThread: true,
+      hasCompactableConversation: false,
+      onChangeDraftMessage: vi.fn(),
+      onOpenModelPicker: vi.fn(),
+    });
+    useLayoutEffect(() => {
+      menu = current;
+    });
+    return null;
+  }
+
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Probe />));
+
+  expect(menu?.items[0]?.id).toBe("skill:review");
   act(() => root.unmount());
 });

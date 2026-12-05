@@ -83,6 +83,7 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
       probes += 1;
     }),
     inboundFrames: Effect.succeed(0),
+    awaitingReply: Effect.succeed(false),
     closed: Effect.never,
   };
   let probes = 0;

@@ -8,6 +8,7 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@supaterm/client-runtime/source-c
 import * as Schema from "effect/Schema";
 import { mFallback } from "gt-react";
 
+import fr from "../../i18n/translations/fr.json";
 import ja from "../../i18n/translations/ja.json";
 
 import {
@@ -71,6 +72,33 @@ describe("searchSettings", () => {
     }
   });
 
+  it("ranks a setting by its displayed title in the active language", () => {
+    const items: ReadonlyArray<SettingsSearchItem> = [
+      { id: "dictation", title: "Dictation", to: "/settings/general", searchTerms: ["language"] },
+      {
+        id: "speech-language",
+        title: "Speech language",
+        to: "/settings/general",
+        searchTerms: ["dictation"],
+      },
+      { id: "language", title: "Language", to: "/settings/general" },
+    ];
+    const german: Record<string, string> = {
+      "Speech language": "Diktiersprache",
+      language: "Sprache",
+      Language: "Sprache",
+    };
+    const ids = (query: string) =>
+      searchSettings(
+        query,
+        items,
+        (message) => german[mFallback(message)] ?? mFallback(message),
+      ).map((item) => item.id);
+
+    expect(ids("Sprache")).toEqual(["language", "speech-language", "dictation"]);
+    expect(ids("Language")).toEqual(["language", "speech-language", "dictation"]);
+  });
+
   it("finds where subagents and side chats open by any of its names", () => {
     for (const query of ["side panel", "subagent", "side chat", "linked thread", "middle click"]) {
       expect(searchSettings(query).map((item) => item.id)).toContain("side-thread-open-target");
@@ -90,6 +118,13 @@ describe("searchSettings", () => {
       localeLowerCase.mockRestore();
     }
     expect(searchSettings("xyzzy")).toEqual([]);
+    const contextualItems: ReadonlyArray<SettingsSearchItem> = [
+      { id: "source", title: "Example", to: "/settings/source-control" },
+      { id: "access", title: "Example", to: "/settings/access" },
+    ];
+    for (const query of ["ci", "md", "min", "io", "eyik"]) {
+      expect(searchSettings(query, contextualItems), query).toEqual([]);
+    }
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -180,6 +215,8 @@ describe("searchSettings", () => {
     for (const [title, id] of [
       ["Automatic worktree cleanup", "storage-worktrees"],
       ["Delete done worktrees", "storage-worktrees"],
+      ["Delete worktrees with deleted threads", "storage-worktrees"],
+      ["Delete merged worktrees", "storage-worktrees"],
       ["Delete old browser artifacts", "storage-artifacts"],
       ["Delete old rotated logs", "storage-artifacts"],
       ["Custom search URL", "browser-search-engine"],
@@ -187,9 +224,32 @@ describe("searchSettings", () => {
       ["CODEX_HOME path", "providers"],
       ["Shadow home path", "providers"],
       ["Committee and advisor", "orchestration-skills"],
+      ["ChatGPT account", "providers"],
+      ["Live Processes", "diagnostics"],
+      ["Most Common Failures", "diagnostics"],
+      ["Top Span Names", "diagnostics"],
+      ["Slowest Spans", "diagnostics"],
+      ["Third-party notices", "open-source-licenses"],
+      ["Your dictionary", "speech-dictionary"],
     ] as const) {
       expect(searchSettings(title)[0]?.id, title).toBe(id);
     }
+  });
+
+  it("finds voice cleanup by its displayed French heading", () => {
+    const french: Record<string, string> = {
+      Cleanup: fr["9672487a555c8e95"],
+      "Clean up transcripts": fr["745975a3581da25c"],
+      "speech transcription polish clean provider prompt post-processing": fr["f9c66e42006b8ced"],
+    };
+
+    expect(
+      searchSettings(
+        "Nettoyage",
+        SETTINGS_SEARCH_ITEMS,
+        (message) => french[mFallback(message)] ?? mFallback(message),
+      ).map((item) => item.id),
+    ).toContain("speech-post-processing");
   });
 
   it("finds the shared dictionary by its displayed Japanese heading", () => {
@@ -206,6 +266,32 @@ describe("searchSettings", () => {
         (message) => japanese[mFallback(message)] ?? mFallback(message),
       ).map((item) => item.id),
     ).toContain("speech-project-dictionary");
+  });
+
+  it.each(["バージョン管理", "サーバー環境"])(
+    "finds source control by the Japanese heading %s",
+    (query) => {
+      const japanese: Record<string, string> = {
+        "Version Control": ja["6cfcdea92cfd773f"],
+        "Server environment": ja["92a25b63cc3bf98d"],
+      };
+
+      const results = searchSettings(
+        query,
+        SETTINGS_SEARCH_ITEMS,
+        (message) => japanese[mFallback(message)] ?? mFallback(message),
+      );
+      expect(results.map((item) => item.id)).toContain("source-control");
+    },
+  );
+
+  it("finds the project page for its Pin switch", () => {
+    for (const query of ["pin", "pin project", "pinned projects"]) {
+      expect(
+        searchSettings(query).map((item) => item.id),
+        query,
+      ).toContain("project-overview");
+    }
   });
 
   it("keeps catalog result ids unique", () => {
@@ -253,6 +339,7 @@ describe("settings search targets", () => {
     const streaming = getSettingsSearchTargetScope("response-streaming")!;
     expect(streaming.scope).toBe("project-defaults");
     expect(isSettingsSearchScopeAvailable(streaming.scope, "project")).toBe(true);
+    expect(getSettingsSearchTargetScope("project-actions")?.scope).toBe("project-defaults");
   });
 });
 

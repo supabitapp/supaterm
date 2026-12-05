@@ -13,6 +13,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import {
   deriveThreadQueueWorkflowState,
   getUserQueuedThreadRuns,
+  resolveActiveThreadRun,
+  runStopRequested,
   type ThreadQueueWorkflowState,
 } from "./threadWorkflows.ts";
 import { deriveThreadTurnSubagents, type ThreadTurnSubagents } from "./threadSubagents.ts";
@@ -107,6 +109,7 @@ function queueWorkflowStatesEqual(
     left.queuedRuns.every(
       (queued, index) =>
         queued.run === right.queuedRuns[index]!.run &&
+        queued.stopBlocksPromotion === right.queuedRuns[index]!.stopBlocksPromotion &&
         queued.message === right.queuedRuns[index]!.message,
     )
   );
@@ -220,10 +223,6 @@ function sameVisibleTurnItemStructure(before: VisibleTurnItem, after: VisibleTur
   );
 }
 
-function isStreamingAssistantMessage(visibleItem: VisibleTurnItem): boolean {
-  return visibleItem.item.type === "assistant_message" && visibleItem.item.streaming;
-}
-
 /** Whether `next` only streams more text into assistant messages that were already streaming. */
 function sameApartFromStreamedAssistantText(
   previous: OrchestrationV2ThreadProjection["visibleTurnItems"],
@@ -234,8 +233,12 @@ function sameApartFromStreamedAssistantText(
     next,
     (before, after) =>
       before === after ||
-      (isStreamingAssistantMessage(before) &&
-        isStreamingAssistantMessage(after) &&
+      (before.item.type === "assistant_message" &&
+        before.item.streaming &&
+        after.item.type === "assistant_message" &&
+        after.item.streaming &&
+        // An empty message can be absent from the feed until its first visible text.
+        (before.item.text.trim().length === 0) === (after.item.text.trim().length === 0) &&
         sameVisibleTurnItemStructure(before, after)),
   );
 }
@@ -421,14 +424,26 @@ export function createEnvironmentThreadDetailAtoms<E>(
       OrchestrationV2ThreadProjection,
       "thread" | "runs" | "messages" | "providerThreads" | "providerSessions" | "providerTurns"
     > | null = null;
+    let previousStopRequested = false;
+    let previousStructure: EnvironmentThreadStructure | null = null;
+    let stopRequested = false;
     let value: ThreadQueueWorkflowState | null = null;
     return Atom.make((get) => {
       const projection = Option.getOrNull(get(threadStateValueAtomFamily(thread)).data);
+      // The structure holds through streamed text, so Stop is checked without a scan per chunk.
+      const structure = get(quietThreadAtomFamily(thread));
+      if (structure !== previousStructure) {
+        previousStructure = structure;
+        stopRequested =
+          structure !== null &&
+          runStopRequested(structure.projection, resolveActiveThreadRun(structure.projection)?.id);
+      }
       if (projection === null) {
         previous = null;
         value = null;
       } else if (
         previous === null ||
+        stopRequested !== previousStopRequested ||
         projection.thread !== previous.thread ||
         projection.runs !== previous.runs ||
         projection.messages !== previous.messages ||
@@ -441,6 +456,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
         const { thread, runs, messages, providerThreads, providerSessions, providerTurns } =
           projection;
         previous = { thread, runs, messages, providerThreads, providerSessions, providerTurns };
+        previousStopRequested = stopRequested;
       }
       return value;
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-queue:${key}`));

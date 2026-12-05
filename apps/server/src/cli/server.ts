@@ -12,9 +12,15 @@ import { stopOnLauncherLoss } from "../launcherWatch.ts";
 import * as DatabaseMaintenance from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as AutomaticPort from "./automaticPort.ts";
-import { type CliServerFlags, resolveServerConfig, sharedServerCommandFlags } from "./config.ts";
+import {
+  type CliServerFlags,
+  normalizeServerCwdArgument,
+  resolveServerConfig,
+  sharedServerCommandFlags,
+} from "./config.ts";
 
-const runServerCommand = Effect.fn("server.runServerCommand")(function* (
+// Untraced: a span that lasts the whole process would parent everything the server does.
+const runServerCommand = Effect.fnUntraced(function* (
   flags: CliServerFlags,
   options?: {
     readonly startupPresentation?: ServerConfig.StartupPresentation;
@@ -44,11 +50,9 @@ const runServerCommand = Effect.fn("server.runServerCommand")(function* (
 
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
-export const runDefaultServerCommand = Effect.fn("server.runDefaultServerCommand")(function* (
-  flags: CliServerFlags,
-) {
+export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliServerFlags) {
   if (Option.isSome(flags.cwd)) {
-    const cwd = flags.cwd.value.trim();
+    const cwd = yield* normalizeServerCwdArgument(flags.cwd.value);
     const fs = yield* FileSystem.FileSystem;
     const platform = yield* HostProcess.Platform;
     const explicitPath =
@@ -77,7 +81,7 @@ const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCom
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
   Command.withDescription(
-    "Run the Supaterm server without opening a browser and print headless pairing details.",
+    "Run Supaterm in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `supaterm pair`.",
   ),
   Command.withHandler((flags) =>
     runServerCommand(

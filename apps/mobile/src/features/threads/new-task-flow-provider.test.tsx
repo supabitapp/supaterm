@@ -48,6 +48,10 @@ const transport = vi.hoisted(() => ({
   editorWrite: vi.fn(),
   removePendingTask: vi.fn(),
   gitStatus: vi.fn((_query: { input: { cwd: string } }) => null),
+  listFoldersQuery: Symbol(),
+  listedFolders: vi.fn((): { readonly folders: ReadonlyArray<never> } | null => null),
+  refreshFolders: vi.fn(),
+  appActive: new Set<() => void>(),
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("expo-haptics", () => ({
@@ -80,7 +84,15 @@ vi.mock("../../state/entities", () => ({
   useServerConfigs: () => configs,
 }));
 vi.mock("../../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
-vi.mock("../../state/filesystem", () => ({ filesystemEnvironment: { listFolders: () => null } }));
+vi.mock("../../state/filesystem", () => ({
+  filesystemEnvironment: { listFolders: () => transport.listFoldersQuery },
+}));
+vi.mock("../../lib/appState", () => ({
+  subscribeAppActive: (onActive: () => void) => {
+    transport.appActive.add(onActive);
+    return () => transport.appActive.delete(onActive);
+  },
+}));
 vi.mock("../../state/projects", () => ({
   projectEnvironment: { openScratch: transport.openScratchCommand, readFile: () => null },
 }));
@@ -98,11 +110,22 @@ vi.mock("../../state/session", () => ({
   environmentSession: { sessionStateAtom: () => sessionAtom },
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (atom: unknown) => ({
-    data: atom === sessionAtom ? { authenticated: true, scopes: [AuthFilesystemReadScope] } : null,
-    error: null,
-    isPending: false,
-  }),
+  useEnvironmentQuery: (atom: unknown) =>
+    atom === transport.listFoldersQuery
+      ? {
+          data: transport.listedFolders(),
+          error: null,
+          isPending: false,
+          refresh: transport.refreshFolders,
+        }
+      : {
+          data:
+            atom === sessionAtom
+              ? { authenticated: true, scopes: [AuthFilesystemReadScope] }
+              : null,
+          error: null,
+          isPending: false,
+        },
 }));
 vi.mock("../../state/vcs", () => ({ vcsEnvironment: { status: transport.gitStatus } }));
 vi.mock("../../state/queries", () => ({
@@ -376,6 +399,9 @@ beforeEach(async () => {
   transport.goBack.mockReset();
   transport.navigationState.mockReset();
   transport.editorWrite.mockReset().mockResolvedValue(true);
+  transport.listedFolders.mockReset().mockReturnValue(null);
+  transport.refreshFolders.mockReset();
+  transport.appActive.clear();
   transport.removePendingTask.mockReset().mockImplementation(async () => {
     appAtomRegistry.set(queueAtom, {});
     appAtomRegistry.set(draftsAtom, {});
@@ -568,6 +594,26 @@ it("keeps a queued worktree task's repositories through an edit", async () => {
       }),
     }),
   );
+});
+
+it("re-reads tracked folders while a new worktree has no repository to offer", async () => {
+  const trackedProject = {
+    ...repositoryProject,
+    trackedFolders: [{ path: "/repo/first", name: "first" }],
+  };
+  transport.listedFolders.mockReturnValue({ folders: [] });
+  appAtomRegistry.set(projectsAtom, [trackedProject]);
+  await act(() => flow.setProject(trackedProject));
+  await act(() => flow.setWorkspaceMode("worktree"));
+  expect(flow.workspaceMode).toBe("worktree");
+  expect(transport.refreshFolders).toHaveBeenCalledOnce();
+
+  // A repository can get its first commit while the app is in the background.
+  act(() => transport.appActive.forEach((onActive) => onActive()));
+  expect(transport.refreshFolders).toHaveBeenCalledTimes(2);
+
+  await act(() => flow.setWorkspaceMode("local"));
+  expect(transport.appActive.size).toBe(0);
 });
 
 it("keeps the draft on a project the screen picks as it mounts", async () => {

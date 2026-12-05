@@ -10,7 +10,6 @@ import {
   linkRequestInitialMachine,
   type LinkRequestItem,
   linkRequestTarget,
-  linkRequestTargetName,
   rankMachinesByHint,
 } from "@supaterm/client-runtime/link-request";
 import {
@@ -118,7 +117,9 @@ function PendingLinkRequest(props: {
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
         <Text className="font-supaterm-bold text-base text-foreground">
-          {gt`Link ${{ target: linkRequestTargetName(item) }} to this environment`}
+          {item.url === undefined
+            ? gt`Link a machine to this environment`
+            : gt`Link ${{ target: linkDestination(item.url) }} to this environment`}
         </Text>
         {item.reason.trim() ? (
           <Text className="font-sans text-sm leading-5 text-foreground-muted">{item.reason}</Text>
@@ -201,7 +202,7 @@ function LinkRequestSheet(props: {
     reportDefect: false,
   });
   const selected = choice ?? linkRequestInitialMachine(item, machines);
-  const target = linkRequestTarget(item, machines, selected);
+  const target = linkRequestTarget(item, machines, selected, m);
   const targetName =
     target.kind === "machine"
       ? target.label

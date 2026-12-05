@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -25,7 +26,11 @@ import {
   resolveMergeMethod,
 } from "./pullRequestActions";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { pullRequestStackMerge, singlePullRequestMergeAllowed } from "./pullRequestStack";
+import {
+  pullRequestStackMerge,
+  pullRequestStackMergeLabel,
+  singlePullRequestMergeAllowed,
+} from "./pullRequestStack";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestAction } from "./usePullRequestAction";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
@@ -35,6 +40,7 @@ import type { PullRequestStackState } from "./usePullRequestStack";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages, plural, select, part } from "gt-react-native";
+import { m as resolveMessage } from "../../i18n/messages";
 
 export function PullRequestMergeControls(props: {
   readonly pr: PullRequestDetail;
@@ -249,7 +255,9 @@ export function PullRequestMergeControls(props: {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
         gt`Couldn't complete the merge action`,
-        cause instanceof Error ? cause.message : gt`Try again.`,
+        cause instanceof Error
+          ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
+          : gt`Try again.`,
       );
     }
   };
@@ -304,7 +312,7 @@ export function PullRequestMergeControls(props: {
           status
             ? status.label
             : scope
-              ? gt`${plural({ count: scope.layers.length }, { one: part`${{ label }}, ${{ count: scope.layers.length }} stack layers through #${{ number: pr.number }}`, other: part`${{ label }}, ${{ count: scope.layers.length }} stack layers through #${{ number: pr.number }}` })}`
+              ? pullRequestStackMergeLabel(label, scope.layers.length, pr.number, m)
               : label
         }
         icon={status?.icon ?? PullRequestGlyph.merged}

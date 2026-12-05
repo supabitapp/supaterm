@@ -1,6 +1,11 @@
-import { createContext, use, useLayoutEffect, useRef } from "react";
+import { createContext, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-import { acquireBrowserSurface } from "./browserSurfaceStore";
+import {
+  acquireBrowserSurface,
+  browserSurfaceElementId,
+  useBrowserSurfaceStore,
+} from "./browserSurfaceStore";
 import { observeResize } from "../lib/observeResize";
 import { usePaneLayoutVersion } from "../chatPanes/paneScope";
 
@@ -15,6 +20,8 @@ export function BrowserSurfaceSlot(props: {
   readonly layoutVersion?: string | number;
   readonly className?: string;
   readonly fitSourceContent?: boolean;
+  /** Page overlays (find bar, agent cursor) that must paint above the webview. */
+  readonly children?: ReactNode;
 }) {
   const layer = use(BrowserSurfaceLayer);
   const {
@@ -24,16 +31,26 @@ export function BrowserSurfaceSlot(props: {
     zIndex = layer,
     className,
     fitSourceContent = false,
+    children,
   } = props;
   // A pane moving to another spot in a split can keep its size, which no resize observer reports.
   const paneLayoutVersion = usePaneLayoutVersion();
   const layoutVersion = `${props.layoutVersion ?? ""}:${paneLayoutVersion ?? ""}`;
   const presentationRef = useRef({ visible, cornerRadius, zIndex, layoutVersion });
   const updateRef = useRef<(() => void) | null>(null);
+  const [lifted, setLifted] = useState<Element | null>(null);
+  const liftedRect = useBrowserSurfaceStore((state) =>
+    lifted === null ? null : (state.byTabId[tabId]?.rect ?? null),
+  );
 
   // The lease lives as long as this element for one tab, so the ref callback owns it.
   const attachSurface = (element: HTMLDivElement) => {
     let lease = acquireBrowserSurface(tabId, fitSourceContent);
+    // The sheet's layer lifts the webview above the sheet, but its overlays cannot leave the
+    // sheet's stacking context, so they move next to the sheet.
+    const portal = element.closest('[data-slot="sheet-viewport"]')?.parentElement;
+    // A split pane holds its sheet in a stacking context under the page, so they go past it.
+    if (portal) setLifted(portal.parentElement === document.body ? portal : document.body);
     const update = () => {
       const rect = element.getBoundingClientRect();
       const presentation = presentationRef.current;
@@ -91,5 +108,41 @@ export function BrowserSurfaceSlot(props: {
     updateRef.current?.();
   }, [cornerRadius, layoutVersion, visible, zIndex]);
 
-  return <div ref={attachSurface} className={className} data-browser-surface-slot={tabId} />;
+  return (
+    <>
+      <div
+        ref={attachSurface}
+        className={className}
+        data-browser-surface-slot={tabId}
+        // A modal sheet aria-hides the webview's fixed layer, so the slot adopts it in the
+        // accessibility tree; the webview cannot move into the sheet without losing its guest.
+        aria-owns={lifted !== null && visible ? browserSurfaceElementId(tabId) : undefined}
+      />
+      {lifted === null
+        ? children
+        : liftedRect && visible
+          ? createPortal(
+              // In the sheet's portal and marked as a nested portal, so the dialog keeps treating
+              // it as its own content for focus, outside presses and aria-hidden. Beside a split
+              // pane's sheet it is outside the dialog, whose aria-hidden spares live regions.
+              <div
+                aria-live="off"
+                className="pointer-events-none fixed overflow-hidden"
+                style={{
+                  left: liftedRect.x,
+                  top: liftedRect.y,
+                  width: liftedRect.width,
+                  height: liftedRect.height,
+                  zIndex: zIndex + 1,
+                }}
+                data-browser-surface-overlay={tabId}
+                data-base-ui-portal=""
+              >
+                {children}
+              </div>,
+              lifted,
+            )
+          : null}
+    </>
+  );
 }

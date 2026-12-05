@@ -1,0 +1,682 @@
+diff --git a/react-native.js b/react-native.js
+index 785118ab1ac204e831ea6167331a6e8dbc34ed98..b7a9bdfc978d971d1be140f8350ef09f72479b27 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -1344,7 +1344,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
+     return;
+   }
+   if (contentSize > 0 && queuedInitialLayout) {
+-    const isContentLess = contentSize < scrollLength;
++    // Supaterm patch: a top inset (e.g. a translucent header) shrinks the room content has to fit in.
++    const isContentLess = contentSize + getContentInsetTop(ctx) < scrollLength;
+     const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
+     const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
+     if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
+@@ -3516,7 +3517,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+     queueBootstrapInitialScrollReevaluation(state);
+     return;
+   }
+-  if (Platform.OS !== "web" && Platform.OS !== "android" && Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
++  // Supaterm patch: a re-armed session keeps its mount seed, but a native scroll event at the target
++  // proves the landing too. Dispatching there would wait out the fallback for an event UIKit never sends.
++  const didNativeReachResolvedOffset = typeof state.lastNativeScroll === "number" && Math.abs(state.lastNativeScroll - resolvedOffset) <= 1;
++  if (Platform.OS !== "web" && Platform.OS !== "android" && (Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 || didNativeReachResolvedOffset) && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
+     finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
+   } else {
+     clearBootstrapInitialScrollSession(state);
+@@ -8288,7 +8292,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
+diff --git a/react-native.mjs b/react-native.mjs
+index 8aae009e1fcd890150e5f216c488ef8ee1747940..4641c663a604822475fa2fcaa0971e706cee98bb 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -1323,7 +1323,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
+     return;
+   }
+   if (contentSize > 0 && queuedInitialLayout) {
+-    const isContentLess = contentSize < scrollLength;
++    // Supaterm patch: a top inset (e.g. a translucent header) shrinks the room content has to fit in.
++    const isContentLess = contentSize + getContentInsetTop(ctx) < scrollLength;
+     const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
+     const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
+     if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
+@@ -3495,7 +3496,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+     queueBootstrapInitialScrollReevaluation(state);
+     return;
+   }
+-  if (Platform.OS !== "web" && Platform.OS !== "android" && Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
++  // Supaterm patch: a re-armed session keeps its mount seed, but a native scroll event at the target
++  // proves the landing too. Dispatching there would wait out the fallback for an event UIKit never sends.
++  const didNativeReachResolvedOffset = typeof state.lastNativeScroll === "number" && Math.abs(state.lastNativeScroll - resolvedOffset) <= 1;
++  if (Platform.OS !== "web" && Platform.OS !== "android" && (Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 || didNativeReachResolvedOffset) && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
+     finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
+   } else {
+     clearBootstrapInitialScrollSession(state);
+@@ -8267,7 +8271,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
+diff --git a/react-native.web.js b/react-native.web.js
+index ca0217afce6086dcd0bb6d50492abd7a624cd2ae..21ef7c7412d97badfc77427ab4397c502fb0559c 100644
+--- a/react-native.web.js
++++ b/react-native.web.js
+@@ -5871,6 +5871,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       setContainerLayoutBaseline(element, size);
++      resyncResizeObserver(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6363,15 +6364,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++// Supaterm patch: a layout measurement that differs from the last observer delivery requests a
++// fresh delivery, so an intermediate size cannot stay cached after the DOM returns to the size
++// the observer last saw.
++var resizeObserverRects = /* @__PURE__ */ new WeakMap();
++var forcedResizeObservations = /* @__PURE__ */ new WeakSet();
++function getResizeObserverRect(entry) {
++  const target = entry.target instanceof HTMLElement ? entry.target : void 0;
++  const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
++  return borderBoxSize ? {
++    height: borderBoxSize.blockSize,
++    left: entry.contentRect.left,
++    top: entry.contentRect.top,
++    width: borderBoxSize.inlineSize
++  } : target ? target.getBoundingClientRect() : entry.contentRect;
++}
++function resyncResizeObserver(element, rect) {
++  const observed = resizeObserverRects.get(element);
++  if (observed && callbackMap.has(element) && (Math.round(observed.height) !== Math.round(rect.height) || Math.round(observed.width) !== Math.round(rect.width))) {
++    forcedResizeObservations.add(element);
++    const observer = getGlobalResizeObserver();
++    observer.unobserve(element);
++    observer.observe(element, { box: "border-box" });
++  }
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
++          resizeObserverRects.set(entry.target, getResizeObserverRect(entry));
++          const forceLayout = forcedResizeObservations.delete(entry.target);
+           const callbacks = callbackMap.get(entry.target);
+           if (callbacks) {
+             for (const callback of callbacks) {
+-              callback(entry);
++              callback(entry, forceLayout);
+             }
+           }
+         }
+@@ -6398,6 +6425,8 @@ function createResizeObserver(element, callback) {
+     callbacks.delete(callback);
+     if (callbacks.size === 0) {
+       callbackMap.delete(element);
++      resizeObserverRects.delete(element);
++      forcedResizeObservations.delete(element);
+       observer.unobserve(element);
+     }
+   };
+@@ -6448,18 +6477,11 @@ function useOnLayoutSync({
+       emit(toLayout(rect), true);
+       prevRect = rect;
+     }
+-    return createResizeObserver(element, (entry) => {
+-      var _a4, _b2, _c;
+-      const target = entry.target instanceof HTMLElement ? entry.target : void 0;
+-      const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
+-      const rectObserved = borderBoxSize ? {
+-        height: borderBoxSize.blockSize,
+-        left: entry.contentRect.left,
+-        top: entry.contentRect.top,
+-        width: borderBoxSize.inlineSize
+-      } : (_a4 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a4 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
+-      const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
++    return createResizeObserver(element, (entry, forceLayout) => {
++      var _b2, _c;
++      const rectObserved = getResizeObserverRect(entry);
++      const previousRect = prevRect;
++      const didSizeChange = forceLayout || previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+       if (didSizeChange || shouldResyncLayout) {
+@@ -9024,7 +9046,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
+diff --git a/react-native.web.mjs b/react-native.web.mjs
+index 801cd3d7ab65c0abe63f7ceedac69a524d283fe8..7a1baa49aa565f531d999543e32fe89066086386 100644
+--- a/react-native.web.mjs
++++ b/react-native.web.mjs
+@@ -5850,6 +5850,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       setContainerLayoutBaseline(element, size);
++      resyncResizeObserver(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6342,15 +6343,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++// Supaterm patch: a layout measurement that differs from the last observer delivery requests a
++// fresh delivery, so an intermediate size cannot stay cached after the DOM returns to the size
++// the observer last saw.
++var resizeObserverRects = /* @__PURE__ */ new WeakMap();
++var forcedResizeObservations = /* @__PURE__ */ new WeakSet();
++function getResizeObserverRect(entry) {
++  const target = entry.target instanceof HTMLElement ? entry.target : void 0;
++  const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
++  return borderBoxSize ? {
++    height: borderBoxSize.blockSize,
++    left: entry.contentRect.left,
++    top: entry.contentRect.top,
++    width: borderBoxSize.inlineSize
++  } : target ? target.getBoundingClientRect() : entry.contentRect;
++}
++function resyncResizeObserver(element, rect) {
++  const observed = resizeObserverRects.get(element);
++  if (observed && callbackMap.has(element) && (Math.round(observed.height) !== Math.round(rect.height) || Math.round(observed.width) !== Math.round(rect.width))) {
++    forcedResizeObservations.add(element);
++    const observer = getGlobalResizeObserver();
++    observer.unobserve(element);
++    observer.observe(element, { box: "border-box" });
++  }
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
++          resizeObserverRects.set(entry.target, getResizeObserverRect(entry));
++          const forceLayout = forcedResizeObservations.delete(entry.target);
+           const callbacks = callbackMap.get(entry.target);
+           if (callbacks) {
+             for (const callback of callbacks) {
+-              callback(entry);
++              callback(entry, forceLayout);
+             }
+           }
+         }
+@@ -6377,6 +6404,8 @@ function createResizeObserver(element, callback) {
+     callbacks.delete(callback);
+     if (callbacks.size === 0) {
+       callbackMap.delete(element);
++      resizeObserverRects.delete(element);
++      forcedResizeObservations.delete(element);
+       observer.unobserve(element);
+     }
+   };
+@@ -6427,18 +6456,11 @@ function useOnLayoutSync({
+       emit(toLayout(rect), true);
+       prevRect = rect;
+     }
+-    return createResizeObserver(element, (entry) => {
+-      var _a4, _b2, _c;
+-      const target = entry.target instanceof HTMLElement ? entry.target : void 0;
+-      const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
+-      const rectObserved = borderBoxSize ? {
+-        height: borderBoxSize.blockSize,
+-        left: entry.contentRect.left,
+-        top: entry.contentRect.top,
+-        width: borderBoxSize.inlineSize
+-      } : (_a4 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a4 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
+-      const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
++    return createResizeObserver(element, (entry, forceLayout) => {
++      var _b2, _c;
++      const rectObserved = getResizeObserverRect(entry);
++      const previousRect = prevRect;
++      const didSizeChange = forceLayout || previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+       if (didSizeChange || shouldResyncLayout) {
+@@ -9003,7 +9025,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
+diff --git a/react.js b/react.js
+index ca0217afce6086dcd0bb6d50492abd7a624cd2ae..332c2d7c54a4359551d51a0c954a3a97fe55ec36 100644
+--- a/react.js
++++ b/react.js
+@@ -5871,6 +5871,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       setContainerLayoutBaseline(element, size);
++      resyncResizeObserver(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6363,15 +6364,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++// Supaterm patch: a layout measurement that differs from the last observer delivery requests a
++// fresh delivery, so an intermediate size cannot stay cached after the DOM returns to the size
++// the observer last saw.
++var resizeObserverRects = /* @__PURE__ */ new WeakMap();
++var forcedResizeObservations = /* @__PURE__ */ new WeakSet();
++function getResizeObserverRect(entry) {
++  const target = entry.target instanceof HTMLElement ? entry.target : void 0;
++  const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
++  return borderBoxSize ? {
++    height: borderBoxSize.blockSize,
++    left: entry.contentRect.left,
++    top: entry.contentRect.top,
++    width: borderBoxSize.inlineSize
++  } : target ? target.getBoundingClientRect() : entry.contentRect;
++}
++function resyncResizeObserver(element, rect) {
++  const observed = resizeObserverRects.get(element);
++  if (observed && callbackMap.has(element) && (Math.round(observed.height) !== Math.round(rect.height) || Math.round(observed.width) !== Math.round(rect.width))) {
++    forcedResizeObservations.add(element);
++    const observer = getGlobalResizeObserver();
++    observer.unobserve(element);
++    observer.observe(element, { box: "border-box" });
++  }
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
++          resizeObserverRects.set(entry.target, getResizeObserverRect(entry));
++          const forceLayout = forcedResizeObservations.delete(entry.target);
+           const callbacks = callbackMap.get(entry.target);
+           if (callbacks) {
+             for (const callback of callbacks) {
+-              callback(entry);
++              callback(entry, forceLayout);
+             }
+           }
+         }
+@@ -6398,6 +6425,8 @@ function createResizeObserver(element, callback) {
+     callbacks.delete(callback);
+     if (callbacks.size === 0) {
+       callbackMap.delete(element);
++      resizeObserverRects.delete(element);
++      forcedResizeObservations.delete(element);
+       observer.unobserve(element);
+     }
+   };
+@@ -6415,7 +6444,8 @@ function useOnLayoutSync({
+   onLayoutProp,
+   onLayoutChange,
+   webLayoutResync,
+-  webExternalScroll = false
++  webExternalScroll = false,
++  measureNowRef
+ }, deps) {
+   const callbacks = useLatestRef({ onLayoutChange, onLayoutProp, webLayoutResync });
+   const onExternalLayout = React3.useCallback(
+@@ -6448,25 +6478,41 @@ function useOnLayoutSync({
+       emit(toLayout(rect), true);
+       prevRect = rect;
+     }
+-    return createResizeObserver(element, (entry) => {
+-      var _a4, _b2, _c;
+-      const target = entry.target instanceof HTMLElement ? entry.target : void 0;
+-      const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
+-      const rectObserved = borderBoxSize ? {
+-        height: borderBoxSize.blockSize,
+-        left: entry.contentRect.left,
+-        top: entry.contentRect.top,
+-        width: borderBoxSize.inlineSize
+-      } : (_a4 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a4 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
+-      const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
++    const disconnectResizeObserver = createResizeObserver(element, (entry, forceLayout) => {
++      var _b2, _c;
++      const rectObserved = getResizeObserverRect(entry);
++      const previousRect = prevRect;
++      const didSizeChange = forceLayout || previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+       if (didSizeChange || shouldResyncLayout) {
+         emit(toLayout(rectObserved), false);
+       }
+     });
+-  }, [callbacks, measureInLayoutEffect, webExternalScroll, ...deps || []]);
++    if (!measureNowRef) return disconnectResizeObserver;
++    // Supaterm patch: measure on demand through the observer's own baseline, so a
++    // forced read and a later observer delivery never disagree about the size.
++    const measureNow = () => {
++      const rect = element.getBoundingClientRect();
++      if (rect.height === 0 && rect.width === 0) return;
++      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      if (previousRect !== void 0 && rect.width === previousRect.width && rect.height === previousRect.height) return;
++      prevRect = rect;
++      emit(toLayout(rect), true);
++      // The browser only reports sizes that differ from its last delivery. Re-observe so a
++      // return to that size is still reported against the baseline this read just moved.
++      if (typeof ResizeObserver !== "undefined" && callbackMap.has(element)) {
++        const observer = getGlobalResizeObserver();
++        observer.unobserve(element);
++        observer.observe(element, { box: "border-box" });
++      }
++    };
++    measureNowRef.current = measureNow;
++    return () => {
++      if (measureNowRef.current === measureNow) measureNowRef.current = void 0;
++      disconnectResizeObserver();
++    };
++  }, [callbacks, measureInLayoutEffect, measureNowRef, webExternalScroll, ...deps || []]);
+   return webExternalScroll ? { onLayout: onExternalLayout } : {};
+ }
+ function toLayout(rect) {
+@@ -7842,10 +7888,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
+     [mapPropsRef, renderComponentRef]
+   );
+ }
+-var LayoutView = ({ onLayoutChange, refView, children, ...rest }) => {
++var LayoutView = ({ onLayoutChange, refView, measureRef, children, ...rest }) => {
+   const localRef = React3.useRef(null);
+   const ref = refView != null ? refView : localRef;
+-  useOnLayoutSync({ onLayoutChange, ref });
++  useOnLayoutSync({ onLayoutChange, ref, measureNowRef: measureRef });
+   return /* @__PURE__ */ React3__namespace.createElement("div", { ...rest, ref }, children);
+ };
+ var subscribeScreenReader = () => () => {
+@@ -7922,6 +7968,16 @@ var ListComponent = typedMemo(function ListComponent2({
+   );
+   const ScrollComponent = renderScrollComponent ? CustomScrollComponent : ListComponentScrollView;
+   const SnapOrScroll = snapToIndices ? SnapWrapper : ScrollComponent;
++  // Supaterm patch: header and footer sizes otherwise arrive from a resize observer
++  // after layout, so a scroll to the end right after a commit that changed them
++  // (a thread switch) computed its target from the previous sizes.
++  const measureHeaderRef = React3.useRef(void 0);
++  const measureFooterRef = React3.useRef(void 0);
++  ctx.state.measureHeaderAndFooter = () => {
++    var _a3, _b;
++    (_a3 = measureHeaderRef.current) == null ? void 0 : _a3.call(measureHeaderRef);
++    (_b = measureFooterRef.current) == null ? void 0 : _b.call(measureFooterRef);
++  };
+   const updateFooterSize = React3.useCallback(
+     (size, afterSizeUpdate) => {
+       var _a4;
+@@ -7976,7 +8032,7 @@ var ListComponent = typedMemo(function ListComponent2({
+     },
+     [horizontal, onLayoutFooter, updateFooterSize]
+   );
+-  const footer = ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
++  const footer = ListFooterComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
+   const renderRows = canRender && !ListEmptyComponent;
+   const extentFooter = void 0;
+   return /* @__PURE__ */ React3__namespace.createElement(
+@@ -8000,7 +8056,7 @@ var ListComponent = typedMemo(function ListComponent2({
+       style: autoOtherAxisStyle ? [autoOtherAxisStyle, style] : style
+     },
+     Platform.OS !== "web",
+-    ListHeaderComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
++    ListHeaderComponent && /* @__PURE__ */ React3__namespace.createElement(LayoutView, { measureRef: measureHeaderRef, onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
+     ListEmptyComponent && getComponent(ListEmptyComponent),
+     shouldRenderAlignItemsAtEndSpacer && /* @__PURE__ */ React3__namespace.createElement(AlignItemsAtEndSpacer, { horizontal }),
+     (renderRows || extentFooter) && /* @__PURE__ */ React3__namespace.createElement(
+@@ -8909,7 +8965,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+         runScrollRequest(
+           pendingScroll.token,
+           state.pendingScrollResolve,
+-          () => state.props.data.length === 0 ? "unreachable" : scrollToEnd(ctx, pendingScroll.options),
++          () => {
++            var _a3;
++            if (state.props.data.length === 0) return "unreachable";
++            (_a3 = state.measureHeaderAndFooter) == null ? void 0 : _a3.call(state);
++            return scrollToEnd(ctx, pendingScroll.options);
++          },
+           () => isScrollToIndexReady(state.props.data.length - 1, true)
+         );
+       }
+@@ -9024,7 +9085,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
+diff --git a/react.mjs b/react.mjs
+index 801cd3d7ab65c0abe63f7ceedac69a524d283fe8..2cce8aa0b3ffeb0e1bde560094db16a8093b6c80 100644
+--- a/react.mjs
++++ b/react.mjs
+@@ -5850,6 +5850,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       setContainerLayoutBaseline(element, size);
++      resyncResizeObserver(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6342,15 +6343,41 @@ function Separator({ ItemSeparatorComponent, leadingItem }) {
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++// Supaterm patch: a layout measurement that differs from the last observer delivery requests a
++// fresh delivery, so an intermediate size cannot stay cached after the DOM returns to the size
++// the observer last saw.
++var resizeObserverRects = /* @__PURE__ */ new WeakMap();
++var forcedResizeObservations = /* @__PURE__ */ new WeakSet();
++function getResizeObserverRect(entry) {
++  const target = entry.target instanceof HTMLElement ? entry.target : void 0;
++  const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
++  return borderBoxSize ? {
++    height: borderBoxSize.blockSize,
++    left: entry.contentRect.left,
++    top: entry.contentRect.top,
++    width: borderBoxSize.inlineSize
++  } : target ? target.getBoundingClientRect() : entry.contentRect;
++}
++function resyncResizeObserver(element, rect) {
++  const observed = resizeObserverRects.get(element);
++  if (observed && callbackMap.has(element) && (Math.round(observed.height) !== Math.round(rect.height) || Math.round(observed.width) !== Math.round(rect.width))) {
++    forcedResizeObservations.add(element);
++    const observer = getGlobalResizeObserver();
++    observer.unobserve(element);
++    observer.observe(element, { box: "border-box" });
++  }
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
++          resizeObserverRects.set(entry.target, getResizeObserverRect(entry));
++          const forceLayout = forcedResizeObservations.delete(entry.target);
+           const callbacks = callbackMap.get(entry.target);
+           if (callbacks) {
+             for (const callback of callbacks) {
+-              callback(entry);
++              callback(entry, forceLayout);
+             }
+           }
+         }
+@@ -6377,6 +6404,8 @@ function createResizeObserver(element, callback) {
+     callbacks.delete(callback);
+     if (callbacks.size === 0) {
+       callbackMap.delete(element);
++      resizeObserverRects.delete(element);
++      forcedResizeObservations.delete(element);
+       observer.unobserve(element);
+     }
+   };
+@@ -6394,7 +6423,8 @@ function useOnLayoutSync({
+   onLayoutProp,
+   onLayoutChange,
+   webLayoutResync,
+-  webExternalScroll = false
++  webExternalScroll = false,
++  measureNowRef
+ }, deps) {
+   const callbacks = useLatestRef({ onLayoutChange, onLayoutProp, webLayoutResync });
+   const onExternalLayout = useCallback(
+@@ -6427,25 +6457,41 @@ function useOnLayoutSync({
+       emit(toLayout(rect), true);
+       prevRect = rect;
+     }
+-    return createResizeObserver(element, (entry) => {
+-      var _a4, _b2, _c;
+-      const target = entry.target instanceof HTMLElement ? entry.target : void 0;
+-      const borderBoxSize = Array.isArray(entry.borderBoxSize) ? entry.borderBoxSize[0] : entry.borderBoxSize;
+-      const rectObserved = borderBoxSize ? {
+-        height: borderBoxSize.blockSize,
+-        left: entry.contentRect.left,
+-        top: entry.contentRect.top,
+-        width: borderBoxSize.inlineSize
+-      } : (_a4 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a4 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
+-      const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
++    const disconnectResizeObserver = createResizeObserver(element, (entry, forceLayout) => {
++      var _b2, _c;
++      const rectObserved = getResizeObserverRect(entry);
++      const previousRect = prevRect;
++      const didSizeChange = forceLayout || previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+       if (didSizeChange || shouldResyncLayout) {
+         emit(toLayout(rectObserved), false);
+       }
+     });
+-  }, [callbacks, measureInLayoutEffect, webExternalScroll, ...deps || []]);
++    if (!measureNowRef) return disconnectResizeObserver;
++    // Supaterm patch: measure on demand through the observer's own baseline, so a
++    // forced read and a later observer delivery never disagree about the size.
++    const measureNow = () => {
++      const rect = element.getBoundingClientRect();
++      if (rect.height === 0 && rect.width === 0) return;
++      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      if (previousRect !== void 0 && rect.width === previousRect.width && rect.height === previousRect.height) return;
++      prevRect = rect;
++      emit(toLayout(rect), true);
++      // The browser only reports sizes that differ from its last delivery. Re-observe so a
++      // return to that size is still reported against the baseline this read just moved.
++      if (typeof ResizeObserver !== "undefined" && callbackMap.has(element)) {
++        const observer = getGlobalResizeObserver();
++        observer.unobserve(element);
++        observer.observe(element, { box: "border-box" });
++      }
++    };
++    measureNowRef.current = measureNow;
++    return () => {
++      if (measureNowRef.current === measureNow) measureNowRef.current = void 0;
++      disconnectResizeObserver();
++    };
++  }, [callbacks, measureInLayoutEffect, measureNowRef, webExternalScroll, ...deps || []]);
+   return webExternalScroll ? { onLayout: onExternalLayout } : {};
+ }
+ function toLayout(rect) {
+@@ -7821,10 +7867,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
+     [mapPropsRef, renderComponentRef]
+   );
+ }
+-var LayoutView = ({ onLayoutChange, refView, children, ...rest }) => {
++var LayoutView = ({ onLayoutChange, refView, measureRef, children, ...rest }) => {
+   const localRef = useRef(null);
+   const ref = refView != null ? refView : localRef;
+-  useOnLayoutSync({ onLayoutChange, ref });
++  useOnLayoutSync({ onLayoutChange, ref, measureNowRef: measureRef });
+   return /* @__PURE__ */ React3.createElement("div", { ...rest, ref }, children);
+ };
+ var subscribeScreenReader = () => () => {
+@@ -7901,6 +7947,16 @@ var ListComponent = typedMemo(function ListComponent2({
+   );
+   const ScrollComponent = renderScrollComponent ? CustomScrollComponent : ListComponentScrollView;
+   const SnapOrScroll = snapToIndices ? SnapWrapper : ScrollComponent;
++  // Supaterm patch: header and footer sizes otherwise arrive from a resize observer
++  // after layout, so a scroll to the end right after a commit that changed them
++  // (a thread switch) computed its target from the previous sizes.
++  const measureHeaderRef = useRef(void 0);
++  const measureFooterRef = useRef(void 0);
++  ctx.state.measureHeaderAndFooter = () => {
++    var _a3, _b;
++    (_a3 = measureHeaderRef.current) == null ? void 0 : _a3.call(measureHeaderRef);
++    (_b = measureFooterRef.current) == null ? void 0 : _b.call(measureFooterRef);
++  };
+   const updateFooterSize = useCallback(
+     (size, afterSizeUpdate) => {
+       var _a4;
+@@ -7955,7 +8011,7 @@ var ListComponent = typedMemo(function ListComponent2({
+     },
+     [horizontal, onLayoutFooter, updateFooterSize]
+   );
+-  const footer = ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
++  const footer = ListFooterComponent && /* @__PURE__ */ React3.createElement(LayoutView, { measureRef: measureFooterRef, onLayoutChange: onLayoutFooterInternal, style: ListFooterComponentStyle }, getComponent(ListFooterComponent));
+   const renderRows = canRender && !ListEmptyComponent;
+   const extentFooter = void 0;
+   return /* @__PURE__ */ React3.createElement(
+@@ -7979,7 +8035,7 @@ var ListComponent = typedMemo(function ListComponent2({
+       style: autoOtherAxisStyle ? [autoOtherAxisStyle, style] : style
+     },
+     Platform.OS !== "web",
+-    ListHeaderComponent && /* @__PURE__ */ React3.createElement(LayoutView, { onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
++    ListHeaderComponent && /* @__PURE__ */ React3.createElement(LayoutView, { measureRef: measureHeaderRef, onLayoutChange: onLayoutHeader, style: ListHeaderComponentStyle }, getComponent(ListHeaderComponent)),
+     ListEmptyComponent && getComponent(ListEmptyComponent),
+     shouldRenderAlignItemsAtEndSpacer && /* @__PURE__ */ React3.createElement(AlignItemsAtEndSpacer, { horizontal }),
+     (renderRows || extentFooter) && /* @__PURE__ */ React3.createElement(
+@@ -8888,7 +8944,12 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+         runScrollRequest(
+           pendingScroll.token,
+           state.pendingScrollResolve,
+-          () => state.props.data.length === 0 ? "unreachable" : scrollToEnd(ctx, pendingScroll.options),
++          () => {
++            var _a3;
++            if (state.props.data.length === 0) return "unreachable";
++            (_a3 = state.measureHeaderAndFooter) == null ? void 0 : _a3.call(state);
++            return scrollToEnd(ctx, pendingScroll.options);
++          },
+           () => isScrollToIndexReady(state.props.data.length - 1, true)
+         );
+       }
+@@ -9003,7 +9064,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a3;
+         return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;

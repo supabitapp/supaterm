@@ -1,4 +1,3 @@
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import type {
   EnvironmentId,
   PullRequestRef,
@@ -23,6 +22,7 @@ import { mergeHeadPin, readableFailure } from "./pullRequestDetail.logic";
 import { msg, T, useGT, Var, plural, select, part } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { m } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function PullRequestStackMenu({
   hostLabel,
@@ -207,32 +207,32 @@ export function PullRequestStackMenu({
   return (
     <>
       <Menu open={open} onOpenChange={setOpen}>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <MenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    aria-label={gt`Stack ${{ number: stack.number }}, layer ${{ position }} of ${{ size: stack.layers.length }}`}
-                  />
-                }
-              >
-                <PullRequestGlyph.stack aria-hidden className="size-3.5" /> {position}/
-                {stack.layers.length}
-                {onRetry ? <TriangleAlertIcon aria-hidden className="size-3 text-warning" /> : null}
-              </MenuTrigger>
-            }
-          />
-          <TooltipPopup>
-            <T>
-              View stack #<Var>{stack.number}</Var>, layer <Var>{position}</Var> of{" "}
-              <Var>{stack.layers.length}</Var>
-            </T>
-            {notice ? ` · ${notice}` : null}
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  aria-label={gt`Stack ${{ number: stack.number }}, layer ${{ position }} of ${{ size: stack.layers.length }}`}
+                />
+              }
+            >
+              <PullRequestGlyph.stack aria-hidden className="size-3.5" /> {position}/
+              {stack.layers.length}
+              {onRetry ? <TriangleAlertIcon aria-hidden className="size-3 text-warning" /> : null}
+            </MenuTrigger>
+          }
+          label={
+            <>
+              <T>
+                View stack #<Var>{stack.number}</Var>, layer <Var>{position}</Var> of{" "}
+                <Var>{stack.layers.length}</Var>
+              </T>
+              {notice ? ` · ${notice}` : null}
+            </>
+          }
+        />
         <MenuPopup align="start">
           <MenuGroup>
             <PullRequestStackHeader number={stack.number} notice={notice} stale={!!onRetry} />

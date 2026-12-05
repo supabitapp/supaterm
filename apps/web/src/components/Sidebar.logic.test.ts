@@ -114,7 +114,6 @@ describe("sidebar row status presentation", () => {
   it("keeps usage-limit stops Limited and visible", () => {
     expect(
       resolveSidebarV2TopStatus({
-        environmentConnected: true,
         status: "limited",
         isUnread: false,
         isWoke: false,
@@ -144,7 +143,6 @@ describe("sidebar row status presentation", () => {
   it("keeps a waiting runtime visible ahead of unread and woke presentation", () => {
     expect(
       resolveSidebarV2TopStatus({
-        environmentConnected: true,
         status: "waiting",
         isUnread: true,
         isWoke: true,
@@ -203,18 +201,43 @@ describe("resolveSidebarRowStatus", () => {
 
 describe("environment connection status in the sidebar", () => {
   it.each([
-    ["working", "working"],
-    ["waiting", "waiting"],
-    ["approval", "approval"],
-    ["input", "input"],
-    ["failed", "failed"],
-    ["limited", "limited"],
-    ["ready", "woke"],
-  ] as const)("replaces cached %s status until the environment connects", (status, restored) => {
-    const input = { status, isUnread: true, isWoke: true };
-    expect(resolveSidebarV2TopStatus({ ...input, environmentConnected: false })).toBe("connecting");
-    expect(resolveSidebarV2TopStatus({ ...input, environmentConnected: true })).toBe(restored);
-  });
+    ["connecting", "Connecting"],
+    ["reconnecting", "Reconnecting"],
+    ["offline", "Offline"],
+  ] as const)(
+    "reads %s on every row of a disconnected environment, on the row and its pill",
+    (connectionPhase, label) => {
+      const shell = (status: "completed" | "running") => ({
+        ...presentThreadShell(localEnvironmentId, {
+          ...makeThreadFixture().source,
+          latestRunId: RunId.make("run-connection"),
+          activeRunId: status === "running" ? RunId.make("run-connection") : null,
+          status,
+          latestRunCompletedAt:
+            status === "completed" ? DateTime.makeUnsafe("2026-06-20T01:00:00.000Z") : null,
+          lastVisitedAt: DateTime.makeUnsafe("2026-06-20T00:59:00.000Z"),
+        }),
+        connectionPhase,
+      });
+      const row = (thread: ReturnType<typeof shell>) =>
+        resolveSidebarV2TopStatus({
+          status: resolveSidebarRowStatus(thread),
+          isUnread: hasUnseenCompletion(thread),
+          isWoke: false,
+        });
+      const finished = shell("completed");
+      const running = shell("running");
+      const input = { ...running, hasPendingUserInput: true };
+
+      for (const thread of [finished, running, input]) {
+        expect(row(thread)).toBe(connectionPhase);
+        expect(resolveThreadStatusPill({ thread })?.label).toBe(label);
+      }
+      const connected = { ...input, connectionPhase: "connected" as const };
+      expect(resolveSidebarRowStatus(connected)).toBe("input");
+      expect(resolveThreadStatusPill({ thread: connected })?.label).toBe("Awaiting Input");
+    },
+  );
 });
 
 describe("resolveSidebarV2DurationStartedAt", () => {
@@ -359,18 +382,6 @@ describe("resolveThreadStatusPill", () => {
     },
   };
 
-  it("shows Connecting ahead of cached approvals and restores them after reconnect", () => {
-    const thread = { ...baseThread, hasPendingApprovals: true, hasPendingUserInput: true };
-    expect(resolveThreadStatusPill({ thread, environmentConnected: false })).toMatchObject({
-      label: "Connecting",
-      pulse: false,
-    });
-    expect(resolveThreadStatusPill({ thread, environmentConnected: true })).toMatchObject({
-      label: "Pending Approval",
-      pulse: false,
-    });
-  });
-
   it("shows awaiting input when user answers are required", () => {
     expect(
       resolveThreadStatusPill({
@@ -383,14 +394,38 @@ describe("resolveThreadStatusPill", () => {
     ).toMatchObject({ label: "Awaiting Input", pulse: false });
   });
 
+  it.each([
+    ["connecting", "connecting", "Connecting"],
+    ["reconnecting", "reconnecting", "Reconnecting"],
+    ["offline", "offline", "Offline"],
+    ["error", "offline", "Offline"],
+    ["unsupported", "offline", "Offline"],
+    ["available", "offline", "Offline"],
+    ["connected", "working", "Working"],
+    [undefined, "working", "Working"],
+  ] as const)(
+    "presents cached running work with connection phase %s",
+    (connectionPhase, status, label) => {
+      const thread = { ...baseThread, connectionPhase };
+      expect(resolveSidebarThreadStatus(thread)).toBe(status);
+      expect(resolveThreadStatusPill({ thread })).toMatchObject({
+        label,
+        pulse: status === "working",
+      });
+      expect(thread.runtime.status).toBe("running");
+    },
+  );
+
   it("shows an active thread wait without a pulse and resumes Working when it ends", () => {
     const blocked = { ...baseThread, blockedOnThreadWait: true };
+    expect(resolveSidebarThreadStatus(blocked)).toBe("waiting");
     expect(resolveThreadStatusPill({ thread: blocked })).toMatchObject({
       label: "Waiting",
       pulse: false,
     });
 
     const resumed = { ...blocked, blockedOnThreadWait: false };
+    expect(resolveSidebarThreadStatus(resumed)).toBe("working");
     expect(resolveThreadStatusPill({ thread: resumed })).toMatchObject({
       label: "Working",
       pulse: true,
@@ -936,9 +971,7 @@ describe("unseen completion with background work", () => {
     const isUnread = hasUnseenCompletion(thread);
 
     expect(isUnread).toBe(true);
-    expect(
-      resolveSidebarV2TopStatus({ environmentConnected: true, status, isUnread, isWoke: false }),
-    ).toBe(expected.topStatus);
+    expect(resolveSidebarV2TopStatus({ status, isUnread, isWoke: false })).toBe(expected.topStatus);
     expect(
       shouldRecedeSidebarThread({
         status,

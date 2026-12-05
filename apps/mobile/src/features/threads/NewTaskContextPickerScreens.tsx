@@ -55,7 +55,8 @@ import {
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
 import { environmentStatusText } from "../connection/environmentStatusText";
-import { T, useGT, Var, useMessages } from "gt-react-native";
+import { msg, T, useGT, Var, useMessages } from "gt-react-native";
+import { m, type MessageResolver } from "../../i18n/messages";
 
 const BRANCH_SEARCH_DEBOUNCE_MS = 150;
 
@@ -348,21 +349,24 @@ export function NewTaskBranchPickerRouteScreen() {
   );
 }
 
-function branchBadgeLabel(input: {
-  readonly branch: VcsRef;
-  readonly project: EnvironmentProject | null;
-}): string | null {
+function branchBadgeLabel(
+  input: {
+    readonly branch: VcsRef;
+    readonly project: EnvironmentProject | null;
+  },
+  resolve: MessageResolver = m,
+): string | null {
   if (input.branch.current) {
-    return "current";
+    return resolve(msg({ context: "branch badge, the checked-out branch" })`current`);
   }
   if (input.branch.worktreePath && input.branch.worktreePath !== input.project?.workspaceRoot) {
-    return "worktree";
+    return resolve(msg({ context: "branch badge, checked out in another worktree" })`worktree`);
   }
   if (input.branch.isRemote) {
-    return "remote";
+    return resolve(msg({ context: "branch badge, a remote-tracking branch" })`remote`);
   }
   if (input.branch.isDefault) {
-    return "default";
+    return resolve(msg({ context: "branch badge, the repository default branch" })`default`);
   }
   return null;
 }
@@ -470,6 +474,7 @@ export function RepositoriesPickerScreen({
           </View>
         ) : (
           <LegendList
+            recycleItems={false}
             renderScrollComponent={NativeScrollView}
             alwaysBounceVertical={false}
             automaticallyAdjustsScrollIndicatorInsets
@@ -525,6 +530,7 @@ export function BranchPickerScreen(props: {
   };
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   useRefreshBranchesOnFocus(props.project?.environmentId, props.project?.workspaceRoot);
@@ -560,7 +566,7 @@ export function BranchPickerScreen(props: {
       isLast={index === props.branches.length - 1}
       onPress={() => props.onSelect(item)}
       selected={selectedBranchName === item.name}
-      subtitle={branchBadgeLabel({ branch: item, project: props.project })?.toUpperCase()}
+      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages)?.toUpperCase()}
       title={item.name}
     />
   );
@@ -615,6 +621,7 @@ export function BranchPickerScreen(props: {
       </ScrollView>
     ) : (
       <LegendList
+        recycleItems={false}
         renderScrollComponent={NativeScrollView}
         alwaysBounceVertical={false}
         automaticallyAdjustsScrollIndicatorInsets

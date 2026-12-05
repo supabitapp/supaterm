@@ -11,7 +11,7 @@ import {
   useStartNewThreadInCurrentProject,
 } from "../../hooks/useHandleNewThread";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebarMobile } from "../ui/sidebar";
 import { resolveScopedNewThreadProjectRef } from "../Sidebar.logic";
 
 export function SidebarPrimaryNavigation({
@@ -25,7 +25,7 @@ export function SidebarPrimaryNavigation({
     readonly memberProjectRefs: readonly ScopedProjectRef[];
   }>;
 }) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const size = isMobile ? "default" : "compact";
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const automationsShortcut = useShortcutLabel("automations.open");

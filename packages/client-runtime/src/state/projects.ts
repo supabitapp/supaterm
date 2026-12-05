@@ -26,7 +26,7 @@ function getAbsolutePathKind(value: string): "unix" | "windows" | null {
   return null;
 }
 
-function preferredPathSeparator(value: string): "/" | "\\" {
+export function preferredPathSeparator(value: string): "/" | "\\" {
   const absolutePathKind = getAbsolutePathKind(value);
   if (absolutePathKind === "windows") return "\\";
   if (absolutePathKind === "unix") return "/";
@@ -117,7 +117,7 @@ export function resolveProjectPathForDispatch(
     return normalizeProjectPathForDispatch(trimmedValue);
   }
   const segments = relativeTo
-    ? [...base.segments, ...trimmedValue.split(/[\\/]+/).filter(Boolean)]
+    ? [...base.segments, ...splitPathSegments(trimmedValue, base.separator)]
     : base.segments;
   if (!relativeTo && !segments.some((segment) => segment === "." || segment === "..")) {
     return normalizeProjectPathForDispatch(trimmedValue);
@@ -168,9 +168,11 @@ export function inferProjectTitleFromPath(value: string): string {
   const normalized = normalizeProjectPathForDispatch(value);
   const absolutePath = splitAbsolutePath(normalized);
   if (absolutePath) {
-    // A `//server/share` root has no segments of its own but is still named after its share.
+    // A `//server/share` or `\\server\share` root has no segments of its own but is still named after its share.
     const rootName =
-      absolutePath.separator === "/" ? normalized.split("/").findLast(Boolean) : undefined;
+      absolutePath.separator === "/" || isUncPath(normalized)
+        ? splitPathSegments(absolutePath.root, absolutePath.separator).findLast(Boolean)
+        : undefined;
     return absolutePath.segments.findLast(Boolean) ?? rootName ?? normalized;
   }
   const segments = normalized.split(/[/\\]/);

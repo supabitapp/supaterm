@@ -306,8 +306,20 @@ function ExcerptDiff({
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
               {excerpt.side === "old"
-                ? gt`${plural({ total: slice.total }, { one: part`removed code, showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines`, other: part`removed code, showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines` })}`
-                : gt`${plural({ total: slice.total }, { one: part`showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines`, other: part`showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines` })}`}
+                ? gt`${plural(
+                    { total: slice.total },
+                    {
+                      one: part`removed code, showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff line`,
+                      other: part`removed code, showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines`,
+                    },
+                  )}`
+                : gt`${plural(
+                    { total: slice.total },
+                    {
+                      one: part`showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff line`,
+                      other: part`showing ${{ shown: slice.shown }} of ${{ total: slice.total }} diff lines`,
+                    },
+                  )}`}
             </span>
             <Button
               size="icon-xs"

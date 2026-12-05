@@ -1,3 +1,4 @@
+import { desktopTrackMismatchText } from "@supaterm/client-runtime/state/server";
 import type {
   DesktopBridge,
   DesktopUpdateActionResult,
@@ -162,6 +163,14 @@ export function getDesktopUpdateButtonTooltip(
     if (state.downloadedVersion) {
       return resolve(
         msg`Update ${{ version: state.downloadedVersion }} downloaded. Click to restart and install.`,
+      );
+    }
+    if (state.trackMismatch !== undefined) {
+      return resolve(
+        desktopTrackMismatchText({
+          buildChannel: state.trackMismatch.buildChannel,
+          savedChannel: state.channel,
+        }),
       );
     }
     return state.message ?? resolve(msg("Update failed"));

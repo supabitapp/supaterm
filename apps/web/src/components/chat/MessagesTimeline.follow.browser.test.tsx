@@ -226,9 +226,13 @@ describe("MessagesTimeline end-follow", () => {
         ),
       );
 
-      const toggle = [...container.querySelectorAll("button")].find(
-        (button) => button.textContent === "Show full message",
-      )!;
+      const toggle = await vi.waitFor(() => {
+        const button = [...container.querySelectorAll("button")].find(
+          (candidate) => candidate.textContent === "Show full message",
+        );
+        if (!button) throw new Error("The message has not folded yet");
+        return button;
+      });
       await act(async () => toggle.click());
       expect(following()).toBe(true);
       if (anchors) {

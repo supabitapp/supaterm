@@ -1,8 +1,8 @@
 # Usage and limits
 
 Open **Usage** from the sidebar or the command palette, or press `mod+u` on web and
-desktop when the terminal is not focused. Customize `usage.open` in
-**Settings → Keybindings**.
+desktop when the terminal is not focused. Press it again to close Usage. Customize
+**Usage: Toggle** in **Settings → Keybindings**.
 
 On mobile, choose **Usage** in the workspace navigation.
 
@@ -14,6 +14,12 @@ cost, split by token type and by speed. These estimates are not your subscriptio
 **Premium** is what Fast and Ultrafast requests cost above standard rates. Cost that cannot be
 split, such as a provider-reported cost for a model without public rates, shows as **Other**.
 Select a model under **Breakdown** to see its trend, cache hit rate, and cost per million tokens.
+
+Supaterm reads an agent's local history only for agents you have turned on and allowed. The first
+time you open Usage, it asks which agents to include. Change your answer for each agent with
+**Usage access** in **Settings → Providers** on web and desktop. Grok and OpenCode Go limits, Claude
+reset credits, and matching Claude limits to your account read the agent's sign-in, so they also
+wait for this permission.
 
 Totals depend on the history available on each server. Grok turns without a saved completed-turn
 record are missing from the totals.
@@ -155,10 +161,10 @@ To keep them in view in the thread details card on web and desktop, turn on **Us
 is left in each limit window of the current provider account. Some windows, such as a weekly Opus
 limit, count only one model. Hover a row to see when it resets or your pace.
 
-OpenCode Go reports its session, weekly, and monthly allowance when OpenCode runs locally in
-the environment. Supaterm cannot report limits for external OpenCode servers because their credentials
-belong to the remote server. Limits need an OpenCode Go API key, or an OpenCode Console connected
-in OpenCode with an API key. A Console browser sign-in alone does not report them. You can also add
+OpenCode 2 servers that report usage show the OpenCode Go allowances and OpenCode Console budgets
+of the connected workspace, including external OpenCode servers. When OpenCode runs locally in the
+environment, it can also report Go usage from an OpenCode Go API key, or from an OpenCode Console
+connected in OpenCode with an API key. A Console browser sign-in alone does not report them. You can also add
 your Go API key as `OPENCODE_API_KEY` in the OpenCode instance's **Environment variables**, then
 refresh provider status. Cursor reports
 its monthly allowance, including separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when it is set,

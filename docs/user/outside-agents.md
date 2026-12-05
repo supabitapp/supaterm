@@ -19,6 +19,10 @@ https://<environment-address>/mcp
 The copied URL uses the route this device is connected over, so an agent on the
 same device can reach it.
 
+To copy the address of the machine you are on, use the **MCP URL** row in **Settings →
+Sharing & access**. It shows when the app reaches this environment over `localhost` or
+`https`, the addresses an agent can sign in over.
+
 - **An agent on your own computers** can use `localhost` on the host or any
   `https` address, such as [built-in Tailscale](./remote-access.md#built-in-tailscale).
   Signing in sends the agent's credentials to the environment, and agents only
@@ -50,7 +54,8 @@ Then choose what the agent may do:
   the available providers and models. It cannot change anything.
 - **Supervised** through **Full access** also let it start, message and stop
   threads in every project. A thread it starts or steers cannot run with more
-  permissions than the mode you chose.
+  permissions than the mode you chose. Some agents have modes of their own that
+  skip approvals; only an agent with **Full access** can pick one.
 
 A code from **Use in another app (MCP)** names its level, so the page does not
 ask again.

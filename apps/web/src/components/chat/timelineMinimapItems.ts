@@ -1,5 +1,8 @@
 import type { MessageId, ThreadPinnedMessage } from "@supaterm/contracts";
-import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
+import {
+  assistantCitationsToPlainText,
+  splitsSurrogatePair,
+} from "@supaterm/shared/assistantCitations";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -104,8 +107,9 @@ const INLINE_PARENT_TYPES = new Set<Nodes["type"]>([
   "linkReference",
 ]);
 
-function markdownNodeText(node: Nodes): string {
+function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): string {
   if (node.type === "html") {
+    if (options?.escapeHtml) return node.value;
     return node.value
       .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
       .replace(/<\/?([a-z][\w-]*)(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi, (_, tag: string) =>
@@ -120,23 +124,28 @@ function markdownNodeText(node: Nodes): string {
   if ("value" in node) return node.value;
   if (node.type === "image" || node.type === "imageReference") return node.alt ?? "";
   if (!("children" in node)) return "";
+  // Footnote markers and the footnote list are not part of the message's prose.
+  if (node.type === "footnoteDefinition") return "";
   const separator = INLINE_PARENT_TYPES.has(node.type) ? "" : " ";
-  const text = node.children.map(markdownNodeText).join(separator);
+  const text = node.children.map((child) => markdownNodeText(child, options)).join(separator);
   // A thread autolink's only text is its URL.
   return node.type === "link" && parseThreadLinkHref(text) !== null ? "a thread" : text;
 }
 
 /** Markdown as one line of the text it renders, without markup or link targets. */
-export function markdownPlainText(markdown: string): string {
-  return markdownNodeText(markdownPreviewParser.parse(markdown)).replace(/\s+/g, " ").trim();
+export function markdownPlainText(markdown: string, options?: { escapeHtml?: boolean }): string {
+  return markdownNodeText(markdownPreviewParser.parse(markdown), options)
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // The tooltip shows a few lines; bound parsing work for long messages and streaming responses.
-function markdownMinimapPreview(markdown: string | null) {
+function markdownMinimapPreview(markdown: string | null, options?: { escapeHtml?: boolean }) {
   if (markdown === null) return null;
-  const compact = markdownNodeText(markdownPreviewParser.parse(markdown.slice(0, 1_500)))
-    .replace(/\s+/g, " ")
-    .trim();
+  const compact = markdownPlainText(
+    markdown.slice(0, splitsSurrogatePair(markdown, 1_500) ? 1_499 : 1_500),
+    options,
+  );
   return compact.length > 0 ? compact : null;
 }
 
@@ -154,6 +163,7 @@ export function resolveTimelineMinimapPreview(
             : assistantCitationsToPlainText(
                 replaceComposerContextReferences(item.userText, (reference) => reference.label),
               ),
+          { escapeHtml: true },
         ),
         assistantText: markdownMinimapPreview(item.assistantText),
       };

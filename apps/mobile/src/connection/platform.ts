@@ -1,5 +1,7 @@
 import { ClientCapabilities, PlatformConnectionSource } from "@supaterm/client-runtime/platform";
 import { ConnectionBlockedError, Connectivity, Wakeups } from "@supaterm/client-runtime/connection";
+import { msg } from "gt-react-native";
+import { m } from "../i18n/messages";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -110,7 +112,7 @@ const layerWakeups = Wakeups.layer({
             let previous = AppState.currentState;
             return AppState.addEventListener("change", (state) => {
               const reason = mobileApplicationStateWakeup(previous, state);
-              previous = state;
+              if (state !== "inactive") previous = state;
               if (reason !== null) Queue.offerUnsafe(queue, reason);
             });
           }),
@@ -141,7 +143,9 @@ const layerCapabilities = Layer.succeedContext(
           Effect.fail(
             new ConnectionBlockedError({
               reason: "unsupported",
-              detail: "SSH environments are only available in the desktop app.",
+              detail: m(
+                msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+              ),
             }),
           ),
         ),
@@ -149,7 +153,9 @@ const layerCapabilities = Layer.succeedContext(
           Effect.fail(
             new ConnectionBlockedError({
               reason: "unsupported",
-              detail: "SSH environments are only available in the desktop app.",
+              detail: m(
+                msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+              ),
             }),
           ),
         ),

@@ -4,7 +4,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 
 import { Button } from "./ui/button";
-import { useGT } from "gt-react";
+import { msg, useGT } from "gt-react";
 
 export function CommandBlock({
   command,
@@ -18,7 +18,11 @@ export function CommandBlock({
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     timeout: 1500,
-    target: "command",
+    target: {
+      target: "command",
+      unavailableMessage: msg("Clipboard API is unavailable while copying command."),
+      failureMessage: msg("Failed to copy command to the clipboard."),
+    },
   });
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (

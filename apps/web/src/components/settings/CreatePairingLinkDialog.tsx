@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthAccessWriteScope,
@@ -43,6 +44,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
+import { isImeComposing } from "~/lib/imeComposition";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 const PERMISSION_SCOPES = {
@@ -160,7 +162,10 @@ export function CreatePairingLinkDialog({
         stackedThreadToast({
           type: "error",
           title: gt`Could not create pairing link`,
-          description: error instanceof Error ? error.message : gt`Try creating the link again.`,
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : gt`Try creating the link again.`,
         }),
       );
     }
@@ -215,6 +220,11 @@ export function CreatePairingLinkDialog({
               onChange={(event) => setLabel(event.target.value)}
               placeholder={gt`e.g. Living room iPad`}
               disabled={pending}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || isImeComposing(event)) return;
+                event.preventDefault();
+                if (canCreate) void createLink();
+              }}
             />
           </label>
           <div className="space-y-2">

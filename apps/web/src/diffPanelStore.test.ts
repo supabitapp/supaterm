@@ -9,6 +9,7 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "./diffPanelStore";
+import { withNewFilesFolded } from "./lib/diffCollapse";
 
 describe("diffPanelStore", () => {
   beforeEach(() => {
@@ -17,7 +18,10 @@ describe("diffPanelStore", () => {
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
     });
-    useDiffPanelSessionStore.setState({ collapsedFileKeysByScopeKey: {} });
+    useDiffPanelSessionStore.setState({
+      collapsedFileKeysByScopeKey: {},
+      knownFileKeysByScopeKey: {},
+    });
   });
 
   it("keeps a tool call selection independent of checkpoints and allows returning to Git changes", () => {
@@ -35,6 +39,21 @@ describe("diffPanelStore", () => {
       ...target,
     });
     store.selectGitScope(ref, "branch");
+    expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual({
+      kind: "branch",
+      baseRef: null,
+    });
+  });
+
+  it("keeps Unicode whitespace at the edges of a picked base branch", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const store = useDiffPanelStore.getState();
+    store.selectBranchBaseRef(ref, "feat\u00a0");
+    expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual({
+      kind: "branch",
+      baseRef: "feat\u00a0",
+    });
+    store.selectBranchBaseRef(ref, " \t");
     expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toEqual({
       kind: "branch",
       baseRef: null,
@@ -87,31 +106,51 @@ describe("diffPanelStore", () => {
     expect(resolveToolCallDiffTarget(target, [])).toBe(target);
   });
 
+  it("folds only files that appear after a fold change when the default collapses", () => {
+    const scopeKey = "environment-1:thread-1:branch";
+    const { updateCollapsedFileKeys } = useDiffPanelSessionStore.getState();
+    updateCollapsedFileKeys(scopeKey, ["a.ts"], new Set(), () => new Set(["a.ts"]));
+    updateCollapsedFileKeys(scopeKey, ["a.ts"], new Set(), () => new Set());
+
+    const session = useDiffPanelSessionStore.getState();
+    expect(
+      withNewFilesFolded(
+        session.collapsedFileKeysByScopeKey[scopeKey],
+        session.knownFileKeysByScopeKey[scopeKey],
+        new Set(["a.ts", "b.ts"]),
+      ),
+    ).toEqual(new Set(["b.ts"]));
+  });
+
   it("retains fold choices when a panel consumer returns with fresh defaults", () => {
     const scopeKey = "environment-1:thread-1:branch";
     const defaults = new Set(["src/app.ts", "src/index.ts"]);
-    useDiffPanelSessionStore.getState().updateCollapsedFileKeys(scopeKey, defaults, (current) => {
-      const next = new Set(current);
-      next.delete("src/app.ts");
-      return next;
-    });
+    useDiffPanelSessionStore
+      .getState()
+      .updateCollapsedFileKeys(scopeKey, [...defaults], defaults, (current) => {
+        const next = new Set(current);
+        next.delete("src/app.ts");
+        return next;
+      });
 
     expect(useDiffPanelSessionStore.getState().collapsedFileKeysByScopeKey[scopeKey]).toEqual(
       new Set(["src/index.ts"]),
     );
 
-    useDiffPanelSessionStore.getState().updateCollapsedFileKeys(scopeKey, new Set(), (current) => {
-      const next = new Set(current);
-      next.delete("src/index.ts");
-      return next;
-    });
+    useDiffPanelSessionStore
+      .getState()
+      .updateCollapsedFileKeys(scopeKey, [...defaults], new Set(), (current) => {
+        const next = new Set(current);
+        next.delete("src/index.ts");
+        return next;
+      });
     expect(useDiffPanelSessionStore.getState().collapsedFileKeysByScopeKey[scopeKey]).toEqual(
       new Set(),
     );
 
     useDiffPanelSessionStore
       .getState()
-      .updateCollapsedFileKeys(scopeKey, defaults, (current) => current);
+      .updateCollapsedFileKeys(scopeKey, [...defaults], defaults, (current) => current);
     expect(useDiffPanelSessionStore.getState().collapsedFileKeysByScopeKey[scopeKey]).toEqual(
       new Set(),
     );

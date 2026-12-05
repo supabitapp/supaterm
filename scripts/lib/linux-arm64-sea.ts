@@ -8,6 +8,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { cliAssets } from "./cli-assets.ts";
+
 class LinuxArm64SeaError extends Schema.TaggedError<LinuxArm64SeaError>()("LinuxArm64SeaError", {
   message: Schema.String,
 }) {}
@@ -35,7 +37,7 @@ const run = Effect.fn("LinuxArm64Sea.run")(function* (
 // Builds the SEA blob with `nodePath` and injects it into a copy of that Node with postject.
 export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (input: {
   bundlePath: string;
-  cliAssetPath: string;
+  cliAssetDir: string;
   outputPath: string;
   nodePath: string;
   verbose: boolean;
@@ -49,7 +51,7 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
     configPath,
     yield* encodeJson({
       main: input.bundlePath,
-      assets: { "binMain.mjs": input.cliAssetPath },
+      assets: cliAssets(input.cliAssetDir),
       output: blobPath,
       mainFormat: "module",
       disableExperimentalSEAWarning: true,

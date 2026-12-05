@@ -27,11 +27,12 @@ function readDataUrlBlob(src: string): Blob {
   // A fragment is never part of the payload; a literal `#` in data must be escaped as `%23`.
   const url = src.split("#", 1)[0] ?? src;
   const comma = url.indexOf(",");
-  const [mimeType = "", ...parameters] = url.slice("data:".length, comma).split(";");
+  const header = url.slice("data:".length, comma);
+  const mimeType = (header.split(";", 1)[0] ?? "").trim();
   const payload = url.slice(comma + 1);
   try {
     if (comma < 0) throw new Error(m(msg("Missing data URL payload.")));
-    const isBase64 = parameters.some((parameter) => parameter.trim().toLowerCase() === "base64");
+    const isBase64 = /;\s*base64\s*$/i.test(header);
     // Base64 text is ASCII, so any escape that is not valid UTF-8 is malformed anyway.
     const bytes = isBase64
       ? Uint8Array.from(atob(decodeURIComponent(payload)), (char) => char.charCodeAt(0))
@@ -53,11 +54,16 @@ async function fetchMediaBlob(src: string): Promise<Blob> {
     return new Blob([new Uint8Array(native.data)], { type: native.mimeType });
   }
   const status = native?.status ?? response?.status;
-  if (status !== undefined) throw new Error(`The file could not be fetched (HTTP ${status}).`);
+  if (status !== undefined)
+    throw new Error(m(msg`The file could not be fetched (HTTP ${{ status }}).`));
   throw new Error(
     desktop
-      ? "The file could not be fetched. Check the connection and try again."
-      : "The file could not be fetched. The host may block browser access (CORS), or the connection may be unavailable.",
+      ? m(msg("The file could not be fetched. Check the connection and try again."))
+      : m(
+          msg(
+            "The file could not be fetched. The host may block browser access (CORS), or the connection may be unavailable.",
+          ),
+        ),
   );
 }
 
@@ -118,12 +124,14 @@ export async function readMediaPng(src: string): Promise<Blob> {
       try {
         canvas.toBlob(
           (png) =>
-            png ? resolve(png) : reject(new Error("The image could not be converted to PNG.")),
+            png
+              ? resolve(png)
+              : reject(new Error(m(msg("The image could not be converted to PNG.")))),
           "image/png",
         );
       } catch (cause) {
         // SVG with HTML inside foreignObject, such as typeset diagram labels, taints the canvas.
-        reject(new Error("This image cannot be copied. Try saving it instead.", { cause }));
+        reject(new Error(m(msg("This image cannot be copied. Try saving it instead.")), { cause }));
       }
     });
   } finally {

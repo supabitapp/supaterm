@@ -1,11 +1,13 @@
 import * as Cause from "effect/Cause";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   switchRef: (async () => undefined) as (input: unknown) => Promise<unknown>,
+  threadActions: {} as Record<string, unknown>,
 }));
 
 vi.mock(import("../../state/session"), async (importOriginal) => ({
@@ -26,7 +28,7 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
 
 vi.mock(import("../../hooks/useThreadActions"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useThreadActions: (() => ({})) as never,
+  useThreadActions: (() => state.threadActions) as never,
   useAcknowledgeThreadWoke: (() => () => undefined) as never,
 }));
 
@@ -42,6 +44,7 @@ const environmentId = EnvironmentId.make("environment:test");
 
 function setup() {
   state.switchRef = async () => undefined;
+  state.threadActions = {};
 }
 
 function threadInput(threadId: string, branch: string) {
@@ -59,12 +62,15 @@ function threadInput(threadId: string, branch: string) {
 }
 
 type ThreadInput = ReturnType<typeof threadInput>;
+type Shortcuts = ReturnType<typeof useThreadLifecycle>["shortcuts"];
 
 function RestoreBranchHarness(props: {
   readonly thread: ThreadInput;
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
   readonly refreshGitStatus: () => void;
   readonly focusComposer: () => void;
+  readonly shell?: EnvironmentThreadShell;
+  readonly onShortcuts?: (shortcuts: Shortcuts) => void;
 }) {
   const lifecycle = useThreadLifecycle({
     ...props.thread,
@@ -72,12 +78,12 @@ function RestoreBranchHarness(props: {
     currentRouteThreadKeyRef: props.currentRouteThreadKeyRef,
     canOperateThread: true,
     clientSettingsHydrated: true,
-    activeThreadShell: null,
+    activeThreadShell: props.shell ?? null,
     isServerThread: true,
     limitRecoveryHoldsSnooze: false,
     activeLatestRun: null as never,
     activeProjectCwd: "/repo",
-    serverConfig: null,
+    serverConfig: props.shell ? ({} as never) : null,
     runtimeMode: "full-access" as never,
     isWorking: false,
     runIsLive: false,
@@ -94,6 +100,7 @@ function RestoreBranchHarness(props: {
     focusComposer: props.focusComposer,
     scrollToEnd: () => undefined,
   });
+  props.onShortcuts?.(lifecycle.shortcuts);
   return (
     <>
       {lifecycle.workNow?.actions}
@@ -223,5 +230,50 @@ it.each(["Success", "Failure"] as const)(
     await expect.element(page.getByRole("button", { name: "Stopping..." })).toBeDisabled();
     expect(state.switchRef).toHaveBeenCalledTimes(2);
     completions[1]!({ _tag: "Success", value: undefined });
+  },
+);
+
+it.each(["thread.mark-done", "thread.pin"] as const)(
+  "does not toggle back when the %s shortcut is held down",
+  async (command) => {
+    setup();
+    const reopen = vi.fn(async () => ({ _tag: "Success", value: undefined }));
+    state.switchRef = reopen;
+    const markThreadDone = vi.fn(async () => ({ _tag: "Success", value: undefined }));
+    const pinThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
+    const confirmAndUnpinThread = vi.fn(async () => ({ _tag: "Success", value: undefined }));
+    state.threadActions = { markThreadDone, pinThread, confirmAndUnpinThread };
+    const thread = threadInput("thread:a", "main");
+    let shortcuts: Shortcuts | undefined;
+    const harness = (shell: Partial<EnvironmentThreadShell>) => (
+      <RestoreBranchHarness
+        thread={thread}
+        currentRouteThreadKeyRef={{ current: thread.routeThreadKey }}
+        refreshGitStatus={() => undefined}
+        focusComposer={() => undefined}
+        shell={{ id: thread.activeThreadId, environmentId, ...shell } as EnvironmentThreadShell}
+        onShortcuts={(latest) => (shortcuts = latest)}
+      />
+    );
+    await using screen = await render(harness({}));
+    const press = (repeat: boolean) =>
+      shortcuts![command]({
+        repeat,
+        event: new KeyboardEvent("keydown", { key: "s", shiftKey: true, repeat }),
+        terminalFocusOwner: null,
+      });
+    expect(press(false)).toBeUndefined();
+    await screen.rerender(
+      harness(
+        command === "thread.mark-done"
+          ? { doneOverride: "done" }
+          : { pinnedAt: "2026-01-01T00:00:00.000Z" },
+      ),
+    );
+    // The key is still held, so the browser keeps sending repeats; they are consumed only.
+    expect(press(true)).toBeUndefined();
+    expect(command === "thread.mark-done" ? markThreadDone : pinThread).toHaveBeenCalledOnce();
+    expect(reopen).not.toHaveBeenCalled();
+    expect(confirmAndUnpinThread).not.toHaveBeenCalled();
   },
 );

@@ -18,6 +18,15 @@ describe("isScratchProject", () => {
 });
 
 describe("resolveProjectPathForDispatch", () => {
+  it("keeps literal backslashes in relative POSIX project paths", () => {
+    expect(resolveProjectPathForDispatch("./docs\\archive", "/workspace/app", "Linux")).toBe(
+      "/workspace/app/docs\\archive",
+    );
+    expect(
+      resolveProjectPathForDispatch("./docs\\archive/../other", "/workspace/app", "Linux"),
+    ).toBe("/workspace/app/other");
+  });
+
   it("splits relative paths on both slashes and backslashes for Windows bases", () => {
     expect(resolveProjectPathForDispatch("..\\sibling\\sub", "C:\\workspace\\app", "Win32")).toBe(
       "C:\\workspace\\sibling\\sub",
@@ -50,6 +59,13 @@ describe("resolveProjectPathForDispatch", () => {
     expect(inferProjectTitleFromPath(path)).toBe("code");
     expect(resolveProjectPathForDispatch("~/code/./app/../lib/", null, "Linux")).toBe("~/code/lib");
     expect(resolveProjectPathForDispatch("~/../shared", null, "Linux")).toBe("~/../shared");
+  });
+
+  it("names a Windows share-root project after its share", () => {
+    expect(inferProjectTitleFromPath("\\\\server\\share")).toBe("share");
+    expect(inferProjectTitleFromPath("\\\\server\\share\\")).toBe("share");
+    expect(inferProjectTitleFromPath("\\\\server/share")).toBe("share");
+    expect(inferProjectTitleFromPath("C:\\")).toBe("C:\\");
   });
 
   it("resolves double-slash paths from the POSIX root on POSIX and from the share on Windows", () => {

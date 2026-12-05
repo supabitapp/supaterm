@@ -6,6 +6,7 @@ import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
 } from "@supaterm/client-runtime/work-log/presentation";
+import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { isJavaScriptReplTool } from "@supaterm/shared/toolActivity";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -36,6 +37,7 @@ export function toolGroupSummaryIconName(
       return "device";
     case "search":
       return "globe";
+    case "file-search":
     case "code-search":
       return "search";
     case "other":
@@ -212,6 +214,15 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
 export const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
 export const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
 
+export function sliceThoughtPreviewSource(text: string): string {
+  return text.slice(
+    0,
+    splitsSurrogatePair(text, THOUGHT_PREVIEW_SOURCE_MAX_LENGTH)
+      ? THOUGHT_PREVIEW_SOURCE_MAX_LENGTH - 1
+      : THOUGHT_PREVIEW_SOURCE_MAX_LENGTH,
+  );
+}
+
 /** Compact reasoning keeps formulas while flattening other Markdown into label text. */
 export function remarkThoughtPreview(fallback: string) {
   return (tree: Root) => {
@@ -273,5 +284,13 @@ export function remarkThoughtPreview(fallback: string) {
   };
 }
 
-export const THOUGHT_PREVIEW_PLUGINS: PluggableList = [[remarkThoughtPreview, "Thought"]];
-export const THINKING_PREVIEW_PLUGINS: PluggableList = [[remarkThoughtPreview, "Thinking"]];
+const thoughtPreviews = new Map<string, PluggableList>();
+
+export function thoughtPreviewPlugins(fallback: string): PluggableList {
+  let plugins = thoughtPreviews.get(fallback);
+  if (!plugins) {
+    plugins = [[remarkThoughtPreview, fallback]];
+    thoughtPreviews.set(fallback, plugins);
+  }
+  return plugins;
+}

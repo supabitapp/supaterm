@@ -25,6 +25,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import {
@@ -421,6 +422,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
             ready: Effect.void,
             probe: Effect.void,
             inboundFrames: Effect.succeed(0),
+            awaitingReply: Effect.succeed(false),
             closed: Deferred.await(closed),
           } satisfies RpcSession.RpcSession),
           () => Ref.update(releasedSessions, (count) => count + 1),
@@ -766,6 +768,53 @@ describe("EnvironmentRegistry", () => {
           _tag: "ConnectionBlockedError",
           detail: "Only local environments can reset their label.",
         });
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    }),
+  );
+
+  it.effect("a renamed environment keeps its label when a route is added or re-paired", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness(
+        [BEARER_TARGET],
+        [BEARER_PROFILE],
+        [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
+      );
+      yield* Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        yield* registry.rename(BEARER_TARGET.environmentId, "Studio");
+
+        const secondTarget = new BearerConnectionTarget({
+          ...BEARER_TARGET,
+          label: "server-name",
+          connectionId: "bearer:lan-2",
+        });
+        yield* registry.register(
+          new BearerConnectionRegistration({
+            target: secondTarget,
+            profile: new BearerConnectionProfile({
+              ...LAN_BEARER_PROFILE,
+              connectionId: secondTarget.connectionId,
+              label: secondTarget.label,
+            }),
+            credential: BEARER_CREDENTIAL,
+          }),
+        );
+        yield* registry.register(
+          new BearerConnectionRegistration({
+            target: new BearerConnectionTarget({ ...BEARER_TARGET, label: "server-name" }),
+            profile: new BearerConnectionProfile({ ...BEARER_PROFILE, label: "server-name" }),
+            credential: BEARER_CREDENTIAL,
+          }),
+        );
+
+        const entry = (yield* SubscriptionRef.get(registry.entries)).get(
+          BEARER_TARGET.environmentId,
+        )!;
+        expect(connectionRoutes(entry).map((route) => route.target.label)).toEqual([
+          "Studio",
+          "Studio",
+        ]);
+        expect(entry.target.label).toBe("Studio");
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),
   );
@@ -1434,6 +1483,7 @@ describe("EnvironmentRegistry", () => {
         yield* registry.start;
         yield* registry.register(
           remoteRegistration(new BearerConnectionTarget({ ...REMOTE_TARGET, label: "Renamed" })),
+          { useRegistrationLabel: true },
         );
         yield* Effect.yieldNow;
 
@@ -1522,7 +1572,7 @@ describe("EnvironmentRegistry", () => {
         );
 
         yield* Deferred.await(firstObserved).pipe(Effect.timeout("1 second"));
-        yield* registry.register(remoteRegistration(replacement));
+        yield* registry.register(remoteRegistration(replacement), { useRegistrationLabel: true });
         yield* Deferred.await(secondObserved).pipe(Effect.timeout("1 second"));
         yield* Fiber.interrupt(subscription);
 
@@ -2380,6 +2430,151 @@ it.effect(
       );
     }),
 );
+
+describe("learned route saves", () => {
+  const httpBaseUrl = "https://devbox.tail1234.ts.net/";
+  const advertised: ServerConfig = {
+    ...LIVE_CONFIG,
+    directEndpoints: [{ kind: "tailnet", httpBaseUrl }],
+  };
+  const storageFailure = new Persistence.ConnectionPersistenceError({
+    operation: "set-connection-routes",
+    message: "Temporary storage failure",
+  });
+
+  it.effect(
+    "saves a direct route when a later config repeats an endpoint after a write failure",
+    () =>
+      Effect.gen(function* () {
+        const configs = yield* SubscriptionRef.make(advertised);
+        const firstWriteFailed = yield* Deferred.make<void>();
+        const writes = yield* Ref.make(0);
+        const harness = yield* makeHarness(
+          [BEARER_TARGET],
+          [BEARER_PROFILE],
+          [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
+          {
+            configChanges: SubscriptionRef.changes(configs),
+            setRoutes: () =>
+              Ref.updateAndGet(writes, (count) => count + 1).pipe(
+                Effect.flatMap((count) =>
+                  count === 1
+                    ? Deferred.succeed(firstWriteFailed, undefined).pipe(
+                        Effect.andThen(Effect.fail(storageFailure)),
+                      )
+                    : Effect.void,
+                ),
+              ),
+          },
+        );
+        yield* Effect.gen(function* () {
+          const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+          yield* registry.start;
+          yield* Deferred.await(firstWriteFailed);
+          expect(
+            connectionRoutes(
+              (yield* SubscriptionRef.get(registry.entries)).get(BEARER_TARGET.environmentId)!,
+            ),
+          ).toHaveLength(1);
+
+          yield* SubscriptionRef.update(configs, (value) => ({
+            ...value,
+            availableEditors: ["file-manager"] as const,
+          }));
+          const routes = yield* SubscriptionRef.changes(registry.entries).pipe(
+            Stream.map((entries) => connectionRoutes(entries.get(BEARER_TARGET.environmentId)!)),
+            Stream.filter((routes) => routes.length === 2),
+            Stream.runHead,
+            Effect.map(Option.getOrThrow),
+          );
+          expect(Option.getOrThrow(routes.find(isLearned)!.profile)).toMatchObject({
+            httpBaseUrl,
+            learned: true,
+            network: "tailscale",
+          });
+        }).pipe(Effect.provide(harness.layer), Effect.scoped);
+      }),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)(
+    "%s during a learned route save retry",
+    (action) =>
+      Effect.gen(function* () {
+        const firstSaveFinished = yield* Deferred.make<void>();
+        const storageStarted = yield* Deferred.make<void>();
+        const finishStorage = yield* Deferred.make<void>();
+        const removalStarted = yield* Deferred.make<void>();
+        const finishRemoval = yield* Deferred.make<void>();
+        const writes = yield* Ref.make(0);
+        const storedRoutes = yield* Ref.make<ReadonlyArray<ConnectionTarget>>([BEARER_TARGET]);
+        const harness = yield* makeHarness(
+          [BEARER_TARGET],
+          [BEARER_PROFILE],
+          [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
+          {
+            configChanges: Stream.make(advertised).pipe(Stream.concat(Stream.never)),
+            setRoutes: (_environmentId, routes) =>
+              Ref.updateAndGet(writes, (count) => count + 1).pipe(
+                Effect.flatMap((count) =>
+                  count === 1
+                    ? Deferred.succeed(firstSaveFinished, undefined).pipe(
+                        Effect.andThen(Effect.fail(storageFailure)),
+                      )
+                    : Deferred.succeed(storageStarted, undefined).pipe(
+                        Effect.andThen(Deferred.await(finishStorage)),
+                        Effect.andThen(Ref.set(storedRoutes, routes)),
+                      ),
+                ),
+              ),
+            beforeRegistrationRemove: () =>
+              Deferred.succeed(removalStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(finishRemoval)),
+              ),
+          },
+        );
+        yield* Effect.gen(function* () {
+          const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+          yield* registry.start;
+          yield* Deferred.await(firstSaveFinished);
+          if (action === "remove") {
+            const removal = yield* registry
+              .remove(BEARER_TARGET.environmentId)
+              .pipe(Effect.forkChild);
+            yield* Deferred.await(removalStarted);
+            yield* TestClock.adjust("2 seconds");
+            yield* Deferred.succeed(finishRemoval, undefined);
+            yield* Fiber.join(removal);
+            expect(
+              (yield* SubscriptionRef.get(registry.entries)).has(BEARER_TARGET.environmentId),
+            ).toBe(false);
+            expect(yield* Ref.get(writes)).toBe(1);
+            return;
+          }
+
+          yield* registry.run(
+            BEARER_TARGET.environmentId,
+            Effect.gen(function* () {
+              const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+              yield* TestClock.adjust("2 seconds");
+              yield* Deferred.await(storageStarted);
+              yield* supervisor.disconnect;
+              yield* TestClock.adjust(0);
+              yield* Deferred.succeed(finishStorage, undefined);
+              yield* TestClock.adjust(0);
+            }),
+          );
+          const entry = (yield* SubscriptionRef.get(registry.entries)).get(
+            BEARER_TARGET.environmentId,
+          );
+          expect(entry && connectionRoutes(entry).map((route) => route.target)).toEqual(
+            yield* Ref.get(storedRoutes),
+          );
+          expect(yield* Ref.get(storedRoutes)).toHaveLength(2);
+          expect(yield* Ref.get(harness.releasedSessions)).toBe(1);
+        }).pipe(Effect.provide(harness.layer), Effect.scoped);
+      }),
+  );
+});
 
 it.effect("keeps the relay route's direct tunnel candidates in step with the live host", () =>
   Effect.gen(function* () {

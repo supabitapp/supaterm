@@ -1682,6 +1682,8 @@ describe("ThreadFeed history", () => {
               loading: false,
               error: null,
               onLoadEarlier,
+              gaps: [],
+              onLoadGap: async () => undefined,
             },
           }),
         ),

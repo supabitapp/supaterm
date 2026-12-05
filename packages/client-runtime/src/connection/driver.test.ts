@@ -2,6 +2,7 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
@@ -28,6 +29,7 @@ import {
   make as makeConnectionDriver,
   ROUTE_CHECK_TIMEOUT_MS,
   type EnvironmentConnectionLease,
+  type RouteCheck,
 } from "./driver.ts";
 import * as ConnectionResolver from "./resolver.ts";
 
@@ -565,6 +567,148 @@ describe("direct route connection attempts", () => {
       });
     }),
   );
+
+  it.effect("a silent route's network failure does not hide an answered route's refusal", () =>
+    Effect.gen(function* () {
+      const refused = new ConnectionBlockedError({
+        reason: "authentication",
+        hop: "server",
+        detail: "Session token revoked.",
+      });
+      const attempted: ConnectionRoute[] = [];
+      const error = yield* connectOverRoutes(
+        entry,
+        (route) => Effect.succeed(route.target === lan.target ? "answered" : "silent"),
+        (route) => {
+          attempted.push(route);
+          return Effect.fail(route.target === lan.target ? refused : transient());
+        },
+      ).pipe(Effect.flip);
+
+      // A refusal does not retry, so the silent route still gets its chance to connect.
+      expect(attempted).toEqual([lan, tailnet]);
+      expect(error).toBe(refused);
+    }),
+  );
+
+  it.effect("connects over a late-answering route without waiting for still-silent routes", () =>
+    Effect.gen(function* () {
+      let deadCheckInterrupted = false;
+      const attempted: ConnectionRoute[] = [];
+      const fiber = yield* connectOverRoutes(
+        { ...tailnet, enabled: true, alternateRoutes: [lan] },
+        (route) =>
+          route.target === tailnet.target
+            ? Effect.sleep("2500 millis").pipe(
+                Effect.as<RouteCheck>("silent"),
+                Effect.onInterrupt(() =>
+                  Effect.sync(() => {
+                    deadCheckInterrupted = true;
+                  }),
+                ),
+              )
+            : Effect.sleep("600 millis").pipe(Effect.as<RouteCheck>("answered")),
+        (route) =>
+          Effect.sync(() => {
+            attempted.push(route);
+            return lease(route);
+          }),
+      ).pipe(Effect.scoped, Effect.forkChild);
+
+      yield* TestClock.adjust("600 millis");
+
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value.prepared.target : undefined).toEqual(
+        lan.target,
+      );
+      expect(attempted).toEqual([lan]);
+      expect(deadCheckInterrupted).toBe(true);
+    }),
+  );
+
+  describe("relay refusals", () => {
+    const tunnelRefusal = new ConnectionBlockedError({
+      reason: "permission",
+      hop: "tunnel",
+      detail: "The host does not accept relay connections.",
+    });
+    const relayRefusal = new ConnectionBlockedError({
+      reason: "permission",
+      hop: "relay",
+      detail: "The relay refused this device.",
+    });
+    const unreachable = new ConnectionTransientError({
+      reason: "transport",
+      detail: "The host is restarting.",
+    });
+    const refused = new ConnectionBlockedError({
+      reason: "authentication",
+      hop: "server",
+      detail: "Session token revoked.",
+    });
+    const checkRoute = (route: ConnectionRoute) =>
+      Effect.succeed<RouteCheck>(route.target === relay.target ? "unchecked" : "silent");
+
+    it.effect.each([
+      {
+        name: "keeps the refusal when relay is the only route",
+        routes: [[relay, tunnelRefusal]] as const,
+        expected: tunnelRefusal,
+      },
+      {
+        name: "allows retries when a direct route cannot reach the host",
+        routes: [
+          [lan, unreachable],
+          [relay, tunnelRefusal],
+        ] as const,
+        expected: unreachable,
+      },
+      {
+        name: "allows retries when the relay refuses for another reason",
+        routes: [
+          [lan, unreachable],
+          [relay, relayRefusal],
+        ] as const,
+        expected: unreachable,
+      },
+      {
+        name: "keeps a direct route's host refusal when a second direct route is unreachable",
+        routes: [
+          [lan, refused],
+          [tailnet, unreachable],
+          [relay, tunnelRefusal],
+        ] as const,
+        expected: refused,
+      },
+    ])("$name", ({ routes, expected }) =>
+      Effect.gen(function* () {
+        const [[first], ...rest] = routes;
+        const error = yield* connectOverRoutes(
+          { ...first, enabled: true, alternateRoutes: rest.map(([route]) => route) },
+          checkRoute,
+          (route) =>
+            Effect.fail(routes.find(([candidate]) => candidate.target === route.target)![1]),
+        ).pipe(Effect.flip);
+
+        expect(error).toBe(expected);
+      }),
+    );
+
+    it.effect("still tries a later silent direct route after the first one fails", () =>
+      Effect.gen(function* () {
+        const result = yield* connectOverRoutes(
+          { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
+          checkRoute,
+          (route) =>
+            route.target === tailnet.target
+              ? Effect.succeed(lease(route))
+              : Effect.fail(route.target === relay.target ? tunnelRefusal : unreachable),
+        );
+
+        expect(result.prepared.target).toEqual(tailnet.target);
+      }),
+    );
+  });
 });
 
 const sshTarget = (connectionId: string) =>

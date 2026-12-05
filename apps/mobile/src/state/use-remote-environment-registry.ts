@@ -1,4 +1,5 @@
 import * as Dialog from "../components/ui/Dialog";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
@@ -56,8 +57,7 @@ export async function pairEnvironment(
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
-  const message =
-    error instanceof Error ? error.message : m(msg("Failed to pair with the environment."));
+  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
   if (
     error !== null &&
     typeof error === "object" &&

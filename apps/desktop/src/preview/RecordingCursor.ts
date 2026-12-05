@@ -1,9 +1,4 @@
-import {
-  ICON_SVG_ROOT_ATTRIBUTES,
-  iconSvgElements,
-  MousePointer,
-  MousePointerFilled,
-} from "@supaterm/icons/nodes";
+import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
@@ -15,6 +10,7 @@ import {
   recordingKeysAreSensitive,
   type RecordingInputOptions,
 } from "./RecordingInput.ts";
+import { createSvg } from "./SvgIcon.ts";
 
 // Modal dialogs, popovers and fullscreen elements paint above any z-index, so the cursors live in
 // the top layer as manual popovers and move back to its front whenever the page adds to it.
@@ -38,8 +34,24 @@ export function installRecordingCursor(
   cursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:16px;height:24px;pointer-events:none;z-index:2147483647;display:none;";
-  cursor.innerHTML =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="24" viewBox="0 0 16 24"><path d="M1 1v18l4-4 4 8 3-1.5-4-8H15Z" fill="black" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  cursor.appendChild(
+    createSvg(document, [
+      "svg",
+      { width: "16", height: "24", viewBox: "0 0 16 24" },
+      [
+        [
+          "path",
+          {
+            d: "M1 1v18l4-4 4 8 3-1.5-4-8H15Z",
+            fill: "black",
+            stroke: "white",
+            "stroke-width": "1.5",
+            "stroke-linejoin": "round",
+          },
+        ],
+      ],
+    ]),
+  );
   const agentCursor = document.createElement("div");
   agentCursor.setAttribute("aria-hidden", "true");
   agentCursor.setAttribute("data-supaterm-recording-agent-cursor", "");
@@ -47,7 +59,17 @@ export function installRecordingCursor(
   agentCursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:20px;height:20px;pointer-events:none;z-index:2147483647;display:none;filter:drop-shadow(0 1px 2px #0003);transition:transform 150ms ease-out,opacity 150ms ease-out;";
-  agentCursor.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ${ICON_SVG_ROOT_ATTRIBUTES} style="color:var(--recording-cursor-primary,#2563eb);transform:translate(-2px,-2px)"><g style="color:var(--recording-cursor-background,white)">${iconSvgElements(MousePointerFilled)}</g>${iconSvgElements(MousePointer)}</svg>`;
+  const agentArrowFill = createSvg(document, ["g", {}, [["path", { d: MousePointerFilled }]]]);
+  agentArrowFill.style.color = "var(--recording-cursor-background,white)";
+  const agentArrow = createSvg(document, [
+    "svg",
+    { width: "20", height: "20", viewBox: "0 0 24 24", fill: "currentColor", stroke: "none" },
+    [["path", { d: MousePointer }]],
+  ]);
+  agentArrow.prepend(agentArrowFill);
+  agentArrow.style.color = "var(--recording-cursor-primary,#2563eb)";
+  agentArrow.style.transform = "translate(-2px,-2px)";
+  agentCursor.appendChild(agentArrow);
   document.documentElement.append(style, cursor, agentCursor);
   const cursors = [cursor, agentCursor];
   const raise = () => {

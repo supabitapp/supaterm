@@ -17,6 +17,7 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { PREVIEW_FOCUS_SHORTCUT_OPTIONS } from "~/lib/previewFocus";
@@ -42,7 +43,6 @@ interface Props {
   captureDisabled?: boolean | undefined;
   recording?: boolean | undefined;
   onToggleFloating?: (() => void) | undefined;
-  floating?: boolean | undefined;
   floatingDisabled?: boolean | undefined;
   onPickElement?: (() => void) | undefined;
   pickActive?: boolean | undefined;
@@ -72,7 +72,6 @@ export function PreviewChromeRow({
   captureDisabled,
   recording,
   onToggleFloating,
-  floating,
   floatingDisabled,
   onPickElement,
   pickActive,
@@ -102,44 +101,44 @@ export function PreviewChromeRow({
         data-surface-subheader
       >
         <div className="flex items-center gap-0.5" role="group" aria-label={gt`Navigation`}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={canGoBack ? onBack : NOOP}
-                  disabled={!canGoBack}
-                  aria-label={gt({ context: "browser navigation" })`Back`}
-                  type="button"
-                />
-              }
-            >
-              <ArrowLeftIcon />
-            </TooltipTrigger>
-            <TooltipPopup>
-              <T context="browser navigation">Back</T>
-            </TooltipPopup>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={canGoForward ? onForward : NOOP}
-                  disabled={!canGoForward}
-                  aria-label={gt({ context: "browser navigation" })`Forward`}
-                  type="button"
-                />
-              }
-            >
-              <ArrowRightIcon />
-            </TooltipTrigger>
-            <TooltipPopup>
-              <T context="browser navigation">Forward</T>
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={canGoBack ? onBack : NOOP}
+                disabled={!canGoBack}
+                aria-label={gt({ context: "browser navigation" })`Back`}
+                type="button"
+              />
+            }
+            label={
+              <>
+                <T context="browser navigation">Back</T>
+              </>
+            }
+          >
+            <ArrowLeftIcon />
+          </SharedTooltipTrigger>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={canGoForward ? onForward : NOOP}
+                disabled={!canGoForward}
+                aria-label={gt({ context: "browser navigation" })`Forward`}
+                type="button"
+              />
+            }
+            label={
+              <>
+                <T context="browser navigation">Forward</T>
+              </>
+            }
+          >
+            <ArrowRightIcon />
+          </SharedTooltipTrigger>
           <Tooltip>
             <TooltipTrigger
               render={
@@ -209,24 +208,24 @@ export function PreviewChromeRow({
             <InputGroupAddon align="inline-end">
               {}
               <span className="pointer-events-none flex opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={onOpenInBrowser}
-                        aria-label={gt`Open in system browser`}
-                        type="button"
-                      />
-                    }
-                  >
-                    <ExternalLinkIcon />
-                  </TooltipTrigger>
-                  <TooltipPopup>
-                    <T>Open in system browser</T>
-                  </TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={onOpenInBrowser}
+                      aria-label={gt`Open in system browser`}
+                      type="button"
+                    />
+                  }
+                  label={
+                    <>
+                      <T>Open in system browser</T>
+                    </>
+                  }
+                >
+                  <ExternalLinkIcon />
+                </SharedTooltipTrigger>
               </span>
             </InputGroupAddon>
           ) : null}
@@ -259,51 +258,43 @@ export function PreviewChromeRow({
           </Tooltip>
         ) : null}
         {onCapture ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant={recording ? "secondary" : "ghost"}
-                  size="icon-xs"
-                  onClick={(event) => onCapture(event.shiftKey)}
-                  aria-label={recording ? gt`Stop recording` : gt`Capture screenshot`}
-                  type="button"
-                  className="relative"
-                  disabled={captureDisabled}
-                />
-              }
-            >
-              <CameraIcon className={cn(recording && "text-destructive")} />
-              {recording ? (
-                <span className="absolute right-0.5 top-0.5 size-1.5 motion-safe:animate-status-pulse rounded-full bg-destructive" />
-              ) : null}
-            </TooltipTrigger>
-            <TooltipPopup>
-              {recording ? gt`Stop recording` : gt`Screenshot · Shift-click to record`}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant={recording ? "secondary" : "ghost"}
+                size="icon-xs"
+                onClick={(event) => onCapture(event.shiftKey)}
+                aria-label={recording ? gt`Stop recording` : gt`Capture screenshot`}
+                type="button"
+                className="relative"
+                disabled={captureDisabled}
+              />
+            }
+            label={recording ? gt`Stop recording` : gt`Screenshot · Shift-click to record`}
+          >
+            <CameraIcon className={cn(recording && "text-destructive")} />
+            {recording ? (
+              <span className="absolute right-0.5 top-0.5 size-1.5 motion-safe:animate-status-pulse rounded-full bg-destructive" />
+            ) : null}
+          </SharedTooltipTrigger>
         ) : null}
         {onToggleFloating ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant={floating ? "secondary" : "ghost"}
-                  size="icon-xs"
-                  onClick={onToggleFloating}
-                  aria-label={floating ? gt`Close floating preview` : gt`Float preview over chat`}
-                  aria-pressed={floating ? "true" : "false"}
-                  type="button"
-                  disabled={floatingDisabled}
-                />
-              }
-            >
-              <PictureInPictureIcon className={cn(floating && "text-primary")} />
-            </TooltipTrigger>
-            <TooltipPopup>
-              {floating ? gt`Close floating preview` : gt`Float preview over chat`}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={onToggleFloating}
+                aria-label={gt`Float preview over chat`}
+                aria-pressed="false"
+                type="button"
+                disabled={floatingDisabled}
+              />
+            }
+            label={gt`Float preview over chat`}
+          >
+            <PictureInPictureIcon />
+          </SharedTooltipTrigger>
         ) : null}
         {trailingActions}
       </form>

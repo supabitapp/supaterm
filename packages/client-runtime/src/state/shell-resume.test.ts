@@ -394,7 +394,7 @@ describe("resuming the shell on a new connection", () => {
       }),
   );
 
-  it.effect("resumes held rows on the socket when the HTTP answer does not come", () =>
+  it.effect("resumes held rows as soon as the socket is ready while HTTP is pending", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       const harness = yield* makeHarness({
@@ -403,13 +403,8 @@ describe("resuming the shell on a new connection", () => {
         early: { serverResumes: false, holdLoads: true },
       });
       yield* Queue.take(harness.loadOptions);
-      const first = yield* harness.connect("run-1", FAMILY_FLAGS, false);
-      expect(first.input).toBeUndefined();
-      yield* TestClock.adjust("2999 millis");
-      expect(yield* SubscriptionRef.get(harness.inputs)).toEqual([]);
-
-      yield* TestClock.adjust("1 millis");
-      expect(yield* harness.awaitSubscriptions(1)).toEqual([5]);
+      const first = yield* harness.connect("run-1", FAMILY_FLAGS);
+      expect(first.afterSequence).toBe(5);
       expect(yield* Ref.get(harness.httpFallbacks)).toEqual([true]);
       yield* Queue.offerAll(first.events, [harness.update(12), { kind: "synchronized" }]);
       yield* harness.awaitSequence(12);

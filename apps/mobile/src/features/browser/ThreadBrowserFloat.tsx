@@ -3,7 +3,7 @@ import { shouldShowFloatingBrowser } from "@supaterm/client-runtime/preview/floa
 import type { EnvironmentId, PreviewSessionSnapshot, ThreadId } from "@supaterm/contracts";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import * as Option from "effect/Option";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -11,6 +11,7 @@ import { useAppForeground } from "../../lib/appState";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { browserTabTitle } from "./browserTabs";
 import { PreviewStreamWebView } from "./PreviewStreamWebView";
+import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -19,31 +20,41 @@ const PLAYER_LONG_SIDE = 184;
 export function ThreadBrowserFloat(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
-  readonly loaded: boolean;
+  /** Whether the environment serves browser tabs. */
+  readonly enabled: boolean;
   readonly top: number;
   readonly onOpen: (tabId: string) => void;
 }) {
+  // Read here rather than by the thread screen, so a list read re-renders only the float.
+  const { tabs, loaded } = useThreadServerBrowserTabs(props);
   const [tabId, setTabId] = useState<string | null>(null);
-  const known = useRef<ReadonlyMap<string, string | undefined> | null>(null);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- shows the float for a tab the server's preview snapshot newly reveals, diffed against the last loaded one
-  useEffect(() => {
-    if (!props.loaded) return;
-    const previous = known.current;
-    known.current = new Map(props.tabs.map((tab) => [tab.tabId, tab.revealRequest?.id]));
-    if (previous === null) return;
-    const opened = props.tabs.findLast(
-      (tab) =>
-        tab.reveal === true &&
-        (tab.revealRequest
-          ? previous.get(tab.tabId) !== tab.revealRequest.id
-          : !previous.has(tab.tabId)),
-    );
+  // The reveal requests already seen, so only a tab revealed after the first
+  // list pops the player.
+  const [seen, setSeen] = useState<{
+    readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
+    readonly reveals: ReadonlyMap<string, string | undefined>;
+  } | null>(null);
+  if (loaded && seen?.tabs !== tabs) {
+    setSeen({
+      tabs,
+      reveals: new Map(tabs.map((tab) => [tab.tabId, tab.revealRequest?.id])),
+    });
+    const previous = seen?.reveals;
+    const opened =
+      previous === undefined
+        ? undefined
+        : tabs.findLast(
+            (tab) =>
+              tab.reveal === true &&
+              (tab.revealRequest
+                ? previous.get(tab.tabId) !== tab.revealRequest.id
+                : !previous.has(tab.tabId)),
+          );
     if (opened !== undefined) setTabId(opened.tabId);
-  }, [props.loaded, props.tabs]);
+  }
   const focused = useIsFocused();
   const foreground = useAppForeground();
-  const tab = props.tabs.find((entry) => entry.tabId === tabId) ?? null;
+  const tab = tabs.find((entry) => entry.tabId === tabId) ?? null;
   const onOpen = props.onOpen;
   const open = () => {
     if (tabId === null) return;

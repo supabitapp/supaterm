@@ -1537,11 +1537,16 @@ export function fleetLinkAction(
   return offer.kind === "link" ? { kind: "single", sourceEnvironmentId, offer } : null;
 }
 
+const searchKey = (text: string) => text.normalize("NFC").toLocaleLowerCase();
+
+export function fleetNameMatches(label: string, query: string): boolean {
+  const needle = searchKey(query.trim());
+  return needle !== "" && searchKey(label).includes(needle);
+}
+
 export function fleetSearch(graph: FleetGraph, query: string): string[] {
-  const needle = query.trim().toLocaleLowerCase();
-  if (needle === "") return [];
   return graph.nodes
-    .filter((node) => node.kind !== "client" && node.label.toLocaleLowerCase().includes(needle))
+    .filter((node) => node.kind !== "client" && fleetNameMatches(node.label, query))
     .toSorted((left, right) => labelOrder.compare(left.label, right.label))
     .map((node) => node.id);
 }

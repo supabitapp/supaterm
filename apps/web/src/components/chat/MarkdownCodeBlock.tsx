@@ -27,7 +27,7 @@ import { reportMarkdownActionFailure } from "./markdownActionFailure";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { StartTruncatedPath } from "../StartTruncatedPath";
 import { RunShellCommandDialog } from "./RunShellCommandDialog";
-import { useGT } from "gt-react";
+import { msg, useGT } from "gt-react";
 
 const MAX_HIGHLIGHT_CACHE_ENTRIES = 500;
 const MAX_HIGHLIGHT_CACHE_MEMORY_BYTES = 50 * 1024 * 1024;
@@ -164,7 +164,11 @@ export function MarkdownCodeBlock({
   // such as remote clients served over plain HTTP.
   const { copyToClipboard, isCopied: copied } = useCopyToClipboard({
     timeout: 1200,
-    target: "code block",
+    target: {
+      target: "code block",
+      unavailableMessage: msg("Clipboard API is unavailable while copying code block."),
+      failureMessage: msg("Failed to copy code block to the clipboard."),
+    },
     onError: (cause) =>
       reportMarkdownActionFailure(
         {
@@ -231,7 +235,7 @@ export function MarkdownCodeBlock({
       language={language}
       fenceTitle={fenceTitle}
       theme={theme}
-      wrapped={wrapped}
+      wrapped={canWrap && wrapped}
       headerProps={THREAD_FIND_IGNORE_PROPS}
       actions={
         <span

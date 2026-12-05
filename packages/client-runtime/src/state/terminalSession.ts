@@ -125,7 +125,7 @@ function terminalBufferStateFromSnapshot(
   return {
     pid: snapshot.pid,
     supportsConditionalWrites: snapshot.supportsConditionalWrites === true,
-    output: resetOutput(current.output, snapshot.history, maxBufferBytes),
+    output: resetOutput(current.output, snapshot, maxBufferBytes),
     grid: nextGrid(current.grid, snapshot),
     status: snapshot.status,
     error: snapshot.error ?? null,
@@ -207,7 +207,7 @@ export function applyTerminalAttachStreamEvent(
     case "cleared":
       return {
         ...current,
-        output: clearOutput(current.output, maxBufferBytes),
+        output: clearOutput(current.output, maxBufferBytes, event.pendingControlSequence),
         error: null,
         version: current.version + 1,
       };
