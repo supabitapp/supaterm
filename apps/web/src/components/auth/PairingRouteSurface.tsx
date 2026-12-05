@@ -244,6 +244,15 @@ export function HostedPairingRouteSurface() {
         </div>
       ) : null}
 
+      {status === "confirm" ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          <T>
+            Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
+            scan the same QR code instead.
+          </T>
+        </p>
+      ) : null}
+
       {status === "error" ? (
         <Alert variant="error" className="mt-5">
           <AlertDescription>

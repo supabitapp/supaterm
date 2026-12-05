@@ -5937,6 +5937,15 @@
       }
     }
   ],
+  "1fa3d13ab3692bf7": [
+    "Parkopplar du Supaterms mobilapp? Öppna ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Lägg till miljö"
+    },
+    " i appen och skanna samma QR-kod i stället."
+  ],
   "ff5f1c260e87ecde": "Kontrollera att backenden kan nås från den här webbläsaren, stöder CORS för webbaserade klienter och betjänas via HTTPS när den här sidan öppnas via HTTPS.",
   "984c25ffcae69300": "Lägg till backend",
   "08570ee0982df89d": "Parkopplar...",
