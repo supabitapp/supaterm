@@ -137,7 +137,15 @@ export function ProjectFaviconPickerDialog(props: {
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: gt`Search image files…` }}
+            inputProps={{
+              placeholder: gt`Search image files…`,
+              onKeyDown: (event) => {
+                if (event.key === "Enter" && result.isPending)
+                  (
+                    event as typeof event & { preventBaseUIHandler?: () => void }
+                  ).preventBaseUIHandler?.();
+              },
+            }}
             mode="none"
             items={items.map((item) => item.value)}
             onItemHighlighted={(value) => {
@@ -161,7 +169,7 @@ export function ProjectFaviconPickerDialog(props: {
               isActionsOnly={false}
               keybindings={keybindings}
               onExecuteItem={(item) => {
-                if (item.kind !== "action" || result.isPending) return;
+                if (item.kind !== "action") return;
                 props.onOpenChange(false);
                 void item.run();
               }}

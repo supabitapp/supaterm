@@ -165,6 +165,37 @@ describe("useProjectFilePickerQuery", () => {
     expect(setOpen).toHaveBeenCalledWith(false);
   });
 
+  it("opens a kept file when clicked while a narrower search loads, but Enter waits", async () => {
+    const registry = resetSearches();
+    const initial = searchAtom("");
+    searchAtom("b");
+    const setOpen = vi.fn();
+
+    // Isolated picker test; no router navigation is exercised.
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ProjectFilePicker setOpen={setOpen} />
+      </RegistryContext.Provider>,
+      { router: false },
+    );
+    using openFile = vi
+      .spyOn(useRightPanelStore.getState(), "openFile")
+      .mockImplementation(() => {});
+
+    await vi.waitFor(() => expect(searches.requested).toContain(""));
+    registry.set(initial, fileResults("src/alpha.ts", "src/beta.ts"));
+    await expect.element(screen.getByRole("option", { name: /beta\.ts/ })).toBeVisible();
+
+    await userEvent.type(screen.getByPlaceholder("Search files…"), "b");
+    await vi.waitFor(() => expect(searches.requested).toContain("b"));
+    await userEvent.keyboard("{Enter}");
+    expect(openFile).not.toHaveBeenCalled();
+
+    await screen.getByRole("option", { name: /beta\.ts/ }).click();
+    expect(openFile).toHaveBeenCalledWith(activeThreadRef, "src/beta.ts");
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
   it("selects the highlighted icon on Enter after navigating while a narrower search loads", async () => {
     const registry = resetSearches();
     const initial = searchAtom("");

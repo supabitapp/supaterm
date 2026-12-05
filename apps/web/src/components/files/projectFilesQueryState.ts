@@ -235,7 +235,7 @@ export function useProjectFilePickerQuery(
   );
 
   return {
-    // Kept entries answer the earlier query, so pickers must not open one while this is pending.
+    // Kept entries answer the earlier query, so Enter must not open one while this is pending.
     entries: search.entries,
     error: search.error,
     isPending: search.isPending,

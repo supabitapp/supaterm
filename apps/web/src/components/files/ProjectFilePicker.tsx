@@ -133,7 +133,15 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
       autoHighlight="always"
       escapeLabel={gt({ context: "button, leaves the file picker" })`Back`}
       footerActionLabel={gt`Open file`}
-      inputProps={{ placeholder: gt`Search files…` }}
+      inputProps={{
+        placeholder: gt`Search files…`,
+        onKeyDown: (event) => {
+          if (event.key === "Enter" && result.isPending)
+            (
+              event as typeof event & { preventBaseUIHandler?: () => void }
+            ).preventBaseUIHandler?.();
+        },
+      }}
       mode="none"
       items={items.map((item) => item.value)}
       onItemHighlighted={(value) => {
@@ -155,7 +163,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         isActionsOnly={false}
         keybindings={keybindings}
         onExecuteItem={(item) => {
-          if (item.kind !== "action" || result.isPending) return;
+          if (item.kind !== "action") return;
           props.setOpen(false);
           void item.run();
         }}
