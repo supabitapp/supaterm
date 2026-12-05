@@ -33,6 +33,7 @@ export type VoiceInputPhase =
   | "recording"
   | "transcribing"
   | "post-processing"
+  | "sending"
   | "error";
 
 /** Which known failure `error` describes, so clients label it without reading the text. */
@@ -50,7 +51,8 @@ export type VoiceInputErrorCode =
   | "draft-changed"
   | "no-speech"
   | "microphone-failed"
-  | "microphone-disconnected";
+  | "microphone-disconnected"
+  | "save-failed";
 
 export type VoiceInputState = {
   readonly phase: VoiceInputPhase;
@@ -66,8 +68,22 @@ export function voiceInputBlocksSubmission(state: VoiceInputState): boolean {
     state.phase === "preparing" ||
     state.phase === "recording" ||
     state.phase === "transcribing" ||
-    state.phase === "post-processing"
+    state.phase === "post-processing" ||
+    state.phase === "sending"
   );
+}
+
+export type VoiceInputCue = "start" | "stop" | "discard" | "error";
+
+export function voiceInputCue(
+  previous: VoiceInputPhase,
+  next: VoiceInputPhase,
+): VoiceInputCue | null {
+  if (previous === next) return null;
+  if (next === "recording") return "start";
+  if (next === "error") return "error";
+  if (previous !== "recording") return null;
+  return next === "idle" ? "discard" : "stop";
 }
 
 export type VoiceDraftSnapshot = {
@@ -122,6 +138,18 @@ export type VoiceInputControllerDependencies = {
   /** Resolves error copy in the UI language; English when omitted. */
   readonly resolve?: M;
 };
+
+export type VoiceRecordingHandOff = {
+  readonly uri: string;
+  readonly locale: string;
+};
+
+/**
+ * Takes over a finished recording instead of transcribing it here, as a voice message
+ * transcribed later. It must keep its own copy: the recording is deleted once this settles.
+ * Bound when Send is pressed, so the message keeps that destination.
+ */
+export type VoiceRecordingDelivery = (recording: VoiceRecordingHandOff) => Promise<void>;
 
 type TranscriptCommitResult =
   | {
@@ -472,6 +500,11 @@ export class VoiceInputController {
     return this.finishRecording(false, null);
   }
 
+  send(deliver: VoiceRecordingDelivery): Promise<void> {
+    if (this.state.phase !== "recording") return Promise.resolve();
+    return this.finishRecording(false, null, deliver);
+  }
+
   cancel(): void {
     switch (this.state.phase) {
       case "idle":
@@ -492,6 +525,9 @@ export class VoiceInputController {
       case "post-processing":
         this.invalidateOperation();
         this.setState(IDLE_STATE);
+        return;
+      // Saving takes a moment and can't be taken back halfway; the queued message can be.
+      case "sending":
         return;
     }
   }
@@ -554,6 +590,7 @@ export class VoiceInputController {
   dispose(): void {
     switch (this.state.phase) {
       case "idle":
+      case "sending":
         return;
       case "error":
         this.cancel();
@@ -570,12 +607,13 @@ export class VoiceInputController {
   private async finishRecording(
     alreadyStopped: boolean,
     completedUri: string | null,
+    deliver?: VoiceRecordingDelivery,
   ): Promise<void> {
     if (this.finishing || (this.state.phase !== "recording" && this.state.phase !== "preparing"))
       return;
     this.finishing = true;
     const operationToken = this.operationToken;
-    this.setState({ phase: "transcribing", error: null, errorAction: null });
+    this.setState({ phase: deliver ? "sending" : "transcribing", error: null, errorAction: null });
 
     try {
       if (!alreadyStopped) await this.dependencies.recorder.stop();
@@ -583,6 +621,20 @@ export class VoiceInputController {
       this.recordingUri = completedUri ?? this.dependencies.recorder.uri ?? this.recordingUri;
       this.rememberRecordingUri(this.recordingUri);
       if (!this.isCurrent(operationToken)) return;
+      if (deliver) {
+        this.transcriptionAbortController?.abort();
+        const uri = this.recordingUri;
+        try {
+          if (!uri) throw new Error("The recording has no audio to save.");
+          await deliver({ uri, locale: this.transcription?.locale ?? "auto" });
+        } catch {
+          if (this.isCurrent(operationToken))
+            this.setError(this.text(msg("Could not save this recording.")), "retry", "save-failed");
+          return;
+        }
+        if (this.isCurrent(operationToken)) this.setState(IDLE_STATE);
+        return;
+      }
       const transcription = this.transcription;
       const recordingUri = this.recordingUri;
       if (

@@ -3,13 +3,17 @@ export {
   VOICE_RECORDING_LIMIT_SECONDS,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
+  voiceInputCue,
   type VoiceDraftSnapshot,
+  type VoiceInputCue,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,
   type VoiceRecorderStatus,
+  type VoiceRecordingDelivery,
+  type VoiceRecordingHandOff,
 } from "./controller.ts";
 export {
   cancelEnvironmentSpeechModelDownload,
