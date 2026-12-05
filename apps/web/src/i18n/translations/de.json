@@ -6017,6 +6017,7 @@
   "62c756d18cdfaa1a": "Kopplung fehlgeschlagen",
   "d3d17822e1244e3f": "Dieses Backend hinzufügen?",
   "a27785e04cae4305": "Backend wird gekoppelt",
+  "beae1681edb20105": "QR-Code des Kopplungslinks",
   "8049e9ba2e8b4867": "Kopplungstoken",
   "4f7aa9206a014532": [
     "Host:",
@@ -6030,8 +6031,9 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
-    "Koppelst du die mobile Supaterm-App? Öffne ",
+  "d9c4ad9d591b7aaa": [
+    "Koppelst du die mobile Supaterm-App? Öffne",
+    " ",
     {
       "t": "strong",
       "i": 1,
@@ -13722,7 +13724,6 @@
   "517c97a25807d0b8": "Wähle den oben angezeigten Wert aus und kopiere ihn.",
   "2e2ba69bcc34f5dc": "Scanne den QR-Code oder öffne den Link auf deinem anderen Gerät, um es zu verbinden.",
   "693b6c261a2241cf": "Verwende diesen Einmallink oder -code auf einem Gerät, das diese Umgebung erreichen kann.",
-  "beae1681edb20105": "QR-Code des Kopplungslinks",
   "2d48a9c0573270b4": "Oder kopiere den Kopplungslink",
   "9ecee14d30d369c3": "Dein Kopplungslink ist bereit",
   "9fbd4cccbc90bc0d": "Dein Kopplungscode ist bereit",

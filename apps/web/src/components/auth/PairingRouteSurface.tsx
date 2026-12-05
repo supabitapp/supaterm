@@ -258,10 +258,11 @@ export function HostedPairingRouteSurface() {
               />
             </div>
           ) : null}
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-pretty text-muted-foreground">
             <T>
-              Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
-              scan the QR code or paste this link there instead.
+              Pairing the Supaterm mobile app? Open{" "}
+              <strong className="whitespace-nowrap">Add environment</strong> in the app and scan the
+              QR code or paste this link there instead.
             </T>
           </p>
         </div>

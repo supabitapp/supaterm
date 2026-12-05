@@ -5924,6 +5924,7 @@
   "62c756d18cdfaa1a": "Parkopplingen misslyckades",
   "d3d17822e1244e3f": "Lägga till den här backenden?",
   "a27785e04cae4305": "Parkopplar backend",
+  "beae1681edb20105": "QR-kod för parkopplingslänk",
   "8049e9ba2e8b4867": "Parkopplingstoken",
   "4f7aa9206a014532": [
     "Värd:",
@@ -5937,8 +5938,9 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
-    "Parkopplar du Supaterms mobilapp? Öppna ",
+  "d9c4ad9d591b7aaa": [
+    "Parkopplar du Supaterms mobilapp? Öppna",
+    " ",
     {
       "t": "strong",
       "i": 1,
@@ -13593,7 +13595,6 @@
   "517c97a25807d0b8": "Markera och kopiera värdet som visas ovan.",
   "2e2ba69bcc34f5dc": "Skanna QR-koden eller öppna länken på din andra enhet för att ansluta.",
   "693b6c261a2241cf": "Använd den här engångslänken eller koden på en enhet som kan nå den här miljön.",
-  "beae1681edb20105": "QR-kod för parkopplingslänk",
   "2d48a9c0573270b4": "Eller kopiera parkopplingslänken",
   "9ecee14d30d369c3": "Din parkopplingslänk är klar",
   "9fbd4cccbc90bc0d": "Din parkopplingskod är klar",
