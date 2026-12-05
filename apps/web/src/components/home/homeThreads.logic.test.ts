@@ -43,7 +43,7 @@ function run(status: "running" | "completed" | "failed", completedAt: string | n
 
 function pullRequest(
   number: number,
-  state: "open" | "merged",
+  state: "open" | "merged" | "closed",
   overrides: Partial<ThreadPullRequestLink> = {},
 ): ThreadPullRequestLink {
   return {
@@ -88,6 +88,7 @@ describe("groupHomeThreads", () => {
       thread("question", { ...run("running"), hasPendingUserInput: true }),
       thread("failed-unseen", { ...run("failed"), lastVisitedAt: "2026-03-10T10:00:00.000Z" }),
       thread("failed-seen", { ...run("failed"), lastVisitedAt: LATER }),
+      thread("failed-seen-undated", { ...run("failed", null), lastVisitedAt: LATER }),
       thread("running", run("running")),
       thread("completed", run("completed")),
       thread("never-ran"),
@@ -99,7 +100,11 @@ describe("groupHomeThreads", () => {
 
     expect(ids(groups.needsYou).toSorted()).toEqual(["approval", "failed-unseen", "question"]);
     expect(ids(groups.working)).toEqual(["running"]);
-    expect(ids(groups.finished).toSorted()).toEqual(["completed", "failed-seen"]);
+    expect(ids(groups.finished).toSorted()).toEqual([
+      "completed",
+      "failed-seen",
+      "failed-seen-undated",
+    ]);
   });
 
   it("orders finished threads by when their run ended, not by a later reopen", () => {
@@ -119,12 +124,9 @@ describe("groupHomeThreads", () => {
   it("lists each open pull request of the inbox once, from its newest snapshot", () => {
     const synced = (
       link: ThreadPullRequestLink,
-      updatedAt: string,
+      syncedAt: string,
       checksState: "passing" | "failing",
-    ) => ({
-      ...link,
-      snapshot: { ...link.snapshot!, updatedAt, checksState },
-    });
+    ) => ({ ...link, snapshot: { ...link.snapshot!, syncedAt, checksState } });
     const groups = group([
       thread("stale", {
         ...run("completed"),
@@ -134,12 +136,17 @@ describe("groupHomeThreads", () => {
           pullRequest(3, "open", { snapshot: null }),
           pullRequest(4, "open", { source: "stack-dismissed" }),
           pullRequest(7, "open"),
+          pullRequest(9, "open", {
+            linkedAt: LATER,
+            snapshot: { ...pullRequest(9, "open").snapshot!, updatedAt: null },
+          }),
         ],
       }),
       thread("fresh", {
         ...run("completed"),
         pullRequests: [
           synced(pullRequest(1, "open", { repository: "Acme/App" }), LATER, "passing"),
+          synced(pullRequest(9, "closed"), LATER, "passing"),
         ],
       }),
       thread("done", {

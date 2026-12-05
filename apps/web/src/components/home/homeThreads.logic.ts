@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import { comparePullRequestSummaries } from "@supaterm/client-runtime/state/pull-requests";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -38,11 +37,13 @@ export interface HomeThreadGroups {
   readonly pullRequests: ReadonlyArray<HomePullRequest>;
 }
 
-const statusOrder = ({ link }: HomePullRequest) => ({
-  state: link.snapshot.state,
-  updatedAt: link.snapshot.updatedAt ?? link.linkedAt,
-  observedAt: Date.parse(link.snapshot.syncedAt),
-});
+/** Whether `incoming` is the newer answer: merged is final, then the later read of the host. */
+function supersedes(current: SyncedPullRequestLink, incoming: SyncedPullRequestLink): boolean {
+  const merged =
+    Number(incoming.snapshot.state === "merged") - Number(current.snapshot.state === "merged");
+  if (merged !== 0) return merged > 0;
+  return Date.parse(incoming.snapshot.syncedAt) > Date.parse(current.snapshot.syncedAt);
+}
 
 // Threads sync their links separately, so the same pull request can carry an older snapshot on
 // one thread. The newest answer wins.
@@ -57,10 +58,7 @@ function newestPullRequests(
       const key = threadPullRequestKeyOf(link);
       const incoming = { key, thread, link: { ...link, snapshot } };
       const current = newest.get(key);
-      if (
-        current === undefined ||
-        comparePullRequestSummaries(statusOrder(current), statusOrder(incoming)) > 0
-      ) {
+      if (current === undefined || supersedes(current.link, incoming.link)) {
         newest.set(key, incoming);
       }
     }
@@ -88,8 +86,12 @@ function openPullRequests(
     );
 }
 
-const completedAtMs = (thread: EnvironmentThreadShell) =>
-  Date.parse(thread.latestRun?.completedAt ?? "") || 0;
+// A run that failed before it started has no completion time, so it is dated by its start.
+function runEndedAtMs({ latestRun }: EnvironmentThreadShell): number {
+  return (
+    Date.parse(latestRun?.completedAt ?? latestRun?.startedAt ?? latestRun?.requestedAt ?? "") || 0
+  );
+}
 
 /**
  * Splits the sidebar's inbox, so a thread shows in one of the three thread groups at most.
@@ -123,7 +125,7 @@ export function groupHomeThreads(input: {
       needsYou.push(thread);
     } else if (isWorking(thread)) {
       working.push(thread);
-    } else if (thread.latestRun?.completedAt != null) {
+    } else if (thread.latestRun !== null) {
       finished.push(thread);
     }
   }
@@ -131,8 +133,7 @@ export function groupHomeThreads(input: {
     needsYou: sortInboxThreadsByReturn(needsYou),
     working: sortWorkingThreadsBySend(working),
     finished: finished.toSorted(
-      (left, right) =>
-        completedAtMs(right) - completedAtMs(left) || left.id.localeCompare(right.id),
+      (left, right) => runEndedAtMs(right) - runEndedAtMs(left) || left.id.localeCompare(right.id),
     ),
     pullRequests: openPullRequests(inbox, input.threads),
   };
