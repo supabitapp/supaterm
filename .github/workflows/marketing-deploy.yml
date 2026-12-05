@@ -18,9 +18,10 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time. A re-run keeps its original commit, so redeploy by dispatching from main.
+# Keyed by ref so a skipped dispatch from another ref cannot replace a pending main deploy.
+# A re-run keeps its original commit, so redeploy by dispatching from main.
 concurrency:
-  group: marketing-deploy
+  group: marketing-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
