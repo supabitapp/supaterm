@@ -1,5 +1,7 @@
 import { appAtomRegistry } from "./atom-registry";
 import { createThreadOutboxManager } from "./thread-outbox-manager";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
+
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import { expoThreadOutboxStorage, flushThreadOutboxWrites } from "./thread-outbox-storage";
 
@@ -31,6 +33,22 @@ export function updateThreadOutboxMessage(
   canUpdate?: () => boolean,
 ): Promise<boolean> {
   return threadOutboxManager.update(message, expectedRevision, canUpdate);
+}
+
+/**
+ * Lets the drain deliver a held message again. A held recording is transcribed through
+ * `destination`, the choice in effect now.
+ */
+export function retryHeldThreadOutboxMessage(
+  message: QueuedThreadMessage,
+  destination: VoiceTranscriptionDestination | null,
+): Promise<boolean> {
+  if (message.failure === undefined) return Promise.resolve(false);
+  const { failure: _, ...retried } = message;
+  return threadOutboxManager.update(
+    retried.voice ? { ...retried, voice: { ...retried.voice, destination } } : retried,
+    threadOutboxManager.revisionOf(message.messageId),
+  );
 }
 
 export function threadOutboxRevision(messageId: QueuedThreadMessage["messageId"]): number {

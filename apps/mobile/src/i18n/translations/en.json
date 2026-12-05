@@ -1115,6 +1115,7 @@
   "9f7fb2408b2b8d4c": "Could not start voice recording.",
   "1772cf06f647b1bf": "Voice recording was interrupted.",
   "5b8c82da953a2290": "Voice input stopped when the app moved to the background.",
+  "2792ad731e5697e6": "Could not save this recording.",
   "1d14864a4e15c953": "Could not finish voice recording.",
   "30ddc1e7b6b674a5": "The draft changed while voice input was running. The transcript was not added.",
   "b41988d3bac56d0c": "No speech was detected.",
@@ -3483,6 +3484,8 @@
   "0bb45e49433354bd": "That message already started, so the edit was discarded.",
   "463fcb12d9b63828": "Could not apply model selection",
   "7e29ccd5cb6fa639": ["This model pick was not saved. ", ["detail"]],
+  "51e20ff50ad73c9c": "Recorded before an update, so it wasn't sent. Try again or discard it.",
+  "87670aef1ce8ba53": "The recording couldn't be transcribed.",
   "9d0c24b338fe5036": [
     [
       "term",
@@ -3791,6 +3794,7 @@
     " attachments."
   ],
   "4cbc877d12a5a1c1": "The unsent message could not be restored.",
+  "7ff44c888e31aeb5": "The recording is missing. Record it again.",
   "ef1c884368ed50a4": "The message could not be sent.",
   "c47a7c5b9dbf582f": "An attachment could not upload.",
   "aed328acd8c92fa5": [
@@ -3868,6 +3872,8 @@
   "ee73f305272c8fa9": "Could not save the queued message",
   "bec1ad1f8e0c8823": "Your edit is still in the composer.",
   "38e12614234123c2": "It may have already started. Your edit is still in the composer.",
+  "f0f7f5a4eeaef43f": "This connection cannot control this task.",
+  "b1b398e7ea8f74c8": "The recording couldn't be queued.",
   "6523120a122f473a": "Too much context",
   "52149553c01146a9": ["Start a ", ["provider"], " thread first"],
   "bae08e8a0a01c39a": "Send a message before you submit feedback.",
@@ -7558,6 +7564,23 @@
   "4a498d0b15b91d52": "User input needed",
   "00596c1358bf9e24": "Select one or more options.",
   "545e67cafc32dc6b": "This connection cannot submit answers.",
+  "0b89d7a92fa4d815": "Discard voice message?",
+  "ddbf031866b1f558": "The recording will be deleted.",
+  "09499740d3b47159": "Discard",
+  "98aac825980d3341": "Could not discard the message",
+  "31e9bdf4cceaa137": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Voice message, ", ["count"], " second"],
+        "other": ["Voice message, ", ["count"], " seconds"]
+      }
+    ]
+  ],
+  "d682717e6913528e": "Try sending again",
+  "ae5be1c681a30278": "Discard voice message",
+  "7f39645a27bede7d": "Voice message",
   "870b48c4ace8376f": ["Cancelled cloning ", ["name"]],
   "0d56a11efaf66ce6": ["Failed to clone ", ["name"]],
   "088489ac757c123b": "Confirm removal",
@@ -7772,6 +7795,7 @@
   "a2195e7a986c1341": "Pending",
   "c2cd1abeed1da46d": "Context compaction",
   "f823c8f5542dedb9": "Sent by Supaterm",
+  "d9fb5f81e4193e31": "Not sent",
   "c37f986818531665": "Edit pending message",
   "ded43a280aed9f20": "Open thread",
   "5097fdc4275cdf52": "Automation",
@@ -8690,7 +8714,11 @@
   ],
   "d1c32e217a2344a5": "Scanning provider transcripts…",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
+  "da12a7736df87ba2": "Discard recording",
+  "763a4bdbcc4f39ec": "Stop dictation and review",
   "e530f384a0d19632": "Cancel dictation",
+  "ab01fb721831edac": "Send voice message",
+  "db8a2360c73f55e0": "Transcribe and send",
   "f03e8cc5b9869a42": "Finish dictation",
   "27462e1470f4846e": "Preparing voice input",
   "90a904efa41ed1d8": "Open microphone settings",
@@ -8703,11 +8731,15 @@
   "048e5d07e2ae001e": "Your transcription choice changed.",
   "3c3a60f7ed588826": "This recording couldn’t be read. Try recording again.",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
+  "57d8825c58640f0c": "Reconnect to transcribe this recording.",
   "a10ccb794f8ad2a5": "Install a transcription model for this environment in Settings → Voice, then try again.",
   "98ea699174c6567f": "Update Supaterm to transcribe on an environment.",
+  "e693c8fdcbb8df7b": "This device can't transcribe voice messages. Choose an environment in Settings → Voice.",
+  "b72d493f82dfa6f9": "Your transcription choice changed. Try again to use the current one.",
   "392ddd7038b5cc2b": "Preparing",
   "357e12a1c75e47a0": ["Recording ", ["time"]],
   "ab3942bf93ba68fc": "Transcribing",
+  "546329714158f273": "Saving",
   "e680f3baa388d993": "Search issues",
   "a8a98015e8b21e26": "Search pull requests",
   "2e6d340986340a5d": [["list"], ", switch list"],

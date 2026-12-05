@@ -6,7 +6,9 @@ import {
   type VoiceInputControllerDependencies,
   type VoiceInputPhase,
   type VoiceInputState,
+  type VoiceRecordingHandOff,
 } from "@supaterm/client-runtime/voice-input";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 
 import { m } from "../../i18n/messages";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
@@ -33,6 +35,12 @@ export type VoiceInputSnapshot = {
 export type VoiceRecordingSample = {
   readonly durationMillis: number;
   readonly metering: number | undefined;
+};
+
+export type VoiceMessageRecording = VoiceRecordingHandOff & {
+  readonly durationMs: number;
+  /** Where the recording was made to be transcribed; null on this device. */
+  readonly destination: VoiceTranscriptionDestination | null;
 };
 
 export type VoiceInputSessionDependencies = Omit<
@@ -72,6 +80,8 @@ export class VoiceInputSession {
   private readonly dependencies: VoiceInputSessionDependencies;
   private target: VoiceInputTarget | null = null;
   private startText: string | null = null;
+  private onCommit: VoiceInputTarget["commitDraft"] | undefined;
+  private recordedMillis = 0;
   private snapshot: VoiceInputSnapshot = {
     state: IDLE_STATE,
     ownerKey: null,
@@ -95,7 +105,10 @@ export class VoiceInputSession {
         const draft = this.target?.readDraft() ?? null;
         return draft?.text === this.startText ? draft : null;
       },
-      commitDraft: (text, selection) => this.target?.commitDraft(text, selection),
+      commitDraft: (text, selection) => {
+        this.target?.commitDraft(text, selection);
+        this.onCommit?.(text, selection);
+      },
     });
   }
 
@@ -130,6 +143,24 @@ export class VoiceInputSession {
     return this.target ? this.start(this.target) : Promise.resolve();
   }
 
+  /** `onCommit` hears the transcript this stop puts in the draft. */
+  stop(onCommit?: VoiceInputTarget["commitDraft"]): Promise<void> {
+    if (this.controller.currentState.phase !== "recording") return Promise.resolve();
+    this.onCommit = onCommit;
+    return this.controller.stop();
+  }
+
+  /** Hands the finished recording to `deliver` as the user's message, untranscribed. */
+  send(
+    deliver: (recording: VoiceMessageRecording) => Promise<void>,
+    destination: VoiceTranscriptionDestination | null,
+  ): Promise<void> {
+    if (this.controller.currentState.phase !== "recording") return Promise.resolve();
+    this.sampleRecording();
+    const durationMs = this.recordedMillis;
+    return this.controller.send((recording) => deliver({ ...recording, durationMs, destination }));
+  }
+
   start(target: VoiceInputTarget): Promise<void> {
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
     this.target = target;
@@ -144,6 +175,7 @@ export class VoiceInputSession {
   }
 
   private handleStateChange(state: VoiceInputState): void {
+    if (!voiceInputBlocksSubmission(state)) this.onCommit = undefined;
     const previousPhase = this.snapshot.state.phase;
     let elapsedSeconds = this.snapshot.elapsedSeconds;
     if (state.phase !== previousPhase) {
@@ -151,6 +183,7 @@ export class VoiceInputSession {
       if (capturesAudio(state.phase)) {
         if (this.audioLevels.some((level) => level !== 0)) this.setAudioLevels(SILENT_LEVELS);
         elapsedSeconds = 0;
+        this.recordedMillis = 0;
       }
     }
     this.publish({
@@ -182,6 +215,7 @@ export class VoiceInputSession {
     if (this.controller.currentState.phase !== "recording") return;
     const sample = this.dependencies.sampleRecording();
     if (!sample) return;
+    this.recordedMillis = Math.max(this.recordedMillis, Math.round(sample.durationMillis));
 
     const level = normalizeVoiceInputDecibels(sample.metering);
     if (level !== 0 || this.audioLevels.some((sample) => sample !== 0)) {

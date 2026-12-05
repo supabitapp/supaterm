@@ -133,6 +133,17 @@ vi.mock("../lib/modelOptions", () => ({
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid", randomHex: () => "abcd" }));
 vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: state.prepare }));
 vi.mock("./composer-attachment-uploads", () => ({ uploadComposerAttachmentShared: vi.fn() }));
+vi.mock("./thread-outbox-audio", () => ({
+  queuedVoiceRecordingFile: vi.fn(),
+  releaseUnusedQueuedVoiceRecordings: vi.fn(async () => undefined),
+}));
+vi.mock("../features/voice-input/voiceDestination", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    queuedVoiceTranscriptionInputsAtom: Atom.make({}),
+    resolveQueuedVoiceTranscriber: () => ({ status: "wait" }),
+  };
+});
 vi.mock("./thread-outbox", async () => {
   const { createThreadOutboxManager } = await import("./thread-outbox-manager");
   const { appAtomRegistry } = await import("./atom-registry");

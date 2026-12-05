@@ -1190,6 +1190,7 @@
   "9f7fb2408b2b8d4c": "Impossible de démarrer l’enregistrement vocal.",
   "1772cf06f647b1bf": "L’enregistrement vocal a été interrompu.",
   "5b8c82da953a2290": "La saisie vocale s’est arrêtée quand l’app est passée en arrière-plan.",
+  "2792ad731e5697e6": "Impossible d’enregistrer cet enregistrement.",
   "1d14864a4e15c953": "Impossible de terminer l’enregistrement vocal.",
   "30ddc1e7b6b674a5": "Le brouillon a changé pendant la saisie vocale. La transcription n’a pas été ajoutée.",
   "b41988d3bac56d0c": "Aucune parole détectée.",
@@ -3569,6 +3570,8 @@
   "0bb45e49433354bd": "Ce message a déjà démarré, la modification a donc été abandonnée.",
   "463fcb12d9b63828": "Impossible d’appliquer le choix du modèle",
   "7e29ccd5cb6fa639": ["Ce choix de modèle n’a pas été enregistré. ", ["detail"]],
+  "51e20ff50ad73c9c": "Enregistré avant une mise à jour, il n’a donc pas été envoyé. Réessayez ou supprimez-le.",
+  "87670aef1ce8ba53": "L’enregistrement n’a pas pu être transcrit.",
   "9d0c24b338fe5036": [
     [
       "term",
@@ -3877,6 +3880,7 @@
     " pièces jointes."
   ],
   "4cbc877d12a5a1c1": "Le message non envoyé n’a pas pu être restauré.",
+  "7ff44c888e31aeb5": "L’enregistrement est introuvable. Enregistrez-le à nouveau.",
   "ef1c884368ed50a4": "Le message n’a pas pu être envoyé.",
   "c47a7c5b9dbf582f": "Une pièce jointe n’a pas pu être envoyée.",
   "aed328acd8c92fa5": [
@@ -3954,6 +3958,8 @@
   "ee73f305272c8fa9": "Impossible d’enregistrer le message en file d’attente",
   "bec1ad1f8e0c8823": "Votre modification est toujours dans la zone de saisie.",
   "38e12614234123c2": "Il a peut-être déjà démarré. Votre modification est toujours dans la zone de saisie.",
+  "f0f7f5a4eeaef43f": "Cette connexion ne peut pas contrôler cette tâche.",
+  "b1b398e7ea8f74c8": "L’enregistrement n’a pas pu être mis en file d’attente.",
   "6523120a122f473a": "Trop de contexte",
   "52149553c01146a9": ["Démarrez d’abord un fil ", ["provider"]],
   "bae08e8a0a01c39a": "Envoyez un message avant de soumettre des commentaires.",
@@ -7676,6 +7682,23 @@
   "4a498d0b15b91d52": "Réponse requise",
   "00596c1358bf9e24": "Sélectionnez une ou plusieurs options.",
   "545e67cafc32dc6b": "Cette connexion ne peut pas envoyer de réponses.",
+  "0b89d7a92fa4d815": "Abandonner le message vocal ?",
+  "ddbf031866b1f558": "L’enregistrement sera supprimé.",
+  "09499740d3b47159": "Abandonner",
+  "98aac825980d3341": "Impossible d’abandonner le message",
+  "31e9bdf4cceaa137": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Message vocal, ", ["count"], " seconde"],
+        "other": ["Message vocal, ", ["count"], " secondes"]
+      }
+    ]
+  ],
+  "d682717e6913528e": "Réessayer l’envoi",
+  "ae5be1c681a30278": "Abandonner le message vocal",
+  "7f39645a27bede7d": "Message vocal",
   "870b48c4ace8376f": ["Clonage de ", ["name"], " annulé"],
   "0d56a11efaf66ce6": ["Échec du clonage de ", ["name"]],
   "088489ac757c123b": "Confirmer la suppression",
@@ -7891,6 +7914,7 @@
   "a2195e7a986c1341": "En attente",
   "c2cd1abeed1da46d": "Compactage du contexte",
   "f823c8f5542dedb9": "Envoyé par Supaterm",
+  "d9fb5f81e4193e31": "Non envoyé",
   "c37f986818531665": "Modifier le message en attente",
   "ded43a280aed9f20": "Ouvrir le fil",
   "5097fdc4275cdf52": "Automatisation",
@@ -8820,7 +8844,11 @@
   ],
   "d1c32e217a2344a5": "Analyse des transcriptions des fournisseurs…",
   "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
+  "da12a7736df87ba2": "Abandonner l’enregistrement",
+  "763a4bdbcc4f39ec": "Arrêter la dictée et relire",
   "e530f384a0d19632": "Annuler la dictée",
+  "ab01fb721831edac": "Envoyer le message vocal",
+  "db8a2360c73f55e0": "Transcrire et envoyer",
   "f03e8cc5b9869a42": "Terminer la dictée",
   "27462e1470f4846e": "Préparation de la saisie vocale",
   "90a904efa41ed1d8": "Ouvrir les paramètres du microphone",
@@ -8833,11 +8861,15 @@
   "048e5d07e2ae001e": "Votre choix de transcription a changé.",
   "3c3a60f7ed588826": "Cet enregistrement n’a pas pu être lu. Essayez de réenregistrer.",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
+  "57d8825c58640f0c": "Reconnectez-vous pour transcrire cet enregistrement.",
   "a10ccb794f8ad2a5": "Installez un modèle de transcription pour cet environnement dans Paramètres → Voix, puis réessayez.",
   "98ea699174c6567f": "Mettez à jour Supaterm pour transcrire dans un environnement.",
+  "e693c8fdcbb8df7b": "Cet appareil ne peut pas transcrire les messages vocaux. Choisissez un environnement dans Réglages → Voix.",
+  "b72d493f82dfa6f9": "Votre choix de transcription a changé. Réessayez pour utiliser le choix actuel.",
   "392ddd7038b5cc2b": "Préparation",
   "357e12a1c75e47a0": ["Enregistrement ", ["time"]],
   "ab3942bf93ba68fc": "Transcription",
+  "546329714158f273": "Enregistrement",
   "e680f3baa388d993": "Rechercher des tickets",
   "a8a98015e8b21e26": "Rechercher des pull requests",
   "2e6d340986340a5d": [["list"], ", changer de liste"],

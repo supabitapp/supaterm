@@ -4,7 +4,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   chooseVoiceDestination,
+  dictationActiveAtom,
+  localVoiceTranscriberAtom,
   pendingCloudVoiceChoice,
+  resolveQueuedVoiceTranscriber,
   voiceGrantAtom,
   voiceRouteAtom,
 } from "./voiceDestination";
@@ -42,6 +45,8 @@ vi.mock("../../lib/uuid", () => {
   return { uuidv4: () => `test-grant-${++nextGrant}` };
 });
 vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async () => {} }));
+vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
+vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: async () => null }));
 vi.mock("../../connection/runtime", async () => ({
   connectionAtomRuntime: Atom.runtime((await import("effect/http")).FetchHttpClient.layer),
 }));
@@ -126,13 +131,23 @@ it.each(["secure store", "marker"])(
   },
 );
 
-it("keeps local as the default and never reuses consent for an offline or reselected host", async () => {
+it("keeps local as the default and never reuses consent for a reselected host", async () => {
   const unmount = appAtomRegistry.mount(voiceRouteAtom);
   try {
     expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
     expect(mocks.probe).not.toHaveBeenCalled();
     chooseVoiceDestination(EnvironmentId.make("offline"));
-    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ transcriber: null });
+    // An unreachable host still records, so Send can queue the recording as a voice message.
+    const unreachable = await appAtomRegistry
+      .get(voiceRouteAtom)!
+      .transcriber!.prepare({ signal: new AbortController().signal });
+    await expect(
+      unreachable.start?.("file:///voice.m4a", { signal: new AbortController().signal }),
+    ).resolves.toBeNull();
+    await expect(
+      unreachable.transcribe("file:///voice.m4a", { signal: new AbortController().signal }),
+    ).rejects.toThrow("Reconnect to transcribe this recording.");
+    expect(mocks.fetch).not.toHaveBeenCalled();
     const host = EnvironmentId.make("my-server");
     chooseVoiceDestination(host);
     const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
@@ -255,6 +270,49 @@ it("a late cloud key save cannot override a newer destination choice", () => {
     older();
     expect(appAtomRegistry.get(voiceGrantAtom)).toBe(grant);
     expect(grant?.destination).toEqual({ kind: "cloud", environmentId: host, provider: "xai" });
+  } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("transcribes a queued recording only where it was sent, once nothing else is dictating", () => {
+  const host = EnvironmentId.make("my-server");
+  const local = { prepare: async () => ({ locale: "en-US", transcribe: async () => "" }) };
+  const localAtom = localVoiceTranscriberAtom as unknown as Atom.Writable<unknown, unknown>;
+  try {
+    chooseVoiceDestination(null);
+    expect(resolveQueuedVoiceTranscriber(null)).toEqual({ status: "wait" });
+    appAtomRegistry.set(localAtom, null);
+    expect(resolveQueuedVoiceTranscriber(null)).toMatchObject({ status: "unavailable" });
+    appAtomRegistry.set(localAtom, local);
+    expect(resolveQueuedVoiceTranscriber(undefined)).toEqual({
+      status: "ready",
+      transcriber: local,
+    });
+    appAtomRegistry.set(dictationActiveAtom, true);
+    expect(resolveQueuedVoiceTranscriber(null)).toEqual({ status: "wait" });
+    appAtomRegistry.set(dictationActiveAtom, false);
+
+    const sentTo = { kind: "environment", environmentId: host } as const;
+    expect(resolveQueuedVoiceTranscriber(sentTo)).toMatchObject({
+      status: "unavailable",
+      message: "Your transcription choice changed. Try again to use the current one.",
+    });
+    chooseVoiceDestination(host);
+    expect(resolveQueuedVoiceTranscriber(sentTo)).toMatchObject({ status: "ready" });
+    expect(resolveQueuedVoiceTranscriber(undefined)).toMatchObject({ status: "ready" });
+    expect(resolveQueuedVoiceTranscriber(null)).toEqual({ status: "ready", transcriber: local });
+    expect(
+      resolveQueuedVoiceTranscriber({ kind: "cloud", environmentId: host, provider: "openai" }),
+    ).toMatchObject({ status: "unavailable" });
+
+    chooseVoiceDestination(EnvironmentId.make("offline"));
+    expect(
+      resolveQueuedVoiceTranscriber({
+        kind: "environment",
+        environmentId: EnvironmentId.make("offline"),
+      }),
+    ).toEqual({ status: "wait" });
   } finally {
     appAtomRegistry.reset();
   }

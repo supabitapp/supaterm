@@ -4,11 +4,9 @@ import { TextInput, View } from "react-native";
 import { AppText as Text } from "../../../components/ui/AppText";
 import type { ComposerEditorSelection } from "../../../components/ComposerEditor";
 import {
-  ComposerDictationCancelAction,
   ComposerDictationError,
-  ComposerDictationPrimaryAction,
+  ComposerDictationSessionRow,
   ComposerDictationStartAction,
-  ComposerDictationStatus,
   ComposerDictationToolbar,
   useDictationAccessibilityFocus,
 } from "../../voice-input/ComposerDictationControl";
@@ -73,25 +71,12 @@ export function ScheduledTaskPromptField(props: {
       />
       {showsDictation ? (
         <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
-          <View className="h-11 flex-row items-center">
-            <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
-            <ComposerDictationStatus
-              audioLevels={voice.audioLevels}
-              elapsedSeconds={voice.elapsedSeconds}
-              phase={voice.state.phase}
-              presentation={presentation}
-            />
-            <ComposerDictationPrimaryAction
-              ref={dictationFinishRef}
-              state={voice.state}
-              presentation={presentation}
-              isAvailable={voice.isAvailable}
-              disabled={props.disabled}
-              onStart={voice.start}
-              onConfirm={voice.stop}
-              onCancel={voice.cancel}
-            />
-          </View>
+          <ComposerDictationSessionRow
+            finishRef={dictationFinishRef}
+            presentation={presentation}
+            disabled={props.disabled}
+            voice={voice}
+          />
         </ComposerDictationToolbar>
       ) : null}
     </View>

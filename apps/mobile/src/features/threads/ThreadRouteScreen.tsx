@@ -1571,6 +1571,7 @@ function ThreadRouteContent(
               : null
           }
           onSendMessage={composer.onSendMessage}
+          onSendVoiceMessage={composer.onSendVoiceMessage}
           onSendCommand={composer.onSendCommand}
           onReconnectEnvironment={handleReconnectEnvironment}
           canSwitchThreadProvider={composer.canSwitchThreadProvider}
