@@ -1,14 +1,11 @@
 import {
-  addHomeWidget,
-  availableHomeWidgets,
-  HOME_WIDGETS,
   isDefaultHomeLayout,
   resolveHomeLayout,
   storedHomeLayout,
   type HomeLayout,
 } from "@supaterm/client-runtime/home-layout";
 import { CheckIcon, PlusIcon, RotateCcwIcon, SlidersHorizontalIcon } from "@supaterm/icons";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { isElectron } from "../../env";
@@ -21,60 +18,8 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { HomeThreadGroupsProvider } from "./HomeThreadGroups";
-import { HomeWidgetEditor, HomeWidgetGrid } from "./HomeWidgetGrid";
-import { HOME_WIDGET_VIEWS } from "./homeWidgetViews";
-
-function AvailableHomeWidgets({
-  layout,
-  onLayoutChange,
-}: {
-  readonly layout: HomeLayout;
-  readonly onLayoutChange: (layout: HomeLayout) => void;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const available = availableHomeWidgets(layout);
-  return (
-    <section aria-labelledby="home-available-widgets" className="flex flex-col gap-2">
-      <h2 id="home-available-widgets" className="text-sm font-medium">
-        <T>Available widgets</T>
-      </h2>
-      {available.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          <T>Every widget is on Home. A widget you remove waits here.</T>
-        </p>
-      ) : (
-        <ul className="grid gap-2 @xl/home:grid-cols-2">
-          {available.map((id) => {
-            const { Icon } = HOME_WIDGET_VIEWS[id];
-            const name = m(HOME_WIDGETS[id].label);
-            return (
-              <li
-                key={id}
-                className="flex items-center gap-3 rounded-xl border border-dashed border-border/60 py-2.5 pr-2.5 pl-3"
-              >
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{name}</p>
-                  <p className="text-xs text-muted-foreground">{m(HOME_WIDGETS[id].description)}</p>
-                </div>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  aria-label={gt`Add ${{ name }} to Home`}
-                  onClick={() => onLayoutChange(addHomeWidget(layout, id))}
-                >
-                  <PlusIcon />
-                  <T context="verb, adds a widget">Add</T>
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
+import { HomeWidgetEditor } from "./HomeWidgetEditor";
+import { HomeWidgetGrid } from "./HomeWidgetGrid";
 
 export function HomePage() {
   const gt = useGT();
@@ -129,11 +74,11 @@ export function HomePage() {
                 <>
                   <p className="text-sm text-muted-foreground">
                     <T>
-                      Drag a widget by its title to move it. Changes are saved as you make them.
+                      Drag a widget by its title onto another to take its place. Changes are saved
+                      as you make them.
                     </T>
                   </p>
                   <HomeWidgetEditor layout={layout} onLayoutChange={setLayout} />
-                  <AvailableHomeWidgets layout={layout} onLayoutChange={setLayout} />
                 </>
               ) : layout.length === 0 ? (
                 <Empty>

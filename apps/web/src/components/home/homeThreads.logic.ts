@@ -1,22 +1,36 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import { comparePullRequestSummaries } from "@supaterm/client-runtime/state/pull-requests";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
+import { resolveThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,
 } from "@supaterm/client-runtime/state/thread-snooze";
-import type { ThreadPullRequestLink } from "@supaterm/contracts";
+import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
+import type { EnvironmentId, ThreadPullRequestLink } from "@supaterm/contracts";
 import {
   threadPullRequestUpdatedAtMs,
   visibleThreadPullRequests,
 } from "@supaterm/shared/threadPullRequests";
 
 import { ALL_SIDEBAR_SCOPE } from "../../sidebarProjectGrouping";
-import { filterSidebarV2VisibleThreads, resolveSidebarThreadStatus } from "../Sidebar.logic";
+import { filterSidebarV2VisibleThreads } from "../Sidebar.logic";
 
+type SyncedPullRequestLink = ThreadPullRequestLink & {
+  readonly snapshot: NonNullable<ThreadPullRequestLink["snapshot"]>;
+};
+
+export interface HomePullRequest {
+  readonly key: string;
+  readonly thread: EnvironmentThreadShell;
+  readonly link: SyncedPullRequestLink;
+}
+
+/** One list per Home widget, keyed by widget id. */
 export interface HomeThreadGroups {
   readonly needsYou: ReadonlyArray<EnvironmentThreadShell>;
   readonly working: ReadonlyArray<EnvironmentThreadShell>;
@@ -24,30 +38,43 @@ export interface HomeThreadGroups {
   readonly pullRequests: ReadonlyArray<HomePullRequest>;
 }
 
-export interface HomePullRequest {
-  readonly thread: EnvironmentThreadShell;
-  readonly link: ThreadPullRequestLink & {
-    readonly snapshot: NonNullable<ThreadPullRequestLink["snapshot"]>;
-  };
-}
+const statusOrder = ({ link }: HomePullRequest) => ({
+  state: link.snapshot.state,
+  updatedAt: link.snapshot.updatedAt ?? link.linkedAt,
+  observedAt: Date.parse(link.snapshot.syncedAt),
+});
 
+// Threads sync their links separately, so the same pull request can carry an older snapshot on
+// one thread. The newest answer decides whether it is still open.
 function openPullRequests(
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): ReadonlyArray<HomePullRequest> {
-  const byKey = new Map<string, HomePullRequest>();
+  const newest = new Map<string, HomePullRequest>();
   for (const thread of threads) {
     for (const link of visibleThreadPullRequests(thread.pullRequests)) {
       const { snapshot } = link;
-      if (snapshot?.state !== "open") continue;
-      const key = `${link.host}/${link.repository}#${link.number}`.toLowerCase();
-      if (!byKey.has(key)) byKey.set(key, { thread, link: { ...link, snapshot } });
+      if (snapshot === null) continue;
+      const key = threadPullRequestKeyOf(link);
+      const incoming = { key, thread, link: { ...link, snapshot } };
+      const current = newest.get(key);
+      if (
+        current === undefined ||
+        comparePullRequestSummaries(statusOrder(current), statusOrder(incoming)) > 0
+      ) {
+        newest.set(key, incoming);
+      }
     }
   }
-  return [...byKey.values()].toSorted(
-    (left, right) =>
-      threadPullRequestUpdatedAtMs(right.link) - threadPullRequestUpdatedAtMs(left.link),
-  );
+  return [...newest.values()]
+    .filter(({ link }) => link.snapshot.state === "open")
+    .toSorted(
+      (left, right) =>
+        threadPullRequestUpdatedAtMs(right.link) - threadPullRequestUpdatedAtMs(left.link),
+    );
 }
+
+const completedAtMs = (thread: EnvironmentThreadShell) =>
+  Date.parse(thread.latestRun?.completedAt ?? "") || 0;
 
 /**
  * Splits the sidebar's inbox, so a thread shows in one of the three thread groups at most.
@@ -56,21 +83,27 @@ function openPullRequests(
 export function groupHomeThreads(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly delegatedUnderParent: ReadonlySet<string>;
+  /** Environments the sidebar hides while they are offline. */
+  readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly now: string;
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
 }): HomeThreadGroups {
   const isWorking = input.isWorking ?? isThreadWorking;
-  const listed = filterSidebarV2VisibleThreads(
+  const inbox = filterSidebarV2VisibleThreads(
     input.threads,
     ALL_SIDEBAR_SCOPE,
     input.delegatedUnderParent,
+  ).filter(
+    (thread) =>
+      thread.doneOverride !== "done" &&
+      !input.hiddenEnvironmentIds.has(thread.environmentId) &&
+      !effectiveSnoozed(thread, { now: input.now }),
   );
   const needsYou: EnvironmentThreadShell[] = [];
   const working: EnvironmentThreadShell[] = [];
   const finished: EnvironmentThreadShell[] = [];
-  for (const thread of listed) {
-    if (thread.doneOverride === "done" || effectiveSnoozed(thread, { now: input.now })) continue;
-    const status = resolveSidebarThreadStatus(thread);
+  for (const thread of inbox) {
+    const status = resolveThreadRowStatus(thread);
     if (status === "approval" || status === "input" || hasUnseenRunFailure(thread)) {
       needsYou.push(thread);
     } else if (isWorking(thread)) {
@@ -82,7 +115,10 @@ export function groupHomeThreads(input: {
   return {
     needsYou: sortInboxThreadsByReturn(needsYou),
     working: sortWorkingThreadsBySend(working),
-    finished: sortInboxThreadsByReturn(finished),
-    pullRequests: openPullRequests(listed),
+    finished: finished.toSorted(
+      (left, right) =>
+        completedAtMs(right) - completedAtMs(left) || left.id.localeCompare(right.id),
+    ),
+    pullRequests: openPullRequests(inbox),
   };
 }

@@ -1,9 +1,6 @@
-import type { ComponentProps, ComponentType, ReactNode } from "react";
+import type { ComponentProps, ComponentType } from "react";
 
 import { cn } from "../../lib/utils";
-
-export const HOME_WIDGET_ROW_CLASS =
-  "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function Root({ className, ...props }: ComponentProps<"section">) {
   return (
@@ -50,27 +47,12 @@ function Body({ className, ...props }: ComponentProps<"div">) {
 
 export const HomeWidgetCard = { Root, Header, Title, Body };
 
-export function HomeWidgetEmpty({
-  title,
-  hint,
-}: {
-  readonly title: ReactNode;
-  readonly hint: ReactNode;
-}) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-0.5 px-4 pb-2 text-center">
-      <p className="text-sm font-medium">{title}</p>
-      <p className="text-xs text-balance text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
-
 export function HomeWidgetCount({
   value,
-  tone = "default",
+  tone,
 }: {
   readonly value: number;
-  readonly tone?: "default" | "attention";
+  readonly tone: "default" | "attention";
 }) {
   if (value === 0) return null;
   return (

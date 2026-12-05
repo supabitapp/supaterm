@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isEnvironmentConnected } from "@supaterm/client-runtime/connection";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import type { HomeWidgetId } from "@supaterm/client-runtime/home-layout";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { resolveThreadActivityTimestamp } from "@supaterm/client-runtime/state/thread-sort";
 import { Link } from "@tanstack/react-router";
-import { T, useMessages } from "gt-react";
-import type { ReactNode } from "react";
+import { useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
 import { useProjects } from "../../state/entities";
@@ -20,17 +20,20 @@ import { SidebarRelativeTime } from "../sidebar/SidebarThreadRow";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 import { ThreadStatusLabel } from "../ThreadStatusIndicators";
 import { useHomeThreadGroups } from "./HomeThreadGroups";
-import { HOME_WIDGET_ROW_CLASS, HomeWidgetCount, HomeWidgetEmpty } from "./HomeWidgetCard";
 import type { HomePullRequest } from "./homeThreads.logic";
+import { HOME_WIDGET_VIEWS } from "./homeWidgetViews";
 
 // A widget is a glance, so a long list stops here; the sidebar holds the rest.
 const MAX_ROWS = 30;
+
+const ROW_CLASS =
+  "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function threadRouteParams(thread: EnvironmentThreadShell) {
   return buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id));
 }
 
-function HomeThreadRow({
+function ThreadRow({
   thread,
   projectTitle,
 }: {
@@ -47,11 +50,7 @@ function HomeThreadRow({
   });
   return (
     <li>
-      <Link
-        to="/$environmentId/$threadId"
-        params={threadRouteParams(thread)}
-        className={HOME_WIDGET_ROW_CLASS}
-      >
+      <Link to="/$environmentId/$threadId" params={threadRouteParams(thread)} className={ROW_CLASS}>
         <span className="flex size-3.5 shrink-0 items-center justify-center">
           {status ? <ThreadStatusLabel status={status} compact /> : null}
         </span>
@@ -72,22 +71,16 @@ function HomeThreadRow({
   );
 }
 
-function HomeThreadList({
-  threads,
-  empty,
-}: {
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly empty: ReactNode;
-}) {
-  const projects = useProjects();
-  if (threads.length === 0) return empty;
+function ThreadRows({ threads }: { readonly threads: ReadonlyArray<EnvironmentThreadShell> }) {
   const projectTitles = new Map(
-    projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
+    useProjects().map(
+      (project) => [`${project.environmentId}:${project.id}`, project.title] as const,
+    ),
   );
   return (
     <ul className="flex flex-col">
       {threads.slice(0, MAX_ROWS).map((thread) => (
-        <HomeThreadRow
+        <ThreadRow
           key={`${thread.environmentId}:${thread.id}`}
           thread={thread}
           projectTitle={projectTitles.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
@@ -97,67 +90,7 @@ function HomeThreadList({
   );
 }
 
-export function NeedsYouWidget() {
-  const { needsYou } = useHomeThreadGroups();
-  return (
-    <HomeThreadList
-      threads={needsYou}
-      empty={
-        <HomeWidgetEmpty
-          title={<T>Nothing needs you</T>}
-          hint={<T>A thread that asks for an approval or an answer shows here.</T>}
-        />
-      }
-    />
-  );
-}
-
-export function NeedsYouCount() {
-  const { needsYou } = useHomeThreadGroups();
-  return <HomeWidgetCount value={needsYou.length} tone="attention" />;
-}
-
-export function WorkingWidget() {
-  const { working } = useHomeThreadGroups();
-  return (
-    <HomeThreadList
-      threads={working}
-      empty={
-        <HomeWidgetEmpty
-          title={<T>No agents at work</T>}
-          hint={<T>Threads show here while their agent runs.</T>}
-        />
-      }
-    />
-  );
-}
-
-export function WorkingCount() {
-  const { working } = useHomeThreadGroups();
-  return <HomeWidgetCount value={working.length} />;
-}
-
-export function FinishedWidget() {
-  const { finished } = useHomeThreadGroups();
-  return (
-    <HomeThreadList
-      threads={finished}
-      empty={
-        <HomeWidgetEmpty
-          title={<T>Nothing finished yet</T>}
-          hint={<T>Threads show here when their latest run ends, until you mark them Done.</T>}
-        />
-      }
-    />
-  );
-}
-
-export function FinishedCount() {
-  const { finished } = useHomeThreadGroups();
-  return <HomeWidgetCount value={finished.length} />;
-}
-
-function HomePullRequestRow({ pullRequest }: { readonly pullRequest: HomePullRequest }) {
+function PullRequestRow({ pullRequest }: { readonly pullRequest: HomePullRequest }) {
   const m = useMessages();
   const { link, thread } = pullRequest;
   const checks = link.snapshot.checksState
@@ -165,11 +98,7 @@ function HomePullRequestRow({ pullRequest }: { readonly pullRequest: HomePullReq
     : null;
   return (
     <li>
-      <Link
-        to="/$environmentId/$threadId"
-        params={threadRouteParams(thread)}
-        className={HOME_WIDGET_ROW_CLASS}
-      >
+      <Link to="/$environmentId/$threadId" params={threadRouteParams(thread)} className={ROW_CLASS}>
         <PullRequestStateGlyph
           state={link.snapshot.state}
           isDraft={link.snapshot.isDraft}
@@ -191,29 +120,24 @@ function HomePullRequestRow({ pullRequest }: { readonly pullRequest: HomePullReq
   );
 }
 
-export function PullRequestsWidget() {
-  const { pullRequests } = useHomeThreadGroups();
-  if (pullRequests.length === 0) {
+export function HomeWidgetBody({ id }: { readonly id: HomeWidgetId }) {
+  const m = useMessages();
+  const groups = useHomeThreadGroups();
+  if (groups[id].length === 0) {
+    const { emptyTitle, emptyHint } = HOME_WIDGET_VIEWS[id];
     return (
-      <HomeWidgetEmpty
-        title={<T>No open pull requests</T>}
-        hint={<T>Pull requests your threads open or link show here with their checks.</T>}
-      />
+      <div className="flex h-full flex-col items-center justify-center gap-0.5 px-4 pb-2 text-center">
+        <p className="text-sm font-medium">{m(emptyTitle)}</p>
+        <p className="text-xs text-balance text-muted-foreground">{m(emptyHint)}</p>
+      </div>
     );
   }
+  if (id !== "pullRequests") return <ThreadRows threads={groups[id]} />;
   return (
     <ul className="flex flex-col">
-      {pullRequests.slice(0, MAX_ROWS).map((pullRequest) => (
-        <HomePullRequestRow
-          key={`${pullRequest.link.host}/${pullRequest.link.repository}#${pullRequest.link.number}`}
-          pullRequest={pullRequest}
-        />
+      {groups.pullRequests.slice(0, MAX_ROWS).map((pullRequest) => (
+        <PullRequestRow key={pullRequest.key} pullRequest={pullRequest} />
       ))}
     </ul>
   );
-}
-
-export function PullRequestsCount() {
-  const { pullRequests } = useHomeThreadGroups();
-  return <HomeWidgetCount value={pullRequests.length} />;
 }

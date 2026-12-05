@@ -47,7 +47,7 @@ describe("home layout", () => {
 
     const added = addHomeWidget(removed, "working");
     expect(ids(added).at(-1)).toBe("working");
-    expect(addHomeWidget(added, "working")).toBe(added);
+    expect(addHomeWidget(added, "working")).toEqual(added);
   });
 
   it("moves a widget to an index, clamped to the layout", () => {

@@ -1,3 +1,4 @@
+import type { ClientSettings } from "@supaterm/contracts";
 import { msg } from "gt-i18n";
 
 // Ids are stored in client settings, so never rename one. Key order is the order widgets are offered in.
@@ -41,10 +42,7 @@ export interface HomeWidgetPlacement {
 export type HomeLayout = ReadonlyArray<HomeWidgetPlacement>;
 
 /** Null is the default layout, so a later default reaches everyone who never changed theirs. */
-export type StoredHomeLayout = ReadonlyArray<{
-  readonly id: string;
-  readonly size: string;
-}> | null;
+export type StoredHomeLayout = ClientSettings["homeLayout"];
 
 const DEFAULT_SIZE: HomeWidgetSize = "medium";
 

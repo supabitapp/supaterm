@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import {
+  EnvironmentId,
   ProviderInstanceId,
   RunId,
   ThreadId,
@@ -13,6 +14,7 @@ import { groupHomeThreads } from "./homeThreads.logic";
 const NOW = "2026-03-10T12:00:00.000Z";
 const EARLIER = "2026-03-10T11:00:00.000Z";
 const LATER = "2026-03-10T13:00:00.000Z";
+const offline = EnvironmentId.make("environment-offline");
 
 function thread(id: string, overrides: ThreadFixtureOverrides = {}): EnvironmentThreadShell {
   return makeThreadFixture({ id: ThreadId.make(id), title: id, ...overrides });
@@ -72,6 +74,7 @@ const group = (
   groupHomeThreads({
     threads,
     delegatedUnderParent: new Set(),
+    hiddenEnvironmentIds: new Set([offline]),
     now: NOW,
     ...(isWorking ? { isWorking } : {}),
   });
@@ -91,6 +94,7 @@ describe("groupHomeThreads", () => {
       thread("done", { ...run("completed"), doneOverride: "done" }),
       thread("snoozed", { ...run("running"), snoozedAt: EARLIER, snoozedUntil: LATER }),
       thread("archived", { ...run("running"), archivedAt: EARLIER }),
+      thread("hidden-offline", { ...run("running"), environmentId: offline }),
     ]);
 
     expect(ids(groups.needsYou).toSorted()).toEqual(["approval", "failed-unseen", "question"]);
@@ -98,9 +102,9 @@ describe("groupHomeThreads", () => {
     expect(ids(groups.finished).toSorted()).toEqual(["completed", "failed-seen"]);
   });
 
-  it("orders finished threads by when their run ended", () => {
+  it("orders finished threads by when their run ended, not by a later reopen", () => {
     const groups = group([
-      thread("older", run("completed", "2026-03-10T09:00:00.000Z")),
+      thread("older", { ...run("completed", "2026-03-10T09:00:00.000Z"), reopenedAt: NOW }),
       thread("newer", run("completed", "2026-03-10T11:30:00.000Z")),
     ]);
     expect(ids(groups.finished)).toEqual(["newer", "older"]);
@@ -112,32 +116,42 @@ describe("groupHomeThreads", () => {
     expect(groups.finished).toEqual([]);
   });
 
-  it("lists each open pull request once, newest first", () => {
+  it("lists each open pull request of the inbox once, from its newest snapshot", () => {
+    const synced = (
+      link: ThreadPullRequestLink,
+      updatedAt: string,
+      checksState: "passing" | "failing",
+    ) => ({
+      ...link,
+      snapshot: { ...link.snapshot!, updatedAt, checksState },
+    });
     const groups = group([
-      thread("first", {
+      thread("stale", {
         ...run("completed"),
         pullRequests: [
-          pullRequest(1, "open"),
+          synced(pullRequest(1, "open"), EARLIER, "failing"),
           pullRequest(2, "merged"),
           pullRequest(3, "open", { snapshot: null }),
           pullRequest(4, "open", { source: "stack-dismissed" }),
+          pullRequest(7, "open"),
         ],
       }),
-      thread("second", {
-        doneOverride: "done",
+      thread("fresh", {
+        ...run("completed"),
         pullRequests: [
-          pullRequest(1, "open"),
-          pullRequest(5, "open", {
-            snapshot: { ...pullRequest(5, "open").snapshot!, updatedAt: LATER },
-          }),
+          synced(pullRequest(1, "open", { repository: "Acme/App" }), LATER, "passing"),
+          pullRequest(7, "merged"),
         ],
       }),
-      thread("archived", { archivedAt: EARLIER, pullRequests: [pullRequest(6, "open")] }),
+      thread("done", { doneOverride: "done", pullRequests: [pullRequest(5, "open")] }),
     ]);
 
-    expect(groups.pullRequests.map(({ link, thread: owner }) => [link.number, owner.id])).toEqual([
-      [5, "second"],
-      [1, "first"],
-    ]);
+    expect(
+      groups.pullRequests.map(({ link, thread: owner }) => [
+        link.number,
+        owner.id,
+        link.snapshot.checksState,
+      ]),
+    ).toEqual([[1, "fresh", "passing"]]);
   });
 });
