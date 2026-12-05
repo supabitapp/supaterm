@@ -222,6 +222,9 @@ export const stripPairingTokenFromUrl = (url: URL): URL => {
   return next;
 };
 
+export const fitsPairingQr = (pairingUrl: string): boolean =>
+  new TextEncoder().encode(pairingUrl).length <= PAIRING_QR_BYTE_BUDGET;
+
 export const setPairingTokenOnUrl = (
   url: URL,
   credential: string,
@@ -252,8 +255,7 @@ export const setPairingTokenOnUrl = (
     for (const origin of origins) {
       if (selected.length === MAX_PAIRING_ROUTES) break;
       const suffix = `&routes=${[...selected, origin].join(",")}`;
-      if (new TextEncoder().encode(next.href + suffix).length <= PAIRING_QR_BYTE_BUDGET)
-        selected.push(origin);
+      if (fitsPairingQr(next.href + suffix)) selected.push(origin);
     }
     if (selected.length > 0) next.hash += `&routes=${selected.join(",")}`;
   }

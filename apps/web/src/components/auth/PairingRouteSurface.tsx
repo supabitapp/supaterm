@@ -10,7 +10,7 @@ import {
   submitServerAuthCredential,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
-import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import { fitsPairingQr, resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { QRCodeSvg } from "../ui/qr-code";
@@ -247,15 +247,17 @@ export function HostedPairingRouteSurface() {
 
       {request && status === "confirm" ? (
         <div className="mt-4 flex items-center gap-4">
-          <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
-            <QRCodeSvg
-              value={request.pairingUrl}
-              size={144}
-              level="M"
-              marginSize={2}
-              title={gt`Pairing link QR code`}
-            />
-          </div>
+          {fitsPairingQr(request.pairingUrl) ? (
+            <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
+              <QRCodeSvg
+                value={request.pairingUrl}
+                size={144}
+                level="M"
+                marginSize={2}
+                title={gt`Pairing link QR code`}
+              />
+            </div>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             <T>
               Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
