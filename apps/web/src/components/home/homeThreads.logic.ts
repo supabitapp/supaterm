@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import { comparePullRequestSummaries } from "@supaterm/client-runtime/state/pull-requests";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -37,13 +38,12 @@ export interface HomeThreadGroups {
   readonly pullRequests: ReadonlyArray<HomePullRequest>;
 }
 
-/** Whether `incoming` is the newer answer: merged is final, then the later read of the host. */
-function supersedes(current: SyncedPullRequestLink, incoming: SyncedPullRequestLink): boolean {
-  const merged =
-    Number(incoming.snapshot.state === "merged") - Number(current.snapshot.state === "merged");
-  if (merged !== 0) return merged > 0;
-  return Date.parse(incoming.snapshot.syncedAt) > Date.parse(current.snapshot.syncedAt);
-}
+// Undated snapshots rank oldest, as they do when links are reconciled with a host answer.
+const statusOrder = ({ snapshot }: SyncedPullRequestLink) => ({
+  state: snapshot.state,
+  updatedAt: snapshot.updatedAt ?? "1970-01-01T00:00:00.000Z",
+  observedAt: Date.parse(snapshot.syncedAt),
+});
 
 // Threads sync their links separately, so the same pull request can carry an older snapshot on
 // one thread. The newest answer wins.
@@ -58,7 +58,10 @@ function newestPullRequests(
       const key = threadPullRequestKeyOf(link);
       const incoming = { key, thread, link: { ...link, snapshot } };
       const current = newest.get(key);
-      if (current === undefined || supersedes(current.link, incoming.link)) {
+      if (
+        current === undefined ||
+        comparePullRequestSummaries(statusOrder(current.link), statusOrder(incoming.link)) > 0
+      ) {
         newest.set(key, incoming);
       }
     }

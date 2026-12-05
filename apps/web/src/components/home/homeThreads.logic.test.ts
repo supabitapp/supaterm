@@ -140,6 +140,7 @@ describe("groupHomeThreads", () => {
             linkedAt: LATER,
             snapshot: { ...pullRequest(9, "open").snapshot!, updatedAt: null },
           }),
+          synced(pullRequest(10, "open"), LATER, "failing"),
         ],
       }),
       thread("fresh", {
@@ -147,6 +148,9 @@ describe("groupHomeThreads", () => {
         pullRequests: [
           synced(pullRequest(1, "open", { repository: "Acme/App" }), LATER, "passing"),
           synced(pullRequest(9, "closed"), LATER, "passing"),
+          pullRequest(10, "closed", {
+            snapshot: { ...pullRequest(10, "closed").snapshot!, updatedAt: NOW },
+          }),
         ],
       }),
       thread("done", {
