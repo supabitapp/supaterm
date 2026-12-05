@@ -25,7 +25,12 @@ function observeHomeThreads(input: {
   });
 }
 
-const HomeThreadGroupsContext = createContext<HomeThreadGroups | null>(null);
+const HomeThreadGroupsContext = createContext<HomeThreadGroups>({
+  needsYou: [],
+  working: [],
+  finished: [],
+  pullRequests: [],
+});
 
 export function HomeThreadGroupsProvider({ children }: { readonly children: ReactNode }) {
   const threads = useQuietSidebarThreadShells();
@@ -46,7 +51,5 @@ export function HomeThreadGroupsProvider({ children }: { readonly children: Reac
 }
 
 export function useHomeThreadGroups(): HomeThreadGroups {
-  const groups = use(HomeThreadGroupsContext);
-  if (groups === null) throw new Error("Home widgets render inside HomeThreadGroupsProvider.");
-  return groups;
+  return use(HomeThreadGroupsContext);
 }

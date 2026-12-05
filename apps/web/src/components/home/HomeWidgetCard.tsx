@@ -50,10 +50,6 @@ function Body({ className, ...props }: ComponentProps<"div">) {
 
 export const HomeWidgetCard = { Root, Header, Title, Body };
 
-export function HomeWidgetList({ className, ...props }: ComponentProps<"ul">) {
-  return <ul className={cn("flex flex-col", className)} {...props} />;
-}
-
 export function HomeWidgetEmpty({
   title,
   hint,

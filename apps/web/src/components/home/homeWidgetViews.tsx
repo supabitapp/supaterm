@@ -14,7 +14,7 @@ import {
   WorkingWidget,
 } from "./HomeThreadWidgets";
 
-export interface HomeWidgetView {
+interface HomeWidgetView {
   readonly Icon: ComponentType<{ className?: string }>;
   readonly Body: ComponentType;
   readonly Count: ComponentType;

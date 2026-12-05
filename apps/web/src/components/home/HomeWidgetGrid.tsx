@@ -29,7 +29,7 @@ import {
   XIcon,
 } from "@supaterm/icons";
 import { useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -89,8 +89,6 @@ export function HomeWidgetGrid({ layout }: { readonly layout: HomeLayout }) {
   );
 }
 
-type MoveDirection = "earlier" | "later";
-
 function EditableHomeWidget({
   placement,
   index,
@@ -103,7 +101,7 @@ function EditableHomeWidget({
   readonly index: number;
   readonly count: number;
   readonly onResize: (size: HomeWidgetSize) => void;
-  readonly onMove: (direction: MoveDirection) => void;
+  readonly onMove: (steps: number) => void;
   readonly onRemove: () => void;
 }) {
   const gt = useGT();
@@ -114,11 +112,7 @@ function EditableHomeWidget({
   const view = HOME_WIDGET_VIEWS[placement.id];
   const name = m(HOME_WIDGETS[placement.id].label);
   return (
-    <li
-      ref={setNodeRef}
-      data-home-widget={placement.id}
-      className={cn(spanClassName(placement.size), isDragging && "opacity-40")}
-    >
+    <li ref={setNodeRef} className={cn(spanClassName(placement.size), isDragging && "opacity-40")}>
       <HomeWidgetCard.Root aria-label={name} className="border-dashed">
         <HomeWidgetCard.Header className="justify-end gap-x-1 px-1.5">
           <span
@@ -161,20 +155,18 @@ function EditableHomeWidget({
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              disabled={index === 0}
-              data-home-move="earlier"
+              aria-disabled={index === 0}
               aria-label={gt`Move ${{ name }} earlier`}
-              onClick={() => onMove("earlier")}
+              onClick={index === 0 ? undefined : () => onMove(-1)}
             >
               <ArrowLeftIcon />
             </Button>
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              disabled={index === count - 1}
-              data-home-move="later"
+              aria-disabled={index === count - 1}
               aria-label={gt`Move ${{ name }} later`}
-              onClick={() => onMove("later")}
+              onClick={index === count - 1 ? undefined : () => onMove(1)}
             >
               <ArrowRightIcon />
             </Button>
@@ -213,24 +205,7 @@ export function HomeWidgetEditor({
     readonly layout: HomeLayout;
   } | null>(null);
   const reflowedAt = useRef<{ readonly x: number; readonly y: number } | null>(null);
-  const grid = useRef<HTMLUListElement>(null);
-  const focusAfterMove = useRef<{
-    readonly id: HomeWidgetId;
-    readonly direction: MoveDirection;
-  } | null>(null);
   const shown = drag?.layout ?? layout;
-
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- React re-inserts a moved widget's DOM node, which drops focus from the move button that was pressed
-  useEffect(() => {
-    const moved = focusAfterMove.current;
-    if (moved === null) return;
-    focusAfterMove.current = null;
-    const widget = grid.current?.querySelector(`[data-home-widget="${moved.id}"]`);
-    const button =
-      widget?.querySelector<HTMLElement>(`[data-home-move="${moved.direction}"]:enabled`) ??
-      widget?.querySelector<HTMLElement>("[data-home-move]:enabled");
-    button?.focus();
-  });
 
   const handleDragStart = ({ active }: DragStartEvent) => {
     const placement = layout.find((candidate) => candidate.id === active.id);
@@ -263,7 +238,7 @@ export function HomeWidgetEditor({
       onDragCancel={() => endDrag(false)}
     >
       <SortableContext items={shown.map((placement) => placement.id)} strategy={reflowOnly}>
-        <ul ref={grid} className={GRID_CLASS}>
+        <ul className={GRID_CLASS}>
           {shown.map((placement, index) => (
             <EditableHomeWidget
               key={placement.id}
@@ -271,12 +246,9 @@ export function HomeWidgetEditor({
               index={index}
               count={shown.length}
               onResize={(size) => onLayoutChange(resizeHomeWidget(layout, placement.id, size))}
-              onMove={(direction) => {
-                focusAfterMove.current = { id: placement.id, direction };
-                onLayoutChange(
-                  moveHomeWidget(layout, placement.id, index + (direction === "earlier" ? -1 : 1)),
-                );
-              }}
+              onMove={(steps) =>
+                onLayoutChange(moveHomeWidget(layout, placement.id, index + steps))
+              }
               onRemove={() => onLayoutChange(removeHomeWidget(layout, placement.id))}
             />
           ))}

@@ -20,12 +20,7 @@ import { SidebarRelativeTime } from "../sidebar/SidebarThreadRow";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 import { ThreadStatusLabel } from "../ThreadStatusIndicators";
 import { useHomeThreadGroups } from "./HomeThreadGroups";
-import {
-  HOME_WIDGET_ROW_CLASS,
-  HomeWidgetCount,
-  HomeWidgetEmpty,
-  HomeWidgetList,
-} from "./HomeWidgetCard";
+import { HOME_WIDGET_ROW_CLASS, HomeWidgetCount, HomeWidgetEmpty } from "./HomeWidgetCard";
 import type { HomePullRequest } from "./homeThreads.logic";
 
 // A widget is a glance, so a long list stops here; the sidebar holds the rest.
@@ -90,7 +85,7 @@ function HomeThreadList({
     projects.map((project) => [`${project.environmentId}:${project.id}`, project.title] as const),
   );
   return (
-    <HomeWidgetList>
+    <ul className="flex flex-col">
       {threads.slice(0, MAX_ROWS).map((thread) => (
         <HomeThreadRow
           key={`${thread.environmentId}:${thread.id}`}
@@ -98,7 +93,7 @@ function HomeThreadList({
           projectTitle={projectTitles.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
         />
       ))}
-    </HomeWidgetList>
+    </ul>
   );
 }
 
@@ -207,14 +202,14 @@ export function PullRequestsWidget() {
     );
   }
   return (
-    <HomeWidgetList>
+    <ul className="flex flex-col">
       {pullRequests.slice(0, MAX_ROWS).map((pullRequest) => (
         <HomePullRequestRow
           key={`${pullRequest.link.host}/${pullRequest.link.repository}#${pullRequest.link.number}`}
           pullRequest={pullRequest}
         />
       ))}
-    </HomeWidgetList>
+    </ul>
   );
 }
 

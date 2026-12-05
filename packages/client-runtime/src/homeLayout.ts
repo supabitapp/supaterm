@@ -84,7 +84,7 @@ export function isDefaultHomeLayout(layout: HomeLayout): boolean {
 }
 
 export function storedHomeLayout(layout: HomeLayout): StoredHomeLayout {
-  return isDefaultHomeLayout(layout) ? null : layout.map(({ id, size }) => ({ id, size }));
+  return isDefaultHomeLayout(layout) ? null : layout;
 }
 
 export function availableHomeWidgets(layout: HomeLayout): ReadonlyArray<HomeWidgetId> {
