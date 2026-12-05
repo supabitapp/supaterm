@@ -335,6 +335,32 @@ it("keeps another trigger's pending open when a trigger is disabled", async () =
   await expect.element(page.getByText("Second tip")).toBeVisible();
 });
 
+it("does not open a shared tooltip for a trigger the pointer is no longer over", async () => {
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <SharedTooltipTrigger label="Toggle thread details" render={<button type="button" />}>
+        Details
+      </SharedTooltipTrigger>
+      <p className="mt-40">Elsewhere</p>
+    </SharedTooltipProvider>,
+  );
+  const elsewhere = screen.getByText("Elsewhere");
+  await userEvent.hover(elsewhere);
+  using _timers = fakeTimers();
+  // The fake clock starts at zero, inside the reopen window that opens without a delay.
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  // A layout shift slides the trigger under a resting pointer and away; only the enter reaches it.
+  elsewhere.element().dispatchEvent(
+    new PointerEvent("pointerout", {
+      bubbles: true,
+      pointerType: "mouse",
+      relatedTarget: screen.getByRole("button", { name: "Details" }).element(),
+    }),
+  );
+  await act(() => vi.runOnlyPendingTimersAsync());
+  expect(page.getByText("Toggle thread details").query()).toBeNull();
+});
+
 it("shows the shared tooltip when keyboard focus lands on a control inside a wrapper", async () => {
   await using screen = await render(
     <SharedTooltipProvider>

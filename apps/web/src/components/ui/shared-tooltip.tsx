@@ -160,7 +160,8 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       timer.current = setTimeout(() => {
         const next = pending.current;
         pending.current = null;
-        if (next) commit(next);
+        // A trigger that a layout shift moved out from under a resting pointer gets no pointerleave.
+        if (next?.anchor.matches(":hover")) commit(next);
       }, OPEN_DELAY_MS);
     };
     const hover: SharedTooltipApi["hover"] = (anchor, content, onHover) => {
