@@ -591,6 +591,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             accepts: () => {
               const draft = getComposerDraftSnapshot(composerDraftKey);
               return (
+                canSubmitDraft &&
+                props.interactionLocked !== true &&
                 draft.text.trim().length === 0 &&
                 draft.attachments.length === 0 &&
                 (draft.context?.records.length ?? 0) === 0
