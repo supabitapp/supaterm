@@ -18,14 +18,12 @@ export interface AttachmentTray {
 
 /**
  * Only attachments added to the open draft animate; switching drafts or layouts, sending, and
- * stashing show the tray as it is. Measures synchronously so a snap-shot's flight (which skips
- * this) reads final geometry.
+ * stashing show the tray as it is.
  */
 export function useAttachmentTrayMotion(
   draftKey: string,
   attachmentIds: ReadonlyArray<string>,
   layoutKey: string,
-  snapShotPending: boolean,
 ): { readonly trayRef: RefObject<HTMLDivElement | null>; readonly tray: AttachmentTray } {
   const idsKey = attachmentIds.join("\n");
   const [tray, setTray] = useState({
@@ -70,15 +68,7 @@ export function useAttachmentTrayMotion(
     for (const animation of running) animation.cancel();
     const to = element.getBoundingClientRect().height;
     settledHeightRef.current = to;
-    if (
-      !tray.animateHeight ||
-      snapShotPending ||
-      from === null ||
-      from === to ||
-      prefersReducedMotion()
-    ) {
-      return;
-    }
+    if (!tray.animateHeight || from === null || from === to || prefersReducedMotion()) return;
     element.animate(
       [
         { height: `${from}px`, overflow: "clip" },
@@ -86,7 +76,7 @@ export function useAttachmentTrayMotion(
       ],
       { duration: 200, easing: EASE_DRAWER },
     );
-  }, [snapShotPending, tray]);
+  }, [tray]);
   const findAttachment = (id: string) =>
     [...(trayRef.current?.querySelectorAll<HTMLElement>("[data-composer-attachment]") ?? [])].find(
       (element) => element.dataset.composerAttachment === id,

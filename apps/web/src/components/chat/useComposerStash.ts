@@ -70,7 +70,6 @@ import {
   type ReferenceContextRecord,
 } from "~/lib/composerContextRecords";
 import type { ComposerContextRecord } from "@supaterm/contracts";
-import { resizeSnapShotSource } from "../../lib/snapShotSource";
 import { randomUUID } from "~/lib/utils";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { countPreparingComposerImages } from "./preparingComposerImages";
@@ -874,9 +873,6 @@ export function useComposerStash(input: {
           mimeType: result.image.mimeType,
           sizeBytes: result.image.sizeBytes,
           dataUrl: result.image.dataUrl,
-          ...(image.source
-            ? { source: resizeSnapShotSource(image.source, result.image.imageSize) }
-            : {}),
         });
       }
       const { kept, droppedNames } = partitionStashAttachments(candidateAttachments);

@@ -28,15 +28,12 @@ const AFFECTS_EVERYTHING = [
 const EXTRA_OWNERS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
   // Vite configs and tsconfigs of these apps import scripts/lib directly.
   [/^scripts\/lib\//, ["@supaterm/desktop", "@supaterm/mobile", "@supaterm/web", "supaterm"]],
-  // scripts/build-desktop-artifact.ts reads the GNOME extension manifest.
-  [/^apps\/desktop\/gnome-extension\//, ["@supaterm/scripts"]],
   [/^native\/browser-secret\//, ["@supaterm/desktop"]],
-  [/^native\/(kde|hyprland)-snap-shot\//, ["@supaterm/desktop"]],
   [/^native\/libghostty-vt\//, ["@supaterm/web", "@supaterm/mobile"]],
   // The server runs the source checkout's build; scripts/dev-runner.test.ts reads its sources.
   [/^native\/tailnet\//, ["supaterm", "@supaterm/scripts"]],
 ];
-const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
+const RUST = /^native\/resource-monitor\//;
 
 // Tests that read another package's files without declaring it. The scripts
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,

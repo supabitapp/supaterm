@@ -37,8 +37,6 @@
     ". Supaterm versucht es im Hintergrund erneut. Logs: ",
     ["logDir"]
   ],
-  "90ccaf218f2b1927": "Bildschirmaufnahme einrichten",
-  "bec9cd92b8557fb9": "Bedienungshilfen einrichten",
   "b4083a48aa3b4572": "Festplattenvollzugriff einrichten",
   "fe3d15a71fec9929": "Eingabeüberwachung einrichten",
   "edccac53f54612d3": "Mikrofon einrichten",
@@ -128,6 +126,5 @@
   "65f3b974446a77d7": "Link kopieren",
   "699e785bd8e7ccee": "E-Mail-Adresse kopieren",
   "7b82ecc522028dbb": "Bild kopieren",
-  "a99041bf11de0677": "Desktop-Konfiguration",
   "4188ef53a7b02ef1": "Bilder"
 }

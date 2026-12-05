@@ -11,7 +11,6 @@ import {
   ProviderInteractionMode,
   RunId,
   RuntimeMode,
-  SnapShotSource,
   PastedTextAttachmentSource,
   ThreadId,
   UploadChatAttachment,
@@ -67,16 +66,23 @@ export const OutboxTurnInput = Schema.Struct({
   ),
 });
 
-export const OutboxAttachment = Schema.Struct({
+const outboxAttachmentFields = {
   id: Schema.String,
-  type: Schema.Literals(["image", "file"]),
   name: Schema.String,
   mimeType: Schema.String,
   sizeBytes: Schema.Number,
   bytes: Schema.NullOr(Schema.instanceOf(Blob)),
-  source: Schema.optionalKey(Schema.Union([SnapShotSource, PastedTextAttachmentSource])),
   uploaded: Schema.optionalKey(ChatAttachment),
-});
+};
+
+export const OutboxAttachment = Schema.Union([
+  Schema.Struct({ ...outboxAttachmentFields, type: Schema.Literal("image") }),
+  Schema.Struct({
+    ...outboxAttachmentFields,
+    type: Schema.Literal("file"),
+    source: Schema.optionalKey(PastedTextAttachmentSource),
+  }),
+]);
 
 export const OutboxTurn = Schema.Struct({
   environmentId: EnvironmentId,

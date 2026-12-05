@@ -1,5 +1,3 @@
-import type { SnapShotSource } from "@supaterm/contracts";
-
 import type { ComposerFileAttachment } from "../../composerDraftStore";
 import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
 import type {
@@ -30,8 +28,6 @@ export interface ExpandedImageItem {
   type?: "video";
   /** Revoke this owned object URL; other blob URLs belong to the timeline. */
   ownsSrc?: boolean;
-  source?: SnapShotSource;
-  onCopySnapshot?: (() => Promise<void>) | undefined;
   edit?: ImageAnnotationTarget | undefined;
   autoPlay?: boolean;
   originalUrl?: string;
@@ -168,7 +164,6 @@ export function attachVideoThumbnail(video: HTMLVideoElement, file: File): () =>
 export function buildExpandedImagePreview(
   images: ReadonlyArray<ChatImageAttachment | ComposerFileAttachment>,
   selectedImageId: string,
-  onCopySnapshot?: (id: string) => Promise<void>,
   onSaveImageEdit?: (id: string, file: File) => Promise<EditedImage | null>,
 ): ExpandedImagePreview | null {
   const selected = images.find((image) => image.id === selectedImageId);
@@ -193,7 +188,6 @@ export function buildExpandedImagePreview(
             src: image.previewUrl,
             name: image.name,
             mimeType: image.mimeType,
-            source: image.source,
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -224,12 +218,6 @@ export function buildExpandedImagePreview(
               mimeType: image.mimeType,
               save: (file: File) => onSaveImageEdit(image.id, file),
             },
-          }
-        : {}),
-      ...(image.source?.kind === "snap-shot"
-        ? {
-            source: image.source,
-            onCopySnapshot: onCopySnapshot ? () => onCopySnapshot(image.id) : undefined,
           }
         : {}),
     })),

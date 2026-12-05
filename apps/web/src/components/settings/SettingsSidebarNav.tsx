@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } f
 import {
   ArchiveIcon,
   BotIcon,
-  CameraViewfinderIcon,
   ControlPadIcon,
   DiffIcon,
   FolderTreeIcon,
@@ -71,7 +70,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/diffs": DiffIcon,
   "/settings/projects": PanelsTopLeftIcon,
   "/settings/keybindings": KeyboardIcon,
-  "/settings/snap-shot": CameraViewfinderIcon,
   "/settings/codex-micro": ControlPadIcon,
   "/settings/sidepulse": LightbulbIcon,
   "/settings/providers": BotIcon,

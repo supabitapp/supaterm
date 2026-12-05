@@ -3,11 +3,10 @@ import type {
   ChatFileAttachment,
   EnvironmentId,
   ScopedThreadRef,
-  SnapShotSource,
 } from "@supaterm/contracts";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { CircleAlertIcon, ImageIcon, PaperclipIcon, PlayIcon, XIcon } from "@supaterm/icons";
-import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import type { Ref } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -19,12 +18,6 @@ import { retryAttachmentUpload, useAttachmentUploadStore } from "../../lib/attac
 import type { AttachmentUploadState } from "../../lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "../../hooks/useAttachmentUploadProgress";
 import { isHeicImageFile } from "../../lib/imageCompression";
-import {
-  type PendingSnapShotAnimation,
-  scheduleSnapShotAnimationDestination,
-  setSnapShotAnimationDestination,
-  shouldAnimateSnapShotArrival,
-} from "../../lib/snapShotAnimation";
 import { cn } from "~/lib/utils";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -47,10 +40,6 @@ import {
 } from "./ExpandedImagePreview";
 import type { EditedImage } from "./ImageAnnotationOverlay";
 import { PierreEntryIcon } from "./PierreEntryIcon";
-import {
-  SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-  SnapShotAttachmentDetails,
-} from "./SnapShotAttachmentDetails";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { T, useGT, plural, part } from "gt-react";
@@ -99,60 +88,19 @@ function ComposerVideoThumbnail({ file }: { file: File }) {
   );
 }
 
-function SnapShotAttachmentFrame({
-  animationId,
-  animationSource,
-  arrival,
-  className,
-  ...props
-}: ComponentProps<"div"> & {
-  readonly animationId?: string | undefined;
-  readonly animationSource?: SnapShotSource | undefined;
-  readonly arrival?: boolean | undefined;
-}) {
-  const frameRef = useRef<HTMLDivElement>(null);
-
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- scrolls the mounted tile into view and registers it as the SnapShot animation destination
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    if (!frame || (!animationId && !arrival)) return;
-    frame.scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (!animationId) return;
-
-    return scheduleSnapShotAnimationDestination(animationId, () =>
-      setSnapShotAnimationDestination(animationId, frame, animationSource),
-    );
-  }, [animationId, animationSource, arrival]);
-
-  return (
-    <div
-      ref={frameRef}
-      data-composer-attachment=""
-      className={cn(COMPOSER_ATTACHMENT_PRESENCE_CLASS, className)}
-      {...props}
-    />
-  );
-}
-
-/** Image, SnapShot and video tiles above the composer editor. */
+/** Image and video tiles above the composer editor. */
 export function ComposerAttachmentMediaRow({
   images,
   imageExits,
   preparingImages,
   videoExits,
-  arrivedIds,
-  pendingSnapShotAnimations,
-  pendingSnapShotIds,
-  uncommittedSnapShotIds,
   nonPersistedImageIds,
-  snapShotAnimations,
   supportsAttachmentUploads,
   maxFileAttachmentBytes,
   environmentId,
   attachmentDraftTarget,
   canOperateThread,
   onExpandImage,
-  onCopySnapshot,
   onSaveImageEdit,
   onFileOpen,
   onRemoveImage,
@@ -162,18 +110,12 @@ export function ComposerAttachmentMediaRow({
   readonly imageExits: AttachmentExits<ComposerImageAttachment>;
   readonly preparingImages: ReadonlyArray<PreparingComposerImage>;
   readonly videoExits: AttachmentExits<ComposerFileAttachment>;
-  readonly arrivedIds: ReadonlySet<string>;
-  readonly pendingSnapShotAnimations: ReadonlyArray<PendingSnapShotAnimation>;
-  readonly pendingSnapShotIds: ReadonlyArray<string>;
-  readonly uncommittedSnapShotIds: ReadonlyArray<string>;
   readonly nonPersistedImageIds: ReadonlyArray<string>;
-  readonly snapShotAnimations: boolean;
   readonly supportsAttachmentUploads: boolean;
   readonly maxFileAttachmentBytes: number | null;
   readonly environmentId: EnvironmentId;
   readonly attachmentDraftTarget: ScopedThreadRef | DraftId;
   readonly canOperateThread: boolean;
-  readonly onCopySnapshot: (imageId: string) => Promise<void>;
   readonly onSaveImageEdit: (imageId: string, file: File) => Promise<EditedImage | null>;
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
   readonly onFileOpen: (attachment: ChatFileAttachment) => void;
@@ -182,197 +124,126 @@ export function ComposerAttachmentMediaRow({
 }) {
   const gt = useGT();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
-  const pendingSnapShotIdSet = new Set(pendingSnapShotIds);
   const nonPersistedImageIdSet = new Set(nonPersistedImageIds);
   return (
-    <div
-      className={cn(
-        "mb-3 flex max-w-full gap-2",
-        pendingSnapShotIds.length > 0 ||
-          imageExits.items.some((image) => image.source?.kind === "snap-shot")
-          ? "snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1 scrollbar-thumb-foreground/18 scrollbar-track-transparent [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-3 [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-foreground/18 [&::-webkit-scrollbar-thumb]:bg-clip-content [&::-webkit-scrollbar-thumb:hover]:bg-foreground/28 [&::-webkit-scrollbar-track]:mx-1 [&::-webkit-scrollbar-track]:bg-transparent"
-          : "flex-wrap",
-      )}
-    >
+    <div className="mb-3 flex max-w-full flex-wrap gap-2">
       {/* A preparing image renders through the same tile, keyed by the id its compressed image
           takes, so the thumbnail element survives the swap. */}
       {[
         ...imageExits.items.map((image) => ({ image, ready: image })),
         ...preparingImages.map((image) => ({ image, ready: null })),
-      ]
-        .map(({ image, ready }) => {
-          const upload =
-            ready && supportsAttachmentUploads ? uploadsByImageId[image.id] : undefined;
-          const source = ready?.source;
-          const snapShotAnimationPending =
-            source?.kind === "snap-shot" && pendingSnapShotIdSet.has(image.id);
-          const snapShotArrival =
-            source?.kind === "snap-shot" && shouldAnimateSnapShotArrival(source.capturedAt);
-          const presence = imageExits.presence(image.id);
-          const entering =
-            !snapShotAnimationPending &&
-            (source?.kind === "snap-shot"
-              ? snapShotAnimations && snapShotArrival
-              : arrivedIds.has(image.id));
-          return (
-            <SnapShotAttachmentFrame
-              key={image.id}
-              data-chat-composer-expanded-image="true"
-              {...presence}
-              data-enter={entering ? "" : undefined}
-              aria-hidden={snapShotAnimationPending || undefined}
-              inert={snapShotAnimationPending || presence.inert}
-              arrival={snapShotArrival}
-              animationId={snapShotAnimationPending ? image.id : undefined}
-              animationSource={snapShotAnimationPending ? source : undefined}
-              className={cn(
-                "group/attachment shrink-0 snap-start bg-background",
-                source?.kind === "snap-shot"
-                  ? SNAP_SHOT_ATTACHMENT_FRAME_CLASS
-                  : "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80",
-                snapShotAnimationPending && "invisible",
-              )}
-            >
-              {!ready || ready.previewUrl ? (
-                <button
-                  type="button"
-                  className={cn("h-full w-full", ready && "cursor-zoom-in")}
-                  aria-label={gt`Preview ${{ name: image.name }}`}
-                  disabled={!ready}
-                  onClick={() => {
-                    const preview = buildExpandedImagePreview(
-                      images,
-                      image.id,
-                      onCopySnapshot,
-                      onSaveImageEdit,
-                    );
-                    if (!preview) return;
-                    onExpandImage(preview);
-                  }}
-                >
-                  <ComposerImageThumbnail
-                    file={image.file}
-                    mode={source?.kind === "snap-shot" ? "snapshot" : "square"}
-                    alt={image.name}
-                    className="h-full w-full"
-                    fallback={
-                      ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
-                        <AttachmentImage
-                          name={ready.name}
-                          mimeType={ready.mimeType}
-                          src={ready.previewUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ComposerImageFallback />
-                      )
-                    }
-                  />
-                </button>
-              ) : (
-                <ComposerImageFallback />
-              )}
-              {source?.kind === "snap-shot" ? (
-                <SnapShotAttachmentDetails
-                  source={source}
-                  onCopySnapshot={ready ? () => onCopySnapshot(ready.id) : undefined}
-                  className={cn(
-                    upload?.status === "uploading" && "bottom-4",
-                    upload?.status === "failed" && "bottom-8",
-                  )}
-                />
-              ) : null}
-              {nonPersistedImageIdSet.has(image.id) && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <span
-                        role="img"
-                        aria-label={gt`Draft attachment may not persist`}
-                        className="absolute left-1 top-1 inline-flex items-center justify-center rounded bg-background/85 p-0.5 text-warning-foreground"
-                      >
-                        <CircleAlertIcon className="size-3" />
-                      </span>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    <T>
-                      Draft attachment could not be saved locally and may be lost on navigation.
-                    </T>
-                  </TooltipPopup>
-                </Tooltip>
-              )}
-              {(!ready || upload?.status === "uploading") && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
-                  {upload?.status === "uploading" ? (
-                    <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
-                  ) : (
-                    gt({
-                      context: "attachment status while an image is being processed",
-                    })`Preparing`
-                  )}
-                </span>
-              )}
-              {ready && upload?.status === "failed" && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="overlay"
-                        size="icon-xs"
-                        className="absolute bottom-1 left-1"
-                        onClick={() =>
-                          retryAttachmentUpload({
-                            environmentId,
-                            image: ready,
-                            draftTarget: attachmentDraftTarget,
-                          })
-                        }
-                        aria-label={gt`Retry upload for ${{ name: image.name }}`}
-                      />
-                    }
-                  >
-                    <RefreshIcon />
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">{upload.reason}</TooltipPopup>
-                </Tooltip>
-              )}
-              <span
-                className={cn(
-                  "absolute right-1 top-1 flex",
-                  source?.kind === "snap-shot" &&
-                    "opacity-0 transition-opacity pointer-coarse:opacity-100 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100",
-                )}
+      ].map(({ image, ready }) => {
+        const upload = ready && supportsAttachmentUploads ? uploadsByImageId[image.id] : undefined;
+        return (
+          <div
+            key={image.id}
+            data-chat-composer-expanded-image="true"
+            {...imageExits.presence(image.id)}
+            className={cn(
+              "relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-background",
+              COMPOSER_ATTACHMENT_PRESENCE_CLASS,
+            )}
+          >
+            {!ready || ready.previewUrl ? (
+              <button
+                type="button"
+                className={cn("h-full w-full", ready && "cursor-zoom-in")}
+                aria-label={gt`Preview ${{ name: image.name }}`}
+                disabled={!ready}
+                onClick={() => {
+                  const preview = buildExpandedImagePreview(images, image.id, onSaveImageEdit);
+                  if (!preview) return;
+                  onExpandImage(preview);
+                }}
               >
-                <Button
-                  variant="media-close"
-                  size="icon-xs"
-                  onClick={() => onRemoveImage(image.id)}
-                  aria-label={gt`Remove ${{ name: image.name }}`}
-                >
-                  <XIcon />
-                </Button>
+                <ComposerImageThumbnail
+                  file={image.file}
+                  alt={image.name}
+                  className="h-full w-full"
+                  fallback={
+                    ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
+                      <AttachmentImage
+                        name={ready.name}
+                        mimeType={ready.mimeType}
+                        src={ready.previewUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ComposerImageFallback />
+                    )
+                  }
+                />
+              </button>
+            ) : (
+              <ComposerImageFallback />
+            )}
+            {nonPersistedImageIdSet.has(image.id) && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span
+                      role="img"
+                      aria-label={gt`Draft attachment may not persist`}
+                      className="absolute left-1 top-1 inline-flex items-center justify-center rounded bg-background/85 p-0.5 text-warning-foreground"
+                    >
+                      <CircleAlertIcon className="size-3" />
+                    </span>
+                  }
+                />
+                <TooltipPopup side="top">
+                  <T>Draft attachment could not be saved locally and may be lost on navigation.</T>
+                </TooltipPopup>
+              </Tooltip>
+            )}
+            {(!ready || upload?.status === "uploading") && (
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+                {upload?.status === "uploading" ? (
+                  <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
+                ) : (
+                  gt({
+                    context: "attachment status while an image is being processed",
+                  })`Preparing`
+                )}
               </span>
-            </SnapShotAttachmentFrame>
-          );
-        })
-        .concat(
-          uncommittedSnapShotIds.map((captureId) => (
-            <SnapShotAttachmentFrame
-              key={captureId}
-              aria-hidden="true"
-              animationId={captureId}
-              animationSource={
-                pendingSnapShotAnimations.find((capture) => capture.id === captureId)?.source
-              }
-              className={cn(
-                SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-                "invisible shrink-0 snap-start bg-background",
-              )}
-            />
-          )),
-        )}
+            )}
+            {ready && upload?.status === "failed" && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="overlay"
+                      size="icon-xs"
+                      className="absolute bottom-1 left-1"
+                      onClick={() =>
+                        retryAttachmentUpload({
+                          environmentId,
+                          image: ready,
+                          draftTarget: attachmentDraftTarget,
+                        })
+                      }
+                      aria-label={gt`Retry upload for ${{ name: image.name }}`}
+                    />
+                  }
+                >
+                  <RefreshIcon />
+                </TooltipTrigger>
+                <TooltipPopup side="top">{upload.reason}</TooltipPopup>
+              </Tooltip>
+            )}
+            <span className="absolute right-1 top-1 flex">
+              <Button
+                variant="media-close"
+                size="icon-xs"
+                onClick={() => onRemoveImage(image.id)}
+                aria-label={gt`Remove ${{ name: image.name }}`}
+              >
+                <XIcon />
+              </Button>
+            </span>
+          </div>
+        );
+      })}
       {videoExits.items.map((file) => {
         const fileCanUpload =
           supportsAttachmentUploads &&
@@ -622,14 +493,12 @@ export function ComposerRestingImagePreviews({
   allImages,
   resolvedTheme,
   onExpandImage,
-  onCopySnapshot,
   onSaveImageEdit,
   onShowMore,
 }: {
   readonly images: ReadonlyArray<ComposerImageAttachment>;
   readonly allImages: ReadonlyArray<ComposerImageAttachment>;
   readonly resolvedTheme: "light" | "dark";
-  readonly onCopySnapshot: (imageId: string) => Promise<void>;
   readonly onSaveImageEdit: (imageId: string, file: File) => Promise<EditedImage | null>;
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
   readonly onShowMore: () => void;
@@ -647,12 +516,7 @@ export function ComposerRestingImagePreviews({
           aria-label={gt`Preview ${{ name: image.name }}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
-            const preview = buildExpandedImagePreview(
-              allImages,
-              image.id,
-              onCopySnapshot,
-              onSaveImageEdit,
-            );
+            const preview = buildExpandedImagePreview(allImages, image.id, onSaveImageEdit);
             if (preview) onExpandImage(preview);
           }}
         >

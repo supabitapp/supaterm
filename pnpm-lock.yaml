@@ -380,9 +380,6 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@crowecawcaw/xa11y':
-        specifier: 0.15.4
-        version: 0.15.4
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6)
@@ -3236,49 +3233,6 @@ packages:
     resolution: {integrity: sha512-iNKdJRi69YP3mq6AePRT8F/HrxWCewrhxnLMNm0vpqXAR8biwzRtO6Hjx80C6UvtKJ5sFmffQT7I4Baecz389w==}
     peerDependencies:
       '@bufbuild/protobuf': ^1.10.0
-
-  '@crowecawcaw/xa11y-darwin-arm64@0.15.4':
-    resolution: {integrity: sha512-/8I+o3JR2tY8thwH/lEcmIuyTxHY8rLW422UFFcP0jI4XRD4+kx5fSjSGV2QIUaQ9tlNsyZkPS0cTYX4oF9GKw==}
-    engines: {node: '>=18'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@crowecawcaw/xa11y-darwin-x64@0.15.4':
-    resolution: {integrity: sha512-sCEfQrpVXyDwacL2PqsUiLUKUN2lhiBZ8dwW8R1/NuLYJTygGVz0UI1Tuk/td/i6RPupIHAgBgjwNo9Ci1KU0w==}
-    engines: {node: '>=18'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@crowecawcaw/xa11y-linux-arm64-gnu@0.15.4':
-    resolution: {integrity: sha512-v0l2K3vqY4t9a8dK5j2EFZkjOknUv1j89zN++uuYLT5qR4TBbQFJs9ZcqxzLPwO1SqMXlO+LD4W+Ssx5JyQRjg==}
-    engines: {node: '>=18'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@crowecawcaw/xa11y-linux-x64-gnu@0.15.4':
-    resolution: {integrity: sha512-ajyJr5J+4YyAtdca7Gdeus18boAaRyNL6JTkk9QG48YXCgLx16y2dOvT0PvpbIPsc31VAH5RcvoHpnRW7E3sJQ==}
-    engines: {node: '>=18'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@crowecawcaw/xa11y-win32-arm64-msvc@0.15.4':
-    resolution: {integrity: sha512-RfF0CIHXruhg3mQB3xPpItUgiB+Rh9RdHQ9fMLBd2wtCt8V9jtdcOu37EMrPDKt5ClpAxUr0/kxJrhfrX8ZzSQ==}
-    engines: {node: '>=18'}
-    cpu: [arm64]
-    os: [win32]
-
-  '@crowecawcaw/xa11y-win32-x64-msvc@0.15.4':
-    resolution: {integrity: sha512-fnx8+QGU76m+F6D3Va+fMg1jq/bOpvTU6tbnfF0pCg93wvsuJ0+xO/MJlFnCZVeOagPm0+wDBVBLUC1cvQOAmw==}
-    engines: {node: '>=18'}
-    cpu: [x64]
-    os: [win32]
-
-  '@crowecawcaw/xa11y@0.15.4':
-    resolution: {integrity: sha512-aDGW67yj0OPGc8Oo/IJZpZy/252D+qi9rcrlT8T+mXLjsn5+58Ha6cq921O58Yq6aGvNikXBMbap0J6/fM2Mlg==}
-    engines: {node: '>=18'}
-    hasBin: true
 
   '@csstools/color-helpers@6.1.1':
     resolution: {integrity: sha512-gLNsunvwf3mCi5u5o46/Z/JcJMnhbHSaZ69rkgPzNM3J4s8hWwpPUQB6/tt0EDFyCiWzxANlx+2LJwpYj4zS1w==}
@@ -13684,33 +13638,6 @@ snapshots:
   '@connectrpc/connect@1.7.0(@bufbuild/protobuf@1.10.0)':
     dependencies:
       '@bufbuild/protobuf': 1.10.0
-
-  '@crowecawcaw/xa11y-darwin-arm64@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y-darwin-x64@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y-linux-arm64-gnu@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y-linux-x64-gnu@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y-win32-arm64-msvc@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y-win32-x64-msvc@0.15.4':
-    optional: true
-
-  '@crowecawcaw/xa11y@0.15.4':
-    optionalDependencies:
-      '@crowecawcaw/xa11y-darwin-arm64': 0.15.4
-      '@crowecawcaw/xa11y-darwin-x64': 0.15.4
-      '@crowecawcaw/xa11y-linux-arm64-gnu': 0.15.4
-      '@crowecawcaw/xa11y-linux-x64-gnu': 0.15.4
-      '@crowecawcaw/xa11y-win32-arm64-msvc': 0.15.4
-      '@crowecawcaw/xa11y-win32-x64-msvc': 0.15.4
 
   '@csstools/color-helpers@6.1.1': {}
 

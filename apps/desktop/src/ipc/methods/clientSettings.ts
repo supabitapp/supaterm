@@ -7,7 +7,6 @@ import { applyLanguage } from "../../i18n/messages.ts";
 import * as CodexMicro from "../../codexMicro/CodexMicro.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as SidePulse from "../../sidePulse/SidePulse.ts";
-import * as DesktopSnapShot from "../../snapShot/DesktopSnapShot.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 
@@ -27,12 +26,10 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.clientSettings.set")(function* (settings) {
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
-    const snapShot = yield* DesktopSnapShot.DesktopSnapShot;
     const codexMicro = yield* CodexMicro.CodexMicro;
     const sidePulse = yield* SidePulse.SidePulse;
     yield* clientSettings.set(settings);
     yield* applyLanguage(settings.language);
-    yield* snapShot.configure(settings);
     yield* codexMicro.configure(settings.codexMicro);
     yield* sidePulse.configure(settings.sidePulse);
   }),

@@ -6,7 +6,7 @@ import { useAttachmentExits, useAttachmentTrayMotion } from "./composerAttachmen
 
 function Tray({ initial }: { initial: string[] }) {
   const [ids, setIds] = useState(initial);
-  const { trayRef, tray } = useAttachmentTrayMotion("draft", ids, "layout", false);
+  const { trayRef, tray } = useAttachmentTrayMotion("draft", ids, "layout");
   const exits = useAttachmentExits(tray, ids, (id) => id);
   return (
     <div ref={trayRef} data-draft={ids.join(" ")}>

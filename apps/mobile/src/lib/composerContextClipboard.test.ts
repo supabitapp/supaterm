@@ -70,13 +70,6 @@ const image = {
   mimeType: "image/png",
   sizeBytes: 7,
   attachmentId: "source-file",
-  source: {
-    kind: "snap-shot" as const,
-    capturedAt: "2026-01-01T00:00:00.000Z",
-    appName: "Finder",
-    windowTitle: "Downloads",
-    accessibleText: "Downloads",
-  },
 };
 const terminal = {
   version: 1 as const,
@@ -153,7 +146,6 @@ describe("mobile context clipboard imports", () => {
     expect(result?.attachments[0]).toMatchObject({
       fileUri: "file:///owned.png",
       sizeBytes: 42,
-      source: image.source,
     });
     expect(result?.context.records[0]).toMatchObject({
       contextId: "import-1",

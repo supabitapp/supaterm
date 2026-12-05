@@ -247,7 +247,6 @@ export function useComposerContextImport(input: {
             sizeBytes: file.size,
             previewUrl: URL.createObjectURL(file),
             file,
-            ...(record.source ? { source: record.source } : {}),
           },
         ],
         {
