@@ -6,7 +6,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { DictationElapsedTime } from "../voice-input/ComposerDictationControl";
 import { currentVoiceDestination } from "../voice-input/voiceDestination";
-import { retryHeldThreadOutboxMessage } from "../../state/thread-outbox";
+import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
 import { removeThreadOutboxMessage } from "../../state/thread-outbox-removal";
 import { m } from "../../i18n/messages";
@@ -36,18 +36,22 @@ export function PendingVoiceMessageBody(props: { readonly voice: QueuedVoiceReco
 }
 
 function discard(message: QueuedThreadMessage) {
+  const revision = threadOutboxRevision(message.messageId);
+  const failed = (error?: unknown) =>
+    Dialog.alert(
+      m(msg("Could not discard the message")),
+      error instanceof Error ? error.message : m(msg("Try again.")),
+    );
   Dialog.confirm({
     title: m(msg("Discard voice message?")),
     message: m(msg("The recording will be deleted.")),
     confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
     destructive: true,
     onConfirm: () => {
-      void removeThreadOutboxMessage(message).catch((error: unknown) => {
-        Dialog.alert(
-          m(msg("Could not discard the message")),
-          error instanceof Error ? error.message : m(msg("Try again.")),
-        );
-      });
+      void removeThreadOutboxMessage(message, revision).then(
+        (removed) => removed || failed(),
+        failed,
+      );
     },
   });
 }

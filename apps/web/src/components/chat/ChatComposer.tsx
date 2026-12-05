@@ -2125,6 +2125,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThread !== undefined &&
     !submissionBlocked &&
     !composerSendHeld &&
+    !isComposerApprovalState &&
     multipleModelSelections === null &&
     !isEditingQueuedMessage &&
     activePendingProgress === null &&
@@ -4458,7 +4459,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       sendsVoiceMessage={canSendVoiceMessage}
                       onStop={() => void speechInput.stop()}
                       onCancel={speechInput.cancel}
-                      onSend={() => void submitComposerStable(undefined)}
+                      onSend={handleSubmitMessageStable}
                       onSkipPostProcessing={speechInput.skipPostProcessing}
                     />
                   ) : (

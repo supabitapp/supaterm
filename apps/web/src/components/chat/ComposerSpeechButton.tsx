@@ -3,7 +3,14 @@ import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, MicIcon, SquareIcon, XIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 
 import { isElectron } from "~/env";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -327,7 +334,7 @@ export function ComposerVoiceSession(props: {
   sendsVoiceMessage: boolean;
   onStop(): void;
   onCancel(): void;
-  onSend(): void;
+  onSend(event: MouseEvent<HTMLButtonElement>): void;
   onSkipPostProcessing(): void;
 }) {
   const gt = useGT();

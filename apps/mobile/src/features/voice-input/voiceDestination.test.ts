@@ -7,6 +7,7 @@ import {
   dictationActiveAtom,
   localVoiceTranscriberAtom,
   pendingCloudVoiceChoice,
+  queuedVoiceTranscriptionInputsAtom,
   resolveQueuedVoiceTranscriber,
   voiceGrantAtom,
   voiceRouteAtom,
@@ -270,6 +271,28 @@ it("a late cloud key save cannot override a newer destination choice", () => {
     older();
     expect(appAtomRegistry.get(voiceGrantAtom)).toBe(grant);
     expect(grant?.destination).toEqual({ kind: "cloud", environmentId: host, provider: "xai" });
+  } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("waits for the saved transcription choice before holding a queued recording", async () => {
+  const saved = Promise.withResolvers<string | null>();
+  mocks.read.mockImplementationOnce(() => saved.promise);
+  appAtomRegistry.reset();
+  try {
+    const sentTo = { kind: "environment", environmentId: EnvironmentId.make("my-server") } as const;
+    expect(resolveQueuedVoiceTranscriber(sentTo)).toEqual({ status: "wait" });
+    const settled = new Promise<void>((resolve) => {
+      const stop = appAtomRegistry.subscribe(queuedVoiceTranscriptionInputsAtom, (inputs) => {
+        if (inputs.grantLoading) return;
+        stop();
+        resolve();
+      });
+    });
+    saved.resolve(null);
+    await settled;
+    expect(resolveQueuedVoiceTranscriber(sentTo)).toMatchObject({ status: "unavailable" });
   } finally {
     appAtomRegistry.reset();
   }

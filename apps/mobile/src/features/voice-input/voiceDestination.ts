@@ -309,6 +309,7 @@ export const queuedVoiceTranscriptionInputsAtom = Atom.make((get) => {
   const grant = get(voiceGrantAtom);
   return {
     grant,
+    grantLoading: get(choice) === undefined && AsyncResult.isInitial(get(storedGrant)),
     dictating: get(dictationActiveAtom),
     local: get(localVoiceTranscriberAtom),
     connection: grant ? get(destinationConnectionAtom(grant.destination)) : null,
@@ -327,9 +328,10 @@ type QueuedVoiceTranscriber =
 export function resolveQueuedVoiceTranscriber(
   destination: VoiceTranscriptionDestination | null | undefined,
 ): QueuedVoiceTranscriber {
-  const { grant, dictating, local, connection } = appAtomRegistry.get(
+  const { grant, grantLoading, dictating, local, connection } = appAtomRegistry.get(
     queuedVoiceTranscriptionInputsAtom,
   );
+  if (grantLoading && destination !== null) return { status: "wait" };
   const wanted = destination === undefined ? (grant?.destination ?? null) : destination;
   if (wanted === null) {
     if (local === "checking" || dictating) return { status: "wait" };

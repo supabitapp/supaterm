@@ -8,11 +8,33 @@ import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 import { readPreparedConnection } from "../state/session";
 import { VoiceMessageError, type QueuedVoiceTranscriber } from "../state/threadOutboxVoice";
+import type { OutboxVoice } from "../state/threadOutboxSchema";
+import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
 
-async function transcribeWithAppleSpeech(locale: string, pcm: Uint8Array) {
+const consentWithdrawn = () =>
+  new VoiceMessageError({
+    message: m(
+      msg("Voice settings changed after this message was recorded, so it was not transcribed."),
+    ),
+    retryable: false,
+  });
+
+async function transcribeWithAppleSpeech(
+  voice: OutboxVoice,
+  pcm: Uint8Array,
+  hasAudioConsent: () => boolean,
+) {
   const appleSpeech = window.desktopBridge?.appleSpeech;
+  const locale =
+    voice.locale !== "auto"
+      ? voice.locale
+      : (resolveAppleSpeechLocale(
+          readAppleSpeechLocales(),
+          voice.transcription.speechLanguage,
+          window.desktopBridge?.getPreferredSystemLanguages?.() ?? [],
+        ) ?? navigator.language);
   const unavailable = () =>
     new VoiceMessageError({
       message: m(msg("Apple Speech is not available on this Mac.")),
@@ -28,6 +50,7 @@ async function transcribeWithAppleSpeech(locale: string, pcm: Uint8Array) {
       });
     throw unavailable();
   }
+  if (!hasAudioConsent()) throw consentWithdrawn();
   const result = await appleSpeech.transcribe({ locale: prepared.value, pcm });
   if (!result.ok) throw new Error("Apple Speech could not transcribe.");
   return result.value;
@@ -36,16 +59,11 @@ async function transcribeWithAppleSpeech(locale: string, pcm: Uint8Array) {
 export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
   transcribe: async (voice) => {
     const hasAudioConsent = bindAudioGrant(voice.grantId);
-    if (!hasAudioConsent())
-      throw new VoiceMessageError({
-        message: m(
-          msg("Voice settings changed after this message was recorded, so it was not transcribed."),
-        ),
-        retryable: false,
-      });
+    if (!hasAudioConsent()) throw consentWithdrawn();
     const pcm = new Uint8Array(await voice.audio.arrayBuffer());
     const { destination } = voice;
-    if (destination.kind === "device") return transcribeWithAppleSpeech(voice.locale, pcm);
+    if (destination.kind === "device")
+      return transcribeWithAppleSpeech(voice, pcm, hasAudioConsent);
     const prepared = readPreparedConnection(destination.environmentId);
     if (!prepared)
       throw new VoiceMessageError({

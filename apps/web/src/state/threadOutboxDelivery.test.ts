@@ -51,8 +51,14 @@ function harness() {
   const deliver = vi.fn(async (entry: ThreadOutboxEntry<Payload>) => {
     delivered.push(entry);
   });
-  const create = () =>
+  const create = (
+    extra: Pick<
+      Parameters<typeof createBrowserThreadOutbox<Payload>>[0],
+      "canCancelAttempted"
+    > = {},
+  ) =>
     createBrowserThreadOutbox({
+      ...extra,
       registry: AtomRegistry.make(),
       identify: (payload) => ({
         environmentId: EnvironmentId.make("environment"),
@@ -301,6 +307,24 @@ describe("durable thread outbox", () => {
       "fixed-command",
       "command:second",
     ]);
+  });
+
+  it("cancels a retrying entry only when it has reached nothing yet", async () => {
+    const h = harness();
+    const outbox = h.create({ canCancelAttempted: (entry) => entry.id === "voice" });
+    h.connect();
+    await outbox.enqueueMany([
+      message("voice"),
+      message("typed", "environment:thread", "2026-10-06T00:01:00Z"),
+    ]);
+    h.deliver.mockRejectedValueOnce(new Error("Socket is not connected"));
+    await outbox.drain();
+    expect(outbox.getSnapshot()[0]).toMatchObject({ id: "voice", attempted: true });
+    expect(await h.create().cancel("voice")).toBe(false);
+
+    expect(await outbox.cancel("voice")).toBe(true);
+    await outbox.drain();
+    expect(h.delivered.map((entry) => entry.id)).toEqual(["typed"]);
   });
 
   it("keeps all drafts unaccepted when an atomic multiple-model submission fails", async () => {

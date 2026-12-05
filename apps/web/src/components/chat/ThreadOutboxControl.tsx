@@ -126,7 +126,6 @@ export function ThreadOutboxControl({
         <ComposerBanner.Scroll className="max-h-56">
           <ComposerBanner.Children render={<ol />}>
             {pending.map((entry) => {
-              const canChange = canChangeEntry(entry);
               const isEditing = props.editingMessageId === entry.id;
               const deliveryError = webThreadOutbox.isSending(entry.id) ? null : entry.error;
               return (
@@ -215,7 +214,7 @@ export function ThreadOutboxControl({
                         size="icon-xs"
                         variant="ghost-muted"
                         aria-label={gt`Cancel pending message`}
-                        disabled={busy || !canChange}
+                        disabled={busy || !canCancelEntry(entry)}
                         onClick={() => {
                           void act(async () => {
                             await cancelThreadOutboxTurn(entry);
@@ -258,6 +257,10 @@ export function ThreadOutboxControl({
 
 function canChangeEntry(entry: PendingThreadTurn) {
   return !entry.attempted || entry.status === "failed";
+}
+
+function canCancelEntry(entry: PendingThreadTurn) {
+  return canChangeEntry(entry) || entry.payload.voice !== undefined;
 }
 
 function canEditEntry(entry: PendingThreadTurn) {

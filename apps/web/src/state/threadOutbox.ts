@@ -228,6 +228,7 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
     isThreadOutboxDeliverable(entry.payload.environmentId, (atom) => appAtomRegistry.get(atom)),
   shouldRetry: (error) =>
     isVoiceMessageError(error) ? error.retryable : shouldRetryThreadOutboxDelivery(error),
+  canCancelAttempted: (entry) => entry.payload.voice !== undefined,
   deliver: async (entry, savePayload) => {
     let payload = { ...entry.payload, localAttachments: [...entry.payload.localAttachments] };
     const { environmentId } = payload;
