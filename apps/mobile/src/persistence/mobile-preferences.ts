@@ -145,6 +145,8 @@ export interface Preferences {
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
   readonly threadGrouping?: SidebarThreadGrouping;
   readonly hideOfflineEnvironments?: boolean;
+  /** Environments that were offline when the app last ran, so a relaunch hides them at once. */
+  readonly offlineEnvironmentIds?: readonly EnvironmentId[];
   readonly threadListPinnedShelfExpanded?: boolean;
   readonly threadListActiveShelfExpanded?: boolean;
   readonly threadListDoneShelfExpanded?: boolean;
@@ -196,6 +198,7 @@ export class MobilePreferencesStore extends Context.Service<
   }
 >()("@supaterm/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
 
+const isEnvironmentId = Schema.is(EnvironmentId);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 
@@ -231,6 +234,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     projectGroupingMode?: SidebarProjectGroupingMode;
     threadGrouping?: SidebarThreadGrouping;
     hideOfflineEnvironments?: boolean;
+    offlineEnvironmentIds?: readonly EnvironmentId[];
     threadListPinnedShelfExpanded?: boolean;
     threadListActiveShelfExpanded?: boolean;
     threadListDoneShelfExpanded?: boolean;
@@ -352,6 +356,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.hideOfflineEnvironments === "boolean") {
     preferences.hideOfflineEnvironments = parsed.hideOfflineEnvironments;
+  }
+  if (Array.isArray(parsed.offlineEnvironmentIds)) {
+    preferences.offlineEnvironmentIds = parsed.offlineEnvironmentIds.filter(isEnvironmentId);
   }
   if (typeof parsed.threadRowLayout === "object" && parsed.threadRowLayout !== null) {
     preferences.threadRowLayout = Object.fromEntries(
