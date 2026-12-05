@@ -183,6 +183,22 @@ Provider updates do not restart running chats. An existing session can keep
 using the previous CLI until it ends. If discovery fails, check the provider
 status and refresh it again.
 
+## Clean up after SnapShots on Linux
+
+SnapShots, the window capture shortcut, is no longer part of Supaterm. If you set
+it up on Linux, the desktop pieces it installed stay behind after you update.
+Remove the ones you added:
+
+- **GNOME:** run `gnome-extensions uninstall snap-shot@supaterm.com`, then sign
+  out and back in.
+- **KDE Plasma:** delete `~/.local/share/supaterm/kde-capture` and
+  `~/.local/share/applications/com.supaterm.desktop.KdeCapture.desktop`, then run
+  `kbuildsycoca6`.
+- **Hyprland:** delete `~/.local/share/supaterm/hyprland-capture` and remove the
+  `capture-window` shortcut from your Hyprland config.
+- **Niri:** remove the shortcut that calls `com.supaterm.SnapShot` from your Niri
+  config.
+
 ## Mobile updates
 
 To update an environment from your phone, open **Settings → Environments** and
