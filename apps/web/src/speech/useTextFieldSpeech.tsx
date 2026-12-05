@@ -71,39 +71,44 @@ export function TextFieldSpeechControls({
   speech: TextFieldSpeech;
   disabled?: boolean;
 }) {
+  const { phase, error } = speech.state;
   return (
     <>
-      {speech.preview ? (
-        <p
-          role="status"
-          className="order-first max-h-24 w-full overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap"
-        >
-          {speech.preview.committed}
-          <span className="text-muted-foreground">{speech.preview.tentative}</span>
-        </p>
-      ) : null}
-      <ComposerSpeechRecordingPill
-        size="compact"
-        state={speech.state}
-        progress={null}
-        level={speech.level}
-        finishShortcutLabel={speech.shortcutLabel}
-        cancelShortcutLabel="Esc"
-        disabled={disabled}
-        onStart={() => void speech.start()}
-        onStop={() => void speech.stop()}
-        onCancel={speech.cancel}
-        onSkipPostProcessing={speech.skipPostProcessing}
-      />
-      {speech.available ? (
-        <ComposerSpeechButton
-          state={speech.state}
+      {phase === "idle" || phase === "error" ? (
+        speech.available || speech.unavailable ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ComposerSpeechButton
+              state={speech.state}
+              size="compact"
+              destinationLabel={speech.transcriptionEnvironmentLabel}
+              unavailable={speech.unavailable}
+              shortcutLabel={speech.shortcutLabel}
+              disabled={disabled}
+              onStart={() => void speech.start()}
+            />
+            {error ? (
+              <span role="status" className="truncate text-destructive text-xs">
+                {error}
+              </span>
+            ) : null}
+          </span>
+        ) : null
+      ) : (
+        <ComposerSpeechRecordingPill
           size="compact"
-          shortcutLabel={speech.shortcutLabel}
+          state={speech.state}
+          progress={null}
+          activity={speech.activity}
+          recordingStartedAt={speech.recordingStartedAt}
+          finishShortcutLabel={speech.shortcutLabel}
+          cancelShortcutLabel="Esc"
           disabled={disabled}
           onStart={() => void speech.start()}
+          onStop={() => void speech.stop()}
+          onCancel={speech.cancel}
+          onSkipPostProcessing={speech.skipPostProcessing}
         />
-      ) : null}
+      )}
       <VoiceInputSetup
         environmentId={speech.transcriptionEnvironmentId}
         open={speech.setup.open}

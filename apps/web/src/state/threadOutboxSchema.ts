@@ -12,10 +12,14 @@ import {
   RunId,
   RuntimeMode,
   PastedTextAttachmentSource,
+  SpeechPostProcessingOptions,
+  SpeechTranscriptionOptions,
   ThreadId,
   UploadChatAttachment,
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
+
+import { AudioDestination } from "../speech/audioDestination";
 
 const CreateThread = Schema.Struct({
   projectId: ProjectId,
@@ -84,10 +88,26 @@ export const OutboxAttachment = Schema.Union([
   }),
 ]);
 
+/** A voice message: the recording is transcribed through its destination, then sent as text. */
+export const OutboxVoice = Schema.Struct({
+  audio: Schema.instanceOf(Blob),
+  durationMs: Schema.Number,
+  locale: Schema.String,
+  /** The consent the recording was made under; delivery stops if it was withdrawn. */
+  grantId: Schema.String,
+  destination: AudioDestination,
+  transcription: SpeechTranscriptionOptions,
+  cleanup: Schema.NullOr(
+    Schema.Struct({ options: SpeechPostProcessingOptions, grantId: Schema.String }),
+  ),
+});
+export type OutboxVoice = typeof OutboxVoice.Type;
+
 export const OutboxTurn = Schema.Struct({
   environmentId: EnvironmentId,
   input: OutboxTurnInput,
   localAttachments: Schema.Array(OutboxAttachment),
+  voice: Schema.optionalKey(OutboxVoice),
   pendingWorktree: Schema.optionalKey(
     Schema.Struct({
       projectCwd: Schema.String,
@@ -104,7 +124,7 @@ export const OutboxTurn = Schema.Struct({
 export type OutboxTurn = typeof OutboxTurn.Type;
 
 export const StoredOutboxEntry = Schema.Struct({
-  schemaVersion: Schema.Literals([1, 2]),
+  schemaVersion: Schema.Literals([1, 2, 4]),
   id: Schema.String,
   scope: Schema.String,
   createdAt: Schema.String,
@@ -119,8 +139,9 @@ export const StoredOutboxEntry = Schema.Struct({
   pauseUntil: Schema.Number,
 });
 
+// Builds that read only versions 1 and 2 skip a voice message instead of sending it as an empty prompt.
 export function encodeStoredOutboxEntry(
   entry: Omit<typeof StoredOutboxEntry.Type, "schemaVersion">,
 ) {
-  return { schemaVersion: 2 as const, ...entry };
+  return { schemaVersion: entry.payload.voice ? (4 as const) : (2 as const), ...entry };
 }

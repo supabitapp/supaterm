@@ -42,7 +42,9 @@ import { environmentShell } from "./shell";
 import { environmentServerConfigsAtom } from "./server";
 import { directThreadEnvironment } from "./threadCommands";
 import { readPreparedConnection } from "./session";
-import { OutboxTurn, OutboxAttachment } from "./threadOutboxSchema";
+import { OutboxTurn, OutboxAttachment, type OutboxVoice } from "./threadOutboxSchema";
+import { isVoiceMessageError, transcribeQueuedVoiceTurn } from "./threadOutboxVoice";
+import { queuedVoiceTranscriber } from "../speech/queuedVoiceTranscriber";
 import { browserThreadOutboxStorage } from "./threadOutboxStorage";
 import { randomUUID, newThreadId } from "../lib/utils";
 import { assetEnvironment } from "./assets";
@@ -224,12 +226,18 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
   },
   canDeliver: (entry) =>
     isThreadOutboxDeliverable(entry.payload.environmentId, (atom) => appAtomRegistry.get(atom)),
-  shouldRetry: shouldRetryThreadOutboxDelivery,
+  shouldRetry: (error) =>
+    isVoiceMessageError(error) ? error.retryable : shouldRetryThreadOutboxDelivery(error),
   deliver: async (entry, savePayload) => {
     let payload = { ...entry.payload, localAttachments: [...entry.payload.localAttachments] };
     const { environmentId } = payload;
     const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId);
     if (!config) throw new Error("Environment is not connected.");
+    if (payload.voice) {
+      const transcribed = await transcribeQueuedVoiceTurn(payload, queuedVoiceTranscriber);
+      payload = { ...transcribed, localAttachments: [...transcribed.localAttachments] };
+      await savePayload(payload);
+    }
     if (payload.pendingWorktree) {
       const refs = await command(fetchVcsRefs, {
         environmentId,
@@ -352,12 +360,14 @@ function prepareThreadOutboxTurn(target: {
   readonly draftId?: DraftId;
   readonly linkPullRequestUrl?: string;
   readonly background?: boolean;
+  readonly voice?: OutboxVoice;
 }) {
   const commandId = target.input.commandId ?? CommandId.make(randomUUID());
   const payload = decodeTurn({
     environmentId: target.environmentId,
     input: { ...target.input, commandId },
     localAttachments: target.localAttachments ?? [],
+    ...(target.voice ? { voice: target.voice } : {}),
     ...(target.pendingWorktree ? { pendingWorktree: target.pendingWorktree } : {}),
     ...(target.branch === undefined ? {} : { branch: target.branch }),
     ...(target.draftId === undefined ? {} : { draftId: target.draftId }),

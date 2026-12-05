@@ -77,6 +77,36 @@ describe("stored thread outbox compatibility", () => {
     );
   });
 
+  it("keeps a voice message away from builds that would send it as an empty prompt", () => {
+    const entry = queuedWorktree();
+    const saved = encodeStoredOutboxEntry({
+      ...entry,
+      payload: {
+        ...entry.payload,
+        voice: {
+          audio: new Blob([new Uint8Array(64)]),
+          durationMs: 1,
+          locale: "en-US",
+          grantId: "grant",
+          destination: { kind: "device" },
+          transcription: {
+            speechLanguage: "auto",
+            speechTranslateToEnglish: false,
+            speechCustomWords: [],
+            speechRemoveFillerWords: true,
+            speechSilenceFiltering: true,
+          },
+          cleanup: null,
+        },
+      },
+    });
+    expect(decodeStored(saved).payload.voice?.audio).toBeInstanceOf(Blob);
+    const decodeOlderBuild = Schema.decodeUnknownSync(
+      Schema.Struct({ ...StoredOutboxEntry.fields, schemaVersion: Schema.Literals([1, 2]) }),
+    );
+    expect(() => decodeOlderBuild(saved)).toThrow();
+  });
+
   it("continues loading messages persisted by older clients", () => {
     const { pendingWorktree: _, ...legacyPayload } = queuedWorktree().payload;
     const restored = decodeStored({

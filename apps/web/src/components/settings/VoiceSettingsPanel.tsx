@@ -92,6 +92,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import {
   useEnvironmentSpeechInput,
+  useSpeechActivity,
   APPLE_SPEECH_LABEL,
   useVoiceTranscriptionDestination,
 } from "../../speech/useEnvironmentSpeechInput";
@@ -1231,6 +1232,11 @@ function TranscriptionTest(props: {
     }),
     commitDraft: (text) => setTranscript(text),
   });
+  const activity = useSpeechActivity(speech.activity);
+  const preview =
+    speech.state.phase === "recording" || speech.state.phase === "transcribing"
+      ? activity.preview
+      : null;
   return (
     <SettingsSearchTarget {...setting("transcription-test")} hidden={props.hidden}>
       <ModelCard
@@ -1241,7 +1247,7 @@ function TranscriptionTest(props: {
             <ComposerSpeechRecordingPill
               state={speech.state}
               progress={null}
-              level={speech.level}
+              activity={speech.activity}
               onStart={() => void speech.start()}
               onStop={() => void speech.stop()}
               onCancel={() => speech.cancel()}
@@ -1274,23 +1280,23 @@ function TranscriptionTest(props: {
         {showTranscript ? (
           <div className="mt-3 flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 ps-3 pe-1">
             <div className="min-w-0 flex-1 py-1.5">
-              {speech.preview || transcript !== null ? null : (
+              {preview || transcript !== null ? null : (
                 <p className="text-xs text-muted-foreground">
                   <T>
                     Say a sentence. Cleanup is skipped, so you see exactly what the model heard.
                   </T>
                 </p>
               )}
-              {speech.preview || transcript !== null ? (
+              {preview || transcript !== null ? (
                 <p
                   role="status"
                   aria-label={gt`Test transcript`}
                   className="select-text whitespace-pre-wrap break-words text-sm leading-relaxed"
                 >
-                  {speech.preview ? (
+                  {preview ? (
                     <>
-                      {speech.preview.committed}
-                      <span className="text-muted-foreground">{speech.preview.tentative}</span>
+                      {preview.committed}
+                      <span className="text-muted-foreground">{preview.tentative}</span>
                     </>
                   ) : (
                     transcript || gt`No speech recognized. Try again.`

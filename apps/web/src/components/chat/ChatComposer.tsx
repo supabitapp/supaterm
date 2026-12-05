@@ -88,7 +88,11 @@ import {
   formatAssistantCitationForComposer,
 } from "../../composer-logic";
 import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
-import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
+import {
+  deriveComposerSendState,
+  getAntigravitySendBlockReason,
+  isComposerDraftEmpty,
+} from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import {
   dataTransferHasComposerMention,
@@ -146,9 +150,16 @@ import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import { useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
-import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
+import {
+  useEnvironmentSpeechInput,
+  type QueuedVoiceMessage,
+} from "../../speech/useEnvironmentSpeechInput";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
-import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
+import {
+  ComposerSpeechButton,
+  ComposerVoiceSession,
+  composerVoiceBannerItem,
+} from "./ComposerSpeechButton";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
@@ -524,6 +535,10 @@ export interface ChatComposerProps {
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
   ) => Promise<void>;
+  /** Called when Send is pressed; the returned function queues the finished recording. */
+  onPrepareVoiceSend: (
+    dispatchMode: ComposerDispatchMode,
+  ) => ((message: QueuedVoiceMessage) => Promise<void>) | null;
   onResume: () => void;
   onInterrupt: () => void;
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => void;
@@ -637,6 +652,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onPageScrollRelease,
     onCompactContext,
     onSend,
+    onPrepareVoiceSend,
     onResume,
     onInterrupt,
     onSelectActivePendingUserInputOption,
@@ -2105,8 +2121,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }),
   });
   const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
-  const speechSessionOpen = speechInput.state.phase !== "idle";
   if (voiceSessionOpen !== voiceInputActive) setVoiceSessionOpen(voiceInputActive);
+  const canSendVoiceMessage =
+    routeKind === "server" &&
+    activeThread !== undefined &&
+    multipleModelSelections === null &&
+    !isEditingQueuedMessage &&
+    activePendingProgress === null &&
+    pendingUserInputs.length === 0 &&
+    replyTo === null &&
+    isComposerDraftEmpty({
+      prompt,
+      attachmentCount:
+        composerImages.length + composerFiles.length + composerDraft.persistedAttachments.length,
+      terminalContextCount: composerTerminalContexts.length,
+      elementContextCount:
+        composerPreviewAnnotations.length +
+        composerReviewComments.length +
+        composerReferenceContexts.length,
+    });
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,
@@ -2360,6 +2393,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ): Promise<void> | null => {
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
+      const deliverVoiceMessage =
+        speechInput.state.phase === "recording" && canSendVoiceMessage
+          ? onPrepareVoiceSend(
+              dispatchMode ??
+                resolveComposerDispatchMode({
+                  running: turnRunning,
+                  alternateModifier: false,
+                  activeTurnDefault: followUpBehavior,
+                  canSteer,
+                }),
+            )
+          : null;
+      if (deliverVoiceMessage) {
+        void speechInput.send(deliverVoiceMessage);
+        return null;
+      }
       const queuedOwnerKey = attachmentTargetKey;
       submitAfterDictation(() => {
         if (composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey) {
@@ -3002,7 +3051,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       getModelDisabledReason={getModelDisabledReason}
     />
   );
-  const bannerStackItems = bannerItems;
+  const voiceBannerItem = composerVoiceBannerItem(
+    speechInput.state,
+    { onRetry: () => void speechInput.start(), onDismiss: speechInput.cancel },
+    resolveMessage,
+  );
+  const bannerStackItems = voiceBannerItem ? [voiceBannerItem, ...bannerItems] : bannerItems;
 
   const canInsertComposerText =
     !activePendingIsResponding &&
@@ -4357,19 +4411,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               message={providerInputSubmissionError ?? composerSubmissionError}
             />
 
-            {speechInput.preview ? (
-              // column-reverse pins the scroll to the bottom; the single inner div keeps the text in normal order.
-              <div
-                aria-label={gt`Live transcription`}
-                className="mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4"
-              >
-                <div>
-                  <span>{speechInput.preview.committed}</span>
-                  <span className="text-muted-foreground">{speechInput.preview.tentative}</span>
-                </div>
-              </div>
-            ) : null}
-
             {isComposerCollapsedMobile ? null : (
               <div
                 data-chat-composer-footer="true"
@@ -4406,32 +4447,34 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   }
                   className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                 >
-                  {speechSessionOpen ? null : composerAttachButton}
-                  {speechInput.available ? (
+                  {voiceInputActive ? (
+                    <ComposerVoiceSession
+                      state={speechInput.state}
+                      activity={speechInput.activity}
+                      recordingStartedAt={speechInput.recordingStartedAt}
+                      shortcutLabel={dictationShortcutLabel}
+                      sendsVoiceMessage={canSendVoiceMessage}
+                      onStop={() => void speechInput.stop()}
+                      onCancel={speechInput.cancel}
+                      onSend={() => void submitComposerStable(undefined)}
+                      onSkipPostProcessing={speechInput.skipPostProcessing}
+                    />
+                  ) : (
                     <>
-                      <ComposerSpeechRecordingPill
-                        state={speechInput.state}
-                        progress={null}
-                        finishShortcutLabel={dictationShortcutLabel}
-                        cancelShortcutLabel="Esc"
-                        level={speechInput.level}
-                        recordingStartedAt={speechInput.recordingStartedAt}
-                        disabled={dictationDisabled}
-                        onStart={() => void speechInput.start()}
-                        onStop={() => void speechInput.stop()}
-                        onCancel={() => speechInput.cancel()}
-                        onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-                      />
-                      {showComposerAttachAction ? (
+                      {composerAttachButton}
+                      {showComposerAttachAction &&
+                      (speechInput.available || speechInput.unavailable) ? (
                         <ComposerSpeechButton
                           state={speechInput.state}
+                          destinationLabel={speechInput.transcriptionEnvironmentLabel}
+                          unavailable={speechInput.unavailable}
                           shortcutLabel={dictationShortcutLabel}
                           disabled={dictationDisabled}
                           onStart={() => void speechInput.start()}
                         />
                       ) : null}
                     </>
-                  ) : null}
+                  )}
                   <VoiceInputSetup
                     environmentId={speechInput.transcriptionEnvironmentId}
                     open={speechInput.setup.open}
@@ -4448,21 +4491,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onStartRecording={() => void speechInput.setup.startRecording()}
                   />
 
-                  <ComposerPrimaryActions
-                    // Stop state belongs to one thread; the composer stays mounted across threads.
-                    key={`${environmentId}:${activeThreadId ?? "new"}`}
-                    compact={isComposerResting || isComposerPrimaryActionsCompact}
-                    keybindings={keybindings}
-                    {...composerPrimaryActionFacts}
-                    runId={activeThread?.runtime?.activeRunId ?? null}
-                    sendShortcut={settings.sendShortcut}
-                    isDraftThread={_isLocalDraftThread}
-                    hasMultilinePrompt={hasMultilinePrompt}
-                    preserveComposerFocusOnPointerDown={isMobileViewport || isComposerResting}
-                    onSubmitMessage={handleSubmitMessageStable}
-                    onResume={onResume}
-                    onInterrupt={handleInterruptPrimaryActionStable}
-                  />
+                  {voiceInputActive ? null : (
+                    <ComposerPrimaryActions
+                      // Stop state belongs to one thread; the composer stays mounted across threads.
+                      key={`${environmentId}:${activeThreadId ?? "new"}`}
+                      compact={isComposerResting || isComposerPrimaryActionsCompact}
+                      keybindings={keybindings}
+                      {...composerPrimaryActionFacts}
+                      runId={activeThread?.runtime?.activeRunId ?? null}
+                      sendShortcut={settings.sendShortcut}
+                      isDraftThread={_isLocalDraftThread}
+                      hasMultilinePrompt={hasMultilinePrompt}
+                      preserveComposerFocusOnPointerDown={isMobileViewport || isComposerResting}
+                      onSubmitMessage={handleSubmitMessageStable}
+                      onResume={onResume}
+                      onInterrupt={handleInterruptPrimaryActionStable}
+                    />
+                  )}
                 </div>
               </div>
             )}

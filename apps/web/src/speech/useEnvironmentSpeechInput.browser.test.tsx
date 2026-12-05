@@ -455,20 +455,20 @@ it.each([
   await act(() => mocks.voice.start());
   expect(mocks.voice.state.phase).toBe("recording");
   // The indicator stays away while the recording's own editor is on screen.
-  expect(page.getByRole("button", { name: "Finish voice input" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Stop and insert" }).query()).toBeNull();
 
   await screen.rerender(view("thread-b"));
   // One microphone: thread-b cannot start its own recording while thread-a's runs.
   expect(mocks.voice.available).toBe(!persistent);
   if (!persistent) {
     await expect
-      .element(page.getByRole("button", { name: "Finish voice input" }))
+      .element(page.getByRole("button", { name: "Stop and insert" }))
       .not.toBeInTheDocument();
     expect(mocks.transcribeCalls).toEqual([]);
     expect(mocks.storedDraft).toBe("Earlier text");
     return;
   }
-  await page.getByRole("button", { name: "Finish voice input" }).click();
+  await page.getByRole("button", { name: "Stop and insert" }).click();
 
   await vi.waitFor(() => expect(mocks.storedDraft).toBe("Earlier text dictated"));
   expect(mocks.transcribeCalls).toEqual([onDevice ? "apple-speech" : "env-a"]);
@@ -495,7 +495,7 @@ it("finishes an off-screen recording with the keyboard while Settings is open", 
   );
   await expect.element(page.getByRole("dialog", { name: "Settings" })).toHaveFocus();
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toHaveFocus();
+  await expect.element(page.getByRole("button", { name: "Stop and insert" })).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(mocks.storedDraft).toBe("Earlier text dictated"));
 });

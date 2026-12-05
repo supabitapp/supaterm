@@ -289,7 +289,10 @@ it("streams the opening audio in order when the destination becomes ready during
   microphone.feed(continuing);
   await platform.recorder.stop();
   expect(feed.mock.calls).toEqual([[opening], [continuing]]);
-  expect(platform.recorder.uri).toBeNull();
+  const uri = platform.recorder.uri;
+  if (!uri) throw new Error("A streamed recording keeps its audio for a voice message.");
+  const kept = new Float32Array(await (await fetch(uri)).arrayBuffer());
+  expect([...kept]).toEqual([...opening, ...continuing]);
   await expect(transcription.streaming?.finish({ signal: abort.signal })).resolves.toBe("hello");
 });
 
