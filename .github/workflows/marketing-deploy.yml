@@ -25,8 +25,7 @@ concurrency:
 jobs:
   build:
     name: Build marketing site
-    # A manual run from another branch would deploy that branch to supaterm.com.
-    if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
+    if: github.repository == 'supabitapp/supaterm'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
