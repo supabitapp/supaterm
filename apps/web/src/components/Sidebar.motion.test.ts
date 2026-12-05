@@ -71,6 +71,7 @@ function fixture(rows: TestRow[], viewportHeight?: number) {
   const parent = {
     children: rows,
     top: 0,
+    style: { paddingBottom: "" },
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events),

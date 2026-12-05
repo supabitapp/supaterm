@@ -18,7 +18,6 @@ import {
   AuthSourceControlWriteScope,
   type EnvironmentId,
   type PullRequestAction,
-  type PullRequestDetail,
   type PullRequestMergeMethod,
   type PullRequestListEntry,
   type PullRequestUpdateMethod,
@@ -42,6 +41,7 @@ import {
 import {
   lazy,
   Suspense,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -82,10 +82,10 @@ import { vcsEnvironment } from "~/state/vcs";
 import { RelativeTime } from "~/components/RelativeTime";
 import { useUiStateStore } from "~/uiStateStore";
 
+import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   PullRequestChecksStatusLine,
@@ -94,7 +94,13 @@ import {
 } from "./PullRequestDetailLayout";
 import { PullRequestDetailGhost, PullRequestTimelineGhost } from "./PullRequestGhosts";
 import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
-import { pullRequestRefKey, usePullRequestDetail } from "./usePullRequestDetail";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  internPullRequestReference,
+  pullRequestRefKey,
+  usePullRequestDetail,
+} from "./usePullRequestDetail";
 import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 import {
   PullRequestApproveWorkflowsButton,
@@ -327,15 +333,21 @@ function reportCheckoutCommandError(error: Error) {
   });
 }
 
+// Takes the fields, not the detail: the detail is rebuilt whenever any of its queries changes
+// state, and a new context value re-renders every markdown block in the panel.
 function pullRequestMarkdownContext(
-  detail: Pick<PullRequestDetail, "provider" | "url" | "repository"> | null,
+  provider: string | null,
+  url: string | null,
+  repository: string | null,
   threadRef: ScopedThreadRef | null,
 ) {
   return {
-    remarkPlugins: pullRequestMarkdownPlugins(detail),
-    lineBreaks: sourceControlClients.find(detail?.provider ?? "")?.hardLineBreaks ?? false,
+    remarkPlugins: pullRequestMarkdownPlugins(
+      provider === null || url === null ? null : { provider, url },
+    ),
+    lineBreaks: sourceControlClients.find(provider ?? "")?.hardLineBreaks ?? false,
     threadRef,
-    repository: detail?.repository ?? null,
+    repository,
   };
 }
 
@@ -354,6 +366,10 @@ function linkedTab(anchor: PullRequestAnchor | null): PullRequestDetailTab | nul
       return null;
   }
 }
+
+// The Summary restores its scroll on remount; a header left expanded would condense over the
+// restored position and its scroll compensation would move the view.
+const summaryCondensedByScopeKey = new Map<string, boolean>();
 
 export function PullRequestDetailPanel({
   environmentId,
@@ -415,14 +431,15 @@ export function PullRequestDetailPanel({
       project.id === requestedReference.projectId && project.environmentId === environmentId,
   );
   const repositoryIdentity = project?.repositoryIdentity;
-  const reference = resolvePullRequestReferenceHost(requestedReference, repositoryIdentity);
+  const reference = internPullRequestReference(
+    resolvePullRequestReferenceHost(requestedReference, repositoryIdentity),
+  );
   const loadingCheckoutCommand = loadingPullRequestCheckoutCommand(reference, repositoryIdentity);
   const unavailableHostUrl = projectChangeRequestUrl(
     repositoryIdentity,
     reference.repository,
     reference.number,
   );
-  const pullRequestKey = pullRequestRefKey(reference);
   const matchingListEntry =
     listEntry?.projectId === reference.projectId &&
     listEntry.repository.toLowerCase() === reference.repository.toLowerCase() &&
@@ -456,6 +473,7 @@ export function PullRequestDetailPanel({
     sharedSummary,
     coreDetail,
     detail,
+    observedAt,
   } = usePullRequestDetail(environmentId, reference, matchingListEntry);
   const revealAnchor = parsePullRequestAnchor(revealUrl);
   const [selectedTab, setTab] = useState<PullRequestDetailTab>(
@@ -466,13 +484,15 @@ export function PullRequestDetailPanel({
     (settings) => settings.reviewGuidesEnabled,
   );
   const guideKey = guideRunKey(environmentId, reference);
+  // Derived after the query hooks so React Compiler caches closures keyed on it.
+  const pullRequestKey = pullRequestRefKey(reference);
   const pageTab = useGuideRunStore((state) =>
-    tabOnPage && state.pageDetailTab?.key === guideKey ? state.pageDetailTab.tab : null,
+    tabOnPage ? (state.pageDetailTabs[guideKey] ?? null) : null,
   );
   const requestedTab = tabOnPage ? (pageTab ?? initialTab) : selectedTab;
+  const codeTabAvailable = detail === null || detail.capabilities.diff;
   const isTabAvailable = (value: PullRequestDetailTab) =>
-    (value !== "code" || detail === null || detail.capabilities.diff) &&
-    (value !== "guide" || reviewGuidesEnabled);
+    (value !== "code" || codeTabAvailable) && (value !== "guide" || reviewGuidesEnabled);
   // An unavailable tab falls back without overwriting the saved selection.
   const tab = isTabAvailable(requestedTab) ? requestedTab : "summary";
   const selectTab = (next: PullRequestDetailTab) => {
@@ -551,10 +571,17 @@ export function PullRequestDetailPanel({
       ? pullRequestEnvironment.diff({ environmentId, input: { ...reference } })
       : null,
   );
+  // Scoped to the pull request key so query updates keep tab handlers stable
+  // while a pending hover timer still targets the pull request that started it.
+  const handleTabIntent = (item: PullRequestDetailTab) => {
+    if (item !== "code") return;
+    void loadCodeTab();
+    setCodeIntentKey(pullRequestKey);
+  };
   // Each tab restores the condensed state its own scrolling left behind.
   const [condensedByTab, setCondensedByTab] = useState<
     Partial<Record<PullRequestDetailTab, boolean>>
-  >({});
+  >(() => ({ summary: summaryCondensedByScopeKey.get(tabScopeKey) ?? false }));
   const condensed = condensedByTab[tab] ?? false;
   const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
   // Fresh ref callbacks would detach and reattach every scroller on each render.
@@ -615,7 +642,11 @@ export function PullRequestDetailPanel({
   ).changeRequest;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { copyToClipboard: copyReference } = useCopyToClipboard<string>({
-    target: `${terminology.singular} reference`,
+    target: {
+      target: `${terminology.singular} reference`,
+      unavailableMessage: msg`Clipboard API is unavailable while copying ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} reference.`,
+      failureMessage: msg`Failed to copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} reference to the clipboard.`,
+    },
     onError: (error, failureTitle) =>
       toastManager.add({
         type: "error",
@@ -624,8 +655,16 @@ export function PullRequestDetailPanel({
       }),
   });
   const isPaneInputOwner = usePaneInputOwner();
+  const backgroundThread = use(BackgroundThreadContext);
   const copyFromShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!shortcutsEnabled || event.defaultPrevented || isCommandPaletteOpen()) return;
+    if (
+      !shortcutsEnabled ||
+      backgroundThread ||
+      event.defaultPrevented ||
+      isCommandPaletteOpen() ||
+      (event.target instanceof Element && event.target.closest("[data-keybinding-capture]"))
+    )
+      return;
     if (!isPaneInputOwner()) return;
     const command = resolveShortcutCommand(event, keybindings, {
       context: getShortcutContext(),
@@ -650,10 +689,11 @@ export function PullRequestDetailPanel({
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window keydown capture listener for the copy-number shortcut
   useEffect(() => {
+    if (!shortcutsEnabled || backgroundThread) return;
     const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
+  }, [backgroundThread, shortcutsEnabled]);
   const autoMergeKey = `${pullRequestKey}:${detail?.autoMergeMethod ?? ""}`;
   const [seenAutoMergeKey, setSeenAutoMergeKey] = useState<string | null>(null);
   if (seenAutoMergeKey !== autoMergeKey) {
@@ -666,10 +706,15 @@ export function PullRequestDetailPanel({
       : (sourceControlClients.parseChangeRequestUrl(detail.url)?.link.repositoryUrl ?? null);
   const hostClient = sourceControlClients.get(detail?.provider);
   const openOnHostText = openOnHostLabel(hostClient, undefined, resolve);
-  const markdownContext = pullRequestMarkdownContext(detail, threadRef);
+  const markdownContext = pullRequestMarkdownContext(
+    detail?.provider ?? null,
+    detail?.url ?? null,
+    detail?.repository ?? null,
+    threadRef,
+  );
   const authorProfileUrl =
     detail?.author && repositoryUrl !== null
-      ? hostClient.authorProfileUrl(detail.author.login, repositoryUrl)
+      ? hostClient.authorProfileUrl(detail.author, repositoryUrl)
       : null;
   const checkoutCommand = handoffSummary
     ? pullRequestCheckoutCommand(
@@ -715,10 +760,15 @@ export function PullRequestDetailPanel({
       : gt`Checking stack membership…`;
   const activityPending = activityQuery.isPending && activity === null;
   const activityError = activity === null ? activityQuery.error : null;
+  // Reads only the refresh functions: the query views are new whenever a read starts or settles,
+  // and this goes to every comment's reaction bar and resolve button.
+  const { refresh: refreshDetailQuery } = detailQuery;
+  const { refresh: refreshActivityQuery } = activityQuery;
+  const { refresh: refreshNativeStack } = nativeStackQuery;
   const refreshDetail = () => {
-    detailQuery.refresh();
-    activityQuery.refresh();
-    nativeStackQuery.refresh();
+    refreshDetailQuery();
+    refreshActivityQuery();
+    refreshNativeStack();
   };
   const [refreshToken, setRefreshToken] = useState(0);
   const seenHeadKey = `${environmentId}:${pullRequestKey}`;
@@ -1102,7 +1152,7 @@ export function PullRequestDetailPanel({
     }
     setHandoff(kind);
     // Dismissing the loading toast cancels the handoff before it touches a draft.
-    let cancelled = false;
+    const cancel = new AbortController();
     const toastId = toastManager.add({
       type: "loading",
       title: m(
@@ -1116,7 +1166,7 @@ export function PullRequestDetailPanel({
         )} checkout...`,
       ),
       onClose: () => {
-        cancelled = true;
+        cancel.abort();
       },
     });
     const projectRef = scopeProjectRef(
@@ -1130,7 +1180,7 @@ export function PullRequestDetailPanel({
       (session) => session,
       () => null,
     );
-    if (cancelled) {
+    if (cancel.signal.aborted) {
       setHandoff(null);
       return;
     }
@@ -1143,21 +1193,28 @@ export function PullRequestDetailPanel({
       });
       return;
     }
+    const checkout = prepareThread.run({
+      reference: handoffSummary.url,
+      mode,
+      threadId: opened.threadId,
+    });
     const prepared = await prepareDraftCheckout(
       opened.draftId,
       projectRef,
-      prepareThread.run({
-        reference: handoffSummary.url,
-        mode,
-        threadId: opened.threadId,
-      }),
-      () => cancelled,
+      mode,
+      checkout,
+      cancel.signal,
     );
-    setHandoff(null);
-    if (cancelled || prepared._tag === "Cancelled") {
-      if (!cancelled) toastManager.close(toastId);
+    if (cancel.signal.aborted || prepared._tag === "Cancelled") {
+      if (!cancel.signal.aborted) toastManager.close(toastId);
+      // Dismissal frees the draft, but the server checkout runs on and a retry would race it.
+      void checkout.then(
+        () => setHandoff(null),
+        () => setHandoff(null),
+      );
       return;
     }
+    setHandoff(null);
     if (prepared._tag === "Failure") {
       toastManager.update(toastId, {
         type: "error",
@@ -1505,6 +1562,13 @@ export function PullRequestDetailPanel({
     />
   );
 
+  // The summary renders every comment; these change with every query state, and a new handler
+  // would re-render that whole tree. They are only called from events.
+  const settleRevealStable = useStableCallback(settleReveal);
+  const startFixFindingStable = useStableCallback(startFixFinding);
+  const addCommentToChatStable = useStableCallback(addCommentToChat);
+  const refreshFromHostStable = useStableCallback(refreshFromHost);
+
   if (detailQuery.isPending && !detail) {
     return (
       <PullRequestDetailGhost
@@ -1520,12 +1584,12 @@ export function PullRequestDetailPanel({
         {...(onClose ? { onClose } : {})}
         actions={
           handoffSummary ? (
-            <TooltipProvider delay={150} closeDelay={150} timeout={400}>
+            <>
               {handoffSummary.state === "open" && handoffSummary.mergeability === "conflicting"
                 ? resolveConflictsControl
                 : null}
               {checkoutControl}
-            </TooltipProvider>
+            </>
           ) : undefined
         }
       />
@@ -1563,7 +1627,7 @@ export function PullRequestDetailPanel({
         />
         <div className="mr-4 flex h-7 shrink-0 select-none items-center justify-end gap-1">
           {detail ? (
-            <TooltipProvider delay={150} closeDelay={150} timeout={400}>
+            <>
               {context === "page" ? (
                 <PullRequestThreadLinks
                   display="count"
@@ -1626,6 +1690,7 @@ export function PullRequestDetailPanel({
                 environmentId={environmentId}
                 reference={reference}
                 detail={detail}
+                observedAt={observedAt}
                 terminology={terminology}
                 threadRef={threadRef}
                 linkThreadRef={
@@ -1663,7 +1728,7 @@ export function PullRequestDetailPanel({
                 openOnHostText={openOnHostText}
                 copyReference={copyReference}
               />
-            </TooltipProvider>
+            </>
           ) : null}
           {onClose ? (
             <Button
@@ -1710,6 +1775,7 @@ export function PullRequestDetailPanel({
                     <PullRequestActorLabel
                       actor={detail.author}
                       profileUrl={authorProfileUrl}
+                      threadRef={threadRef}
                       variant="avatar"
                       className="shrink-0"
                     />
@@ -1725,6 +1791,7 @@ export function PullRequestDetailPanel({
                       stacked={isStackedPullRequest}
                       pending={actionPending}
                       onUpdate={(method) => void perform("update-branch", undefined, method)}
+                      hidden={!condensed}
                       iconClassName="size-3"
                     />
                     <ArrowLeftIcon
@@ -1734,16 +1801,14 @@ export function PullRequestDetailPanel({
                       })`receives changes from`}
                       className="size-3 shrink-0 opacity-60"
                     />
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <code className="flex min-w-0 flex-1">
-                            <MiddleTruncate value={detail.headBranch} showTitle={false} />
-                          </code>
-                        }
-                      />
-                      <TooltipPopup side="top">{detail.headBranch}</TooltipPopup>
-                    </Tooltip>
+                    <SharedTooltipTrigger
+                      render={
+                        <code className="flex min-w-0 flex-1">
+                          <MiddleTruncate value={detail.headBranch} showTitle={false} />
+                        </code>
+                      }
+                      label={detail.headBranch}
+                    />
                   </span>
                   <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">
                     <span
@@ -1799,7 +1864,11 @@ export function PullRequestDetailPanel({
                   />
                 }
                 author={
-                  <PullRequestActorLabel actor={detail.author} profileUrl={authorProfileUrl} />
+                  <PullRequestActorLabel
+                    actor={detail.author}
+                    profileUrl={authorProfileUrl}
+                    threadRef={threadRef}
+                  />
                 }
                 updated={
                   <span>
@@ -1816,7 +1885,11 @@ export function PullRequestDetailPanel({
                     <PullRequestCopyableCode
                       key={checkoutCommand}
                       value={checkoutCommand}
-                      target={`${terminology.singular} checkout command`}
+                      target={{
+                        target: `${terminology.singular} checkout command`,
+                        unavailableMessage: msg`Clipboard API is unavailable while copying ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} checkout command.`,
+                        failureMessage: msg`Failed to copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} checkout command to the clipboard.`,
+                      }}
                       copyLabel={gt`Copy checkout command`}
                       copiedLabel={gt`Checkout command copied`}
                       className="ml-auto font-mono"
@@ -1832,13 +1905,20 @@ export function PullRequestDetailPanel({
                     stacked={isStackedPullRequest}
                     pending={actionPending}
                     onUpdate={(method) => void perform("update-branch", undefined, method)}
+                    hidden={condensed}
                   />
                 }
                 head={
                   <PullRequestCopyableCode
                     key={detail.headBranch}
                     value={detail.headBranch}
-                    target="branch name"
+                    target={{
+                      target: "branch name",
+                      unavailableMessage: msg(
+                        "Clipboard API is unavailable while copying branch name.",
+                      ),
+                      failureMessage: msg("Failed to copy branch name to the clipboard."),
+                    }}
                     copyLabel={gt`Copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} branch`}
                     copiedLabel={gt`Branch name copied`}
                   />
@@ -1860,7 +1940,7 @@ export function PullRequestDetailPanel({
         </div>
 
         {unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
-          <div className="px-4 pb-2">
+          <div className="col-span-2 px-4 pb-2">
             <Alert variant="warning">
               <TriangleAlertIcon />
               <AlertDescription>
@@ -1889,11 +1969,7 @@ export function PullRequestDetailPanel({
             tabs={visibleTabs}
             value={tab}
             onValueChange={selectTab}
-            onTabIntent={(item) => {
-              if (item !== "code") return;
-              void loadCodeTab();
-              setCodeIntentKey(pullRequestKey);
-            }}
+            onTabIntent={handleTabIntent}
           >
             {tab === "summary" ? (
               showsApproveWorkflows ? (
@@ -1978,9 +2054,15 @@ export function PullRequestDetailPanel({
                       )}
                     >
                       <PullRequestReviewOutcomeIcon outcome="approved" className="size-3" />
-                      {approvalCount.toLocaleString()}
+                      <span aria-hidden>{approvalCount.toLocaleString()}</span>
                       <span className="sr-only">
-                        {gt`${plural({ count: approvalCount }, { one: "approval", other: "approvals" })}`}
+                        {gt`${plural(
+                          { count: approvalCount },
+                          {
+                            one: part`${{ formatted: approvalCount.toLocaleString() }} approval`,
+                            other: part`${{ formatted: approvalCount.toLocaleString() }} approvals`,
+                          },
+                        )}`}
                       </span>
                     </span>
                   ) : null}
@@ -2023,7 +2105,9 @@ export function PullRequestDetailPanel({
             compensationRef.current = { tab, scroller, target: top - chromeDelta };
             next = true;
           }
-          if (next !== previous) setCondensedByTab({ ...condensedByTab, [tab]: next });
+          if (next === previous) return;
+          if (tab === "summary") summaryCondensedByScopeKey.set(tabScopeKey, next);
+          setCondensedByTab({ ...condensedByTab, [tab]: next });
         }}
       >
         {detailQuery.error && !detail ? (
@@ -2054,6 +2138,7 @@ export function PullRequestDetailPanel({
               ? {
                   host: {
                     url: unavailableHostUrl,
+                    threadRef,
                     openLabel: openOnHostLabel(
                       sourceControlClients.get(repositoryIdentity?.provider),
                       undefined,
@@ -2070,21 +2155,22 @@ export function PullRequestDetailPanel({
                 <PullRequestSummaryTab
                   scrollerRef={scrollerRefs.summary}
                   revealUrl={tab === "summary" ? revealUrl : undefined}
-                  onRevealSettled={settleReveal}
+                  onRevealSettled={settleRevealStable}
                   environmentId={environmentId}
                   threadRef={threadRef}
                   reference={reference}
                   detail={detail}
+                  observedAt={observedAt}
                   activityPending={activityPending}
                   checksStale={checksStale}
                   activityError={activityError}
                   pendingFinding={handoff}
                   fixFindingLabel={handoffLabels.fixFinding}
                   fixCheckLabel={handoffLabels.fixCheck}
-                  {...(canFixFindings ? { onFixFinding: startFixFinding } : {})}
-                  {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
+                  {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
+                  {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                   onRefresh={refreshDetail}
-                  onRefreshChecks={refreshFromHost}
+                  onRefreshChecks={refreshFromHostStable}
                 />
               </div>
             ) : null}
@@ -2173,6 +2259,7 @@ export function PullRequestDetailPanel({
                     scrollerRef={scrollerRefs.code}
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
+                    threadRef={threadRef}
                     reference={reference}
                     detail={detail}
                     selectedCommitOid={selectedCodeCommitOid}

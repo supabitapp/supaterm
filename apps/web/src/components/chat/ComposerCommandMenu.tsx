@@ -23,6 +23,7 @@ import {
   SettingsIcon,
   UserIcon,
 } from "@supaterm/icons";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ComposerSlashCommand, ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
@@ -35,7 +36,6 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 export type ComposerCommandItem =
   | {
@@ -142,7 +142,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     }
   }, [props.activeItemId, props.listId]);
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- focus leaving the composer must close the portaled tooltip too
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a modal or outside focus must close the portaled tooltip too
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -157,9 +157,20 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     const onFocusOut = (event: FocusEvent) => {
       if (isOwn(event.target) && !isOwn(event.relatedTarget)) setDescriptionDismissed(true);
     };
+    const observer = new MutationObserver(() => {
+      if (list.closest(HIDDEN_BY_MODAL)) setDescriptionDismissed(true);
+    });
+    observer.observe(doc.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-hidden", "inert"],
+    });
     doc.addEventListener("focusin", onFocusIn, { capture: true, signal: ac.signal });
     doc.addEventListener("focusout", onFocusOut, { capture: true, signal: ac.signal });
-    return () => ac.abort();
+    return () => {
+      observer.disconnect();
+      ac.abort();
+    };
   }, [props.listId]);
 
   return (
@@ -174,8 +185,18 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     >
       <ComposerBanner.Surface
         ref={listRef}
-        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=command-item]:rounded-lg **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
+        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
         data-composer-command-drawer="true"
+        onScrollCapture={(event) => {
+          // Keeping the highlighted row in view must not close the tooltip it just opened.
+          if (
+            event.target instanceof HTMLElement &&
+            event.target.scrollTop === highlightScrollTopRef.current
+          ) {
+            return;
+          }
+          setDescriptionDismissed(true);
+        }}
       >
         {props.items.length > 0 ? (
           <CommandList
@@ -183,7 +204,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             aria-label={
               props.triggerKind ? m(LISTBOX_LABEL_BY_TRIGGER[props.triggerKind]) : undefined
             }
-            className="max-h-72 min-h-0 scroll-pb-6"
+            className="min-h-0 scroll-pb-6"
+            scrollAreaClassName="max-h-72"
           >
             <CommandGroup>
               {props.items.map((item) => (

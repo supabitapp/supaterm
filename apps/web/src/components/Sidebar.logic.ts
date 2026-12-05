@@ -14,8 +14,10 @@ import {
 } from "@supaterm/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@supaterm/contracts/settings";
 import {
+  isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
   resolveThreadRowStatus,
+  type ThreadRowConnectionStatus,
   type ThreadRowStatus,
 } from "@supaterm/client-runtime/state/thread-row-status";
 import {
@@ -618,7 +620,9 @@ export interface ThreadStatusPill {
     | "Failed"
     | "Pending Approval"
     | "Awaiting Input"
-    | "Waiting";
+    | "Waiting"
+    | "Reconnecting"
+    | "Offline";
   colorClass: string;
   dotClass: string;
   pulse: boolean;
@@ -626,11 +630,17 @@ export interface ThreadStatusPill {
 
 type ThreadStatusInput = Pick<
   SidebarThreadSummary,
-  "hasPendingApprovals" | "hasPendingUserInput" | "pendingSubagentRequest" | "latestRun" | "runtime"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "pendingSubagentRequest"
+  | "latestRun"
+  | "runtime"
+  | "connectionPhase"
+  | "remoteWorking"
+  | "blockedOnThreadWait"
 > & {
   lastVisitedAt?: string | null | undefined;
-  pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
-  blockedOnThreadWait?: boolean | undefined;
+  pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"];
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -951,8 +961,8 @@ export function resolveWindowTitleThreadStatus(
 }
 
 export type SidebarV2TopStatusKind =
+  | ThreadRowConnectionStatus
   | "approval"
-  | "connecting"
   | "ready"
   | "failed"
   | "limited"
@@ -962,12 +972,11 @@ export type SidebarV2TopStatusKind =
   | "working";
 
 export function resolveSidebarV2TopStatus(input: {
-  readonly environmentConnected: boolean;
   readonly status: SidebarThreadStatus;
   readonly isUnread: boolean;
   readonly isWoke: boolean;
 }): SidebarV2TopStatusKind | null {
-  if (!input.environmentConnected) return "connecting";
+  if (isThreadRowConnectionStatus(input.status)) return input.status;
   if (input.status === "preparing" || input.status === "working") {
     return "working";
   }
@@ -1025,20 +1034,11 @@ export function pullRequestMatchesSearchQuery(
 
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
-  environmentConnected?: boolean;
 }): ThreadStatusPill | null {
   const { thread } = input;
+  const rowStatus = resolveThreadRowStatus(thread);
 
-  if (input.environmentConnected === false) {
-    return {
-      label: msg("Connecting"),
-      colorClass: "text-secondary-label",
-      dotClass: "bg-secondary-label",
-      pulse: false,
-    };
-  }
-
-  if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
+  if (rowStatus === "approval") {
     return {
       label: msg("Pending Approval"),
       colorClass: "text-amber-600 dark:text-amber-300/90",
@@ -1047,7 +1047,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
+  if (rowStatus === "input") {
     return {
       label: msg("Awaiting Input"),
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
@@ -1056,7 +1056,22 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
+  if (isThreadRowConnectionStatus(rowStatus)) {
+    return {
+      label:
+        rowStatus === "connecting"
+          ? msg("Connecting")
+          : rowStatus === "reconnecting"
+            ? msg("Reconnecting")
+            : msg("Offline"),
+      colorClass: "text-sidebar-muted-foreground",
+      dotClass: "bg-sidebar-muted-foreground",
+      pulse: false,
+    };
+  }
+
   if (
+    thread.remoteWorking ||
     (thread.runtime?.status === "running" && thread.blockedOnThreadWait !== true) ||
     thread.runtime?.status === "waiting"
   ) {

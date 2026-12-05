@@ -46,15 +46,20 @@ import {
 } from "./composerContextReferences";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
-import { clampPageTitle, clampPageUrl, normalizeElementContextSelection } from "./elementContext";
+import {
+  clampOptionalShortString,
+  clampPageTitle,
+  clampPageUrl,
+  normalizeElementContextSelection,
+} from "./elementContext";
 import {
   formatTerminalContextLabel,
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import { msg, select } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mFallback, msg, plural as gtPlural, part, select } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
 const PREVIEW_LABEL_MAX_CHARS = 48;
@@ -116,6 +121,87 @@ export function reviewCommentContextLabel(
   const sectionPullRequest = /^pull-request:(\d+)$/u.exec(comment.sectionId)?.[1];
   const prefix = sectionPullRequest === undefined ? "" : `#${sectionPullRequest} `;
   return `${prefix}${basename(comment.filePath)} ${rangeLabel}`;
+}
+
+const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
+  ["File comment", msg("File comment")],
+  ["Review guide", msg("Review guide")],
+]);
+
+/** A stored review comment `sectionTitle` for display; the record itself stays English. */
+export function reviewCommentSectionText(sectionTitle: string, resolve: MessageResolver): string {
+  const known = REVIEW_SECTION_TITLES.get(sectionTitle);
+  if (known !== undefined) return resolve(known);
+  const number = /^PR #(\d+) review$/u.exec(sectionTitle)?.[1];
+  return number === undefined ? sectionTitle : resolve(msg`PR #${{ number }} review`);
+}
+
+/** A stored `rangeLabel` such as "+12 to +15" or "L3 to L9" for display. */
+export function reviewCommentRangeText(rangeLabel: string, resolve: MessageResolver): string {
+  const range = /^([+-]?L?\d+) to ([+-]?L?\d+)$/u.exec(rangeLabel);
+  return range === null
+    ? rangeLabel
+    : resolve(
+        msg({
+          context: "a range of lines in a file or diff",
+        })`${{ start: range[1]! }} to ${{ end: range[2]! }}`,
+      );
+}
+
+/** A preview annotation record's `targetSummary` rebuilt in the UI language when it has counts. */
+export function previewAnnotationTargetText(
+  record: Pick<
+    PreviewAnnotationContextRecord,
+    "targetSummary" | "elementIds" | "regionCount" | "strokeCount"
+  >,
+  resolve: MessageResolver,
+): string {
+  const parts: string[] = [];
+  // The stored summary also counts selected elements whose details failed to normalize.
+  const summaryElements = /^(\d+) selected elements?\b/.exec(record.targetSummary)?.[1];
+  const elements =
+    summaryElements === undefined ? (record.elementIds?.length ?? 0) : Number(summaryElements);
+  if (elements > 0) {
+    parts.push(
+      resolve(
+        msg`${gtPlural(
+          { count: elements },
+          {
+            one: part`${{ count: elements }} selected element`,
+            other: part`${{ count: elements }} selected elements`,
+          },
+        )}`,
+      ),
+    );
+  }
+  if ((record.regionCount ?? 0) > 0) {
+    parts.push(
+      resolve(
+        msg`${gtPlural(
+          { count: record.regionCount! },
+          {
+            one: part`${{ count: record.regionCount! }} marked region`,
+            other: part`${{ count: record.regionCount! }} marked regions`,
+          },
+        )}`,
+      ),
+    );
+  }
+  if ((record.strokeCount ?? 0) > 0) {
+    parts.push(
+      resolve(
+        msg`${gtPlural(
+          { count: record.strokeCount! },
+          {
+            one: part`${{ count: record.strokeCount! }} drawing`,
+            other: part`${{ count: record.strokeCount! }} drawings`,
+          },
+        )}`,
+      ),
+    );
+  }
+  // Older records carry only the English summary.
+  return parts.length === 0 ? record.targetSummary : parts.join(", ");
 }
 
 export function isPullRequestSummaryContext(comment: ReviewCommentPresentation): boolean {
@@ -217,7 +303,7 @@ export function pullRequestContextKindLabel(
 
 export function previewAnnotationContextLabel(
   annotation: PreviewAnnotationPayload,
-  resolve: MessageResolver = m,
+  resolve?: MessageResolver,
 ): string {
   const comment = annotation.comment.trim().replace(/\s+/g, " ");
   if (comment) {
@@ -226,9 +312,10 @@ export function previewAnnotationContextLabel(
     const previous = comment.charCodeAt(end - 1);
     const next = comment.charCodeAt(end);
     if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) end -= 1;
-    return `${comment.slice(0, end)}…`;
+    return `${comment.slice(0, end).trimEnd()}…`;
   }
-  return annotation.pageTitle?.trim() || resolve(msg("Preview annotation"));
+  const fallback = msg("Preview annotation");
+  return annotation.pageTitle?.trim() || (resolve ?? mFallback)(fallback);
 }
 
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {
@@ -436,7 +523,10 @@ export function previewAnnotationContextRecord(
           elementIds: targets.map((target) => target.id),
         }
       : {}),
-    styleChangeDetails: annotation.styleChanges.map((change) => ({ ...change })),
+    styleChangeDetails: annotation.styleChanges.map((change) => ({
+      ...change,
+      selector: clampOptionalShortString(change.selector),
+    })),
     ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
     ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
     ...(options?.screenshotContextId !== undefined
@@ -491,6 +581,17 @@ export function uploadedAttachmentContextRecord(
   return attachmentId === undefined
     ? null
     : attachmentContextRecord({ attachment, attachmentId, contextId });
+}
+
+/** A clipboard record pastes from the server id, or from local bytes until it has one. */
+export function copyableAttachmentContextRecord(
+  attachment: Extract<ComposerContextAttachment, { file: unknown }>,
+  upload: AttachmentUploadState | undefined,
+): ImageContextRecord | FileContextRecord | null {
+  return (
+    uploadedAttachmentContextRecord(attachment, upload) ??
+    (attachment.file ? attachmentContextRecord({ attachment, attachmentId: attachment.id }) : null)
+  );
 }
 
 export function attachmentContextRecord(
@@ -572,7 +673,13 @@ export function selectedMessageContextFragment(input: {
   const selectedIds = new Set(
     collectComposerContextReferences(input.markdown).map((occurrence) => occurrence.contextId),
   );
-  const records = input.records.filter((record) => selectedIds.has(record.contextId));
+  const retainedIds = new Set(selectedIds);
+  for (const record of input.records) {
+    const known = asKnownContextRecord(record);
+    if (known?.kind !== "preview-annotation" || !known.screenshotContextId) continue;
+    if (selectedIds.has(known.contextId)) retainedIds.add(known.screenshotContextId);
+  }
+  const records = input.records.filter((record) => retainedIds.has(record.contextId));
   if (records.length === 0) return null;
   return encodeComposerContextFragment({
     version: 1,

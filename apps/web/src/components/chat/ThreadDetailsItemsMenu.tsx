@@ -5,7 +5,9 @@ import {
 } from "../../hooks/useSettings";
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
   setThreadDetailsItem,
@@ -17,6 +19,7 @@ import { T, useMessages } from "gt-react";
 export function ThreadDetailsItemsMenuItems() {
   const m = useMessages();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
+  const order = useClientSettings(resolveThreadDetailsOrder);
   return (
     <>
       <MenuGroup>
@@ -39,7 +42,9 @@ export function ThreadDetailsItemsMenuItems() {
       </MenuGroup>
       <MenuSeparator />
       <MenuItem
-        disabled={isDefaultThreadDetailsVisibility(visibility)}
+        disabled={
+          isDefaultThreadDetailsVisibility(visibility) && isDefaultThreadDetailsOrder(order)
+        }
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
         <T>Reset to default</T>

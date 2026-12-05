@@ -41,6 +41,7 @@ vi.mock("react-native", () => {
   };
 });
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -135,7 +136,7 @@ it.effect(
         act(() => loadEarlier().click());
         yield* renderNext;
         expect(container.textContent).not.toContain(pageError);
-        expect(loadEarlier("Loading earlier…").disabled).toBe(true);
+        expect(loadEarlier().disabled).toBe(true);
       } finally {
         act(() => root.unmount());
         vi.unstubAllGlobals();
@@ -231,7 +232,7 @@ it("shows a linked file search's pattern, not its raw item JSON, like the thread
     "TODO",
     (row) => {
       expect(row.textContent).toContain("pattern: TODO");
-      expect(row.textContent).toContain("src/app.ts:3\n// TODO tidy");
+      expect(row.textContent).toContain("3: // TODO tidy");
       expect(row.textContent).not.toContain("sourceItemId");
     },
   );

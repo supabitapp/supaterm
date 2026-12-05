@@ -3,7 +3,7 @@ import { type EnvironmentContextRecord, resolveEnvironmentMachineKind } from "@s
 import { useEnvironment } from "~/state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useGT } from "gt-react";
 
 /**
@@ -18,25 +18,21 @@ export function EnvironmentContextChip(props: {
   const environment = useEnvironment(props.record.environmentId);
   const label = environment?.label.trim() || props.record.label;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ContextChip
-            kind="environment"
-            tabIndex={0}
-            aria-label={gt`Machine, ${{ label }}`}
-            data-markdown-copy={props.copyMarkdown}
-          >
-            <EnvironmentMachineIcon
-              kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
-            />
-            <ContextChipLabel>{label}</ContextChipLabel>
-          </ContextChip>
-        }
-      />
-      <TooltipPopup side="top">
-        {environment ? gt`Supaterm environment` : gt`Machine not in this app`}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <ContextChip
+          kind="environment"
+          tabIndex={0}
+          aria-label={gt`Machine, ${{ label }}`}
+          data-markdown-copy={props.copyMarkdown}
+        >
+          <EnvironmentMachineIcon
+            kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
+          />
+          <ContextChipLabel>{label}</ContextChipLabel>
+        </ContextChip>
+      }
+      label={environment ? gt`Supaterm environment` : gt`Machine not in this app`}
+    />
   );
 }

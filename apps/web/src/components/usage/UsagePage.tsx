@@ -3,6 +3,7 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
+import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Atom } from "effect/reactivity";
 import {
   USAGE_CONTRACT_VERSION,
@@ -15,7 +16,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { refreshUsageLimits } from "@supaterm/client-runtime/state/usage";
+import { environmentIdsKey, refreshUsageLimits } from "@supaterm/client-runtime/state/usage";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -47,7 +48,6 @@ import {
   formatCount,
   formatDateTimeShort,
   formatDayShort,
-  formatHourShort,
   formatPercent,
   formatTokens,
   formatUsd,
@@ -78,12 +78,14 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
 import { SpeedPremium, UsageModelDialog } from "./UsageModelDialog";
 import { UsageShareBar } from "./UsageShareBar";
 import {
+  breakdownHourLabel,
   costTypeSegments,
   modelShare,
   sortModelsByTokens,
@@ -230,6 +232,7 @@ export function UsagePage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
+  const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
@@ -258,6 +261,15 @@ export function UsagePage() {
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
+
+  const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
+    environment.accessRequests.map((request) => ({
+      environmentId: environment.environmentId,
+      environmentLabel: environment.label,
+      instanceId: request.instanceId,
+      driver: request.driver,
+    })),
+  );
 
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
@@ -289,7 +301,7 @@ export function UsagePage() {
           if (presentation.connection.phase === "connected" && presentation.serverConfig !== null) {
             return refreshUsageLimits(
               environmentId,
-              () => refreshProviders({ environmentId, input: {} }),
+              () => refreshProviders({ environmentId, input: { limitsOnly: true } }),
               automatic,
             );
           }
@@ -310,6 +322,12 @@ export function UsagePage() {
       return;
 
     const command = resolveUsageShortcut(event, keybindings);
+    if (command === "usage.open") {
+      event.preventDefault();
+      event.stopPropagation();
+      modalActionsRef.current?.close();
+      return;
+    }
     const metricOption = METRIC_OPTIONS.find((option) => option.command === command);
     const periodOption = WINDOW_OPTIONS.find((option) => option.command === command);
     if (!metricOption && !periodOption) return;
@@ -320,7 +338,7 @@ export function UsagePage() {
     if (periodOption && !showingLimits) selectWindow(periodOption.days);
   });
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window capture keydown listener for usage metric and period shortcuts
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window capture keydown listener for usage metric, period, and close shortcuts
   useEffect(() => {
     globalThis.window.addEventListener("keydown", onUsageKeyDown, true);
     return () => globalThis.window.removeEventListener("keydown", onUsageKeyDown, true);
@@ -354,16 +372,15 @@ export function UsagePage() {
       setIsRefreshing(false);
     });
   };
-  const connectedLimitsEnvironments = [...presentations]
-    .flatMap(([environmentId, presentation]) =>
+  const connectedLimitsEnvironments = environmentIdsKey(
+    [...presentations].flatMap(([environmentId, presentation]) =>
       presentation.connection.phase === "connected" &&
       presentation.serverConfig !== null &&
       (selectedEnvironmentIds === null || selectedEnvironmentIds.has(environmentId))
         ? [environmentId]
         : [],
-    )
-    .sort()
-    .join(",");
+    ),
+  );
   const autoRefreshLimits = useEffectEvent(() => {
     void refreshLimits(true);
   });
@@ -543,7 +560,7 @@ export function UsagePage() {
   );
 
   return (
-    <AppRouteModal label={gt`Usage`}>
+    <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
@@ -552,7 +569,9 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
-            {selectedEnvironments.length === 0 ? (
+            {accessPrompts.length > 0 ? (
+              <UsageAccessQuestion prompts={accessPrompts} />
+            ) : selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {environments.length === 0
                   ? showingLimits
@@ -574,8 +593,9 @@ export function UsagePage() {
               <div className="space-y-2 py-12 text-center text-sm text-muted-foreground">
                 {selectedEnvironments.map((environment) => (
                   <p key={environment.environmentId}>
-                    {selectedEnvironments.length > 1 ? `${environment.label}: ` : null}
-                    {environment.error}
+                    {selectedEnvironments.length > 1
+                      ? gt`${{ environment: environment.label }}: ${{ error: environment.error }}`
+                      : environment.error}
                   </p>
                 ))}
               </div>
@@ -601,7 +621,7 @@ export function UsagePage() {
       {showingLimits ? null : (
         <UsageModelDialogHost
           models={merged.models}
-          environments={selectedEnvironments}
+          environments={shown?.environments ?? selectedEnvironments}
           metric={metric === "tokens" ? "tokens" : "cost"}
           chartWindow={{
             days,
@@ -656,6 +676,7 @@ function UsageOverview({
   readonly onSelectModel: (key: string) => void;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const [breakdown, setBreakdown] = useState<"model" | "time">("model");
   const shownHourly = shownWindow.resolution === "hour";
@@ -713,12 +734,20 @@ function UsageOverview({
                 figureClass(loadingPartial),
               )}
             >
-              {metric === "cost" ? formatUsd(merged.costUsd) : formatTokens(merged.totalTokens)}
+              {metric === "cost"
+                ? formatUsd(merged.costUsd, locale)
+                : formatTokens(merged.totalTokens)}
             </p>
             <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <span>
                 <span className={figureClass(loadingPartial)}>
-                  {gt`${plural({ count: merged.sessions }, { one: part`${{ formatted: formatCount(merged.sessions) }} session`, other: part`${{ formatted: formatCount(merged.sessions) }} sessions` })}`}
+                  {gt`${plural(
+                    { count: merged.sessions },
+                    {
+                      one: part`${{ formatted: formatCount(merged.sessions, locale) }} session`,
+                      other: part`${{ formatted: formatCount(merged.sessions, locale) }} sessions`,
+                    },
+                  )}`}
                 </span>
                 {metric === "cost" && ` · ${gt`API estimate`}`}
               </span>
@@ -755,7 +784,11 @@ function UsageOverview({
             const totals = merged.providers.find((entry) => entry.provider === provider);
             const share = metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
             const providerSessions = totals?.sessions ?? 0;
-            const sessionLabel = gt`${plural({ count: providerSessions }, { one: part`${{ formatted: formatCount(providerSessions) }} session`, other: part`${{ formatted: formatCount(providerSessions) }} sessions` })}`;
+            const formatted = formatCount(providerSessions, locale);
+            const sessionLabel = gt`${plural(
+              { count: providerSessions },
+              { one: part`${{ formatted }} session`, other: part`${{ formatted }} sessions` },
+            )}`;
             const providerLoading = loadingProviders.has(provider);
             const awaitingData = providerLoading && !providersWithData.has(provider);
             return (
@@ -792,7 +825,7 @@ function UsageOverview({
                     {awaitingData
                       ? "-"
                       : metric === "cost"
-                        ? formatUsd(totals?.costUsd ?? 0)
+                        ? formatUsd(totals?.costUsd ?? 0, locale)
                         : formatTokens(totals?.totalTokens ?? 0)}
                   </dd>
                 </dl>
@@ -804,8 +837,14 @@ function UsageOverview({
                   )}
                 >
                   {metric === "cost"
-                    ? gt`${{ share: formatPercent(share) }} of cost · ${{ tokens: formatTokens(totals?.totalTokens ?? 0) }} tokens`
-                    : gt`${{ share: formatPercent(share) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0) }}`}
+                    ? gt`${{ share: formatPercent(share) }} of cost · ${{ tokens: formatTokens(totals?.totalTokens ?? 0) }} ${plural(
+                        { n: Math.round(totals?.totalTokens ?? 0) },
+                        {
+                          one: "token",
+                          other: "tokens",
+                        },
+                      )}`
+                    : gt`${{ share: formatPercent(share) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0, locale) }}`}
                 </p>
               </div>
             );
@@ -866,7 +905,7 @@ function UsageOverview({
           <Metric
             loading={loadingPartial}
             label={gt`Cache savings`}
-            value={formatUsd(merged.costQuality.cacheSavingsUsd)}
+            value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
           />
         </dl>
       </section>
@@ -886,13 +925,13 @@ function UsageOverview({
               <UsageShareBar
                 label={gt`Cost by type`}
                 segments={costTypeSegments(merged.categoryCost)}
-                format={formatUsd}
+                format={(value: number) => formatUsd(value, locale)}
               />
               {merged.speedCost.fast + merged.speedCost.ultrafast > 0 ? (
                 <UsageShareBar
                   label={gt`Cost by speed`}
                   segments={speedCostSegments(merged.speedCost)}
-                  format={formatUsd}
+                  format={(value: number) => formatUsd(value, locale)}
                   aside={<SpeedPremium premiumUsd={merged.speedCost.premium} />}
                 />
               ) : null}
@@ -997,7 +1036,7 @@ function UsageOverview({
                             <T>Unpriced</T>
                           </span>
                         ) : (
-                          formatUsd(model.costUsd)
+                          formatUsd(model.costUsd, locale)
                         )}
                       </td>
                       <td className={cn("hidden py-2.5 pl-6 sm:table-cell", rowFigures)}>
@@ -1057,8 +1096,14 @@ function UsageOverview({
                     >
                       <td className="py-2 pl-2 text-foreground">
                         {"hourStart" in period
-                          ? formatHourShort(period.hourStart, shownWindow.timeZone, hour12)
-                          : formatDayShort(period.day)}
+                          ? breakdownHourLabel(
+                              period.hourStart,
+                              hours,
+                              shownWindow.timeZone,
+                              hour12,
+                              locale,
+                            )
+                          : formatDayShort(period.day, locale)}
                       </td>
                       {activeProviders.map((provider) => (
                         <td
@@ -1068,7 +1113,7 @@ function UsageOverview({
                             figureClass(loadingProviders.has(provider)),
                           )}
                         >
-                          {formatUsd(period.byProvider.get(provider)?.costUsd ?? 0)}
+                          {formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
                         </td>
                       ))}
                       <td
@@ -1077,7 +1122,7 @@ function UsageOverview({
                           figureClass(loadingPartial),
                         )}
                       >
-                        {formatUsd(period.costUsd)}
+                        {formatUsd(period.costUsd, locale)}
                       </td>
                       <td
                         className={cn(
@@ -1215,7 +1260,13 @@ function UsageEnvironmentFilter({
     ? gt`All environments`
     : selectedEnvironments.length === 1
       ? selectedEnvironments[0]!.label
-      : `${selectedEnvironments.length} environments`;
+      : gt`${plural(
+          { count: selectedEnvironments.length },
+          {
+            one: part`${{ count: selectedEnvironments.length }} environments`,
+            other: part`${{ count: selectedEnvironments.length }} environments`,
+          },
+        )}`;
   const hasIssue =
     selectedEnvironments.some((environment) => environment.error !== null) ||
     contractMismatches.length > 0;
@@ -1341,7 +1392,13 @@ function UsageProviderFilter({
         ? gt`No providers`
         : visible.length === 1
           ? PROVIDER_PRESENTATION[visible[0]!].label
-          : `${visible.length} providers`;
+          : gt`${plural(
+              { count: visible.length },
+              {
+                one: part`${{ count: visible.length }} providers`,
+                other: part`${{ count: visible.length }} providers`,
+              },
+            )}`;
 
   return (
     <Menu>

@@ -49,6 +49,7 @@ import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
+  type ScopedThreadRef,
   type ThreadId,
   MessageId,
   type ToolActivityIcon,
@@ -57,6 +58,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toolActivityFaviconUrl } from "@supaterm/shared/favicon";
@@ -65,12 +67,14 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SupatermIcon } from "../../components/SupatermIcon";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { cn } from "../../lib/cn";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
 import {
   type ThreadFeedActivity,
   workEntryRowDisplay,
   workEntryRowLabel,
 } from "../../lib/threadActivity";
+import { threadReadTarget } from "@supaterm/client-runtime/work-log/item-detail";
 import {
   resolveThreadWorkGroupInitialScroll,
   type ThreadWorkGroupScrollPosition,
@@ -89,7 +93,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
-import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+import { useThreadShell } from "../../state/entities";
+import { environmentPresentations } from "../../state/presentation";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentQuery } from "../../state/query";
+import { useLinkedEnvironments } from "../../state/peerLinks";
 import { startShimmerSteps } from "./work-shimmer-steps";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 
@@ -721,20 +730,26 @@ function WorkspacePreparationRetryButton(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly runId: RunId;
+  readonly inline?: boolean;
 }) {
   const gt = useGT();
   const retryable = useAtomValue(
     environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, props.threadId)),
     (thread) => {
-      const run = thread?.projection.runs.find((candidate) => candidate.id === props.runId);
-      return run?.status === "failed" && run.workspacePreparation !== undefined;
+      const projection = thread?.projection;
+      const run = projection?.runs.find((candidate) => candidate.id === props.runId);
+      return (
+        projection !== undefined &&
+        run !== undefined &&
+        workspacePreparationRetryRunIds([run], projection.turnItems).has(run.id)
+      );
     },
   );
   const retry = useAtomCommand(threadEnvironment.retryWorkspacePreparation, "retry setup");
   const [busy, setBusy] = useState(false);
   if (!retryable) return null;
   return (
-    <View className="ml-7 mt-2">
+    <View className={props.inline ? "shrink-0" : "ml-7 mt-2"}>
       <Button
         label={gt`Retry`}
         tone="secondary"
@@ -756,6 +771,49 @@ function WorkspacePreparationRetryButton(props: {
 
 // Rows that aren't sign-in notices read this, so every row reads an atom.
 const NOT_SIGNED_IN = Atom.make(false);
+const NO_TARGET_ENVIRONMENT = Atom.make(null);
+
+function ThreadReadWorkLogLink(props: {
+  readonly target: ScopedThreadRef;
+  readonly sourceEnvironmentId: EnvironmentId;
+  readonly title: string;
+  readonly linked: boolean;
+  readonly checkLinked: boolean;
+  readonly iconColor: ColorValue;
+}) {
+  const gt = useGT();
+  const open = useOpenLinkedThread();
+  const openLinked = useOpenLinkedThreadRead();
+  const links = useLinkedEnvironments(
+    props.checkLinked ? props.sourceEnvironmentId : null,
+    props.checkLinked ? [props.target.environmentId] : [],
+  );
+  const label = links.get(props.target.environmentId);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={gt`Open thread ${{ title: props.title }}`}
+      hitSlop={6}
+      className="size-7 shrink-0 items-center justify-center rounded-md active:bg-subtle"
+      onPress={() => {
+        if (props.linked || label !== undefined) {
+          openLinked(
+            props.target,
+            {
+              viaEnvironmentId: props.sourceEnvironmentId,
+              label: label ?? props.target.environmentId,
+            },
+            props.title,
+          );
+        } else {
+          open(props.target);
+        }
+      }}
+    >
+      <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} type="monochrome" />
+    </Pressable>
+  );
+}
 
 const ThreadWorkLogRow = function ThreadWorkLogRow(
   props: Omit<
@@ -778,6 +836,30 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const { row, expanded } = props;
   const openLinkedThread = useOpenLinkedThread();
   const motion = useNoticeMotion();
+  const readTarget = threadReadTarget(row.projectedItem.item, props.environmentId);
+  const readRef = readTarget?.ref ?? null;
+  const remoteRead = readRef !== null && readRef.environmentId !== props.environmentId;
+  const targetConnectionPhase = useAtomValue(
+    remoteRead
+      ? environmentPresentations.presentationAtom(readRef.environmentId)
+      : NO_TARGET_ENVIRONMENT,
+    (environment) => environment?.connection.phase ?? null,
+  );
+  const targetConnected = targetConnectionPhase === "connected";
+  const readShell = useThreadShell(readRef);
+  const readTitleLookup = useEnvironmentQuery(
+    readRef && readShell === null && (!remoteRead || targetConnected)
+      ? orchestrationEnvironment.threadTitles({
+          environmentId: readRef.environmentId,
+          input: { threadIds: [readRef.threadId] },
+        })
+      : null,
+  );
+  const lookedUpTitle = readRef ? readTitleLookup.data?.[readRef.threadId] : undefined;
+  const readTitle =
+    readShell?.title.trim() ||
+    (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") ||
+    readTarget?.title;
   const canSignInToMcp = useAtomValue(
     threadEnvironment.mcpSignInStart.permissionAtom(props.environmentId),
   );
@@ -811,9 +893,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
         : gt`Usage limit reached.`
       : row.summary;
-    return (
+    const errorRow = (
       <WorkLogPressable
-        accessibilityLabel={warning ? label : `${row.summary}: ${failureItem.failure.message}`}
+        accessibilityLabel={
+          warning
+            ? label
+            : gt`${{ summary: row.summary }}: ${{ message: failureItem.failure.message }}`
+        }
         accessibilityHint={gt`Long press to copy.`}
         onLongPress={() => props.onCopyRow(row.id, row.getCopyText())}
       >
@@ -868,6 +954,22 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         </View>
       </WorkLogPressable>
     );
+    const verificationUrl = failureItem.failure.verificationUrl;
+    return verificationUrl === undefined ? (
+      errorRow
+    ) : (
+      <View>
+        {errorRow}
+        <View className="ml-7 mt-1.5 pb-1">
+          <Button
+            label={gt`Verify Google account`}
+            size="compact"
+            tone="secondary"
+            onPress={() => void tryOpenExternalUrl(verificationUrl, "provider-auth")}
+          />
+        </View>
+      </View>
+    );
   }
   const notifiedSubagentThreadId =
     row.projectedItem.item.type === "notification"
@@ -891,7 +993,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
-  const previewText = row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
+  const previewText =
+    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
   const answerPreview = row.workEntry.questionAnswer
     ? getQuestionAnswerPreview(
         row.workEntry.questionAnswer,
@@ -899,9 +1002,11 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       )
     : null;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
-  const display = row.groupStandIn
-    ? { text: row.groupStandIn.label }
-    : workEntryRowDisplay(row.workEntry, expanded, messages);
+  const display = readTitle
+    ? { text: readTitle }
+    : row.groupStandIn
+      ? { text: row.groupStandIn.label }
+      : workEntryRowDisplay(row.workEntry, expanded, messages);
   const displayText = display.text;
   const isSystemNotice = row.projectedItem.item.type === "system_notice";
   const isUsageLimit =
@@ -920,6 +1025,27 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       {...(isFreshRow(row.createdAt) ? { entering: motion.entering } : {})}
     >
       <WorkLogPressable
+        trailing={
+          readRef && readTitle ? (
+            <ThreadReadWorkLogLink
+              target={readRef}
+              sourceEnvironmentId={props.environmentId}
+              title={readTitle}
+              linked={remoteRead && targetConnectionPhase === null}
+              checkLinked={remoteRead && !targetConnected}
+              iconColor={props.iconSubtleColor}
+            />
+          ) : row.projectedItem.visibility === "local" &&
+            notice.type === "run_interrupt_result" &&
+            notice.runId !== null ? (
+            <WorkspacePreparationRetryButton
+              inline
+              environmentId={props.environmentId}
+              threadId={notice.threadId}
+              runId={notice.runId}
+            />
+          ) : null
+        }
         accessibilityRole={
           notifiedSubagentThreadId !== undefined
             ? "link"
@@ -1369,6 +1495,7 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "browser":
     case "search":
       return { ios: "globe", android: "public" };
+    case "file-search":
     case "code-search":
       return "magnifyingglass";
     case "other":

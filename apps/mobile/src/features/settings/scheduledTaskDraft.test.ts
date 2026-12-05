@@ -187,4 +187,27 @@ describe("scheduled task worktree base", () => {
     expect(draft.repositories).toEqual(["/work/api"]);
     expect(changeDraftProject(draft, ProjectId.make("other-project")).repositories).toBeUndefined();
   });
+
+  it("clears the old project's base branch and checkout when the project changes", () => {
+    const other = ProjectId.make("other");
+    const worktree = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "worktree", baseRef: "release", startFromOrigin: false },
+    });
+    expect(changeDraftProject(worktree, rootTask.projectId)).toBe(worktree);
+    expect(changeDraftProject(worktree, other)).toMatchObject({
+      projectId: other,
+      workspace: "worktree",
+      baseRef: "",
+      startFromOrigin: false,
+    });
+    const checkout = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project-a" },
+    });
+    expect(changeDraftProject(checkout, other)).toMatchObject({
+      workspace: "existing_worktree",
+      checkoutPath: "",
+    });
+  });
 });

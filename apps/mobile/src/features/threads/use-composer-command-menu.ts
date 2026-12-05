@@ -72,7 +72,7 @@ import {
   useThreadSearch,
 } from "../../state/queries";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
-import { matchesCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
+import { scoreCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
 import { useGT, msg, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { type MessageResolver } from "../../i18n/messages";
@@ -110,6 +110,12 @@ export function resolveComposerMenuSelection(input: {
   const length = input.draftMessage.length;
   return { start: Math.min(input.local.start, length), end: Math.min(input.local.end, length) };
 }
+
+const PULL_REQUEST_STATE_LABELS = {
+  open: msg({ context: "pull request state" })`open`,
+  closed: msg({ context: "pull request state" })`closed`,
+  merged: msg({ context: "pull request state" })`merged`,
+} as const;
 
 export function buildComposerSlashCommandItems(
   input: {
@@ -382,7 +388,7 @@ export function useComposerCommandMenu({
           isDraft: entry.isDraft,
         },
         label: `#${entry.number}`,
-        description: `${entry.isDraft ? gt({ context: "pull request state" })`Draft` : entry.state} · ${
+        description: `${entry.isDraft ? gt({ context: "pull request state" })`Draft` : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
           entry.repository.toLowerCase() === pullRequestRepository?.toLowerCase()
             ? ""
             : `${entry.repository} · `
@@ -412,8 +418,12 @@ export function useComposerCommandMenu({
       });
 
       const skillItems = visibleSkills
-        .filter((skill) => matchesCommandMenuSkillQuery(skill, q))
-        .map((skill) => ({
+        .flatMap((skill) => {
+          const score = scoreCommandMenuSkillQuery(skill, q);
+          return score === null ? [] : [{ skill, score }];
+        })
+        .sort((left, right) => left.score - right.score)
+        .map(({ skill }) => ({
           id: `skill:${skill.name}`,
           type: "skill" as const,
           skill,

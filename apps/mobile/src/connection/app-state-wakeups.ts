@@ -6,6 +6,6 @@ export function mobileApplicationStateWakeup(
 ): Extract<Wakeups.ConnectionWakeup, "application-resumed" | "application-background"> | null {
   if (previous === current) return null;
   if (current === "background") return "application-background";
-  if (current === "active") return "application-resumed";
+  if (current === "active" && previous === "background") return "application-resumed";
   return null;
 }

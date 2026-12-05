@@ -100,6 +100,13 @@ function knownTrackerSentence(
   return known === undefined ? english : resolve(known);
 }
 
+const SERVER_TRACKER_DETAILS = [msg("Issues cannot be browsed for this host yet.")];
+
+/** A tracker's `detail` from the issue list, translated when it is a fixed server line. */
+export function issueTrackerDetailText(detail: string, resolve: M = mFallback): string {
+  return knownTrackerSentence(detail, SERVER_TRACKER_DETAILS, resolve);
+}
+
 /**
  * The line under a tracker's name. A connected tracker lists nothing until a project is linked
  * to one of its scopes, so the line says how many are, and what to do when none is.

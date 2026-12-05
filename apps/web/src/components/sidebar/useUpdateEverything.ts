@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { connectionErrorText } from "@supaterm/client-runtime/connection";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -37,7 +38,7 @@ import {
   waitForServerUpdateHandoff,
   waitForUpdateRestart,
 } from "./updateEverythingRun";
-import { useMessages } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 const UPDATE_RESTART_DELAY_MS = 5_000;
 
@@ -77,7 +78,7 @@ export function useUpdateEverything(
     label: environment.label,
     serverConfig: environment.serverConfig,
     connected: environment.connection.phase === "connected",
-    connectionError: environment.connection.error,
+    connectionError: connectionErrorText(environment.connection, resolve),
     turnedOff: !environment.entry.enabled,
     hostedByThisApp: isHostedByThisApp(environment),
     canMaintain: canUpdateServer(sessionStates[index]!),
@@ -194,7 +195,9 @@ export function useUpdateEverything(
               if (runOutcome.status !== "updated") {
                 providerFailures.set(
                   run.environmentId,
-                  runOutcome.status === "failed" ? runOutcome.line : "Provider update interrupted",
+                  runOutcome.status === "failed"
+                    ? runOutcome.line
+                    : resolve(msg("Provider update interrupted")),
                 );
               }
               return runOutcome;

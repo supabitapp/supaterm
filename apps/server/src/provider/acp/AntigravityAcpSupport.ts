@@ -32,8 +32,10 @@ import {
   type AcpRuntimePolicy,
 } from "@supaterm/provider-acp/server/clientPolicy";
 import type { AcpSessionModeState } from "@supaterm/provider-acp/server/runtimeModel";
+import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { SUPATERM_MCP_TOOL_NAMES } from "@supaterm/shared/supatermMcpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
+import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
 export interface AntigravityAcpRuntimeInput extends Omit<
@@ -54,15 +56,13 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   /** Serve `fs/read_text_file` from Supaterm instead of the agent's native reader. */
   readonly clientFileReads?: boolean;
   readonly clientCapabilities?: AcpSessionRuntime.AcpSessionRuntimeOptions["clientCapabilities"];
-  /** The installed version, known before `initialize`; it picks the client name. */
-  readonly runtimeVersion?: string | null;
   /** Conversational sessions only; helpers and probes leave the system prompt untouched. */
   readonly sessionSystemPromptAppend?: string;
   readonly authMethod?: AntigravityAuthMethod;
 }
 
 function parseAntigravityVersion(version: string | null | undefined) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version?.trim() ?? "");
+  const match = /^(?:v|agy_acp_server_)?(\d+)\.(\d+)\.(\d+)/.exec(version?.trim() ?? "");
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -75,7 +75,7 @@ function compareVersions(left: ReadonlyArray<number>, right: ReadonlyArray<numbe
 }
 
 // `agy acp` 1.5.1 offers every model to every ACP client; older runtimes allowlist editors.
-const OPEN_MODEL_ACCESS_RELEASE = [1, 5, 1] as const;
+export const OPEN_MODEL_ACCESS_RELEASE = [1, 5, 1] as const;
 // `agy acp` 1.5.0 steers a running turn with the next prompt; the 1.4 harness queues it.
 const PROMPT_STEERING_RELEASE = [1, 5, 0] as const;
 
@@ -84,6 +84,12 @@ export const antigravitySteersWithPrompt = (
 ) => {
   const parsed = parseAntigravityVersion(initializeResult.agentInfo?.version);
   return parsed !== undefined && compareVersions(parsed, PROMPT_STEERING_RELEASE) >= 0;
+};
+
+/** Whether a runtime that reported its version serves Supaterm, not only allowlisted editors. */
+export const antigravityServesSupaterm = (version: string) => {
+  const parsed = parseAntigravityVersion(version);
+  return parsed === undefined || compareVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
 };
 
 export const antigravityAppendsSystemPrompt = (
@@ -106,14 +112,6 @@ export function antigravitySessionMeta(
     : undefined;
 }
 
-/** Older releases offer non-Gemini models only to allowlisted clients such as Zed. */
-export function antigravityClientInfo(version: string | null | undefined) {
-  const parsed = parseAntigravityVersion(version);
-  return parsed !== undefined && compareVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0
-    ? { name: "supaterm", title: "Supaterm", version: packageJson.version }
-    : { name: "zed", version: "0.0.0" };
-}
-
 export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(function* (
   input: AntigravityAcpRuntimeInput,
 ): Effect.fn.Return<
@@ -130,7 +128,7 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
       cancelBehavior: "wait-for-prompt",
       // agy 1.5.22 advertises no mcpCapabilities but accepts the user's HTTP MCP servers.
       acceptsUnadvertisedHttpMcp: true,
-      clientInfo: antigravityClientInfo(input.runtimeVersion),
+      clientInfo: { name: "supaterm", title: "Supaterm", version: packageJson.version },
       sessionMeta: (initializeResult) =>
         antigravitySessionMeta(initializeResult, input.sessionSystemPromptAppend),
       clientCapabilities: {
@@ -196,6 +194,21 @@ const ANTIGRAVITY_SUPATERM_MCP_TITLE = /^Run mcp_supaterm_(?<tool>[A-Za-z0-9_]+)
 // rawInput is the tool's own arguments.
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 
+const isAntigravitySupatermMcpTool = (
+  tool: string,
+  toolArgs: Record<string, unknown> | undefined,
+): boolean => {
+  if (SUPATERM_MCP_TOOL_NAMES.has(tool) || tool === TOOL_SEARCH) return true;
+  if (tool !== TOOL_CALL) return false;
+  const target = typeof toolArgs?.name === "string" ? toolArgs.name.trim() : "";
+  return (
+    target.length > 0 &&
+    target !== TOOL_CALL &&
+    target !== TOOL_SEARCH &&
+    SUPATERM_MCP_TOOL_NAMES.has(target)
+  );
+};
+
 function isAntigravitySupatermMcpRequest(
   request: EffectAcpSchema.RequestPermissionRequest,
 ): boolean {
@@ -206,12 +219,12 @@ function isAntigravitySupatermMcpRequest(
     return (
       rawInput?.ServerName === "supaterm" &&
       rawInput.ToolName === proxiedTool &&
-      SUPATERM_MCP_TOOL_NAMES.has(proxiedTool)
+      isAntigravitySupatermMcpTool(proxiedTool, unknownRecord(rawInput.Arguments))
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
   const tool = ANTIGRAVITY_SUPATERM_MCP_TITLE.exec(title)?.groups?.tool;
-  return tool !== undefined && SUPATERM_MCP_TOOL_NAMES.has(tool);
+  return tool !== undefined && isAntigravitySupatermMcpTool(tool, rawInput);
 }
 
 export function antigravityPermissionDisposition(
@@ -524,7 +537,11 @@ export const buildAntigravityPrompt = Effect.fn("buildAntigravityPrompt")(functi
       );
     }
     if (image) {
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType });
+      blocks.push({
+        type: "image",
+        data: Buffer.from(bytes).toString("base64"),
+        mimeType: imageMimeTypeFromBytes(bytes) ?? mimeType,
+      });
     } else if (audio) {
       blocks.push({ type: "audio", data: Buffer.from(bytes).toString("base64"), mimeType });
     } else {
@@ -534,19 +551,15 @@ export const buildAntigravityPrompt = Effect.fn("buildAntigravityPrompt")(functi
           : bytes[0] === 0xfe && bytes[1] === 0xff
             ? "UTF-16BE"
             : "UTF-8";
-      const decoded = yield* Effect.try({
-        try: () => new TextDecoder(encoding, { fatal: true }).decode(bytes),
-        catch: () =>
-          EffectAcpErrors.AcpRequestError.invalidParams(
-            `Attachment '${attachment.name}' is not a ${encoding} text file.`,
-          ),
-      });
-      if (decoded.includes("\0")) {
-        return yield* EffectAcpErrors.AcpRequestError.invalidParams(
-          `Attachment '${attachment.name}' contains binary data.`,
-        );
+      const decoded = Option.liftThrowable((data: Uint8Array) =>
+        new TextDecoder(encoding, { fatal: true }).decode(data),
+      )(bytes);
+      // Other encodings and binary data stay path-only so the agent reads them with its own tools.
+      if (Option.isNone(decoded) || decoded.value.includes("\0")) {
+        totalBytes -= bytes.length;
+        continue;
       }
-      blocks.push({ type: "resource", resource: { uri, mimeType, text: decoded } });
+      blocks.push({ type: "resource", resource: { uri, mimeType, text: decoded.value } });
     }
   }
   if (blocks.length === 0) {

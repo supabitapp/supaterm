@@ -6,7 +6,7 @@ import type {
   RuntimeMode,
 } from "@supaterm/contracts";
 import { createModelSelection } from "@supaterm/shared/model";
-import { type ComponentProps, memo } from "react";
+import { type ComponentProps, memo, use } from "react";
 
 import { shortcutLabelForCommand } from "../../keybindings";
 import { Select, SelectItem, SelectPopup, SelectValue } from "../ui/select";
@@ -21,6 +21,10 @@ import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { runtimeModeConfig } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
+import {
+  RuntimeModeLimitsTargetContext,
+  useProviderRuntimeModeLimits,
+} from "../../state/runtimeModeLimits";
 
 export type RuntimeModeOption = {
   mode: RuntimeMode;
@@ -72,6 +76,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
             <SelectValue data-composer-control-label>{m(runtimeModeOption.label)}</SelectValue>
           </TooltipTrigger>
           <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+            <RuntimeModeLimitsPickerRefresh />
             {props.runtimeModeOptions.map((option) => {
               const OptionIcon = option.icon;
               return (
@@ -105,6 +110,12 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
     </>
   );
 });
+
+function RuntimeModeLimitsPickerRefresh() {
+  // Mounted only while a picker is open, so this asks the server again each time one opens.
+  useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
+  return null;
+}
 
 /**
  * The composer's model picker. It owns the single- and multi-model selection

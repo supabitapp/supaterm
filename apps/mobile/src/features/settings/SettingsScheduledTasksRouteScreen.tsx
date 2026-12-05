@@ -13,7 +13,11 @@ import type {
   ScheduledTaskThreadMode,
   ScheduledTaskUpsertInput,
 } from "@supaterm/contracts";
-import { resolveEnvironmentMachineKind, scheduledTaskThreadMode } from "@supaterm/contracts";
+import {
+  resolveEnvironmentMachineKind,
+  scheduledTaskThreadMode,
+  trimAsciiWhitespace,
+} from "@supaterm/contracts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
@@ -137,12 +141,15 @@ function describeSchedule(
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
 }
 
+// A stored wall time names no date or zone, so format it in UTC where nothing can shift it.
 function formatTime(value: string): string {
   const [hours, minutes] = value.split(":").map(Number);
   if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
-  const time = new Date();
-  time.setHours(hours ?? 9, minutes ?? 0, 0, 0);
-  return time.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(Date.UTC(2000, 0, 1, hours ?? 9, minutes ?? 0)).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
 }
 
 function formatRunAtDate(value: Date): string {
@@ -155,7 +162,8 @@ function formatRunAtTime(value: Date): string {
 
 function timePickerValue(value: string): Date {
   const [hours, minutes] = value.split(":").map(Number);
-  const time = new Date();
+  // Native pickers read local hours, and 2000-01-01 has no DST change in any zone, unlike today.
+  const time = new Date(2000, 0, 1);
   time.setHours(
     Number.isInteger(hours) ? (hours ?? 9) : 9,
     Number.isInteger(minutes) ? (minutes ?? 0) : 0,
@@ -224,6 +232,7 @@ function SelectRow(props: {
   readonly onSelect: (id: string) => void;
   readonly borderTop?: boolean;
 }) {
+  const gt = useGT();
   const value = (
     <View className="min-w-0 flex-1 flex-row items-center justify-end gap-2">
       {props.valueIcon}
@@ -259,7 +268,7 @@ function SelectRow(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${props.label}, ${props.value}`}
+        accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
         className={
           props.borderTop
             ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
@@ -288,10 +297,11 @@ function PickerRow(props: {
   readonly disabled?: boolean;
   readonly borderTop?: boolean;
 }) {
+  const gt = useGT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${props.label}, ${props.value}`}
+      accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
       accessibilityState={{ disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -633,7 +643,7 @@ function TaskForm({
     )
     .sort((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const draftProject = projects.find((project) => project.id === draft.projectId) ?? null;
-  const automaticBaseRef = draft.workspace === "worktree" && !draft.baseRef.trim();
+  const automaticBaseRef = draft.workspace === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefCwd = automaticBaseRef ? (draftProject?.workspaceRoot ?? null) : null;
   const { choices: repositoryChoices } = useWorktreeRepositoryChoices(
     draftProject,
@@ -1139,7 +1149,9 @@ function TaskForm({
                 <View key={field}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}, ${label}`}
+                    accessibilityLabel={
+                      field === "date" ? gt`Date, ${{ date: label }}` : gt`Time, ${{ time: label }}`
+                    }
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
                     className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
                   >
@@ -1291,7 +1303,14 @@ function EnvironmentTasks({
         : action === "toggle"
           ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
           : await remove({ environmentId, input: { id: task.id } });
-    failure(`Could not ${action === "toggle" ? "update" : action} task`, result);
+    failure(
+      action === "run"
+        ? gt`Could not run task`
+        : action === "toggle"
+          ? gt`Could not update task`
+          : gt`Could not delete task`,
+      result,
+    );
   };
 
   return (

@@ -2,6 +2,7 @@ import { DEFAULT_SERVER_SETTINGS, VcsProcessSpawnError } from "@supaterm/contrac
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { SourceControlProviderKind } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { SpawnExecutableResolution } from "@supaterm/shared/shell";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -310,14 +311,14 @@ describe("GitHubSourceControlProvider repository resolution", () => {
               full_name: "acme/web",
               html_url: "https://github.com/acme/web",
               ssh_url: "git@github.com:acme/web.git",
-              default_branch: "trunk",
+              default_branch: "trunk\u00a0",
             });
           }),
       },
     });
     return Effect.gen(function* () {
       const gh = yield* GitHubSourceControlProvider.make;
-      assert.strictEqual(yield* gh.getDefaultBranch({ cwd: "/repo" }), "trunk");
+      assert.strictEqual(yield* gh.getDefaultBranch({ cwd: "/repo" }), "trunk\u00a0");
       assert.deepStrictEqual(paths, ["github.com repos/acme/web"]);
     }).pipe(Effect.provide(layer));
   });
@@ -549,7 +550,10 @@ describe("GitHubSourceControlProvider change request lookups by head", () => {
       const limited = yield* read("limited");
       yield* TestClock.adjust("500 millis");
       const error = yield* Fiber.join(limited);
-      assert.include(error.detail, "rate limit exceeded");
+      assert.include(
+        error.detail,
+        "rate limit exceeded. Requests resume at 1970-01-01 00:02:03 UTC.",
+      );
       assert.propertyVal(error.cause, "retryAt", 123_000);
     }).pipe(Effect.provide(layer));
   });
@@ -559,14 +563,13 @@ describe("GitHubSourceControlProvider.getChangeRequest", () => {
   it.effect("reads a pull request by number, and by URL on its own repository", () => {
     const { layer, graphqlCalls } = harness({
       remotes: remotesOutput(["origin", "git@github.com:acme/web.git"]),
-      graphql: () => ({ pullRequest: node(42, "feature") }),
+      graphql: () => ({ pullRequest: { ...node(42, "feature"), baseRefName: "main\u00a0" } }),
     });
     return Effect.gen(function* () {
       const gh = yield* GitHubSourceControlProvider.make;
-      assert.strictEqual(
-        (yield* gh.getChangeRequest({ cwd: "/repo", reference: "#42" })).number,
-        42,
-      );
+      const pr = yield* gh.getChangeRequest({ cwd: "/repo", reference: "#42" });
+      assert.strictEqual(pr.number, 42);
+      assert.strictEqual(pr.baseRefName, "main\u00a0");
       yield* gh.getChangeRequest({
         cwd: "/repo",
         reference: "https://github.com/other/thing/pull/42",
@@ -1402,6 +1405,9 @@ function probeGitHubDiscovery(input: {
       ),
     ),
     Effect.provideService(HostProcess.Environment, input.environment ?? {}),
+    Effect.provideService(SpawnExecutableResolution, async (command) =>
+      input.ghAvailable ? `/usr/local/bin/${command}` : undefined,
+    ),
   );
 }
 
@@ -1617,6 +1623,42 @@ it.effect("ignores an empty normalized GH_HOST", () => {
     assert.strictEqual(item.status, "missing");
     assert.deepStrictEqual(hosts, []);
   });
+});
+
+it.effect("says a GH_REPO naming a renamed remote's current name targets that remote", () => {
+  // GitHub serves a renamed repository under both names with one id.
+  const repository = restResponse({
+    id: 1153130349,
+    full_name: "octo/new-name",
+    html_url: "https://github.com/octo/new-name",
+    ssh_url: "git@github.com:octo/new-name.git",
+    default_branch: "main",
+  });
+  const { layer } = harness({
+    remotes: remotesOutput(["origin", "git@github.com:octo/old-name.git"]),
+    resolved: "",
+    api: { rest: () => Effect.succeed(repository) },
+  });
+  return Effect.gen(function* () {
+    const provider = yield* GitHubSourceControlProvider.make;
+    const targets = yield* provider.createsChangeRequestsIn!({
+      cwd: "/repo",
+      context: {
+        provider: {
+          kind: SourceControlProviderKind.make("github"),
+          name: "GitHub",
+          baseUrl: "https://github.com",
+        },
+        remoteName: "origin",
+        remoteUrl: "git@github.com:octo/old-name.git",
+      },
+      repository: "octo/old-name",
+    });
+    assert.isTrue(targets);
+  }).pipe(
+    Effect.provide(layer),
+    Effect.provideService(HostProcess.Environment, { GH_REPO: "octo/new-name" }),
+  );
 });
 
 it.effect(

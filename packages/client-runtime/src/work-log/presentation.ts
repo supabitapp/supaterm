@@ -21,11 +21,16 @@ import { resolveMediaSource } from "@supaterm/client-runtime/media-source";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/mediaPreview";
 import { formatTokens } from "@supaterm/shared/usageFormat";
-import { classifyToolActivity } from "@supaterm/shared/toolActivity";
+import {
+  classifyToolActivity,
+  collectToolFilePaths,
+  formatSearchToolLabel,
+} from "@supaterm/shared/toolActivity";
 import { toolOutputIndicatesFailure } from "@supaterm/shared/toolOutput";
 
 import {
   summarizeSupatermToolCalls,
+  supatermToolOutcomeLabel,
   supatermToolResultIndicatesFailure,
   type SupatermToolSummaryCall,
 } from "@supaterm/client-runtime/supatermToolSummary";
@@ -120,6 +125,7 @@ export type ToolGroupAction =
   | "thread-create"
   | "browser"
   | "device"
+  | "file-search"
   | "code-search"
   | "search"
   | "other"
@@ -184,8 +190,8 @@ function supatermToolStatusKey(status: string | undefined) {
 function resolveSupatermMcpToolPresentation(
   definition: SupatermMcpToolDefinition | null,
   status: string | undefined,
-  data?: unknown,
-  resolve: M = mFallback,
+  data: unknown,
+  resolve: M,
 ) {
   if (!definition) return null;
   const detail = definition.labels[3];
@@ -305,15 +311,24 @@ export function resolveWorkEntryToolPresentation(
     workEntryToolName(entry),
     workEntryToolInput(entry),
   );
+  const output = workEntryToolOutput(entry);
+  const failed = definition !== null && supatermToolResultIndicatesFailure(output);
   const status = entry.toolLifecycleStatus ?? fallbackStatus;
-  return resolveSupatermMcpToolPresentation(
+  const presentation = resolveSupatermMcpToolPresentation(
     definition,
-    definition && supatermToolResultIndicatesFailure(workEntryToolOutput(entry))
-      ? "failed"
-      : status,
+    failed ? "failed" : status,
     entry.toolData,
     resolve,
   );
+  if (definition === null || presentation === null || failed || status !== "completed") {
+    return presentation;
+  }
+  const outcomeLabel = supatermToolOutcomeLabel(
+    definition.summaryAction,
+    { input: workEntryToolInput(entry), output, outcome: "completed" },
+    resolve,
+  );
+  return outcomeLabel === undefined ? presentation : { ...presentation, displayName: outcomeLabel };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -431,10 +446,18 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   if (entry.itemType === "approval_request" || entry.itemType === "user_input_request") {
     return workLogEntryIsToolLike(entry) ? "other" : "update";
   }
+  const item = entry.structuredPayload;
+  if (item?.type === "file_search" && item.title && item.pattern) {
+    // File globs and content searches historically share the same wire item type.
+    const globLabel = formatSearchToolLabel({ globPattern: item.pattern });
+    if (globLabel && (item.title === globLabel || item.title.startsWith(`${globLabel} in `))) {
+      return "file-search";
+    }
+  }
   const data = asRecord(entry.toolData) ?? {};
   const toolName =
-    entry.structuredPayload?.type === "dynamic_tool"
-      ? entry.structuredPayload.toolName
+    item?.type === "dynamic_tool"
+      ? item.toolName
       : typeof data.toolName === "string"
         ? data.toolName
         : entry.toolTitle;
@@ -471,7 +494,9 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
 
 export function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
   // The file may not exist until the call runs, and an open row never retries a failed asset URL.
-  return entry.toolLifecycleStatus === "inProgress" ? null : viewedImagePathOf(entry);
+  return entry.toolLifecycleStatus === "failed" || entry.toolLifecycleStatus === "inProgress"
+    ? null
+    : viewedImagePathOf(entry);
 }
 
 function viewedImagePathOf(entry: WorkLogPresentationEntry): string | null {
@@ -511,6 +536,7 @@ export function workEntriesViewedImages(
 ): ViewedImage[] {
   const pendingByPath = new Map<string, boolean>();
   for (const entry of entries) {
+    if (entry.toolLifecycleStatus === "failed") continue;
     const path = viewedImagePathOf(entry);
     if (path === null) continue;
     const pending = entry.toolLifecycleStatus === "inProgress";
@@ -525,13 +551,22 @@ export interface ViewedImageAsset {
   readonly srcFragment: string;
 }
 
+/**
+ * A tool reports the literal path it read, not a markdown destination. Escape what markdown
+ * resolution would decode or split off, so a name like Grok's `sessions/%2FUsers...` survives.
+ */
+export function viewedImageMarkdownSource(path: string): string {
+  return /^file:/i.test(path) ? path : path.replace(/[%#?]/g, encodeURIComponent);
+}
+
 export function resolveViewedImageAsset(
-  source: string,
+  path: string,
   input: {
     readonly threadId: ThreadId;
     readonly workspaceRoot?: string | null | undefined;
   },
 ): ViewedImageAsset | null {
+  const source = viewedImageMarkdownSource(path);
   const imageSource = classifyMarkdownImageSource(source, input.workspaceRoot ?? ".");
   if (imageSource._tag !== "WorkspaceFile") return null;
   const resolvedFilePath =
@@ -548,21 +583,33 @@ export function resolveViewedImageAsset(
   return { resource: media.resource, alt: media.name, srcFragment: media.srcFragment };
 }
 
+function toolGroupEntryFiles(
+  action: "edit" | "read",
+  entry: WorkLogPresentationEntry,
+): ReadonlyArray<string> {
+  if (action === "edit") return entry.changedFiles ?? [];
+  const item = entry.structuredPayload;
+  return collectToolFilePaths(
+    item?.type === "dynamic_tool" ? { input: item.input } : entry.toolData,
+  );
+}
+
 function toolGroupActionCount(
   action: ToolGroupAction,
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): number {
-  if (action !== "edit") return entries.length;
-  const changedFiles = new Set<string>();
-  let editsWithoutFileDetails = 0;
+  if (action !== "edit" && action !== "read") return entries.length;
+  const files = new Set<string>();
+  let entriesWithoutFiles = 0;
   for (const entry of entries) {
-    if (!entry.changedFiles || entry.changedFiles.length === 0) {
-      editsWithoutFileDetails += 1;
+    const entryFiles = toolGroupEntryFiles(action, entry);
+    if (entryFiles.length === 0) {
+      entriesWithoutFiles += 1;
     } else {
-      for (const file of entry.changedFiles) changedFiles.add(file);
+      for (const file of entryFiles) files.add(file);
     }
   }
-  return changedFiles.size + editsWithoutFileDetails;
+  return files.size + entriesWithoutFiles;
 }
 
 // `#` keeps the locale's digit grouping, as the English label always had.
@@ -616,6 +663,8 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
       return resolve(
         msg`${plural({ count }, { one: part`Searched the web ${n} time`, other: part`Searched the web ${n} times` })}`,
       );
+    case "file-search":
+      return resolve(msg("Searched files"));
     case "code-search":
       return resolve(
         msg`${plural({ count }, { one: part`Searched code ${n} time`, other: part`Searched code ${n} times` })}`,
@@ -629,6 +678,14 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
         msg`${plural({ count }, { one: part`Received ${n} update`, other: part`Received ${n} updates` })}`,
       );
   }
+}
+
+function joinClauses(items: ReadonlyArray<string>, resolve: M): string {
+  if (items.length < 2) return items[0] ?? "";
+  if (items.length === 2) {
+    return resolve(msg`${{ first: items[0]! }} and ${{ second: items[1]! }}`);
+  }
+  return resolve(msg`${{ items: items.slice(0, -1).join(", ") }}, and ${{ last: items.at(-1)! }}`);
 }
 
 function supatermToolSummaryCall(entry: WorkLogPresentationEntry): SupatermToolSummaryCall {
@@ -690,6 +747,14 @@ function summaryActionPriority(action: ToolGroupAction | SupatermMcpToolSummaryA
   }
 }
 
+// An approval answers another step in the group; counting it would add a phantom "used 1 tool".
+function summarizedSteps(
+  entries: ReadonlyArray<WorkLogPresentationEntry>,
+): ReadonlyArray<WorkLogPresentationEntry> {
+  const steps = entries.filter((entry) => entry.itemType !== "approval_request");
+  return steps.length > 0 ? steps : entries;
+}
+
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
   resolve: M = mFallback,
@@ -707,7 +772,7 @@ export function summarizeToolGroup(
       hasFailure: false,
     };
   }
-  entries = toolEntries;
+  entries = summarizedSteps(toolEntries);
   const groups = new Map<
     ToolGroupAction | SupatermMcpToolSummaryAction,
     {
@@ -737,7 +802,11 @@ export function summarizeToolGroup(
     count: group.entries.length,
     priority: summaryActionPriority(action),
     ...(group.supatermAction
-      ? summarizeSupatermToolCalls(group.supatermAction, group.entries.map(supatermToolSummaryCall))
+      ? summarizeSupatermToolCalls(
+          group.supatermAction,
+          group.entries.map(supatermToolSummaryCall),
+          resolve,
+        )
       : {
           label: toolGroupActionLabel(
             group.action,
@@ -755,15 +824,20 @@ export function summarizeToolGroup(
   if (sources.size > 0) {
     const sourceValues = [...sources.values()];
     const sourceNames = [...new Set(sourceValues.map((source) => source.name))];
-    const formattedNames =
-      sourceNames.length < 2
-        ? sourceNames[0]!
-        : sourceNames.length === 2
-          ? sourceNames.join(" and ")
-          : `${sourceNames.slice(0, -1).join(", ")}, and ${sourceNames.at(-1)}`;
+    const names = joinClauses(sourceNames, resolve);
     const allIntegrations = sourceValues.every((source) => source.kind === "integration");
     labels.unshift(
-      `Used ${formattedNames}${allIntegrations ? ` ${sourceNames.length === 1 ? "integration" : "integrations"}` : ""}`,
+      allIntegrations
+        ? resolve(
+            msg`${plural(
+              { count: sourceNames.length },
+              {
+                "=1": part`Used ${{ names }} integration`,
+                other: part`Used ${{ names }} integrations`,
+              },
+            )}`,
+          )
+        : resolve(msg`Used ${{ names }}`),
     );
   }
   const sourcedCount = entries.filter(
@@ -775,16 +849,21 @@ export function summarizeToolGroup(
     entries.length - sourcedCount - selected.reduce((count, group) => count + group.count, 0);
   if (remainingCount > 0) {
     labels.push(
-      `Performed ${remainingCount.toLocaleString()} other ${remainingCount === 1 ? "action" : "actions"}`,
+      resolve(
+        msg`${plural(
+          { count: remainingCount },
+          {
+            one: part`Performed ${n} other action`,
+            other: part`Performed ${n} other actions`,
+          },
+        )}`,
+      ),
     );
   }
   const sentenceLabels = labels.map((label, index) =>
     index === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1),
   );
-  const summary =
-    sentenceLabels.length < 3
-      ? sentenceLabels.join(" and ")
-      : `${sentenceLabels.slice(0, -1).join(", ")}, and ${sentenceLabels.at(-1)}`;
+  const summary = joinClauses(sentenceLabels, resolve);
   return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
 }
 
@@ -793,7 +872,7 @@ export function toolGroupSummaryKind(
 ): ToolGroupSummaryKind {
   const toolEntries = entries.filter((entry) => entry.itemType !== "reasoning");
   if (entries.length > 0 && toolEntries.length === 0) return "reasoning";
-  entries = toolEntries;
+  entries = summarizedSteps(toolEntries);
   if (
     entries.length > 0 &&
     entries.every((entry) => resolveWorkEntryToolPresentation(entry)?.icon === "pull-request")
@@ -821,11 +900,11 @@ export function liveThoughtLine(markdown: string): string {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, "")
     .replace(/`+|\*\*|~~/g, "")
-    .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?![\w*])/g, "$1$2")
+    .replace(/(^|[^\w*])[*_](?!\s)([^*_\n]+)(?<!\s)[*_](?![\w*])/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim();
   if (heading !== undefined) return text;
-
-  const end = /[.?!]["'”’)]?(?=\s)/.exec(text);
+  // CJK sentences end in full-width marks with no space after them.
+  const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
   return end ? text.slice(0, end.index + end[0].length) : text;
 }

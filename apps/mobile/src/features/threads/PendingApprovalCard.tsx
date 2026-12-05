@@ -4,12 +4,19 @@ import type {
   ProviderApprovalOption,
   RuntimeRequestId,
 } from "@supaterm/contracts";
-import { View } from "react-native";
+import {
+  type ApprovalTextPart,
+  approvalTextParts,
+  PUSH_HOOKS_APPROVAL_QUESTION,
+  pushHooksApprovalRows,
+} from "@supaterm/client-runtime/state/thread-requests";
+import { type ComponentRef, useRef } from "react";
+import { ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { playDecisionHaptic } from "../../lib/decisionHaptic";
 import type { PendingApproval } from "../../lib/threadActivity";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 
 export interface PendingApprovalCardProps {
   readonly canOperateThread: boolean;
@@ -23,6 +30,7 @@ export interface PendingApprovalCardProps {
 
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
+  const m = useMessages();
   const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
     { decision: "accept", label: gt`Allow once` },
     { decision: "acceptForSession", label: gt`Allow session` },
@@ -34,18 +42,53 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
+  // Supaterm's own question reads as the app asking: a plain sentence, then what it names.
+  const { pushHooks } = props.approval;
+  const detail =
+    !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
       <Text className="font-supaterm-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
         <T>Approval needed</T>
       </Text>
       <Text className="font-supaterm-bold text-lg text-foreground">
-        {props.approval.appName ?? props.approval.requestKind}
+        {pushHooks
+          ? m(PUSH_HOOKS_APPROVAL_QUESTION)
+          : (props.approval.appName ?? props.approval.requestKind)}
       </Text>
-      {props.approval.detail ? (
-        <Text className="font-sans text-sm leading-normal text-foreground-secondary">
-          {props.approval.detail}
-        </Text>
+      {pushHooks ? (
+        <View className="gap-1.5">
+          {pushHooksApprovalRows(pushHooks, m).map((row, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- rows never reorder and two hooks may read alike
+            <View key={index} className="gap-0.5">
+              <Text className="font-sans text-xs text-foreground-muted">{row.label}</Text>
+              <Text selectable className="font-sans text-sm leading-normal text-foreground">
+                {row.name ? `${row.name}  ` : null}
+                <Text className="font-mono text-sm text-foreground">{row.code}</Text>
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : detail ? (
+        <>
+          {detail.hiddenLength > 0 ? (
+            <>
+              <ApprovalTextScroll parts={detail.parts} />
+              <Text className="font-sans text-xs leading-normal text-warning-foreground">
+                {gt`${plural(
+                  { count: detail.hiddenLength },
+                  {
+                    one: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} character in the middle is not shown.`,
+                    other: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                  },
+                )} The text ends with:`}
+              </Text>
+              <ApprovalTextScroll parts={detail.tail} fromEnd />
+            </>
+          ) : (
+            <ApprovalTextParts parts={detail.parts} />
+          )}
+        </>
       ) : null}
       {props.approval.reason ? (
         <Text className="font-sans text-xs leading-normal text-warning-foreground">
@@ -90,5 +133,47 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * One end of text too long to show in full, in a box that scrolls on its own, so the note, the
+ * other end and the buttons stay within reach. The end opens on its last line.
+ */
+function ApprovalTextScroll(props: {
+  readonly parts: ReadonlyArray<ApprovalTextPart>;
+  readonly fromEnd?: boolean;
+}) {
+  const box = useRef<ComponentRef<typeof ScrollView>>(null);
+  return (
+    <ScrollView
+      ref={box}
+      className="max-h-40"
+      nestedScrollEnabled
+      onContentSizeChange={
+        props.fromEnd ? () => box.current?.scrollToEnd({ animated: false }) : undefined
+      }
+    >
+      <ApprovalTextParts parts={props.parts} />
+    </ScrollView>
+  );
+}
+
+function ApprovalTextParts(props: { readonly parts: ReadonlyArray<ApprovalTextPart> }) {
+  return (
+    <Text className="font-sans text-sm leading-normal text-foreground-secondary">
+      {props.parts.map((part, index) =>
+        part.named ? (
+          // Tinted only: a second font inside wrapped lines makes Android lay the text out shorter
+          // than it draws, which cuts off its last lines.
+          // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+          <Text key={index} className="text-warning-foreground">
+            {part.text}
+          </Text>
+        ) : (
+          part.text
+        ),
+      )}
+    </Text>
   );
 }

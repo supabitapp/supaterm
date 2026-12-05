@@ -1,3 +1,4 @@
+import { connectionErrorText } from "@supaterm/client-runtime/connection";
 import type {
   WorkspacePhase,
   WorkspaceShellStatus,
@@ -34,7 +35,7 @@ function workspaceConnectionStatusLabel(
     case "unavailable":
       if (phase.reason === "offline") return resolve(msg("You are offline"));
       return (
-        phase.error ??
+        connectionErrorText(phase, resolve) ??
         shellSyncLabel(phase.shell, resolve) ??
         (phase.shell === "loaded" ? resolve(msg("Not connected")) : null)
       );

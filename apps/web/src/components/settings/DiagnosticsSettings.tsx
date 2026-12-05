@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@supaterm/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
@@ -36,12 +37,15 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
-import { formatDiagnosticsDuration } from "./DiagnosticsSettings.logic";
+import {
+  formatDiagnosticsDuration,
+  formatProcessName,
+  formatShortProcessName,
+} from "./DiagnosticsSettings.logic";
 import { ExpandableText } from "./ExpandableText";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
-import { formatCpuTime } from "./ResourceTelemetryDiagnostics.logic";
+import { formatCpuTime, formatHistoryWindowLabel } from "./ResourceTelemetryDiagnostics.logic";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -49,6 +53,7 @@ import { formatBytes } from "../../lib/formatBytes";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
 import { T, useGT, msg, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const NUMBER_FORMAT = new Intl.NumberFormat();
 
@@ -87,20 +92,18 @@ function StatBlock({
       <div className="flex min-w-0 items-center gap-1.5 text-2xs font-medium uppercase tracking-widest text-muted-foreground/70">
         <span className="min-w-0 truncate">{label}</span>
         {tooltip ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  className="cursor-pointer inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground"
-                  aria-label={`${label} details`}
-                >
-                  <InfoIcon className="size-3" />
-                </button>
-              }
-            />
-            <TooltipPopup side="top">{tooltip}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <button
+                type="button"
+                className="cursor-pointer inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground"
+                aria-label={`${label} details`}
+              >
+                <InfoIcon className="size-3" />
+              </button>
+            }
+            label={tooltip}
+          />
         ) : null}
       </div>
       <div
@@ -197,49 +200,40 @@ function DiagnosticsTable({
 function TraceIdCell({ traceId }: { traceId: string }) {
   const gt = useGT();
   const { copyToClipboard, isCopied: copied } = useCopyToClipboard({
-    target: "trace ID",
+    target: {
+      target: "trace ID",
+      unavailableMessage: msg("Clipboard API is unavailable while copying trace ID."),
+      failureMessage: msg("Failed to copy trace ID to the clipboard."),
+    },
     timeout: 1_200,
   });
 
   return (
     <div className="flex w-full min-w-0 max-w-full items-center gap-2">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className="min-w-0 flex-1 truncate font-mono text-2xs">
-              {shortenTraceId(traceId)}
-            </span>
-          }
-        />
-        <TooltipPopup side="top" variant="code">
-          {traceId}
-        </TooltipPopup>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              size="icon-micro"
-              variant="ghost-muted"
-              aria-label={copied ? gt`Copied trace ID` : gt`Copy trace ID`}
-              onClick={() => copyToClipboard(traceId)}
-            >
-              <CopyIcon className="size-3" />
-            </Button>
-          }
-        />
-        <TooltipPopup side="top">{copied ? gt`Copied` : gt`Copy full trace ID`}</TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={
+          <span className="min-w-0 flex-1 truncate font-mono text-2xs">
+            {shortenTraceId(traceId)}
+          </span>
+        }
+        label={traceId}
+        variant="code"
+      />
+      <SharedTooltipTrigger
+        render={
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            aria-label={copied ? gt`Copied trace ID` : gt`Copy trace ID`}
+            onClick={() => copyToClipboard(traceId)}
+          >
+            <CopyIcon className="size-3" />
+          </Button>
+        }
+        label={copied ? gt`Copied` : gt`Copy full trace ID`}
+      />
     </div>
   );
-}
-
-function formatProcessName(command: string): string {
-  const firstToken = command.trim().split(/\s+/)[0];
-  if (!firstToken) return command;
-  const normalized = firstToken.replace(/^['"]|['"]$/g, "");
-  const segments = normalized.split(/[\\/]/).filter(Boolean);
-  return segments.at(-1) ?? normalized;
 }
 
 function formatProcessType(
@@ -284,14 +278,11 @@ function ProcessNameCell({
         <span className="size-5 shrink-0" aria-hidden="true" />
       )}
       <span className="size-1.5 shrink-0 rounded-full bg-success/80" />
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
-        />
-        <TooltipPopup side="top" variant="code">
-          {process.command}
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
+        label={process.command}
+        variant="code"
+      />
     </div>
   );
 }
@@ -416,14 +407,11 @@ function ProcessDiagnosticsTable({
                   {formatBytes(process.rssBytes)}
                 </td>
                 <td className="px-3 py-2 align-middle text-muted-foreground">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={<span className="block truncate">{process.command}</span>}
-                    />
-                    <TooltipPopup side="top" variant="code">
-                      {process.command}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={<span className="block truncate">{process.command}</span>}
+                    label={process.command}
+                    variant="code"
+                  />
                 </td>
                 <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground">
                   {process.pid}
@@ -448,16 +436,11 @@ function ProcessDiagnosticsTable({
 }
 
 const RESOURCE_HISTORY_WINDOWS = [
-  { label: "5m", windowMs: 5 * 60_000, bucketMs: 30_000 },
-  { label: "15m", windowMs: 15 * 60_000, bucketMs: 60_000 },
-  { label: "30m", windowMs: 30 * 60_000, bucketMs: 2 * 60_000 },
-  { label: "1h", windowMs: 60 * 60_000, bucketMs: 5 * 60_000 },
+  { windowMs: 5 * 60_000, bucketMs: 30_000 },
+  { windowMs: 15 * 60_000, bucketMs: 60_000 },
+  { windowMs: 30 * 60_000, bucketMs: 2 * 60_000 },
+  { windowMs: 60 * 60_000, bucketMs: 5 * 60_000 },
 ] as const;
-
-function formatShortProcessName(command: string): string {
-  const name = formatProcessName(command);
-  return name.length > 42 ? `${name.slice(0, 39)}...` : name;
-}
 
 function ResourceHistoryProcessNameCell({
   process,
@@ -484,14 +467,11 @@ function ResourceHistoryProcessNameCell({
           process.isServerRoot ? "bg-warning/90" : "bg-success/80",
         )}
       />
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
-        />
-        <TooltipPopup side="top" variant="code">
-          {process.command}
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
+        label={process.command}
+        variant="code"
+      />
     </div>
   );
 }
@@ -515,30 +495,27 @@ function ProcessResourceHistoryChart({
           const peakHeight = Math.max(2, (bucket.maxCpuPercent / maxCpuPercent) * 100);
           const averageHeight = Math.max(2, (bucket.avgCpuPercent / maxCpuPercent) * 100);
           return (
-            <Tooltip key={DateTime.formatIso(bucket.startedAt)}>
-              <TooltipTrigger
-                render={
-                  <div className="flex h-full min-w-1 flex-1 items-end">
-                    <div className="relative h-full w-full">
-                      <span className="sr-only">
-                        {gt`Average CPU ${{ average: bucket.avgCpuPercent.toFixed(1) }}%, peak CPU ${{ peak: bucket.maxCpuPercent.toFixed(1) }}%`}
-                      </span>
-                      <div
-                        className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/15 transition-colors"
-                        style={{ height: `${peakHeight}%` }}
-                      />
-                      <div
-                        className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/60 transition-colors"
-                        style={{ height: `${averageHeight}%` }}
-                      />
-                    </div>
+            <SharedTooltipTrigger
+              key={DateTime.formatIso(bucket.startedAt)}
+              render={
+                <div className="flex h-full min-w-1 flex-1 items-end">
+                  <div className="relative h-full w-full">
+                    <span className="sr-only">
+                      {gt`Average CPU ${{ average: bucket.avgCpuPercent.toFixed(1) }}%, peak CPU ${{ peak: bucket.maxCpuPercent.toFixed(1) }}%`}
+                    </span>
+                    <div
+                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/15 transition-colors"
+                      style={{ height: `${peakHeight}%` }}
+                    />
+                    <div
+                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/60 transition-colors"
+                      style={{ height: `${averageHeight}%` }}
+                    />
                   </div>
-                }
-              />
-              <TooltipPopup side="top">
-                {gt`Avg ${{ average: bucket.avgCpuPercent.toFixed(1) }}%, peak ${{ peak: bucket.maxCpuPercent.toFixed(1) }}%`}
-              </TooltipPopup>
-            </Tooltip>
+                </div>
+              }
+              label={gt`Avg ${{ average: bucket.avgCpuPercent.toFixed(1) }}%, peak ${{ peak: bucket.maxCpuPercent.toFixed(1) }}%`}
+            />
           );
         })}
       </div>
@@ -554,6 +531,7 @@ function ResourceHistoryWindowSelector({
   onSelect: (windowMs: number) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   return (
     <ToggleGroup
       aria-label={gt`Process history period`}
@@ -568,7 +546,7 @@ function ResourceHistoryWindowSelector({
     >
       {RESOURCE_HISTORY_WINDOWS.map((option) => (
         <Toggle key={option.windowMs} value={String(option.windowMs)}>
-          {option.label}
+          {formatHistoryWindowLabel(option.windowMs, messages)}
         </Toggle>
       ))}
     </ToggleGroup>
@@ -582,6 +560,7 @@ function ProcessResourceHistoryTable({
   processes: ReadonlyArray<ServerProcessResourceHistorySummary>;
   emptyLabel: string;
 }) {
+  const m = useMessages();
   const shallowestChildDepth = processes.reduce<number | null>((minDepth, process) => {
     if (process.isServerRoot) return minDepth;
     return minDepth === null ? process.depth : Math.min(minDepth, process.depth);
@@ -655,7 +634,7 @@ function ProcessResourceHistoryTable({
                   />
                 </td>
                 <td className="px-3 py-2 text-right align-middle font-mono tabular-nums">
-                  {formatCpuTime(process.cpuSecondsApprox)}
+                  {formatCpuTime(process.cpuSecondsApprox, m)}
                 </td>
                 <td className="px-3 py-2 text-right align-middle font-mono tabular-nums">
                   {process.currentCpuPercent.toFixed(1)}%
@@ -670,14 +649,11 @@ function ProcessResourceHistoryTable({
                   {formatBytes(process.maxRssBytes)}
                 </td>
                 <td className="px-3 py-2 align-middle text-muted-foreground">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={<span className="block truncate">{process.command}</span>}
-                    />
-                    <TooltipPopup side="top" variant="code">
-                      {process.command}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={<span className="block truncate">{process.command}</span>}
+                    label={process.command}
+                    variant="code"
+                  />
                 </td>
                 <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground sm:pr-5">
                   {process.pid}
@@ -738,22 +714,20 @@ function DiagnosticsRefreshButton({
   onClick: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            disabled={isPending}
-            onClick={onClick}
-            aria-label={label}
-          >
-            <RefreshIcon refreshing={isPending} />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top">{label}</TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          disabled={isPending}
+          onClick={onClick}
+          aria-label={label}
+        >
+          <RefreshIcon refreshing={isPending} />
+        </Button>
+      }
+      label={label}
+    />
   );
 }
 
@@ -851,7 +825,9 @@ function DiagnosticsSettingsBody() {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         setOpenLogsDirectoryError(
-          error instanceof Error ? error.message : gt`Unable to open logs folder.`,
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`Unable to open logs folder.`,
         );
       }
     })();
@@ -893,7 +869,9 @@ function DiagnosticsSettingsBody() {
               type: "error",
               title: gt`Could not send ${{ signal }}`,
               description:
-                error instanceof Error ? error.message : gt`Failed to send ${{ signal }}.`,
+                error instanceof Error
+                  ? (thrownErrorMessage(error, m) ?? error.message)
+                  : gt`Failed to send ${{ signal }}.`,
             });
           }
           return;
@@ -1032,7 +1010,7 @@ function DiagnosticsSettingsBody() {
         <StatsGrid>
           <StatBlock
             label={gt`CPU Time`}
-            value={resourceData ? formatCpuTime(resourceData.totalCpuSecondsApprox) : "..."}
+            value={resourceData ? formatCpuTime(resourceData.totalCpuSecondsApprox, m) : "..."}
             tooltip={gt`Approximate active CPU time for the Supaterm server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.`}
           />
           <StatBlock
@@ -1087,28 +1065,28 @@ function DiagnosticsSettingsBody() {
         headerAction={
           <div className="flex items-center gap-1.5">
             <DiagnosticsLastChecked checkedAt={data?.readAt ?? null} />
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    disabled={
-                      !canOpenHostEditor ||
-                      !observability?.logsDirectoryPath ||
-                      isOpeningLogsDirectory
-                    }
-                    onClick={openLogsDirectory}
-                    aria-label={gt`Open logs folder`}
-                  >
-                    <FolderOpenIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T>Open logs folder</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  disabled={
+                    !canOpenHostEditor ||
+                    !observability?.logsDirectoryPath ||
+                    isOpeningLogsDirectory
+                  }
+                  onClick={openLogsDirectory}
+                  aria-label={gt`Open logs folder`}
+                >
+                  <FolderOpenIcon />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Open logs folder</T>
+                </>
+              }
+            />
             <DiagnosticsRefreshButton
               isPending={isPending}
               label={gt`Refresh trace diagnostics`}

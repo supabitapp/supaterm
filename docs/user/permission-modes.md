@@ -31,6 +31,14 @@ shows its remaining time, with a warning in the final 20 seconds. Start typing o
 option to pause automatic dismissal for that question; its countdown disappears.
 Dismissal provides no answer and never selects an option. Permission approvals keep waiting.
 
+## Git push hooks below Full access
+
+When an agent below **Full access** opens a PR using Supaterm's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), Supaterm prompts you every time—naming the branch and hook files/commands—before pushing.
+
+- Declining cancels the push. There is no "always allow" option, and Plan mode prompts too.
+- Providers that can't show this prompt push without running hooks and inform the agent.
+- Direct shell commands (`git push`, `gh pr create`) follow the provider's normal command approval rules instead.
+
 ## Provider differences
 
 Providers enforce permissions differently. Some read-only actions can proceed in **Supervised**.
@@ -58,6 +66,11 @@ by the permission mode. See [ACP Registry permissions](./providers-acp.md#permis
 In **Full access**, commands that Codex's dangerous-command check would ask about run without
 asking. Codex still asks before network access its managed network settings don't allow, unless
 you already allowed commands for the session.
+
+In **Auto**, Claude asks you about the actions its review leaves open. Where Claude's settings turn
+its Auto mode off, the permissions menu shows **Auto** as unavailable for that project, with whose
+settings do it. A Claude thread that is set to **Auto** anyway, or whose model has no Auto mode,
+asks like **Supervised** and says so once in the thread.
 
 In **Full access**, Supaterm approves every permission request from Claude, including its own
 safety checks and actions that match an ask rule in your Claude settings. In other modes, a Claude

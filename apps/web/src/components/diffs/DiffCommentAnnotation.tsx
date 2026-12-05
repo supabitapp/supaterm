@@ -1,5 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts";
 import { MessageCircleIcon, TrashIcon } from "@supaterm/icons";
+import { reviewCommentRangeText } from "~/lib/composerContextRecords";
+import { isMacPlatform } from "~/lib/utils";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -16,7 +18,7 @@ import {
 import { textDirection } from "~/textDirection";
 
 import { isCommentSubmitShortcut } from "./commentSubmitShortcut";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 interface DiffCommentSecondaryAction {
   readonly label: string;
@@ -64,6 +66,7 @@ export function DiffCommentAnnotation({
   completionScope = null,
 }: DiffCommentAnnotationProps) {
   const gt = useGT();
+  const messages = useMessages();
   const [localDraftText, setLocalDraftText] = useState("");
   const displayedText = kind === "draft" && !onTextChange ? localDraftText : text;
   const trimmedText = displayedText.trim();
@@ -124,12 +127,28 @@ export function DiffCommentAnnotation({
     else finish(displayedText);
   };
 
+  const shortcut = `${isMacPlatform(navigator.platform) ? "⌘" : "Ctrl"} + Enter`;
+
   const renderDraft = (speech?: TextFieldSpeech) => (
     <div
       data-diff-comment-annotation
       className="px-3 py-2 font-sans text-foreground caret-foreground selection:bg-primary selection:text-primary-foreground"
       contentEditable={false}
       onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (speech && speech.state.phase !== "idle") speech.cancel();
+        else onCancel();
+      }}
     >
       <PullRequestMarkdownTextarea
         ref={textareaRef}
@@ -140,7 +159,7 @@ export function DiffCommentAnnotation({
         value={displayedText}
         dir={textDirection(displayedText)}
         placeholder={placeholder ?? gt`Add a comment…`}
-        aria-label={gt`Comment on lines ${{ rangeLabel }}`}
+        aria-label={gt`Comment on lines ${{ rangeLabel: reviewCommentRangeText(rangeLabel, messages) }}`}
         onValueChange={changeText}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;
@@ -152,11 +171,6 @@ export function DiffCommentAnnotation({
             event.stopPropagation();
             return;
           }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            if (speech && speech.state.phase !== "idle") speech.cancel();
-            else onCancel();
-          }
           if (isCommentSubmitShortcut(event, trimmedText, pending, speech?.blocksSubmission)) {
             event.preventDefault();
             submit(speech, onComment);
@@ -166,7 +180,7 @@ export function DiffCommentAnnotation({
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         {speech ? <TextFieldSpeechControls speech={speech} disabled={pending} /> : null}
         <span className="mr-auto text-3xs text-muted-foreground/70">
-          <T>⌘/Ctrl Enter to send</T>
+          {gt`${{ shortcut }} to send`}
         </span>
         <Button variant="ghost-muted" size="xs" onClick={onCancel}>
           <T>Cancel</T>

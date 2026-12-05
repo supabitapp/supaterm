@@ -26,15 +26,18 @@ export const Route = createFileRoute("/welcome")({
 function WelcomeRouteView() {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
-  // A ChatGPT sign-in or a pairing on the page returns here with the computer to set up.
-  const resumeEnvironmentId = hash.startsWith("agents:")
-    ? Option.getOrUndefined(decodeEnvironmentId(hash.slice("agents:".length)))
-    : undefined;
+  const reviewProjects = hash.startsWith("projects:");
+  // Sign-in, pairing and project import shortcuts carry the computer they were opened for.
+  const resumeEnvironmentId =
+    hash.startsWith("agents:") || reviewProjects
+      ? Option.getOrUndefined(decodeEnvironmentId(hash.slice(hash.indexOf(":") + 1)))
+      : undefined;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { environments, isReady } = useEnvironments();
   const target = resolveWelcomeTarget({
     resumeEnvironmentId,
-    primaryEnvironmentId,
+    // An import shortcut must never silently switch to a different computer.
+    primaryEnvironmentId: reviewProjects ? null : primaryEnvironmentId,
     knownEnvironmentIds: environments.map((environment) => environment.environmentId),
     catalogReady: isReady,
   });
@@ -43,7 +46,9 @@ function WelcomeRouteView() {
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
   if (target._tag === "loading") return null;
-  if (!isWelcomeRoute || dismissed) return <NoProjectsHero />;
+  if (!isWelcomeRoute || dismissed || (reviewProjects && target._tag === "pair")) {
+    return <NoProjectsHero />;
+  }
   if (target._tag === "pair") {
     return (
       <WelcomePairing
@@ -57,6 +62,7 @@ function WelcomeRouteView() {
     <WelcomePage
       key={target.environmentId}
       environmentId={target.environmentId}
+      reviewProjects={reviewProjects}
       onDone={async (projectRef) => {
         setDismissed(true);
         if (projectRef !== undefined) {

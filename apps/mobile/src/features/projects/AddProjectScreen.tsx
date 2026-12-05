@@ -1,3 +1,4 @@
+import { errorDisplayMessage, type MarkedText } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { NavigationRow } from "../../components/ui/NavigationRow";
@@ -129,6 +130,7 @@ interface EnvironmentOption {
   readonly newProjectsRoot: string | null;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
+  readonly i18nConnectionError?: MarkedText;
   readonly connectionErrorTraceId: string | null;
   readonly ghqCloneLayout: boolean;
 }
@@ -148,8 +150,8 @@ function platformFromOs(os: string | null | undefined): string {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error && error.message.trim().length > 0
-    ? error.message
+  return error instanceof Error && errorDisplayMessage(error, m) !== null
+    ? (errorDisplayMessage(error, m) ?? error.message)
     : m(msg("An error occurred."));
 }
 
@@ -438,6 +440,9 @@ function useEnvironmentOptions(
         newProjectsRoot: config?.newProjectsRoot ?? null,
         connectionState: runtime?.connectionState ?? "available",
         connectionError: runtime?.connectionError ?? null,
+        ...(runtime?.i18nConnectionError === undefined
+          ? {}
+          : { i18nConnectionError: runtime.i18nConnectionError }),
         connectionErrorTraceId: runtime?.connectionErrorTraceId ?? null,
         ghqCloneLayout: config?.settings.ghqCloneLayout === true,
       };
@@ -603,6 +608,9 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                         {
                           phase: environment.connectionState,
                           error: environment.connectionError,
+                          ...(environment.i18nConnectionError === undefined
+                            ? {}
+                            : { i18nError: environment.i18nConnectionError }),
                           traceId: environment.connectionErrorTraceId,
                         },
                         messages,
@@ -952,6 +960,14 @@ export function AddProjectRepositoryScreen(props: {
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the repository lookup when its screen unmounts
   useEffect(() => () => pendingLookup.current?.abort(), []);
 
+  const changeRepositoryInput = (nextInput: string) => {
+    setRepositoryInput(nextInput);
+    if (nextInput === repositoryInput) return;
+    pendingLookup.current?.abort();
+    pendingLookup.current = null;
+    setIsSubmitting(false);
+  };
+
   const lookupRepository = async () => {
     if (!environment || repositoryInput.trim().length === 0 || pendingLookup.current) return;
     if (!isActiveRoute(navigation, originRoute)) return;
@@ -1024,7 +1040,7 @@ export function AddProjectRepositoryScreen(props: {
           <TextInput
             className="h-12 min-h-12 rounded-[24px] px-4 py-0 text-base leading-snug"
             value={repositoryInput}
-            onChangeText={setRepositoryInput}
+            onChangeText={changeRepositoryInput}
             autoCapitalize="none"
             autoCorrect={false}
             placeholder={
@@ -1334,9 +1350,12 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
           {pathPreview !== null ? (
             <Text className="px-1 text-sm leading-snug text-foreground-muted" numberOfLines={2}>
               {trimmedName.length > 0
-                ? gt`Creates ${{ path: pathPreview }}`
-                : gt`Goes in ${{ path: environment.newProjectsRoot }}`}
-              {showMachines ? ` on ${environment.label}` : null}
+                ? showMachines
+                  ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
+                  : gt`Creates ${{ path: pathPreview }}`
+                : showMachines
+                  ? gt`Goes in ${{ path: environment.newProjectsRoot }} on ${{ environment: environment.label }}`
+                  : gt`Goes in ${{ path: environment.newProjectsRoot }}`}
             </Text>
           ) : null}
           {machineRows}

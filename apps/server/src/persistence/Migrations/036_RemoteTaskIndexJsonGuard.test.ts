@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import { NodeId, ThreadId } from "@supaterm/contracts";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
@@ -48,7 +49,11 @@ const assertBothBuildsReadTheTask = Effect.gen(function* () {
 });
 
 const layer = () =>
-  ProjectionStore.layer.pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })));
+  ProjectionStore.layer.pipe(
+    Layer.provideMerge(
+      Layer.merge(NodeSqliteClient.layer({ filename: ":memory:" }), NodeCrypto.layerDigest),
+    ),
+  );
 
 it.effect("keeps remote task reads working on a database that built the shipped index", () =>
   Effect.gen(function* () {

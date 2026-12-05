@@ -166,6 +166,9 @@ function normalizeSqliteValue(value: RawSqliteValue): typeof SqliteStateValue.Ty
   if (value instanceof Uint8Array) {
     return Array.from(value);
   }
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    return String(value);
+  }
   return value;
 }
 

@@ -200,7 +200,9 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
               ? `Queued a restart of the Supaterm service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
                 ? `The Supaterm service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
-                : "Supaterm service is not installed.",
+                : status.installed
+                  ? `A Supaterm service definition was found, but its Supaterm home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "Supaterm service is not installed.",
         );
       }),
     ),

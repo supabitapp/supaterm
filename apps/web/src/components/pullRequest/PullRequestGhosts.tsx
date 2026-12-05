@@ -277,7 +277,11 @@ export function PullRequestDetailGhost({
                   <PullRequestCopyableCode
                     key={checkout}
                     value={checkout}
-                    target={`${terminology.singular} checkout command`}
+                    target={{
+                      target: `${terminology.singular} checkout command`,
+                      unavailableMessage: msg`Clipboard API is unavailable while copying ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} checkout command.`,
+                      failureMessage: msg`Failed to copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} checkout command to the clipboard.`,
+                    }}
                     copyLabel={gt`Copy checkout command`}
                     copiedLabel={gt`Checkout command copied`}
                     className="ml-auto font-mono"
@@ -302,7 +306,13 @@ export function PullRequestDetailGhost({
                   <PullRequestCopyableCode
                     key={seed.headBranch}
                     value={seed.headBranch}
-                    target="branch name"
+                    target={{
+                      target: "branch name",
+                      unavailableMessage: msg(
+                        "Clipboard API is unavailable while copying branch name.",
+                      ),
+                      failureMessage: msg("Failed to copy branch name to the clipboard."),
+                    }}
                     copyLabel={gt`Copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} branch`}
                     copiedLabel={gt`Branch name copied`}
                     className="min-w-0 font-mono"

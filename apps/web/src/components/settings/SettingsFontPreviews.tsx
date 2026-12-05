@@ -17,6 +17,7 @@ import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
 import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
 import { useGT, useMessages } from "gt-react";
+import { Skeleton } from "../ui/skeleton";
 
 const PREVIEW_SKILLS: ReadonlyArray<ServerProviderSkill> = [
   { name: "frontend-design", path: ".agents/skills/frontend-design/SKILL.md", enabled: true },
@@ -124,7 +125,7 @@ export function CodeFontPreview() {
   // An appearance switch keeps the previous theme's preview up while the new one renders.
   const [htmlByFile, setHtmlByFile] = useState(loadedHtml);
   if (loadedHtml !== null && loadedHtml !== htmlByFile) setHtmlByFile(loadedHtml);
-  if (htmlByFile === null) return null;
+  if (htmlByFile === null) return <Skeleton shape="card" className="mt-1 mb-2 h-32" />;
   return (
     <div className="mt-1 mb-2 space-y-2">
       {htmlByFile.map((html) => (

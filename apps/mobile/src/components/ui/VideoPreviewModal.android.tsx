@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { MISSING_FILE_ACCESS_MESSAGE } from "@supaterm/client-runtime/state/assets";
 import { videoMimeType } from "@supaterm/shared/video";
 import { Modal, Pressable, View } from "react-native";
@@ -61,10 +62,13 @@ function useMediaPlayback(source: MediaVideoPreviewSource): PlaybackState {
 
 function useLocalPlayback(source: LocalVideoPreviewSource): PlaybackState {
   const gt = useGT();
+  const messages = useMessages();
   const { attachment } = source;
   const preview = useLocalAttachmentPreview(attachment);
   const { uri } = preview;
-  const error = preview.error ? preview.error.message || gt`Could not load this video.` : null;
+  const error = preview.error
+    ? errorDisplayMessage(preview.error, messages) || gt`Could not load this video.`
+    : null;
   const mimeType = videoMimeType(attachment) ?? attachment.mimeType;
   return {
     uri,
@@ -112,6 +116,7 @@ function OpenVideoPreviewModal(props: {
   const { playback } = props;
   const insets = useSafeAreaInsets();
   const mediaActions = useMediaActions(playback.actionsSource, props.onRequestClose);
+  const saveToLibrary = mediaActions.actions.find(({ id }) => id === "save-to-library");
 
   return (
     <Modal
@@ -157,17 +162,31 @@ function OpenVideoPreviewModal(props: {
             {playback.error}
           </AppText>
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Save or share video`}
-          disabled={playback.uri === null || mediaActions.sharing}
-          onPress={mediaActions.share}
-          className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
-        >
-          <AppText className="font-supaterm-medium text-base text-white">
-            {mediaActions.sharing ? gt`Opening share sheet...` : gt`Save or share video`}
-          </AppText>
-        </Pressable>
+        {saveToLibrary ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={saveToLibrary.title}
+            disabled={playback.uri === null || saveToLibrary.disabled}
+            onPress={saveToLibrary.run}
+            className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
+          >
+            <AppText className="font-supaterm-medium text-base text-white">
+              {saveToLibrary.title}
+            </AppText>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Save or share video`}
+            disabled={playback.uri === null || mediaActions.sharing}
+            onPress={mediaActions.share}
+            className="mx-4 my-3 min-h-12 items-center justify-center rounded-xl bg-white/15 px-4"
+          >
+            <AppText className="font-supaterm-medium text-base text-white">
+              {mediaActions.sharing ? gt`Opening share sheet...` : gt`Save or share video`}
+            </AppText>
+          </Pressable>
+        )}
       </View>
     </Modal>
   );

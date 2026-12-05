@@ -14,6 +14,7 @@ import {
   TypeIcon,
   VaultIcon,
 } from "@supaterm/icons";
+import { invalidSecretReferenceText } from "@supaterm/client-runtime/secret-request";
 import { builtInSecretProviderDefinitions } from "@supaterm/secret-provider-definitions/registry";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -28,10 +29,10 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SecretInput } from "./SecretInput";
 import { classifySecretProvider } from "./SecretProviderDialog.logic";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export interface SecretSource {
   readonly id: SecretProviderId;
@@ -104,7 +105,7 @@ export function SecretSourceSelect(props: {
       <SelectTrigger
         size="sm"
         className="w-auto min-w-0 shrink-0"
-        aria-label={`${props.label} source`}
+        aria-label={gt`${{ label: props.label }} source`}
         title={title}
       >
         <SelectValue>
@@ -184,39 +185,37 @@ function SecretCheckButton(props: {
           ? gt`Secret resolved`
           : state.detail;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span className="inline-flex">
-            <Button
-              type="button"
-              size="icon-micro"
-              variant="ghost-muted"
-              disabled={props.disabled === true || !canCheck || state?.status === "checking"}
-              onClick={() => void run()}
-              aria-label={
-                state?.status === "failed"
-                  ? gt`${{ label: props.label }} failed: ${{ detail: state.detail }}`
-                  : state?.status === "resolved"
-                    ? `${props.label} resolved`
-                    : props.label
-              }
-            >
-              {state?.status === "checking" ? (
-                <Spinner />
-              ) : state?.status === "resolved" ? (
-                <CheckIcon className="text-success-foreground" />
-              ) : state?.status === "failed" ? (
-                <TriangleAlertIcon className="text-destructive" />
-              ) : (
-                <RefreshCwIcon />
-              )}
-            </Button>
-          </span>
-        }
-      />
-      <TooltipPopup side="top">{description}</TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <span className="inline-flex">
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost-muted"
+            disabled={props.disabled === true || !canCheck || state?.status === "checking"}
+            onClick={() => void run()}
+            aria-label={
+              state?.status === "failed"
+                ? gt`${{ label: props.label }} failed: ${{ detail: state.detail }}`
+                : state?.status === "resolved"
+                  ? gt`${{ label: props.label }} resolved`
+                  : props.label
+            }
+          >
+            {state?.status === "checking" ? (
+              <Spinner />
+            ) : state?.status === "resolved" ? (
+              <CheckIcon className="text-success-foreground" />
+            ) : state?.status === "failed" ? (
+              <TriangleAlertIcon className="text-destructive" />
+            ) : (
+              <RefreshCwIcon />
+            )}
+          </Button>
+        </span>
+      }
+      label={description}
+    />
   );
 }
 
@@ -246,6 +245,7 @@ export function SecretSourceInput({
   ...rest
 }: SecretSourceInputProps) {
   const gt = useGT();
+  const messages = useMessages();
   // A provider picked here applies once a reference for it is committed.
   const [pendingProvider, setPendingProvider] = useState<SecretProviderId | null>(null);
   const [rejectedReference, setRejectedReference] = useState<string | null>(null);
@@ -312,7 +312,7 @@ export function SecretSourceInput({
             autoComplete="off"
             placeholder={definition?.referencePlaceholder}
             spellCheck={false}
-            aria-label={`${label} reference`}
+            aria-label={gt`${{ label }} reference`}
             aria-invalid={rejectedReference !== null}
           />
           {environmentId !== undefined &&
@@ -329,7 +329,9 @@ export function SecretSourceInput({
         </div>
         {rejectedReference !== null ? (
           <p className="text-2xs text-destructive">
-            {definition ? definition.invalidReferenceMessage : gt`Enter a valid secret reference.`}
+            {definition
+              ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
+              : gt`Enter a valid secret reference.`}
           </p>
         ) : null}
       </div>

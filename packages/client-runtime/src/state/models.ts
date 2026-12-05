@@ -22,6 +22,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { type Msg } from "gt-i18n";
 
 export interface EnvironmentProject extends OrchestrationProjectShell {
@@ -132,6 +133,25 @@ export function threadRuntimeIsUnsettled(
   return isOrchestrationV2RunUnsettled(runtime?.status);
 }
 
+/** Every status cached from an environment that is not connected may be stale, so each of its rows shows the connection. */
+export function resolveThreadConnectionStatus(
+  thread: Pick<EnvironmentThreadShell, "connectionPhase">,
+): "connecting" | "reconnecting" | "offline" | null {
+  switch (thread.connectionPhase) {
+    case "connecting":
+      return "connecting";
+    case "reconnecting":
+      return "reconnecting";
+    case "available":
+    case "offline":
+    case "error":
+    case "unsupported":
+      return "offline";
+    default:
+      return null;
+  }
+}
+
 export function threadRuntimeCanArchive(runtime: ThreadRuntimeSummary | null | undefined): boolean {
   if (runtime?.status === "queued") return runtime.activeRunId === null;
   return !isOrchestrationV2RunInterruptible(runtime?.status);
@@ -139,6 +159,9 @@ export function threadRuntimeCanArchive(runtime: ThreadRuntimeSummary | null | u
 
 export interface EnvironmentThreadShell {
   readonly environmentId: EnvironmentId;
+  readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
+  /** A task it delegated to a linked environment is at work while it has no state of its own. */
+  readonly remoteWorking?: boolean | undefined;
   readonly id: ThreadId;
   readonly projectId: ProjectId;
   readonly title: string;
@@ -211,6 +234,11 @@ function iso(value: DateTime.Utc): string {
 
 function nullableIso(value: DateTime.Utc | null): string | null {
   return value === null ? null : iso(value);
+}
+
+/** Whether a delegated child's thread is at work now, read the way its own row reads. */
+export function delegatedChildIsWorking(thread: OrchestrationV2ThreadShell): boolean {
+  return threadRuntimeIsUnsettled(shellRuntime(thread)) && thread.blockedOnThreadWait !== true;
 }
 
 // Only work the agent waits on holds it: commands and monitors it left running

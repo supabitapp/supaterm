@@ -97,6 +97,9 @@ const parser = unified().use(remarkParse).use(remarkGfm);
 export function markdownWithAuthoredWindowsPaths(markdown: string): string {
   // `>` covers a destination continued on a blockquote line.
   if (!/\](?:\(|:)[\s>]*<?(?:[A-Za-z]:[\\/]|\\\\)/.test(markdown)) return markdown;
+  // remark-parse omits one initial BOM from its source offsets, so they index the text after it.
+  const bom = markdown.startsWith("\uFEFF") ? "\uFEFF" : "";
+  let source = markdown.slice(bom.length);
   const edits: Array<{ start: number; end: number; content: string; node: object }> = [];
   const tree = parser()
     .use(remarkKeepWindowsPathDestinations, (authored, token, node) => {
@@ -106,7 +109,7 @@ export function markdownWithAuthoredWindowsPaths(markdown: string): string {
       if (!authored.includes("\\") || /[<>]/.test(authored)) return;
       const escaped = authored.replaceAll("\\", "\\\\");
       // A bare destination ends at an unescaped `)`, so wrap it to keep `\)` inside.
-      const content = markdown[start - 1] === "<" ? escaped : `<${escaped}>`;
+      const content = source[start - 1] === "<" ? escaped : `<${escaped}>`;
       edits.push({ start, end, content, node });
     })
     .parse(markdown);
@@ -122,7 +125,7 @@ export function markdownWithAuthoredWindowsPaths(markdown: string): string {
   for (const edit of edits
     .filter((edit) => retainedNodes.has(edit.node))
     .sort((left, right) => right.start - left.start)) {
-    markdown = markdown.slice(0, edit.start) + edit.content + markdown.slice(edit.end);
+    source = source.slice(0, edit.start) + edit.content + source.slice(edit.end);
   }
-  return markdown;
+  return bom + source;
 }

@@ -11,6 +11,11 @@ import type {
 } from "@supaterm/client-runtime/state/thread-requests";
 import { linkRequestTargetName } from "@supaterm/client-runtime/link-request";
 import {
+  selectRetainedTurnFoldAssistantIds,
+  turnItemFoldReplyEntry,
+  type TurnFoldReplyEntry,
+} from "@supaterm/client-runtime/turn-fold-replies";
+import {
   turnItemIsHiddenReply,
   turnItemIsWorkspacePreparation,
 } from "@supaterm/client-runtime/state/turn-item-presentation";
@@ -93,6 +98,7 @@ import {
 } from "@supaterm/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { msg, plural, part, type Msg } from "gt-react-native";
+import { runStopReasonLabel } from "@supaterm/client-runtime/contract-labels";
 import { m, type MessageResolver } from "../i18n/messages";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -172,7 +178,7 @@ export interface LocalThreadMessage {
   readonly updatedAt: string;
 }
 
-type RawThreadFeedEntry =
+type RawThreadFeedEntry = (
   | {
       readonly type: "message";
       readonly id: string;
@@ -212,11 +218,21 @@ type RawThreadFeedEntry =
       readonly itemId: TurnItemId;
       readonly revision: string;
       readonly app: McpAppReference;
-    };
+    }
+) & { readonly historyEndOrdinal?: number | undefined };
 
 export type ThreadFeedEntry = ThreadFeedEntryContent & {
   readonly continuesWorkLog?: boolean;
+  readonly historyEndOrdinal?: number | undefined;
 };
+
+export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | undefined {
+  if (entry.type === "message") return entry.message.projectedItem?.item.ordinal;
+  if (entry.type === "activity-group") {
+    return entry.activities.at(-1)?.projectedItem.item.ordinal;
+  }
+  return entry.historyEndOrdinal;
+}
 
 type ThreadFeedEntryContent =
   | Extract<RawThreadFeedEntry, { type: "message" | "html-render" | "sent-message" | "mcp-app" }>
@@ -327,7 +343,8 @@ export function workEntryRowDisplay(
   if (commandless) return { text: commandless };
   const action = toolGroupAction(entry);
   const isToolRead = action === "read" && entry.itemType === "dynamic_tool";
-  if (action === "code-search" || action === "search") {
+  const isSearch = action === "file-search" || action === "code-search" || action === "search";
+  if (isSearch) {
     const toolData =
       entry.toolData !== null &&
       typeof entry.toolData === "object" &&
@@ -353,10 +370,7 @@ export function workEntryRowDisplay(
     if (!expanded) return { text: resolve(msg("Read file")) };
   }
   const textPreview =
-    entry.command ??
-    (isToolRead || (!expanded && (action === "code-search" || action === "search"))
-      ? null
-      : entry.detail);
+    entry.command ?? (isToolRead || (!expanded && isSearch) ? null : entry.detail);
   const changedFilesPreview = entry.changedFiles?.length
     ? entry.changedFiles.length === 1
       ? entry.changedFiles[0]!
@@ -544,7 +558,7 @@ function itemLifecycleStatus(item: OrchestrationV2TurnItem): WorkLogToolLifecycl
       return "failed";
     case "cancelled":
     case "interrupted":
-      return "stopped";
+      return item.toolNonExecutionKind === "declined" ? "declined" : "stopped";
   }
 }
 
@@ -719,7 +733,7 @@ function itemSummary(
     case "secret_request":
       return item.label;
     case "link_request":
-      return resolve(msg`Link ${{ target: linkRequestTargetName(item) }}`);
+      return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "dynamic_tool": {
       const classified = classifyToolActivity({
         itemType: "dynamic_tool_call",
@@ -779,6 +793,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: MessageResolver): s
           );
     case "run_interrupt_request":
     case "run_interrupt_result":
+      return item.message ? runStopReasonLabel(item.message, resolve) : null;
     case "system_notice":
       return item.message || null;
     case "error":
@@ -1131,6 +1146,7 @@ interface ThreadFeedRunFold {
   readonly runId: RunId;
   readonly createdAt: string;
   readonly hiddenEntryIds: ReadonlySet<string>;
+  readonly historyEndOrdinal: number | undefined;
   readonly label: string;
 }
 
@@ -1247,39 +1263,57 @@ function finalAnswerIds(feed: ReadonlyArray<ThreadFeedEntry>): ReadonlySet<Messa
   return ids;
 }
 
-function deriveThreadFeedRunFolds(
-  feed: ReadonlyArray<ThreadFeedEntry>,
-  latestRun: ThreadFeedLatestRun | null,
-  runlessWorkActive: boolean,
-  feedFailedRunIds: ReadonlySet<RunId>,
-  resolve: MessageResolver,
-): ReadonlyMap<string, ThreadFeedRunFold> {
-  const terminalAssistantMessageIdByRun = new Map<RunId, string>();
-  const retainedAnswerIds = finalAnswerIds(feed);
-  const interruptedRunIds = new Set<RunId>();
-  const failedRunIds = new Set(feedFailedRunIds);
+function feedEntryToTurnFoldReplyEntries(entry: ThreadFeedEntry): TurnFoldReplyEntry[] {
+  if (entry.type === "message" && entry.message.role === "assistant") {
+    return [
+      {
+        kind: "assistant",
+        id: entry.id,
+        text: entry.message.text,
+        phase:
+          entry.message.projectedItem?.item.type === "assistant_message"
+            ? entry.message.projectedItem.item.phase
+            : undefined,
+      },
+    ];
+  }
+  if (entry.type === "activity-group") {
+    return entry.activities.map((activity) =>
+      activity.workEntry.questionAnswer !== undefined
+        ? { kind: "question-answer" }
+        : turnItemFoldReplyEntry(activity.projectedItem.item),
+    );
+  }
+  return [turnItemFoldReplyEntry(undefined)];
+}
+
+interface FeedRunGroup {
+  entries: ThreadFeedEntry[];
+  /** An imported V1 turn, keyed by its prompt instead of a run. */
+  runless: boolean;
+  startBoundary: string | null;
+  /** Each steer after the run has output starts a segment at this index into `entries`. */
+  steerSegments: Array<{ startIndex: number; steer: ThreadFeedEntry }>;
+}
+
+/** Groups each run's output under the run it folds with. Also returns the last prompt's runless key. */
+function groupFeedEntriesByRun(feed: ReadonlyArray<ThreadFeedEntry>): {
+  groupsByRunId: Map<RunId, FeedRunGroup>;
+  runlessKey: RunId | null;
+} {
   const promptIndexByRunId = new Map<RunId, number>();
   for (const [index, entry] of feed.entries()) {
     if (
       entry.type !== "message" ||
       entry.message.role !== "user" ||
-      entry.message.inputIntent === "steer" ||
-      entry.message.inputIntent === "promoted_queued_to_steer"
+      isSteerMessage(entry.message)
     ) {
       continue;
     }
     const runId = entry.message.runId;
     if (runId != null && !promptIndexByRunId.has(runId)) promptIndexByRunId.set(runId, index);
   }
-  const groupsByRunId = new Map<
-    RunId,
-    {
-      entries: ThreadFeedEntry[];
-      startBoundary: string | null;
-      /** Each steer after the run has output starts a segment at this index into `entries`. */
-      steerSegments: Array<{ startIndex: number; steer: ThreadFeedEntry }>;
-    }
-  >();
+  const groupsByRunId = new Map<RunId, FeedRunGroup>();
   let runlessKey: RunId | null = null;
   let responseKey: RunId | null = null;
   let pendingUserBoundary: string | null = null;
@@ -1312,42 +1346,82 @@ function deriveThreadFeedRunFolds(
         : ownRunId;
     let group = groupsByRunId.get(runId);
     if (!group) {
-      group = { entries: [], startBoundary: pendingUserBoundary, steerSegments: [] };
+      // A prompt starts only its own run. After a gap in the history the run's prompt can
+      // be unloaded, and the last prompt above the gap is not when this run began.
+      group = {
+        entries: [],
+        runless: runId === runlessKey,
+        startBoundary: responseKey === runId ? pendingUserBoundary : null,
+        steerSegments: [],
+      };
       pendingUserBoundary = null;
       groupsByRunId.set(runId, group);
     }
     group.entries.push(entry);
-    if (entry.type === "message") {
-      terminalAssistantMessageIdByRun.set(runId, entry.id);
-    }
-    if (entry.type !== "activity-group") continue;
-    for (const activity of entry.activities) {
-      const item = activity.projectedItem.item;
-      if (item.type === "run_interrupt_result") interruptedRunIds.add(runId);
-      if (
-        runId === runlessKey &&
-        item.type === "error" &&
-        item.status === "failed" &&
-        item.parentItemId === null
-      ) {
-        failedRunIds.add(runId);
-      }
-    }
   }
+  return { groupsByRunId, runlessKey };
+}
 
+function feedRunGroupIsStreaming(group: FeedRunGroup): boolean {
+  return group.entries.some((entry) => entry.type === "message" && entry.message.streaming);
+}
+
+/**
+ * Replies the shared fold rules keep visible in settled runs. Pass the feed
+ * before tool visibility filtering: hidden tools still count as work.
+ */
+function deriveFeedFoldRetainedAssistantIds(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+): ReadonlySet<string> {
+  const retained = new Set<string>();
+  for (const group of groupFeedEntriesByRun(feed).groupsByRunId.values()) {
+    if (feedRunGroupIsStreaming(group)) continue;
+    const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
+    const replies: TurnFoldReplyEntry[] = [];
+    for (let index = 0; index <= group.entries.length; index += 1) {
+      if (steerIndexes.has(index)) replies.push({ kind: "steer" });
+      const entry = group.entries[index];
+      if (entry !== undefined) replies.push(...feedEntryToTurnFoldReplyEntries(entry));
+    }
+    for (const id of selectRetainedTurnFoldAssistantIds(replies)) retained.add(id);
+  }
+  return retained;
+}
+
+function deriveThreadFeedRunFolds(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  latestRun: ThreadFeedLatestRun | null,
+  runlessWorkActive: boolean,
+  failedRunIds: ReadonlySet<RunId>,
+  resolve: MessageResolver,
+  retainedAnswerIds: ReadonlySet<string>,
+): ReadonlyMap<string, ThreadFeedRunFold> {
+  const { groupsByRunId, runlessKey } = groupFeedEntriesByRun(feed);
   const activeRunId = inProgressRunId(latestRun);
   const foldsByAnchorId = new Map<string, ThreadFeedRunFold>();
   for (const [runId, group] of groupsByRunId) {
+    const hasItem = (matches: (item: OrchestrationV2TurnItem) => boolean) =>
+      group.entries.some(
+        (entry) =>
+          entry.type === "activity-group" &&
+          entry.activities.some((activity) => matches(activity.projectedItem.item)),
+      );
+    const stopped = hasItem((item) => item.type === "run_interrupt_result");
     if (
       runId === activeRunId ||
       (runlessWorkActive && runId === runlessKey) ||
-      interruptedRunIds.has(runId) ||
+      // A stopped run stays itemized only until a newer run starts.
+      (stopped && (latestRun === null || latestRun.runId === runId)) ||
       failedRunIds.has(runId) ||
-      group.entries.some((entry) => entry.type === "message" && entry.message.streaming)
+      (group.runless &&
+        hasItem(
+          (item) => item.type === "error" && item.status === "failed" && item.parentItemId === null,
+        )) ||
+      feedRunGroupIsStreaming(group)
     ) {
       continue;
     }
-    const terminalAssistantId = terminalAssistantMessageIdByRun.get(runId);
+    const terminalAssistantId = group.entries.findLast((entry) => entry.type === "message")?.id;
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast(
       (entry) => entry.type === "activity-group" && isContextCompactionActivityGroup(entry),
@@ -1391,7 +1465,9 @@ function deriveThreadFeedRunFolds(
           );
     const duration = elapsedMs === null ? null : formatDuration(elapsedMs, resolve);
     const interrupted =
-      latestRunMatches && (latestRun.status === "interrupted" || latestRun.status === "cancelled");
+      stopped ||
+      (latestRunMatches &&
+        (latestRun.status === "interrupted" || latestRun.status === "cancelled"));
     const label = interrupted
       ? duration
         ? resolve(msg`You stopped after ${{ duration }}`)
@@ -1428,6 +1504,7 @@ function deriveThreadFeedRunFolds(
     for (const segment of segments) {
       const firstHiddenEntry = segment.entries.find((entry) => hiddenEntryIds.has(entry.id));
       if (!firstHiddenEntry || !hidesNonCompactionWork(segment.entries)) continue;
+      const lastHiddenEntry = segment.entries.findLast((entry) => hiddenEntryIds.has(entry.id));
       const deferredWorkItemIds = segment.entries.flatMap((entry) =>
         entry.type === "activity-group"
           ? entry.activities.flatMap((activity) =>
@@ -1441,6 +1518,7 @@ function deriveThreadFeedRunFolds(
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         runId: segment.runId,
         createdAt: firstHiddenEntry.createdAt,
+        historyEndOrdinal: lastHiddenEntry && feedEntryHistoryEndOrdinal(lastHiddenEntry),
         hiddenEntryIds: new Set(
           segment.entries.flatMap((entry) => (hiddenEntryIds.has(entry.id) ? [entry.id] : [])),
         ),
@@ -1460,6 +1538,7 @@ function deriveThreadFeedRunFolds(
     foldsByAnchorId.set(entry.id, {
       runId: RunId.make(`deferred-work:${entry.id}`),
       createdAt: entry.createdAt,
+      historyEndOrdinal: feedEntryHistoryEndOrdinal(entry),
       hiddenEntryIds: new Set([entry.id]),
       label: resolve(msg("Earlier work")),
       deferredWorkItemIds,
@@ -1669,6 +1748,7 @@ function zenAnswerMessageIds(
   start: number,
   answering: boolean,
   answeringRunId: RunId | null,
+  foldRetainedAssistantIds: ReadonlySet<string>,
 ): ReadonlySet<MessageId> {
   const replies: Array<{ readonly message: ThreadFeedMessage; readonly index: number }> = [];
   const lastReplyByResponse = new Map<string, MessageId>();
@@ -1717,7 +1797,7 @@ function zenAnswerMessageIds(
       (assistantPhase(message) === "final_answer" &&
         (index < answeringFrom || (!message.streaming && index < lastSteer))) ||
       steerAnswers.has(message.id) ||
-      (terminal.has(message.id) &&
+      ((terminal.has(message.id) || foldRetainedAssistantIds.has(message.id)) &&
         index < answeringFrom &&
         (answeringRunId === null || message.runId !== answeringRunId))
     ) {
@@ -1808,8 +1888,17 @@ export function deriveThreadFeedPresentation(
   const activeRunId = inProgressRunId(latestRun);
   const zen = toolCallVisibility === "zen";
   const answering = isWorking && latestRun?.turnEnded !== true;
+  const foldRetainedAssistantIds = deriveFeedFoldRetainedAssistantIds(
+    start === 0 ? feed : feed.slice(start),
+  );
   const zenAnswerIds = zen
-    ? zenAnswerMessageIds(feed, start, answering, answering ? activeRunId : null)
+    ? zenAnswerMessageIds(
+        feed,
+        start,
+        answering,
+        answering ? activeRunId : null,
+        foldRetainedAssistantIds,
+      )
     : null;
   const tailIndex = feed.findLastIndex(isFeedSourceEntry);
   for (let index = start; index < feed.length; index += 1) {
@@ -1869,6 +1958,7 @@ export function deriveThreadFeedPresentation(
         isWorking && runlessWorkActive,
         failedRunIds,
         resolve,
+        new Set([...finalAnswerIds(sourceFeed), ...foldRetainedAssistantIds]),
       );
   const collapsedEntryIds = new Set<string>();
   for (const fold of foldsByAnchorId.values()) {
@@ -1926,11 +2016,15 @@ export function deriveThreadFeedPresentation(
     const fold = foldsByAnchorId.get(entry.id);
     if (fold) {
       const expanded = expandedRunIds.has(fold.runId);
+      const historyEndOrdinal = expanded
+        ? feedEntryHistoryEndOrdinal(entry)
+        : fold.historyEndOrdinal;
       let row = runFoldRowsCache.get(entry);
       if (
         !row ||
         row.runId !== fold.runId ||
         row.createdAt !== fold.createdAt ||
+        row.historyEndOrdinal !== historyEndOrdinal ||
         row.label !== fold.label ||
         row.expanded !== expanded ||
         row.deferredWorkItemIds?.join("|") !== fold.deferredWorkItemIds?.join("|")
@@ -1940,6 +2034,7 @@ export function deriveThreadFeedPresentation(
           id: `run-fold:${fold.runId}`,
           ...(fold.deferredWorkItemIds ? { deferredWorkItemIds: fold.deferredWorkItemIds } : {}),
           createdAt: fold.createdAt,
+          historyEndOrdinal,
           runId: fold.runId,
           label: fold.label,
           expanded,
@@ -2397,6 +2492,7 @@ function appendToolGroupRows(
   result.push({
     type: "work-toggle",
     id,
+    historyEndOrdinal: activities.at(-1)?.projectedItem.item.ordinal,
     createdAt: sourceGroup.createdAt,
     runId: sourceGroup.runId,
     groupId,
@@ -2559,7 +2655,7 @@ export function buildThreadFeed(
     /** Keys the caches; text comes from `resolve`. */
     readonly locale?: string;
   },
-): ThreadFeedEntry[] {
+): ReadonlyArray<ThreadFeedEntry> {
   const anchoredMessages = options?.anchoredMessages ?? [];
   const resolve = options?.resolve ?? m;
   const locale = options?.locale;
@@ -2616,6 +2712,8 @@ export function buildThreadFeed(
       restartIndex -= 1;
     }
   }
+  // Unchanged rows rebuild the same feed; returning it keeps the screen's props equal.
+  if (restartIndex !== -1 && previous!.rows === visibleTurnItems) return previous!.feed;
   const restart = restartIndex === -1 ? null : previous!.restarts[restartIndex]!;
   const prefix = restart === null ? [] : previous!.feed.slice(0, restart.feedLength);
   const restarts = restart === null ? [] : previous!.restarts.slice(0, restartIndex + 1);
@@ -2678,6 +2776,7 @@ export function buildThreadFeed(
       const entry: RawThreadFeedEntry = {
         type: "html-render",
         id: `html-render:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,
         itemId: item.id,
@@ -2696,6 +2795,7 @@ export function buildThreadFeed(
       const entry: RawThreadFeedEntry = {
         type: "sent-message",
         id: `sent-message:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,
         itemId: item.id,
@@ -2752,6 +2852,7 @@ export function buildThreadFeed(
       rowEntries.push({
         type: "mcp-app",
         id: `mcp-app:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,
         sourceThreadId: row.sourceThreadId,

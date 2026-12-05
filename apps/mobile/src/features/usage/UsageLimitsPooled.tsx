@@ -2,7 +2,6 @@ import {
   cursorUsageWindowDetails,
   collectExternalUsageLinks,
   collectLimitNotices,
-  formatResetsIn,
 } from "@supaterm/shared/usageLimitsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -18,7 +17,7 @@ import {
   type LimitAccount,
   type LimitPoolWindow,
 } from "@supaterm/shared/usageLimits";
-import { Fragment, type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, use, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useNowMinuteMs } from "../../lib/clock";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -31,7 +30,10 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { ResetCredits } from "./ResetCredits";
+import { refillLabel, resetLabels } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 import { msg, T, useMessages, useGT, Var, plural, part } from "gt-react-native";
 
@@ -233,10 +235,7 @@ function PoolWindowCard({
       {description ? <Text className="text-xs text-foreground-muted">{description}</Text> : null}
       {nextRefill ? (
         <Text className="text-xs tabular-nums text-foreground-muted">
-          ↻ +{nextRefill.restoresPercent}%{" "}
-          {formatResetsIn(nextRefill.member.window, now, messages)
-            ?.replace("resets in ", "in ")
-            .replace("resets now", "now")}
+          {refillLabel(nextRefill.member.window, now, nextRefill.restoresPercent, messages)}
         </Text>
       ) : null}
     </>
@@ -257,7 +256,7 @@ function PoolWindowCard({
         const { account, window } = member;
         const timeLeft = paceRemainingPercent(window, now);
         const credits = account.limits.resetCredits?.availableCount ?? 0;
-        const resetsIn = formatResetsIn(window, now, messages)?.replace("resets in ", "");
+        const resetsIn = resetLabels(window, now, messages)?.compact;
         return (
           <Pressable
             key={account.key}
@@ -349,18 +348,19 @@ function PoolWindowCard({
         if (!window) return null;
         const segmentColor = normalizeProviderAccentColor(account.accentColor) ?? color;
         const credits = account.limits.resetCredits?.availableCount ?? 0;
-        const resetsIn = formatResetsIn(window, now, messages);
+        const reset = resetLabels(window, now, messages);
+        const resetsIn = reset?.full;
         return (
           <Pressable
             key={account.key}
             accessibilityRole="button"
             accessibilityLabel={
               resetsIn && credits
-                ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left, ${{ resetsIn }}, ${plural({ credits }, { other: part`${{ credits }} reset credits banked` })}`
+                ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left, ${{ resetsIn }}, ${plural({ credits }, { one: part`${{ credits }} reset credit banked`, other: part`${{ credits }} reset credits banked` })}`
                 : resetsIn
                   ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left, ${{ resetsIn }}`
                   : credits
-                    ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left, ${plural({ credits }, { other: part`${{ credits }} reset credits banked` })}`
+                    ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left, ${plural({ credits }, { one: part`${{ credits }} reset credit banked`, other: part`${{ credits }} reset credits banked` })}`
                     : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, messages) }}, ${{ remaining: remainingPercent(window) }}% left`
             }
             accessibilityHint={gt`Show account details`}
@@ -395,7 +395,7 @@ function PoolWindowCard({
                     tintColorClassName="accent-foreground-muted"
                   />
                   <Text className="text-xs tabular-nums text-foreground-muted">
-                    {resetsIn.replace("resets in ", "")}
+                    {reset?.compact}
                   </Text>
                 </>
               ) : null}
@@ -447,7 +447,10 @@ export function UsageLimitsSection({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  );
   const selected =
     selectedEnvironmentIds === null
       ? presentations

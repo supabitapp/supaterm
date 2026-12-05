@@ -11,7 +11,7 @@ import {
 import { builtInSecretProviderDefinitions } from "@supaterm/secret-provider-definitions/registry";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type SecretRequestItem = Extract<
@@ -62,7 +62,7 @@ export const secretRequestValue = (values: Readonly<Record<string, string>>, key
 // Backticks, <angle brackets> and markdown link targets (balanced parentheses allowed) keep their
 // exact text; a bare link drops trailing sentence punctuation.
 const REASON_LINK =
-  /`(https?:\/\/[^`\s]+)`|<(https?:\/\/[^>\s]+)>|\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)|(https?:\/\/[^\s<>"'`[\]]+)/giu;
+  /`(https?:\/\/[^`\s]+)`|<(https?:\/\/[^>\s]+)>|\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)|(https?:\/\/(?:[^\s<>"'`[\]]|\[[^\s<>"'`[\]]*\])+)/giu;
 /** Drops trailing sentence punctuation; a `)` stays when the link opened a matching `(`. */
 function trimPunctuation(link: string): string {
   let end = link.length;
@@ -176,6 +176,20 @@ export interface SecretRequestSource {
 
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 
+// Secret provider packages author this text in English; the same English, translatable here.
+const INVALID_REFERENCE_MESSAGES: ReadonlyMap<string, string | Msg> = new Map([
+  [
+    "Use a 1Password reference like op://vault/item/field.",
+    msg`Use a 1Password reference like ${{ example: "op://vault/item/field" }}.`,
+  ],
+]);
+
+/** A secret provider's `invalidReferenceMessage` in the UI language when it is a known one. */
+export function invalidSecretReferenceText(message: string, resolve: M = mFallback): string {
+  const translated = INVALID_REFERENCE_MESSAGES.get(message);
+  return translated === undefined ? message : resolve(translated);
+}
+
 const decodeConfigByKind = new Map(
   builtInSecretProviderDefinitions.definitions.map((definition) => [
     definition.kind,
@@ -187,15 +201,16 @@ const decodeConfigByKind = new Map(
 export function secretRequestSources(
   config: Pick<ServerConfig, "secretRequestReferences"> | null | undefined,
   providers: ServerSettings["secretProviders"],
+  resolve: M = mFallback,
 ): ReadonlyArray<SecretRequestSource> {
   if (config?.secretRequestReferences !== true) return NO_SOURCES;
-  return configuredSecretSources(providers);
+  return configuredSecretSources(providers, resolve);
 }
 
 /** The configured providers this build can read, whatever the server accepts as an answer. */
 export function configuredSecretSources(
   providers: ServerSettings["secretProviders"],
-  _messages?: unknown,
+  resolve: M = mFallback,
 ): ReadonlyArray<SecretRequestSource> {
   return (Object.keys(providers) as Array<SecretProviderId>).flatMap((id) => {
     const provider = providers[id];
@@ -214,7 +229,10 @@ export function configuredSecretSources(
         label: provider.label,
         isReference: definition.isReference,
         referencePlaceholder: definition.referencePlaceholder,
-        invalidReferenceMessage: definition.invalidReferenceMessage,
+        invalidReferenceMessage: invalidSecretReferenceText(
+          definition.invalidReferenceMessage,
+          resolve,
+        ),
       },
     ];
   });

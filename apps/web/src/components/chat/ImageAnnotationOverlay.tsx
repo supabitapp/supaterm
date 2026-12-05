@@ -11,7 +11,8 @@ import { ArrowUpRightIcon, EraserIcon, PencilIcon, TypeIcon, UndoIcon } from "@s
 import { use, useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 
 import { isContextMenuOpen } from "../../contextMenuFallback";
-import { createCanvas, readImageColorSpace, encodeCanvas } from "../../lib/imageCompression";
+import { createCanvas, readImageColorSpace } from "../../lib/imageCanvas";
+import { encodeCanvas } from "../../lib/imageCompression";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -93,6 +94,16 @@ function resolveColor(color: string): string {
   return (
     getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#2563eb"
   );
+}
+
+function labelColors(swatch: string) {
+  return {
+    color: resolveColor(swatch),
+    outline:
+      swatch === "#000000" || swatch === PRIMARY_COLOR
+        ? "rgba(255,255,255,0.85)"
+        : "rgba(0,0,0,0.6)",
+  };
 }
 
 function annotatedFileName(name: string, mimeType: string): string {
@@ -235,7 +246,7 @@ async function flattenAnnotatedImage(
       target.mimeType === "image/jpeg" || target.mimeType === "image/webp"
         ? target.mimeType
         : "image/png";
-    const blob = await encodeCanvas(surface.canvas, 0.92, mimeType);
+    const blob = await encodeCanvas(surface.canvas, colorSpace, 0.92, mimeType);
     if (!blob) return null;
     return new File([blob], annotatedFileName(target.name, mimeType), {
       type: mimeType,
@@ -418,11 +429,7 @@ export function ImageAnnotationOverlay({
       finishLabel();
       setLabelDraft({
         anchor: { x, y },
-        color: resolveColor(color),
-        outline:
-          color === "#000000" || color === PRIMARY_COLOR
-            ? "rgba(255,255,255,0.85)"
-            : "rgba(0,0,0,0.6)",
+        ...labelColors(color),
         size: LABEL_SCREEN_SIZE * scale,
         input: "",
         mark: null,
@@ -632,6 +639,15 @@ export function ImageAnnotationOverlay({
                 onClick={() => {
                   setColor(swatch);
                   if (tool === "erase") setTool("draw");
+                  setLabelDraft((current) => {
+                    if (!current) return null;
+                    const colors = labelColors(swatch);
+                    return {
+                      ...current,
+                      ...colors,
+                      mark: current.mark ? { ...current.mark, ...colors } : null,
+                    };
+                  });
                 }}
                 className={cn(
                   "flex size-7 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",

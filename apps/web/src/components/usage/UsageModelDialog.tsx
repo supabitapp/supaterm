@@ -24,7 +24,7 @@ import {
   tokenTypeSegments,
 } from "./usageBreakdown";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
-import { T, useGT, useLocale, Var } from "gt-react";
+import { T, useGT, useLocale, Var, plural, part } from "gt-react";
 
 export interface UsageChartWindow {
   readonly days: readonly string[];
@@ -121,7 +121,7 @@ export function UsageModelDialog({
                 <UsageShareBar
                   label={gt`Cost by type`}
                   segments={costTypeSegments(usage.categoryCost)}
-                  format={formatUsd}
+                  format={(value: number) => formatUsd(value, locale)}
                 />
               )}
               <UsageShareBar
@@ -133,7 +133,7 @@ export function UsageModelDialog({
                 <UsageShareBar
                   label={gt`Cost by speed`}
                   segments={speedCostSegments(usage.speedCost)}
-                  format={formatUsd}
+                  format={(value: number) => formatUsd(value, locale)}
                   aside={<SpeedPremium premiumUsd={usage.speedCost.premium} />}
                 />
               ) : null}
@@ -142,8 +142,14 @@ export function UsageModelDialog({
         </DialogPanel>
         {model.unpricedTokens > 0 ? (
           <DialogFooter variant="bare" className="items-center sm:justify-between">
-            <span className="text-xs text-muted-foreground">
-              {gt`${{ tokens: formatTokens(model.unpricedTokens) }} tokens have no known price`}
+            <span className="text-xs text-muted-foreground sm:flex-1">
+              {gt`${plural(
+                { n: Math.round(model.unpricedTokens) },
+                {
+                  one: part`${{ tokens: formatTokens(model.unpricedTokens) }} token has no known price`,
+                  other: part`${{ tokens: formatTokens(model.unpricedTokens) }} tokens have no known price`,
+                },
+              )}`}
             </span>
             <Button onClick={onSetPrice}>
               <T>Set price</T>
@@ -156,12 +162,13 @@ export function UsageModelDialog({
 }
 
 export function SpeedPremium({ premiumUsd }: { readonly premiumUsd: number }) {
+  const locale = useLocale();
   return (
     <span className="text-xs text-muted-foreground">
       <T>
         Premium{" "}
         <span className="text-foreground tabular-nums">
-          <Var>{formatUsd(premiumUsd)}</Var>
+          <Var>{formatUsd(premiumUsd, locale)}</Var>
         </span>
       </T>
     </span>

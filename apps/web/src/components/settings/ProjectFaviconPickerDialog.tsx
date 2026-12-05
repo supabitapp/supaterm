@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
@@ -88,6 +90,11 @@ export function ProjectFaviconPickerDialog(props: {
     run: async () => onSelect(match.path),
   }));
 
+  // Kept rows never re-trigger the primitive's auto-highlight event, so default to the first row.
+  const activeItemValue = items.some((item) => item.value === highlightedItemValue)
+    ? highlightedItemValue
+    : (items[0]?.value ?? null);
+
   return (
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
       {props.open ? (
@@ -118,7 +125,9 @@ export function ProjectFaviconPickerDialog(props: {
                           type: "error",
                           title: gt`Could not open image picker`,
                           description:
-                            error instanceof Error ? error.message : gt`An error occurred.`,
+                            error instanceof Error
+                              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                              : gt`An error occurred.`,
                         });
                       })
                       .finally(() => setIsPickingExternal(false));
@@ -128,8 +137,17 @@ export function ProjectFaviconPickerDialog(props: {
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: gt`Search image files…` }}
+            inputProps={{
+              placeholder: gt`Search image files…`,
+              onKeyDown: (event) => {
+                if (event.key === "Enter" && result.isPending)
+                  (
+                    event as typeof event & { preventBaseUIHandler?: () => void }
+                  ).preventBaseUIHandler?.();
+              },
+            }}
             mode="none"
+            items={items.map((item) => item.value)}
             onItemHighlighted={(value) => {
               setHighlightedItemValue(typeof value === "string" ? value : null);
             }}
@@ -147,7 +165,7 @@ export function ProjectFaviconPickerDialog(props: {
                   ? [{ value: "project-favicon-files", label: props.projectName, items }]
                   : []
               }
-              highlightedItemValue={highlightedItemValue}
+              highlightedItemValue={activeItemValue}
               isActionsOnly={false}
               keybindings={keybindings}
               onExecuteItem={(item) => {

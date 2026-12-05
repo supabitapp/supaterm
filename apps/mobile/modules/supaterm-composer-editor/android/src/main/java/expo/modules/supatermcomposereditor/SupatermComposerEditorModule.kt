@@ -9,6 +9,9 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 internal object SupatermComposerClipboard {
+  // Clipboard bridges can echo our text back without its HTML context metadata.
+  private var copiedContext: Pair<String, String>? = null
+
   private val htmlOpenTagRegex = Regex("<html(?=[\\s>])", RegexOption.IGNORE_CASE)
   private val htmlFragmentAttrRegex =
     Regex(
@@ -20,7 +23,7 @@ internal object SupatermComposerClipboard {
   private fun hasContextFragmentAttribute(html: String): Boolean =
     htmlFragmentAttrRegex.containsMatchIn(html)
 
-  private fun filterFragment(text: String, fragment: String): String? {
+  private fun filterFragment(text: String, fragment: String): Pair<String, String>? {
     val payload = try {
       JSONObject(fragment)
     } catch (_: Exception) {
@@ -41,7 +44,9 @@ internal object SupatermComposerClipboard {
       null
     } else {
       payload.put("records", JSONArray(selected))
-      java.net.URLEncoder.encode(payload.toString(), "UTF-8").replace("+", "%20")
+      val serialized = payload.toString()
+      val encoded = java.net.URLEncoder.encode(serialized, "UTF-8").replace("+", "%20")
+      serialized to encoded
     }
   }
 
@@ -65,37 +70,52 @@ internal object SupatermComposerClipboard {
       }
     }
 
+  @Synchronized
   fun write(context: Context, text: String, fragment: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val encoded = filterFragment(text, fragment)
+    val filtered = filterFragment(text, fragment)
+    if (filtered == null) {
+      copiedContext = null
+      clipboard.setPrimaryClip(ClipData.newPlainText("supaterm", text))
+      return
+    }
+    val (serialized, encoded) = filtered
+    copiedContext = text to serialized
     clipboard.setPrimaryClip(
-      if (encoded == null) {
-        ClipData.newPlainText("supaterm", text)
-      } else {
-        ClipData.newHtmlText("supaterm", text, htmlWithFragment(null, text, encoded))
-      }
+      ClipData.newHtmlText("supaterm", text, htmlWithFragment(null, text, encoded))
     )
   }
 
+  @Synchronized
   fun attach(context: Context, text: String, fragment: String, expectedText: String? = null) {
-    val encoded = filterFragment(text, fragment) ?: return
+    val filtered = filterFragment(text, fragment) ?: return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = clipboard.primaryClip
     val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
     if (item?.text?.toString() != (expectedText ?: text)) return
+    val (serialized, encoded) = filtered
+    copiedContext = text to serialized
     clipboard.setPrimaryClip(
       ClipData.newHtmlText("supaterm", text, htmlWithFragment(item.htmlText, text, encoded))
     )
   }
 
+  @Synchronized
   fun read(context: Context): Map<String, String> {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = clipboard.primaryClip
     val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
+    val text = item?.text?.toString() ?: ""
+    val html = item?.htmlText ?: ""
+    val copied = copiedContext?.takeIf {
+      clip?.itemCount == 1 && item?.uri == null && it.first == text
+    }
+    if (copied == null) copiedContext = null
     return mapOf(
-      "text" to (item?.text?.toString() ?: ""),
-      "html" to (item?.htmlText ?: ""),
-      "fragment" to ""
+      "text" to text,
+      "html" to html,
+      "fragment" to
+        if (!hasContextFragmentAttribute(html)) copied?.second.orEmpty() else ""
     )
   }
 }

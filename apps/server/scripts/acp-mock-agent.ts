@@ -17,7 +17,11 @@ import type * as AcpCompat from "effect-acp/compat";
 import { beginAcpMockPrompt } from "./acpMockCancellationState.ts";
 
 const requestLogPath = process.env.SUPATERM_ACP_REQUEST_LOG_PATH;
+const sessionListNextCursor = process.env.SUPATERM_ACP_SESSION_LIST_NEXT_CURSOR;
+const listedAdditionalDirectory = process.env.SUPATERM_ACP_LIST_ADDITIONAL_DIRECTORY;
 const antigravityProfile = process.env.SUPATERM_ACP_ANTIGRAVITY === "1";
+const antigravityThoughtLevel = process.env.SUPATERM_ACP_ANTIGRAVITY_THOUGHT_LEVEL === "1";
+const antigravityResumeThoughtLevel = process.env.SUPATERM_ACP_RESUME_THOUGHT_LEVEL;
 // GitHub Copilot CLI advertises URL-shaped session mode ids.
 const copilotModesProfile = process.env.SUPATERM_ACP_COPILOT_MODES === "1";
 const copilotModeId = (name: string) =>
@@ -28,6 +32,10 @@ const advertisedCommandNames = (process.env.SUPATERM_ACP_AVAILABLE_COMMANDS ?? "
   .split(",")
   .map((name) => name.trim())
   .filter((name) => name.length > 0);
+// Agents that load their commands from disk advertise them after session/new answers.
+const advertisedCommandsDelayMs = Number(
+  process.env.SUPATERM_ACP_AVAILABLE_COMMANDS_DELAY_MS ?? "",
+);
 const loadedCommandNames = process.env.SUPATERM_ACP_LOADED_COMMANDS?.split(",").filter(Boolean);
 // omp advertises a loaded session's commands only after it answers session/load.
 const loadedCommandsDelayMs = Number(process.env.SUPATERM_ACP_LOADED_COMMANDS_DELAY_MS ?? "");
@@ -65,6 +73,14 @@ const hangPromptForever = process.env.SUPATERM_ACP_HANG_PROMPT_FOREVER === "1";
 const agentVersion = process.env.SUPATERM_ACP_AGENT_VERSION ?? "0.0.0";
 const geminiApiKey = process.env.GEMINI_API_KEY;
 const idleError = process.env.SUPATERM_ACP_IDLE_ERROR;
+// A JSON array of `update` objects written as they are, valid or not, for the tool call
+// "edit-tracked"; an edit permission request naming only that id follows them.
+const editUpdatesThenRequest =
+  process.env.SUPATERM_ACP_EMIT_EDIT_UPDATES_THEN_REQUEST === undefined
+    ? undefined
+    : Schema.decodeSync(Schema.fromJsonString(Schema.Array(Schema.Unknown)))(
+        process.env.SUPATERM_ACP_EMIT_EDIT_UPDATES_THEN_REQUEST,
+      );
 const clientFsProbePath = process.env.SUPATERM_ACP_CLIENT_FS_PROBE_PATH;
 const clientFsProbeLogPath = process.env.SUPATERM_ACP_CLIENT_FS_PROBE_LOG_PATH;
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -129,6 +145,7 @@ let currentModeId = antigravityProfile
     ? copilotModeId("agent")
     : "ask";
 let currentModelId = antigravityProfile ? "gemini-test-low" : "default";
+let currentAntigravityThoughtLevel = "high";
 let parameterizedModelPicker = false;
 let currentReasoning = "medium";
 let currentContext = "272k";
@@ -164,6 +181,9 @@ process.once("SIGINT", () => {
 });
 
 function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
+  if (process.env.SUPATERM_ACP_OMIT_MODEL_OPTIONS === "1") {
+    return [];
+  }
   if (antigravityProfile) {
     return [
       {
@@ -182,6 +202,30 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
         currentValue: currentModeId,
         options: availableModes.map((mode) => ({ value: mode.id, name: mode.name })),
       },
+      ...(antigravityThoughtLevel
+        ? [
+            {
+              configId: "thought_level",
+              name: "Thinking Level",
+              category: "thought_level",
+              type: "select" as const,
+              currentValue: currentAntigravityThoughtLevel,
+              options:
+                currentModelId === "gemini-test-high"
+                  ? [
+                      { value: "low", name: "Low" },
+                      { value: "medium", name: "Medium" },
+                      { value: "high", name: "High" },
+                    ]
+                  : [
+                      { value: "low", name: "Low" },
+                      { value: "medium", name: "Medium" },
+                      { value: "high", name: "High" },
+                      { value: "xhigh", name: "Extra" },
+                    ],
+            },
+          ]
+        : []),
     ];
   }
   if (parameterizedModelPicker) {
@@ -639,7 +683,7 @@ const program = Effect.gen(function* () {
         yield* publishAntigravityCommands(sessionId);
       }
       if (advertisedCommandNames.length > 0) {
-        yield* agent.client.sessionUpdate({
+        const publishCommands = agent.client.sessionUpdate({
           sessionId,
           update: {
             sessionUpdate: "available_commands_update",
@@ -649,6 +693,14 @@ const program = Effect.gen(function* () {
             })),
           },
         });
+        if (Number.isFinite(advertisedCommandsDelayMs)) {
+          yield* Effect.sleep(`${advertisedCommandsDelayMs} millis`).pipe(
+            Effect.andThen(publishCommands),
+            Effect.forkDetach,
+          );
+        } else {
+          yield* publishCommands;
+        }
       }
       return {
         sessionId,
@@ -668,6 +720,9 @@ const program = Effect.gen(function* () {
         },
       });
       if (antigravityProfile) {
+        if (antigravityResumeThoughtLevel) {
+          currentAntigravityThoughtLevel = antigravityResumeThoughtLevel;
+        }
         yield* publishAntigravityCommands(request.sessionId);
       }
       return {
@@ -804,10 +859,14 @@ const program = Effect.gen(function* () {
           {
             sessionId,
             cwd: request.cwd ?? process.cwd(),
+            ...(listedAdditionalDirectory === undefined
+              ? {}
+              : { additionalDirectories: [listedAdditionalDirectory] }),
             title: "Mock session",
             updatedAt: "1970-01-01T00:00:00.000Z",
           },
         ],
+        ...(sessionListNextCursor === undefined ? {} : { nextCursor: sessionListNextCursor }),
       };
     }),
   );
@@ -896,6 +955,12 @@ const program = Effect.gen(function* () {
       }
       if (request.configId === "model" && typeof request.value === "string") {
         currentModelId = request.value;
+        if (antigravityProfile && antigravityThoughtLevel) {
+          currentAntigravityThoughtLevel = request.value === "gemini-test-high" ? "medium" : "high";
+        }
+      }
+      if (request.configId === "thought_level" && typeof request.value === "string") {
+        currentAntigravityThoughtLevel = request.value;
       }
       if (request.configId === "agent" && typeof request.value === "string") {
         currentAgent = request.value;
@@ -1195,6 +1260,13 @@ const program = Effect.gen(function* () {
             title: "skill discovery warning: candidate was skipped because its metadata is invalid",
           },
         });
+        // One notice per remaining severity, including one the protocol doesn't define.
+        for (const severity of ["warning", "error", "_mock.custom"]) {
+          writeJsonRpcNotification("session/update", {
+            sessionId: requestedSessionId,
+            update: { sessionUpdate: "notice", severity, title: `${severity} notice` },
+          });
+        }
         chunk("after the notice");
         return yield* finishPrompt(requestedSessionId, "end_turn");
       }
@@ -1326,6 +1398,22 @@ const program = Effect.gen(function* () {
           },
           {
             sessionUpdate: "tool_call_update",
+            toolCallId: "structured-padded-read",
+            title: "Read `report.txt `",
+            kind: "read",
+            status: "completed",
+            rawInput: { file_path: "/workspace/report.txt " },
+          },
+          {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "structured-padded-location-read",
+            title: "Read `report.txt `",
+            kind: "read",
+            status: "completed",
+            locations: [{ path: "/workspace/report.txt " }],
+          },
+          {
+            sessionUpdate: "tool_call_update",
             toolCallId: "structured-search",
             title: "Grep",
             kind: "search",
@@ -1350,6 +1438,15 @@ const program = Effect.gen(function* () {
             status: "completed",
             rawInput: { query: "TODO" },
             rawOutput: "src/a.ts: TODO",
+          },
+          {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "structured-search-grep-output",
+            title: "Grep",
+            kind: "search",
+            status: "completed",
+            rawInput: { pattern: "needle", path: "src" },
+            rawOutput: "src/a.ts:3:const needle = 1;\nsrc/b.ts:9:needle();",
           },
           {
             sessionUpdate: "tool_call_update",
@@ -1594,6 +1691,40 @@ const program = Effect.gen(function* () {
           },
         });
         if (!failPrompt && promptCount !== failPromptOrdinal) return yield* Effect.never;
+      }
+
+      if (editUpdatesThenRequest !== undefined) {
+        for (const update of editUpdatesThenRequest) {
+          writeJsonRpcNotification("session/update", { sessionId: requestedSessionId, update });
+        }
+        const permission = yield* agent.client.requestPermission({
+          sessionId: requestedSessionId,
+          title: "Edit file",
+          subject: {
+            type: "tool_call",
+            toolCall: { toolCallId: "edit-tracked", title: "Edit file", kind: "edit" },
+          },
+          options: [
+            { optionId: permissionOptionIds.allowOnce, name: "Allow once", kind: "allow_once" },
+            { optionId: permissionOptionIds.rejectOnce, name: "Reject", kind: "reject_once" },
+          ],
+        });
+        // The answer is reported as a tool call so a test can read it from the turn's items.
+        yield* agent.client.sessionUpdate({
+          sessionId: requestedSessionId,
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: `edit-answered:${
+              permission.outcome.outcome === "selected"
+                ? permission.outcome.optionId
+                : permission.outcome.outcome
+            }`,
+            title: "Edit answered",
+            kind: "other",
+            status: "completed",
+          },
+        });
+        return yield* Effect.never;
       }
 
       if (failPrompt || promptCount === failPromptOrdinal) {

@@ -220,6 +220,21 @@ describe("editing scheduled task branch settings", () => {
     expect(draft.repositories).toEqual(["/work/api"]);
     expect(changeDraftProject(draft, "other-project").repositories).toBeUndefined();
   });
+
+  it("clears the old project's base branch and checkout when the project changes", () => {
+    const worktree = taskToDraft(legacyTask);
+    expect(changeDraftProject(worktree, legacyTask.projectId)).toBe(worktree);
+    expect(changeDraftProject(worktree, "other")).toMatchObject({
+      projectId: "other",
+      workspaceMode: "worktree",
+      baseRef: "",
+    });
+    const checkout = taskToDraft({
+      ...legacyTask,
+      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project" },
+    });
+    expect(changeDraftProject(checkout, "other").existingWorktreePath).toBe("");
+  });
 });
 
 describe("fixed-time scheduled tasks", () => {
@@ -459,6 +474,25 @@ describe("automations search", () => {
     });
     expect(validateAutomationsSearch({ project: " ", machine: "", taskId: 4 })).toEqual({});
   });
+
+  it.each([
+    [{ taskId: 123 }, { taskId: undefined }],
+    [{ taskId: " " }, { taskId: undefined }],
+    [
+      { environmentId: 123, taskId: true },
+      { environmentId: undefined, taskId: undefined },
+    ],
+    [
+      { environmentId: " ", taskId: "task-1" },
+      { environmentId: undefined, taskId: "task-1" },
+    ],
+    [{ machine: "server" }, { machine: "server" }],
+  ])(
+    "clears an invalid or blank link param instead of leaving the raw value: %j",
+    (raw, expected) => {
+      expect(validateAutomationsSearch(raw)).toStrictEqual(expected);
+    },
+  );
 });
 
 // The host locale's clock for a wall time, so these pass in any locale (digits, day period, zero padding).
@@ -478,6 +512,15 @@ it("names the server zone on fixed-time labels when the server sends one", () =>
   expect(scheduleLabel({ type: "interval", everyMs: 60_000 }, "24-hour", "Etc/UTC")).toBe(
     "Every 1 min",
   );
+});
+
+it("labels the weekdays a schedule runs on, whatever order or repeats it stores", () => {
+  const label = (weekdays: Array<number>) =>
+    scheduleSummary({ type: "fixed_time", timeOfDay: "09:00", weekdays }, "24-hour");
+  const at = clock(false, 9, 0);
+  expect(label([1, 1, 2, 3, 4])).toBe(`Mon, Tue, Wed, Thu at ${at}`);
+  expect(label([0, 1, 2, 3, 4, 5, 6])).toBe(`Daily at ${at}`);
+  expect(label([5, 1, 3])).toBe(`Mon, Wed, Fri at ${at}`);
 });
 
 it("shows schedule times in the Time format setting", () => {

@@ -3,8 +3,11 @@ import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import { decodeFilePreviewText, filePreviewKind } from "@supaterm/shared/filePreview";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { ChevronLeftIcon, ChevronRightIcon, FileIcon, FolderIcon } from "@supaterm/icons";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { m } from "~/i18n/messages";
 
 import {
   Select,
@@ -19,8 +22,11 @@ import {
   FileSurfaceFailure,
   FileSurfaceLoading,
   FileSurfaceNotice,
+  selectRenderedContentOnSelectAll,
 } from "./fileSurfaceChrome";
 import {
+  compareArchiveRows,
+  formatArchiveModifiedDate,
   SQLITE_PAGE_SIZE,
   type BinaryWorkerRequest,
   type BinaryWorkerResult,
@@ -28,8 +34,6 @@ import {
 import { archiveImageUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { readBinaryPreview } from "./readBinaryPreview";
-import { msg, T, useGT, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 
 const SourcePreview = lazy(() => import("./ReadOnlySourcePreview"));
@@ -37,12 +41,30 @@ type Archive = Extract<BinaryWorkerResult, { type: "archive" }>;
 type Database = Extract<BinaryWorkerResult, { type: "sqlite" }>;
 type Rows = Extract<BinaryWorkerResult, { type: "rows" }>;
 
-const rowsLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} row`, other: part`${{ formatted: count.toLocaleString() }} rows` })}`;
-const columnsLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} column`, other: part`${{ formatted: count.toLocaleString() }} columns` })}`;
-const entriesLabel = (count: number, gt: ReturnType<typeof useGT>) =>
-  gt`${plural({ count }, { one: part`${{ formatted: count.toLocaleString() }} entry`, other: part`${{ formatted: count.toLocaleString() }} entries` })}`;
+const rowsLabel = (count: number, gt: ReturnType<typeof useGT>, format: Intl.NumberFormat) =>
+  gt`${plural(
+    { count },
+    {
+      one: part`${{ formatted: format.format(count) }} row`,
+      other: part`${{ formatted: format.format(count) }} rows`,
+    },
+  )}`;
+const columnsLabel = (count: number, gt: ReturnType<typeof useGT>, format: Intl.NumberFormat) =>
+  gt`${plural(
+    { count },
+    {
+      one: part`${{ formatted: format.format(count) }} column`,
+      other: part`${{ formatted: format.format(count) }} columns`,
+    },
+  )}`;
+const entriesLabel = (count: number, gt: ReturnType<typeof useGT>, format: Intl.NumberFormat) =>
+  gt`${plural(
+    { count },
+    {
+      one: part`${{ formatted: format.format(count) }} entry`,
+      other: part`${{ formatted: format.format(count) }} entries`,
+    },
+  )}`;
 
 function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<ArrayBuffer> }) {
   const gt = useGT();
@@ -93,6 +115,8 @@ export default function BinaryViewer(props: {
   readonly onRetry?: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const locale = useFormattingLocale();
   const [sizeBytes, setSizeBytes] = useState<number | null>(null);
   const [archive, setArchive] = useState<Archive | null>(null);
   const [database, setDatabase] = useState<Database | null>(null);
@@ -191,6 +215,7 @@ export default function BinaryViewer(props: {
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- One worker owns this keyed file and its message stream.
   }, [props.src, props.kind, props.name]);
+  const numberFormat = new Intl.NumberFormat(locale);
   const table = database?.tables.find((item) => item.name === selectedTable);
   const selectPage = (next: number, name = selectedTable) => {
     setSelectedTable(name);
@@ -220,8 +245,10 @@ export default function BinaryViewer(props: {
     // Files stay keyed by their raw name so `/a.txt` and `a.txt` remain two openable rows.
     const key = directory ? `d:${path}` : `f:${item.path}`;
     const previous = children.get(key);
-    if (previous && directory) previous.size += item.size;
-    else
+    if (previous && directory) {
+      previous.size += item.size;
+      if (slash < 0 && item.directory) previous.modified = item.modified;
+    } else
       children.set(key, {
         path,
         entryPath: item.path,
@@ -266,8 +293,8 @@ export default function BinaryViewer(props: {
             {selectedPath ?? (folder || gt`Archive contents`)}
           </span>
           <span className="shrink-0 text-muted-foreground">
-            {entriesLabel(archive.entries.length, gt)}
-            {sizeBytes !== null ? ` · ${formatAttachmentSize(sizeBytes)}` : ""}
+            {entriesLabel(archive.entries.length, gt, numberFormat)}
+            {sizeBytes !== null ? ` · ${formatAttachmentSize(sizeBytes, messages, locale)}` : ""}
           </span>
         </div>
       ) : null}
@@ -288,13 +315,13 @@ export default function BinaryViewer(props: {
                   size="xs"
                 >
                   <SelectValue>
-                    {table.name} ({rowsLabel(table.count, gt)})
+                    {table.name} ({rowsLabel(table.count, gt, numberFormat)})
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   {database.tables.map((item) => (
                     <SelectItem key={item.name} value={item.name}>
-                      {item.name} ({rowsLabel(item.count, gt)})
+                      {item.name} ({rowsLabel(item.count, gt, numberFormat)})
                     </SelectItem>
                   ))}
                 </SelectPopup>
@@ -303,6 +330,7 @@ export default function BinaryViewer(props: {
             <FileSurfaceAction
               label={gt`Previous rows`}
               disabled={busy || page === 0}
+              focusableWhenDisabled
               onPress={() => selectPage(page - 1)}
             >
               <ChevronLeftIcon className="size-3.5" />
@@ -310,11 +338,12 @@ export default function BinaryViewer(props: {
             <span className="shrink-0 tabular-nums" aria-live="polite">
               {table.count === 0
                 ? gt`0 rows`
-                : gt`${{ start: page * SQLITE_PAGE_SIZE + 1 }}–${{ end: Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE) }} of ${{ total: table.count.toLocaleString() }}`}
+                : gt`${{ start: numberFormat.format(page * SQLITE_PAGE_SIZE + 1) }}–${{ end: numberFormat.format(Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE)) }} of ${{ total: numberFormat.format(table.count) }}`}
             </span>
             <FileSurfaceAction
               label={gt`Next rows`}
               disabled={busy || (page + 1) * SQLITE_PAGE_SIZE >= table.count}
+              focusableWhenDisabled
               onPress={() => selectPage(page + 1)}
             >
               <ChevronRightIcon className="size-3.5" />
@@ -324,9 +353,9 @@ export default function BinaryViewer(props: {
             className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
             role="status"
           >
-            {rowsLabel(table.count, gt)} ·{" "}
-            {rows ? columnsLabel(rows.columns.length, gt) : gt`… columns`}
-            {sizeBytes !== null ? ` · ${formatAttachmentSize(sizeBytes)}` : ""}
+            {rowsLabel(table.count, gt, numberFormat)} ·{" "}
+            {rows ? columnsLabel(rows.columns.length, gt, numberFormat) : gt`… columns`}
+            {sizeBytes !== null ? ` · ${formatAttachmentSize(sizeBytes, messages, locale)}` : ""}
           </div>
           <FileSurfaceNotice>
             <T>
@@ -358,6 +387,7 @@ export default function BinaryViewer(props: {
         <div
           ref={archiveListRef}
           tabIndex={-1}
+          onKeyDown={selectRenderedContentOnSelectAll}
           className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto outline-none"
         >
           <table
@@ -378,51 +408,46 @@ export default function BinaryViewer(props: {
               </tr>
             </thead>
             <tbody>
-              {[...children.values()]
-                .sort(
-                  (a, b) =>
-                    Number(b.directory) - Number(a.directory) || a.path.localeCompare(b.path),
-                )
-                .map((item) => (
-                  <tr
-                    key={item.directory ? `d:${item.path}` : `f:${item.entryPath}`}
-                    className="hover:bg-muted/40"
-                  >
-                    <td className="max-w-0 border-b border-border/60">
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                        onClick={() => {
-                          flushSync(() => {
-                            if (item.directory) setFolder(`${item.path}/`);
-                            else {
-                              setSelectedPath(item.path);
-                              setEntry(null);
-                              entryRepliesRef.current.pending += 1;
-                              send({ type: "entry", path: item.entryPath });
-                            }
-                          });
-                          archiveHeaderRef.current
-                            ?.querySelector<HTMLElement>("button:not(:disabled)")
-                            ?.focus({ preventScroll: true });
-                        }}
-                      >
-                        {item.directory ? (
-                          <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="truncate">{item.path.slice(folder.length)}</span>
-                      </button>
-                    </td>
-                    <td className="w-20 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                      {formatAttachmentSize(item.size)}
-                    </td>
-                    <td className="w-28 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground">
-                      {item.modified ? new Date(item.modified).toLocaleDateString() : "-"}
-                    </td>
-                  </tr>
-                ))}
+              {[...children.values()].sort(compareArchiveRows).map((item) => (
+                <tr
+                  key={item.directory ? `d:${item.path}` : `f:${item.entryPath}`}
+                  className="hover:bg-muted/40"
+                >
+                  <td className="max-w-0 border-b border-border/60">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      onClick={() => {
+                        flushSync(() => {
+                          if (item.directory) setFolder(`${item.path}/`);
+                          else {
+                            setSelectedPath(item.path);
+                            setEntry(null);
+                            entryRepliesRef.current.pending += 1;
+                            send({ type: "entry", path: item.entryPath });
+                          }
+                        });
+                        archiveHeaderRef.current
+                          ?.querySelector<HTMLElement>("button:not(:disabled)")
+                          ?.focus({ preventScroll: true });
+                      }}
+                    >
+                      {item.directory ? (
+                        <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="truncate">{item.path.slice(folder.length)}</span>
+                    </button>
+                  </td>
+                  <td className="w-20 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                    {formatAttachmentSize(item.size, messages, locale)}
+                  </td>
+                  <td className="w-28 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground">
+                    {formatArchiveModifiedDate(item.modified, locale)}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
           {children.size === 0 ? (
@@ -432,7 +457,11 @@ export default function BinaryViewer(props: {
           ) : null}
         </div>
       ) : rows ? (
-        <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto">
+        <div
+          tabIndex={0}
+          onKeyDown={selectRenderedContentOnSelectAll}
+          className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto"
+        >
           <table
             aria-label={`${props.name}: ${rows.table}`}
             className="min-w-full border-separate border-spacing-0 text-xs"

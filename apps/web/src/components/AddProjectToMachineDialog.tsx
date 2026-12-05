@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { m } from "../i18n/messages";
 import { useParams } from "@tanstack/react-router";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
@@ -259,7 +261,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt`Could not start the clone.`);
+      setError(thrownErrorMessage(cause, m) ?? gt`Could not start the clone.`);
       setSubmitting(false);
     }
     releaseToastHold();
@@ -329,7 +331,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   <Select
                     value={target?.environmentId ?? null}
                     onValueChange={(value) => {
-                      if (value) setTargetId(value);
+                      if (!value) return;
+                      setTargetId(value);
+                      setError(null);
                     }}
                     items={targets.map((t) => ({ value: t.environmentId, label: t.label }))}
                   >
@@ -374,7 +378,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   value={protocol ? [protocol] : []}
                   onValueChange={(next) => {
                     const value = next[0];
-                    if (value === "ssh" || value === "https") setProtocol(value);
+                    if (value !== "ssh" && value !== "https") return;
+                    setProtocol(value);
+                    setError(null);
                   }}
                 >
                   <Toggle value="ssh">SSH</Toggle>
@@ -395,9 +401,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               <Input
                 id={`${id}-path`}
                 value={destinationPath}
-                onChange={(event) =>
-                  setPathOverride(resolvePastedPath(destinationPath, event.target.value))
-                }
+                onChange={(event) => {
+                  setPathOverride(resolvePastedPath(destinationPath, event.target.value));
+                  setError(null);
+                }}
                 spellCheck={false}
                 autoComplete="off"
               />
@@ -424,17 +431,26 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   ) : null}
                 </div>
                 {canSearchFiles && (allIgnoredFiles.data?.truncated || fileQuery.length > 0) ? (
+                  // Native search inputs clear on Escape even during IME composition.
                   <Input
                     size="sm"
-                    type="search"
+                    type="text"
+                    role="searchbox"
+                    enterKeyHint="search"
                     aria-label={gt`Search ignored files`}
                     placeholder={gt`Search ignored files`}
                     value={fileQuery}
                     maxLength={256}
                     onChange={(event) => setFileQuery(event.target.value)}
-                    // Enter would otherwise submit the clone.
                     onKeyDown={(event) => {
+                      // Enter would otherwise submit the clone.
                       if (event.key === "Enter") event.preventDefault();
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                      if (event.key === "Escape" && (fileQuery || event.repeat)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setFileQuery("");
+                      }
                     }}
                     spellCheck={false}
                     autoComplete="off"
@@ -503,7 +519,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               <span className="truncate">
                 {submitting
                   ? gt`Starting…`
-                  : gt`Clone to ${{ machine: target?.label ?? "machine" }}`}
+                  : target
+                    ? gt`Clone to ${{ machine: target.label }}`
+                    : gt`Clone to machine`}
               </span>
             </Button>
           </DialogFooter>

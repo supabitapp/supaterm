@@ -7,7 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -73,7 +73,8 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
         environmentFor(environmentId, environmentId, settings),
       );
       return {
-        scope: { kind: "all" },
+        scope: { kind: "all", environmentIds: environments.map((entry) => entry.environmentId) },
+        environment: environments.length === 1 ? environments[0]! : null,
         environments,
         connectedEnvironments: environments,
         targets: state.targets,
@@ -98,6 +99,7 @@ vi.mock(import("./useScopedSettings"), async (original) => ({
   ...(await original()),
   useScopedSettings: (() => state.settings) as never,
   useScopedSettingsMixed: () => false,
+  useScopedSettingsWriteAllowed: () => true,
   useUpdateScopedSettings: () => state.update,
   useClearScopedSettings: () => vi.fn(),
 }));
@@ -127,6 +129,7 @@ vi.mock(import("../ui/toast"), async (original) => {
 });
 
 import { clickOnFakeClock } from "~/test/inlineConfirm";
+import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { StorageCleanupSections } from "./StorageSettings";
 
 function setup(): Disposable {
@@ -216,6 +219,24 @@ const withSavedAge = (days: number) => {
     storageCleanup: { ...state.settings.storageCleanup, browserArtifactsAfterDays: days },
   };
 };
+
+it.each([
+  { locale: "en", one: "day", other: "days" },
+  { locale: "de", one: "Tag", other: "Tage" },
+])(
+  "labels retention ages of 1 and 8 as $one and $other in $locale",
+  async ({ locale, one, other }) => {
+    resetState();
+    setRetentionValues([1], [8]);
+    await using screen = await render(panel(), { locale });
+
+    const unitBesideAge = (age: string) =>
+      Array.from(screen.container.querySelectorAll("input")).find((input) => input.value === age)
+        ?.nextElementSibling?.textContent;
+    await expect.poll(() => unitBesideAge("1")).toBe(one);
+    expect(unitBesideAge("8")).toBe(other);
+  },
+);
 
 it("saves a newly enabled retention rule only once its age is committed", async () => {
   resetState();
@@ -447,4 +468,27 @@ it("settles mixed retention statuses independently across selected machines", as
   await screen.rerender(panel());
   await advance(300);
   await expect.element(screen.getByTestId("logs-retention-status")).not.toBeInTheDocument();
+});
+
+it("returns focus to the background activity profile select when the advanced dialog closes on Escape", async () => {
+  resetState();
+  setRetentionValues([null], [null], ["env-a"]);
+  await using screen = await render(
+    <RegistryProvider>
+      <BackgroundActivitySettingsRow />
+    </RegistryProvider>,
+  );
+
+  const trigger = screen.getByRole("combobox", { name: "Background activity profile" });
+  (trigger.element() as HTMLElement).focus();
+  await expect.element(trigger).toHaveFocus();
+  await userEvent.keyboard(" ");
+  await expect.element(page.getByRole("option", { name: "Advanced" })).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+  const dialog = page.getByRole("dialog", { name: "Background Activity" });
+  await expect.element(dialog).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(trigger).toHaveFocus();
 });

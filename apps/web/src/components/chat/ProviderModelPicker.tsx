@@ -9,7 +9,8 @@ import { RegistryContext } from "@effect/atom-react";
 import { memo, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { TooltipShortcutLabel } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
@@ -27,7 +28,7 @@ import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useGT, T } from "gt-react";
+import { useGT, T, plural, part } from "gt-react";
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -149,8 +150,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? gt`Choose model`
       : props.model || gt`Choose model`;
+  const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
+    isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
-    ? `${getDisplayModelName(selectedModel)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
+    ? withUnavailable(getDisplayModelName(selectedModel), selectedModel.isUnavailable)
     : triggerTitle;
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
@@ -180,23 +183,39 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       model: selection.model,
       options: props.modelOptionsByInstance.get(selection.instanceId) ?? [],
     });
-    const unavailable = model?.isUnavailable ? " (Unavailable)" : "";
     return {
       ...selection,
       entry,
       label: model
-        ? `${getTriggerDisplayModelName(model, entry?.driverKind)}${unavailable}`
+        ? withUnavailable(getTriggerDisplayModelName(model, entry?.driverKind), model.isUnavailable)
         : selection.model,
-      fullLabel: model ? `${getDisplayModelName(model)}${unavailable}` : selection.model,
+      fullLabel: model
+        ? withUnavailable(getDisplayModelName(model), model.isUnavailable)
+        : selection.model,
     };
   });
   const multipleLabel = selectedEntries
     ? selectedEntries.length === 0
       ? gt`Choose models`
-      : `${selectedEntries
-          .slice(0, 2)
-          .map((selection) => selection.label)
-          .join(", ")}${selectedEntries.length > 2 ? `, ${selectedEntries.length - 2} more` : ""}`
+      : selectedEntries.length > 2
+        ? gt`${plural(
+            { count: selectedEntries.length - 2 },
+            {
+              one: part`${{
+                models: selectedEntries
+                  .slice(0, 2)
+                  .map((selection) => selection.label)
+                  .join(", "),
+              }}, ${{ count: selectedEntries.length - 2 }} more`,
+              other: part`${{
+                models: selectedEntries
+                  .slice(0, 2)
+                  .map((selection) => selection.label)
+                  .join(", "),
+              }}, ${{ count: selectedEntries.length - 2 }} more`,
+            },
+          )}`
+        : selectedEntries.map((selection) => selection.label).join(", ")
     : undefined;
   const allModelNames = selectedEntries
     ? selectedEntries.map((selection) => selection.fullLabel).join(", ") || gt`Choose models`
@@ -213,101 +232,102 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         setIsMenuOpen(open);
       }}
     >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <ComposerControl
-                  aria-label={
-                    props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel
-                  }
-                  size={size}
-                  data-chat-provider-model-picker="true"
-                  className={cn(
-                    "min-w-0 shrink justify-between whitespace-nowrap",
-                    props.compact
-                      ? "max-w-42 shrink-0"
-                      : !props.isComposerOwned && "max-w-48 sm:max-w-56",
-                    props.triggerClassName,
-                  )}
-                  disabled={props.disabled}
-                />
-              }
-            />
-          }
-        >
-          <span
-            className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}
-          >
-            {selectedEntries && props.triggerLabel === undefined ? (
-              <span className="flex shrink-0 items-center -space-x-1" aria-hidden="true">
-                {selectedEntries
-                  .slice(0, 3)
-                  .map((selection) =>
-                    selection.entry ? (
-                      <ProviderInstanceIcon
-                        key={`${selection.instanceId}:${selection.model}`}
-                        driverKind={selection.entry.driverKind}
-                        displayName={selection.entry.displayName}
-                        accentColor={selection.entry.accentColor}
-                        acpRegistryAgentId={selection.entry.acpRegistryAgentId}
-                        acpRegistryIconUrl={selection.entry.acpRegistryIconUrl}
-                        className="size-4 rounded-full bg-(--chat-composer-glass-surface,var(--background)) ring-2 ring-(--chat-composer-glass-surface,var(--background))"
-                        iconClassName="size-4"
-                      />
-                    ) : null,
-                  )}
-                {selectedEntries.length > 3 ? (
-                  <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
-                    +{selectedEntries.length - 3}
-                  </span>
-                ) : null}
-              </span>
-            ) : activeEntry && props.triggerLabel === undefined ? (
-              <ProviderInstanceIcon
-                driverKind={activeEntry.driverKind}
-                displayName={activeEntry.displayName}
-                accentColor={activeEntry.accentColor}
-                acpRegistryAgentId={activeEntry.acpRegistryAgentId}
-                acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
-                showBadge={showInstanceBadge}
-                className="size-4"
-                iconClassName={cn("size-4", props.activeProviderIconClassName)}
-                indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-                badgeClassName={cn(
-                  "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-                  size === "xs" && "shadow-none",
+      <SharedTooltipTrigger
+        render={
+          <PopoverTrigger
+            render={
+              <ComposerControl
+                aria-label={
+                  props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel
+                }
+                size={size}
+                data-chat-provider-model-picker="true"
+                className={cn(
+                  "min-w-0 shrink justify-between whitespace-nowrap",
+                  props.compact
+                    ? "max-w-42 shrink-0"
+                    : !props.isComposerOwned && "max-w-48 sm:max-w-56",
+                  props.triggerClassName,
                 )}
+                disabled={props.disabled}
               />
-            ) : null}
-            <span
-              className={cn(
-                "min-w-0 flex-1 overflow-hidden truncate",
-                // A long model name would otherwise push the other composer controls out.
-                props.isComposerOwned && "max-w-56",
-              )}
-              data-chat-provider-model-picker-label="true"
-            >
-              {props.triggerLabel ?? multipleLabel ?? triggerTitle}
+            }
+          />
+        }
+        label={
+          <TooltipShortcutLabel shortcut={shortcutLabel}>
+            {props.triggerLabel ?? allModelNames ?? triggerLabel}
+          </TooltipShortcutLabel>
+        }
+        side="top"
+      >
+        <span
+          className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}
+        >
+          {selectedEntries && props.triggerLabel === undefined ? (
+            <span className="flex shrink-0 items-center -space-x-1" aria-hidden="true">
+              {selectedEntries
+                .slice(0, 3)
+                .map((selection) =>
+                  selection.entry ? (
+                    <ProviderInstanceIcon
+                      key={`${selection.instanceId}:${selection.model}`}
+                      driverKind={selection.entry.driverKind}
+                      displayName={selection.entry.displayName}
+                      accentColor={selection.entry.accentColor}
+                      acpRegistryAgentId={selection.entry.acpRegistryAgentId}
+                      acpRegistryIconUrl={selection.entry.acpRegistryIconUrl}
+                      className="size-4 rounded-full bg-(--chat-composer-glass-surface,var(--background)) ring-2 ring-(--chat-composer-glass-surface,var(--background))"
+                      iconClassName="size-4"
+                    />
+                  ) : null,
+                )}
+              {selectedEntries.length > 3 ? (
+                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
+                  +{selectedEntries.length - 3}
+                </span>
+              ) : null}
             </span>
-            {selectedModel?.isUnavailable &&
-            !props.isComposerOwned &&
-            !selectedEntries &&
-            props.triggerLabel === undefined ? (
-              <Badge variant="outline" size="sm">
-                <T context="badge on a model that cannot be selected">Unavailable</T>
-              </Badge>
-            ) : null}
+          ) : activeEntry && props.triggerLabel === undefined ? (
+            <ProviderInstanceIcon
+              driverKind={activeEntry.driverKind}
+              displayName={activeEntry.displayName}
+              accentColor={activeEntry.accentColor}
+              acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+              acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+              showBadge={showInstanceBadge}
+              className="size-4"
+              iconClassName={cn("size-4", props.activeProviderIconClassName)}
+              indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
+              badgeClassName={cn(
+                "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
+                size === "xs" && "shadow-none",
+              )}
+            />
+          ) : null}
+          <span
+            className={cn(
+              "min-w-0 flex-1 overflow-hidden truncate",
+              // A long model name would otherwise push the other composer controls out.
+              props.isComposerOwned && "max-w-56",
+            )}
+            data-chat-provider-model-picker-label="true"
+          >
+            {props.triggerLabel ?? multipleLabel ?? triggerTitle}
           </span>
-          <span aria-hidden="true" className="flex items-center">
-            <ComposerControlChevron size={size} />
-          </span>
-        </TooltipTrigger>
-        <TooltipPopup side="top" shortcut={shortcutLabel}>
-          {props.triggerLabel ?? allModelNames ?? triggerLabel}
-        </TooltipPopup>
-      </Tooltip>
+          {selectedModel?.isUnavailable &&
+          !props.isComposerOwned &&
+          !selectedEntries &&
+          props.triggerLabel === undefined ? (
+            <Badge variant="outline" size="sm">
+              <T context="badge on a model that cannot be selected">Unavailable</T>
+            </Badge>
+          ) : null}
+        </span>
+        <span aria-hidden="true" className="flex items-center">
+          <ComposerControlChevron size={size} />
+        </span>
+      </SharedTooltipTrigger>
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         ref={(popup) => {

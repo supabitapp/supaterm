@@ -228,8 +228,10 @@ export function describeUnavailableModelSelection(
         detail: m(msg("Turn it back on from web or desktop, or choose another model.")),
       }
     : {
-        title: m(msg("Antigravity model unavailable")),
-        detail: m(msg("Set up Antigravity on web or desktop, or choose another model.")),
+        title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
+        detail: m(
+          msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
+        ),
       };
 }
 
@@ -432,7 +434,7 @@ export function buildModelOptions(
       fallbackModelSelection.instanceId === providerInstanceId) &&
     (!config?.settings?.providerModelPreferences?.[
       fallbackModelSelection.instanceId
-    ]?.hiddenModels.includes(fallbackModelSelection.model) ||
+    ]?.hiddenModels?.includes(fallbackModelSelection.model) ||
       config?.providers
         .find((provider) => provider.instanceId === fallbackModelSelection.instanceId)
         ?.models.find((model) => model.slug === fallbackModelSelection.model)?.isCustom)

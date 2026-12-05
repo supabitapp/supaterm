@@ -416,6 +416,7 @@ export function ArchivedThreadsScreen(props: {
       <SettingsScreenContent>
         <GestureDetector gesture={archiveScrollGesture}>
           <LegendList
+            recycleItems={false}
             renderScrollComponent={NativeScrollView}
             className="flex-1"
             contentContainerStyle={{

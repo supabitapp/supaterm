@@ -3,6 +3,7 @@
 // the server's own event sink. Commit the result and keep it: packaged builds must migrate it
 // forward as they do for upgrading users, so do not regenerate it on schema changes.
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -202,7 +203,9 @@ const program = Effect.gen(function* () {
 
 const layer = EventSink.layer.pipe(
   Layer.provideMerge(Layer.merge(EventStore.layer, ProjectionStore.layer)),
-  Layer.provideMerge(Layer.merge(SqlitePersistence.layerMemory, NodeServices.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(SqlitePersistence.layerMemory, NodeServices.layer, NodeCrypto.layerDigest),
+  ),
 );
 
 program.pipe(Effect.provide(layer), NodeRuntime.runMain);

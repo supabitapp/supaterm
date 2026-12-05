@@ -15,7 +15,13 @@ export function usageSourceMessages(
 ): readonly string[] {
   return usageSourceMessagesWith(sources, (count) =>
     resolve(
-      msg`${plural({ count }, { one: part`${{ count }} malformed or inconsistent usage record(s) were skipped; usage may be incomplete.`, other: part`${{ count }} malformed or inconsistent usage record(s) were skipped; usage may be incomplete.` })}`,
+      msg`${plural(
+        { count },
+        {
+          one: part`${{ count }} malformed or inconsistent usage record was skipped; usage may be incomplete.`,
+          other: part`${{ count }} malformed or inconsistent usage records were skipped; usage may be incomplete.`,
+        },
+      )}`,
     ),
   );
 }

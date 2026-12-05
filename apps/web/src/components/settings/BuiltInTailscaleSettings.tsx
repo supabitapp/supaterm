@@ -16,7 +16,7 @@ import {
   tailnetAdmissionDescription,
 } from "@supaterm/client-runtime/tailnet/view";
 import { CheckIcon, CopyIcon, XIcon } from "@supaterm/icons";
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { isWebUrl } from "~/browser/webUrl";
@@ -70,7 +70,11 @@ export function BuiltInTailscaleSettings({
   const [signIn, setSignIn] = useState<SignIn>({ phase: "idle" });
   const [signingOut, setSigningOut] = useState(false);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "Tailscale address",
+    target: {
+      target: "Tailscale address",
+      unavailableMessage: msg("Clipboard API is unavailable while copying Tailscale address."),
+      failureMessage: msg("Failed to copy Tailscale address to the clipboard."),
+    },
     onError: (error) =>
       toastManager.add({
         type: "error",

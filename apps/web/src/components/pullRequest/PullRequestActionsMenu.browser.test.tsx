@@ -37,7 +37,8 @@ import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 const reference = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 7 };
 const environmentId = EnvironmentId.make("environment");
 
-type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"];
+// Tests restamp the detail on each reading; the menu takes that stamp beside it.
+type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observedAt?: number };
 
 const openDetail: Detail = {
   url: "https://github.com/owner/repo/pull/7",
@@ -76,6 +77,7 @@ function setup() {
       environmentId={environmentId}
       reference={reference}
       detail={detail}
+      observedAt={detail.observedAt}
       terminology={sourceControlClients.get("github").changeRequest}
       threadRef={null}
       linkThreadRef={null}

@@ -5,9 +5,28 @@ import {
   type ModelTotals,
   type SpeedCost,
 } from "@supaterm/shared/usageMerge";
+import { formatDateTimeShort, formatHourShort } from "@supaterm/shared/usageFormat";
 
 import type { ShareSegment } from "./UsageShareBar";
 import { msg } from "gt-react";
+
+// A 24-hour window across spring-forward opens and closes on the same wall hour; date those two rows.
+export function breakdownHourLabel(
+  hourStart: string,
+  hours: readonly string[],
+  timeZone: string,
+  hour12: boolean,
+  locale?: string,
+) {
+  const label = (hour: string) => formatHourShort(hour, timeZone, hour12, locale);
+  const first = hours[0];
+  const last = hours.at(-1);
+  const endsCollide =
+    first !== undefined && last !== undefined && first !== last && label(first) === label(last);
+  return endsCollide && (hourStart === first || hourStart === last)
+    ? formatDateTimeShort(hourStart, timeZone, hour12, locale)
+    : label(hourStart);
+}
 
 export function sortModelsByTokens(models: readonly ModelTotals[]) {
   return models.toSorted(

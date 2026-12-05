@@ -1,3 +1,5 @@
+import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
+import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { type OrchestrationV2ProviderTurn, type RunAttemptId } from "@supaterm/contracts";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -39,7 +41,10 @@ import {
   outboxDispatchMode,
   type ComposerDispatchMode,
 } from "@supaterm/client-runtime/state/composer-dispatch";
-import { removeInlineContextReference } from "~/lib/composerContextReferences";
+import {
+  formatInlineContextReference,
+  removeInlineContextReference,
+} from "~/lib/composerContextReferences";
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import {
   previewAnnotationContextLabel,
@@ -47,7 +52,7 @@ import {
   terminalContextReference,
   type ReferenceContextRecord,
 } from "../lib/composerContextRecords";
-import { formatTerminalContextLabel } from "../lib/terminalContext";
+import { terminalContextDisplayLabels } from "../lib/terminalContext";
 import { filterTerminalContextsWithText, type TerminalContextDraft } from "../lib/terminalContext";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import type { SetStateAction } from "react";
@@ -68,7 +73,11 @@ import {
   codexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
 } from "@supaterm/shared/codexArtifactTemplates";
-import type { EnvironmentThread, ThreadStructure } from "@supaterm/client-runtime/state/shell";
+import type {
+  EnvironmentThread,
+  EnvironmentThreadShell,
+  ThreadStructure,
+} from "@supaterm/client-runtime/state/shell";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   type ChatMessage,
@@ -628,7 +637,8 @@ export async function prepareRevertedMessageAttachments(input: {
       if (url === null)
         throw new Error(m(msg("The environment returned an invalid attachment URL.")));
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      if (!response.ok) throw new Error(`Could not restore attachment: ${attachment.name}`);
+      if (!response.ok)
+        throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
       const file = new File([await response.blob()], attachment.name, {
         type: attachment.mimeType,
       });
@@ -975,12 +985,8 @@ export async function waitForRevertedMessage(
   });
 }
 
-/**
- * The timeline renders committed user rows from `visibleTurnItems`, but
- * `message.updated` can land in `projection.messages` one event earlier than
- * the matching `turn-item.updated`. Basing optimistic eviction on visible user
- * turn items avoids dropping steer rows in that gap.
- */
+/** Projection messages can precede visible turn items by one event; evict optimistic rows only when
+ * visible. */
 export function deriveCommittedServerUserMessageIds(
   visibleTurnItems: ReadonlyArray<ThreadStructureRow>,
 ): ReadonlySet<ChatMessage["id"]> {
@@ -1311,7 +1317,14 @@ const LIVE_RUN_STATUSES = new Set(["queued", "preparing", "starting", "running"]
  * foreground work, so they never count as background. The provider roster is
  * not run-tied, so it drops entries naming a live run's item by native id.
  */
-export function deriveThreadPendingBackgroundTasks(projection: ThreadStructure | null) {
+export function deriveThreadPendingBackgroundTasks(
+  projection: ThreadStructure | null,
+  shell: Pick<EnvironmentThreadShell, "pendingBackgroundTasks" | "runtime"> | null = null,
+) {
+  // The shell tracks work outside the history window but suppresses the roster during a live run.
+  if (shell !== null && shell.runtime?.activeRunId == null && shell.runtime?.status !== "queued") {
+    return shell.pendingBackgroundTasks;
+  }
   if (projection === null) return [];
   const sessionError =
     projection.providerSessions.findLast(
@@ -1328,24 +1341,22 @@ export function deriveThreadPendingBackgroundTasks(projection: ThreadStructure |
   const latestRun =
     usageLimitRunPresentedAsLatest(projection.runs, projection.turnItems, sessionError) ??
     latestUnheldRun(projection.runs.filter((run) => !liveRunIds.has(run.id)));
-  return [
-    ...derivePendingBackgroundWork({
-      latestRun,
-      providerThreads: projection.providerThreads.map((thread) => ({
-        ...thread,
-        pendingBackgroundTasks: thread.pendingBackgroundTasks?.filter(
-          (task) => !foregroundTaskIds.has(task.taskId),
-        ),
-      })),
-      turnItems: projection.turnItems.filter(
-        (item) => item.runId === null || !liveRunIds.has(item.runId),
+  return derivePendingBackgroundWork({
+    latestRun,
+    providerThreads: projection.providerThreads.map((thread) => ({
+      ...thread,
+      pendingBackgroundTasks: thread.pendingBackgroundTasks?.filter(
+        (task) => !foregroundTaskIds.has(task.taskId),
       ),
-      activeProviderThreadId: projection.thread.activeProviderThreadId,
-      hasActiveRun: false,
-      runs: projection.runs,
-      pullRequests: projection.thread.pullRequests,
-    }),
-  ];
+    })),
+    turnItems: projection.turnItems.filter(
+      (item) => item.runId === null || !liveRunIds.has(item.runId),
+    ),
+    activeProviderThreadId: projection.thread.activeProviderThreadId,
+    hasActiveRun: false,
+    runs: projection.runs,
+    pullRequests: projection.thread.pullRequests,
+  });
 }
 
 /**
@@ -1495,16 +1506,21 @@ export function planComposerTurn(input: {
   };
 }
 
-/** Fallback title sources for a message with no text of its own. */
-export function sendTitleFallbackLabels(
+export function deriveComposerSendTitle(
   snapshot: ComposerSendSnapshot,
   resolve: MessageResolver = m,
 ) {
-  const terminalContext = snapshot.terminalContexts[0];
+  const terminalLabels = terminalContextDisplayLabels(snapshot.terminalContexts, resolve);
+  const text = replaceComposerContextReferences(snapshot.messageText, (reference) => {
+    const label = terminalLabels.get(reference.contextId);
+    return reference.kind === "terminal" && label !== undefined
+      ? formatInlineContextReference({ ...reference, label })
+      : reference.source;
+  });
   const reviewComment = snapshot.reviewComments[0];
   const previewAnnotation = snapshot.previewAnnotations[0];
-  return [
-    terminalContext ? formatTerminalContextLabel(terminalContext) : undefined,
+  const fallbackLabels = [
+    terminalLabels.values().next().value,
     reviewComment
       ? resolve(
           msg({
@@ -1514,6 +1530,10 @@ export function sendTitleFallbackLabels(
       : undefined,
     previewAnnotation ? previewAnnotationContextLabel(previewAnnotation, resolve) : undefined,
   ];
+  return deriveThreadTitleSeed(
+    { text, attachments: snapshot.attachments, fallbackLabels },
+    resolve,
+  );
 }
 
 /** An imported native session is bound before it has messages or runs, and its cwd is fixed. */

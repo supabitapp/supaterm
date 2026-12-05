@@ -49,6 +49,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
+  UNDATED_PULL_REQUEST_UPDATED_AT,
   mergePullRequestLists,
   type EnvironmentPullRequestStat,
   type MergedPullRequestList,
@@ -255,14 +256,23 @@ export function observePullRequestMetadata(
       });
 }
 
+const summariesWithChecks = new WeakMap<PullRequestSummary, PullRequestSummary>();
+
+/**
+ * One object per metadata and checks state: checks are reread often, and every sidebar row on the
+ * pull request re-renders for a new summary.
+ */
 export function observedPullRequestSummary(
   observations: PullRequestObservations,
 ): PullRequestSummary | null {
   const { metadata, checks } = observations;
   if (metadata === null) return null;
-  return checks === null
-    ? metadata.summary
-    : { ...metadata.summary, checksState: checks.checksState };
+  if (checks === null) return metadata.summary;
+  const cached = summariesWithChecks.get(metadata.summary);
+  if (cached?.checksState === checks.checksState) return cached;
+  const summary = { ...metadata.summary, checksState: checks.checksState };
+  summariesWithChecks.set(metadata.summary, summary);
+  return summary;
 }
 
 function recordObservation(
@@ -575,7 +585,7 @@ export function threadPullRequestLinkToSummary(
     number: link.number,
     url: link.url,
     // Undated links supply fallback fields and can still establish a final merged state.
-    updatedAt: link.snapshot.updatedAt ?? "1970-01-01T00:00:00.000Z",
+    updatedAt: link.snapshot.updatedAt ?? UNDATED_PULL_REQUEST_UPDATED_AT,
   };
 }
 

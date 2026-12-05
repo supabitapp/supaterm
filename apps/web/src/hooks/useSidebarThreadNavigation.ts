@@ -1,9 +1,8 @@
-import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { useSidebar } from "../components/ui/sidebar";
+import { useSidebarMobile } from "../components/ui/sidebar";
 import { createThreadNavigation } from "../lib/threadNavigation";
 import { readThreadShell, waitForSidebarThreadShell } from "../state/entities";
 import { useThreadSelectionStore } from "../threadSelectionStore";
@@ -14,11 +13,10 @@ import { useStableCallback } from "./useStableCallback";
 export function useSidebarThreadNavigation() {
   const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const openThread = useStableCallback((threadRef: ScopedThreadRef) => {
     const selection = useThreadSelectionStore.getState();
     if (selection.hasSelection()) selection.clearSelection();
-    selection.setAnchor(scopedThreadKey(threadRef));
     if (isMobile) setOpenMobile(false);
     return router.navigate({
       to: "/$environmentId/$threadId",

@@ -37,6 +37,8 @@ const encodeVcsRef = Schema.encodeUnknownSync(VcsRef);
 const decodeVcsRef = Schema.decodeUnknownSync(VcsRef);
 const encodeCreateWorktreeInput = Schema.encodeUnknownSync(VcsCreateWorktreeInput);
 const decodeCreateWorktreeInput = Schema.decodeUnknownSync(VcsCreateWorktreeInput);
+const encodeListRefsInput = Schema.encodeUnknownSync(VcsListRefsInput);
+const decodeListRefsInput = Schema.decodeUnknownSync(VcsListRefsInput);
 const decodeWorktreeHandoffInput = Schema.decodeUnknownSync(WorktreeMcpHandoffInput);
 const decodeGitCommandError = Schema.decodeUnknownSync(Schema.toCodecJson(GitCommandError));
 const decodePreparePullRequestThreadResult = Schema.decodeUnknownSync(
@@ -161,6 +163,9 @@ describe("Git ref names", () => {
 
       const handoff = { branch: name, baseRef: name, startFromOrigin: true };
       expect(decodeWorktreeHandoffInput(handoff)).toEqual(handoff);
+
+      const listInput = { cwd: "/repo", query: name };
+      expect(decodeListRefsInput(encodeListRefsInput(listInput))).toEqual(listInput);
     },
   );
 
@@ -190,6 +195,13 @@ describe("Git ref names", () => {
       decodeCreateWorktreeInput({ cwd: "/repo", refName: " \tmain\n", path: null }).refName,
     ).toBe("main");
     expect(() => decodeCreateWorktreeInput({ cwd: "/repo", refName: " \t", path: null })).toThrow();
+    expect(decodeListRefsInput({ cwd: "/repo", query: " \tmain\n" }).query).toBe("main");
+    expect(() => decodeListRefsInput({ cwd: "/repo", query: " \t" })).toThrow();
+  });
+
+  it("accepts a ref search for a valid branch name longer than 256 characters", () => {
+    const name = `${"a".repeat(140)}/${"b".repeat(140)}`;
+    expect(decodeListRefsInput({ cwd: "/repo", query: name }).query).toBe(name);
   });
 });
 

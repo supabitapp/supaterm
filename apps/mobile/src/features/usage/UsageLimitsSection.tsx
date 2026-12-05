@@ -1,4 +1,5 @@
-import { limitsNotice, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
+import { formatDuration, limitsNotice, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
+import { environmentIdsKey } from "@supaterm/client-runtime/state/usage";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
@@ -6,8 +7,13 @@ import {
   type ServerProvider,
   type ServerProviderUsageWindow,
 } from "@supaterm/contracts";
-import { paceOf, paceRemainingPercent, remainingPercent } from "@supaterm/shared/usageLimits";
-import { type ReactNode, useContext, useRef, useState } from "react";
+import {
+  paceOf,
+  paceRemainingPercent,
+  remainingPercent,
+  resetCountdown,
+} from "@supaterm/shared/usageLimits";
+import { type ReactNode, use, useContext, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -17,14 +23,16 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import { environmentPresentations } from "../../state/presentation";
 
 import { useNowMinuteMs } from "../../lib/clock";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import {
-  environmentIdsKey,
   limitsAutoRefreshSetAtom,
   limitsRefreshFailuresAtom,
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 import { T, useGT, useMessages, Var, msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
 
 const PACE_LABEL = {
   ahead: msg("ahead of pace"),
@@ -229,8 +237,13 @@ export function useRefreshLimits(
   active = false,
 ) {
   const registry = useContext(RegistryContext);
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const now = useNowMinuteMs();
+  // A retained Usage tab stays mounted while another tab is shown; it holds still until shown.
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsAtom,
+    tabActive,
+  );
+  const now = useNowMinuteMs(tabActive);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
   const selected = [...presentations].filter(
@@ -241,7 +254,9 @@ export function useRefreshLimits(
     presentation.connection.phase === "connected" ? [environmentId] : [],
   );
   const connectedKey = environmentIdsKey(connectedIds);
-  useAtomMount(active && connectedKey !== "" ? limitsAutoRefreshSetAtom(connectedKey) : IDLE_ATOM);
+  useAtomMount(
+    active && tabActive && connectedKey !== "" ? limitsAutoRefreshSetAtom(connectedKey) : IDLE_ATOM,
+  );
   const failedIds = new Set(
     useAtomValue(limitsRefreshFailuresAtom(environmentIdsKey(selected.map(([id]) => id)))),
   );
@@ -269,4 +284,44 @@ export function useRefreshLimits(
     failedLabels,
     refresh: refreshManually,
   };
+}
+
+export function resetLabels(
+  window: ServerProviderUsageWindow,
+  now: number,
+  resolve: MessageResolver,
+): { readonly full: string; readonly compact: string } | null {
+  const countdown = resetCountdown(window, now);
+  if (countdown === null) return null;
+  if (countdown.kind === "now") {
+    const full = resolve(msg({ context: "usage limit" })`resets now`);
+    return { full, compact: full };
+  }
+  if (countdown.kind === "momentarily") {
+    const momentarily = resolve(msg("Resets momentarily"));
+    return { full: momentarily, compact: momentarily };
+  }
+  const duration = formatDuration(countdown.ms, resolve);
+  return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
+}
+
+export function refillLabel(
+  window: ServerProviderUsageWindow,
+  now: number,
+  percent: number,
+  resolve: MessageResolver,
+): string | null {
+  const countdown = resetCountdown(window, now);
+  if (countdown === null) return null;
+  if (countdown.kind === "now") {
+    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
+  }
+  if (countdown.kind === "momentarily") {
+    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
+  }
+  return resolve(
+    msg({
+      context: "usage limit refill",
+    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
+  );
 }

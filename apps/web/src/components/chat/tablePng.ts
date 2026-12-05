@@ -1,4 +1,5 @@
-import { type Canvas2D, createCanvas, encodeCanvas } from "~/lib/imageCompression";
+import { type Canvas2D, createCanvas } from "~/lib/imageCanvas";
+import { encodeCanvas } from "~/lib/imageCompression";
 
 const MARGIN = 16;
 const MAX_SCALE = 3;
@@ -615,7 +616,7 @@ export async function renderTablePng(table: HTMLTableElement): Promise<Blob> {
     paintOps(context, scale, blockOps, []);
     paintOps(context, scale, contentOps, images);
 
-    const blob = await encodeCanvas(canvas, 1, "image/png");
+    const blob = await encodeCanvas(canvas, "srgb", 1, "image/png");
     if (!blob) throw new Error("The table image could not be encoded.");
     return blob;
   } finally {

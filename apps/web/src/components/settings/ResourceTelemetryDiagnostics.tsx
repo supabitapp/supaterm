@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -50,10 +51,10 @@ import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
 import {
   formatCpuTime,
+  formatHistoryWindowLabel,
   formatSamplingStatus,
   processIdentityKey,
   resourceHistoryBarHeight,
@@ -64,12 +65,13 @@ import {
 import { SettingsSection } from "./settingsLayout";
 import { T, useGT, msg, useMessages, Var, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const HISTORY_WINDOWS = [
-  { label: "5m", windowMs: 5 * 60_000, bucketMs: 15_000 },
-  { label: "15m", windowMs: 15 * 60_000, bucketMs: 30_000 },
-  { label: "30m", windowMs: 30 * 60_000, bucketMs: 60_000 },
-  { label: "1h", windowMs: 60 * 60_000, bucketMs: 2 * 60_000 },
+  { windowMs: 5 * 60_000, bucketMs: 15_000 },
+  { windowMs: 15 * 60_000, bucketMs: 30_000 },
+  { windowMs: 30 * 60_000, bucketMs: 60_000 },
+  { windowMs: 60 * 60_000, bucketMs: 2 * 60_000 },
 ] as const;
 
 function formatRate(value: number): string {
@@ -379,6 +381,7 @@ function HistoryWindowSelector({
   onSelect: (windowMs: number) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   return (
     <ToggleGroup
       aria-label={gt`Resource history period`}
@@ -391,7 +394,7 @@ function HistoryWindowSelector({
     >
       {HISTORY_WINDOWS.map((option) => (
         <Toggle key={option.windowMs} value={String(option.windowMs)}>
-          {option.label}
+          {formatHistoryWindowLabel(option.windowMs, messages)}
         </Toggle>
       ))}
     </ToggleGroup>
@@ -438,34 +441,36 @@ function ResourceHistoryChart({
             minimumVisiblePercent: 1,
           });
           return (
-            <Tooltip key={DateTime.formatIso(bucket.startedAt)}>
-              <TooltipTrigger
-                render={
-                  <div className="grid h-full min-w-1 flex-1 grid-cols-3 items-end gap-px">
-                    <span
-                      className="block rounded-t-sm bg-foreground/65"
-                      style={{ height: `${cpuHeight}%` }}
-                    />
-                    <span
-                      className="block rounded-t-sm bg-info/70"
-                      style={{ height: `${readHeight}%` }}
-                    />
-                    <span
-                      className="block rounded-t-sm bg-warning/80"
-                      style={{ height: `${writeHeight}%` }}
-                    />
-                  </div>
-                }
-              />
-              <TooltipPopup side="top" className="text-left">
-                <div className="space-y-0.5">
-                  <div>{gt`CPU avg ${{ percent: bucket.avgCpuPercent.toFixed(1) }}%`}</div>
-                  <div>{gt`CPU peak ${{ percent: bucket.maxCpuPercent.toFixed(1) }}%`}</div>
-                  <div>{gt`Read ${{ bytes: formatBytes(bucket.ioReadBytes) }}`}</div>
-                  <div>{gt`Write ${{ bytes: formatBytes(bucket.ioWriteBytes) }}`}</div>
+            <SharedTooltipTrigger
+              key={DateTime.formatIso(bucket.startedAt)}
+              render={
+                <div className="grid h-full min-w-1 flex-1 grid-cols-3 items-end gap-px">
+                  <span
+                    className="block rounded-t-sm bg-foreground/65"
+                    style={{ height: `${cpuHeight}%` }}
+                  />
+                  <span
+                    className="block rounded-t-sm bg-info/70"
+                    style={{ height: `${readHeight}%` }}
+                  />
+                  <span
+                    className="block rounded-t-sm bg-warning/80"
+                    style={{ height: `${writeHeight}%` }}
+                  />
                 </div>
-              </TooltipPopup>
-            </Tooltip>
+              }
+              label={
+                <>
+                  <div className="space-y-0.5">
+                    <div>{gt`CPU avg ${{ percent: bucket.avgCpuPercent.toFixed(1) }}%`}</div>
+                    <div>{gt`CPU peak ${{ percent: bucket.maxCpuPercent.toFixed(1) }}%`}</div>
+                    <div>{gt`Read ${{ bytes: formatBytes(bucket.ioReadBytes) }}`}</div>
+                    <div>{gt`Write ${{ bytes: formatBytes(bucket.ioWriteBytes) }}`}</div>
+                  </div>
+                </>
+              }
+              className="text-left"
+            />
           );
         })}
       </div>
@@ -504,14 +509,11 @@ function ProcessTreeName({
         <span className="size-5" aria-hidden />
       )}
       <span className={cn("size-1.5 rounded-full", categoryDotClass(process.category))} />
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
-        />
-        <TooltipPopup side="top" variant="code">
-          {process.command || process.name}
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
+        label={process.command || process.name}
+        variant="code"
+      />
     </div>
   );
 }
@@ -658,7 +660,7 @@ function ProcessTable({
                   {process.cpuPercent.toFixed(1)}%
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatCpuTime(process.cpuTimeMs / 1_000)}
+                  {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
                   {formatBytes(process.residentBytes)}
@@ -673,12 +675,10 @@ function ProcessTable({
                   {formatBytes(process.ioReadBytes)}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
-                  <Tooltip>
-                    <TooltipTrigger render={<span>{formatBytes(process.ioWriteBytes)}</span>} />
-                    <TooltipPopup side="top">
-                      {ioSemanticsLabel(process.ioSemantics, messages)}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={<span>{formatBytes(process.ioWriteBytes)}</span>}
+                    label={ioSemanticsLabel(process.ioSemantics, messages)}
+                  />
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
                   {process.identity.pid}
@@ -768,24 +768,21 @@ function HistoryProcessTable({
             {processes.map((process) => (
               <tr key={processIdentityKey(process)} className="hover:bg-muted/20">
                 <td className="px-4 py-2 sm:pl-5">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span className="block truncate font-medium text-foreground">
-                          {process.name || process.command}
-                        </span>
-                      }
-                    />
-                    <TooltipPopup side="top" variant="code">
-                      {process.command || process.name}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <span className="block truncate font-medium text-foreground">
+                        {process.name || process.command}
+                      </span>
+                    }
+                    label={process.command || process.name}
+                    variant="code"
+                  />
                 </td>
                 <td className="truncate px-3 py-2 text-2xs text-muted-foreground">
                   {categoryLabel(process.category, messages)}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatCpuTime(process.cpuTimeMs / 1_000)}
+                  {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
                 </td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
                   {process.maxCpuPercent.toFixed(1)}%
@@ -951,7 +948,7 @@ function ResourceTelemetryDiagnosticsBody({
           title: gt`Could not send ${{ signal }}`,
           description: Option.getOrElse(
             result.value.message,
-            () => `Failed to send ${signal} to process ${process.identity.pid}.`,
+            () => gt`Failed to send ${{ signal }} to process ${{ pid: process.identity.pid }}.`,
           ),
         });
       })
@@ -959,7 +956,10 @@ function ResourceTelemetryDiagnosticsBody({
         toastManager.add({
           type: "error",
           title: gt`Could not send ${{ signal }}`,
-          description: error instanceof Error ? error.message : gt`Failed to send ${{ signal }}.`,
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : gt`Failed to send ${{ signal }}.`,
         });
       })
       .finally(() => {
@@ -995,7 +995,9 @@ function ResourceTelemetryDiagnosticsBody({
           type: "error",
           title: gt`Could not restart resource monitor`,
           description:
-            error instanceof Error ? error.message : gt`The resource monitor retry failed.`,
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : gt`The resource monitor retry failed.`,
         });
       })
       .finally(() => {
@@ -1027,24 +1029,24 @@ function ResourceTelemetryDiagnosticsBody({
               <SourceStatusBadge label={gt`Native`} status={snapshot.health.native.status} />
             ) : null}
             <LastSampleLabel sampledAt={snapshot?.readAt ?? null} />
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-micro"
-                    variant="ghost"
-                    disabled={telemetry.isPending}
-                    onClick={telemetry.refresh}
-                    aria-label={gt`Refresh resource telemetry`}
-                  >
-                    <RefreshIcon size="xs" refreshing={telemetry.isPending} />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">
-                <T>Refresh telemetry snapshot</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-micro"
+                  variant="ghost"
+                  disabled={telemetry.isPending}
+                  onClick={telemetry.refresh}
+                  aria-label={gt`Refresh resource telemetry`}
+                >
+                  <RefreshIcon size="xs" refreshing={telemetry.isPending} />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Refresh telemetry snapshot</T>
+                </>
+              }
+            />
           </div>
         }
       >
@@ -1082,7 +1084,7 @@ function ResourceTelemetryDiagnosticsBody({
               value={allSupaterm ? `${allSupaterm.currentCpuPercent.toFixed(1)}%` : "..."}
               detail={
                 allSupaterm
-                  ? gt`${{ time: formatCpuTime(allSupaterm.cpuTimeMs / 1_000) }} observed CPU time`
+                  ? gt`${{ time: formatCpuTime(allSupaterm.cpuTimeMs / 1_000, messages) }} observed CPU time`
                   : undefined
               }
             />
@@ -1102,7 +1104,19 @@ function ResourceTelemetryDiagnosticsBody({
               value={allSupaterm ? String(allSupaterm.processCount) : "..."}
               detail={
                 allSupaterm
-                  ? gt`${{ processStarts: allSupaterm.processStarts }} starts · ${{ processExits: allSupaterm.processExits }} exits`
+                  ? gt`${plural(
+                      { processStarts: allSupaterm.processStarts },
+                      {
+                        one: part`${{ processStarts: allSupaterm.processStarts }} start`,
+                        other: part`${{ processStarts: allSupaterm.processStarts }} starts`,
+                      },
+                    )} · ${plural(
+                      { processExits: allSupaterm.processExits },
+                      {
+                        one: part`${{ processExits: allSupaterm.processExits }} exit`,
+                        other: part`${{ processExits: allSupaterm.processExits }} exits`,
+                      },
+                    )}`
                   : undefined
               }
             />
@@ -1110,13 +1124,21 @@ function ResourceTelemetryDiagnosticsBody({
               icon={<HardDriveIcon className="size-3.5" />}
               label={gt`Read throughput`}
               value={allSupaterm ? formatRate(allSupaterm.ioReadBytesPerSecond) : "..."}
-              detail={allSupaterm ? `${formatBytes(allSupaterm.ioReadBytes)} observed` : undefined}
+              detail={
+                allSupaterm
+                  ? gt`${{ bytes: formatBytes(allSupaterm.ioReadBytes) }} observed`
+                  : undefined
+              }
             />
             <IconStat
               icon={<DatabaseIcon className="size-3.5" />}
               label={gt`Write throughput`}
               value={allSupaterm ? formatRate(allSupaterm.ioWriteBytesPerSecond) : "..."}
-              detail={allSupaterm ? `${formatBytes(allSupaterm.ioWriteBytes)} observed` : undefined}
+              detail={
+                allSupaterm
+                  ? gt`${{ bytes: formatBytes(allSupaterm.ioWriteBytes) }} observed`
+                  : undefined
+              }
               tone={
                 allSupaterm && allSupaterm.ioWriteBytesPerSecond >= 10 * 1_024 * 1_024
                   ? "danger"
@@ -1193,10 +1215,7 @@ function ResourceTelemetryDiagnosticsBody({
                   label={gt`Power source`}
                   value={booleanStateLabel(
                     snapshot.power.onBattery,
-                    {
-                      true: "Battery",
-                      false: "External power",
-                    },
+                    { true: gt`Battery`, false: gt`External power` },
                     messages,
                   )}
                 />
@@ -1204,10 +1223,7 @@ function ResourceTelemetryDiagnosticsBody({
                   label={gt`Low power mode`}
                   value={booleanStateLabel(
                     snapshot.power.lowPowerMode,
-                    {
-                      true: "Enabled",
-                      false: "Disabled",
-                    },
+                    { true: gt`Enabled`, false: gt`Disabled` },
                     messages,
                   )}
                 />
@@ -1216,8 +1232,8 @@ function ResourceTelemetryDiagnosticsBody({
                   value={`${booleanStateLabel(
                     snapshot.power.idle,
                     {
-                      true: "Idle",
-                      false: "Active",
+                      true: gt({ context: "host power state" })`Idle`,
+                      false: gt({ context: "host power state" })`Active`,
                     },
                     messages,
                   )}${
@@ -1230,13 +1246,10 @@ function ResourceTelemetryDiagnosticsBody({
                   label={gt`Session`}
                   value={
                     snapshot.power.suspended
-                      ? "Suspended"
+                      ? gt`Suspended`
                       : booleanStateLabel(
                           snapshot.power.locked,
-                          {
-                            true: "Locked",
-                            false: "Unlocked",
-                          },
+                          { true: gt`Locked`, false: gt`Unlocked` },
                           messages,
                         )
                   }
@@ -1283,7 +1296,7 @@ function ResourceTelemetryDiagnosticsBody({
                 />
                 <DetailRow
                   label={gt`Process scan`}
-                  value={`${snapshot.health.retainedProcessCount}/${snapshot.health.scannedProcessCount} retained`}
+                  value={gt`${{ retained: snapshot.health.retainedProcessCount }}/${{ scanned: snapshot.health.scannedProcessCount }} retained`}
                 />
                 <DetailRow
                   label={gt`Inaccessible`}

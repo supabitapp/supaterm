@@ -43,6 +43,8 @@ import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { resolveRelayOrigin } from "../relay/gateway.ts";
 import { deriveWsBaseUrl } from "../environment/endpoint.ts";
 import { credentialConnectionId } from "./routes.ts";
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 
 export class ConnectionResolver extends Context.Service<
   ConnectionResolver,
@@ -125,7 +127,9 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
     if (!isBearerProfile(profile)) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
-        detail: `Connection profile ${target.connectionId} is not a bearer connection.`,
+        ...translatableDetail(
+          msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
+        ),
       });
     }
     if (profile.environmentId !== target.environmentId) {
@@ -183,7 +187,9 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
     if (!isSshProfile(profile)) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
-        detail: `Connection profile ${target.connectionId} is not an SSH connection.`,
+        ...translatableDetail(
+          msg`Connection profile ${{ connectionId: target.connectionId }} is not an SSH connection.`,
+        ),
       });
     }
     if (profile.environmentId !== target.environmentId) {

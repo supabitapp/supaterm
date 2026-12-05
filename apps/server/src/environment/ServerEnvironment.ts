@@ -269,6 +269,7 @@ export const make = Effect.gen(function* () {
       peerLinkPairingCodes: true,
       shellThreadFamilies: true,
       shellOlderDone: true,
+      htmlPreviewTheme: true,
     },
   };
 

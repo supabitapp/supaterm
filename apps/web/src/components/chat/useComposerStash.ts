@@ -85,6 +85,11 @@ import { useInputsChanged, useInputsChangedWhileActive } from "./useInputsChange
 import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
+export interface QueuedMessageStashMove {
+  readonly unstash: () => void;
+  readonly clearComposer: () => void;
+}
+
 /**
  * The prompt stash: saving the draft aside, restoring or deleting an entry, sending every
  * stashed prompt in order, the badge pulse, and the stash shortcut. Its state lives here so the
@@ -136,6 +141,16 @@ export function useComposerStash(input: {
     event?: undefined,
     dispatchMode?: ComposerDispatchMode,
   ) => Promise<void> | null;
+  /** Set while the composer edits a queued message: stashing moves that message to the stash. */
+  readonly editingQueuedMessage?: {
+    /** False when the queued message has attachments or context records the stash cannot hold. */
+    readonly canMoveToStash: boolean;
+    /**
+     * Called once the entry is written: removes the queued message, then calls `clearComposer`,
+     * or `unstash` when the message stays queued. False when the message stays queued.
+     */
+    readonly onMovedToStash: (move: QueuedMessageStashMove) => Promise<boolean>;
+  } | null;
 }) {
   const gt = useGT();
   const {
@@ -177,6 +192,7 @@ export function useComposerStash(input: {
     importContextRecords,
     expandMobileComposer,
     submitComposer,
+    editingQueuedMessage,
   } = input;
   const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
@@ -225,6 +241,27 @@ export function useComposerStash(input: {
     !composerMountedRef.current ||
     isRevertingCheckpointRef.current ||
     targetKey !== composerDraftTargetKeyRef.current;
+
+  // Stable, so the check after the verify await sees a question that opened during it.
+  const refuseRestoreDuringQuestion = useStableCallback((menuEntry: PromptStashEntry) => {
+    if (pendingUserInputs.length === 0 && activePendingProgress === null) return false;
+    const restoreAfterQuestion = m(
+      msg("Restore this prompt after the agent's question is answered."),
+    );
+    if (menuEntry.records?.some((record) => record.kind === "environment")) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Stashed machines can't go in an answer")),
+        description: restoreAfterQuestion,
+      });
+    } else {
+      toastManager.add({
+        type: "error",
+        title: restoreAfterQuestion,
+      });
+    }
+    return true;
+  });
 
   const verifyStashEntryFiles = async (menuEntry: PromptStashEntry) => {
     const filesToVerify = menuEntry.files ?? [];
@@ -511,27 +548,37 @@ export function useComposerStash(input: {
     const missingImageReasons: string[] = [];
     if (entry.droppedImageNames.length > 0) {
       missingImageReasons.push(
-        `${entry.droppedImageNames.join(", ")} exceeded the stash size limit when this prompt was saved.`,
+        m(
+          msg`${{ names: entry.droppedImageNames.join(", ") }} exceeded the stash size limit when this prompt was saved.`,
+        ),
       );
     }
     if (entry.unreadableImageNames && entry.unreadableImageNames.length > 0) {
       missingImageReasons.push(
-        `${entry.unreadableImageNames.join(", ")} could not be read when this prompt was saved.`,
+        m(
+          msg`${{ names: entry.unreadableImageNames.join(", ") }} could not be read when this prompt was saved.`,
+        ),
       );
     }
     if (unrestoredImageNames.length > 0) {
       missingImageReasons.push(
-        `${unrestoredImageNames.join(", ")} could not be restored: the composer is at its ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS}-attachment limit.`,
+        m(
+          msg`${{ names: unrestoredImageNames.join(", ") }} could not be restored: the composer is at its ${{ limit: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}-attachment limit.`,
+        ),
       );
     }
     if (unrestoredFileNames.length > 0) {
       missingImageReasons.push(
-        `${unrestoredFileNames.join(", ")} could not be restored: the composer is at its ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS}-attachment limit.`,
+        m(
+          msg`${{ names: unrestoredFileNames.join(", ") }} could not be restored: the composer is at its ${{ limit: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}-attachment limit.`,
+        ),
       );
     }
     if (expiredFileNames.length > 0) {
       missingImageReasons.push(
-        `${expiredFileNames.join(", ")}: stashed files are kept for 24 hours and this upload expired. Attach the file again.`,
+        m(
+          msg`${{ names: expiredFileNames.join(", ") }}: stashed files are kept for 24 hours and this upload expired. Attach the file again.`,
+        ),
       );
     }
     if (missingImageReasons.length > 0) {
@@ -545,12 +592,19 @@ export function useComposerStash(input: {
   };
 
   const restoreStashEntry = async (menuEntry: PromptStashEntry) => {
+    if (refuseRestoreDuringQuestion(menuEntry)) return;
     const targetKey = composerTargetKey(composerDraftTarget);
     const expiredAttachmentIds = await verifyStashEntryFiles(menuEntry);
     // A thread switch during the verify await would mix the new thread's
     // prompt with this invocation's captured target. Nothing was taken yet,
     // so abort and leave the entry restorable where the user now is.
-    if (!expiredAttachmentIds || composerTargetMovedFrom(targetKey)) return;
+    if (
+      !expiredAttachmentIds ||
+      composerTargetMovedFrom(targetKey) ||
+      refuseRestoreDuringQuestion(menuEntry)
+    ) {
+      return;
+    }
     if (applyStashEntry(menuEntry, expiredAttachmentIds)?.promptChanged) {
       window.requestAnimationFrame(() => {
         composerEditorRef.current?.focusAtEnd();
@@ -690,7 +744,8 @@ export function useComposerStash(input: {
       });
       return;
     }
-    const trimmedPrompt = promptRef.current.trim();
+    // Leading whitespace can be code indentation, so only trailing whitespace is dropped.
+    const trimmedPrompt = promptRef.current.trimEnd();
     // A trailing chip only parses with whitespace after it, so keep one space to restore it.
     const endsWithChip =
       collectComposerPromptInlineTokens(promptRef.current).at(-1)?.end ===
@@ -732,6 +787,18 @@ export function useComposerStash(input: {
       }
       return;
     }
+    if (
+      files.some((file) => {
+        const upload = readAttachmentUpload(file.id);
+        return upload?.status === "failed" && upload.environmentId === environmentId;
+      })
+    ) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Retry or remove failed file uploads before stashing this prompt")),
+      });
+      return;
+    }
     const stashedFiles: PersistedComposerFileAttachment[] = [];
     for (const file of files) {
       if (composerFileNeedsReattach(file)) {
@@ -770,11 +837,12 @@ export function useComposerStash(input: {
     stashInFlightRef.current.add(snapshotKey);
 
     const stashTarget = composerDraftTarget;
+    const movedQueuedMessage = editingQueuedMessage ?? null;
     const entryId = randomUUID();
     const persistStash = async () => {
       // Persist the text-only entry first so a crash mid-encode leaves the prompt recoverable,
       // then clear before the async image work so edits typed during encoding are not wiped.
-      const { evicted, written, durable } = stashEntryToQueue({
+      const { full, written, durable } = stashEntryToQueue({
         id: entryId,
         createdAt: new Date().toISOString(),
         prompt,
@@ -786,9 +854,18 @@ export function useComposerStash(input: {
         ...(stashedRecords.length > 0 ? { records: stashedRecords } : {}),
       });
 
-      // If it was rejected (quota) the store has already rolled itself back,
-      // so leave the composer untouched rather than making it the second
-      // casualty of a reload.
+      // A full or rejected write kept nothing, so leave the composer untouched.
+      if (full) {
+        toastManager.add({
+          type: "warning",
+          title: m(msg("Stash is full")),
+          description: m(
+            msg`The stash holds ${{ max: MAX_STASH_ENTRIES }} prompts. Restore or delete one to make room; the composer was left as-is.`,
+          ),
+          data: { hideCopyButton: true },
+        });
+        return;
+      }
       if (!written) {
         toastManager.add({
           type: "error",
@@ -815,43 +892,45 @@ export function useComposerStash(input: {
         });
       }
 
-      promptRef.current = "";
-      clearComposerDraftPromptAndImages(stashTarget);
-      clearComposerDraftTerminalContexts(stashTarget);
-      setComposerDraftReferenceContexts(stashTarget, []);
-      setComposerDraftReplyTo(stashTarget, null);
-      for (const comment of composerReviewComments) {
-        removeComposerDraftReviewComment(stashTarget, comment.id);
-      }
-      for (const annotation of composerPreviewAnnotations) {
-        releaseAttachmentUpload(annotation.id);
-        removeComposerDraftPreviewAnnotation(stashTarget, annotation.id);
-      }
-      setComposerDraftPrompt(stashTarget, "");
-      for (const image of images) {
-        releaseAttachmentUpload(image.id);
-      }
-      setComposerCursor(0);
-      setComposerTrigger(null);
-      pulseStashBadge();
-
-      if (evicted) {
-        for (const file of evicted.files ?? []) {
-          releasePersistedAttachmentUpload({
-            id: file.id,
-            environmentId: file.environmentId,
-            attachmentId: file.attachmentId,
-          });
+      // A queued edit's cancel can settle after the user switched threads; the live refs then
+      // belong to the thread on screen.
+      const clearComposer = () => {
+        const targetOpen =
+          composerMountedRef.current &&
+          composerTargetKey(stashTarget) === composerDraftTargetKeyRef.current;
+        if (targetOpen) promptRef.current = "";
+        clearComposerDraftPromptAndImages(stashTarget);
+        clearComposerDraftTerminalContexts(stashTarget);
+        setComposerDraftReferenceContexts(stashTarget, []);
+        setComposerDraftReplyTo(stashTarget, null);
+        for (const comment of composerReviewComments) {
+          removeComposerDraftReviewComment(stashTarget, comment.id);
         }
-        toastManager.add({
-          type: "warning",
-          title: m(msg("Oldest stashed prompt discarded")),
-          description: m(
-            msg`The stash holds ${{ max: MAX_STASH_ENTRIES }} prompts; the oldest was removed to make room.`,
-          ),
-          data: { hideCopyButton: true },
+        for (const annotation of composerPreviewAnnotations) {
+          releaseAttachmentUpload(annotation.id);
+          removeComposerDraftPreviewAnnotation(stashTarget, annotation.id);
+        }
+        setComposerDraftPrompt(stashTarget, "");
+        for (const image of images) {
+          releaseAttachmentUpload(image.id);
+        }
+        if (targetOpen) {
+          setComposerCursor(0);
+          setComposerTrigger(null);
+        }
+      };
+      if (movedQueuedMessage) {
+        // Written before the cancel so a failed write leaves the message queued; a refused
+        // cancel takes the entry back out.
+        const moved = await movedQueuedMessage.onMovedToStash({
+          unstash: () => takeStashEntry(entryId),
+          clearComposer,
         });
+        if (!moved) return;
+      } else {
+        clearComposer();
       }
+      pulseStashBadge();
 
       // Images are re-encoded for the stash rather than stored verbatim: the
       // composer allows up to 10MB per image, but localStorage gives the whole
@@ -937,9 +1016,10 @@ export function useComposerStash(input: {
     setIsStashMenuOpen(false);
   }
 
-  const handleStashShortcut = useStableCallback(({ event }: CommandInvocation) => {
+  const handleStashShortcut = useStableCallback(({ event, repeat }: CommandInvocation) => {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
+    if (repeat) return;
     if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen()) return;
     if (
       event?.target instanceof Element &&
@@ -954,6 +1034,7 @@ export function useComposerStash(input: {
       return;
     }
     if (projectSelectionRequired || activePendingProgress !== null) return;
+    if (editingQueuedMessage && !editingQueuedMessage.canMoveToStash) return;
     void stashCurrentPromptStable();
   });
   const readShortcutContext = useStableCallback(() => ({

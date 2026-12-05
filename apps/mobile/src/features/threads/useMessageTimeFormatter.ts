@@ -1,6 +1,7 @@
 import { requireNativeModule } from "expo";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Platform } from "react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { createMessageTimeFormatter } from "./messageTimestamp";
 
 function systemUses24HourClock() {
@@ -11,6 +12,7 @@ function systemUses24HourClock() {
 }
 
 export function useMessageTimeFormatter() {
+  const locale = useFormattingLocale();
   const [is24Hour, setIs24Hour] = useState(systemUses24HourClock);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Refresh the native clock preference when Android returns to the foreground.
   useEffect(() => {
@@ -20,5 +22,5 @@ export function useMessageTimeFormatter() {
     });
     return () => subscription.remove();
   }, []);
-  return useMemo(() => createMessageTimeFormatter(is24Hour), [is24Hour]);
+  return useMemo(() => createMessageTimeFormatter(is24Hour, locale), [is24Hour, locale]);
 }

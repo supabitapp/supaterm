@@ -3,6 +3,7 @@ import {
   type EnvironmentShellState,
   type EnvironmentShellSummary,
 } from "@supaterm/client-runtime/state/shell";
+import type { MarkedText } from "@supaterm/client-runtime/errors";
 import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
 
 import {
@@ -19,6 +20,7 @@ export interface WorkspaceConnectionState {
   readonly hasReadyEnvironment: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
+  readonly i18nConnectionError?: MarkedText;
 }
 
 export type WorkspaceShellStatus = "none" | "loading" | "loaded" | "syncing";
@@ -30,6 +32,7 @@ export type WorkspacePhase =
       readonly type: "unavailable";
       readonly reason: "offline" | "unsupported" | "disconnected";
       readonly error: string | null;
+      readonly i18nError?: MarkedText;
       readonly shell: WorkspaceShellStatus;
     }
   | {
@@ -99,14 +102,18 @@ export function projectWorkspaceConnectionState(
 ): WorkspaceConnectionState {
   const activeEnvironments = input.environments.filter((environment) => environment.isEnabled);
   const connectionState = overallConnectionState(activeEnvironments, input.networkStatus);
+  const failedEnvironment = activeEnvironments.find(
+    (environment) => environment.connectionError !== null,
+  );
 
   return {
     hasConnections: input.environments.length > 0,
     hasReadyEnvironment: connectionState === "connected",
     connectionState,
-    connectionError:
-      activeEnvironments.find((environment) => environment.connectionError !== null)
-        ?.connectionError ?? null,
+    connectionError: failedEnvironment?.connectionError ?? null,
+    ...(failedEnvironment?.i18nConnectionError !== undefined
+      ? { i18nConnectionError: failedEnvironment.i18nConnectionError }
+      : {}),
   };
 }
 
@@ -151,6 +158,9 @@ function resolveWorkspacePhase(
         ? "unsupported"
         : "disconnected",
     error: connection.connectionError,
+    ...(connection.i18nConnectionError !== undefined
+      ? { i18nError: connection.i18nConnectionError }
+      : {}),
     shell,
   };
 }

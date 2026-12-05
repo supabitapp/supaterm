@@ -1,4 +1,6 @@
 import {
+  resolveTimelineMinimapMarkCount,
+  resolveTimelineMinimapMarkIndex,
   resolveTimelineMinimapNavigationInteractive,
   resolveTimelineMinimapTopPercent,
   resolveTimelineMinimapIndexFromPointer,
@@ -14,6 +16,7 @@ import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { usePresence } from "~/hooks/usePresence";
 import { T, useGT } from "gt-react";
+import { observeResize } from "~/lib/observeResize";
 
 // A release outside the window can skip `mouseup`, so the next button-free
 // `mousemove` also counts.
@@ -70,6 +73,15 @@ export function TimelineMinimap({
     return () => node.removeEventListener("wheel", onWheel);
   };
 
+  const [railHeight, setRailHeight] = useState(0);
+  const railRef = (node: HTMLDivElement | null) => {
+    if (!node) return;
+    setRailHeight(node.getBoundingClientRect().height);
+    return observeResize(node, ([entry]) => {
+      if (entry) setRailHeight(entry.contentRect.height);
+    });
+  };
+
   const pressedOnStripRef = useRef(false);
   const [passThrough, setPassThrough] = useState(false);
 
@@ -87,6 +99,18 @@ export function TimelineMinimap({
     resolvedCurrentIndex === null ? null : (items[resolvedCurrentIndex - 1] ?? null);
   const nextItem =
     resolvedCurrentIndex === null || atEnd ? null : (items[resolvedCurrentIndex + 1] ?? null);
+
+  // A rail too short for every item groups neighbours onto one strip; the pointer and
+  // keyboard still resolve single items.
+  const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
+  const marks: TimelineMinimapItem[][] = Array.from({ length: markCount }, () => []);
+  for (const [index, item] of items.entries()) {
+    marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)]?.push(item);
+  }
+  const activeMarkIndex =
+    resolvedActiveIndex === null
+      ? null
+      : resolveTimelineMinimapMarkIndex(resolvedActiveIndex, items.length, markCount);
 
   const resolveActiveIndexFromPointer = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -132,6 +156,7 @@ export function TimelineMinimap({
             "absolute top-1/2 left-3 -translate-y-1/2",
             hitStripWidth > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
           )}
+          ref={railRef}
           onMouseDown={() => {
             if (pressedOnStripRef.current) return;
             pressedOnStripRef.current = true;
@@ -210,10 +235,11 @@ export function TimelineMinimap({
             onMouseDown={(event) => event.preventDefault()}
             type="button"
           >
-            {items.map((item, index) => {
-              const top = `${resolveTimelineMinimapTopPercent(index, items.length)}%`;
+            {marks.map((markItems, index) => {
+              const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
               const activeDistance =
-                resolvedActiveIndex === null ? null : Math.abs(index - resolvedActiveIndex);
+                activeMarkIndex === null ? null : Math.abs(index - activeMarkIndex);
+              const pinned = markItems.some((markItem) => markItem.pin !== null);
               return (
                 // Compositor-friendly on purpose: in-view state and the hover
                 // fisheye animate constantly (every scroll tick and streaming
@@ -223,14 +249,14 @@ export function TimelineMinimap({
                   aria-hidden="true"
                   className={cn(
                     "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                    item.pin
+                    pinned
                       ? activeDistance === 0
                         ? "bg-info"
                         : "bg-info/60"
                       : activeDistance === 0
                         ? "bg-muted-foreground/75"
                         : "bg-muted-foreground/35",
-                    item.pin ? "after:bg-info" : "after:bg-foreground/90",
+                    pinned ? "after:bg-info" : "after:bg-foreground/90",
                     activeDistance === 0
                       ? "scale-x-100"
                       : activeDistance === 1
@@ -241,13 +267,15 @@ export function TimelineMinimap({
                   )}
                   data-in-view="false"
                   data-minimap-strip
-                  key={item.id}
+                  key={markItems[0]?.id ?? index}
                   ref={(node) => {
-                    if (node) {
-                      stripMap.set(item.id, node);
-                    } else {
-                      stripMap.delete(item.id);
-                    }
+                    if (!node) return;
+                    for (const item of markItems) stripMap.set(item.id, node);
+                    return () => {
+                      for (const item of markItems) {
+                        if (stripMap.get(item.id) === node) stripMap.delete(item.id);
+                      }
+                    };
                   }}
                   style={{ top }}
                 />

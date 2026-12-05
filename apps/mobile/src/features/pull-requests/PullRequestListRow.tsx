@@ -19,6 +19,7 @@ import {
 } from "./PullRequestPresentation";
 import {
   pullRequestLabelColor,
+  pullRequestListDiffStatsLabel,
   pullRequestListReviewStatus,
   pullRequestListRowsAreEqual,
   type EnvironmentPullRequestListEntry,
@@ -132,7 +133,7 @@ export const PullRequestListRow = memo(
                 ? gt`stack ${{ position: item.stack.position }} of ${{ size: item.stack.size }}`
                 : null,
               item.labels.length ? item.labels.map((label) => label.name).join(", ") : null,
-              gt`${{ additions: item.additions }} additions, ${{ deletions: item.deletions }} deletions`,
+              pullRequestListDiffStatsLabel(item, m),
             ]
               .filter((part) => part !== null)
               .join(", ")}

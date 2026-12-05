@@ -1,17 +1,26 @@
 import { T, useGT } from "gt-react";
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
-import type { EnvironmentId, PullRequestRef, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2RemoteTaskChild,
+  PullRequestRef,
+  ScopedThreadRef,
+  ThreadId,
+} from "@supaterm/contracts";
 import type { AsyncResult } from "effect/reactivity";
 import type { ReactElement } from "react";
 
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
+import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
+import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQueryRefresh, useEnvironmentQuerySelector } from "~/state/query";
 
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import { pullRequestChecksState } from "../pullRequest/pullRequestPresentation";
+import { InlineButton } from "../ui/button";
 import { Popover, type PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CommandOutputPanel } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
@@ -180,5 +189,21 @@ export function BackgroundWorkTitle({
     >
       {title}
     </PopoverTrigger>
+  );
+}
+
+/** Opens the one subagent the banner names when it runs on another linked environment. */
+export function RemoteSubagentOpenButton(props: {
+  readonly parentRef: ScopedThreadRef;
+  readonly remoteChild: OrchestrationV2RemoteTaskChild;
+  readonly title: string;
+}) {
+  const opener = useLinkedThreadOpener(props.parentRef, props.remoteChild, props.title);
+  const trigger = useSideThreadTrigger();
+  if (!opener) return null;
+  return (
+    <InlineButton tone="muted" {...trigger(opener.open, { panel: opener.mode === "linked" })}>
+      <T context="verb, opens the subagent thread">Open</T>
+    </InlineButton>
   );
 }

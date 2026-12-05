@@ -1,4 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
+import { ProjectId } from "@supaterm/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
@@ -18,7 +19,7 @@ import {
 } from "../../test/fakeEnvironment";
 import { act, render } from "../../test/render";
 
-// The socket is the only fake layer; see test/appScenarios.renders.tsx.
+// The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
     importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
@@ -84,3 +85,47 @@ it("keeps Show more focused while older done threads load", async () => {
   await expect.element(loadingButton).toHaveFocus();
   expect(retry).toHaveBeenCalledTimes(1);
 });
+
+it.each(["repository", "repository_path", "separate"] as const)(
+  "keeps project names on pinned and unpinned threads of an older project record when grouping by %s",
+  async (mode) => {
+    const older = ProjectId.make("project-older");
+    const newer = ProjectId.make("project-newer");
+    const pinned = { ...threadWithHistory(`${mode}-pinned`, 1), projectId: older };
+    const unpinned = { ...threadWithHistory(`${mode}-unpinned`, 1), projectId: older };
+    const current = { ...threadWithHistory(`${mode}-current`, 1), projectId: newer };
+    using _environment = installFakeEnvironment([pinned, unpinned, current], {
+      extraProjects: [
+        { id: older, title: "Desktop" },
+        { id: newer, title: "Desktop", updatedAt: "2026-03-18T00:00:00.000Z" },
+      ],
+    });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      sidebarProjectGroupingMode: mode,
+    });
+    await page.viewport(1400, 900);
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${unpinned.id}`] }),
+    );
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+
+    const row = (title: string) => page.getByTestId("sidebar-row").filter({ hasText: title });
+    const pin = row(pinned.title).getByRole("button", { name: "Pin thread" });
+    await expect.element(pin).toBeInTheDocument();
+    await act(() => (pin.element() as HTMLButtonElement).click());
+    await expect
+      .element(row(pinned.title).getByRole("button", { name: "Unpin thread" }).first())
+      .toBeInTheDocument();
+    for (const thread of [pinned, unpinned, current]) {
+      await expect
+        .element(page.getByRole("button", { name: `${thread.title}, Desktop`, exact: true }))
+        .toBeInTheDocument();
+    }
+  },
+);

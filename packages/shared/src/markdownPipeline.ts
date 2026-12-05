@@ -1,14 +1,5 @@
 import { isLocalEditorFileUrl, LOCAL_FILE_LINK_SCHEMES } from "@supaterm/contracts";
-import type {
-  Heading,
-  Link,
-  Paragraph,
-  PhrasingContent,
-  Root,
-  RootContent,
-  TableCell,
-  Text,
-} from "mdast";
+import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { remarkKeepWindowsPathDestinations } from "./markdownWindowsPaths.ts";
 import { type PluggableList, type Processor, type Transformer, unified } from "unified";
 import remarkParse from "remark-parse";
@@ -17,6 +8,8 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import remarkCjkFriendly from "remark-cjk-friendly";
+import remarkCjkFriendlyGfmStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
 import { remarkGithubAlerts } from "./markdownGithubAlerts.ts";
 import { remarkNormalizeListItemIndentation } from "./markdownListIndentation.ts";
 import { remarkKeepOrderedListNumbers } from "./markdownOrderedListNumbers.ts";
@@ -34,6 +27,7 @@ import {
   normalizeMarkdownLinkDestination,
   parseMarkdownSandboxFileLink,
 } from "./markdownLinks.ts";
+import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
 import { isWindowsAbsolutePath } from "./path.ts";
 import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
 
@@ -71,13 +65,62 @@ function soleImageDescendant(node: MarkdownImageHastNode): MarkdownImageHastNode
   if (only?.type !== "element") return undefined;
   if (only.tagName === "img") return only;
 
-  return only.tagName === "a" || only.tagName === "strong" || only.tagName === "em"
+  return only.tagName === "a" ||
+    only.tagName === "strong" ||
+    only.tagName === "em" ||
+    only.tagName === "picture"
     ? soleImageDescendant(only)
     : undefined;
 }
 
+const BLOCK_ELEMENTS = new Set([
+  ...STANDALONE_IMAGE_BLOCKS,
+  "address",
+  "article",
+  "aside",
+  "dd",
+  "details",
+  "dl",
+  "dt",
+  "figcaption",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "main",
+  "nav",
+  "ol",
+  "pre",
+  "section",
+  "summary",
+  "table",
+  "ul",
+]);
+
+const isBlockOrEdge = (node: MarkdownImageHastNode | undefined) =>
+  !node || (node.type === "element" && BLOCK_ELEMENTS.has(node.tagName ?? ""));
+
+// A raw-HTML image block between other blocks sits directly under the root, with no paragraph of
+// its own; it is standalone when nothing inline shares its line.
+function markRootImageBlocks(root: MarkdownImageHastNode) {
+  const children = meaningfulHastChildren(root).filter((child) => child.type !== "comment");
+  children.forEach((child, index) => {
+    if (isBlockOrEdge(child)) return;
+    const image = soleImageDescendant({ children: [child] });
+    if (image && isBlockOrEdge(children[index - 1]) && isBlockOrEdge(children[index + 1])) {
+      image.properties = { ...image.properties, dataStandalone: true };
+    }
+  });
+}
+
 function markStandaloneImages(node: MarkdownImageHastNode) {
-  if (node.type === "root" || (node.tagName && STANDALONE_IMAGE_BLOCKS.has(node.tagName))) {
+  if (node.type === "root") markRootImageBlocks(node);
+  else if (node.tagName && STANDALONE_IMAGE_BLOCKS.has(node.tagName)) {
     const image = soleImageDescendant(node);
     if (image) image.properties = { ...image.properties, dataStandalone: true };
   }
@@ -89,15 +132,23 @@ function markStandaloneImages(node: MarkdownImageHastNode) {
 // Whole tags, attributes, and comments, so closing-anchor text inside them never counts as a tag.
 const RAW_HTML_TAG_PATTERN = /<!--[\s\S]*?(?:-->|$)|<\/?[A-Za-z](?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
 
-function rehypePreserveBareAnchorPlaceholders() {
+/**
+ * Follows raw anchors the way the browser will: a bare `<a>` that never closes stays text, and
+ * text inside any other open anchor already belongs to a link.
+ */
+function scanRawHtmlAnchors(rawType: "raw" | "html") {
   return (tree: MarkdownImageHastNode) => {
     const anchors: Array<MarkdownImageHastNode | null> = [];
+    const anchorAt = new Map<MarkdownImageHastNode, MarkdownImageHastNode | null>();
+    // A bare `<a>` opened in an attributed anchor closes it only if the bare one closes too.
+    const nested = new Set<MarkdownImageHastNode>();
     let rawTextTag: string | undefined;
     const visit = (node: MarkdownImageHastNode) => {
-      if (node.type === "raw" && typeof node.value === "string") {
+      if (node.type === rawType && typeof node.value === "string") {
         const tags = new RegExp(RAW_HTML_TAG_PATTERN);
         let offset = 0;
         while (rawTextTag !== "plaintext") {
+          // Raw text ends at its closing tag even inside comment-looking text.
           const matcher = rawTextTag ? new RegExp(`</${rawTextTag}\\s*>`, "gi") : tags;
           matcher.lastIndex = offset;
           const match = matcher.exec(node.value);
@@ -117,25 +168,48 @@ function rehypePreserveBareAnchorPlaceholders() {
           ) {
             rawTextTag = opening;
           } else if (opening === "a") {
-            anchors.push(node.value === tag && /^<a\s*\/?>$/i.test(tag) ? node : null);
+            const bare = node.value === tag && /^<a\s*\/?>$/i.test(tag);
+            if (anchors.at(-1) === null) {
+              if (bare) nested.add(node);
+              else anchors.pop();
+            }
+            anchors.push(bare ? node : null);
           } else if (closing === "a") {
-            anchors.pop();
+            const anchor = anchors.pop();
+            if (anchor && nested.has(anchor)) anchors.pop();
           }
         }
+      } else if (rawType === "html" && node.type === "text" && (rawTextTag || anchors.length > 0)) {
+        anchorAt.set(node, rawTextTag || anchors.includes(null) ? null : anchors.at(-1)!);
       }
+      // Like the linker, stay out of Markdown link labels: the browser closes raw anchors there.
+      if (rawType === "html" && (node.type === "link" || node.type === "linkReference")) return;
       node.children?.forEach(visit);
     };
 
     visit(tree);
-    for (const anchor of anchors) {
-      if (anchor) anchor.type = "text";
-    }
+    const bare = new Set(anchors.filter((anchor) => anchor !== null));
+    return {
+      bare,
+      insideAnchor: (node: MarkdownImageHastNode) =>
+        anchorAt.has(node) && !bare.has(anchorAt.get(node)!),
+    };
+  };
+}
+
+function rehypePreserveBareAnchorPlaceholders() {
+  return (tree: MarkdownImageHastNode) => {
+    for (const anchor of scanRawHtmlAnchors("raw")(tree).bare) anchor.type = "text";
   };
 }
 
 const COLOR_SCHEME_MEDIA =
   /^[\t\n\f\r ]*\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)[\t\n\f\r ]*$/i;
 const FIRST_SRCSET_URL = /^[\t\n\f\r ]*([^\t\n\f\r ]+)/;
+
+function normalizeUrlScheme(url: string): string {
+  return url.replace(/^(?:https?|file):/i, (scheme) => scheme.toLowerCase());
+}
 
 /**
  * The renderer resolves an `<img>`'s `src` (workspace files, host media) but never a `<source>`'s
@@ -181,6 +255,10 @@ function rehypePreserveImageSourceMeta() {
           ...(typeof src === "string" && isWindowsDrivePathHref(src) ? { dataLocalSrc: src } : {}),
           ...(typeof title === "string" ? { dataMarkdownTitle: title } : {}),
         };
+        for (const key of ["src", "dataDarkSrc", "dataLightSrc"]) {
+          const value = node.properties[key];
+          if (typeof value === "string") node.properties[key] = normalizeUrlScheme(value);
+        }
       }
       node.children?.forEach(visit);
     };
@@ -191,8 +269,16 @@ function rehypePreserveImageSourceMeta() {
 }
 
 const IMAGE_SRC_PROTOCOLS = [...(defaultSchema.protocols?.src ?? []), "file", "supaterm-context"];
+const NORMALIZED_HREF_SCHEMES = new Set([...(defaultSchema.protocols?.href ?? []), "file"]);
 
-// The sanitizer compares schemes case-sensitively, so lowercase accepted file link schemes first.
+// The sanitizer compares schemes case-sensitively, so lowercase accepted link schemes first.
+function normalizeHrefScheme(href: string): string {
+  return href.replace(/^([a-z][a-z0-9+.-]*):/i, (match, scheme: string) => {
+    const lower = scheme.toLowerCase();
+    return NORMALIZED_HREF_SCHEMES.has(lower) ? `${lower}:` : match;
+  });
+}
+
 function normalizeLocalFileHref(href: string): string {
   if (/^sandbox:/i.test(href)) {
     return parseMarkdownSandboxFileLink(href) ? href.replace(/^sandbox:/i, "sandbox:") : "";
@@ -211,7 +297,7 @@ function rehypeNormalizeLocalFileLinks() {
     const visit = (node: MarkdownImageHastNode) => {
       const href = node.properties?.href;
       if (node.type === "element" && node.tagName === "a" && typeof href === "string") {
-        const normalized = normalizeLocalFileHref(href);
+        const normalized = normalizeLocalFileHref(normalizeHrefScheme(href));
         if (normalized !== href) node.properties = { ...node.properties, href: normalized };
       }
       node.children?.forEach(visit);
@@ -262,15 +348,18 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   },
 } satisfies Parameters<typeof rehypeSanitize>[0];
 
+// CJK emphasis and strikethrough close next to CJK punctuation.
 export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   remarkGfm,
+  remarkCjkFriendly,
+  remarkCjkFriendlyGfmStrikethrough,
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
-  remarkLinkAbsoluteFilePaths,
   remarkKeepWindowsPathDestinations,
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
   remarkNormalizeListItemIndentation,
+  remarkLinkAbsoluteFilePaths,
   remarkCodexDirectives,
   remarkBreakAroundImageLines,
   remarkPreserveCodeMeta,
@@ -280,14 +369,16 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
 // Leading whitespace is kept only where each line renders as a line.
 export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
   remarkGfm,
+  remarkCjkFriendly,
+  remarkCjkFriendlyGfmStrikethrough,
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
   remarkKeepLeadingWhitespace,
-  remarkLinkAbsoluteFilePaths,
   remarkKeepWindowsPathDestinations,
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
   remarkNormalizeListItemIndentation,
+  remarkLinkAbsoluteFilePaths,
   remarkCodexDirectives,
   remarkBreakAroundImageLines,
   remarkBreaks,
@@ -301,6 +392,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
 // A Codex marker a user pastes is their text, not metadata.
 export const CHAT_USER_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   [remarkGfm, { singleTilde: false }],
+  [remarkCjkFriendlyGfmStrikethrough, { singleTilde: false }],
   [remarkCodexDirectives, { hideMarkers: false }],
   remarkEnableLeadingWhitespace,
 ];
@@ -392,11 +484,23 @@ const isImageNode = (node: PhrasingContent | undefined): boolean =>
 const endsLine = (node: PhrasingContent | undefined) =>
   node === undefined ||
   node.type === "break" ||
-  (node.type === "text" && /\n[ \t]*$/.test(node.value));
+  (node.type === "text" && /(?:\r\n|\r|\n)[ \t]*$/.test(node.value));
 const startsLine = (node: PhrasingContent | undefined) =>
   node === undefined ||
   node.type === "break" ||
-  (node.type === "text" && /^[ \t]*\n/.test(node.value));
+  (node.type === "text" && /^[ \t]*(?:\r\n|\r|\n)/.test(node.value));
+
+// A caption line ending in a screenshot reads as a figure, so the trailing images get a line.
+function trailingImagesStart(children: readonly PhrasingContent[]): number | undefined {
+  let start: number | undefined;
+  for (let index = children.length - 1; index >= 0; index--) {
+    const child = children[index]!;
+    if (isImageNode(child)) start = index;
+    else if (child.type !== "break" && !(child.type === "text" && !child.value.trim()))
+      return start;
+  }
+  return undefined;
+}
 
 function breakLinesAroundImages(paragraph: Paragraph) {
   const children = paragraph.children;
@@ -405,19 +509,26 @@ function breakLinesAroundImages(paragraph: Paragraph) {
     isImageNode(children[index]) &&
     endsLine(children[index - 1]) &&
     startsLine(children[index + 1]);
+  const trailingStart = trailingImagesStart(children);
   paragraph.children = children.flatMap((child, index): PhrasingContent[] => {
-    if (child.type !== "text") return [child];
+    // Kept indentation after a line ending already sits on a line of its own.
+    const beforeTrailing =
+      index + 1 === trailingStart &&
+      !(child.type === "text" && !child.value.trim() && endsLine(children[index - 1]));
+    if (child.type !== "text") {
+      return beforeTrailing && child.type !== "break" ? [child, { type: "break" }] : [child];
+    }
     const afterImage = ownsLine(index - 1);
     const beforeImage = ownsLine(index + 1);
-    if (!afterImage && !beforeImage) return [child];
+    if (!afterImage && !beforeImage && !beforeTrailing) return [child];
     const parts: PhrasingContent[] = [];
     let value = child.value;
     if (afterImage) {
-      value = value.replace(/^[ \t]*\n/, "");
+      value = value.replace(/^[ \t]*(?:\r\n|\r|\n)/, "");
       parts.push({ type: "break" });
     }
-    const breakAfter = beforeImage && /\n[ \t]*$/.test(value);
-    if (breakAfter) value = value.replace(/[ \t]*\n[ \t]*$/, "");
+    const breakAfter = (beforeImage && /(?:\r\n|\r|\n)[ \t]*$/.test(value)) || beforeTrailing;
+    if (breakAfter) value = value.replace(/[ \t]*(?:(?:\r\n|\r|\n)[ \t]*)?$/, "");
     if (value) parts.push({ type: "text", value });
     if (breakAfter) parts.push({ type: "break" });
     return parts;
@@ -495,213 +606,14 @@ function remarkKeepAutolinkSuffixes(): Transformer<Root> {
   };
 }
 
-// Punctuation and symbols from CJK Symbols and Punctuation and from Halfwidth and Fullwidth Forms,
-// plus the Arabic-script comma, semicolon, question mark, and full stop.
-const SCRIPT_PUNCTUATION = /(?=[　-〿＀-￯،؛؟۔])[\p{P}\p{S}]/u;
-
-/**
- * GFM runs a bare URL on until whitespace, so Chinese, Japanese, and Arabic punctuation joins it,
- * along with the rest of the sentence and any `**` that should have closed around it. A URL that is
- * ASCII up to such a mark ends there. Unicode earlier in the URL means the mark may belong to it, so it stays.
- */
-function scriptPunctuationIndex(link: Link): number {
-  const label = link.children.length === 1 ? link.children[0] : undefined;
-  if (label?.type !== "text" || !/^https?:\/\//i.test(link.url)) return -1;
-  if (link.url !== label.value && link.url !== `http://${label.value}`) return -1;
-  const index = label.value.search(/[^!-~]/u);
-  return index > 0 && SCRIPT_PUNCTUATION.test(label.value.charAt(index)) ? index : -1;
-}
-
-/** GFM's text pass links bare URLs without positions; its tokenizer's links span their URL. */
-function isBareLink(link: Link, source: string): boolean {
-  const start = link.position?.start.offset;
-  const end = link.position?.end.offset;
-  const label = link.children[0];
-  return (
-    !link.position ||
-    (start !== undefined &&
-      end !== undefined &&
-      label?.type === "text" &&
-      source.slice(start, end) === label.value)
-  );
-}
-
-/** Source offsets of the marks that tokenized bare URLs run past. */
-function scriptPunctuationOffsets(node: RootContent, source: string): number[] {
-  if (node.type === "link") {
-    const index = scriptPunctuationIndex(node);
-    const start = node.position?.start.offset;
-    return index > 0 && start !== undefined && isBareLink(node, source) ? [start + index] : [];
-  }
-  return "children" in node && node.type !== "linkReference"
-    ? (node.children as RootContent[]).flatMap((child) => scriptPunctuationOffsets(child, source))
-    : [];
-}
-
-const hasReference = (node: RootContent): boolean =>
-  node.type === "linkReference" ||
-  node.type === "imageReference" ||
-  node.type === "footnoteReference" ||
-  ("children" in node && (node.children as RootContent[]).some(hasReference));
-
-/** How many of the ascending numbers are below `value`. */
-function countBelow(sorted: readonly number[], value: number): number {
-  let low = 0;
-  let high = sorted.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (sorted[middle]! < value) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
-/**
- * Parses the block's text again with a tab before each mark. The tab ends the URL as a space would,
- * so emphasis around the URL closes and later URLs and code get their own nodes. The tabs are then
- * dropped and positions mapped back to the source. Returns false and leaves the block alone when its
- * text would parse differently on its own, as a quote's continuation lines do.
- */
-function reparseAtScriptPunctuation(
-  processor: Processor,
-  block: Paragraph | Heading | TableCell,
-  source: string,
-  offsets: number[],
-): boolean {
-  // A task item's paragraph starts at its checkbox; its first child starts after it.
-  const from = block.children[0]?.position?.start;
-  const to = block.children.at(-1)?.position?.end;
-  if (from?.offset === undefined || to?.offset === undefined || hasReference(block)) return false;
-  const base = from.offset;
-  const text = source.slice(base, to.offset);
-  // A tab is the marker, a quote's `>` on a later line would read as a new quote, a list's
-  // indentation would join a code span, and only a table unescapes `\|` in code.
-  if (
-    text.includes("\t") ||
-    /[\r\n][ ]*>/.test(text) ||
-    (/[\r\n] /.test(text) && text.includes("`")) ||
-    (block.type === "tableCell" && text.includes("\\|"))
-  ) {
-    return false;
-  }
-  const marks = offsets.map((offset) => offset - base);
-  // Each pass finds the next URL in a run with no spaces, like `http://a，http://b，http://c`.
-  for (let attempt = 0; attempt < 16; attempt++) {
-    marks.sort((a, b) => a - b);
-    const tabs = marks.map((mark, index) => mark + index);
-    const unmarked = (offset: number) => offset - countBelow(tabs, offset);
-    const marked = [0, ...marks]
-      .map((start, index) => text.slice(start, marks[index] ?? text.length))
-      .join("\t");
-    const [paragraph, ...rest] = (processor.parse(marked) as Root).children;
-    if (paragraph?.type !== "paragraph" || rest.length > 0) return false;
-    const more = scriptPunctuationOffsets(paragraph, marked);
-    if (more.length > 0) {
-      marks.push(...more.map(unmarked));
-      continue;
-    }
-
-    let tabCount = 0;
-    const moved = new Set<object>();
-    const restore = (node: RootContent): boolean => {
-      for (const point of node.position ? [node.position.start, node.position.end] : []) {
-        const offset = point.offset;
-        if (offset === undefined || moved.has(point)) continue;
-        moved.add(point);
-        const tabsOnLine = countBelow(tabs, offset) - countBelow(tabs, offset - point.column + 1);
-        point.column = (point.line === 1 ? from.column - 1 : 0) + point.column - tabsOnLine;
-        point.line += from.line - 1;
-        point.offset = base + unmarked(offset);
-      }
-      if (node.type === "text") {
-        tabCount += node.value.split("\t").length - 1;
-        node.value = node.value.replaceAll("\t", "");
-      } else if (
-        ("value" in node && node.value.includes("\t")) ||
-        ("url" in node && node.url.includes("\t"))
-      ) {
-        return false;
-      }
-      if (!("children" in node)) return true;
-      const children = node.children as RootContent[];
-      if (!children.every(restore)) return false;
-      node.children = children.filter(
-        (child) => child.type !== "text" || child.value !== "",
-      ) as typeof node.children;
-      return true;
-    };
-    if (!restore(paragraph) || tabCount !== tabs.length) return false;
-    block.children = paragraph.children;
-    return true;
-  }
-  return false;
-}
-
-/** Ends the bare URLs a reparse could not, and those GFM's text pass linked after emphasis. */
-function splitAtScriptPunctuation(node: RootContent, source: string) {
-  if (!("children" in node) || node.type === "link" || node.type === "linkReference") return;
-  const children = node.children as RootContent[];
-  for (let index = 0; index < children.length; index++) {
-    const child = children[index]!;
-    if (child.type !== "link") {
-      splitAtScriptPunctuation(child, source);
-      continue;
-    }
-    const at = isBareLink(child, source) ? scriptPunctuationIndex(child) : -1;
-    const label = child.children[0];
-    if (at < 0 || label?.type !== "text") continue;
-    // GFM drops this punctuation from the end of a URL; remarkKeepAutolinkSuffixes restores `_` and `~`.
-    const length = label.value.slice(0, at).replace(/[!"'*,.:;?_~]+$/, "").length;
-    const tail: Text = { type: "text", value: label.value.slice(length) };
-    const start = child.position?.start;
-    if (child.position && start?.offset !== undefined) {
-      const end = {
-        line: start.line,
-        column: start.column + length,
-        offset: start.offset + length,
-      };
-      tail.position = { start: end, end: child.position.end };
-      child.position = { start, end };
-      label.position = { start, end };
-    }
-    child.url = child.url.slice(0, child.url.length - label.value.length + length);
-    label.value = label.value.slice(0, length);
-    children.splice(index + 1, 0, tail);
-    index++;
-  }
-}
-
-function remarkEndAutolinksAtScriptPunctuation(this: Processor): Transformer<Root> {
-  return (tree, file) => {
-    const source = String(file);
-    if (!SCRIPT_PUNCTUATION.test(source)) return;
-    const visit = (node: RootContent) => {
-      if (node.type === "paragraph" || node.type === "heading" || node.type === "tableCell") {
-        const offsets = scriptPunctuationOffsets(node, source);
-        if (offsets.length > 0) reparseAtScriptPunctuation(this, node, source, offsets);
-        splitAtScriptPunctuation(node, source);
-      } else if ("children" in node) {
-        (node.children as RootContent[]).forEach(visit);
-      }
-    };
-    tree.children.forEach(visit);
-  };
-}
-
 function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
   return (tree) => {
     // Raw `<a>` tags are sibling html nodes, so text inside one is not under a link node.
-    let rawAnchorDepth = 0;
+    const { insideAnchor } = scanRawHtmlAnchors("html")(tree);
     const visit = (node: Root | RootContent) => {
       if (!("children" in node) || node.type === "link" || node.type === "linkReference") return;
       node.children = node.children.flatMap((child): typeof node.children => {
-        if (child.type === "html") {
-          for (const [tag] of child.value.matchAll(RAW_HTML_TAG_PATTERN)) {
-            if (/^<a[\s/>]/i.test(tag)) rawAnchorDepth += 1;
-            else if (/^<\/a[\s>]/i.test(tag)) rawAnchorDepth = Math.max(0, rawAnchorDepth - 1);
-          }
-        }
-        if (child.type !== "text" || rawAnchorDepth > 0) {
+        if (child.type !== "text" || insideAnchor(child)) {
           visit(child);
           return [child];
         }
@@ -744,12 +656,11 @@ function remarkPreserveCodeMeta() {
 function remarkNormalizeLinksAndTagInlineCode() {
   return (tree: MarkdownAstNode) => {
     const visit = (node: MarkdownAstNode, insideLink: boolean) => {
-      if (
-        (node.type === "link" || node.type === "definition") &&
-        typeof node.url === "string" &&
-        /^[A-Za-z]:[\\/]/.test(node.url)
-      ) {
-        node.url = `file:///${node.url.replaceAll("\\", "/")}`;
+      if ((node.type === "link" || node.type === "definition") && typeof node.url === "string") {
+        const path = node.url.replace(/%5C/gi, "\\");
+        if (/^[A-Za-z]:[\\/]/.test(path)) {
+          node.url = `file:///${path.replaceAll("\\", "/")}`;
+        }
       }
       if (node.type === "inlineCode" && !insideLink) {
         node.data = {
@@ -769,7 +680,9 @@ function remarkNormalizeLinksAndTagInlineCode() {
 }
 
 export function shouldPreserveAssistantLineBreaks(text: string): boolean {
-  return /^★ Insight(?:\s|─)/mu.test(text.replace(/^\uFEFF/u, ""));
+  return /^★ Insight(?:\s|─)|(?<![^\r\n])`★ Insight[ \t]+─{3,}`[ \t]*(?![^\r\n])/mu.test(
+    text.replace(/^\uFEFF/u, ""),
+  );
 }
 
 export function remarkAssistantInsights(this: Processor) {

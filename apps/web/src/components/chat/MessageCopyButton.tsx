@@ -9,7 +9,7 @@ import {
   ANCHORED_COPY_TOAST_TIMEOUT_MS,
   showAnchoredCopyErrorToast,
 } from "../ui/anchoredCopyToast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MessageCopyButton = memo(function MessageCopyButton({
   text,
@@ -39,27 +39,27 @@ export const MessageCopyButton = memo(function MessageCopyButton({
 
   const Icon = isCopied ? CheckIcon : icon;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={label}
-            onClick={() => {
-              if (!isCopied) copyToClipboard(text);
-            }}
-            ref={ref}
-            type="button"
-            size={size}
-            variant={variant === "ghost" ? "ghost-muted" : variant}
-            className={className}
-          />
-        }
-      >
-        <Icon className={cn("size-3", isCopied && "text-primary")} />
-      </TooltipTrigger>
-      <TooltipPopup>
-        <p>{label}</p>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          aria-label={label}
+          onClick={() => {
+            if (!isCopied) copyToClipboard(text);
+          }}
+          ref={ref}
+          type="button"
+          size={size}
+          variant={variant === "ghost" ? "ghost-muted" : variant}
+          className={className}
+        />
+      }
+      label={
+        <>
+          <p>{label}</p>
+        </>
+      }
+    >
+      <Icon className={cn("size-3", isCopied && "text-primary")} />
+    </SharedTooltipTrigger>
   );
 });

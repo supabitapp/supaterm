@@ -45,7 +45,7 @@ function useActionSubmission(params: PullRequestParams) {
       refreshDetail();
       refreshActivity();
       playOutcomeHaptic(true);
-      navigation.goBack();
+      if (navigation.isFocused()) navigation.goBack();
     });
     pending.current = false;
     setBusy(false);
@@ -181,7 +181,11 @@ export function PullRequestReviewSheet({
   return (
     <SheetContent
       title={reviewing ? gt`Submit review` : gt`Add comment`}
-      subtitle={`#${params.number}${reviewing && reviewedHeadSha ? ` · reviewing ${reviewedHeadSha.slice(0, 7)}` : ` · ${params.repository}`}`}
+      subtitle={`#${params.number} · ${
+        reviewing && reviewedHeadSha
+          ? gt`reviewing ${{ sha: reviewedHeadSha.slice(0, 7) }}`
+          : params.repository
+      }`}
       busy={submission.busy}
       footer={
         <Button

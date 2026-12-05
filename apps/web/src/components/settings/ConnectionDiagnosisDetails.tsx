@@ -144,7 +144,11 @@ export function ConnectionDiagnosisPanel({
   const m = useMessages();
   const gt = useGT();
   const { copyToClipboard } = useCopyToClipboard({
-    target: "connection diagnostics",
+    target: {
+      target: "connection diagnostics",
+      unavailableMessage: msg("Clipboard API is unavailable while copying connection diagnostics."),
+      failureMessage: msg("Failed to copy connection diagnostics to the clipboard."),
+    },
     onError: (error) =>
       toastManager.add(
         stackedThreadToast({

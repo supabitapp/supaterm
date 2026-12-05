@@ -201,11 +201,9 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           ),
   }));
 
-  const changeRequest = sourceControlClients.get(
-    gitStatus.data?.sourceControlProvider?.kind,
-  ).changeRequest;
-  const { shortLabel } = changeRequest;
-  const term = changeRequestTermKind(changeRequest);
+  const term = changeRequestTermKind(
+    sourceControlClients.get(gitStatus.data?.sourceControlProvider?.kind).changeRequest,
+  );
 
   const openExistingPr = async () => {
     const prUrl = gitStatus.data?.pr?.state === "open" ? gitStatus.data.pr.url : null;
@@ -325,7 +323,38 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       return gt`${plural({ count: ahead }, { one: part`${{ count: ahead }} commit ahead`, other: part`${{ count: ahead }} commits ahead` })}`;
     }
     if (item.kind === "open_pr" && status.pr?.number != null) {
-      return `${shortLabel} #${status.pr.number} ${status.pr.state ?? "open"}`;
+      return gt`${select(
+        { term },
+        {
+          mr: part`MR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          cr: part`change request #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+          other: part`PR #${{ number: status.pr.number }} ${select(
+            { state: status.pr.state ?? "open" },
+            {
+              open: "open",
+              closed: "closed",
+              merged: "merged",
+              other: part`${{ state: status.pr.state ?? "open" }}`,
+            },
+          )}`,
+        },
+      )}`;
     }
     return undefined;
   };
@@ -498,7 +527,16 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       ) : null}
 
       {repository === undefined && linkedPrLines.length > 0 ? (
-        <ListSection title={gt`Linked ${{ terms: linkedPrActions.terminology.plural }}`}>
+        <ListSection
+          title={gt`${select(
+            { term: changeRequestTermKind(linkedPrActions.terminology) },
+            {
+              mr: "Linked merge requests",
+              cr: "Linked change requests",
+              other: "Linked pull requests",
+            },
+          )}`}
+        >
           {linkedPrLines.map((line, index) => (
             <LinkedPullRequestRow
               key={linkedPullRequestKey(line)}

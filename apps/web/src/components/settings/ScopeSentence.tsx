@@ -77,11 +77,11 @@ export function ScopeSentence({ lead, ...props }: ScopeSentenceProps) {
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
       {/* Each connective stays with its picker so a wrap never strands "on". */}
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="shrink-0">{lead}</span>
         <ProjectScopeMenu {...props} />
       </span>
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="shrink-0">
           {/* A legacy checkout link names one environment without `machine`. */}
           {props.value.machine || props.scope.kind === "checkout"
@@ -153,7 +153,7 @@ function ScopeMenu({
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
       render={<Button variant="outline" size={presentation === "filters" ? "default" : "sm"} />}
-      className="min-w-0 max-w-72"
+      className="min-w-0 max-w-[min(100%,18rem)]"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
@@ -162,9 +162,12 @@ function ScopeMenu({
   );
   const choices = allOption ? [allOption, ...options] : options;
   if (options.length > 6) {
-    const needle = query.trim().toLowerCase();
+    const needle = query.trim().normalize("NFD").toLowerCase();
     const filteredItems = choices.filter((option) =>
-      `${option.label} ${option.secondary ?? ""} ${option.value}`.toLowerCase().includes(needle),
+      `${option.label} ${option.secondary ?? ""} ${option.value}`
+        .normalize("NFD")
+        .toLowerCase()
+        .includes(needle),
     );
     return (
       <Combobox
@@ -326,7 +329,7 @@ function CheckoutScopeMenu({ value, groups, onChange }: ScopeMenuProps) {
   if (checkouts.length === 0) return null;
   const selected = checkouts.find((member) => member.physicalProjectKey === value.checkout);
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       <span className="shrink-0">
         {gt({ context: "settings scope sentence: <environment> in <checkout>" })`in`}
       </span>
@@ -402,7 +405,7 @@ function ProjectScopeMenu({ value, groups, environments, onChange, presentation 
           value: group.projectKey,
           label: group.displayName,
           secondary: group.archived
-            ? [gt`Archived`, location].filter(Boolean).join(" · ")
+            ? [gt({ context: "project state" })`Archived`, location].filter(Boolean).join(" · ")
             : location,
           icon: <ProjectFavicon project={group} className="size-3.5 shrink-0" />,
         };

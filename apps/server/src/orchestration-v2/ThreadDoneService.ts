@@ -20,6 +20,7 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FiberSet from "effect/FiberSet";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -44,6 +45,7 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import { makeNoPullRequestRechecks } from "./noPullRequestRechecks.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as PendingDoneScripts from "./PendingDoneScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
@@ -54,6 +56,7 @@ export interface DonePullRequest {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
+const DONE_SCRIPT_SLOT_TIMEOUT = "5 minutes";
 
 function toMillis(value: DateTime.Utc | null | undefined): number | null {
   return value == null ? null : DateTime.toEpochMillis(value);
@@ -400,8 +403,9 @@ export const make = Effect.gen(function* () {
         if (isDelegatedAppThread(thread)) {
           if (isSnoozed(thread, nowMs)) return null;
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
-          // The store returns a subagent only once its parent is done, so it
-          // is marked done with the parent and never runs its own lookup.
+          // The store returns a subagent once its parent is done, or once its own run ended and
+          // the parent holds its result. A task delegated from a linked environment has no parent
+          // here, so it is marked done once its own work is done. Neither runs its own lookup.
           const uuid = yield* random.uuidV4();
           yield* orchestrator.dispatch({
             type: "thread.auto-mark-done",
@@ -807,19 +811,23 @@ export const make = Effect.gen(function* () {
       return sweepThread(threadId).pipe(FiberSet.run(threadSweeps), Effect.asVoid);
     });
 
-  // Idle shells close so they stop holding the worktree; a terminal running a command stays
-  // for the user to close. The done script skips the shared checkout, where other threads may
-  // still be working.
-  const cleanUpDoneThread = Effect.fn("ThreadDoneServiceV2.cleanUpDoneThread")(
+  // Done scripts run one at a time: a script may clean up across the repository, and a burst of
+  // Done marks (a restart sweep, a bulk Done) would otherwise start one shell per thread at once.
+  const doneScriptRuns = yield* FiberSet.make<void>();
+  const doneScriptSlot = yield* Semaphore.make(1);
+  const pendingDoneScripts = yield* PendingDoneScripts.PendingDoneScripts;
+
+  // The done script skips the shared checkout, where other threads may still be working.
+  const runDoneScript = Effect.fn("ThreadDoneServiceV2.runDoneScript")(
     function* (threadId: ThreadId) {
-      const done = yield* projections.getThread(threadId);
-      if (done.deletedAt !== null || done.doneOverride !== "done") return;
-      yield* terminals.closeOnDone({ threadId });
-      const worktreePath = done.worktreePath;
+      // Read the thread once the slot is held: it may have re-engaged, moved or gone while queued.
+      const queued = yield* projections.getThread(threadId);
+      if (queued.deletedAt !== null || queued.doneOverride !== "done") return;
+      const worktreePath = queued.worktreePath;
       if (worktreePath === null) return;
       if (!(yield* fileSystem.exists(worktreePath))) {
         // A done script that tears something down would otherwise be skipped with no trace.
-        const project = Option.getOrUndefined(yield* projectStore.getShell(done.projectId));
+        const project = Option.getOrUndefined(yield* projectStore.getShell(queued.projectId));
         if (
           project !== undefined &&
           doneProjectScript(resolveProjectScripts(yield* settingsService.getSettings, project))
@@ -831,18 +839,15 @@ export const make = Effect.gen(function* () {
         }
         return;
       }
-      // Closing and the worktree check wait on I/O. A thread re-engaged or
-      // deleted meanwhile is no place for cleanup.
+      // Recheck after worktree I/O; only live, done threads may run scripts.
       const thread = yield* projections.getThread(threadId);
       if (thread.deletedAt !== null || thread.doneOverride !== "done") return;
+      if (thread.worktreePath !== worktreePath) return;
       const doneAtMs = toMillis(thread.doneAt);
       if (doneAtMs === null || doneActionRunAt.get(threadId) === doneAtMs) return;
       // The parent's worktree belongs to the parent; shared-worktree children
-      // skip duplicate cleanup there.
-      if (
-        thread.lineage.relationshipToParent === "subagent" &&
-        thread.lineage.parentThreadId !== null
-      ) {
+      // (subagents, forks, side chats) skip duplicate cleanup there.
+      if (thread.lineage.parentThreadId !== null) {
         const parent = yield* projections.getThread(thread.lineage.parentThreadId).pipe(
           Effect.catchTags({
             ProjectionStoreThreadNotFoundError: () => Effect.succeed(null),
@@ -889,8 +894,45 @@ export const make = Effect.gen(function* () {
       });
       doneActionRunAt.set(threadId, doneAtMs);
       if (run.status === "started" && run.completion) {
-        yield* run.completion.pipe(Effect.forkDetach);
+        // Interrupting the completion closes the script's terminal, so only the wait is bounded:
+        // a script that never finishes keeps running but stops holding back later Done marks.
+        const completion = yield* run.completion.pipe(Effect.forkDetach);
+        const finished = yield* Fiber.await(completion).pipe(
+          Effect.timeoutOption(DONE_SCRIPT_SLOT_TIMEOUT),
+        );
+        if (Option.isNone(finished)) {
+          yield* Effect.logWarning("done script still running; starting the next one", {
+            threadId,
+            worktreePath,
+            terminalId: run.terminalId,
+          });
+        }
       }
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        doneScriptSlot.withPermits(1),
+        pendingDoneScripts.track(threadId),
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.logWarning("running a done script failed", {
+              threadId,
+              cause: Cause.pretty(cause),
+            }),
+        ),
+      ),
+  );
+
+  // Idle shells close so they stop holding the worktree; a terminal running a command stays
+  // for the user to close.
+  const cleanUpDoneThread = Effect.fn("ThreadDoneServiceV2.cleanUpDoneThread")(
+    function* (threadId: ThreadId) {
+      const done = yield* projections.getThread(threadId);
+      if (done.deletedAt !== null || done.doneOverride !== "done") return;
+      yield* terminals.closeOnDone({ threadId });
+      if (done.worktreePath === null) return;
+      yield* runDoneScript(threadId).pipe(FiberSet.run(doneScriptRuns));
     },
     (effect, threadId) =>
       effect.pipe(

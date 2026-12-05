@@ -1,5 +1,10 @@
 import { Italic, starInputRegex, starPasteRegex } from "@tiptap/extension-italic";
-import { joinTextblockBackward, joinTextblockForward } from "@tiptap/pm/commands";
+import {
+  joinBackward,
+  joinForward,
+  joinTextblockBackward,
+  joinTextblockForward,
+} from "@tiptap/pm/commands";
 import {
   Fragment,
   type MarkType,
@@ -411,13 +416,32 @@ const ComposerListItemExtension = ListItem.extend({
       space: { default: " " },
     };
   },
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      // Tiptap's Cmd/Option/Shift+Backspace join backward, which would nest an item under the one above.
+      joinBackward:
+        () =>
+        ({ state, dispatch }) =>
+          ((listItemTypeAt(state.selection.$from) !== null ||
+            startsBelowList(state.selection.$from)) &&
+            joinTextblockBackward(state, dispatch)) ||
+          joinBackward(state, dispatch),
+      // Cmd/Option+Delete join forward, which would nest the next item under this one.
+      joinForward:
+        () =>
+        ({ state, dispatch }) =>
+          (listItemTypeAt(state.selection.$from) !== null && deleteAcrossList(state, dispatch)) ||
+          joinForward(state, dispatch),
+    };
+  },
   addKeyboardShortcuts() {
     return {
       ...withoutBlockChords(this.parent?.(), LIST_NESTING_KEYS),
 
       // Replacing Tiptap's Backspace drops its undoInputRule, which keeps a just-typed "+ " literal.
       Backspace: () => this.editor.commands.undoInputRule() || backspaceAcrossList(this.editor),
-      Delete: () => deleteAcrossList(this.editor),
+      Delete: () => deleteAcrossList(this.editor.state, this.editor.view.dispatch),
     };
   },
 
@@ -681,22 +705,39 @@ function renumberFollowingItems(
   });
 }
 
+// Only `- [ ]` items become task nodes; `* [ ]`, `+ [ ]` and `1. [ ]` keep the checkbox as text.
+function leadingCheckboxLength(paragraph: ProseMirrorNode): number {
+  const first = paragraph.firstChild;
+  if (!first?.isText) return 0;
+  return /^\[[ xX]\](?:[ \t]+|$)/.exec(first.text ?? "")?.[0].length ?? 0;
+}
+
 /** `prepare` runs first in the same transaction, which the split then reads. */
 export function splitOrLiftListItem(editor: Editor, prepare: Command): boolean {
   const $from = editor.state.selection.$from;
   const itemType = listItemTypeAt($from);
   if (!itemType) return false;
-  const empty = $from.parent.content.size === 0;
+  const emptyItem = $from.parent.content.size === 0;
 
   const move: Command = ({ commands, tr }) => {
+    const $pos = tr.selection.$from;
+    const checkbox = itemType === "listItem" ? leadingCheckboxLength($pos.parent) : 0;
+    const task = checkbox > 0 && $pos.parentOffset >= checkbox;
+    const emptyTask = task && checkbox === $pos.parent.content.size;
+    const empty = emptyItem || emptyTask;
+    // Lift before clearing the checkbox: liftListItem reads positions through tr.mapping.
     const moved =
-      commands.splitListItem(
-        itemType,
-        itemType === "taskItem" ? { checked: false } : { space: " " },
-      ) ||
+      (!emptyTask &&
+        commands.splitListItem(
+          itemType,
+          itemType === "taskItem" ? { checked: false } : { space: " " },
+        )) ||
       (empty && commands.liftListItem(itemType));
-    if (moved) alignListItemWithSiblings(tr, itemType);
-    return moved;
+    if (!moved) return false;
+    if (emptyTask) tr.delete(tr.selection.$from.start(), tr.selection.$from.end());
+    alignListItemWithSiblings(tr, itemType);
+    if (task && !empty) tr.insertText("[ ] ", tr.selection.from);
+    return true;
   };
   return editor.can().command(move) && editor.chain().command(prepare).command(move).run();
 }
@@ -758,15 +799,19 @@ function backspaceAcrossList(editor: Editor): boolean {
     // re-nest it or select the parent line.
     return editor.chain().command(lift).run() || joinTextblockBackward(state, editor.view.dispatch);
   }
-  const before = $from.depth === 1 ? $from.node(0).maybeChild($from.index(0) - 1) : null;
-  if (before && LIST_NODE_NAMES.has(before.type.name) && $from.parent.type.name !== "codeBlock") {
-    return joinTextblockBackward(state, editor.view.dispatch);
-  }
-  return false;
+  return startsBelowList($from) && joinTextblockBackward(state, editor.view.dispatch);
 }
 
-function deleteAcrossList(editor: Editor): boolean {
-  const { state } = editor;
+function startsBelowList($from: ResolvedPos): boolean {
+  const before = $from.depth === 1 ? $from.node(0).maybeChild($from.index(0) - 1) : null;
+  return (
+    before !== null &&
+    LIST_NODE_NAMES.has(before.type.name) &&
+    $from.parent.type.name !== "codeBlock"
+  );
+}
+
+function deleteAcrossList(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.depth === 0) return false;
   if ($from.parentOffset !== $from.parent.content.size) return false;
@@ -774,5 +819,5 @@ function deleteAcrossList(editor: Editor): boolean {
   if (!next) return false;
   if (next.$from.parent.type.name === "codeBlock") return $from.parent.type.name !== "codeBlock";
   if (!listItemTypeAt($from) && !listItemTypeAt(next.$from)) return false;
-  return joinTextblockForward(state, editor.view.dispatch);
+  return joinTextblockForward(state, dispatch);
 }

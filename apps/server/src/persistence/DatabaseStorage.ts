@@ -147,7 +147,8 @@ const make = Effect.gen(function* () {
 
   // Even a pass that deletes nothing scans the event store. Persist completion
   // so restarting does not trigger another scan before the six-hour interval.
-  const compactedAtPath = path.join(path.dirname(config.dbPath), "compacted-at");
+  // Versioned: a stamp from before passes purged deleted threads must not delay the first purge.
+  const compactedAtPath = path.join(path.dirname(config.dbPath), "compacted-at-v2");
   const compact = Effect.gen(function* () {
     let sliceStarted = yield* Clock.monotonicTimeNanos;
     const betweenPages = Effect.gen(function* () {
@@ -188,14 +189,14 @@ const make = Effect.gen(function* () {
           ),
         ),
       });
-      if (result.deletedEventCount > 0) {
+      if (result.deletedEventCount > 0 || result.purgedRowCount > 0) {
         yield* Effect.logInfo("Pruned orchestration history", result);
       }
     } else {
       pruneBackupFailure = undefined;
       // Deleted events have newer retained replacements; old cursors replay to the same state.
       const result = yield* maintenance.compactEventStore(betweenPages);
-      if (result.deletedEventCount > 0) {
+      if (result.deletedEventCount > 0 || result.purgedRowCount > 0) {
         yield* Effect.logInfo("Compacted orchestration history", result);
       }
     }

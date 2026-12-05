@@ -2,6 +2,7 @@ import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@supaterm/contr
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -48,7 +49,7 @@ import {
 import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { reachPairingServer } from "./pairing.ts";
 import { msg } from "gt-i18n";
-import { translatableDetail } from "../errors/translatable.ts";
+import { detailFromError, translatableDetail } from "../errors/translatable.ts";
 
 export interface PairingConnectionInput {
   readonly pairingUrl?: string;
@@ -106,7 +107,9 @@ const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.reso
       catch: (cause) =>
         new ConnectionBlockedError({
           reason: "configuration",
-          detail: cause instanceof Error ? cause.message : "The pairing details are invalid.",
+          ...(cause instanceof Error
+            ? detailFromError(cause)
+            : translatableDetail(msg("The pairing details are invalid."))),
         }),
     });
   },
@@ -148,7 +151,7 @@ export const preparePairingRegistration = Effect.fn(
     ) {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
-        detail: "This pairing link belongs to a different environment.",
+        ...translatableDetail(msg("This pairing link belongs to a different environment.")),
       });
     }
     const expected = input.expectedEnvironmentId ?? target.environmentId;
@@ -323,7 +326,7 @@ const updateBearerConnection = Effect.fn(
     entry: Option.fromUndefinedOr(entry),
     credential,
   });
-  yield* registry.register(registration);
+  yield* registry.register(registration, { useRegistrationLabel: true });
 });
 
 export const prepareBearerConnectionUpdate = Effect.fn(
@@ -367,14 +370,19 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     catch: (cause) =>
       new ConnectionBlockedError({
         reason: "configuration",
-        detail: cause instanceof Error ? cause.message : "The environment URL is invalid.",
+        ...(cause instanceof Error
+          ? detailFromError(cause)
+          : translatableDetail(msg("The environment URL is invalid."))),
       }),
   });
   if (!credentialAllowsAddress({ target: entry.target, profile: entry.profile }, httpBaseUrl)) {
     return yield* new ConnectionBlockedError({
       reason: "configuration",
-      detail:
-        "This route's token was paired over an encrypted connection and can't move to this address. Pair again at the new address.",
+      ...translatableDetail(
+        msg(
+          "This route's token was paired over an encrypted connection and can't move to this address. Pair again at the new address.",
+        ),
+      ),
     });
   }
   const connectionId = entry.target.connectionId;
@@ -399,24 +407,15 @@ export const prepareBearerConnectionUpdate = Effect.fn(
   });
 });
 
-export const prepareSshRegistration = Effect.fn(
+const provisionSshRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.prepareSshRegistration",
 )(function* (input: SshConnectionInput) {
   const gateway = yield* ClientCapabilities.SshEnvironmentGateway;
   const provisioned = yield* gateway.provision(input.target, input.expectedEnvironmentId);
-  if (
-    input.expectedEnvironmentId !== undefined &&
-    provisioned.environmentId !== input.expectedEnvironmentId
-  ) {
-    return yield* new ConnectionBlockedError({
-      reason: "configuration",
-      detail: "The SSH target belongs to a different environment.",
-    });
-  }
   const connectionId = `ssh:${provisioned.environmentId}:${sshTargetKey(provisioned.bootstrap.target)}`;
   const label = input.label?.trim() || provisioned.label || provisioned.bootstrap.target.alias;
 
-  return new SshConnectionRegistration({
+  const registration = new SshConnectionRegistration({
     target: new SshConnectionTarget({
       environmentId: provisioned.environmentId,
       label,
@@ -430,17 +429,55 @@ export const prepareSshRegistration = Effect.fn(
     }),
     credential: new BearerConnectionCredential({ token: provisioned.bearerToken }),
   });
+  return {
+    registration,
+    finishTunnelClaim: provisioned.finishTunnelClaim,
+    sshTunnelClaim: provisioned.bootstrap.tunnelClaim,
+  };
 });
+
+export const prepareSshRegistration = (input: SshConnectionInput) =>
+  provisionSshRegistration(input).pipe(Effect.map(({ registration }) => registration));
 
 const registerSshConnection = Effect.fn(
   "clientRuntime.connection.onboarding.registerSshConnection",
 )(function* (input: SshConnectionInput) {
-  const registration = yield* prepareSshRegistration(input);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-  yield* registry.register(registration, {
-    knownAddressOnly: input.expectedEnvironmentId === undefined,
-  });
-  return registration.target.environmentId;
+  return yield* Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const { registration, finishTunnelClaim, sshTunnelClaim } = yield* restore(
+        provisionSshRegistration(input),
+      );
+      const { environmentId } = registration.target;
+      // Once the write starts, its outcome must decide whether the tunnel is retained.
+      const registered = yield* Effect.gen(function* () {
+        if (
+          input.expectedEnvironmentId !== undefined &&
+          environmentId !== input.expectedEnvironmentId
+        ) {
+          return yield* new ConnectionBlockedError({
+            reason: "configuration",
+            ...translatableDetail(msg("The SSH target belongs to a different environment.")),
+          });
+        }
+        return yield* registry.register(registration, {
+          knownAddressOnly: input.expectedEnvironmentId === undefined,
+          ...(sshTunnelClaim === undefined ? {} : { sshTunnelClaim }),
+        });
+      }).pipe(
+        Effect.onExit(
+          (exit) => finishTunnelClaim?.(Exit.isSuccess(exit) && exit.value) ?? Effect.void,
+        ),
+      );
+      if (registered) {
+        yield* registry.setCompatibility(environmentId, null);
+        yield* registry
+          .setEnabled(environmentId, true)
+          .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
+      }
+      return environmentId;
+    }),
+  );
 });
 
 /** @public */

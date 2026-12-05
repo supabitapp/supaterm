@@ -31,9 +31,10 @@ import {
   ComboboxItem,
 } from "./ui/combobox";
 import { Kbd } from "./ui/kbd";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { Tooltip, TooltipPopup, TooltipShortcutLabel, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages } from "gt-react";
 
 const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
 
@@ -109,18 +110,19 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       )
       .then((action) => {
         if (action !== "copy-path") return;
-        void writeTextToClipboard(formatFilePathForClipboard(workspacePath), "workspace path").then(
-          undefined,
-          (error: unknown) => {
-            toastManager.add(
-              stackedThreadToast({
-                type: "error",
-                title: gt`Failed to copy path`,
-                description: error instanceof Error ? error.message : gt`An error occurred.`,
-              }),
-            );
-          },
-        );
+        void writeTextToClipboard(formatFilePathForClipboard(workspacePath), {
+          target: "workspace path",
+          unavailableMessage: msg("Clipboard API is unavailable while copying workspace path."),
+          failureMessage: msg("Failed to copy workspace path to the clipboard."),
+        }).then(undefined, (error: unknown) => {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Failed to copy path`,
+              description: error instanceof Error ? error.message : gt`An error occurred.`,
+            }),
+          );
+        });
       });
   };
 
@@ -185,16 +187,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     );
 
     return (
-      <Tooltip>
-        <TooltipTrigger render={lockedRow} />
-        <TooltipPopup side={displayMode === "panel" ? "left" : undefined}>
-          {forceNewWorktree
+      <SharedTooltipTrigger
+        render={lockedRow}
+        side={displayMode === "panel" ? "left" : "top"}
+        label={
+          forceNewWorktree
             ? gt`Each model starts in its own worktree.`
             : (workspacePath ??
               activeWorktreePath ??
-              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))}
-        </TooltipPopup>
-      </Tooltip>
+              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))
+        }
+      />
     );
   }
 
@@ -215,52 +218,50 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       }}
       items={envModeItems}
     >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <ThreadDetailsComboboxControl
-              panel={displayMode === "panel"}
-              className="min-w-0 shrink"
-              aria-label={gt`Workspace`}
-              data-composer-shortcut="composer.workspace"
-              data-composer-context-control
-              onMouseDownCapture={stopContextMenuMouseDown}
-              onContextMenu={handleWorkspaceContextMenu}
-            />
-          }
-        >
-          {effectiveEnvMode === "worktree" ? (
-            <FolderGitIcon
-              className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
-            />
-          ) : activeWorktreePath ? (
-            <FolderGitIcon
-              className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
-            />
-          ) : (
-            <FolderIcon
-              className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
-            />
-          )}
-          <ComposerContextLabel displayMode={displayMode}>
-            {envModeItems.find((item) => item.value === effectiveEnvMode)?.label}
-          </ComposerContextLabel>
-          {displayMode === "panel" && selectWorkspaceKind ? (
-            <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
-              {selectWorkspaceKind}
-            </span>
-          ) : null}
-        </TooltipTrigger>
-        <TooltipPopup
-          side={displayMode === "panel" ? "left" : undefined}
-          shortcut={workspaceShortcut}
-        >
-          {workspacePath ??
-            (effectiveEnvMode === "worktree"
-              ? resolveEnvModeLabel("worktree", messages)
-              : resolveCurrentWorkspaceLabel(activeWorktreePath, messages))}
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={
+          <ThreadDetailsComboboxControl
+            panel={displayMode === "panel"}
+            className="min-w-0 shrink"
+            aria-label={gt`Workspace`}
+            data-composer-shortcut="composer.workspace"
+            data-composer-context-control
+            onMouseDownCapture={stopContextMenuMouseDown}
+            onContextMenu={handleWorkspaceContextMenu}
+          />
+        }
+        side={displayMode === "panel" ? "left" : "top"}
+        label={
+          <TooltipShortcutLabel shortcut={workspaceShortcut}>
+            {workspacePath ??
+              (effectiveEnvMode === "worktree"
+                ? resolveEnvModeLabel("worktree", messages)
+                : resolveCurrentWorkspaceLabel(activeWorktreePath, messages))}
+          </TooltipShortcutLabel>
+        }
+      >
+        {effectiveEnvMode === "worktree" ? (
+          <FolderGitIcon
+            className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
+          />
+        ) : activeWorktreePath ? (
+          <FolderGitIcon
+            className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
+          />
+        ) : (
+          <FolderIcon
+            className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3"}
+          />
+        )}
+        <ComposerContextLabel displayMode={displayMode}>
+          {envModeItems.find((item) => item.value === effectiveEnvMode)?.label}
+        </ComposerContextLabel>
+        {displayMode === "panel" && selectWorkspaceKind ? (
+          <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
+            {selectWorkspaceKind}
+          </span>
+        ) : null}
+      </SharedTooltipTrigger>
       <ComboboxPopup
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
         className={
@@ -317,7 +318,11 @@ function WorkspaceBranchCopyRow({
 }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "branch name",
+    target: {
+      target: "branch name",
+      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
+      failureMessage: msg("Failed to copy branch name to the clipboard."),
+    },
     timeout: 1500,
     onError: (error) => {
       toastManager.add(

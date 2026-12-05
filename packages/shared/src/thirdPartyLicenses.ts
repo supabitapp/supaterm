@@ -33,9 +33,9 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
-function decodeEntry(value: unknown, index: number): ThirdPartyLicenseEntry {
+function decodeEntry(value: unknown, index: number, resolve: M): ThirdPartyLicenseEntry {
   if (!isRecord(value)) {
-    throw new Error(`License entry ${String(index + 1)} is not an object.`);
+    throw new Error(resolve(msg`License entry ${{ number: String(index + 1) }} is not an object.`));
   }
   if (
     !isStringArray(value.bundles) ||
@@ -47,7 +47,9 @@ function decodeEntry(value: unknown, index: number): ThirdPartyLicenseEntry {
     (value.sourceUrl !== null && !isHttpUrl(value.sourceUrl)) ||
     (value.version !== null && typeof value.version !== "string")
   ) {
-    throw new Error(`License entry ${String(index + 1)} has an invalid shape.`);
+    throw new Error(
+      resolve(msg`License entry ${{ number: String(index + 1) }} has an invalid shape.`),
+    );
   }
   return {
     bundles: value.bundles,
@@ -60,16 +62,21 @@ function decodeEntry(value: unknown, index: number): ThirdPartyLicenseEntry {
   };
 }
 
-export function decodeThirdPartyLicenseManifest(value: unknown): ThirdPartyLicenseManifest {
+export function decodeThirdPartyLicenseManifest(
+  value: unknown,
+  resolve: M = mFallback,
+): ThirdPartyLicenseManifest {
   if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.entries)) {
-    throw new Error("The open-source license manifest has an unsupported format.");
+    throw new Error(resolve(msg("The open-source license manifest has an unsupported format.")));
   }
-  const entries = value.entries.map(decodeEntry);
+  const entries = value.entries.map((entry, index) => decodeEntry(entry, index, resolve));
   const entryKeys = new Set<string>();
   for (const entry of entries) {
     const key = thirdPartyLicenseEntryKey(entry);
     if (entryKeys.has(key)) {
-      throw new Error(`The open-source license manifest contains a duplicate entry: ${key}`);
+      throw new Error(
+        resolve(msg`The open-source license manifest contains a duplicate entry: ${{ key }}`),
+      );
     }
     entryKeys.add(key);
   }
@@ -82,6 +89,7 @@ export function decodeThirdPartyLicenseManifest(value: unknown): ThirdPartyLicen
 export function filterThirdPartyLicenseEntries(
   entries: ReadonlyArray<ThirdPartyLicenseEntry>,
   query: string,
+  resolve: M = mFallback,
 ): ReadonlyArray<ThirdPartyLicenseEntry> {
   const terms = query
     .trim()
@@ -90,7 +98,13 @@ export function filterThirdPartyLicenseEntries(
     .filter((term) => term.length > 0);
   if (terms.length === 0) return entries;
   return entries.filter((entry) => {
-    const searchable = [entry.name, entry.version, entry.license, ...entry.bundles]
+    const searchable = [
+      entry.name,
+      entry.version,
+      entry.license,
+      ...entry.bundles,
+      formatLicenseBundles(entry.bundles, resolve),
+    ]
       .filter((value): value is string => value !== null)
       .join(" ")
       .toLowerCase();

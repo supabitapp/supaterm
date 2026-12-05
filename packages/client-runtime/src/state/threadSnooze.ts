@@ -203,6 +203,13 @@ const WEEKDAY_INDEX = {
   saturday: 6,
 } as const;
 
+/** A wake so far out it never comes; the thread stays snoozed until woken by hand. */
+export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
+
+export function isIndefiniteSnooze(snoozedUntil: string): boolean {
+  return Date.parse(snoozedUntil) >= Date.parse(INDEFINITE_SNOOZE_UNTIL);
+}
+
 export interface SnoozePreset {
   readonly id: string;
   readonly label: string;
@@ -330,17 +337,22 @@ export function resolveSnoozePresets(
   // minute tie, and the stable sort keeps whichever comes first in settings.
   const wakeMinute = (preset: SnoozePreset) => Math.floor(Date.parse(preset.snoozedUntil) / 60_000);
   const seen = new Set<number>();
+  const resolve = options.resolve ?? mFallback;
   return (
     (options.presets ?? DEFAULT_SNOOZE_PRESETS)
-      .flatMap(
-        (setting) => resolveSnoozePreset(setting, now, options.formatTime, options.resolve) ?? [],
-      )
+      .flatMap((setting) => resolveSnoozePreset(setting, now, options.formatTime, resolve) ?? [])
       // flatMap returned a new array; Hermes has no `toSorted`.
       .sort((a, b) => wakeMinute(a) - wakeMinute(b))
       .filter((preset) => {
         if (seen.has(wakeMinute(preset))) return false;
         seen.add(wakeMinute(preset));
         return true;
+      })
+      .concat({
+        id: "indefinite",
+        label: resolve(msg({ context: "snooze until woken by hand" })`Indefinitely`),
+        whenLabel: "",
+        snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
       })
   );
 }
@@ -373,6 +385,7 @@ export function snoozeWakeLabel(
   options: { readonly now: string },
   resolve: M = mFallback,
 ): string {
+  if (isIndefiniteSnooze(snoozedUntil)) return "∞";
   const wakeMs = Date.parse(snoozedUntil);
   const nowMs = Date.parse(options.now);
   const now = () => resolve(msg({ context: "a snoozed thread wakes now" })`now`);

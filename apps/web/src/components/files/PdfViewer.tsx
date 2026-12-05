@@ -13,7 +13,12 @@ import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist"
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ShrinkIcon } from "@supaterm/icons";
 import { Input } from "~/components/ui/input";
 import { observeResize } from "~/lib/observeResize";
-import { FileSurfaceAction, FileSurfaceFailure, FileSurfaceLoading } from "./fileSurfaceChrome";
+import {
+  FileSurfaceAction,
+  FileSurfaceFailure,
+  FileSurfaceLoading,
+  selectRenderedContentOnSelectAll,
+} from "./fileSurfaceChrome";
 import { readBoundedDocument } from "./readBoundedDocument";
 import { openPdf } from "./pdfDocument";
 import {
@@ -192,7 +197,7 @@ function PdfPage(props: {
     <>
       <canvas
         ref={canvas}
-        aria-label={gt`Page ${{ number: index + 1 }}`}
+        aria-label={gt`Page ${{ number: String(index + 1) }}`}
         className="block h-full w-full"
       />
       <div ref={text} data-pdf-text-layer />
@@ -212,7 +217,7 @@ function PdfPage(props: {
                 <button
                   key={key}
                   type="button"
-                  aria-label={gt`Page ${{ number: link.page + 1 }}`}
+                  aria-label={gt`Page ${{ number: String(link.page + 1) }}`}
                   className="pointer-events-auto absolute cursor-pointer"
                   style={style}
                   onClick={() => props.onPageLink(link.page)}
@@ -617,7 +622,9 @@ export default function PdfViewer(props: {
             event.preventDefault();
             event.stopPropagation();
             find.current?.focus();
+            return;
           }
+          selectRenderedContentOnSelectAll(event);
         }}
       >
         {error ? (

@@ -203,7 +203,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     canUseReferences &&
     environment.serverConfig?.secretProviderSettings === true &&
     environment.serverConfig.secretReferences === true
-      ? configuredSecretSources(environment.serverConfig.settings.secretProviders)
+      ? configuredSecretSources(environment.serverConfig.settings.secretProviders, messages)
       : [];
   const source = sources.find((candidate) => candidate.id === sourceId);
   const credential =

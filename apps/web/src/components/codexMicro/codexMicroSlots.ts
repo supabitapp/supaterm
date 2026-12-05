@@ -129,6 +129,10 @@ function codexMicroSlotStatus(
     case "waiting":
     case "ready":
       return hasUnseenCompletion(thread) && !options.viewing ? "unread" : "idle";
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return "idle";
   }
 }
 

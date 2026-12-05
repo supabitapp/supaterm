@@ -3,6 +3,7 @@ import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import { reactDoctorOverrides, reactDoctorSettings } from "./oxlint-react-doctor.ts";
+import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 
 const TEST_EXCLUDE = [
   "**/.supacode/**",
@@ -26,6 +27,17 @@ const TEST_CONFIG_PACKAGES = [
 // config. Packages that borrow this config (`--config ../../vite.config.ts`) run
 // from their own directory, as CI does, so they keep one plain project.
 const isRepoRootTestRun = process.cwd() === import.meta.dirname;
+
+// Setting up every package's project costs 5-20 s; a run that names test files
+// only needs the projects that own them.
+const ownedTestProjects = await (async () => {
+  const files = isRepoRootTestRun ? await cliTestFiles() : undefined;
+  if (!files) return undefined;
+  return new Set(
+    files.map((file) => TEST_CONFIG_PACKAGES.find((dir) => file.startsWith(`${dir}/`)) ?? "root"),
+  );
+})();
+const includesTestProject = (project: string) => ownedTestProjects?.has(project) ?? true;
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -136,14 +148,18 @@ export default defineConfig({
     ...(isRepoRootTestRun
       ? {
           projects: [
-            ...TEST_CONFIG_PACKAGES,
-            {
-              extends: true,
-              test: {
-                name: "root",
-                exclude: [...TEST_EXCLUDE, ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`)],
-              },
-            },
+            ...TEST_CONFIG_PACKAGES.filter(includesTestProject),
+            ...(includesTestProject("root")
+              ? [
+                  {
+                    extends: true,
+                    test: {
+                      name: "root",
+                      exclude: [...TEST_EXCLUDE, ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`)],
+                    },
+                  },
+                ]
+              : []),
           ],
         }
       : {}),
@@ -297,8 +313,8 @@ export default defineConfig({
       "supaterm/no-low-value-comments": "error",
       "supaterm/no-manual-effect-runtime-in-tests": "error",
       "supaterm/no-native-title-tooltip": "error",
-      // Test files only (the rule checks the filename). denyWarnings makes it fail lint like an error.
-      "supaterm/no-polling-loop-in-tests": "warn",
+      // Test files only (the rule checks the filename).
+      "supaterm/no-polling-loop-in-tests": "error",
       "supaterm/no-layout-command-approval-writes": "error",
       "supaterm/no-raw-mcp-registration": "error",
       "supaterm/no-real-time-wait-in-tests": "error",

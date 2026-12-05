@@ -1,7 +1,10 @@
 import { heldPullRequestListEntriesAtom } from "@supaterm/client-runtime/state/pull-requests";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { applyPullRequestDraftFilterChange } from "@supaterm/client-runtime/pull-request-query";
+import {
+  applyPullRequestDraftFilterChange,
+  pullRequestMenuFilters,
+} from "@supaterm/client-runtime/pull-request-query";
 import { Spinner } from "~/components/ui/spinner";
 import type { PullRequestSpeedActionResult } from "~/components/pullRequest/PullRequestSpeedActions";
 import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullRequestActions";
@@ -89,7 +92,7 @@ import { PullRequestListEmptyState } from "./PullRequestListEmptyState";
 import { PullRequestListGhost } from "./PullRequestGhosts";
 import { type PullRequestRowTarget } from "./PullRequestRow";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
-import { RightPanelTabs } from "../RightPanelTabs";
+import { RightPanelTabs, type RightPanelTabsHandle } from "../RightPanelTabs";
 import {
   PreviewPanelGroup,
   PreviewPanelInline,
@@ -116,6 +119,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
   type PullRequestSurface,
+  type RightPanelSurface,
 } from "~/rightPanelStore";
 import { useSidebarProjectGroups } from "~/hooks/useSidebarProjectGroups";
 import {
@@ -623,10 +627,12 @@ export function PullRequestsPage() {
   // A grown page is read by the list and nothing else: the baseline always asks for one page, so
   // a host with no cursor to continue from — where "more" means asking for a longer page — would
   // have its extra rows thrown away for the ninety-nine the baseline keeps answering with.
+  const activeQuery =
+    sentQuery.length === 0 && sentCursors === null && pageSize === PAGE_SIZE
+      ? baselineQuery
+      : listQuery;
   const answered =
-    (sentQuery.length === 0 && sentCursors === null && pageSize === PAGE_SIZE
-      ? baselineQuery.data
-      : listQuery.data) ??
+    activeQuery.data ??
     (loaded?.scope === scopeKey && loaded.query === sentQuery ? loaded.data : null);
   const carried =
     (sentQuery.length === 0 ? baselineQuery.data : undefined) ??
@@ -830,13 +836,16 @@ export function PullRequestsPage() {
 
   const visibleStatsKeys = useRef({ key: filterKey, values: new Set<string>() });
   const [statsByRow, setStatsByRow] = useState<PullRequestDiffStats>(() => new Map());
+  // A panel without a host could be showing the same repository on another host.
   if (
     panelEnvironmentId !== null &&
+    renderedPullRequestSurface?.host !== undefined &&
     panelSummary?.additions !== undefined &&
     panelSummary.deletions !== undefined
   ) {
     const stat = {
       ...panelSummary,
+      host: renderedPullRequestSurface?.host,
       environmentId: panelEnvironmentId,
       additions: panelSummary.additions,
       deletions: panelSummary.deletions,
@@ -1022,7 +1031,7 @@ export function PullRequestsPage() {
     setDetailRefreshToken((token) => token + 1);
   };
   const {
-    hosts,
+    hostEntries,
     displayGroups,
     shownCount,
     hostActionsOf,
@@ -1030,7 +1039,11 @@ export function PullRequestsPage() {
     listedPullRequestsBySurface,
   } = usePullRequestDisplayGroups({
     answered,
+    allHostsAnswered:
+      !sentCursors && !activeQuery.isPending && !activeQuery.error && activeQuery.data !== null,
     host: search.host,
+    hostScopeKey: `${environmentKey}:${scopedProject ? pullRequestProjectKey(scopedProject) : (scopedProjectId ?? "")}`,
+    expectedHosts,
     groups,
     statsByRow,
     overrides,
@@ -1042,7 +1055,7 @@ export function PullRequestsPage() {
     text: typedParsed.text,
     involvement: search.involvement,
   });
-  const showProvider = hosts.length > 1;
+  const showProvider = hostEntries.length > 1;
   const [closeSweepKeys, setCloseSweepKeys] = useState<ReadonlySet<string>>(() => new Set());
   const closeSensorRef = useRef<SidebarPointerSensor | null>(null);
   // A sweep spans many renders; each step reads the rows on screen at that moment.
@@ -1147,7 +1160,14 @@ export function PullRequestsPage() {
   const rightPanelMaximized = rightPanelState.isOpen && maximized;
   if (!rightPanelState.isOpen && maximized) setMaximized(false);
   const toggleRightPanelMaximized = () => {
-    if (rightPanelState.isOpen) setMaximized((value) => !value);
+    if (rightPanelState.isOpen) {
+      setMaximized((value) => !value);
+      return;
+    }
+    // A closed panel opens straight into maximized.
+    if (!rightPanelAvailable) return;
+    toggleRightPanel();
+    setMaximized(true);
   };
   const onGuideShown = () => setMaximized(true);
   // updateSearch leaves selectedUrl out, so a reload does not reveal the link again.
@@ -1275,6 +1295,7 @@ export function PullRequestsPage() {
         <RightPanelMaximizeControl
           maximized={rightPanelMaximized}
           onToggle={toggleRightPanelMaximized}
+          shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggleMaximized")}
         />
       ) : null}
       {panelToggleControls}
@@ -1376,11 +1397,10 @@ export function PullRequestsPage() {
       ) : null}
     </>
   );
-  const hostEntries = hosts.length > 0 ? hosts : expectedHosts;
   const hostMenuOptions: ReadonlyArray<PullRequestFilterOption<string>> = [
     { value: "", label: gt({ context: "all hosts" })`All`, Icon: PlugIcon },
     ...hostEntries.map((entry) => {
-      const summary = hosts.find((host) => host.host === entry.host);
+      const summary = "configured" in entry ? entry : undefined;
       return {
         value: entry.host,
         label: pullRequestHostLabel(hostEntries, entry),
@@ -1419,11 +1439,7 @@ export function PullRequestsPage() {
       involvement={search.involvement}
       involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
       onInvolvement={(involvement) => updateListScope({ involvement })}
-      filters={
-        typedParsed.filters.draft
-          ? { ...menuFilters, draft: typedParsed.filters.draft }
-          : menuFilters
-      }
+      filters={pullRequestMenuFilters(typedParsed.filters, menuFilters)}
       onFilters={(value) => {
         const { query, filters: next } = applyPullRequestDraftFilterChange(
           typedQuery,
@@ -1518,9 +1534,12 @@ export function PullRequestsPage() {
     useRightPanelStore.getState().activateSurface(rightPanelRef, surface.id);
     selectSurfaceInUrl(surface);
   };
-  const closeSurface = (surface: PullRequestSurface) => {
+  const closeSurfaces = (surfaces: readonly RightPanelSurface[]) => {
     if (rightPanelRef === null) return;
-    useRightPanelStore.getState().closeSurface(rightPanelRef, surface.id);
+    useRightPanelStore.getState().closeSurfaces(
+      rightPanelRef,
+      surfaces.map((surface) => surface.id),
+    );
     const next = selectActiveRightPanelSurface(
       useRightPanelStore.getState().byThreadKey,
       rightPanelRef,
@@ -1554,7 +1573,11 @@ export function PullRequestsPage() {
     const terminology = (
       sourceControlClients.findByChangeRequestUrl(url) ?? sourceControlClients.get(undefined)
     ).changeRequest;
-    void writeTextToClipboard(url, `${terminology.singular} link`).then(undefined, (error) => {
+    void writeTextToClipboard(url, {
+      target: `${terminology.singular} link`,
+      unavailableMessage: msg`Clipboard API is unavailable while copying ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} link.`,
+      failureMessage: msg`Failed to copy ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })} link to the clipboard.`,
+    }).then(undefined, (error) => {
       toastManager.add({
         type: "error",
         title: m(
@@ -1564,16 +1587,18 @@ export function PullRequestsPage() {
       });
     });
   });
+  const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const closeActiveSurfaceFromShortcut = useEffectEvent((repeat: boolean) => {
     if (activePullRequestSurface === null) return false;
-    if (!repeat) closeSurface(activePullRequestSurface);
+    if (!repeat && !rightPanelTabsRef.current?.closeSelectedTabs())
+      closeSurfaces([activePullRequestSurface]);
   });
   const toggleRightPanelFromShortcut = useEffectEvent((repeat: boolean) => {
     if (!rightPanelAvailable) return false;
     if (!repeat) toggleRightPanel();
   });
   const toggleRightPanelMaximizedFromShortcut = useEffectEvent((repeat: boolean) => {
-    if (!rightPanelState.isOpen) return false;
+    if (!rightPanelState.isOpen && !rightPanelAvailable) return false;
     if (!repeat) toggleRightPanelMaximized();
   });
   const panelShortcutContext = useEffectEvent(() => ({
@@ -1613,6 +1638,7 @@ export function PullRequestsPage() {
               defaultWidth={typeof window === "undefined" ? 640 : Math.floor(window.innerWidth / 2)}
             >
               <RightPanelTabs
+                ref={rightPanelTabsRef}
                 mode="inline"
                 open={rightPanelState.isOpen}
                 maximized={rightPanelMaximized}
@@ -1628,9 +1654,8 @@ export function PullRequestsPage() {
                 onActivate={(surface) => {
                   if (surface.kind === "pull-request") activateSurface(surface);
                 }}
-                onCloseSurface={(surface) => {
-                  if (surface.kind === "pull-request") closeSurface(surface);
-                }}
+                onCloseSurface={(surface) => closeSurfaces([surface])}
+                onCloseSelectedSurfaces={closeSurfaces}
                 onCloseOtherSurfaces={(surface) => {
                   if (surface.kind === "pull-request") closeOtherSurfaces(surface);
                 }}
@@ -1638,9 +1663,9 @@ export function PullRequestsPage() {
                   if (surface.kind === "pull-request") closeSurfacesToRight(surface);
                 }}
                 onCloseAllSurfaces={closeAllSurfaces}
-                onMoveSurface={(surfaceId, toIndex) => {
+                onMoveSurfaces={(surfaceIds, targetId) => {
                   if (rightPanelRef !== null)
-                    useRightPanelStore.getState().moveSurface(rightPanelRef, surfaceId, toIndex);
+                    useRightPanelStore.getState().moveSurfaces(rightPanelRef, surfaceIds, targetId);
                 }}
                 onCopyFilePath={() => undefined}
                 onAddBrowser={() => undefined}

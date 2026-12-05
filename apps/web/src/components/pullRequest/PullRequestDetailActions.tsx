@@ -22,7 +22,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import type { resolvePullRequestState } from "./pullRequestPresentation";
@@ -99,40 +99,40 @@ export function PullRequestCheckoutMenu({
   const gt = useGT();
   return (
     <Menu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <MenuTrigger
-              disabled={handoff !== null || checkoutRoot === null}
-              render={
-                <Button
-                  size="xs"
-                  variant="outline"
-                  aria-label={handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
-                >
-                  <GitBranchIcon aria-hidden className="size-3.5" />
-                  <span className="@max-[35rem]/pr-header:hidden">
-                    {handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
-                  </span>
-                  <ChevronDownIcon aria-hidden className="size-3.5 text-muted-foreground" />
-                </Button>
-              }
-            />
-          }
-        />
-        <TooltipPopup>
-          <T>
-            Check out this{" "}
-            <Select
-              value={changeRequestTermKind({ singular: term })}
-              mr="merge request"
-              cr="change request"
-            >
-              pull request
-            </Select>
-          </T>
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={
+          <MenuTrigger
+            disabled={handoff !== null || checkoutRoot === null}
+            render={
+              <Button
+                size="xs"
+                variant="outline"
+                aria-label={handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
+              >
+                <GitBranchIcon aria-hidden className="size-3.5" />
+                <span className="@max-[35rem]/pr-header:hidden">
+                  {handoff?.startsWith("checkout") ? gt`Checking out...` : gt`Check out`}
+                </span>
+                <ChevronDownIcon aria-hidden className="size-3.5 text-muted-foreground" />
+              </Button>
+            }
+          />
+        }
+        label={
+          <>
+            <T>
+              Check out this{" "}
+              <Select
+                value={changeRequestTermKind({ singular: term })}
+                mr="merge request"
+                cr="change request"
+              >
+                pull request
+              </Select>
+            </T>
+          </>
+        }
+      />
       <MenuPopup align="end" side="bottom">
         <MenuItem disabled={!canPrepareWorktree} onClick={() => onCheckout("worktree")}>
           <GitBranchIcon className="mt-1 size-3.5 shrink-0 self-start" />
@@ -180,29 +180,25 @@ export function PullRequestResolveConflictsButton({
 }) {
   const gt = useGT();
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span className="inline-flex shrink-0">
-            <Button
-              size="xs"
-              variant="destructive-outline"
-              disabled={handoff !== null || unavailable}
-              onClick={onResolve}
-              aria-label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
-            >
-              <PullRequestGlyph.conflicting aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">
-                {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
-              </span>
-            </Button>
-          </span>
-        }
-      />
-      <TooltipPopup side="top">
-        {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <span className="inline-flex shrink-0">
+          <Button
+            size="xs"
+            variant="destructive-outline"
+            disabled={handoff !== null || unavailable}
+            onClick={onResolve}
+            aria-label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
+          >
+            <PullRequestGlyph.conflicting aria-hidden className="size-3.5" />
+            <span className="@max-[30rem]/pr-header:hidden">
+              {handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
+            </span>
+          </Button>
+        </span>
+      }
+      label={handoff === "conflicts" ? gt`Preparing...` : gt`Resolve conflicts`}
+    />
   );
 }
 
@@ -251,72 +247,70 @@ export function PullRequestPrimaryAction({
           pressed it: the merge is already asked for, and the host is holding it. It
           stays beside conflicts and drafts, which take the slot without disarming it. */}
       {autoMergeArmed ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              canDisableAutoMerge ? (
-                <span className="inline-flex shrink-0">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={actionPending}
-                    onClick={() => void perform("disable-auto-merge")}
-                    aria-label={disableAutoMergeLabel}
-                  >
-                    <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-                    <span className="@max-[30rem]/pr-header:hidden">{disableAutoMergeLabel}</span>
-                  </Button>
-                </span>
-              ) : (
-                <Badge
-                  size="control"
-                  variant="info"
-                  role="img"
-                  aria-label={gt`${{ label: armedAutoMergeLabel }} enabled`}
+        <SharedTooltipTrigger
+          render={
+            canDisableAutoMerge ? (
+              <span className="inline-flex shrink-0">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={actionPending}
+                  onClick={() => void perform("disable-auto-merge")}
+                  aria-label={disableAutoMergeLabel}
                 >
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-                  <span className="@max-[30rem]/pr-header:hidden">
-                    <T>Auto-merge enabled</T>
-                  </span>
-                </Badge>
-              )
-            }
-          />
-          <TooltipPopup side="top">
-            {!canDisableAutoMerge
+                  <span className="@max-[30rem]/pr-header:hidden">{disableAutoMergeLabel}</span>
+                </Button>
+              </span>
+            ) : (
+              <Badge
+                size="control"
+                variant="info"
+                role="img"
+                aria-label={gt`${{ label: armedAutoMergeLabel }} enabled`}
+              >
+                <PullRequestGlyph.merged aria-hidden className="size-3.5" />
+                <span className="@max-[30rem]/pr-header:hidden">
+                  <T>Auto-merge enabled</T>
+                </span>
+              </Badge>
+            )
+          }
+          label={
+            !canDisableAutoMerge
               ? armedAutoMergeStatus
               : pendingAction === "disable-auto-merge"
                 ? gt`Disabling...`
-                : gt`${{ status: armedAutoMergeStatus }}. Click to disable it.`}
-          </TooltipPopup>
-        </Tooltip>
+                : gt`${{ status: armedAutoMergeStatus }}. Click to disable it.`
+          }
+        />
       ) : null}
       {primaryAction === "resolve" ? (
         resolveConflicts
       ) : primaryAction === "ready" ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className="inline-flex shrink-0">
-                <Button
-                  size="xs"
-                  variant="default"
-                  disabled={actionPending}
-                  onClick={() => void perform("ready")}
-                  aria-label={gt`Ready for review`}
-                >
-                  <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
-                  <span className="@max-[30rem]/pr-header:hidden">
-                    <T>Ready for review</T>
-                  </span>
-                </Button>
-              </span>
-            }
-          />
-          <TooltipPopup side="top">
-            <T>Ready for review</T>
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <span className="inline-flex shrink-0">
+              <Button
+                size="xs"
+                variant="default"
+                disabled={actionPending}
+                onClick={() => void perform("ready")}
+                aria-label={gt`Ready for review`}
+              >
+                <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
+                <span className="@max-[30rem]/pr-header:hidden">
+                  <T>Ready for review</T>
+                </span>
+              </Button>
+            </span>
+          }
+          label={
+            <>
+              <T>Ready for review</T>
+            </>
+          }
+        />
       ) : primaryAction === "enable-auto-merge" ? (
         <InlineConfirmTooltip
           armed={confirm.armed === "enable-auto-merge"}

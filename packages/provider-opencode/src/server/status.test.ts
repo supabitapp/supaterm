@@ -532,7 +532,7 @@ describe("checkOpenCodeProviderStatus", () => {
         ?.capabilities?.optionDescriptors?.[0];
       NodeAssert.deepEqual(
         variant?.type === "select" ? variant.options.map((option) => option.id) : [],
-        ["low", "medium", "high", "xhigh"],
+        [DEFAULT_VARIANT_CHOICE_ID, "low", "medium", "high", "xhigh"],
       );
       NodeAssert.equal(
         variant?.type === "select"
@@ -551,12 +551,13 @@ describe("checkOpenCodeProviderStatus", () => {
       )?.capabilities?.optionDescriptors?.[0];
       const goVariantIds =
         goVariant?.type === "select" ? goVariant.options.map((option) => option.id) : [];
-      NodeAssert.deepEqual(goVariantIds, ["low", "high", "max"]);
-      NodeAssert.ok(
-        goVariant?.type === "select" &&
-          goVariant.currentValue !== undefined &&
-          goVariantIds.includes(goVariant.currentValue),
-        "an OpenCode Go model gets a default reasoning variant it lists",
+      NodeAssert.deepEqual(goVariantIds, [DEFAULT_VARIANT_CHOICE_ID, "low", "high", "max"]);
+      NodeAssert.equal(
+        goVariant?.type === "select"
+          ? goVariant.options.find((option) => option.isDefault)?.id
+          : undefined,
+        "high",
+        "an OpenCode Go model badges the default reasoning variant Supaterm infers",
       );
     }),
   );

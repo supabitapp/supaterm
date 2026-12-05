@@ -27,7 +27,13 @@ export function GuideOutline({
       <View className="mb-5 flex-row items-center justify-between">
         <View className="flex-row items-baseline gap-2">
           <Text className="text-base font-supaterm-semibold">
-            {gt`${plural({ count: guide.stops.length }, { one: part`${{ count: guide.stops.length }} stops`, other: part`${{ count: guide.stops.length }} stops` })}`}
+            {gt`${plural(
+              { count: guide.stops.length },
+              {
+                one: part`${{ count: guide.stops.length }} stop`,
+                other: part`${{ count: guide.stops.length }} stops`,
+              },
+            )}`}
           </Text>
           <Text className="text-sm text-foreground-muted">
             {gt`${plural({ count: files.size }, { one: part`through ${{ count: files.size }} file`, other: part`through ${{ count: files.size }} files` })}`}

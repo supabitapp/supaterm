@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { m } from "~/i18n/messages";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -20,10 +22,10 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InlineConfirmIcon } from "../InlineConfirm";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsRow } from "./settingsLayout";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { T, useGT } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ProviderSetupSectionProps {
   readonly environmentId: EnvironmentId;
@@ -175,7 +177,11 @@ function ProviderSetupActions({
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         const failure = squashAtomCommandFailure(result);
-        setError(failure instanceof Error ? failure.message : gt`Provider setup failed.`);
+        setError(
+          failure instanceof Error
+            ? (thrownErrorMessage(failure, m) ?? failure.message)
+            : gt`Provider setup failed.`,
+        );
       }
       return false;
     }
@@ -333,30 +339,26 @@ function RemoveRuntimeButton({
   const confirm = useInlineConfirm<"remove">();
   const armed = confirm.armed === "remove";
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="col-start-1 row-start-1"
-            aria-label={
-              armed ? gt`Confirm remove downloaded runtime` : gt`Remove downloaded runtime`
-            }
-            disabled={disabled}
-            {...confirm.bind("remove", onRemove)}
-          />
-        }
-      >
-        <InlineConfirmIcon armed={armed}>
-          <TrashIcon className="size-3.5" />
-        </InlineConfirmIcon>
-      </TooltipTrigger>
-      <TooltipPopup>
-        {armed
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          className="col-start-1 row-start-1"
+          aria-label={armed ? gt`Confirm remove downloaded runtime` : gt`Remove downloaded runtime`}
+          disabled={disabled}
+          {...confirm.bind("remove", onRemove)}
+        />
+      }
+      label={
+        armed
           ? gt`Click again to remove the downloaded runtime from ${{ environment: environmentLabel }}. Google sign-in and thread history are kept.`
-          : gt`Remove downloaded runtime`}
-      </TooltipPopup>
-    </Tooltip>
+          : gt`Remove downloaded runtime`
+      }
+    >
+      <InlineConfirmIcon armed={armed}>
+        <TrashIcon className="size-3.5" />
+      </InlineConfirmIcon>
+    </SharedTooltipTrigger>
   );
 }

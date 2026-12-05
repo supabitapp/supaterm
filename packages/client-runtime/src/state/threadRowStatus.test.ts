@@ -50,6 +50,67 @@ describe("resolveThreadRowStatus", () => {
     expect(resolveThreadRowStatus(present({ ...raw, blockedOnThreadWait: false }))).toBe("working");
   });
 
+  it.each([
+    ["connecting", "connecting"],
+    ["reconnecting", "reconnecting"],
+    ["offline", "offline"],
+    ["error", "offline"],
+    ["unsupported", "offline"],
+    ["available", "offline"],
+    ["connected", "working"],
+    [undefined, "working"],
+  ] as const)(
+    "presents cached running work with connection phase %s as %s",
+    (connectionPhase, status) => {
+      expect(resolveThreadRowStatus({ ...idle, runtime, connectionPhase })).toBe(status);
+    },
+  );
+
+  it.each([
+    ["connecting", "connecting"],
+    ["reconnecting", "reconnecting"],
+    ["offline", "offline"],
+    ["error", "offline"],
+    ["unsupported", "offline"],
+    ["available", "offline"],
+  ] as const)(
+    "shows %s as %s ahead of every cached status, and the cached status once connected",
+    (connectionPhase, shown) => {
+      const disconnected = { ...idle, runtime, connectionPhase };
+      expect(resolveThreadRowStatus({ ...disconnected, hasPendingApprovals: true })).toBe(shown);
+      expect(resolveThreadRowStatus({ ...disconnected, hasPendingUserInput: true })).toBe(shown);
+      for (const [status, restored] of [
+        ["failed", "failed"],
+        ["completed", "ready"],
+        ["cancelled", "ready"],
+        ["interrupted", "ready"],
+        ["idle", "waiting"],
+      ] as const) {
+        const thread = { ...idle, runtime: { ...runtime, status } };
+        expect(resolveThreadRowStatus({ ...thread, connectionPhase })).toBe(shown);
+        expect(resolveThreadRowStatus({ ...thread, connectionPhase: "connected" })).toBe(restored);
+      }
+    },
+  );
+
+  it.each([
+    ["connecting", "connecting"],
+    ["reconnecting", "reconnecting"],
+    ["offline", "offline"],
+    ["connected", "waiting"],
+  ] as const)(
+    "shows a run still waiting on its awaited command with a %s environment as %s",
+    (connectionPhase, status) => {
+      const thread = presentThreadShell(environmentId, {
+        ...v2ThreadShell,
+        latestRunId: RunId.make("run-awaited-command"),
+        status: "completed",
+        pendingBackgroundTasks: [{ taskId: "awaited", kind: "command", awaited: true }],
+      });
+      expect(resolveThreadRowShownStatus({ ...thread, connectionPhase })).toBe(status);
+    },
+  );
+
   it("keeps usage-limit stops Limited until the thread recovers", () => {
     const limited = {
       ...runtime,
@@ -83,6 +144,17 @@ describe("resolveThreadRowStatus", () => {
       resolveThreadRowStatus({
         ...idle,
         runtime: { ...runtime, status: "idle" as const, lastError: "persisted" },
+      }),
+    ).toBe("waiting");
+  });
+
+  it("shows a task delegated to a linked environment as Working until the thread has state", () => {
+    expect(resolveThreadRowStatus({ ...idle, remoteWorking: true })).toBe("working");
+    expect(
+      resolveThreadRowStatus({
+        ...idle,
+        remoteWorking: true,
+        runtime: { ...runtime, status: "idle" as const },
       }),
     ).toBe("waiting");
   });

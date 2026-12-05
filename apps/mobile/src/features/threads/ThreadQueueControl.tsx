@@ -4,6 +4,7 @@ import {
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
 } from "@supaterm/client-runtime/queued-run-edit";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -188,7 +189,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         m(msg("Could not send queued message")),
-        error instanceof Error ? error.message : m(msg("Try again.")),
+        errorDisplayMessage(error, m) ?? m(msg("Try again.")),
       );
     }
   };
@@ -244,7 +245,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           </Text>
         </View>
       ) : null}
-      {queuedRuns.map(({ run, text, attachments, message }) => {
+      {queuedRuns.map(({ run, text, attachments, message }, index) => {
         // The server decides on the agent's text, and a goal command can stop the turn.
         const sentText = { text: message?.text ?? text, attachments };
         const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
@@ -255,6 +256,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           canPromoteToSteer:
             !workspaceMissing &&
             (workflow?.canPromoteToSteer ?? false) &&
+            !queuedRuns[index]!.stopBlocksPromotion &&
             (run.freshContext !== true || workflow?.promoteSkipsCompaction === true),
           canSendNow,
           editBlocked: editBlockedReason !== null,
@@ -347,7 +349,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                   const error = squashAtomCommandFailure(result);
                   Dialog.alert(
                     gt`Could not resume queue`,
-                    error instanceof Error ? error.message : gt`Try again.`,
+                    errorDisplayMessage(error, m) ?? gt`Try again.`,
                   );
                 }
               }}

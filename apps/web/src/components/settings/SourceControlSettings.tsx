@@ -50,7 +50,6 @@ import {
   NumberFieldInput,
 } from "../ui/number-field";
 import { Switch } from "../ui/switch";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
@@ -73,6 +72,7 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { T, useMessages, useGT, msg, Var } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const EMPTY_DISCOVERY_RESULT: SourceControlDiscoveryResult = {
   versionControlSystems: [],
@@ -302,7 +302,7 @@ function itemSummary({
   );
 }
 
-function DiscoveryItemRow({
+export function DiscoveryItemRow({
   item,
   children,
 }: {
@@ -367,7 +367,11 @@ function DiscoveryItemRow({
                 />
               </Button>
             ) : null}
-            <Switch checked={enabled} disabled aria-label={`${item.label} availability`} />
+            <Switch
+              checked={enabled}
+              disabled
+              aria-label={gt`${{ label: item.label }} availability`}
+            />
           </div>
         </div>
       </div>
@@ -628,24 +632,24 @@ export function SourceControlSettingsPanel() {
     );
   };
   const scanButton = (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            onClick={handleScan}
-            disabled={discovery.isPending}
-            aria-label={gt`Rescan server environment`}
-          >
-            <RefreshIcon refreshing={discovery.isPending} />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top">
-        <T>Rescan Git and hosting integrations</T>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          onClick={handleScan}
+          disabled={discovery.isPending}
+          aria-label={gt`Rescan server environment`}
+        >
+          <RefreshIcon refreshing={discovery.isPending} />
+        </Button>
+      }
+      label={
+        <>
+          <T>Rescan Git and hosting integrations</T>
+        </>
+      }
+    />
   );
 
   return (
@@ -686,7 +690,11 @@ export function SourceControlSettingsPanel() {
           {result.sourceControlProviders.length > 0 ? (
             <SettingsSection
               id={hasVersionControlSystems ? undefined : searchableSetting("source-control").id}
-              title={`${gt`Source control providers`}${environmentSuffix}`}
+              title={
+                hasVersionControlSystems
+                  ? gt`Source control providers`
+                  : `${gt`Source control providers`}${environmentSuffix}`
+              }
               headerAction={hasVersionControlSystems ? null : scanButton}
             >
               {result.sourceControlProviders.map((item) => (

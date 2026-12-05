@@ -44,6 +44,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT, useMessages } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /**
  * The ways this client reaches one saved machine, preferred first. Drag to
@@ -295,24 +296,24 @@ function SortableRouteRow({
       <div className="flex size-7 items-center justify-end sm:size-6">
         {removable ? (
           <div className="pointer-events-none opacity-0 group-focus-within/route:pointer-events-auto group-focus-within/route:opacity-100 group-hover/route:pointer-events-auto group-hover/route:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost-muted"
-                    size="icon-xs"
-                    aria-label={gt`Remove ${{ route: label }} route`}
-                    onClick={onRemove}
-                  />
-                }
-              >
-                <XIcon className="size-3" />
-              </TooltipTrigger>
-              <TooltipPopup side="top">
-                <T>Remove route</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={gt`Remove ${{ route: label }} route`}
+                  onClick={onRemove}
+                />
+              }
+              label={
+                <>
+                  <T>Remove route</T>
+                </>
+              }
+            >
+              <XIcon className="size-3" />
+            </SharedTooltipTrigger>
           </div>
         ) : null}
       </div>

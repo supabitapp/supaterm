@@ -34,7 +34,6 @@ import { tickTextContent } from "~/lib/tickTextContent";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { InlineButton } from "../ui/button";
 import { PopoverTrigger } from "../ui/popover";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   type BackgroundTaskOutputHandle,
   BackgroundTaskOutputPopover,
@@ -42,12 +41,14 @@ import {
   BackgroundWorkIcon,
   BackgroundWorkTitle,
   type BackgroundWorkTitleAction,
+  RemoteSubagentOpenButton,
   type WatchedPullRequest,
 } from "./BackgroundWork";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ThreadNowItem } from "./ThreadNow";
 import { msg, T, Var } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function extensionStatusBannerItem(
   statuses: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]>,
@@ -236,6 +237,7 @@ export function backgroundWorkNowItem(
     const subagent = item?.type === "subagent" ? item : undefined;
     return {
       task,
+      remoteChild: subagent?.remoteChild,
       activity: subagent?.progress?.replace(/\s+/gu, " ").trim() || null,
       startedAtMs: item?.startedAt ? DateTime.toEpochMillis(item.startedAt) : null,
       updatedAtMs: subagent ? DateTime.toEpochMillis(subagent.updatedAt) : 0,
@@ -341,11 +343,17 @@ export function backgroundWorkNowItem(
             className="tabular-nums"
           />
         )}
-        {onlyChildThreadId === undefined ? null : (
+        {onlyChildThreadId !== undefined ? (
           <InlineButton tone="muted" onClick={() => onOpenThread(onlyChildThreadId)}>
             <T context="verb, opens the subagent thread">Open</T>
           </InlineButton>
-        )}
+        ) : only?.remoteChild !== undefined ? (
+          <RemoteSubagentOpenButton
+            parentRef={{ environmentId: input.environmentId, threadId: input.threadId }}
+            remoteChild={only.remoteChild}
+            title={only.task.label}
+          />
+        ) : null}
         <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
           {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
         </InlineButton>
@@ -370,21 +378,21 @@ export function branchMismatchBannerItem(
 ): ComposerBannerStackItem {
   const { mismatch } = input;
   const branchTooltip = (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <code className="min-w-0 truncate font-medium text-foreground">
-            {mismatch.threadBranch}
-          </code>
-        }
-      />
-      <TooltipPopup side="top">
-        <T>
-          This thread last ran on <Var>{mismatch.threadBranch}</Var>. Sending will continue on{" "}
-          <Var>{mismatch.currentBranch}</Var>.
-        </T>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <code className="min-w-0 truncate font-medium text-foreground">
+          {mismatch.threadBranch}
+        </code>
+      }
+      label={
+        <>
+          <T>
+            This thread last ran on <Var>{mismatch.threadBranch}</Var>. Sending will continue on{" "}
+            <Var>{mismatch.currentBranch}</Var>.
+          </T>
+        </>
+      }
+    />
   );
   return {
     id: `branch-mismatch:${input.mismatchKey}`,

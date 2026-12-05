@@ -12,10 +12,22 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOBILE_MOTION } from "../../lib/designTokens";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { FabTopContext } from "./FabScrollContext";
 
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { useGT } from "gt-react-native";
+
+/** Where the bottom notice slot sits: above the workspace's bars and the New thread FAB. */
+export function useNoticeBottom() {
+  const insets = useSafeAreaInsets();
+  const workspace = useWorkspaceTabControls();
+  const fabTop = use(FabTopContext);
+  return Math.max(
+    workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12,
+    fabTop === undefined ? 0 : fabTop + 12,
+  );
+}
 
 export function SwipeableNotice(props: {
   readonly label: string;
@@ -24,8 +36,6 @@ export function SwipeableNotice(props: {
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const insets = useSafeAreaInsets();
-  const workspace = useWorkspaceTabs();
   const reduceMotion = useReduceMotion();
   const exitTiming = {
     duration: MOBILE_MOTION.exit,
@@ -37,9 +47,10 @@ export function SwipeableNotice(props: {
     easing: Easing.out(Easing.cubic),
     reduceMotion,
   };
-  const bottom = workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12;
+  const bottom = useNoticeBottom();
   const translation = useSharedValue(0);
   const height = useSharedValue(0);
+  const { onDismiss } = props;
 
   const gesture = usePanGesture({
     activeOffsetY: [-10, 10],
@@ -50,12 +61,12 @@ export function SwipeableNotice(props: {
     onDeactivate: (event) => {
       if (
         !event.canceled &&
-        (event.translationY > height.value * 0.4 ||
+        (event.translationY > height.get() * 0.4 ||
           (event.velocityY > 600 && event.translationY > 0))
       ) {
         translation.set(
-          withTiming(bottom + height.value, exitTiming, (finished) => {
-            if (finished) runOnJS(props.onDismiss)();
+          withTiming(bottom + height.get(), exitTiming, (finished) => {
+            if (finished) runOnJS(onDismiss)();
           }),
         );
       } else {

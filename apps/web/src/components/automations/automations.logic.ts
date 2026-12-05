@@ -1,3 +1,5 @@
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
   isListedThreadLineage,
@@ -67,18 +69,23 @@ export function matchesAutomationScope(
 export interface AutomationsSearch {
   readonly project?: string;
   readonly machine?: string;
-  readonly environmentId?: EnvironmentId;
-  readonly taskId?: ScheduledTaskId;
+  readonly environmentId?: EnvironmentId | undefined;
+  readonly taskId?: ScheduledTaskId | undefined;
 }
 
+const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
+const decodeScheduledTaskId = Schema.decodeUnknownOption(ScheduledTaskId);
+
 export function validateAutomationsSearch(raw: Record<string, unknown>): AutomationsSearch {
+  // A present but invalid key decodes to explicit undefined so the router's search merge cannot
+  // keep the raw value; an absent key stays absent.
   return {
     ...automationsScopeSearch(validateSettingsScopeSearch(raw)),
-    ...(typeof raw.environmentId === "string" && raw.environmentId.trim()
-      ? { environmentId: EnvironmentId.make(raw.environmentId) }
+    ...(Object.hasOwn(raw, "environmentId")
+      ? { environmentId: Option.getOrUndefined(decodeEnvironmentId(raw.environmentId)) }
       : {}),
-    ...(typeof raw.taskId === "string" && raw.taskId.trim()
-      ? { taskId: ScheduledTaskId.make(raw.taskId) }
+    ...(Object.hasOwn(raw, "taskId")
+      ? { taskId: Option.getOrUndefined(decodeScheduledTaskId(raw.taskId)) }
       : {}),
   };
 }
@@ -147,9 +154,11 @@ export function scheduleSummary(
           );
     return resolve(msg`Every ${{ count: minutes }} min`);
   }
-  const weekdays = schedule.weekdays ?? [];
+  const weekdays = [...new Set(schedule.weekdays ?? [])]
+    .filter((day) => day >= 0 && day <= 6)
+    .toSorted((a, b) => a - b);
   const days =
-    weekdays.length === 0
+    weekdays.length === 0 || weekdays.length === 7
       ? resolve(msg("Daily"))
       : weekdays.length === 5 && weekdays.every((day) => day >= 1 && day <= 5)
         ? resolve(msg("Weekdays"))
@@ -368,7 +377,13 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
 
 export function changeDraftProject(draft: DraftState, projectId: string): DraftState {
   if (projectId === draft.projectId) return draft;
-  return { ...unbindDraftFromThread(draft), projectId, repositories: undefined };
+  return {
+    ...unbindDraftFromThread(draft),
+    projectId,
+    repositories: undefined,
+    baseRef: "",
+    existingWorktreePath: "",
+  };
 }
 
 /** Threads a task can move to. The current one is left out; the picker always shows it. */

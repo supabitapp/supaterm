@@ -2,7 +2,7 @@ import { trimOptionalString } from "@supaterm/source-control-core/server/pullReq
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { PositiveInt, TrimmedNonEmptyString } from "@supaterm/contracts";
+import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@supaterm/contracts";
 
 export interface NormalizedBitbucketPullRequestRecord {
   readonly number: number;
@@ -33,7 +33,7 @@ export const BitbucketRepositoryRefSchema = Schema.Struct({
 export const BitbucketPullRequestBranchSchema = Schema.Struct({
   repository: Schema.optional(Schema.NullOr(BitbucketRepositoryRefSchema)),
   branch: Schema.Struct({
-    name: TrimmedNonEmptyString,
+    name: GitRefName,
   }),
   commit: Schema.optional(
     Schema.NullOr(Schema.Struct({ hash: Schema.optional(Schema.NullOr(Schema.String)) })),

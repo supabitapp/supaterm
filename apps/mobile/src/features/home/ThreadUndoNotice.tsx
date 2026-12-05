@@ -1,5 +1,5 @@
-import { SwipeableNotice } from "./SwipeableNotice";
-import { useState } from "react";
+import { SwipeableNotice, useNoticeBottom } from "./SwipeableNotice";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Toast } from "../../components/ui/Toast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
@@ -24,16 +24,41 @@ const NOTICE_CONTENT = {
   },
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
+/**
+ * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
+ * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
+ * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
+ */
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
   readonly onOpenThread: OpenThread;
+  readonly onClearanceChange: (clearance: number) => void;
 }) {
   const notice = useThreadUndoNotice();
+  const bottom = useNoticeBottom();
+  const pillHeight = useRef<number | null>(null);
+  const reportClearance = (slotBottom: number) =>
+    props.onClearanceChange(pillHeight.current === null ? 0 : slotBottom + pillHeight.current + 8);
+  const slotMoved = useEffectEvent(reportClearance);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the slot moves with the keyboard and bars without the pill relaying out, so the list's clearance follows it here
+  useEffect(() => {
+    if (pillHeight.current !== null) slotMoved(bottom);
+  }, [bottom]);
   // Replacing a notice must also cancel the native gesture tracking the old one.
   const [instance, setInstance] = useState({ notice, key: 0 });
   if (instance.notice !== notice) setInstance({ notice, key: instance.key + 1 });
   if (!props.visible) return null;
-  if (notice === null) return <HostPressurePill onOpenThread={props.onOpenThread} />;
+  if (notice === null) {
+    return (
+      <HostPressurePill
+        onOpenThread={props.onOpenThread}
+        onCollapsedHeightChange={(height) => {
+          pillHeight.current = height;
+          reportClearance(bottom);
+        }}
+      />
+    );
+  }
   return <SwipeableUndoNotice key={instance.key} notice={notice} />;
 }
 

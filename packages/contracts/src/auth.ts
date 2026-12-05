@@ -212,9 +212,7 @@ export const AuthMcpClientAccess = Schema.Literals([
 export type AuthMcpClientAccess = typeof AuthMcpClientAccess.Type;
 
 /** The scopes a session approved or linked at `access` holds. */
-export const mcpClientScopes = (
-  access: AuthMcpClientAccess,
-): ReadonlyArray<AuthEnvironmentScope> =>
+export const mcpClientScopes = (access: AuthMcpClientAccess): ReadonlyArray<AuthEnvironmentScope> =>
   access === "read-only"
     ? [AuthOrchestrationReadScope]
     : access === "full-access"

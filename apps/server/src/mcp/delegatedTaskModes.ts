@@ -5,9 +5,9 @@ import {
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
   type ProviderInteractionMode,
-  type RuntimeMode,
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
+  type RuntimeMode,
 } from "@supaterm/contracts";
 import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessionConfig";
 import * as Effect from "effect/Effect";
@@ -90,13 +90,20 @@ export function resolveInteractionMode(
     : Effect.succeed(resolved);
 }
 
+/** True for the option that sets an agent's own session mode. */
 const isAgentModePick = (
   selection: ProviderOptionSelection,
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
 ) =>
+  // The adapter applies the synthetic mode id whether or not the probe advertised it.
   selection.id === ACP_SESSION_MODE_OPTION_ID ||
   descriptors.some((descriptor) => descriptor.id === selection.id && descriptor.role === "mode");
 
+/**
+ * An agent's own session mode can skip the approvals a runtime mode asks for, and Supaterm cannot rank
+ * it against one. So only a full-access caller may pick one. `held` is the selection the caller
+ * already runs with or the thread already has; repeating it grants nothing new.
+ */
 export function refuseAgentModePick(input: {
   readonly callerRuntimeMode: RuntimeMode;
   readonly picked: ReadonlyArray<ProviderOptionSelection> | undefined;
@@ -119,6 +126,14 @@ export function refuseAgentModePick(input: {
       );
 }
 
+/** `options` without the agent's own mode, for work that starts where only full access may pick one. */
+export const withoutAgentModePicks = (
+  options: ReadonlyArray<ProviderOptionSelection> | undefined,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor>,
+): ReadonlyArray<ProviderOptionSelection> | undefined =>
+  options?.filter((selection) => !isAgentModePick(selection, descriptors));
+
+/** Every option a provider instance advertises, across its models. */
 export const providerOptionDescriptors = (
   provider:
     | {

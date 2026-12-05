@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { m } from "../i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import {
   scopeProjectRef,
@@ -15,6 +17,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { effectiveShortcutsForCommand } from "../keybindings";
 import {
   planNextReopen,
+  issuesSearchForRestore,
   pullRequestsSearchForRestore,
   reopenClosedView,
 } from "../reopenClosedView";
@@ -41,6 +44,7 @@ import {
 } from "../threadRoutes";
 import { toastManager } from "./ui/toast";
 import { readIssueListPreferences } from "./issue/issueListPreferences";
+import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { newestClosedPaneAt, useChatPaneStore } from "../chatPanes/store";
 import { isChatPaneWorkspaceMounted } from "../chatPanes/actions";
 import { focusedPane } from "../chatPanes/layout";
@@ -173,17 +177,20 @@ export function ReopenClosedViewShortcut() {
     if (router.history.location !== request.location) return;
 
     let destination;
-    if (globalPullRequests) {
+    if (globalPullRequests || globalIssues) {
       const selected = selectSelectedRightPanelSurface(
         useRightPanelStore.getState().byThreadKey,
         ref,
       );
-      destination = linkOptions({
-        to: "/pull-requests",
-        search: (previous) => pullRequestsSearchForRestore(previous, selected),
-      });
-    } else if (globalIssues) {
-      destination = linkOptions({ to: "/issues", search: readIssueListPreferences() });
+      destination = globalPullRequests
+        ? linkOptions({
+            to: "/pull-requests",
+            search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
+          })
+        : linkOptions({
+            to: "/issues",
+            search: issuesSearchForRestore(readIssueListPreferences(), selected),
+          });
     } else {
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
       destination =
@@ -227,7 +234,7 @@ export function ReopenClosedViewShortcut() {
         toastManager.add({
           type: "error",
           title: gt`Could not reopen view`,
-          description: error instanceof Error ? error.message : String(error),
+          description: thrownErrorMessage(error, m) ?? String(error),
         });
       });
   });

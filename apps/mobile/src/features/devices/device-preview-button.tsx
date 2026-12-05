@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
+import { Select, T, useGT, Var, plural, part } from "gt-react-native";
 
 export function DevicePreviewButton(props: {
   readonly count: number;
@@ -38,9 +38,9 @@ export function DevicePreviewButton(props: {
       {!compact ? (
         <AppText className="font-supaterm-medium text-xs text-foreground">
           <T>
-            <Plural n={props.count} _1="One device open">
+            <Select value={props.count === 1 ? "singular" : "other"} singular="One device open">
               <Var>{props.count}</Var> devices open
-            </Plural>
+            </Select>
           </T>
         </AppText>
       ) : props.count > 1 ? (

@@ -2,7 +2,6 @@ import { expect, it } from "vite-plus/test";
 import { resolveThreadListV2RowStatusLabel } from "./thread-list-row-status";
 
 const state = {
-  environmentConnected: true,
   isUnread: false,
   goalActive: false,
   mutedClassName: "text-drawer-foreground-muted",
@@ -16,20 +15,22 @@ it.each([
   ["failed", "Failed"],
   ["limited", "Limited"],
   ["ready", undefined],
-] as const)("replaces cached %s status until the environment connects", (status, label) => {
-  expect(
-    resolveThreadListV2RowStatusLabel({
-      ...state,
-      status,
-      environmentConnected: false,
-      isUnread: true,
-      goalActive: true,
-    }),
-  ).toEqual({ label: "Connecting", className: state.mutedClassName });
+] as const)("labels a %s row %s", (status, label) => {
   expect(resolveThreadListV2RowStatusLabel({ ...state, status })?.label).toBe(label);
 });
 
-it("restores goal and unread completion labels when connected", () => {
+it.each([
+  ["connecting", "Connecting"],
+  ["reconnecting", "Reconnecting"],
+  ["offline", "Offline"],
+] as const)("names cached running work's %s environment", (status, label) => {
+  expect(resolveThreadListV2RowStatusLabel({ ...state, status, isUnread: true })).toEqual({
+    label,
+    className: state.mutedClassName,
+  });
+});
+
+it("labels an active goal and an unread completion", () => {
   expect(
     resolveThreadListV2RowStatusLabel({ ...state, status: "working", goalActive: true })?.label,
   ).toBe("Goal");

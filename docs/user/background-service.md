@@ -16,6 +16,9 @@ run these commands on the machine that will host Supaterm:
 | Restart                         | `supaterm service restart`   |
 | Stop and remove from startup    | `supaterm service uninstall` |
 
+The service never writes a pairing code to its log. To connect a device, run
+`supaterm pair` on the host.
+
 Uninstalling the service leaves your projects, threads, and settings intact.
 Running `supaterm service install` again repairs a service that `supaterm service status`
 reports as broken.

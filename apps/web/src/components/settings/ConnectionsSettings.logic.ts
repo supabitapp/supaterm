@@ -1,8 +1,11 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
+import type { TimestampFormat } from "@supaterm/contracts/settings";
 
 import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import type { PairingRouteHints } from "@supaterm/shared/remote";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import {
   isLoopbackHostname,
   type ServerClientSessionRecord,
@@ -177,8 +180,8 @@ export function resolveLocalVersionStatusLabel(
 export type QrEndpointOption = {
   readonly id: string;
   /**
-   * Stable per endpoint *type* (endpointDefaultPreferenceKey). Multiple
-   * endpoints can share one, so it is only used to match the saved default.
+   * Unique for VPN addresses, otherwise stable per endpoint *type*
+   * (endpointDefaultPreferenceKey). Only used to match the saved default.
    */
   readonly preferenceKey: string;
   readonly qrShareable: boolean;
@@ -218,17 +221,8 @@ export async function applyWslEnableSelection(input: {
   return await bridge.setWslBackendEnabled(true);
 }
 
-const accessTimestampFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export function formatAccessTimestamp(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return accessTimestampFormatter.format(parsed);
+export function formatAccessTimestamp(value: string, timestampFormat: TimestampFormat): string {
+  return formatDateTimeTimestamp(value, timestampFormat) || value;
 }
 
 export function parseManualDesktopSshTarget(input: {
@@ -294,7 +288,8 @@ export function formatDesktopSshConnectionError(
   resolve: MessageResolver = m,
 ): string {
   const fallback = resolve(msg("Failed to connect SSH host."));
-  const rawMessage = error instanceof Error ? error.message : fallback;
+  const rawMessage =
+    error instanceof Error ? (thrownErrorMessage(error, resolve) ?? error.message) : fallback;
   const withoutIpcPrefix = rawMessage.replace(
     /^Error invoking remote method 'desktop:ensure-ssh-environment':\s*/u,
     "",
@@ -414,6 +409,9 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   }
   if (endpoint.id.startsWith("tailscale-ip:")) {
     return "tailscale:ip:http";
+  }
+  if (endpoint.id.startsWith("vpn-ip:")) {
+    return endpoint.id;
   }
 
   let scheme = "unknown";

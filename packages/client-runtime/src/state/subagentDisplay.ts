@@ -44,8 +44,17 @@ export function subagentGroupSummary(
   };
 }
 
+const SUBAGENT_STATUS_COUNTS = {
+  working: ({ count }: { count: number }) => msg`${{ count }} working`,
+  done: ({ count }: { count: number }) => msg`${{ count }} done`,
+  failed: ({ count }: { count: number }) => msg`${{ count }} failed`,
+  stopped: ({ count }: { count: number }) => msg`${{ count }} stopped`,
+  idle: ({ count }: { count: number }) => msg`${{ count }} idle`,
+};
+
 export function summarizeSubagentStatuses(
   statuses: ReadonlyArray<OrchestrationV2TurnItemStatus>,
+  resolve: M = mFallback,
 ): string {
   const counts = { working: 0, done: 0, failed: 0, stopped: 0, idle: 0 };
   for (const status of statuses) {
@@ -57,7 +66,7 @@ export function summarizeSubagentStatuses(
   }
   return (Object.keys(counts) as Array<keyof typeof counts>)
     .filter((key) => counts[key] > 0)
-    .map((key) => `${counts[key]} ${key}`)
+    .map((key) => resolve(SUBAGENT_STATUS_COUNTS[key]({ count: counts[key] })))
     .join(" · ");
 }
 

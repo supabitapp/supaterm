@@ -26,12 +26,50 @@ export const SUPATERM_PIERRE_ICONS = {
     "tsconfig.json": "file-tree-builtin-typescript",
     "agents.md": "supaterm-file-icon-agents",
     "pnpm-lock.yaml": "supaterm-file-icon-pnpm",
+    "pnpm-lock.yml": "supaterm-file-icon-pnpm",
     "pnpm-workspace.yaml": "supaterm-file-icon-pnpm",
+    "pnpm-workspace.yml": "supaterm-file-icon-pnpm",
+    "pnpmfile.js": "supaterm-file-icon-pnpm",
+    "pnpmfile.cjs": "supaterm-file-icon-pnpm",
+    "mix.lock": "supaterm-file-icon-elixir",
+    "vitest.config.js": "supaterm-file-icon-vitest",
+    "vitest.config.ts": "supaterm-file-icon-vitest",
+    "vitest.config.mjs": "supaterm-file-icon-vitest",
+    "vitest.config.mts": "supaterm-file-icon-vitest",
+    "vitest.config.cjs": "supaterm-file-icon-vitest",
+    "vitest.config.cts": "supaterm-file-icon-vitest",
+    "vitest.workspace.js": "supaterm-file-icon-vitest",
+    "vitest.workspace.ts": "supaterm-file-icon-vitest",
+    "vitest.workspace.mjs": "supaterm-file-icon-vitest",
+    "vitest.workspace.mts": "supaterm-file-icon-vitest",
+    "rolldown.config.js": "supaterm-file-icon-rolldown",
+    "rolldown.config.ts": "supaterm-file-icon-rolldown",
+    "rolldown.config.mjs": "supaterm-file-icon-rolldown",
+    "rolldown.config.mts": "supaterm-file-icon-rolldown",
+    "rolldown.config.cjs": "supaterm-file-icon-rolldown",
+    "rolldown.config.cts": "supaterm-file-icon-rolldown",
+    ".oxlintrc.jsonc": "file-tree-builtin-oxc",
+    "oxlint.config.ts": "file-tree-builtin-oxc",
+    "oxlint.config.mts": "file-tree-builtin-oxc",
+    ".oxfmtrc.json": "file-tree-builtin-oxc",
+    ".oxfmtrc.jsonc": "file-tree-builtin-oxc",
+    "oxfmt.config.ts": "file-tree-builtin-oxc",
+    "oxfmt.config.mts": "file-tree-builtin-oxc",
   },
   byFileExtension: {
     ...Object.fromEntries(
       VIDEO_FILE_EXTENSIONS.map((extension) => [extension, "supaterm-file-icon-video"]),
     ),
+    "test.js": "supaterm-file-icon-javascript-test",
+    "spec.js": "supaterm-file-icon-javascript-test",
+    "test.jsx": "supaterm-file-icon-javascript-test",
+    "spec.jsx": "supaterm-file-icon-javascript-test",
+    "test.ts": "supaterm-file-icon-typescript-test",
+    "spec.ts": "supaterm-file-icon-typescript-test",
+    "test.tsx": "supaterm-file-icon-typescript-test",
+    "spec.tsx": "supaterm-file-icon-typescript-test",
+    m: "supaterm-file-icon-objc",
+    mm: "supaterm-file-icon-objc",
     pdf: "supaterm-file-icon-pdf",
     doc: "supaterm-file-icon-word",
     docx: "supaterm-file-icon-word",
@@ -112,10 +150,9 @@ const LANGUAGE_FILE_NAMES: Record<string, string> = {
 
 export function syntheticFileNameForLanguageId(languageId: string): string {
   const normalized = languageId.toLowerCase();
-  return (
-    LANGUAGE_FILE_NAMES[normalized] ??
-    `file.${LANGUAGE_EXTENSION_ALIASES[normalized] ?? normalized}`
-  );
+  const lookup = (names: Record<string, string>) =>
+    Object.hasOwn(names, normalized) ? names[normalized] : undefined;
+  return lookup(LANGUAGE_FILE_NAMES) ?? `file.${lookup(LANGUAGE_EXTENSION_ALIASES) ?? normalized}`;
 }
 
 export function resolvePierreIconForEntry(
@@ -124,15 +161,21 @@ export function resolvePierreIconForEntry(
   mimeType?: string,
 ): PierreIconResolution | null {
   if (kind === "directory") return null;
-  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", pathValue);
+  const icon = resolveFileIcon(pathValue);
   if (icon?.name === "file-tree-builtin-image" && icon.token === undefined)
     return { ...icon, token: "image" };
   return icon?.token === "default" && mimeType
-    ? completeIconResolver.resolveIcon(
-        "file-tree-icon-file",
-        fileIconPathForMimeType(pathValue, mimeType),
-      )
+    ? resolveFileIcon(fileIconPathForMimeType(pathValue, mimeType))
     : icon;
+}
+
+function resolveFileIcon(pathValue: string) {
+  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", pathValue);
+  // @pierre/trees reads extensions from plain objects, so `.constructor` resolves to Object.prototype.
+  const token: unknown = icon?.token;
+  return token === undefined || typeof token === "string"
+    ? icon
+    : completeIconResolver.resolveIcon("file-tree-icon-file", "file");
 }
 
 const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {

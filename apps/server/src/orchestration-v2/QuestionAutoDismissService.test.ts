@@ -30,7 +30,7 @@ import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(Layer.mergeAll(layerDatabase, NodeCrypto.layer))),
   ProviderReplayHarness.layerWithRegistry(
     { name: "question-auto-dismiss" },
     ProviderAdapterRegistry.layerFromAdapters([]),

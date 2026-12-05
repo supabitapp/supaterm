@@ -87,8 +87,14 @@ vi.mock(import("./ui/toast"), async (original) => {
 });
 
 import { useClosedViewStore } from "../closedViewStore";
-import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  ISSUES_PANEL_REF,
+  PULL_REQUESTS_PANEL_REF,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import { writePullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
 
 const ref = { environmentId: "remote", threadId: "thread-1" } as ScopedThreadRef;
@@ -371,6 +377,106 @@ describe("root reopen shortcut", () => {
     },
   );
 
+  it("includes the reopened issue selection in the /issues URL", async () => {
+    setup();
+    const issueSurface = {
+      id: "issue:remote:project-1:github:github.com:supabitapp/supaterm:42" as const,
+      kind: "issue" as const,
+      environmentId: "remote",
+      projectId: "project-1",
+      tracker: "github",
+      host: "github.com",
+      scope: "supabitapp/supaterm",
+      key: "42",
+    };
+    useClosedViewStore.getState().remember({
+      kind: "panel-tab",
+      threadRef: ISSUES_PANEL_REF,
+      surface: issueSurface,
+    });
+    await using _view = await renderShortcut();
+
+    await act(() => {
+      press();
+    });
+
+    expect(state.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/issues",
+        search: expect.objectContaining({
+          selectedEnvironmentId: "remote",
+          selectedProjectId: "project-1",
+          selectedHost: "github.com",
+          tracker: "github",
+          scope: "supabitapp/supaterm",
+          key: "42",
+        }),
+      }),
+    );
+  });
+
+  it("reopens a closed pull request tab from another route with saved list preferences and no foreign search params", async () => {
+    setup();
+    window.localStorage.removeItem("supaterm.pullRequests.preferences");
+    using _cleanup = {
+      [Symbol.dispose]: () => window.localStorage.removeItem("supaterm.pullRequests.preferences"),
+    };
+    writePullRequestListPreferences({ involvement: "reviewing", state: "merged" });
+    useClosedViewStore.getState().remember({
+      kind: "panel-tab",
+      threadRef: PULL_REQUESTS_PANEL_REF,
+      surface: {
+        id: "pull-request:remote:project-1:github.com:supabitapp/supaterm#42",
+        kind: "pull-request",
+        environmentId: "remote",
+        projectId: "project-1",
+        host: "github.com",
+        repository: "supabitapp/supaterm",
+        number: 42,
+      },
+    });
+
+    const history = createMemoryHistory({
+      initialEntries: [
+        "/issues?who=assigned&status=closed&q=login&host=linear.app&tracker=linear&scope=ENG&key=ENG-12",
+      ],
+    });
+    const root = createRootRoute({
+      component: () => (
+        <>
+          <ReopenClosedViewShortcut />
+          <Outlet />
+        </>
+      ),
+    });
+    const router = createRouter({
+      history,
+      routeTree: root.addChildren([
+        createRoute({ getParentRoute: () => root, path: "issues" }),
+        createRoute({ getParentRoute: () => root, path: "pull-requests" }),
+      ]),
+    });
+    state.navigate.mockImplementation(router.navigate);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    // The test supplies its own routes and history.
+    await using _view = await render(<RouterProvider router={router} />, { router: false });
+
+    await act(() => {
+      press();
+    });
+
+    expect(router.state.location.pathname).toBe("/pull-requests");
+    expect(router.state.location.search).toEqual({
+      involvement: "reviewing",
+      state: "merged",
+      repository: "supabitapp/supaterm",
+      number: 42,
+      selectedProjectId: "project-1",
+      selectedHost: "github.com",
+      selectedEnvironmentId: "remote",
+    });
+  });
+
   it("always forwards workspace focus, the layout toggles, panel new and close, pane focus, address-bar focus and zoom out of a focused desktop browser", async () => {
     setup();
     await using _view = await renderShortcut();
@@ -386,6 +492,7 @@ describe("root reopen shortcut", () => {
       f6("workspace.focusPrevious", false, true),
       expect.objectContaining({ command: "sidebar.toggle" }),
       expect.objectContaining({ command: "rightPanel.toggle" }),
+      expect.objectContaining({ command: "rightPanel.toggleMaximized" }),
       expect.objectContaining({ command: "rightPanel.new" }),
       expect.objectContaining({ command: "rightPanel.close" }),
       ...PANE_FOCUS_KEYBINDING_COMMANDS.map((command) => expect.objectContaining({ command })),
@@ -396,5 +503,28 @@ describe("root reopen shortcut", () => {
       expect.objectContaining({ command: "preview.resetZoom" }),
       expect.objectContaining({ command: "preview.find" }),
     ]);
+  });
+
+  it("waits to reopen a closed tab while a confirmation dialog is open", async () => {
+    setup();
+    const id = useClosedViewStore.getState().remember({
+      kind: "panel-tab",
+      threadRef: ref,
+      surface: { kind: "files", id: "files" },
+    });
+    await using view = await renderShortcut();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "alertdialog");
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    dialog.append(cancel);
+    view.append(dialog);
+    cancel.focus();
+
+    const event = await act(() => press(cancel));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([id]);
   });
 });

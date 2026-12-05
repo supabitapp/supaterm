@@ -1,7 +1,7 @@
 import { AuthAccessWriteScope } from "@supaterm/contracts";
 import { CopyIcon, NetworkIcon, PowerIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { msg, useGT } from "gt-react";
 
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { useUpdateEnvironmentSettings } from "../hooks/useSettings";
@@ -47,7 +47,11 @@ export function useCommandPaletteTailnetItems(): ReadonlyArray<CommandPaletteAct
       searchTerms: ["tailscale", "tailnet", "address", "url", "copy", "ts.net"],
       icon: <CopyIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await writeTextToClipboard(address, "Tailscale address");
+        await writeTextToClipboard(address, {
+          target: "Tailscale address",
+          unavailableMessage: msg("Clipboard API is unavailable while copying Tailscale address."),
+          failureMessage: msg("Failed to copy Tailscale address to the clipboard."),
+        });
       },
     });
   }

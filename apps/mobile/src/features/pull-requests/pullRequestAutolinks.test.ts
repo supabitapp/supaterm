@@ -1,4 +1,8 @@
 import { changeRequestReferenceAutolinker } from "@supaterm/client-runtime/pull-request-markdown";
+import {
+  markdownTaskMarkerOffset,
+  setMarkdownTaskChecked,
+} from "@supaterm/shared/markdownTaskList";
 import { describe, expect, it } from "vite-plus/test";
 
 import { nativePullRequestMarkdown } from "./pullRequestAutolinks";
@@ -66,5 +70,27 @@ describe("nativePullRequestMarkdown", () => {
     );
     const marker = native.markdown.lastIndexOf("[ ]");
     expect(native.sourceOffset(marker)).toBe(text.lastIndexOf("[ ]"));
+  });
+
+  it("keeps rewrites and task offsets aligned after a leading BOM", () => {
+    const text = "\uFEFF[:+1: see](https://x.test) Fixes #12 :tada:\n- [ ] next";
+    const native = nativePullRequestMarkdown(text, github, true);
+    expect(native.markdown).toBe(
+      "[👍 see](https://x.test) Fixes [#12](https://github.com/team/repo/issues/12) 🎉\n- [ ] next",
+    );
+    const marker = native.markdown.lastIndexOf("[ ]");
+    expect(native.sourceOffset(marker)).toBe(text.lastIndexOf("[ ]"));
+  });
+
+  it("hands the native renderer a BOM-prefixed task list it parses as tasks", () => {
+    const body = "\uFEFF- [ ] a\n- [ ] b\n";
+    for (const autolinks of [github, null]) {
+      const native = nativePullRequestMarkdown(body, autolinks, false);
+      expect(native.markdown).toBe("- [ ] a\n- [ ] b\n");
+      const offset = markdownTaskMarkerOffset(native.markdown, 1, "b", true);
+      expect(setMarkdownTaskChecked(body, native.sourceOffset(offset ?? -1), true)).toBe(
+        "\uFEFF- [ ] a\n- [x] b\n",
+      );
+    }
   });
 });

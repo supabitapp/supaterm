@@ -3,7 +3,8 @@ import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { OlderDoneScope } from "@supaterm/client-runtime/state/threads";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { useMessages } from "gt-react-native";
+import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
+import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -13,6 +14,7 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
+  resolveThreadListV2SnoozePresetsByEnvironment,
   threadListInboxReturns,
   threadListV2LayoutTime,
 } from "./threadListV2";
@@ -27,6 +29,24 @@ function useKeySet(newlineSeparatedKeys: string): ReadonlySet<string> {
     () => new Set(newlineSeparatedKeys.length === 0 ? [] : newlineSeparatedKeys.split("\n")),
     [newlineSeparatedKeys],
   );
+}
+
+export function useThreadListV2SnoozePresets(
+  settings: ReadonlyMap<EnvironmentId, ReadonlyArray<SnoozePresetSetting> | undefined>,
+  now: string,
+) {
+  const resolve = useMessages();
+  const locale = useLocale();
+  const minute = threadListMinute(now);
+  const presetsByEnvironment = useMemo(
+    () => resolveThreadListV2SnoozePresetsByEnvironment(settings, minute, resolve, locale),
+    [settings, minute, resolve, locale],
+  );
+  return { locale, presetsByEnvironment };
+}
+
+function threadListMinute(now: string) {
+  return `${now.slice(0, 16)}:00.000Z`;
 }
 
 type LayoutInput = Parameters<typeof buildThreadListV2Items>[0];
@@ -217,7 +237,7 @@ export function useThreadListV2(input: {
         workingShelfExpanded: input.workingShelfExpanded,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
-        snoozeLabelNow: `${input.now.slice(0, 16)}:00.000Z`,
+        snoozeLabelNow: threadListMinute(input.now),
         loadedEnvironmentIds: input.loadedEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,

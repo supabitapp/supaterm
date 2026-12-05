@@ -16,8 +16,10 @@ const state = vi.hoisted(() => ({
   pendingConnectionError: null as string | null,
   autoConnectAttempt: null as DevAutoConnectAttempt | null,
   canGoBack: true,
+  focused: true,
   goBack: vi.fn(),
   dispatch: vi.fn(),
+  haptics: vi.fn(),
   alert: vi.fn(),
   requestCameraPermission: vi.fn(async () => ({ granted: true })),
   onConnectPress: vi.fn<(url: string, environmentId?: EnvironmentId) => Promise<PairingOutcome>>(),
@@ -32,7 +34,7 @@ vi.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Light: "light" },
   NotificationFeedbackType: { Success: "success", Error: "error" },
   impactAsync: vi.fn(),
-  notificationAsync: vi.fn(),
+  notificationAsync: state.haptics,
 }));
 vi.mock("@react-navigation/native", () => ({
   StackActions: { replace: (name: string) => ({ type: "REPLACE", payload: { name } }) },
@@ -42,6 +44,7 @@ vi.mock("@react-navigation/native", () => ({
     canGoBack: () => state.canGoBack,
     goBack: state.goBack,
     dispatch: state.dispatch,
+    isFocused: () => state.focused,
     getParent: () => undefined,
     getState: () => ({ index: 0, routes: [{ name: "ConnectionsNew" }] }),
   }),
@@ -118,6 +121,7 @@ beforeEach(() => {
   state.pendingConnectionError = null;
   state.autoConnectAttempt = null;
   state.canGoBack = true;
+  state.focused = true;
 });
 
 afterEach(async () => {
@@ -258,6 +262,26 @@ describe("QR pairing", () => {
     await act(() => renderer!.unmount());
     renderer = undefined;
     expect(state.pendingConnectionError).toBe("Could not send the message.");
+  });
+
+  it("keeps the form open when a pairing finishes while another screen covers it", async () => {
+    const result = deferredResult();
+    state.onConnectPress.mockReturnValueOnce(result.promise);
+    state.onConnectPress.mockResolvedValue(PAIRED);
+    await mount();
+    await act(() => scanner()({ data: pairingUrl }));
+
+    state.focused = false;
+    await act(() => result.resolve(PAIRED));
+    expect(state.goBack).not.toHaveBeenCalled();
+    expect(state.dispatch).not.toHaveBeenCalled();
+    expect(state.haptics).not.toHaveBeenCalled();
+    expect(connectAction().loading).toBe(false);
+
+    state.focused = true;
+    await act(() => connectAction().onPress());
+    expect(state.haptics).toHaveBeenCalledExactlyOnceWith("success");
+    expect(state.goBack).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an empty QR code and reopens scanning", async () => {

@@ -65,6 +65,15 @@ span spent waiting for that connection, behind other SQL. That wait does not blo
 so subtract it before you blame a slow span on the query. Statements inside a transaction use its
 connection and do not carry these attributes.
 
+At trace level Info or above (the default), with timing enabled, the local trace file samples
+routine spans: SQLite, and spans marked with `routineSpan` from `@supaterm/shared/observability`
+(high-volume lookups and sweeps). A routine span that succeeds in under 10 ms without events is kept
+only when its own span ID ends in `00` (about one in 256). The key is per span, not per trace or
+parent, because background fibers share the server's boot trace and recurring ticks reuse one
+parent span. Counts and averages for these spans in the local file and Settings > Diagnostics are
+therefore a biased sample. `SUPATERM_TRACE_MIN_LEVEL=Debug` keeps everything. This sampling does not
+apply to OTLP export.
+
 An MCP request over HTTP has a `McpHttpServer.authenticateRequest` span that covers only admitting
 it: the credential check. The request runs after it, under the `McpServer.…/<method>` span, and each
 tool call has its own `mcp.tool.<name>` span that times it. That span's attributes name the tool,

@@ -177,6 +177,8 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
         android: {
           minWidth: 250,
           minHeight: 180,
+          minResizeWidth: 180,
+          minResizeHeight: 130,
           targetCellWidth: 4,
           targetCellHeight: 3,
           resizeMode: "both",
@@ -262,7 +264,8 @@ const config: ExpoConfig = {
       },
       NSLocalNetworkUsageDescription:
         "Allow Supaterm to connect to Supaterm servers on your local network or tailnet.",
-      NSPhotoLibraryAddUsageDescription: "Allow Supaterm to save images to your photo library.",
+      NSPhotoLibraryAddUsageDescription:
+        "Allow Supaterm to save images and videos to your photo library.",
       ITSAppUsesNonExemptEncryption: false,
       ...(process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1"
         ? {

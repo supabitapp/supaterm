@@ -156,6 +156,10 @@ it("asks environments that omit older done threads for their rows, with the call
   inputs.length = 0;
   registry.get(search.results(makeThreadSearchKey([envB], "needle")));
   expect(inputs).toEqual([[envB, { query: "needle" }]]);
+  inputs.length = 0;
+  // Message hits stay in the caller's projects without an older done cut too.
+  registry.get(search.results(makeThreadSearchKey([envB], "needle", scope)));
+  expect(inputs).toEqual([[envB, { query: "needle", projectIds: scope.projectIds }]]);
 
   registry.dispose();
 });

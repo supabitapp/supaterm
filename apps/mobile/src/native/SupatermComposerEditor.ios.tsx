@@ -16,6 +16,7 @@ import {
 import type { NativeSyntheticEvent, StyleProp, ViewProps, ViewStyle } from "react-native";
 import { StyleSheet } from "react-native";
 
+import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -146,6 +147,7 @@ export function ComposerEditor({
   ...props
 }: ComposerEditorProps) {
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const gt = useGT();
   const nativeRef = useRef<NativeComposerEditorRef>(null);
   const mostRecentEventCountRef = useRef(0);
@@ -186,9 +188,19 @@ export function ComposerEditor({
         theme,
         textColor: chipTextColor,
         resolve: messages,
+        locale,
       }),
     );
-  }, [inlineTokens, props.value, props.context, skillLabels, theme, chipTextColor, messages]);
+  }, [
+    inlineTokens,
+    props.value,
+    props.context,
+    skillLabels,
+    theme,
+    chipTextColor,
+    messages,
+    locale,
+  ]);
   // Every render resolves against the snapshot history, so a render whose
   // (value, selection) lags the acknowledged native state is stamped behind
   // the native revision and rejected by the editor instead of re-applying a

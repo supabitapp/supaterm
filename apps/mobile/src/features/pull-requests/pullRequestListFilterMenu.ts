@@ -2,7 +2,12 @@ import { msg, type Msg } from "gt-react-native";
 
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { m, type MessageResolver } from "../../i18n/messages";
-import type { PullRequestListControls } from "./pullRequestList";
+import {
+  distinctIgnoringCase,
+  includesIgnoringCase,
+  toggledPullRequestLabels,
+  type PullRequestListControls,
+} from "./pullRequestList";
 
 const STATES = {
   open: msg({ context: "pull request state filter" })`Open`,
@@ -69,8 +74,7 @@ export function createPullRequestListFilterMenu(
   resolve: MessageResolver = m,
 ) {
   const { value } = props;
-  const selectedLabels = value.filters.labels?.flat() ?? [];
-  const selectedLabelSet = new Set(selectedLabels);
+  const selectedLabels = distinctIgnoringCase(value.filters.labels?.flat() ?? []);
   const author = value.filters.author;
   const select = (event: string) => {
     let selection: unknown;
@@ -117,9 +121,7 @@ export function createPullRequestListFilterMenu(
         break;
       }
       case "label": {
-        const labels = selectedLabels.includes(next)
-          ? selectedLabels.filter((label) => label !== next)
-          : [...selectedLabels, next].slice(0, 10);
+        const labels = toggledPullRequestLabels(selectedLabels, next);
         props.onChange({
           ...value,
           filters: {
@@ -237,10 +239,11 @@ export function createPullRequestListFilterMenu(
       },
     },
   ];
-  const labels = [...new Set([...selectedLabels, ...props.labels])].slice(0, 60);
-  const authors = [
-    ...new Set([...(author && author !== "me" ? [author] : []), ...props.authors]),
-  ].slice(0, 60);
+  const labels = distinctIgnoringCase([...selectedLabels, ...props.labels]).slice(0, 60);
+  const authors = distinctIgnoringCase([
+    ...(author && author !== "me" ? [author] : []),
+    ...props.authors,
+  ]).slice(0, 60);
   const actions: MenuProps["actions"] = [
     {
       id: "environment",
@@ -279,11 +282,12 @@ export function createPullRequestListFilterMenu(
           state: selectedLabels.length ? "off" : "on",
         },
         ...labels.map((label) => {
-          const color = props.labelColors[label.toLowerCase()];
+          const key = label.toLowerCase();
+          const color = Object.hasOwn(props.labelColors, key) ? props.labelColors[key] : undefined;
           return {
             id: id("label", label),
             title: label,
-            state: selectedLabelSet.has(label) ? ("on" as const) : ("off" as const),
+            state: includesIgnoringCase(selectedLabels, label) ? ("on" as const) : ("off" as const),
             ...(color ? { image: "circle.fill", imageColor: color } : {}),
           };
         }),

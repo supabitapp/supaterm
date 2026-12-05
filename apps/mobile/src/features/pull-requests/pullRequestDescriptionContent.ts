@@ -1,3 +1,4 @@
+import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
 import type { PullRequestBodySegment } from "@supaterm/client-runtime/pull-request-markdown";
 import type { MarkdownNode } from "../../lib/markdownDocument";
 import { msg } from "gt-react-native";
@@ -47,10 +48,12 @@ export function pullRequestDescriptionContent(
       return;
     }
     if (segment.kind === "attachment" && !attachments.has(segment.url)) {
-      const name = new URL(segment.url).pathname.split("/").pop();
+      const name = mediaReferenceFileName({ kind: "url", url: segment.url });
       attachments.set(segment.url, {
         uri: segment.url,
-        caption: segment.media === "video" ? resolve(msg("Video")) : name || resolve(msg("Image")),
+        caption:
+          segment.label ||
+          (segment.media === "video" ? resolve(msg("Video")) : name || resolve(msg("Image"))),
         kind: segment.media,
       });
     }

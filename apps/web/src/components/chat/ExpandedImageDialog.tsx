@@ -11,7 +11,6 @@ import { OpenMediaLink } from "../media/OpenMediaLink";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { isContextMenuOpen } from "../../contextMenuFallback";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ZoomableImage, type ZoomableImageHandle } from "./ZoomableImage";
 import {
   type EditedImage,
@@ -27,6 +26,7 @@ import { registerThreadOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 import { useGT } from "gt-react";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
@@ -311,24 +311,22 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
               </span>
               {item.edit && !isVideo ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        ref={editButtonRef}
-                        aria-label={gt`Draw on image`}
-                        aria-pressed={editing}
-                        disabled={editStatus.saving}
-                        onClick={() => (editing ? cancelEdit() : setEditing(true))}
-                        size="icon-micro"
-                        variant={editing ? "default" : "overlay"}
-                      />
-                    }
-                  >
-                    <PencilIcon className="size-3" aria-hidden="true" />
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">{gt`Draw on image`}</TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      ref={editButtonRef}
+                      aria-label={gt`Draw on image`}
+                      aria-pressed={editing}
+                      disabled={editStatus.saving}
+                      onClick={() => (editing ? cancelEdit() : setEditing(true))}
+                      size="icon-micro"
+                      variant={editing ? "default" : "overlay"}
+                    />
+                  }
+                  label={gt`Draw on image`}
+                >
+                  <PencilIcon className="size-3" aria-hidden="true" />
+                </SharedTooltipTrigger>
               ) : null}
             </div>
           </div>

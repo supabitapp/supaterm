@@ -8,7 +8,8 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { Atom } from "effect/reactivity";
 
-import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
+import { m, type MessageResolver } from "../i18n/messages";
+import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
@@ -45,10 +46,13 @@ export function clearPendingThreadCreationOutcome(threadKey: string): void {
 }
 
 /** Launches show as preparing from Send, before the server's shell exists, until their first run. */
-export function withLaunchingThreads(input: {
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly launches: ReadonlyArray<QueuedThreadMessage>;
-}): ReadonlyArray<EnvironmentThreadShell> {
+export function withLaunchingThreads(
+  input: {
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+    readonly launches: ReadonlyArray<QueuedThreadMessage>;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<EnvironmentThreadShell> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
   for (const message of input.launches) {
@@ -64,7 +68,7 @@ export function withLaunchingThreads(input: {
     return asLaunchingThread(thread);
   });
   for (const launch of launchByKey.values()) {
-    const shell = pendingThreadCreationShell(launch);
+    const shell = pendingThreadCreationShell(launch, resolve);
     if (shell) threads.push(asLaunchingThread(shell));
   }
   return threads;
@@ -73,6 +77,7 @@ export function withLaunchingThreads(input: {
 /** Adapt the native queue format to the shared pending-thread presentation. */
 export function pendingThreadCreationShell(
   message: QueuedThreadMessage,
+  resolve: MessageResolver = m,
 ): EnvironmentThreadShell | null {
   const creation = message.creation;
   if (!creation || !message.modelSelection) return null;
@@ -80,7 +85,7 @@ export function pendingThreadCreationShell(
     environmentId: message.environmentId,
     threadId: message.threadId,
     projectId: creation.projectId,
-    title: deriveThreadTitleFromPrompt(message.text),
+    title: deriveUnsentThreadTitle(message, resolve),
     modelSelection: message.modelSelection,
     runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
     interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,

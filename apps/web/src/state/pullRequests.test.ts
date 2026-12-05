@@ -282,6 +282,16 @@ describe("pull request observations", () => {
     expect(observedPullRequestSummary(state)?.checksState).toBe("passing");
   });
 
+  it("keeps the summary object when a checks reread changes no state", () => {
+    let state = fromSummary(summary({ checksState: "pending", observedAt: 100 }), 1);
+    state = observePullRequestChecks(state, checksRead("passing", 300, 2));
+    const shown = observedPullRequestSummary(state);
+    state = observePullRequestChecks(state, checksRead("passing", 300, 3));
+    expect(observedPullRequestSummary(state)).toBe(shown);
+    state = observePullRequestChecks(state, checksRead("failing", 400, 4));
+    expect(observedPullRequestSummary(state)?.checksState).toBe("failing");
+  });
+
   it("shows nothing until some read has described the pull request", () => {
     const state = observePullRequestChecks(
       { metadata: null, checks: null },
@@ -558,7 +568,7 @@ describe("pull request list answers across a reload", () => {
   );
 
   effectIt.effect(
-    "keeps observed status for the same pull request number on distinct hosts separate",
+    "shares observed status across host aliases and keeps distinct hosts separate",
     () =>
       Effect.gen(function* () {
         const environmentId = EnvironmentId.make("multi-host-status");
@@ -583,7 +593,10 @@ describe("pull request list answers across a reload", () => {
           registry,
         );
         expect(useSharedPullRequestSummary(environmentId, github)?.state).toBe("merged");
-        expect(useSharedPullRequestSummary(environmentId, bitbucket)?.state).toBe("open");
+        expect(
+          useSharedPullRequestSummary(environmentId, { ...bitbucket, host: "altssh.bitbucket.org" })
+            ?.state,
+        ).toBe("open");
       }),
   );
 

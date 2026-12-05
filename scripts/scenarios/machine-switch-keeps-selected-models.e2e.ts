@@ -58,6 +58,9 @@ test(
       // Setup, so waitFor: a proof reads only a failed expectation as the bug.
       await screen.getByRole("button", "More actions for Scenario").waitFor({ timeout: 60_000 });
       await app.open("/");
+      // A server lists its replay models once its first provider check ends; until then the
+      // draft's model reads "showcase (Unavailable)" and the picker has nothing to add.
+      await expect(screen.getByRole("button", "Showcase", { exact: true }).first()).toBeVisible();
       // Shift adds a model to the draft instead of replacing it.
       await screen.getByRole("button", "Showcase", { exact: false }).first().tap();
       await browser.keyboard.type("Plan and reads");

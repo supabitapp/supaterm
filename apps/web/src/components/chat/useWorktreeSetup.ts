@@ -66,6 +66,7 @@ export function useWorktreeSetup(input: {
   // snapshot after a grace period and emits null; holding it here bridges the
   // gap until the settled activity arrives on the thread projection.
   const [held, setHeld] = useState<HeldWorktreeSetup | null>(null);
+  const heldSnapshot = held?.snapshot ?? null;
   const started = startedSetup !== null && startedSetup.ownerKey === ownerKey;
   // Keep the sending environment during local draft setup; revisiting a
   // canonical thread subscribes by its durable identity.
@@ -78,8 +79,10 @@ export function useWorktreeSetup(input: {
       serverProjection?.turnItems ?? [],
     ),
   ].join("\n");
+  // Stop settles the run before checkout cleanup publishes the final setup snapshot.
   const snapshotQuery = useEnvironmentQuery(
     started ||
+      (heldSnapshot?.threadId === target.threadId && heldSnapshot.phase === "running") ||
       (activeThread?.id === routeThreadRef.threadId &&
         (runPreparing || activeThread.worktreePath !== null || retryableRunIdsKey !== ""))
       ? vcsEnvironment.worktreeSetup({
@@ -109,7 +112,7 @@ export function useWorktreeSetup(input: {
     threadId: target.threadId,
     runStatus: activityRun?.status,
     latest: latestSnapshot,
-    held: held?.snapshot ?? null,
+    held: heldSnapshot,
   });
   const worktreeSetup = resolveVisibleWorktreeSetup({
     live: liveSnapshot,

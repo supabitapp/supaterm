@@ -910,7 +910,10 @@ internal class SelectionAwareEditText(
 
   private fun pasteContextOrImages(): Boolean {
     val payload = SupatermComposerClipboard.read(context)
-    if (payload["html"]?.contains("data-supaterm-context-fragment=") == true) {
+    if (
+      !payload["fragment"].isNullOrEmpty() ||
+      payload["html"]?.contains("data-supaterm-context-fragment=") == true
+    ) {
       pasteContextListener?.invoke(payload)
       return true
     }

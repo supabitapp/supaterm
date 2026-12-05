@@ -86,14 +86,44 @@ async function gunzip(bytes: ArrayBuffer) {
   return new Uint8Array(await new Blob(members).arrayBuffer());
 }
 
+// Historic SunOS/BSD tar summed header bytes as signed chars, so accept either sum. A blank
+// field reads as 0, which high-bit bytes can bring the signed sum to, so 0 never matches it.
+function tarChecksumMatches(bytes: Uint8Array<ArrayBuffer>, offset: number, stored: number) {
+  let checksum = 0;
+  let signedChecksum = 0;
+  for (let index = 0; index < 512; index++) {
+    const byte = index >= 148 && index < 156 ? 32 : bytes[offset + index]!;
+    checksum += byte;
+    signedChecksum += byte < 128 ? byte : byte - 256;
+  }
+  return stored === checksum || (stored !== 0 && stored === signedChecksum);
+}
+
+// A TAR gzipped under a plain .gz name is recognized by a first header whose checksum holds.
+function startsWithTarHeader(bytes: Uint8Array<ArrayBuffer>) {
+  if (bytes.length < 512) return false;
+  const field = new TextDecoder().decode(bytes.subarray(148, 156)).split("\0", 1)[0]!.trim();
+  return /^[0-7]+$/.test(field) && tarChecksumMatches(bytes, 0, Number.parseInt(field, 8));
+}
+
 function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
   const entries: ArchiveEntry[] = [];
+  // EF BB BF at the start of a TAR field is part of the name, not a stream BOM.
+  const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
   const text = (offset: number, length: number) =>
-    new TextDecoder().decode(bytes.subarray(offset, offset + length)).split("\0", 1)[0] ?? "";
+    utf8.decode(bytes.subarray(offset, offset + length)).split("\0", 1)[0] ?? "";
   const number = (offset: number, length: number) => {
     const value = text(offset, length).trim();
     if (!/^[0-7]*$/.test(value)) throw new PreviewError({ code: "tar-numeric-format" });
     return Number.parseInt(value || "0", 8);
+  };
+  const gnuNumber = (offset: number, length: number) => {
+    const first = bytes[offset]!;
+    if ((first & 0x80) === 0) return number(offset, length);
+    let value = BigInt(first & 0x40 ? first - 0x100 : first & 0x7f);
+    for (let index = 1; index < length; index++)
+      value = (value << 8n) | BigInt(bytes[offset + index]!);
+    return Number(value);
   };
   let longPath: string | null = null;
   let longLink: string | null = null;
@@ -104,22 +134,12 @@ function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
     if (bytes.subarray(offset, offset + 512).every((byte) => byte === 0)) break;
     if (entries.length >= ARCHIVE_MAX_ENTRIES)
       throw new PreviewError({ code: "archive-too-many-entries" });
-    // Historic SunOS/BSD tar summed header bytes as signed chars, so accept either sum. A blank
-    // field reads as 0, which high-bit bytes can bring the signed sum to, so 0 never matches it.
-    let checksum = 0;
-    let signedChecksum = 0;
-    for (let index = 0; index < 512; index++) {
-      const byte = index >= 148 && index < 156 ? 32 : bytes[offset + index]!;
-      checksum += byte;
-      signedChecksum += byte < 128 ? byte : byte - 256;
-    }
-    const storedChecksum = number(offset + 148, 8);
-    if (storedChecksum !== checksum && (storedChecksum === 0 || storedChecksum !== signedChecksum))
+    if (!tarChecksumMatches(bytes, offset, number(offset + 148, 8)))
       throw new PreviewError({ code: "tar-header-damaged" });
     const type = text(offset + 156, 1);
     const metadata = type === "L" || type === "K" || type === "x" || type === "g";
     const attributes: Record<string, string> = metadata ? {} : { ...globalPax, ...localPax };
-    const size = attributes.size ? Number(attributes.size) : number(offset + 124, 12);
+    const size = attributes.size ? Number(attributes.size) : gnuNumber(offset + 124, 12);
     if (attributes.size && !/^\d+$/.test(attributes.size))
       throw new PreviewError({ code: "archive-entry-damaged" });
     const prefix =
@@ -143,8 +163,8 @@ function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
     )
       throw new PreviewError({ code: "archive-entry-damaged" });
     const content = bytes.subarray(offset + 512, offset + 512 + size);
-    if (type === "L") longPath = new TextDecoder().decode(content).replace(/\0.*$/s, "");
-    else if (type === "K") longLink = new TextDecoder().decode(content).replace(/\0.*$/s, "");
+    if (type === "L") longPath = utf8.decode(content).replace(/\0.*$/s, "");
+    else if (type === "K") longLink = utf8.decode(content).replace(/\0.*$/s, "");
     else if (type === "x" || type === "g") {
       if (size > 65536) throw new PreviewError({ code: "archive-metadata-too-large" });
       for (let cursor = 0; cursor < content.length;) {
@@ -186,7 +206,7 @@ function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
       if (attributes.mtime && !/^[+-]?\d+(?:\.\d+)?$/.test(attributes.mtime))
         throw new PreviewError({ code: "tar-metadata-damaged" });
       const modified =
-        (attributes.mtime ? Number(attributes.mtime) : number(offset + 136, 12)) * 1000;
+        (attributes.mtime ? Number(attributes.mtime) : gnuNumber(offset + 136, 12)) * 1000;
       const date = new Date(modified);
       const linked = type === "1" ? files.get(linkpath) : undefined;
       // Old (v7) archives mark a folder only by a trailing slash on a plain member.
@@ -206,8 +226,13 @@ function tarEntries(bytes: Uint8Array<ArrayBuffer>) {
     }
     offset += 512 + Math.ceil(size / 512) * 512;
   }
-  if (entries.length === 0) throw new PreviewError({ code: "archive-empty" });
-  return entries;
+  // Appended members (`tar -r`/`-u`) replace earlier ones with the same path, as extraction does.
+  const last = new Map(entries.map((entry, index) => [entry.path, index] as const));
+  const listed = entries.filter(
+    (entry, index) => last.get(entry.path) === index && (entry.directory || files.has(entry.path)),
+  );
+  if (listed.length === 0) throw new PreviewError({ code: "archive-empty" });
+  return listed;
 }
 
 async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, password?: string) {
@@ -235,7 +260,7 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
         .slice(0, 50) ?? [];
     const fields = columns.map((name) => {
       const field = quote(name);
-      return `CASE WHEN typeof(${field}) = 'blob' THEN '[blob: ' || length(${field}) || ' bytes]' ELSE substr(CAST(${field} AS TEXT), 1, 1024) END`;
+      return `CASE WHEN typeof(${field}) = 'blob' THEN '[blob: ' || length(${field}) || CASE length(${field}) WHEN 1 THEN ' byte]' ELSE ' bytes]' END ELSE substr(CAST(${field} AS TEXT), 1, 1024) END`;
     });
     const result = database.exec(
       `SELECT ${fields.join(",")} FROM ${quote(input.table)} LIMIT ${SQLITE_PAGE_SIZE} OFFSET ${input.page * SQLITE_PAGE_SIZE}`,
@@ -292,19 +317,24 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
           path,
           size: file.bytes.length,
           directory: file.directory,
+          // ZIP stores wall-clock time without a zone, while JSZip reads those fields as UTC.
+          // Omitting "Z" marks the timestamp as wall-clock so the viewer formats its calendar date.
           // DOS dates start in 1980; an unset (all zero) field reads as 30 Nov 1979, so it has none.
           modified:
             Number.isNaN(file.date.getTime()) || file.date.getUTCFullYear() < 1980
               ? null
-              : file.date.toISOString(),
+              : file.date.toISOString().slice(0, -1),
         };
       });
-    } else if (/\.(gz|tgz)$/i.test(input.name) || new Uint8Array(input.bytes)[0] === 0x1f) {
+    } else if (
+      /\.(gz|tgz)$/i.test(input.name) ||
+      (input.bytes.byteLength >= 2 && new DataView(input.bytes).getUint16(0) === 0x1f8b)
+    ) {
       const bytes = await gunzip(input.bytes);
       if (/\.(tar\.gz|tgz)$/i.test(input.name)) entries = tarEntries(bytes);
       else {
         const path = input.name.replace(/\.gz$/i, "") || "contents";
-        if (/\.tar$/i.test(path)) entries = tarEntries(bytes);
+        if (/\.tar$/i.test(path) || startsWithTarHeader(bytes)) entries = tarEntries(bytes);
         else {
           files.set(path, bytes);
           entries = [{ path, size: bytes.length, directory: false, modified: null }];

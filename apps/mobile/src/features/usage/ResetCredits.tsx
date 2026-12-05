@@ -1,5 +1,7 @@
+import { resetCreditFailureText } from "@supaterm/client-runtime/state/usage";
 import { resetCreditChoices } from "@supaterm/shared/usageLimitsCopy";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import type {
   EnvironmentId,
   ProviderConsumeResetCreditInput,
@@ -38,6 +40,9 @@ export function ResetCredits(props: {
   const gt = useGT();
   const messages = useMessages();
   const { environmentId, input, credits, now, dense = false } = props;
+  const canManageProviders = useAtomValue(
+    serverEnvironment.consumeResetCredit.permissionAtom(environmentId),
+  );
   const consume = useAtomCommand(serverEnvironment.consumeResetCredit, {
     reportFailure: false,
   });
@@ -58,11 +63,7 @@ export function ResetCredits(props: {
       setStatus(result.value.warning ?? messages(OUTCOME_TEXT[result.value.outcome]));
       return;
     }
-    setStatus(
-      "error" in result.cause && result.cause.error instanceof Error
-        ? result.cause.error.message
-        : gt`Could not use the reset credit.`,
-    );
+    setStatus(resetCreditFailureText(result, messages));
   };
 
   return (
@@ -73,13 +74,13 @@ export function ResetCredits(props: {
           {choice.availableCount > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
-              disabled={busy}
+              accessibilityState={{ disabled: busy || !canManageProviders }}
+              disabled={busy || !canManageProviders}
               {...confirm.bind(choice.key, () => void redeem(choice))}
               className={
                 dense
-                  ? "rounded-full bg-subtle-strong px-2.5 py-1"
-                  : "min-h-[44px] justify-center rounded-full bg-subtle-strong px-3 py-1.5"
+                  ? "rounded-full bg-subtle-strong px-2.5 py-1 disabled:opacity-[0.45]"
+                  : "min-h-[44px] justify-center rounded-full bg-subtle-strong px-3 py-1.5 disabled:opacity-[0.45]"
               }
             >
               <Text
@@ -99,6 +100,11 @@ export function ResetCredits(props: {
           ) : null}
         </View>
       ))}
+      {!canManageProviders ? (
+        <Text className="text-xs text-foreground-tertiary">
+          <T>This connection cannot manage provider accounts.</T>
+        </Text>
+      ) : null}
       {armedChoice ? (
         <Text className="text-sm text-foreground-muted">{armedChoice.confirmDescription}</Text>
       ) : status ? (

@@ -247,7 +247,9 @@ export function resolvePreviewMiniPlayerFrame(input: {
     availableArea(
       container,
       position && width ? { ...obstacles, detailsCard: null } : obstacles,
-      position && width ? spanOf(position.x, width) : null,
+      position && width
+        ? spanOf(clampToContainer(position, container, { width, height: 0 }).x, width)
+        : null,
     ),
     width ?? undefined,
   );

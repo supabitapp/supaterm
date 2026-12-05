@@ -39,7 +39,7 @@ import {
   freshTurnDispatchMode,
   mergeDirectPreviewAnnotation,
   planComposerTurn,
-  sendTitleFallbackLabels,
+  deriveComposerSendTitle,
   shouldDockDraftHeroForSubmission,
   shouldRequireWorktreeBaseBranch,
   snapshotComposerSend,
@@ -57,12 +57,12 @@ import {
   declinePendingApprovals,
   sendApprovalFeedback,
 } from "@supaterm/client-runtime/state/thread-requests";
-import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { enqueueThreadOutboxTurn, enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import type { OutboxVoice } from "../../state/threadOutboxSchema";
 import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
+import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
 import { isClearComposerCommand, parseSideChatCommand } from "@supaterm/shared/composerTrigger";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import { newMessageId, newThreadId } from "~/lib/utils";
@@ -104,6 +104,9 @@ import {
   referencedThreadContexts,
 } from "./composerSend.logic";
 import { threadEnvironment } from "../../state/threads";
+import { serverEnvironment } from "../../state/server";
+import { vcsEnvironment } from "../../state/vcs";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chatViewSend";
 import type { makeThreadErrorSetter } from "../ChatView.logic";
@@ -115,6 +118,7 @@ import type { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import { msg, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 type PendingThreadRequests = ReturnType<typeof usePendingThreadRequests>;
 
@@ -144,6 +148,8 @@ interface ComposerSendInput {
   readonly isServerThread: boolean;
   readonly isLocalDraftThread: boolean;
   readonly isGitRepo: boolean;
+  /** Undefined until the project folder's Git status has loaded. */
+  readonly knownIsGitRepo: boolean | undefined;
   readonly phase: SessionPhase;
   readonly runtimeMode: RuntimeMode;
   readonly sendEnvMode: DraftThreadEnvMode;
@@ -224,6 +230,7 @@ export function useComposerSend(input: ComposerSendInput) {
     isServerThread,
     isLocalDraftThread,
     isGitRepo,
+    knownIsGitRepo,
     phase,
     runtimeMode,
     sendEnvMode,
@@ -275,6 +282,12 @@ export function useComposerSend(input: ComposerSendInput) {
   const openPaneThread = usePaneThreadNavigation();
   const clientSettingsHydrated = useClientSettingsHydrated();
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
+    reportFailure: false,
+  });
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const refreshLocalStatus = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
     reportFailure: false,
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
@@ -550,15 +563,8 @@ export function useComposerSend(input: ComposerSendInput) {
               attachmentId: attachment.id,
             })),
           }),
-          titleSeed: deriveThreadTitleSeed(
-            {
-              text: trimmedPrompt,
-              attachments: snapshot.attachments.map((attachment) => ({
-                type: attachment.type,
-                name: attachment.name,
-              })),
-              fallbackLabels: sendTitleFallbackLabels(snapshot),
-            },
+          titleSeed: deriveComposerSendTitle(
+            { ...snapshot, messageText: trimmedPrompt },
             resolveMessage,
           ),
           attachments: snapshot.attachments,
@@ -709,16 +715,16 @@ export function useComposerSend(input: ComposerSendInput) {
         composerReviewComments.length +
         composerReferenceContexts.length,
     });
-    const composerHoldsOnlyText =
+    const composerHoldsNoAttachedContext =
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
       sendableComposerTerminalContexts.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
       composerReviewComments.length === 0 &&
-      composerReferenceContexts.length === 0 &&
-      replyTo === null;
+      composerReferenceContexts.length === 0;
+    const composerHoldsOnlyText = composerHoldsNoAttachedContext && replyTo === null;
     const feedbackCommand =
-      ctxSelectedProvider === "codex" && composerHoldsOnlyText
+      ctxSelectedProvider === "codex" && composerHoldsNoAttachedContext
         ? parseCodexFeedbackCommand(trimmed)
         : null;
     if (feedbackCommand && multipleModelSelections === null) {
@@ -743,6 +749,8 @@ export function useComposerSend(input: ComposerSendInput) {
           clearDraft: () => {
             promptRef.current = "";
             clearComposerDraftContent(composerDraftTarget);
+            // The reply waits in the bar for the next message.
+            if (replyTo) useComposerDraftStore.getState().setReplyTo(composerDraftTarget, replyTo);
             composerRef.current?.resetCursorState();
           },
           onUpdate: (submission) => {
@@ -810,6 +818,26 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
+    // Until Git status loads the folder counts as a repository, which would refuse a plain
+    // folder's worktree send for want of a base branch, so ask once before deciding.
+    let projectIsGitRepo = knownIsGitRepo ?? true;
+    if (
+      knownIsGitRepo === undefined &&
+      sendEnvMode === "worktree" &&
+      !activeThreadBranch &&
+      !activeThread.worktreePath &&
+      !activeProjectIsScratch
+    ) {
+      const {
+        result: status,
+        draftReady,
+        sameRoute,
+      } = await waitBeforeSend(
+        refreshLocalStatus({ environmentId, input: { cwd: activeProject.workspaceRoot } }),
+      );
+      if (!sameRoute || !draftReady) return;
+      if (status._tag === "Success" && !status.value.isRepo) projectIsGitRepo = false;
+    }
     const {
       shouldCreateWorktree,
       missingWorktreeBaseBranch,
@@ -822,7 +850,7 @@ export function useComposerSend(input: ComposerSendInput) {
       sendEnvMode,
       worktreePath: activeThread.worktreePath,
       activeThreadBranch,
-      projectIsGitRepo: isGitRepo,
+      projectIsGitRepo,
       plainProjectBaseBranch: readWorktreeBaseBranch(activeProject),
       isScratchProject: activeProjectIsScratch,
       worktreeBaseRefsSettled,
@@ -1048,15 +1076,8 @@ export function useComposerSend(input: ComposerSendInput) {
     const forkSideChatFirst = isLocalDraftThread ? sideChatDraftParentRef : null;
     const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
     const saveTurn = async () => {
-      const title = deriveThreadTitleSeed(
-        {
-          text: trimmed,
-          attachments: composerAttachmentsSnapshot.map((attachment) => ({
-            type: attachment.type,
-            name: attachment.name,
-          })),
-          fallbackLabels: sendTitleFallbackLabels(sendSnapshot),
-        },
+      const title = deriveComposerSendTitle(
+        { ...sendSnapshot, messageText: trimmed },
         resolveMessage,
       );
       const localAttachments = captureOutboxAttachments(environmentId, composerAttachmentsSnapshot);
@@ -1153,6 +1174,16 @@ export function useComposerSend(input: ComposerSendInput) {
           };
         }),
       );
+      if (isSkillReloadCommand(trimmed)) {
+        void refreshProviders({
+          environmentId,
+          input: {
+            instanceId: ctxSelectedModelSelection.instanceId,
+            cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+            fresh: true,
+          },
+        });
+      }
       if (multipleModelSelections === null && !shouldQueueBehindActiveRun) {
         // Anchor the sent turn when its acknowledged row arrives in the transcript.
         anchorNewTurn(
@@ -1226,7 +1257,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const error = squashAtomCommandFailure(sendResult);
       setThreadError(
         threadIdForSend,
-        error instanceof Error ? error.message : m(msg("Could not save the pending message.")),
+        thrownErrorMessage(error, m) ?? m(msg("Could not save the pending message.")),
       );
     }
     sendInFlightRef.current = false;

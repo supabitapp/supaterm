@@ -12,7 +12,7 @@ import {
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
-  normalizeModelSlug,
+  resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@supaterm/shared/model";
 import type { ReactNode } from "react";
@@ -88,9 +88,7 @@ function resolveComposerOptionSelections(
 export function getComposerProviderState(input: ComposerProviderStateInput): ComposerProviderState {
   const { provider, model, models, modelOptions, promptInjectionState = "none" } = input;
   if (keepsUnavailableModelOptions(provider, model)) {
-    const normalizedModel = normalizeModelSlug(model, provider);
-    const modelIsInCatalog = models.some((candidate) => candidate.slug === normalizedModel);
-    if (!modelIsInCatalog) {
+    if (resolveSelectableModel(provider, model, models) === null) {
       const preservedOptions = modelOptions?.filter(
         (option) => option.id !== "agent" || option.value !== "plan",
       );

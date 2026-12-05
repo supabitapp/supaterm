@@ -141,6 +141,39 @@ transaction](../../apps/server/src/persistence/AuthSessions.ts); a failed
 replacement must leave the old credential usable. Pairing and browser sessions
 do not follow this replacement rule.
 
+### Push hooks run below Full access only as a person approved them
+
+`pull_request_create` pushes as the server's OS user, and Git would run the
+checkout's `pre-push` and `reference-transaction` hooks, which the agent may have
+written. A thread below Full access, which includes one recorded above the
+administrator's `maxRuntimeMode`, gets every Git command of that call with hooks off
+(`GitVcsDriver.RepositoryHooks`): `-c core.hooksPath=/dev/null` and
+`hook.<name>.enabled=false` for each hook Git's configuration defines. Only the
+push itself runs hooks, once a person approved them by a digest of their contents.
+
+The driver reads the hooks again as its last step before that push. If they are not
+the approved ones, nothing is pushed and the person is asked about them as they are
+now. A hook file or setting that cannot be read fails the push: unknown never counts
+as no hook. The approved push gets a hooks directory of its own under `push-hooks` in
+the server's state directory, with one launcher per approved hook, so a hook that
+appears during the push does not run. Git silently skips a hook it may not execute,
+so the driver first runs a probe script from that directory and pushes nothing
+unless it exited 0. The digest covers the named files and, for the husky 9 and
+Vite+ shim, the runner and script it starts. It does not cover what those go on to
+run, nor programs such as `core.sshCommand` or a credential helper.
+
+The tool asks by MCP elicitation
+([`McpClientInput`](../../apps/server/src/mcp/McpClientInput.ts)). A sessionless
+client gets the request back and calls the tool again with the reply, so a handler
+that asks must be safe to run from the start twice, and it reads the reply
+(`McpClientInput.answered`) before any push. A call asks at most three times; the
+count lives in the request's state. A client that cannot be asked gets the push
+with hooks off. The Claude and Codex adapters never answer a request Supaterm's own
+tool made, whatever the turn's mode or session approvals: the approval is the
+person's answer in the app, kept with the thread's MCP session, and an "accept"
+reply without that recorded approval pushes nothing. For a client Supaterm shows no
+request for, the client's reply is taken as the person's answer.
+
 ### Reusable dev credential
 
 Web development environments can accept one `SUPATERM_DEV_AUTH_TOKEN` across
@@ -164,16 +197,19 @@ days.
 
 Projects are organizational boundaries, not filesystem sandboxes.
 `filesystem:read` permits reading files the server account can read, including
-absolute paths outside a project. This lets clients display artifacts that an
-agent writes in a temporary directory. Relative paths and writes still follow
-the [workspace path rules](../../apps/server/src/workspace/WorkspaceFileSystem.ts).
+absolute paths outside a project and folders a worktree links in from outside it.
+This lets clients display artifacts that an agent writes in a temporary directory.
+Writes stay inside the workspace root, symlinks included; see the
+[workspace path rules](../../apps/server/src/workspace/WorkspaceFileSystem.ts).
 
 Signed asset URLs are bearer credentials. A URL for media on the host grants
 access to one canonical file and its device/inode identity, not its containing directory.
 [Asset access](../../apps/server/src/assets/AssetAccess.ts) rechecks the opened
 file's identity when serving it, so atomic replacement requires a new URL while
 editing the same file in place does not. An HTML file authorized this way cannot
-load sibling assets; directory-scoped workspace previews are a separate grant.
+load sibling assets. A workspace preview is a separate grant: it also serves the
+files the page loads from the page's own folder and the folders below it, but no
+hidden file and no file that a link in that folder points to outside it.
 Clients should share the authored file reference so they do not disclose the
 temporary URL's credential. `filesystem:read` is checked when the URL is minted,
 not when it is served: a URL issued before the grant was revoked keeps working

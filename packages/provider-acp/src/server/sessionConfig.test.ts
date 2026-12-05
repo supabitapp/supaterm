@@ -40,6 +40,17 @@ describe("acpProviderOptionDescriptors", () => {
             { value: "medium", name: "Medium", description: "Balanced" },
           ],
         },
+        {
+          id: "permission_mode",
+          name: "Permission mode",
+          category: "mode",
+          type: "select",
+          currentValue: "default",
+          options: [
+            { value: "default", name: "Default" },
+            { value: "bypass", name: "Bypass" },
+          ],
+        },
       ],
       modeState: undefined,
     });
@@ -55,6 +66,17 @@ describe("acpProviderOptionDescriptors", () => {
         ],
         currentValue: "medium",
         role: "reasoning",
+      },
+      {
+        id: "permission_mode",
+        label: "Permission mode",
+        type: "select",
+        options: [
+          { id: "default", label: "Default" },
+          { id: "bypass", label: "Bypass" },
+        ],
+        currentValue: "default",
+        role: "mode",
       },
     ]);
   });
@@ -121,13 +143,13 @@ describe("acpProviderOptionDescriptors", () => {
         id: ACP_SESSION_MODE_OPTION_ID,
         label: "Mode",
         description: "Session mode advertised by the ACP agent.",
-        role: "mode",
         type: "select",
         options: [
           { id: "safe", label: "Safe" },
           { id: "yolo", label: "YOLO", description: "No approvals" },
         ],
         currentValue: "safe",
+        role: "mode",
       },
     ]);
   });

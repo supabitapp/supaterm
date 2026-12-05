@@ -32,6 +32,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -50,6 +51,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as PendingDoneScripts from "./PendingDoneScripts.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -688,11 +690,12 @@ interface HarnessOptions {
   readonly pullRequestSummary?: PullRequestService.PullRequestService["Service"]["summary"];
   readonly existingWorktreePaths?: ReadonlyArray<string>;
   readonly unreadablePaths?: ReadonlyArray<string>;
+  readonly onExists?: (path: string) => Effect.Effect<void>;
   readonly onDispatch?: (command: AutoMarkDoneCommand) => Effect.Effect<void>;
   /** Runs before each done script start; a failure fails that start. */
   readonly onScriptRun?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
-  ) => Effect.Effect<void>;
+  ) => Effect.Effect<ProjectSetupScriptRunner.ProjectSetupScriptRunnerResult | void>;
   /** Runs only when the mark-done command passes its admission guard. */
   readonly onCommandWrite?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
@@ -765,12 +768,12 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       ]);
       return yield* (
         options.pullRequestSummary?.(input, readOptions) ??
-          Effect.succeed(
-            makePullRequestSummary({
-              ...input,
-              state: "open",
-            }),
-          )
+        Effect.succeed(
+          makePullRequestSummary({
+            ...input,
+            state: "open",
+          }),
+        )
       );
     });
 
@@ -788,19 +791,22 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
     (input) =>
       Effect.gen(function* () {
         yield* Queue.offer(scriptRuns, input);
-        yield* options.onScriptRun?.(input) ?? Effect.void;
+        const result = yield* options.onScriptRun?.(input) ?? Effect.void;
         if (input.withCommandWriteGuard === undefined) return { status: "no-script" } as const;
         yield* input.withCommandWriteGuard(options.onCommandWrite?.(input) ?? Effect.void);
         yield* options.onScriptRunnerReturn?.(input) ?? Effect.void;
-        return {
-          status: "started",
-          scriptId: "mark-done",
-          scriptName: "Mark as done",
-          scriptCommand: "clean",
-          terminalId: "done-clean",
-          cwd: input.worktreePath,
-          async: true,
-        } as const;
+        return (
+          result ??
+          ({
+            status: "started",
+            scriptId: "mark-done",
+            scriptName: "Mark as done",
+            scriptCommand: "clean",
+            terminalId: "done-clean",
+            cwd: input.worktreePath,
+            async: true,
+          } as const)
+        );
       });
 
   const serverSettings = ServerSettings.ServerSettingsService.of({
@@ -820,6 +826,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
   });
 
   const layerDependencies = Layer.mergeAll(
+    PendingDoneScripts.layer,
     Layer.mock(ProjectStore.ProjectStoreV2)({
       listShells: () => Ref.get(snapshots).pipe(Effect.map((snapshot) => snapshot.projects)),
       getShell: (projectId) =>
@@ -904,7 +911,9 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
                 pathOrDescriptor: path,
               }),
             )
-          : Effect.succeed(options.existingWorktreePaths?.includes(path) ?? false),
+          : (options.onExists?.(path) ?? Effect.void).pipe(
+              Effect.as(options.existingWorktreePaths?.includes(path) ?? false),
+            ),
     }),
     Path.layer,
   );
@@ -937,7 +946,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       mergedAt: NOW,
     }),
     layer: Layer.effect(ThreadDoneService.ThreadDoneServiceV2, ThreadDoneService.make).pipe(
-      Layer.provide(layerDependencies),
+      Layer.provideMerge(layerDependencies),
     ),
   };
 });
@@ -954,6 +963,7 @@ const startHarness = Effect.fn("startThreadDoneHarness")(function* (
 });
 
 const projectionStoreSql = ProjectionStore.layer.pipe(
+  Layer.provide(NodeCrypto.layerDigest),
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
 
@@ -1394,6 +1404,68 @@ describe("ThreadDoneServiceV2 worker", () => {
           expect(yield* Ref.get(fixture.summaryCalls)).toEqual([]);
         }).pipe(Effect.provide(fixture.layer));
       }).pipe(Effect.provide(projectionStoreSql)),
+  );
+
+  it.effect("settles a finished subagent whose pinned parent never settles", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const parent = { ...appThread("pinned-parent", null), pinnedAt: DateTime.makeUnsafe(NOW) };
+      const child = {
+        ...appThread("finished-child", null),
+        lineage: {
+          rootThreadId: parent.id,
+          parentThreadId: parent.id,
+          relationshipToParent: "subagent" as const,
+        },
+      };
+      for (const thread of [parent, child]) {
+        yield* store.apply({
+          type: "thread.created",
+          id: EventId.make(`created:${thread.id}`),
+          threadId: thread.id,
+          occurredAt: thread.createdAt,
+          payload: thread,
+        });
+      }
+      const run: OrchestrationV2Run = {
+        id: RunId.make(`run:${child.id}`),
+        threadId: child.id,
+        ordinal: 1,
+        providerInstanceId: parent.providerInstanceId,
+        modelSelection: parent.modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make(`message:${child.id}`),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status: "completed",
+        requestedAt: DateTime.makeUnsafe(NOW),
+        startedAt: DateTime.makeUnsafe(NOW),
+        completedAt: DateTime.makeUnsafe(NOW),
+        checkpointId: null,
+        contextHandoffId: null,
+      };
+      yield* store.apply({
+        type: "run.created",
+        id: EventId.make(`created:${run.id}`),
+        threadId: child.id,
+        occurredAt: DateTime.makeUnsafe(NOW),
+        payload: run,
+      });
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        projections: store,
+        settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoMarkDoneAfterDays: 2 },
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* service.drain;
+        expect(yield* Ref.get(fixture.commands)).toEqual([
+          expect.objectContaining({ type: "thread.auto-mark-done", threadId: child.id }),
+        ]);
+      }).pipe(Effect.provide(fixture.layer));
+    }).pipe(Effect.provide(projectionStoreSql)),
   );
 
   it.effect(
@@ -2669,6 +2741,33 @@ describe("ThreadDoneServiceV2 terminals", () => {
       }),
   );
 
+  it.effect("skips the done script for a thread re-engaged during the worktree check", () =>
+    Effect.gen(function* () {
+      const done = appThread("stale-thread", "done", "/worktrees/stale");
+      const marker = appThread("marker-thread", "done", "/worktrees/marker");
+      const currentThreads = [done, marker];
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads,
+        existingWorktreePaths: ["/worktrees/stale", "/worktrees/marker"],
+        onExists: (path) =>
+          Effect.sync(() => {
+            if (path === "/worktrees/stale") {
+              currentThreads[0] = { ...done, doneOverride: "active" };
+            }
+          }),
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(doneEvent(done));
+        yield* fixture.publishEvent(doneEvent(marker));
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, marker.id);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect("skips the done script for a subagent in its parent's worktree", () =>
     Effect.gen(function* () {
       const parent = appThread("subagent-parent", "done", "/worktrees/parent");
@@ -2809,6 +2908,39 @@ describe("ThreadDoneServiceV2 terminals", () => {
     }),
   );
 
+  it.effect("skips the done script for a fork or side chat in its source's worktree", () =>
+    Effect.gen(function* () {
+      const source = appThread("fork-source", "active", "/worktrees/source");
+      const child = (id: string, worktreePath: string, sideChat: boolean) => ({
+        ...appThread(id, "done", worktreePath),
+        lineage: {
+          parentThreadId: source.id,
+          relationshipToParent: "fork" as const,
+          rootThreadId: source.id,
+          ...(sideChat ? { sideChat: true } : {}),
+        },
+      });
+      const fork = child("fork-shared", "/worktrees/source", false);
+      const sideChat = child("side-chat-shared", "/worktrees/source", true);
+      const own = child("fork-own", "/worktrees/own", false);
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [source, fork, sideChat, own],
+        existingWorktreePaths: ["/worktrees/source", "/worktrees/own"],
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        // The worktree belongs to the source, so only the fork with its own worktree runs it.
+        yield* fixture.publishEvent(doneEvent(fork));
+        yield* fixture.publishEvent(doneEvent(sideChat));
+        yield* fixture.publishEvent(doneEvent(own));
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, own.id);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect("runs the done script once when a completion is re-emitted", () =>
     Effect.gen(function* () {
       const repeated = appThread("repeated-thread", "done", "/worktrees/repeated");
@@ -2828,6 +2960,56 @@ describe("ThreadDoneServiceV2 terminals", () => {
         yield* fixture.publishEvent(doneEvent(marker));
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, repeated.id);
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, marker.id);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("runs one done script at a time", () =>
+    Effect.gen(function* () {
+      const first = appThread("first-thread", "done", "/worktrees/first");
+      const second = appThread("second-thread", "done", "/worktrees/second");
+      const marker = appThread("marker-thread", "done");
+      const firstFinished = yield* Deferred.make<void>();
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [first, second, marker],
+        existingWorktreePaths: ["/worktrees/first", "/worktrees/second"],
+        onScriptRun: (input) =>
+          Effect.succeed({
+            status: "started",
+            scriptId: "clean",
+            scriptName: "Clean",
+            scriptCommand: "clean",
+            terminalId: `done-${input.threadId}`,
+            cwd: input.worktreePath,
+            async: true,
+            completion: (input.threadId === first.id
+              ? Deferred.await(firstFinished)
+              : Effect.void
+            ).pipe(Effect.as({ exitCode: 0, durationMs: 0 })),
+          } as const),
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(doneEvent(first));
+        yield* fixture.publishEvent(doneEvent(second));
+        yield* fixture.publishEvent(doneEvent(marker));
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, first.id);
+        // Events run in order, so the second thread's Done mark was handled before the marker's.
+        for (const thread of [first, second, marker]) {
+          assert.deepStrictEqual(yield* Queue.take(fixture.closedIdle), { threadId: thread.id });
+        }
+        // A long first script keeps the slot, and storage cleanup still sees the queued thread.
+        yield* TestClock.adjust("4 minutes");
+        assert.strictEqual(yield* Queue.size(fixture.scriptRuns), 0);
+        const pending = yield* PendingDoneScripts.PendingDoneScripts;
+        assert.isTrue(pending.has(second.id));
+        // A script that never finishes stops holding back the queue after five minutes.
+        yield* TestClock.adjust("2 minutes");
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, second.id);
+        yield* Deferred.succeed(firstFinished, undefined);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

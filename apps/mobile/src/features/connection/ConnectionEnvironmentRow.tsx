@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -11,7 +12,6 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -29,6 +29,7 @@ import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { environmentStatusText } from "./environmentStatusText";
 import { msg, T, useGT, useMessages } from "gt-react-native";
+import { m as resolveMessage } from "../../i18n/messages";
 import type { MessageResolver } from "../../i18n/messages";
 
 // Store captures present remote-looking addresses over loopback fixtures on a busy CI host.
@@ -45,6 +46,9 @@ function connectionStatusLabel(
     {
       phase: environment.connectionState,
       error: environment.connectionError,
+      ...(environment.i18nConnectionError === undefined
+        ? {}
+        : { i18nError: environment.i18nConnectionError }),
       traceId: environment.connectionErrorTraceId,
     },
     resolve,
@@ -111,7 +115,9 @@ export function ConnectionEnvironmentRow(props: {
     const error = Cause.squash(result.cause);
     Dialog.alert(
       gt`Could not update environment`,
-      error instanceof Error ? error.message : gt`The environment could not be updated.`,
+      error instanceof Error
+        ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+        : gt`The environment could not be updated.`,
     );
   };
 
@@ -122,7 +128,7 @@ export function ConnectionEnvironmentRow(props: {
       : gt`Expand details for ${{ environment: props.environment.environmentLabel }}`;
 
   return (
-    <Animated.View layout={LinearTransition.duration(250)} className="bg-grouped-card">
+    <View className="bg-grouped-card">
       <View className="flex-row items-center gap-3 px-4 py-3.5">
         <Pressable
           className="min-w-0 flex-1 gap-0.5 active:opacity-70"
@@ -222,12 +228,10 @@ export function ConnectionEnvironmentRow(props: {
         </Pressable>
       </View>
 
+      {/* Opens in place without a resize or fade: those animations held the details back for
+          about half a second on slower Android phones. */}
       {props.expanded ? (
-        <Animated.View
-          entering={FadeIn.duration(200)}
-          exiting={FadeOut.duration(150)}
-          className="gap-3 px-4 pb-4"
-        >
+        <View className="gap-3 px-4 pb-4">
           {diagnosis ? (
             <ConnectionDiagnosisDetails
               hostLabel={props.environment.environmentLabel}
@@ -329,8 +333,8 @@ export function ConnectionEnvironmentRow(props: {
               </Pressable>
             </View>
           )}
-        </Animated.View>
+        </View>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }

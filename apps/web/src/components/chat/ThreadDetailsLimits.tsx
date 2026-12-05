@@ -1,9 +1,11 @@
 import { limitsNotice, formatDuration } from "@supaterm/shared/usageLimitsCopy";
 import { msg, useGT, useMessages } from "gt-react";
-import type {
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderUsageWindow,
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type ProviderInstanceId,
+  type ServerProvider,
+  type ServerProviderUsageWindow,
 } from "@supaterm/contracts";
 import {
   collectProviderUsageLimits,
@@ -11,13 +13,16 @@ import {
   paceOf,
   remainingPercent,
 } from "@supaterm/shared/usageLimits";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
+import { useEnvironmentScope } from "../../state/session";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 const PACE_LABEL: Record<LimitPace, string> = {
@@ -35,7 +40,11 @@ export interface ThreadDetailsLimitsInput {
  * The selected provider's limit windows; the context window has its own row in the card.
  * Every row reads as room left, so a longer bar always means more headroom.
  */
-export function ThreadDetailsLimits({ providerInstanceId, providers }: ThreadDetailsLimitsInput) {
+export function ThreadDetailsLimits({
+  environmentId,
+  providerInstanceId,
+  providers,
+}: ThreadDetailsLimitsInput & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const messages = useMessages();
   const nowMinute = useNowMinute();
@@ -59,17 +68,23 @@ export function ThreadDetailsLimits({ providerInstanceId, providers }: ThreadDet
       showHeading={false}
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        {notice ? (
+        {limits.needsUsageAccess && providerInstanceId !== null ? (
+          <UsageAccessRow
+            environmentId={environmentId}
+            instanceId={providerInstanceId}
+            providers={providers}
+          />
+        ) : notice ? (
           <UsageRow
             label={gt({ context: "usage limits row label" })`Limits`}
             left={null}
             value={gt`Unavailable`}
+            description={[notice]}
             tooltip={<span className="text-foreground">{notice}</span>}
           />
-        ) : null}
-        {limits && !notice
-          ? limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />)
-          : null}
+        ) : (
+          limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />)
+        )}
       </div>
     </ThreadDetailsSection>
   );
@@ -88,26 +103,78 @@ function LimitRow({
   const left = remainingPercent(window);
   const pace = paceOf(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+  const details = [
+    window.resetsAt && resetsAt > now
+      ? gt`Resets in ${{ duration: formatDuration(resetsAt - now, messages) }} · ${{ time: formatUpcomingTimestamp(window.resetsAt, timestampFormat, now) }}`
+      : null,
+    pace ? messages(PACE_LABEL[pace]) : null,
+  ].filter((detail) => detail !== null);
   return (
     <UsageRow
       label={window.label}
       left={left}
+      description={details}
       tooltip={
         <>
           <span className="text-foreground">
             {gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
-          {window.resetsAt && resetsAt > now ? (
-            <span className="text-muted-foreground">
-              {gt`Resets in ${{ duration: formatDuration(resetsAt - now, messages) }} · ${{ time: formatUpcomingTimestamp(window.resetsAt, timestampFormat, now) }}`}
+          {details.map((detail) => (
+            <span key={detail} className="text-muted-foreground">
+              {detail}
             </span>
-          ) : null}
-          {pace ? (
-            <span className="text-muted-foreground">{messages(PACE_LABEL[pace])}</span>
-          ) : null}
+          ))}
         </>
       }
     />
+  );
+}
+
+/** Limits that need Supaterm to read the agent's sign-in, which the user has not allowed yet. */
+function UsageAccessRow({
+  environmentId,
+  instanceId,
+  providers,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly providers: readonly ServerProvider[];
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const canAnswer = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const provider = providers.find((entry) => entry.instanceId === instanceId);
+  if (provider === undefined) return null;
+  return (
+    <>
+      <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5">
+        <span className="text-muted-foreground">
+          {gt({ context: "usage limits row label" })`Limits`}
+        </span>
+        <span className="col-span-2 text-end">
+          {canAnswer ? (
+            <Button size="micro" variant="outline" onClick={() => setOpen(true)}>
+              {gt({ context: "allow reading an agent's usage limits" })`Set up`}
+            </Button>
+          ) : (
+            <span className="text-muted-foreground">{gt`Unavailable`}</span>
+          )}
+        </span>
+      </div>
+      {open ? (
+        <UsageAccessDialog
+          prompts={[
+            {
+              environmentId,
+              environmentLabel: "",
+              instanceId,
+              driver: provider.driver,
+            },
+          ]}
+          onOpenChange={setOpen}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -117,14 +184,18 @@ function UsageRow({
   left,
   tooltip,
   value,
+  description,
 }: {
   readonly label: string;
   readonly left: number | null;
   readonly tooltip: ReactNode;
   /** Replaces the percentage when there is none. */
   readonly value?: string | undefined;
+  /** Tooltip details a screen reader announces after the row's name. */
+  readonly description: readonly string[];
 }) {
   const gt = useGT();
+  const descriptionId = useId();
   const tone = left === null ? null : left <= 10 ? "error" : left <= 20 ? "warning" : null;
   return (
     <Tooltip>
@@ -132,7 +203,8 @@ function UsageRow({
         render={
           <div
             tabIndex={0}
-            aria-label={`${label}: ${value ?? gt`${{ left }}% left`}`}
+            aria-label={gt`${{ label }}: ${{ value: value ?? gt`${{ left }}% left` }}`}
+            aria-describedby={description.length > 0 ? descriptionId : undefined}
             className="col-span-3 grid h-6 cursor-default grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
           />
         }
@@ -171,6 +243,11 @@ function UsageRow({
         >
           {value ?? `${left}%`}
         </span>
+        {description.length > 0 ? (
+          <span id={descriptionId} hidden>
+            {description.join(". ")}
+          </span>
+        ) : null}
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
       <TooltipPopup side="left" sideOffset={16}>

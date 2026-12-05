@@ -2,6 +2,7 @@ import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import {
+  connectionErrorText,
   type EnvironmentConnectionPhase,
   type EnvironmentConnectionPresentation,
 } from "@supaterm/client-runtime/connection";
@@ -117,7 +118,12 @@ export function EnvironmentConnectionNotice(props: {
           {noticeTitle(props.connection.phase, props.environmentLabel, m)}
         </Text>
         <Text className="text-center text-sm leading-normal text-foreground-muted">
-          {noticeDetail(props.connection.phase, props.resourceName, props.connection.error, m)}
+          {noticeDetail(
+            props.connection.phase,
+            props.resourceName,
+            connectionErrorText(props.connection, m),
+            m,
+          )}
           {props.connection.traceId ? (
             <ConnectionTraceId traceId={props.connection.traceId} />
           ) : null}

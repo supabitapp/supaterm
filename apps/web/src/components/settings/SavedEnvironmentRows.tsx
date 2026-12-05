@@ -14,11 +14,16 @@ import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/con
 import {
   connectionRoutes,
   hasSavedBearerRoute,
+  connectionErrorText,
   connectionStatusText,
   environmentMcpUrl,
+  localEnvironmentMcpUrl,
+  type ConnectionCatalogEntry,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
+import { SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
@@ -33,6 +38,7 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/men
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import {
@@ -41,6 +47,7 @@ import {
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import { environmentCatalog } from "~/connection/catalog";
+import { isLoopbackHostname } from "~/environments/primary/target";
 import { type EnvironmentPresentation } from "~/state/environments";
 import { APP_VERSION } from "~/branding";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -50,7 +57,7 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
-import { useGT, msg, T, useMessages, type Msg } from "gt-react";
+import { useGT, msg, T, useMessages, plural, part, type Msg } from "gt-react";
 
 type SavedBackendListRowProps = {
   readonly initialRoutesOpen?: boolean;
@@ -86,6 +93,33 @@ export function savedBackendStatus(environment: EnvironmentPresentation): {
   }
 }
 
+function useCopyMcpUrl() {
+  const gt = useGT();
+  return useCopyToClipboard<{ url: string }>({
+    target: {
+      target: "MCP URL",
+      unavailableMessage: msg("Clipboard API is unavailable while copying MCP URL."),
+      failureMessage: msg("Failed to copy MCP URL to the clipboard."),
+    },
+    onCopy: ({ url }) => {
+      toastManager.add({
+        type: "success",
+        title: gt`MCP URL copied`,
+        description: gt`Add it to an agent, e.g. claude mcp add --transport http supaterm ${{ url }}`,
+      });
+    },
+    onError: (error) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not copy MCP URL`,
+          description: error.message,
+        }),
+      );
+    },
+  });
+}
+
 export function SavedBackendListRow({
   initialRoutesOpen = false,
   environment,
@@ -109,7 +143,11 @@ export function SavedBackendListRow({
   const isRemoving = removingEnvironmentId === environmentId;
   const errorTraceId = environment.connection.traceId;
   const { copyToClipboard: copyTraceIdToClipboard } = useCopyToClipboard<{ traceId: string }>({
-    target: "trace ID",
+    target: {
+      target: "trace ID",
+      unavailableMessage: msg("Clipboard API is unavailable while copying trace ID."),
+      failureMessage: msg("Failed to copy trace ID to the clipboard."),
+    },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
@@ -123,25 +161,7 @@ export function SavedBackendListRow({
   const copyTraceId = (traceId: string) => {
     copyTraceIdToClipboard(traceId, { traceId });
   };
-  const { copyToClipboard: copyMcpUrl } = useCopyToClipboard<{ url: string }>({
-    target: "MCP URL",
-    onCopy: ({ url }) => {
-      toastManager.add({
-        type: "success",
-        title: gt`MCP URL copied`,
-        description: gt`Add it to an agent, e.g. claude mcp add --transport http supaterm ${{ url }}`,
-      });
-    },
-    onError: (error) => {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not copy MCP URL`,
-          description: error.message,
-        }),
-      );
-    },
-  });
+  const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
   const versionMismatch = resolveServerConfigVersionMismatch(environment.serverConfig);
   const serverUpdateState = useAtomValue(serverEnvironment.updateStateAtom(environmentId));
   const resumingServerUpdate =
@@ -177,14 +197,14 @@ export function SavedBackendListRow({
 
   const statusTooltip = `${environmentTransportLabel(environment, undefined, m)}\n${
     unsupported
-      ? (environment.connection.error ?? connectionStatusText(environment.connection, messages))
+      ? (connectionErrorText(environment.connection, messages) ??
+        connectionStatusText(environment.connection, messages))
       : enabled
         ? connectionStatusText(environment.connection, messages)
         : gt`Switched off`
   }${
     versionMismatch
-      ? gt`
-Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`
+      ? `\n${gt`Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`}`
       : ""
   }`;
 
@@ -327,7 +347,15 @@ Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ cl
             aria-expanded={routesOpen}
             onClick={() => setRoutesOpen((open) => !open)}
           >
-            {routeCount === 1 ? gt`Routes` : `${routeCount} routes`}
+            {routeCount === 1
+              ? gt`Routes`
+              : gt`${plural(
+                  { count: routeCount },
+                  {
+                    one: part`${{ count: routeCount }} route`,
+                    other: part`${{ count: routeCount }} routes`,
+                  },
+                )}`}
             <ChevronRightIcon aria-hidden className={cn("size-3", routesOpen && "rotate-90")} />
           </Button>
           <Button
@@ -343,22 +371,22 @@ Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ cl
               className={cn("size-3", permissionsOpen && "rotate-90")}
             />
           </Button>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Switch
-                  size="sm"
-                  checked={enabled}
-                  disabled={isRemoving || blocked}
-                  aria-label={`${enabled ? gt`Switch off` : gt`Switch on`} ${environment.label}`}
-                  onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
-                />
-              }
-            />
-            <TooltipPopup side="top">
-              {blocked ? gt`Client not supported` : enabled ? gt`Switch off` : gt`Switch on`}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Switch
+                size="sm"
+                checked={enabled}
+                disabled={isRemoving || blocked}
+                aria-label={
+                  enabled
+                    ? gt`Switch off ${{ label: environment.label }}`
+                    : gt`Switch on ${{ label: environment.label }}`
+                }
+                onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
+              />
+            }
+            label={blocked ? gt`Client not supported` : enabled ? gt`Switch off` : gt`Switch on`}
+          />
           <Menu>
             <MenuTrigger
               render={
@@ -405,6 +433,30 @@ Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ cl
         </div>
       </div>
     </EnvironmentRow>
+  );
+}
+
+export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: ConnectionCatalogEntry }) {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
+  const mcpUrl = localEnvironmentMcpUrl({ entry });
+  if (mcpUrl === null) return null;
+  const loopback = isLoopbackHostname(new URL(mcpUrl).hostname);
+  return (
+    <SettingsRow
+      {...setting("mcp-url")}
+      description={
+        loopback
+          ? gt`Give this URL to an agent running on this machine: ${{ url: mcpUrl }}`
+          : gt`Give this URL to an agent that can reach this environment: ${{ url: mcpUrl }}`
+      }
+      control={
+        <Button size="sm" variant="outline" onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
+          <T>Copy</T>
+        </Button>
+      }
+    />
   );
 }
 

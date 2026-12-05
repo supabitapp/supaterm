@@ -35,6 +35,7 @@ import {
 } from "./threadDetailsPanelStyles";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
   never: "bg-muted-foreground/40",
@@ -164,24 +165,24 @@ export function ThreadAutomationsPanel(props: {
       title={gt`Automations`}
       data-thread-automations-panel
       actions={
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <ThreadDetailsControl
-                size="icon-xs"
-                variant="ghost"
-                part="icon"
-                aria-label={gt`Manage automations`}
-                onClick={() => void navigate({ to: "/automations" })}
-              >
-                <SlidersHorizontalIcon className="size-3.5" />
-              </ThreadDetailsControl>
-            }
-          />
-          <TooltipPopup>
-            <T>Manage automations</T>
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <ThreadDetailsControl
+              size="icon-xs"
+              variant="ghost"
+              part="icon"
+              aria-label={gt`Manage automations`}
+              onClick={() => void navigate({ to: "/automations" })}
+            >
+              <SlidersHorizontalIcon className="size-3.5" />
+            </ThreadDetailsControl>
+          }
+          label={
+            <>
+              <T>Manage automations</T>
+            </>
+          }
+        />
       }
     >
       <ul className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0">
@@ -196,66 +197,67 @@ export function ThreadAutomationsPanel(props: {
             )}
           >
             <AutomationStatusIcon task={task} now={now} />
-            <Tooltip>
-              <TooltipTrigger render={<div className="min-w-0 flex-1" />}>
-                <span className="block truncate text-xs font-medium text-foreground/80">
-                  {task.title}
-                </span>
-                <p className="truncate text-2xs text-muted-foreground">
-                  {taskScheduleLine(task, now, timestampFormat, tasksQuery.data?.timeZone, m)}
-                </p>
-              </TooltipTrigger>
-              <TooltipPopup side="left">
-                <p className="font-medium">{task.title}</p>
-                <p className="text-muted-foreground">
-                  {taskScheduleLine(task, now, timestampFormat, tasksQuery.data?.timeZone, m)}
-                </p>
-              </TooltipPopup>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    size="icon-xs"
-                    variant="ghost"
-                    part="icon"
-                    aria-label={gt`Edit ${{ title: task.title }}`}
-                    onClick={() =>
-                      void navigate({
-                        to: "/automations",
-                        search: { environmentId: props.environmentId, taskId: task.id },
-                      })
-                    }
-                  >
-                    <PencilIcon className="size-3.5" />
-                  </ThreadDetailsControl>
-                }
-              />
-              <TooltipPopup>
-                <T>Edit automation</T>
-              </TooltipPopup>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    size="icon-xs"
-                    variant="ghost"
-                    part="icon"
-                    aria-label={gt`Run ${{ title: task.title }} now`}
-                    disabled={
-                      !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
-                    }
-                    onClick={() => void runNow(task)}
-                  >
-                    <PlayIcon className="size-3.5" />
-                  </ThreadDetailsControl>
-                }
-              />
-              <TooltipPopup>
-                <T>Run now</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={<div className="min-w-0 flex-1" />}
+              label={
+                <>
+                  <p className="font-medium">{task.title}</p>
+                  <p className="text-muted-foreground">
+                    {taskScheduleLine(task, now, timestampFormat, tasksQuery.data?.timeZone, m)}
+                  </p>
+                </>
+              }
+              side="left"
+            >
+              <span className="block truncate text-xs font-medium text-foreground/80">
+                {task.title}
+              </span>
+              <p className="truncate text-2xs text-muted-foreground">
+                {taskScheduleLine(task, now, timestampFormat, tasksQuery.data?.timeZone, m)}
+              </p>
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="icon-xs"
+                  variant="ghost"
+                  part="icon"
+                  aria-label={gt`Edit ${{ title: task.title }}`}
+                  onClick={() =>
+                    void navigate({
+                      to: "/automations",
+                      search: { environmentId: props.environmentId, taskId: task.id },
+                    })
+                  }
+                >
+                  <PencilIcon className="size-3.5" />
+                </ThreadDetailsControl>
+              }
+              label={
+                <>
+                  <T>Edit automation</T>
+                </>
+              }
+            />
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="icon-xs"
+                  variant="ghost"
+                  part="icon"
+                  aria-label={gt`Run ${{ title: task.title }} now`}
+                  disabled={!canOperate || busyTaskId !== null || task.lastRunStatus === "running"}
+                  onClick={() => void runNow(task)}
+                >
+                  <PlayIcon className="size-3.5" />
+                </ThreadDetailsControl>
+              }
+              label={
+                <>
+                  <T>Run now</T>
+                </>
+              }
+            />
             <Switch
               checked={task.enabled}
               disabled={!canOperate || busyTaskId !== null}

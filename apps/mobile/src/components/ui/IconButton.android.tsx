@@ -42,7 +42,11 @@ export function IconButton(props: IconButtonProps) {
       accessible
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(props.disabled), selected: props.selected }}
+      accessibilityState={{
+        disabled: Boolean(props.disabled),
+        selected: props.selected,
+        expanded: props.expanded,
+      }}
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={() => {
         if (!props.disabled) props.onPress?.();

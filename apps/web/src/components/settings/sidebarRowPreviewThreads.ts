@@ -311,9 +311,9 @@ function previewThread(
       ? [
           {
             host: "github.com",
-            repository: "pingdotgg/supaterm",
+            repository: "supabitapp/supaterm",
             number: spec.pullRequest.number,
-            url: `https://github.com/pingdotgg/supaterm/pull/${spec.pullRequest.number}`,
+            url: `https://github.com/supabitapp/supaterm/pull/${spec.pullRequest.number}`,
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -332,10 +332,10 @@ function previewThread(
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
       tracker: IssueTrackerKind.make("github"),
       host: "github.com",
-      scope: "pingdotgg/supaterm",
+      scope: "supabitapp/supaterm",
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://github.com/pingdotgg/supaterm/issues/${41 + issue}`,
+      url: `https://github.com/supabitapp/supaterm/issues/${41 + issue}`,
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

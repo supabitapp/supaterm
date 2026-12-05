@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@supaterm/shared/composerContextClipboard";
 
-import { writePngToClipboard, writeTextToClipboard } from "./useCopyToClipboard";
+import {
+  namedClipboardTarget,
+  writePngToClipboard,
+  writeTextToClipboard,
+} from "./useCopyToClipboard";
 
 describe("writeTextToClipboard", () => {
   it("reserves plain text even when an extra flavor attempts to replace it", async () => {
@@ -16,7 +20,7 @@ describe("writeTextToClipboard", () => {
       },
     );
     await expect(
-      writeTextToClipboard("original", "message", {
+      writeTextToClipboard("original", undefined, {
         "text/plain": "replacement",
         "text/html": "<b>original</b>",
       }),
@@ -66,7 +70,7 @@ describe("writeTextToClipboard", () => {
     const rich = "<p><strong>Message</strong></p>";
 
     await expect(
-      writeTextToClipboard("Message", "message", {
+      writeTextToClipboard("Message", undefined, {
         [COMPOSER_CONTEXT_CLIPBOARD_MIME]: fragment,
         "text/html": rich,
       }),
@@ -129,8 +133,9 @@ describe("writePngToClipboard", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn() } });
     const draw = vi.fn(async () => new Blob());
 
-    await expect(writePngToClipboard(draw)).rejects.toMatchObject({
+    await expect(writePngToClipboard(draw, namedClipboardTarget("chart"))).rejects.toMatchObject({
       _tag: "ClipboardApiUnavailableError",
+      message: "Clipboard API is unavailable while copying chart.",
     });
     expect(draw).not.toHaveBeenCalled();
   });

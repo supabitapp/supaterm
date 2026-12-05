@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPeriodColumns } from "./UsageProviderChart";
+import { buildPeriodColumns, chartScale } from "./UsageProviderChart";
 
 describe("buildPeriodColumns", () => {
   const days = ["2026-08-01", "2026-08-02", "2026-08-03"];
@@ -43,5 +43,48 @@ describe("buildPeriodColumns", () => {
       { provider: "pi", value: 5 },
       { provider: "muse", value: 7 },
     ]);
+  });
+});
+
+describe("chartScale", () => {
+  const byDay = new Map([
+    [
+      "2026-08-01",
+      {
+        day: "2026-08-01",
+        costUsd: 2,
+        totalTokens: 2,
+        byProvider: new Map([["claude" as const, { costUsd: 2, totalTokens: 2 }]]),
+      },
+    ],
+  ]);
+
+  it("keeps token ticks on whole counts for low-volume periods", () => {
+    const tokens = chartScale(buildPeriodColumns(["2026-08-01"], byDay, "tokens"), new Set(), 1);
+    const cost = chartScale(buildPeriodColumns(["2026-08-01"], byDay, "cost"), new Set(), 0.01);
+
+    expect(tokens.ticks).toEqual([0, 1, 2]);
+    expect(cost.ticks).toEqual([0, 0.5, 1, 1.5, 2]);
+  });
+
+  it("keeps cost ticks on whole cents so labels stay distinct", () => {
+    const oneCentDay = new Map([
+      [
+        "2026-08-01",
+        {
+          day: "2026-08-01",
+          costUsd: 0.01,
+          totalTokens: 10,
+          byProvider: new Map([["claude" as const, { costUsd: 0.01, totalTokens: 10 }]]),
+        },
+      ],
+    ]);
+    const scale = chartScale(
+      buildPeriodColumns(["2026-08-01"], oneCentDay, "cost"),
+      new Set(),
+      0.01,
+    );
+
+    expect(scale.ticks).toEqual([0, 0.01]);
   });
 });

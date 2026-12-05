@@ -1,5 +1,6 @@
 import { ProjectMonogramText } from "@supaterm/contracts";
 import { PROJECT_ICONS, type ProjectIcon } from "@supaterm/icons/project";
+import { countProjectMonogramGraphemes } from "@supaterm/shared/projectMonogram";
 import * as Schema from "effect/Schema";
 export { PROJECT_ICON_COLORS, projectIconColorClassName } from "./projectIconColors";
 import { msg, type Msg } from "gt-react";
@@ -57,8 +58,8 @@ export function filterProjectIcons(query: string): ReadonlyArray<ProjectIcon> {
 // The server also rejects monograms longer than two graphemes (ProjectCommands.ts).
 export function isValidProjectMonogram(text: string): boolean {
   if (!isProjectMonogramText(text)) return false;
-  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
-  return Array.from(segments).length <= 2;
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  return countProjectMonogramGraphemes(text, segmenter) <= 2;
 }
 
 export function firstEmoji(value: string): string | null {

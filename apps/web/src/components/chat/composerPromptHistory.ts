@@ -8,6 +8,7 @@ import {
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
+  replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { Schema } from "effect";
@@ -153,15 +154,22 @@ export function recallableComposerPrompt(
   return trimmed;
 }
 
-/** A sent message's text as the composer can hold it, with the mention records its chips need. */
+/**
+ * A sent message's text as the composer can hold it, with the mention records its chips need.
+ * `attachmentChips` maps the context ids of attachments put back in the draft to their new chips.
+ */
 export function recallComposerMessage(
   message: Pick<ComposerPromptHistoryMessage, "text" | "context">,
+  attachmentChips: ReadonlyMap<string, string> = new Map(),
 ): Pick<ComposerPromptHistoryEntry, "prompt" | "mentions"> {
   const referenceRecords = (message.context?.records ?? []).filter(isReferenceContextRecord);
   const prompt = restoreTrailingTokenSpace(
-    recallableComposerPrompt(
-      message.text,
-      new Set(referenceRecords.map((record) => record.contextId)),
+    replaceComposerContextReferences(
+      recallableComposerPrompt(
+        message.text,
+        new Set([...referenceRecords.map((record) => record.contextId), ...attachmentChips.keys()]),
+      ),
+      (occurrence) => attachmentChips.get(occurrence.contextId) ?? occurrence.source,
     ),
     collectComposerPromptInlineTokens,
   );

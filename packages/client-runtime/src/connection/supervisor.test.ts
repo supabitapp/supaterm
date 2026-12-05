@@ -207,6 +207,8 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   readonly checkHost?: (prepared: PreparedConnection) => Effect.Effect<ConnectionDriver.RouteCheck>;
   readonly preflight?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RoutePreflight>;
   readonly inboundFrames?: Effect.Effect<number>;
+  readonly awaitingReply?: (attempt: number) => Effect.Effect<boolean>;
+  readonly configChanges?: Stream.Stream<ServerConfig>;
   readonly serverGetConfig?: (
     attempt: number,
   ) => Effect.Effect<ServerConfig, ConnectionAttemptError>;
@@ -266,12 +268,13 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
                 } as unknown as WsRpcProtocolClient)
               : TEST_RPC_CLIENT,
             initialConfig: Effect.die(new Error("Initial config is not used by supervisor tests.")),
-            configChanges: Stream.empty,
+            configChanges: options?.configChanges ?? Stream.empty,
             subscribeServerConfig: (input) => TEST_RPC_CLIENT.subscribeServerConfig(input),
             opened: options?.opened?.(attempt) ?? Effect.void,
             ready: options?.ready?.(attempt) ?? Effect.void,
             probe: options?.probe?.(attempt) ?? Effect.void,
             inboundFrames: options?.inboundFrames ?? Effect.succeed(0),
+            awaitingReply: options?.awaitingReply?.(attempt) ?? Effect.succeed(false),
             closed: Deferred.await(closed),
           } satisfies RpcSession.RpcSession),
           () =>
@@ -1938,11 +1941,15 @@ describe("EnvironmentSupervisor", () => {
   const makeSilentSocketHarness = (options?: {
     readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
     readonly checkHost?: (check: number) => ConnectionDriver.RouteCheck;
+    readonly awaitingReply?: (attempt: number) => boolean;
   }) =>
     Effect.gen(function* () {
       const hostChecks = yield* Ref.make<ReadonlyArray<string>>([]);
       const harness = yield* makeHarness({
         probe: options?.probe ?? ((attempt) => (attempt === 1 ? Effect.never : Effect.void)),
+        // The first socket is the silent one, so what was sent on it stays unanswered.
+        awaitingReply: (attempt) =>
+          Effect.succeed(options?.awaitingReply?.(attempt) ?? attempt === 1),
         checkHost: (prepared) =>
           Ref.updateAndGet(hostChecks, (checks) => [...checks, prepared.target._tag]).pipe(
             Effect.map((checks) => options?.checkHost?.(checks.length) ?? "answered"),
@@ -1974,6 +1981,45 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  // A socket stalls in the foreground (no wakeup, retry or network
+  // change) while its host keeps answering fresh requests.
+  it.effect(
+    "replaces a tailnet socket that goes silent while connected, before the ping timeout",
+    () =>
+      Effect.gen(function* () {
+        const tailnetTarget = new BearerConnectionTarget({
+          environmentId: TARGET.environmentId,
+          label: TARGET.label,
+          connectionId: "bearer:tailnet",
+        });
+        const entry: ConnectionCatalogEntry = {
+          target: tailnetTarget,
+          profile: Option.some(
+            new BearerConnectionProfile({
+              connectionId: tailnetTarget.connectionId,
+              environmentId: TARGET.environmentId,
+              label: TARGET.label,
+              httpBaseUrl: "http://100.100.1.2:3773/",
+              wsBaseUrl: "ws://100.100.1.2:3773/",
+              network: "tailscale",
+            }),
+          ),
+          enabled: true,
+        };
+        const harness = yield* makeSilentSocketHarness();
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        // Well under PING_TIMEOUT (15 s), which is all that catches it today.
+        yield* TestClock.adjust("10 seconds");
+
+        expect(yield* Ref.get(harness.hostChecks)).toContain("BearerConnectionTarget");
+        expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("switches a long resume to a replacement that connects before the probe answers", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness();
@@ -1990,7 +2036,10 @@ describe("EnvironmentSupervisor", () => {
       expect(replaced).toMatchObject({ attempt: 1, lastFailure: null });
       expect(yield* Ref.get(harness.hostChecks)).toEqual([]);
       expect(yield* Ref.get(harness.sessionCount)).toBe(2);
-      expect(yield* SubscriptionRef.get(harness.releaseCount)).toBe(1);
+      yield* SubscriptionRef.changes(harness.releaseCount).pipe(
+        Stream.filter((count) => count === 1),
+        Stream.runHead,
+      );
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
@@ -2258,6 +2307,8 @@ describe("EnvironmentSupervisor", () => {
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness({
         probe: (attempt) => (attempt === 1 ? Effect.sleep("4 seconds") : Effect.void),
+        // The probe's late answer is a frame, so nothing stays unanswered.
+        awaitingReply: () => false,
       });
       const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
         initiallyDesired: true,
@@ -3358,6 +3409,151 @@ describe("EnvironmentSupervisor HTTP origin checks", () => {
 
         expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
         expect(yield* activeRouteId(supervisor)).toBe("bearer:tailnet-dns");
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("checks the HTTP origin again once routes it learned are saved on a retry", () =>
+    Effect.gen(function* () {
+      const entry = entryOf(
+        tailnetRoute("bearer:old-dns", "https://old-host.tail1234.ts.net:4001/"),
+      );
+      const renamedUrl = "https://renamed-host.tail1234.ts.net:4001/";
+      const current = yield* Ref.make(entry);
+      const saveAttempts = yield* Ref.make(0);
+      const oldAlive = yield* Ref.make(true);
+      const oldCheck = Ref.get(oldAlive).pipe(
+        Effect.map((alive): ConnectionDriver.RouteCheck => (alive ? "answered" : "silent")),
+      );
+      const harness = yield* makeHarness({
+        serverGetConfig: () =>
+          Effect.sleep("6 seconds").pipe(
+            Effect.as({
+              environment: {},
+              directEndpoints: [{ kind: "tailnet", httpBaseUrl: renamedUrl }],
+            } as unknown as ServerConfig),
+          ),
+        checkRoute: (route) =>
+          connectionRouteId(route.target) === "bearer:old-dns"
+            ? oldCheck
+            : Effect.succeed("answered"),
+        checkHost: (prepared) =>
+          connectionRouteId(prepared.target) === "bearer:old-dns"
+            ? oldCheck
+            : Effect.succeed("answered"),
+        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+        learnRoutes: ({ activeRoute, reported, relayAdvertisement, tunnelEndpoints }) =>
+          Effect.gen(function* () {
+            if ((yield* Ref.updateAndGet(saveAttempts, (count) => count + 1)) === 1) {
+              return yield* transient("Temporary storage failure.");
+            }
+            const saved = yield* Ref.get(current);
+            const routes = mergeLearnedRoutes({
+              entry: saved,
+              activeRoute,
+              reported,
+              relayAdvertisement,
+              tunnelEndpoints,
+              allowInsecure: false,
+            });
+            if (routes === null) return Option.none();
+            const next = entryWithRoutes(saved, routes);
+            yield* Ref.set(current, next);
+            return Option.some(next);
+          }),
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 1,
+      );
+      yield* Ref.set(oldAlive, false);
+      yield* checkHttpOrigin(supervisor);
+      yield* TestClock.adjust("6 seconds");
+      expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+      yield* TestClock.adjust("1 second");
+      yield* TestClock.adjust("6 seconds");
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* activeRouteId(supervisor)).toBe(
+        `learned:${TARGET.environmentId}:https://renamed-host.tail1234.ts.net:4001@bearer:old-dns`,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each(["retry", "retry-disconnect"] as const)(
+    "learns a direct endpoint whose first save failed (%s)",
+    (scenario) =>
+      Effect.gen(function* () {
+        const entry = entryOf(
+          tailnetRoute("bearer:primary", "https://primary.tail1234.ts.net:4001/"),
+        );
+        const current = yield* Ref.make(entry);
+        const saveAttempts = yield* Ref.make(0);
+        const retryWaiting = yield* Deferred.make<void>();
+        const releaseSave = yield* Deferred.make<void>();
+        const learned = yield* Ref.make<ReadonlyArray<string>>([]);
+        const harness = yield* makeHarness({
+          configChanges: Stream.make({
+            environment: {},
+            directEndpoints: [
+              { kind: "tailnet", httpBaseUrl: "https://late.tail1234.ts.net:4001/" },
+            ],
+          } as unknown as ServerConfig).pipe(Stream.concat(Stream.never)),
+          prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+          learnRoutes: ({ activeRoute, reported, relayAdvertisement, tunnelEndpoints }) =>
+            Effect.gen(function* () {
+              const attempt = yield* Ref.updateAndGet(saveAttempts, (count) => count + 1);
+              if (attempt === 1 || (attempt === 2 && scenario === "retry")) {
+                return yield* transient("Temporary storage failure.");
+              }
+              if (scenario === "retry-disconnect") {
+                yield* Deferred.succeed(retryWaiting, undefined);
+                yield* Deferred.await(releaseSave);
+              }
+              const saved = yield* Ref.get(current);
+              const routes = mergeLearnedRoutes({
+                entry: saved,
+                activeRoute,
+                reported,
+                relayAdvertisement,
+                tunnelEndpoints,
+                allowInsecure: false,
+              });
+              if (routes === null) return Option.none();
+              const next = entryWithRoutes(saved, routes);
+              yield* Ref.set(current, next);
+              yield* Ref.set(
+                learned,
+                routes.map((route) => connectionRouteId(route.target)),
+              );
+              return Option.some(next);
+            }),
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        if (scenario === "retry") {
+          yield* TestClock.adjust("5 seconds");
+          expect(yield* Ref.get(learned)).toContain(
+            `learned:${TARGET.environmentId}:https://late.tail1234.ts.net:4001@bearer:primary`,
+          );
+          return;
+        }
+        yield* TestClock.adjust("2 seconds");
+        yield* Deferred.await(retryWaiting);
+        yield* supervisor.disconnect;
+        yield* TestClock.adjust(0);
+        const released = yield* SubscriptionRef.get(harness.releaseCount);
+        yield* Deferred.succeed(releaseSave, undefined);
+        expect(released).toBe(1);
       }).pipe(Effect.provide(TestClock.layer())),
   );
 

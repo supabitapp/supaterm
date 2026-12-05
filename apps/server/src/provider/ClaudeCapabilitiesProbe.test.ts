@@ -14,15 +14,19 @@ import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import {
   buildClaudeCapabilitiesProbeQueryOptions,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
-  spawnClaudeProbeThroughEnv,
+  spawnClaudeProbeThroughLauncher,
 } from "./ClaudeProvider.ts";
+import * as LaunchedChild from "../process/launchedChild.ts";
+import * as NonBlockingSpawner from "../process/NonBlockingSpawner.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 
@@ -200,7 +204,8 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         '#!/bin/bash\nsupaterm_launch "$@"\n',
       );
       yield* fileSystem.chmod(`${workspace}/claude`, 0o755);
-      const child = spawnClaudeProbeThroughEnv({
+      const launch = LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner);
+      const child = spawnClaudeProbeThroughLauncher(launch)({
         command: "claude",
         args: ["--probe"],
         cwd: workspace,
@@ -208,10 +213,12 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         // @effect-diagnostics-next-line abortControllerInEffect:off - The launcher exits on its own.
         signal: new AbortController().signal,
       });
-      assert.deepEqual(child.spawnargs.slice(0, 3), ["/usr/bin/env", "-C", workspace]);
       const output = yield* Effect.promise(() => child.stdout.setEncoding("utf8").toArray());
       assert.equal(output.join(""), `${workspace} --probe\n`);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(NonBlockingSpawner.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+    ),
 );
 
 it.effect("reports a deleted worktree's scan as finished, not pending", () =>

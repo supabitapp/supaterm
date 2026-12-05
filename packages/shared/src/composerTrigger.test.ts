@@ -1,3 +1,4 @@
+import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -20,7 +21,7 @@ interface MarkdownNode {
 function parsedLinkLabel(markdown: string): string | undefined {
   const find = (node: MarkdownNode): MarkdownNode | undefined =>
     node.type === "link" ? node : node.children?.map(find).find(Boolean);
-  const link = find(unified().use(remarkParse).parse(markdown) as MarkdownNode);
+  const link = find(unified().use(remarkParse).use(remarkGfm).parse(markdown) as MarkdownNode);
   const children = link?.children ?? [];
   return children.length === 1 && children[0]?.type === "text" ? children[0].value : undefined;
 }
@@ -74,6 +75,23 @@ describe("detectComposerTrigger", () => {
       });
     },
   );
+  it.each(["\u3000", "\u00a0"])("detects completion after Unicode space %j", (space) => {
+    for (const [token, kind, query] of [
+      ["@src", "path", "src"],
+      ["#123", "pull-request", "123"],
+      ["$review", "skill", "review"],
+      ["/model", "slash-skill", "model"],
+    ]) {
+      const prefix = `日本語${space}`;
+      const text = `${prefix}${token}`;
+      expect(detectComposerTrigger(text, text.length)).toEqual({
+        kind,
+        query,
+        rangeStart: prefix.length,
+        rangeEnd: text.length,
+      });
+    }
+  });
 
   it.each([
     ["Use /", "Use /".length],
@@ -118,8 +136,24 @@ describe("detectComposerTrigger", () => {
     });
   });
 
+  it("keeps pull-request search active for titles with combining marks", () => {
+    expect(detectComposerTrigger("#cafe\u0301", 6)).toEqual({
+      kind: "pull-request",
+      query: "cafe\u0301",
+      rangeStart: 0,
+      rangeEnd: 6,
+    });
+    expect(detectComposerTrigger("#नमस्ते", "#नमस्ते".length)).toEqual({
+      kind: "pull-request",
+      query: "नमस्ते",
+      rangeStart: 0,
+      rangeEnd: 7,
+    });
+  });
+
   it.each([
     "# Heading",
+    "#\u0301",
     "issue#123",
     "https://example.com/#123",
     "(#123)",
@@ -270,6 +304,12 @@ describe("extendReplacementRangeForTrailingSpace", () => {
 });
 
 describe("serializeComposerFileLink", () => {
+  it.each(["reports:final.md", "file:notes.md"])("disambiguates the colon filename %s", (path) => {
+    const link = serializeComposerFileLink(path);
+    expect(link).toBe(`[${path}](./${path})`);
+    expect(resolveMarkdownFileLinkTarget(`./${path}`, "/workspace")).toBe(`/workspace/${path}`);
+  });
+
   it("encodes markdown-sensitive destination characters", () => {
     expect(serializeComposerFileLink("docs/My File (draft).md")).toBe(
       "[My File (draft).md](docs/My%20File%20%28draft%29.md)",
@@ -295,6 +335,9 @@ describe("serializeComposerFileLink", () => {
   it.each([
     ["pkg/__init__.py", "__init__.py"],
     ["notes/*draft*.md", "*draft*.md"],
+    ["notes/[TODO].md", "[TODO].md"],
+    ["notes/~~draft~~.md", "~~draft~~.md"],
+    ["notes/&#91;TODO&#93;.md", "&#91;TODO&#93;.md"],
     ["src/a` b `.txt", "a` b `.txt"],
     ["src/a<T>.ts", "a<T>.ts"],
     ["src/a<x@y.com>b.ts", "a<x@y.com>b.ts"],

@@ -58,7 +58,7 @@ describe("incremental Markdown parsing", () => {
     const next = source + " more";
     expect(render(next, incremental, parsedSources)).toEqual(render(next));
     expect(parsedSources).not.toContain(next);
-    expect(parsedSources.some((text) => text.startsWith("supaterm-markdown-inline-prefix:"))).toBe(
+    expect(parsedSources.some((text) => text.startsWith("supaterm-markdown-inline-prefix "))).toBe(
       true,
     );
   });

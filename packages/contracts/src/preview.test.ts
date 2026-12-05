@@ -2,12 +2,13 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { EnvironmentId, ThreadId } from "./baseSchemas.ts";
-import { PreviewEvent } from "./preview.ts";
+import { PreviewEvent, truncatePreviewTitle } from "./preview.ts";
 import {
   PreviewAutomationHost,
   PreviewAutomationInvalidSelectorError,
   PreviewAutomationPressInput,
   PreviewAutomationStatus,
+  PreviewAutomationUploadInput,
   PreviewAutomationWaitForInput,
 } from "./previewAutomation.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
@@ -16,6 +17,7 @@ const decodePreviewEvent = Schema.decodeUnknownSync(PreviewEvent);
 const decodeAutomationHost = Schema.decodeUnknownSync(PreviewAutomationHost);
 const decodeAutomationStatus = Schema.decodeUnknownSync(PreviewAutomationStatus);
 const decodePressInput = Schema.decodeUnknownSync(PreviewAutomationPressInput);
+const decodeUploadInput = Schema.decodeUnknownSync(PreviewAutomationUploadInput);
 const decodeWaitForInput = Schema.decodeUnknownSync(PreviewAutomationWaitForInput);
 const encodeWaitForInput = Schema.encodeSync(PreviewAutomationWaitForInput);
 
@@ -81,6 +83,15 @@ describe("PreviewEvent", () => {
   });
 });
 
+describe("PreviewAutomationUploadInput", () => {
+  it("keeps trailing whitespace in upload paths", () => {
+    expect(decodeUploadInput({ paths: ["/tmp/supaterm-upload/report.txt "] }).paths).toEqual([
+      "/tmp/supaterm-upload/report.txt ",
+    ]);
+    expect(() => decodeUploadInput({ paths: [""] })).toThrow();
+  });
+});
+
 describe("PreviewAutomationPressInput", () => {
   it("accepts the single-space key while rejecting empty and padded keys", () => {
     expect(decodePressInput({ key: " " })).toEqual({ key: " " });
@@ -138,5 +149,14 @@ describe("PreviewAutomationInvalidSelectorError", () => {
     expect(message).toMatch(/CSS/);
     expect(message).toMatch(/\blocator\b/);
     expect(message).toContain("aria-ref=");
+  });
+});
+
+describe("truncatePreviewTitle", () => {
+  const flag = "\uD83C\uDDEF\uD83C\uDDF5";
+
+  it("does not leave the first half of a flag", () => {
+    expect(truncatePreviewTitle(`${"a".repeat(510)}${flag}END`)).toBe("a".repeat(510));
+    expect(truncatePreviewTitle(`${"a".repeat(508)}${flag}END`)).toBe(`${"a".repeat(508)}${flag}`);
   });
 });

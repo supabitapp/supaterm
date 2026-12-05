@@ -10,6 +10,9 @@ import {
   type ManagedPolicySummary,
   type ProjectCloneSnapshot,
   type ProjectCloneStage,
+  type ProviderRuntimeModeLimit,
+  RUN_STOPPED_BY_PROVIDER_REASON,
+  RUN_STOPPED_BY_USER_REASON,
   type RuntimeMode,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
@@ -30,6 +33,17 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
 export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = mFallback): string {
   const english = contractsWorktreeSetupStageLabel(id);
   return resolve(WORKTREE_SETUP_STAGE_LABELS[english] ?? english);
+}
+
+// Other stop reasons are an agent's own words and show as written.
+const RUN_STOP_REASON_LABELS: Readonly<Record<string, string>> = {
+  [RUN_STOPPED_BY_USER_REASON]: msg("Stopped by user"),
+  [RUN_STOPPED_BY_PROVIDER_REASON]: msg("Stopped by the provider"),
+};
+
+export function runStopReasonLabel(reason: string, resolve: M = mFallback): string {
+  const label = RUN_STOP_REASON_LABELS[reason];
+  return label === undefined ? reason : resolve(label);
 }
 
 const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {
@@ -108,6 +122,27 @@ export function managedRuntimeModeDenial(
   return summary !== undefined && ceiling !== undefined && isRuntimeModeAbove(mode, ceiling)
     ? managedRuntimeModeCeilingMessage(summary.organization, ceiling, resolve)
     : undefined;
+}
+
+/** Why a provider cannot run `mode` in the current folder, or undefined when it can. */
+export function providerRuntimeModeLimitMessage(
+  limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
+  mode: RuntimeMode,
+  resolve: M = mFallback,
+): string | undefined {
+  const limit = limits?.find((candidate) => candidate.mode === mode);
+  if (limit === undefined) return undefined;
+  // Only Claude's auto mode reports limits today.
+  switch (limit.reason) {
+    case "managed-settings":
+      return resolve(msg("Your organization's Claude settings turn auto mode off."));
+    case "user-settings":
+      return resolve(msg("Your Claude settings turn auto mode off."));
+    case "project-settings":
+      return resolve(msg("This project's Claude settings turn auto mode off."));
+    case "settings":
+      return resolve(msg("Claude's settings turn auto mode off."));
+  }
 }
 
 export type ManagedCapability = Parameters<typeof contractsManagedCapabilityDenial>[1];
@@ -203,9 +238,8 @@ const INSTALL_HINTS = [
   msg`Install the Azure command-line tools (${{ cli: "`az`" }}), then enable Azure DevOps support with ${{ command: "`az extension add --name azure-devops`" }}.`,
   msg("Add a Bitbucket token in Settings → Source control & issues."),
   msg`Install the Origin CLI with ${{ install: "`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`" }}, then run ${{ login: "`origin auth login`" }}.`,
-  msg`Install ${{ fj: "`fj`" }} 0.6 or later from ${{ fjUrl: "https://codeberg.org/forgejo-contrib/forgejo-cli" }} and run ${{ fjLogin: "`fj --host <server-url> auth add-token`" }}, or install ${{ tea: "`tea`" }} 0.16 or later from ${{ teaUrl: "https://gitea.com/gitea/tea" }} and run ${{ teaLogin: "`tea login add`" }} for each Forgejo or Gitea server.`,
+  msg`Install ${{ fj: "`fj`" }} 0.6 or later from ${{ fjUrl: "https://codeberg.org/forgejo-contrib/forgejo-cli" }} and run ${{ fjLogin: "`fj --host <server-url> auth add-token`" }}, or install ${{ gt: "`gt`" }} 2.0 or later from ${{ gtUrl: "https://gitea.com/gitea/cli" }} and run ${{ gtLogin: "`gt auth login --host <server-url>`" }} for each Forgejo or Gitea server.`,
   msg`Install the GitCafe CLI with ${{ install: "`bun install -g @gitcafe/cli`" }}, then run ${{ login: "`cafe auth login --host https://git.cafe/api`" }}, save a token in Settings, or set ${{ variable: "CAFE_TOKEN" }} on the server.`,
-  msg`Install the TanStack Source CLI with ${{ install: "`curl -fsSL https://source.tanstack.com/install | sh`" }}, then run ${{ login: "`src auth login --web --hostname source.tanstack.com`" }}, save a token in Settings, or set ${{ variable: "SRC_TOKEN" }} on the server.`,
 ];
 
 /** @public A source-control `installHint`, translated when it is one of the server's fixed hints. */

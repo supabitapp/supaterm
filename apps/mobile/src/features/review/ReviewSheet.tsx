@@ -56,7 +56,7 @@ import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import type { usePullRequestFileFilter } from "../pull-requests/usePullRequestFileFilter";
+import type { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileFilter";
 import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
 
 function ReviewHeader(
@@ -66,7 +66,7 @@ function ReviewHeader(
     readonly showChangedFilesToggle: boolean;
     readonly selectedRepositoryKey: string | null;
     readonly onSelectRepository: (key: string | null) => void;
-    readonly fileFilter: ReturnType<typeof usePullRequestFileFilter>;
+    readonly fileFilter: ReturnType<typeof useHideTestFilesPreference>;
     readonly onSelectSection: (sectionId: string) => void;
     readonly onReturnToThread: () => void;
   },
@@ -303,14 +303,20 @@ const ReviewFileNavigatorRow = function ReviewFileNavigatorRow(props: {
       >
         {file.path}
       </Text>
-      <View className="mt-1 flex-row gap-2">
-        <Text className="text-2xs font-supaterm-bold text-adaptive-emerald-700-300">
-          +{formatDiffCount(file.additions)}
-        </Text>
-        <Text className="text-2xs font-supaterm-bold text-adaptive-rose-700-300">
-          -{formatDiffCount(file.deletions)}
-        </Text>
-      </View>
+      {file.additions > 0 || file.deletions > 0 ? (
+        <View className="mt-1 flex-row gap-2">
+          {file.additions > 0 ? (
+            <Text className="text-2xs font-supaterm-bold text-adaptive-emerald-700-300">
+              +{formatDiffCount(file.additions)}
+            </Text>
+          ) : null}
+          {file.deletions > 0 ? (
+            <Text className="text-2xs font-supaterm-bold text-adaptive-rose-700-300">
+              −{formatDiffCount(file.deletions)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </PaneListItem>
   );
 };
@@ -490,6 +496,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     await refreshSelectedSection().finally(() => setIsPullRefreshing(false));
   };
   const isRefreshing = isPullRefreshing || isSelectedSectionPending || areFilePatchesPending;
+  const isFallbackLoadingStatus =
+    selectedSection?.isLoading === true && selectedSection.diff === null && !error;
   // A refresh that starts programmatically adds its height to the native top inset and
   // subtracts it when it ends. If topContentInset changes in between, the inset ends up
   // short and the content sits under the header, so the fallback ScrollView starts over.
@@ -780,6 +788,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
                   <NativeReviewDiffView
                     collapsable={false}
                     testID="review-native-diff-view"
+                    loadingFallback={
+                      <View style={contentStatusContainerStyle}>
+                        <ContentStatus loading detail={gt`Loading diff…`} />
+                      </View>
+                    }
                     refreshing={
                       isPullRefreshing || isSelectedSectionPending || areFilePatchesPending
                     }
@@ -827,12 +840,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
               showsVerticalScrollIndicator={false}
               className="flex-1"
               refreshControl={
-                // The native diff surface owns pull-to-refresh via onPullToRefresh;
-                // the raw fallback (and empty states) need an explicit control —
-                // iOS has no other refresh affordance here (the explicit
-                // "Refresh current diff" menu is Android-only).
+                // Fallback and empty states need refresh controls; only Android has an explicit refresh menu.
+                // While "Loading diff…" shows, a second spinner above it would push it down.
                 <RefreshControl
-                  refreshing={isRefreshing}
+                  refreshing={isPullRefreshing || (isRefreshing && !isFallbackLoadingStatus)}
                   onRefresh={() => void handlePullToRefresh()}
                 />
               }
@@ -845,8 +856,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
                   />
                 )
-              ) : error && selectedSection.diff === null ? null : selectedSection.isLoading &&
-                selectedSection.diff === null ? (
+              ) : error && selectedSection.diff === null ? null : isFallbackLoadingStatus ? (
                 <ContentStatus loading detail={gt`Loading diff…`} />
               ) : parsedDiff.kind === "empty" ? (
                 <ContentStatus

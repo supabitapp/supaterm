@@ -12,6 +12,7 @@ export function useWorktreeSetup(input: {
   environmentId: EnvironmentId | null;
   threadId: ThreadId | null;
   preparing: boolean;
+  hasWorktree: boolean;
   retryablePreparation: boolean;
   runs: Parameters<typeof resolveVisibleWorktreeSetup>[0]["runs"];
   userMessages: Parameters<typeof resolveVisibleWorktreeSetup>[0]["userMessages"];
@@ -23,7 +24,10 @@ export function useWorktreeSetup(input: {
   const query = useEnvironmentQuery(
     input.environmentId &&
       input.threadId &&
-      (live?.phase === "running" || input.retryablePreparation || (!live && input.preparing))
+      (input.preparing ||
+        live?.phase === "running" ||
+        input.retryablePreparation ||
+        (!live && input.hasWorktree))
       ? vcsEnvironment.worktreeSetup({
           environmentId: input.environmentId,
           input: { threadId: input.threadId },

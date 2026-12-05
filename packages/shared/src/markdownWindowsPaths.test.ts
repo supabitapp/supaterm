@@ -3,6 +3,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 
 import {
+  markdownWithAuthoredWindowsPaths,
   remarkKeepWindowsPathDestinations,
   remarkKeepWindowsProsePaths,
 } from "./markdownWindowsPaths.ts";
@@ -95,3 +96,12 @@ it.each([
     children: [{ type: "definition", url: expected }],
   });
 });
+
+it.each(["Open [app](C:\\work\\app.ts) now", "Open [app](<C:\\work\\app.ts>) now"])(
+  "escapes authored Windows destinations after a leading byte-order mark: %s",
+  (markdown) => {
+    const escaped = markdownWithAuthoredWindowsPaths(markdown);
+    expect(escaped).toContain(String.raw`C:\\work\\app.ts`);
+    expect(markdownWithAuthoredWindowsPaths(`\uFEFF${markdown}`)).toBe(`\uFEFF${escaped}`);
+  },
+);

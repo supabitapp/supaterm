@@ -115,6 +115,9 @@ vi.mock("~/state/vcs", () => ({
 vi.mock("./ui/button", () => ({ Button: "Button" }));
 vi.mock("./ui/input", () => ({ Input: "Input" }));
 vi.mock("./ui/spinner", () => ({ Spinner: "Spinner" }));
+vi.mock("./pullRequest/PullRequestListRow", () => ({
+  PullRequestRowBranches: "PullRequestRowBranches",
+}));
 vi.mock("./ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 vi.mock("./ui/dialog", () => ({
   Dialog: "Dialog",

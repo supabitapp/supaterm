@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useState } from "react";
 
 import {
@@ -35,7 +36,10 @@ export function useDesktopCliCommand() {
           stackedThreadToast({
             type: "error",
             title: m(FAILURE_TITLES[action]),
-            description: error instanceof Error ? error.message : m(msg("Something went wrong.")),
+            description:
+              error instanceof Error
+                ? (thrownErrorMessage(error, m) ?? error.message)
+                : m(msg("Something went wrong.")),
           }),
         );
       })

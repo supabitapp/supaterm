@@ -139,6 +139,25 @@ it("also offers threads on linked machines, naming the machine, but no other mac
     { environmentId, threadId: "here", description: "Thread" },
     { environmentId: vps, threadId: "there", description: "Thread on Hetzner VPS" },
   ]);
+
+  const sameIdItems = matchComposerThreadItems({
+    shells: [
+      shell("same", "Deploy script"),
+      shell("same", "Deploy script", { environmentId: vps }),
+    ],
+    environmentId,
+    linkedEnvironments: new Map([[vps, "Hetzner VPS"]]),
+    excludeThreadId: ThreadId.make("same"),
+    query: "deploy",
+    now: Date.parse("2026-10-23T00:00:00.000Z"),
+  });
+  expect(
+    sameIdItems.map(({ record, description }) => ({
+      environmentId: record.environmentId,
+      threadId: record.threadId,
+      description,
+    })),
+  ).toEqual([{ environmentId: vps, threadId: "same", description: "Thread on Hetzner VPS" }]);
 });
 
 describe("matchComposerEnvironmentItems", () => {
@@ -163,6 +182,19 @@ describe("matchComposerEnvironmentItems", () => {
       machine,
       description,
     }));
+
+  it("matches machine names typed in a different Unicode normalization form", () => {
+    const match = (label: string, query: string) =>
+      matchComposerEnvironmentItems({
+        environments: [{ environmentId: EnvironmentId.make("env-cafe"), label, machine: "server" }],
+        linkedEnvironments: new Map(),
+        environmentId: EnvironmentId.make("env-here"),
+        query,
+      }).map((item) => item.label);
+    expect(match("Caf\u00e9", "cafe\u0301")).toEqual(["Caf\u00e9"]);
+    expect(match("Cafe\u0301", "caf\u00e9")).toEqual(["Cafe\u0301"]);
+    expect(match("J\u030c", "j\u030c")).toEqual(["J\u030c"]);
+  });
 
   it("offers the other machines matching the query, never the composer's own", () => {
     expect(match("  vps ")).toEqual([

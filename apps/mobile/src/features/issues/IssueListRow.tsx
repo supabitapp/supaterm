@@ -47,7 +47,13 @@ export const IssueListRow = memo(function IssueListRow(props: {
           gt`by ${{ author: item.author?.login ?? gt`unknown author` }}`,
           item.labels.length ? item.labels.map((label) => label.name).join(", ") : null,
           item.commentCount
-            ? gt`${plural({ count: item.commentCount }, { other: part`${{ count: item.commentCount }} comments` })}`
+            ? gt`${plural(
+                { count: item.commentCount },
+                {
+                  one: part`${{ count: item.commentCount }} comment`,
+                  other: part`${{ count: item.commentCount }} comments`,
+                },
+              )}`
             : null,
         ]
           .filter(Boolean)

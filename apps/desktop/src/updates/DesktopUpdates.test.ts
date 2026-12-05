@@ -668,7 +668,7 @@ describe("DesktopUpdates", () => {
   });
 
   it.effect("installs the retained download when a stale feed offers an older release", () => {
-    let published = "1.2.5";
+    let published: string | null = "1.2.5";
     let installedVersion: string | null | undefined;
     const harness = makeHarness({
       checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: published })),
@@ -695,17 +695,40 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
-  it.effect("downloads again when the downloaded update file was deleted before install", () => {
-    const downloadedFile = "/cache/pending/Supaterm-Code-1.2.4-arm64.zip";
-    let installedFileExists: boolean | undefined;
+  it.effect.each([
+    { name: "same version", republished: "1.2.5", checkFails: false, recovers: true },
+    { name: "older offer", republished: "1.2.4", checkFails: false, recovers: false },
+    { name: "failed check", republished: "1.2.4", checkFails: true, recovers: false },
+    { name: "no offer", republished: null, checkFails: false, recovers: false },
+  ])("recovers a deleted update download only at its version ($name)", (row) => {
+    const preparedFile = "/cache/pending/Supaterm-Code-1.2.5-arm64.zip";
+    let published: string | null = "1.2.5";
+    let downloadedVersion: string | null = null;
+    let installedVersion: string | null = null;
     const harness = makeHarness({
-      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version: "1.2.4" })),
+      checkForUpdates: Effect.suspend(() =>
+        row.checkFails && published !== "1.2.5"
+          ? Effect.fail(
+              new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                channel: null,
+                cause: null,
+              }),
+            )
+          : Effect.sync(() =>
+              published === null
+                ? harness.emit("update-not-available")
+                : harness.emit("update-available", { version: published }),
+            ),
+      ),
+      // A failed check leaves electron-updater downloading whatever the feed now serves.
       downloadUpdate: Effect.sync(() => {
-        harness.deletedFiles.delete(downloadedFile);
-        harness.emit("update-downloaded", { version: "1.2.4", downloadedFile });
+        const file = `/cache/pending/Supaterm-Code-${published}-arm64.zip`;
+        harness.deletedFiles.delete(file);
+        downloadedVersion = published;
+        harness.emit("update-downloaded", { version: published, downloadedFile: file });
       }),
       quitAndInstall: Effect.sync(() => {
-        installedFileExists = !harness.deletedFiles.has(downloadedFile);
+        installedVersion = downloadedVersion;
       }),
     });
 
@@ -716,14 +739,20 @@ describe("DesktopUpdates", () => {
         yield* updates.check("poll");
         yield* updates.download;
         yield* flushCallbacks;
-        assert.equal(harness.downloadCount(), 1);
 
-        harness.deletedFiles.add(downloadedFile);
-        const result = yield* updates.installPrepared("1.2.4");
-        assert.isTrue(result.accepted);
-        assert.equal(harness.downloadCount(), 2);
-        assert.equal(harness.quitAndInstalls(), 1);
-        assert.isTrue(installedFileExists);
+        harness.deletedFiles.add(preparedFile);
+        published = row.republished;
+        const result = yield* updates.installPrepared("1.2.5");
+        if (row.recovers) {
+          assert.isTrue(result.accepted);
+          assert.equal(harness.downloadCount(), 2);
+          assert.equal(installedVersion, "1.2.5");
+        } else {
+          assert.isTrue(result.failed);
+          assert.equal(harness.downloadCount(), 1);
+          assert.equal(harness.quitAndInstalls(), 0);
+          assert.equal((yield* updates.getState).errorContext, "download");
+        }
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -1462,6 +1491,15 @@ describe("describeUpdateErrorCause", () => {
     cyclic.cause = cyclic;
     assert.include(DesktopUpdates.describeUpdateErrorCause(cyclic), "[truncated cause]");
     assert.isAtMost(DesktopUpdates.describeUpdateErrorCause(cyclic).length, 1024);
+
+    const describeCause = (outer: string, inner: string) =>
+      DesktopUpdates.describeUpdateErrorCause(
+        Object.assign(new Error(outer), { cause: new Error(inner) }),
+      );
+    const a = "a".repeat(512);
+    const b = "b".repeat(485);
+    assert.equal(describeCause(`${a.slice(1)}🚀`, "b"), `Error: ${a.slice(1)}; caused by Error: b`);
+    assert.equal(describeCause(a, `${b}🚀`), `Error: ${a}; caused by Error: ${b}`);
   });
 
   it("does not serialize arbitrary payloads or let unreadable errors break logging", () => {

@@ -1,4 +1,5 @@
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -33,7 +34,10 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 
 const database = SqlitePersistence.layerMemory;
 const eventStoreProvided = EventStore.layer.pipe(Layer.provideMerge(database));
-const projectionStoreProvided = ProjectionStore.layer.pipe(Layer.provideMerge(database));
+const projectionStoreProvided = ProjectionStore.layer.pipe(
+  Layer.provideMerge(database),
+  Layer.provide(NodeCrypto.layer),
+);
 const stores = Layer.mergeAll(database, eventStoreProvided, projectionStoreProvided);
 const layerTest = Layer.mergeAll(
   stores,

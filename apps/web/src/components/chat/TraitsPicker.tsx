@@ -20,7 +20,7 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
-  normalizeModelSlug,
+  resolveSelectableModel,
 } from "@supaterm/shared/model";
 import {
   getSpeedToggle,
@@ -48,7 +48,8 @@ import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { TooltipShortcutLabel } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   ComposerControl,
   ComposerControlChevron,
@@ -145,7 +146,7 @@ function getSelectedTraits(
   const caps = getProviderModelCapabilities(models, model, provider);
   const modelIsUnavailable =
     keepsUnavailableModelOptions(provider, model) &&
-    !models.some((candidate) => candidate.slug === normalizeModelSlug(model, provider));
+    resolveSelectableModel(provider, model, models) === null;
   const descriptors = modelIsUnavailable
     ? buildUnavailableModelOptionDescriptors(
         modelOptions?.filter((option) => option.id !== "agent" || option.value !== "plan"),
@@ -599,18 +600,21 @@ function SpeedToggleControl({
     />
   );
   const trigger = (
-    <Tooltip>
-      <TooltipTrigger render={choices ? <MenuTrigger render={button} /> : button}>
-        <ComposerControlIcon
-          icon={speedToggle.level === "ultrafast" ? UltrafastIcon : speedIcon}
-          size={size}
-          className={speedOn ? "text-fast-mode" : undefined}
-        />
-      </TooltipTrigger>
-      <TooltipPopup side="top" shortcut={shortcutLabel}>
-        {messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={choices ? <MenuTrigger render={button} /> : button}
+      label={
+        <TooltipShortcutLabel shortcut={shortcutLabel}>
+          {messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
+        </TooltipShortcutLabel>
+      }
+      side="top"
+    >
+      <ComposerControlIcon
+        icon={speedToggle.level === "ultrafast" ? UltrafastIcon : speedIcon}
+        size={size}
+        className={speedOn ? "text-fast-mode" : undefined}
+      />
+    </SharedTooltipTrigger>
   );
   if (!choices) return trigger;
 
@@ -753,62 +757,61 @@ export const TraitsPicker = memo(function TraitsPicker({
           setIsMenuOpen(open && !disabled);
         }}
       >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <MenuTrigger
-                render={
-                  <ComposerControl
-                    disabled={disabled}
-                    aria-label={triggerLabel}
-                    data-composer-shortcut={isComposerOwned ? "composer.effort" : undefined}
-                    size={size}
-                    className={cn(
-                      isCodexStyle
-                        ? "min-w-0 max-w-40 shrink justify-start overflow-hidden whitespace-nowrap sm:max-w-48"
-                        : "shrink-0 whitespace-nowrap",
-                      triggerClassName,
-                    )}
-                  />
-                }
-              />
-            }
-          >
-            {isCodexStyle ? (
+        <SharedTooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <ComposerControl
+                  disabled={disabled}
+                  aria-label={triggerLabel}
+                  data-composer-shortcut={isComposerOwned ? "composer.effort" : undefined}
+                  size={size}
+                  className={cn(
+                    isCodexStyle
+                      ? "min-w-0 max-w-40 shrink justify-start overflow-hidden whitespace-nowrap sm:max-w-48"
+                      : "shrink-0 whitespace-nowrap",
+                    triggerClassName,
+                  )}
+                />
+              }
+            />
+          }
+          label={
+            <TooltipShortcutLabel shortcut={shortcutLabel}>{triggerLabel}</TooltipShortcutLabel>
+          }
+          side="top"
+        >
+          {isCodexStyle ? (
+            <span
+              className={cn(
+                "flex min-w-0 w-full items-center",
+                size === "xs" ? "gap-1" : "gap-1.5",
+              )}
+            >
               <span
-                className={cn(
-                  "flex min-w-0 w-full items-center",
-                  size === "xs" ? "gap-1" : "gap-1.5",
-                )}
+                data-composer-control-compact-icon
+                className="pointer-events-none invisible absolute"
               >
-                <span
-                  data-composer-control-compact-icon
-                  className="pointer-events-none invisible absolute"
-                >
-                  <ComposerControlIcon icon={BrainIcon} size={size} />
-                </span>
-                <span data-composer-control-label className="min-w-0 truncate">
-                  {triggerLabel}
-                </span>
-                <ComposerControlChevron size={size} />
+                <ComposerControlIcon icon={BrainIcon} size={size} />
               </span>
-            ) : (
-              <>
-                <span
-                  data-composer-control-compact-icon
-                  className="pointer-events-none invisible absolute"
-                >
-                  <ComposerControlIcon icon={BrainIcon} size={size} />
-                </span>
-                <span data-composer-control-label>{triggerLabel}</span>
-                <ComposerControlChevron size={size} />
-              </>
-            )}
-          </TooltipTrigger>
-          <TooltipPopup side="top" shortcut={shortcutLabel}>
-            {triggerLabel}
-          </TooltipPopup>
-        </Tooltip>
+              <span data-composer-control-label className="min-w-0 truncate">
+                {triggerLabel}
+              </span>
+              <ComposerControlChevron size={size} />
+            </span>
+          ) : (
+            <>
+              <span
+                data-composer-control-compact-icon
+                className="pointer-events-none invisible absolute"
+              >
+                <ComposerControlIcon icon={BrainIcon} size={size} />
+              </span>
+              <span data-composer-control-label>{triggerLabel}</span>
+              <ComposerControlChevron size={size} />
+            </>
+          )}
+        </SharedTooltipTrigger>
         <MenuPopup align="start" {...(isComposerOwned ? composerFloatingLayerProps : {})}>
           <TraitsMenuContent
             provider={provider}

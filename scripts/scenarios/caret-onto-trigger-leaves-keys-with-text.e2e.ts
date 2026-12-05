@@ -66,6 +66,10 @@ test(
     await composer.pressSequentially("d");
     await expect(screen.getByRole("listbox")).toBeHidden();
     await composer.press("Home");
+    // Two caret moves in one frame reach the composer as one, and it must see the caret leave.
+    await expect
+      .poll(() => browser.evaluate(() => window.getSelection()?.anchorOffset ?? null))
+      .toBe(0);
     await composer.press("End");
     await expect(screen.getByRole("listbox")).toBeHidden();
     await composer.pressSequentially("e");

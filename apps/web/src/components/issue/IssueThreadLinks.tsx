@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
 import { AuthOrchestrationOperateScope, threadIssueKeysEqual } from "@supaterm/contracts";
 import type {
   EnvironmentId,
@@ -12,11 +14,16 @@ import { useRef, useState } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useServerConfigs, useThreadShell } from "~/state/entities";
+import {
+  useAnyEnvironmentHiding,
+  useEnvironmentThreadRefs,
+  useServerConfigs,
+  useThreadShell,
+} from "~/state/entities";
 import { issueEnvironment } from "~/state/issues";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
-import { threadEnvironment } from "~/state/threads";
+import { environmentThreadShells, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
@@ -24,7 +31,7 @@ import { ThreadLinkPicker } from "../ThreadLinkPicker";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { msg, T, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -50,6 +57,9 @@ export function IssueThreadLinks({
     useServerConfigs().get(environmentId)?.environment.capabilities.issueLinkedThreads === true;
   const link = useAtomCommand(threadEnvironment.linkIssue, { reportFailure: false });
   const unlink = useAtomCommand(threadEnvironment.unlinkIssue, { reportFailure: false });
+  const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
+  const hidingAnywhere = useAnyEnvironmentHiding();
+  const loadedThreadRefs = useEnvironmentThreadRefs(environmentId);
   const key = {
     tracker: reference.tracker,
     host: reference.host,
@@ -101,7 +111,13 @@ export function IssueThreadLinks({
     setPickerOpen(false);
   };
 
-  const linkedThreads = (relations.data ?? lastRelations)?.threads ?? [];
+  const linkedThreads = visibleLinkedThreads(
+    (relations.data ?? lastRelations)?.threads ?? [],
+    environmentId,
+    loadedThreadRefs,
+    hiddenKeys,
+    hidingAnywhere,
+  );
   const linkedThreadsLabel =
     linkedThreads.length > 0
       ? gt`${plural({ count: linkedThreads.length }, { one: part`Linked from ${{ count: linkedThreads.length }} thread`, other: part`Linked from ${{ count: linkedThreads.length }} threads` })}`
@@ -111,66 +127,60 @@ export function IssueThreadLinks({
   return (
     <>
       {linkedThreads.length > 0 || (!relationsKnown && relations.error !== null) ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="xs"
-                variant="ghost"
-                aria-label={linkedThreadsLabel}
-                onClick={() =>
-                  openCommandPalette({
-                    query: issue.url,
-                    ...(relationsKnown
-                      ? { linkedThreads: { environmentId, threads: linkedThreads } }
-                      : {}),
-                  })
-                }
-              >
-                <MessageSquareIcon aria-hidden className="size-3.5" />
-                <span aria-hidden>{linkedThreads.length || "?"}</span>
-              </Button>
-            }
-          />
-          <TooltipPopup>
-            {gt`${{ label: linkedThreadsLabel }}. Search in the command palette.`}
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label={linkedThreadsLabel}
+              onClick={() =>
+                openCommandPalette({
+                  query: issue.url,
+                  ...(relationsKnown
+                    ? { linkedThreads: { environmentId, threads: linkedThreads } }
+                    : {}),
+                })
+              }
+            >
+              <MessageSquareIcon aria-hidden className="size-3.5" />
+              <span aria-hidden>{linkedThreads.length || "?"}</span>
+            </Button>
+          }
+          label={gt`${{ label: linkedThreadsLabel }}. Search in the command palette.`}
+        />
       ) : null}
       {canOperate ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                ref={triggerRef}
-                size="icon-xs"
-                variant="ghost"
-                aria-label={linkedHere ? gt`Unlink from thread` : gt`Link to thread`}
-                aria-pressed={thread === null ? undefined : linkedHere}
-                disabled={pending}
-                onClick={() => {
-                  if (thread === null) setPickerOpen(true);
-                  else void changeLink(thread.id, linkedHere);
-                }}
-              />
-            }
-          >
-            {linkedHere ? (
-              <UnlinkIcon aria-hidden className="size-3.5" />
-            ) : (
-              <LinkIcon aria-hidden className="size-3.5" />
-            )}
-          </TooltipTrigger>
-          <TooltipPopup>
-            {linkedHere ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              ref={triggerRef}
+              size="icon-xs"
+              variant="ghost"
+              aria-label={linkedHere ? gt`Unlink from thread` : gt`Link to thread`}
+              aria-pressed={thread === null ? undefined : linkedHere}
+              disabled={pending}
+              onClick={() => {
+                if (thread === null) setPickerOpen(true);
+                else void changeLink(thread.id, linkedHere);
+              }}
+            />
+          }
+          label={
+            linkedHere ? (
               <T>Unlink from this thread</T>
             ) : thread === null ? (
               gt`Link to thread`
             ) : (
               <T>Link to this thread</T>
-            )}
-          </TooltipPopup>
-        </Tooltip>
+            )
+          }
+        >
+          {linkedHere ? (
+            <UnlinkIcon aria-hidden className="size-3.5" />
+          ) : (
+            <LinkIcon aria-hidden className="size-3.5" />
+          )}
+        </SharedTooltipTrigger>
       ) : null}
       {pickerOpen ? (
         <Dialog open onOpenChange={setPickerOpen}>

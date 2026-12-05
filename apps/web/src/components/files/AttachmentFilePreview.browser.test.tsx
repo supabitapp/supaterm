@@ -1,7 +1,8 @@
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId, type ClientSettings } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import { createRef } from "react";
 import "~/index.css";
 
 const { refresh, assetUrlState } = vi.hoisted(() => ({
@@ -49,7 +50,15 @@ vi.mock(import("./office/WordDocument"), async () => {
   };
 });
 
-import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+  getClientSettings,
+  updateClientSettings,
+} from "~/hooks/useSettings";
+import { I18nProvider } from "~/i18n/I18nProvider";
+import { startI18n, whenLocaleReady } from "~/i18n/runtime";
+import { ensureLocalApi } from "~/localApi";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import LargeTextViewer from "./LargeTextViewer";
 import VirtualTablePreview from "./VirtualTablePreview";
@@ -57,8 +66,13 @@ import JSZip from "jszip";
 import { boundedZip } from "@supaterm/client-runtime/zip/bounded-zip";
 import BinaryViewer from "./BinaryViewer";
 import { decodeImagePreview } from "./decodeImagePreview";
-import { ARCHIVE_ENTRY_MAX_BYTES, type BinaryWorkerResult } from "./binaryPreviewProtocol";
+import {
+  ARCHIVE_ENTRY_MAX_BYTES,
+  formatArchiveModifiedDate,
+  type BinaryWorkerResult,
+} from "./binaryPreviewProtocol";
 import type { TextPreviewResult } from "./largeTextProtocol";
+import { PreviewPositionKey } from "./previewPosition";
 
 // Real worker imports and WASM initialization can exceed waitFor's default second
 // when the full browser project runs concurrently on CI.
@@ -150,14 +164,9 @@ describe("bounded binary previews", () => {
         ["world.txt", 5, "1969-12-31T00:00:00.000Z"],
         ["short.txt", 3, "1969-12-30T00:00:00.000Z"],
         ["again.txt", 5, "1969-12-31T00:00:00.000Z"],
-        ...[
-          "original.txt",
-          "alias.txt",
-          "chain.txt",
-          "pax-link.txt",
-          "gnu-link.txt",
-          "original.txt",
-        ].map((path) => [path, 11, "1970-01-01T00:00:00.000Z"]),
+        ...["alias.txt", "chain.txt", "pax-link.txt", "gnu-link.txt", "original.txt"].map(
+          (path) => [path, 11, "1970-01-01T00:00:00.000Z"],
+        ),
       ]);
       const entry = await request({ type: "entry", path: "café\n9 size=1\nname.txt" });
       if (entry.type !== "entry") throw new Error("Expected entry");
@@ -195,16 +204,7 @@ describe("bounded binary previews", () => {
         bytes: unresolved.buffer,
       });
       if (skipped.type !== "archive") throw new Error("Expected archive");
-      expect(skipped.entries.map((entry) => entry.path)).toEqual([
-        "later.txt",
-        "folder/",
-        "replaced.txt",
-      ]);
-      expect(await request({ type: "entry", path: "replaced.txt" })).toEqual({
-        type: "error",
-        code: "archive-entry-unavailable",
-        message: "archive-entry-unavailable",
-      });
+      expect(skipped.entries.map((entry) => entry.path)).toEqual(["later.txt", "folder/"]);
     } finally {
       worker.terminate();
     }
@@ -356,6 +356,59 @@ describe("bounded binary previews", () => {
         () => expect(screen.container.querySelector("pre")?.textContent).toContain("sample"),
         10_000,
       );
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("shows 0 bytes for empty archive entries and folders", async () => {
+    const zip = new JSZip();
+    zip.file("empty.txt", "");
+    zip.folder("empty-dir");
+    zip.file("pkg/__init__.py", "");
+    zip.file("readme.txt", "hello");
+    const bytes = await zip.generateAsync({ type: "arraybuffer" });
+    const src = URL.createObjectURL(new Blob([bytes]));
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="sizes.zip" kind="archive" />);
+      const rows = () =>
+        [...screen.container.querySelectorAll("tbody tr")].map((row) =>
+          [...row.querySelectorAll("td")].slice(0, 2).map((cell) => cell.textContent?.trim()),
+        );
+      await vi.waitFor(() => {
+        expect(rows()).toEqual([
+          ["empty-dir", "0 bytes"],
+          ["pkg", "0 bytes"],
+          ["empty.txt", "0 bytes"],
+          ["readme.txt", "1 KB"],
+        ]);
+      }, 10_000);
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("dates an archive folder by its own ZIP record when its children come first", async () => {
+    const zip = new JSZip();
+    const fileDate = new Date("2022-01-02T00:00:00Z");
+    zip.file("docs/readme.txt", "a".repeat(1024), { createFolders: false, date: fileDate });
+    zip.file("docs/sub/nested.txt", "b".repeat(1024), { createFolders: false, date: fileDate });
+    zip.file("docs/", null, { dir: true, date: new Date("2024-10-19T00:00:00Z") });
+    zip.file("docs/sub/", null, { dir: true, date: new Date("2023-07-08T00:00:00Z") });
+    zip.file("docs/later.txt", "c".repeat(1024), {
+      createFolders: false,
+      date: new Date("2025-05-06T00:00:00Z"),
+    });
+    const src = URL.createObjectURL(new Blob([await zip.generateAsync({ type: "arraybuffer" })]));
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="dates.zip" kind="archive" />);
+      await vi.waitFor(() => {
+        expect(
+          [...screen.container.querySelectorAll("tbody td")].map((cell) =>
+            cell.textContent?.trim(),
+          ),
+        ).toEqual(["docs", "3 KB", formatArchiveModifiedDate("2024-10-19T00:00:00.000")]);
+      }, 10_000);
     } finally {
       URL.revokeObjectURL(src);
     }
@@ -586,6 +639,35 @@ describe("bounded binary previews", () => {
     }
   });
 
+  it("opens extensionless UTF-8 text archive entries while rejecting binary ones", async () => {
+    const bytes = await new JSZip()
+      .file("CHANGELOG", "Release 1.2.3 notes")
+      .file("firmware", new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01]))
+      .generateAsync({ type: "arraybuffer" });
+    const src = URL.createObjectURL(new Blob([bytes]));
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="pkg.zip" kind="archive" />);
+      await vi.waitFor(
+        () => expect(screen.container.querySelectorAll("tbody button")).toHaveLength(2),
+        10_000,
+      );
+      await screen.getByRole("button", { name: "CHANGELOG" }).click();
+      await vi.waitFor(
+        () => expect(screen.container.textContent).toContain("Release 1.2.3 notes"),
+        10_000,
+      );
+      await screen.getByRole("button", { name: "Back to archive" }).click();
+      await screen.getByRole("button", { name: "firmware" }).click();
+      await vi.waitFor(() =>
+        expect(screen.container.querySelector('[role="alert"]')?.textContent).toContain(
+          "Only UTF-8 text and images can be opened inside an archive.",
+        ),
+      );
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
   it("keeps WhiteIsZero TIFF brightness and alpha with SubIFDs and type-13 ExifIFD pointers and rejects invalid metadata before decoding", async () => {
     let bytes = new ArrayBuffer(0);
     let exifEntry = 0;
@@ -663,6 +745,83 @@ describe("bounded binary previews", () => {
       } finally {
         URL.revokeObjectURL(invalid);
       }
+    }
+  });
+
+  it("formats archive and SQLite counts and dates in the app language, not the browser's", async () => {
+    const { persistence } = ensureLocalApi();
+    let savedSettings: ClientSettings | null = null;
+    using _readSettings = vi
+      .spyOn(persistence, "getClientSettings")
+      .mockImplementation(async () => savedSettings);
+    using _writeSettings = vi
+      .spyOn(persistence, "setClientSettings")
+      .mockImplementation(async (settings) => {
+        savedSettings = settings;
+      });
+    __resetClientSettingsPersistenceForTests();
+    const setLanguage = async (language: string) => {
+      await act(async () => {
+        await updateClientSettings({ language });
+        await whenLocaleReady();
+      });
+    };
+    const zip = new JSZip();
+    const date = new Date("2026-11-25T12:00:00Z");
+    for (let i = 0; i < 1000; i++) {
+      zip.file(`items/f-${i}.txt`, "", { createFolders: false, date });
+    }
+    const archiveSrc = URL.createObjectURL(
+      new Blob([await zip.generateAsync({ type: "arraybuffer", compression: "STORE" })]),
+    );
+    const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
+      import("sql.js"),
+      import("sql.js/dist/sql-wasm.wasm?url"),
+    ]);
+    const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+    const database = new SQL.Database();
+    database.run(
+      "CREATE TABLE items (id INTEGER); WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 1050) INSERT INTO items SELECT x FROM cnt;",
+    );
+    const sqliteSrc = URL.createObjectURL(new Blob([new Uint8Array(database.export())]));
+    database.close();
+    try {
+      startI18n();
+      await setLanguage("de");
+      {
+        await using screen = await render(
+          <I18nProvider>
+            <BinaryViewer src={archiveSrc} name="bundle.zip" kind="archive" />
+          </I18nProvider>,
+          { locale: false },
+        );
+        await vi.waitFor(() => {
+          expect(screen.container.textContent).toContain("1.000 Einträge");
+          expect(
+            [...screen.container.querySelectorAll("tbody td")].map((cell) =>
+              cell.textContent?.trim(),
+            ),
+          ).toContain("25.11.2026");
+        }, 10_000);
+      }
+      {
+        await using screen = await render(
+          <I18nProvider>
+            <BinaryViewer src={sqliteSrc} name="catalog.sqlite" kind="sqlite" />
+          </I18nProvider>,
+          { locale: false },
+        );
+        await vi.waitFor(() => {
+          expect(screen.container.textContent).toContain("items (1.050 Zeilen)");
+          expect(screen.container.textContent).toContain("1–50 von 1.050");
+          expect(screen.container.textContent).toContain("1.050 Zeilen · 1 Spalte");
+        }, 10_000);
+      }
+    } finally {
+      URL.revokeObjectURL(archiveSrc);
+      URL.revokeObjectURL(sqliteSrc);
+      await setLanguage("en");
+      __resetClientSettingsPersistenceForTests();
     }
   });
 });
@@ -935,6 +1094,82 @@ describe("large text preview recovery", () => {
     } finally {
       URL.revokeObjectURL(src);
     }
+  });
+
+  it("indexes the file when its first-screen response body stalls", async () => {
+    const src = URL.createObjectURL(
+      new Blob(["Event,Details\n" + `Build finished,${"x".repeat(220)}\n`.repeat(5_000)]),
+    );
+    const originalFetch = window.fetch;
+    const stalledSignals: AbortSignal[] = [];
+    using _fetch = stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const signal = init?.signal;
+        if (
+          input !== src ||
+          new Headers(init?.headers).get("Range") !== "bytes=0-16383" ||
+          !signal
+        ) {
+          return originalFetch(input, init);
+        }
+        stalledSignals.push(signal);
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              signal.addEventListener("abort", () => controller.error(signal.reason));
+            },
+          }),
+          {
+            status: 206,
+            headers: { "content-length": "16384", "content-range": "bytes 0-16383/1130014" },
+          },
+        );
+      }),
+    );
+    try {
+      using _timers = fakeTimers();
+      await using screen = await render(
+        <div style={{ display: "flex", height: 600, width: 600 }}>
+          <LargeTextViewer src={src} name="events.csv" delimiter="," />
+        </div>,
+      );
+      await vi.waitFor(() => expect(stalledSignals).toHaveLength(1));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      // The stalled request must release its connection once the worker takes over.
+      expect(stalledSignals[0]!.aborted).toBe(true);
+      await vi.waitFor(() =>
+        expect(screen.container.textContent).toContain("5,000 rows · 2 columns"),
+      );
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("labels rows and columns with their sheet positions when some are hidden", async () => {
+    await using screen = await render(
+      <div style={{ display: "flex", height: 400, width: 600 }}>
+        <VirtualTablePreview
+          name="staff.ods"
+          count={2}
+          columns={2}
+          rowIndexes={[0, 4]}
+          columnIndexes={[0, 2]}
+          getRows={() => [
+            ["Name", "Team"],
+            ["Cy", "East"],
+          ]}
+        />
+      </div>,
+    );
+    await vi.waitFor(() => {
+      const text = (role: string) =>
+        Array.from(screen.container.querySelectorAll(`[role="${role}"]`), (node) =>
+          node.textContent?.trim(),
+        );
+      expect(text("columnheader")).toEqual(["A", "C"]);
+      expect(text("rowheader")).toEqual(["1", "5"]);
+    });
   });
 
   it("fills the horizontal viewport using measured column widths", async () => {
@@ -1221,6 +1456,60 @@ describe("large text preview recovery", () => {
     await expect.element(screen.getByRole("columnheader", { name: "Quantity" })).toBeVisible();
   });
 
+  it.each([
+    [1024, false],
+    [1025, true],
+  ] as const)(
+    "shows the column truncation banner only when a CSV exceeds 1,024 columns (%i columns)",
+    async (columnCount, truncated) => {
+      const row = Array.from({ length: columnCount }, (_, i) => i).join(",");
+      await using screen = await render(
+        <LargeTextViewer name="wide.csv" text={`${row}\n${row}\n`} delimiter="," />,
+      );
+      const hasBanner = () =>
+        screen.container.textContent?.includes("Showing the first 1,024 columns") ?? false;
+      expect(hasBanner()).toBe(truncated);
+      const status = () => screen.container.querySelector('[role="status"]')?.textContent ?? "";
+      await vi.waitFor(() => expect(status()).toContain("1 row · 1,024 columns"), 10_000);
+      expect(hasBanner()).toBe(truncated);
+    },
+  );
+
+  it("formats the line count in the app language, not the browser's", async () => {
+    const { persistence } = ensureLocalApi();
+    let savedSettings: ClientSettings | null = null;
+    using _readSettings = vi
+      .spyOn(persistence, "getClientSettings")
+      .mockImplementation(async () => savedSettings);
+    using _writeSettings = vi
+      .spyOn(persistence, "setClientSettings")
+      .mockImplementation(async (settings) => {
+        savedSettings = settings;
+      });
+    __resetClientSettingsPersistenceForTests();
+    const setLanguage = async (language: string) => {
+      await act(async () => {
+        await updateClientSettings({ language });
+        await whenLocaleReady();
+      });
+    };
+    try {
+      startI18n();
+      await setLanguage("de");
+      await using screen = await render(
+        <I18nProvider>
+          <LargeTextViewer name="log.txt" text={"line\n".repeat(1234)} delimiter={null} />
+        </I18nProvider>,
+        { locale: false },
+      );
+      const status = () => screen.container.querySelector('[role="status"]')?.textContent ?? "";
+      await vi.waitFor(() => expect(status()).toMatch(/^1\.234 Zeilen/), 10_000);
+    } finally {
+      await setLanguage("en");
+      __resetClientSettingsPersistenceForTests();
+    }
+  });
+
   it("reloads a partial page when the indexed row count grows", async () => {
     const load = vi.fn();
     const rows = [["first"]];
@@ -1241,6 +1530,33 @@ describe("large text preview recovery", () => {
     expect(load).not.toHaveBeenCalled();
     await screen.rerender(view(2));
     await vi.waitFor(() => expect(load).toHaveBeenCalledWith(0));
+  });
+
+  it("scrolls one screen per Space and Shift+Space press on a scaled track", async () => {
+    await using screen = await render(
+      <div style={{ display: "flex", height: 580, width: 600 }}>
+        <VirtualTablePreview
+          name="big.txt"
+          count={1_000_000}
+          columns={1}
+          source
+          getRows={(page) => Array.from({ length: 32 }, (_, i) => [`line-${page * 32 + i + 1}`])}
+        />
+      </div>,
+    );
+    const viewport = () => screen.container.querySelector<HTMLElement>('[tabindex="0"]')!;
+    const firstVisibleRow = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-preview-row]")].find(
+        (row) => row.getBoundingClientRect().bottom > viewport().getBoundingClientRect().top + 1,
+      );
+    await vi.waitFor(() => expect(firstVisibleRow()?.dataset.previewRow).toBe("0"));
+    viewport().focus();
+    await userEvent.keyboard(" ");
+    await vi.waitFor(() => expect(firstVisibleRow()?.dataset.previewRow).toBe("20"));
+    await userEvent.keyboard(" ");
+    await vi.waitFor(() => expect(firstVisibleRow()?.dataset.previewRow).toBe("40"));
+    await userEvent.keyboard("{Shift>} {/Shift}");
+    await vi.waitFor(() => expect(firstVisibleRow()?.dataset.previewRow).toBe("20"));
   });
 });
 
@@ -1263,6 +1579,47 @@ it("keeps an attachment URL when the parent passes a fresh asset object for the 
     expect(refresh).toHaveBeenCalledTimes(1);
   } finally {
     URL.revokeObjectURL(url);
+  }
+});
+
+it("groups a truncated attachment's byte count in the app language, not the browser's", async () => {
+  const { persistence } = ensureLocalApi();
+  let savedSettings: ClientSettings | null = null;
+  using _readSettings = vi
+    .spyOn(persistence, "getClientSettings")
+    .mockImplementation(async () => savedSettings);
+  using _writeSettings = vi
+    .spyOn(persistence, "setClientSettings")
+    .mockImplementation(async (settings) => {
+      savedSettings = settings;
+    });
+  __resetClientSettingsPersistenceForTests();
+  const setLanguage = async (language: string) => {
+    await act(async () => {
+      await updateClientSettings({ language });
+      await whenLocaleReady();
+    });
+  };
+  try {
+    startI18n();
+    await setLanguage("de");
+    const file = new Blob(["a".repeat(2_345_678)], { type: "text/markdown" });
+    await using screen = await render(
+      <I18nProvider>
+        <AttachmentFilePreview
+          name="notes.md"
+          mimeType="text/markdown"
+          sizeBytes={file.size}
+          file={file}
+        />
+      </I18nProvider>,
+      { locale: false },
+    );
+    const byteCount = () => /Datei mit (\S+) Byte/.exec(screen.container.textContent ?? "")?.[1];
+    await vi.waitFor(() => expect(byteCount()).toBe("2.345.678"), 10_000);
+  } finally {
+    await setLanguage("en");
+    __resetClientSettingsPersistenceForTests();
   }
 });
 
@@ -1451,8 +1808,6 @@ it.each([
       });
       expect(result.type).toBe("xlsx");
       if (result.type !== "xlsx") throw new Error("Expected bounded workbook");
-      // The engine counts the chart sheet before it.
-      expect(result.view?.hiddenGridlines).toEqual([1]);
       const bounded = await JSZip.loadAsync(result.bytes);
       const sheet = new DOMParser().parseFromString(
         await bounded.file("xl/worksheets/sheet1.xml")!.async("string"),
@@ -1469,15 +1824,17 @@ it.each([
       }
       expect(sheet.getElementsByTagNameNS(ns, "dimension")).toHaveLength(0);
       expect(sheet.getElementsByTagNameNS(ns, "mergeCell")).toHaveLength(0);
+      const sheetView = sheet.getElementsByTagNameNS(ns, "sheetView")[0]!;
+      expect(sheetView.getAttribute("showGridLines")).toBe("0");
+      const sheetFormat = sheet.getElementsByTagNameNS(ns, "sheetFormatPr")[0]!;
+      expect(sheetFormat.getAttribute("defaultColWidth")).toBe("30");
       const columns = [...sheet.getElementsByTagNameNS(ns, "col")].map((column) =>
         ["min", "max", "width"].map((name) => column.getAttribute(name)),
       );
-      // The engine ignores `defaultColWidth`, so the columns it sizes are spelled out.
       expect(columns).toEqual([
         [String(OFFICE_PREVIEW_MAX_COLUMNS - 1), String(OFFICE_PREVIEW_MAX_COLUMNS), "20"],
         // Hidden columns keep their span past the limit, so they stay hidden.
         [String(OFFICE_PREVIEW_MAX_COLUMNS + 1), String(OFFICE_PREVIEW_MAX_COLUMNS + 30), null],
-        ["1", String(OFFICE_PREVIEW_MAX_COLUMNS - 2), "30"],
       ]);
     } finally {
       worker.terminate();
@@ -1493,7 +1850,7 @@ it("reports the final slide at maximum scroll after page visibility changes", as
   await using screen = await render(
     <OfficePages
       pages={Array.from({ length: 6 }, () => ({ width: 400, height: 240 }))}
-      label="Slide"
+      kind="slide"
       paint={async () => undefined}
       onPageChange={changed}
       onError={(error) => {
@@ -1512,6 +1869,34 @@ it("reports the final slide at maximum scroll after page visibility changes", as
     scroller.scrollTop = 10;
   });
   await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith(0));
+});
+
+it("scrolls to a page requested before layout adds it once its row mounts", async () => {
+  const { OfficePages } = await import("./office/OfficePages");
+  const scroll = createRef<(index: number, y?: number) => void>();
+  const container = document.createElement("div");
+  container.style.cssText = "display:flex;flex-direction:column;width:400px;height:400px";
+  const pages = (count: number) => (
+    <OfficePages
+      pages={Array.from({ length: count }, () => ({ width: 400, height: 240 }))}
+      kind="page"
+      paint={async () => undefined}
+      scrollRef={scroll}
+      onError={(error) => {
+        throw error;
+      }}
+    />
+  );
+  await using screen = await render(pages(6), { container });
+  const scroller = screen.container.querySelector<HTMLElement>("[data-office-pages]")!;
+  await act(() => scroll.current?.(58));
+  expect(scroller.scrollTop).toBe(0);
+  await screen.rerender(pages(60));
+  await vi.waitFor(() => {
+    const row = screen.container.querySelector<HTMLElement>('[aria-label="Page 59"]');
+    expect(row).not.toBeNull();
+    expect(scroller.scrollTop).toBe(row!.offsetTop - 24);
+  });
 });
 
 it("preserves merged text across tile clears", async () => {
@@ -2174,7 +2559,8 @@ it.each(['<u val="double"/>', '<u val="double"></u>'])(
     )
       .file("xl/styles.xml")!
       .async("string");
-    expect(styles).toContain("<font><u/>");
+    expect(styles).toContain(underline);
+    expect(styles).toContain('numFmtId="007"');
     const worker = new Worker(new URL("./office/spreadsheet.worker.ts", import.meta.url), {
       type: "module",
     });
@@ -2261,7 +2647,7 @@ it("keeps spreadsheet dates on their calendar day west of UTC", async () => {
       "open",
       {
         bytes,
-        view: { hiddenGridlines: [], themeFonts: { major: "Calibri Light", minor: "Calibri" } },
+        view: { digitWidth: 7, themeFonts: { major: "Calibri Light", minor: "Calibri" } },
       },
       { transfer: [bytes] },
     );
@@ -2473,3 +2859,464 @@ it("retries a failed workspace PDF with a URL renewed after the retry", async ()
 
 const failureText = (result: OfficeWorkerResult) =>
   result.type === "error" ? previewFailureText(result) : null;
+
+it("does not call an OpenDocument sheet empty when its values are beyond the column limit", async () => {
+  const file = await new JSZip()
+    .file(
+      "content.xml",
+      '<office:document><table:table table:name="Shipments"><table:table-row><table:table-cell table:number-columns-repeated="50"/><table:table-cell office:value-type="string"><text:p>Final shipment</text:p></table:table-cell></table:table-row></table:table></office:document>',
+    )
+    .generateAsync({ type: "blob" });
+  await using screen = await render(
+    <div style={{ display: "flex", height: 400, width: 600 }}>
+      <AttachmentFilePreview
+        name="shipments.ods"
+        mimeType="application/octet-stream"
+        sizeBytes={file.size}
+        file={file}
+      />
+    </div>,
+  );
+  await vi.waitFor(
+    () => expect(screen.container.textContent).toContain("Limited to 500 rows and 50 columns"),
+    { timeout: 10_000 },
+  );
+  expect(screen.container.textContent).not.toContain("This sheet is empty.");
+  expect(screen.container.textContent).toContain(
+    "This sheet has values beyond the previewed columns.",
+  );
+});
+
+it("opens each spreadsheet sheet at its own reading position", async () => {
+  const table = (name: string) =>
+    `<table:table table:name="${name}">${Array.from(
+      { length: 500 },
+      (_, row) =>
+        `<table:table-row><table:table-cell><text:p>${name} ${row}</text:p></table:table-cell></table:table-row>`,
+    ).join("")}</table:table>`;
+  const file = await new JSZip()
+    .file("content.xml", `<office:document>${table("A")}${table("B")}</office:document>`)
+    .generateAsync({ type: "blob" });
+  await using screen = await render(
+    <PreviewPositionKey value="book.ods">
+      <div style={{ display: "flex", height: 400, width: 600 }}>
+        <AttachmentFilePreview
+          name="book.ods"
+          mimeType="application/octet-stream"
+          sizeBytes={file.size}
+          file={file}
+        />
+      </div>
+    </PreviewPositionKey>,
+  );
+  const scroller = () =>
+    screen.container
+      .querySelector<HTMLElement>("[data-preview-row]")
+      ?.closest<HTMLElement>(".overflow-auto") ?? expect.unreachable();
+  const firstVisibleRow = () => {
+    const top = scroller().getBoundingClientRect().top;
+    const row = Array.from(scroller().querySelectorAll<HTMLElement>("[data-preview-row]")).find(
+      (node) => node.getBoundingClientRect().bottom > top + 1,
+    );
+    return Number(row?.dataset.previewRow);
+  };
+  await vi.waitFor(() => expect(screen.container.textContent).toContain("A 0"), {
+    timeout: 10_000,
+  });
+  scroller().scrollTop = 300 * 29;
+  scroller().dispatchEvent(new Event("scroll"));
+  await vi.waitFor(() => expect(firstVisibleRow()).toBeGreaterThan(250));
+  const saved = firstVisibleRow();
+
+  await screen.getByRole("button", { name: "Next sheet" }).click();
+  await vi.waitFor(() => expect(screen.container.textContent).toContain("B 0"));
+  expect(firstVisibleRow(), "an unopened sheet starts at the top").toBe(0);
+
+  await screen.getByRole("button", { name: "Previous sheet" }).click();
+  await vi.waitFor(() => expect(firstVisibleRow()).toBe(saved));
+});
+
+it("labels a blank OpenDocument sheet name with its numbered fallback", async () => {
+  const sheet = (name: string) =>
+    `<table:table table:name="${name}"><table:table-row><table:table-cell><text:p>${name}</text:p></table:table-cell></table:table-row></table:table>`;
+  const file = await new JSZip()
+    .file("content.xml", `<office:document>${sheet("   ")}${sheet("Second")}</office:document>`)
+    .generateAsync({ type: "blob" });
+  await using screen = await render(
+    <div style={{ display: "flex", height: 400, width: 600 }}>
+      <AttachmentFilePreview
+        name="book.ods"
+        mimeType="application/octet-stream"
+        sizeBytes={file.size}
+        file={file}
+      />
+    </div>,
+  );
+  const picker = screen.getByRole("combobox", { name: "Sheet" });
+  await expect.element(picker, { timeout: 10_000 }).toHaveTextContent("Sheet 1");
+  await picker.click();
+  await expect.element(page.getByRole("option", { name: "Sheet 1" })).toBeVisible();
+  await page.getByRole("option", { name: "Second" }).click();
+  await expect.element(picker).toHaveTextContent("Second");
+});
+
+it("labels a blank OpenDocument slide name with its numbered fallback", async () => {
+  const file = await new JSZip()
+    .file(
+      "content.xml",
+      '<office:document><draw:page draw:name="   "><text:p>Intro</text:p></draw:page></office:document>',
+    )
+    .generateAsync({ type: "blob" });
+  await using screen = await render(
+    <div style={{ display: "flex", height: 400, width: 600 }}>
+      <AttachmentFilePreview
+        name="deck.odp"
+        mimeType="application/octet-stream"
+        sizeBytes={file.size}
+        file={file}
+      />
+    </div>,
+  );
+  await vi.waitFor(
+    () => expect(screen.container.querySelector("iframe")?.title).toBe("deck.odp: Page 1"),
+    { timeout: 10_000 },
+  );
+});
+
+it("renders EPUB publisher styles and follows an anchored link to a fixed-layout section", async () => {
+  const archive = new JSZip()
+    .file("META-INF/container.xml", '<container><rootfile full-path="OPS/book.opf"/></container>')
+    .file(
+      "OPS/book.opf",
+      `<package xmlns="http://www.idpf.org/2007/opf">
+      <manifest>
+        <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+        <item id="art" href="art.xhtml" media-type="application/xhtml+xml"/>
+        <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        <item id="poster" href="illustration.svg" media-type="image/svg+xml"/>
+      </manifest>
+      <spine page-progression-direction="rtl">
+        <itemref idref="front"/><itemref idref="art" properties="rendition:layout-pre-paginated"/>
+        <itemref idref="poster"/>
+      </spine>
+    </package>`,
+    )
+    .file(
+      "OPS/nav.xhtml",
+      `<html xmlns:epub="http://www.idpf.org/2007/ops"><body>
+      <nav epub:type="toc"><ol><li><a href="art.xhtml#figure">Illustration</a></li></ol></nav>
+    </body></html>`,
+    )
+    .file(
+      "OPS/front.xhtml",
+      `<!DOCTYPE html []><html xmlns:epub="http://www.idpf.org/2007/ops"><head>
+      <link rel="stylesheet" href="styles/book.css"/>
+    </head><body dir="rtl"><section epub:type="chapter">
+      <p id="opening"><span id="pagebreak"/>Opening</p><pre>
+      <code>npm test</code></pre><a href="art.xhtml#figure">See illustration</a>
+      <a href="https://example.invalid/">External</a><a href="javascript:alert(1)">Unsafe</a><a href="ftp://example.invalid/book">Legacy link</a>
+      <p id="caption"><a href="#opening"><big>Figure</big> <a href="art.xhtml#figure">See table</a> for details.</a></p>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mi>x</mi><mn>2</mn></mfrac></math>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mfenced id="interval" open="[" close="]" separators=" ; "><mi>a</mi>
+        <mi>b</mi><mi>c</mi></mfenced></math>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mfenced id="tuple" open="⟨" close="⟩"><mi>x</mi></mfenced></math>
+      <video autoplay=""></video><video preload="metadata"></video>
+      <object id="illustrated-object" type="image/svg+xml" data="illustration.svg" width="200" height="100">Illustration</object>
+      <object type="application/x-example" data="illustration.svg"><p id="object-fallback">Fallback text</p></object>
+      <form id="workbook" action="https://example.invalid/submit" onsubmit="return false">
+        <fieldset><legend>Worksheet</legend>
+          <label for="answer">Answer</label><input id="answer" type="checkbox" checked="" autofocus=""/>
+          <textarea rows="5" cols="30">\nExample</textarea>
+          <select><option>First</option><option selected="">Second</option></select>
+          <button type="submit" formaction="https://example.invalid/submit">Submit</button>
+          <input type="image" src="illustration.svg" width="100" height="50" alt="Submit illustration"/>
+          <meter min="0" max="100" value="75"/>
+        </fieldset>
+      </form>
+      <table border="0" cellpadding="0" cellspacing="0"><tr><td align="center" valign="top">Value</td></tr></table>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+        <style>#swatch { fill: red; }</style><rect id="swatch" width="20" height="20"/>
+      </svg>
+      <style>#swatch { fill: blue; }</style>
+    </section></body></html>`,
+    )
+    .file(
+      "OPS/styles/book.css",
+      `@import "accent.css";
+      @namespace epub "http://www.idpf.org/2007/ops";
+      section[epub|type="chapter"] { background-image: url("../illustration.svg"); }
+      #opening { background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=="); }`,
+    )
+    .file("OPS/styles/accent.css", "\uFEFF#opening { color: rgb(30, 45, 60); }")
+    .file(
+      "OPS/illustration.svg",
+      `<?xml-stylesheet href="styles/poster.css" type="text/css"?>
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:epub="http://www.idpf.org/2007/ops" epub:type="figure" viewBox="0 0 200 100">
+          <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" />
+          </marker></defs>
+          <rect id="poster" epub:type="cover-image" width="200" height="100"/>
+          <line x1="10" y1="10" x2="100" y2="10" stroke="black" marker-end="url(#arrow)"/>
+        </svg>`,
+    )
+    .file("OPS/styles/poster.css", "#poster { fill: rgb(230, 200, 12); }")
+    .file(
+      "OPS/art.xhtml",
+      `<html><head><meta name="viewport" content="width=1000,height=500"/><base href="https://publisher.example/edition/"/></head>
+      <body><svg xmlns="http://www.w3.org/2000/svg" id="figure" viewBox="0 0 200 100"><rect width="200" height="100" fill="gold"/></svg>
+      <a href="/illustrations">More illustrations</a></body></html>`,
+    );
+  const file = await archive.generateAsync({ type: "blob" });
+  await using screen = await render(
+    <div style={{ display: "flex", height: 400, width: 600 }}>
+      <AttachmentFilePreview
+        name="illustrated.epub"
+        mimeType="application/epub+zip"
+        sizeBytes={file.size}
+        file={file}
+      />
+    </div>,
+  );
+  function frame() {
+    return screen.container.querySelector("iframe");
+  }
+  // The cold worker parse takes most of a second; wait for the frame's onLoad pass before asserting.
+  await vi.waitFor(
+    () => {
+      const doc = frame()?.contentDocument;
+      expect(doc?.body.dir).toBe("rtl");
+      expect(doc?.querySelector("epub-nested-link")).toBeNull();
+    },
+    { timeout: 10_000 },
+  );
+  await vi.waitFor(() => {
+    const doc = frame()?.contentDocument;
+    expect(doc?.querySelector("pre")?.textContent).toBe("\n      npm test");
+    expect(doc?.getElementById("pagebreak")?.textContent).toBe("");
+    const caption = doc?.querySelector("#caption > a");
+    expect(caption?.textContent).toBe("Figure See table for details.");
+    expect(caption?.querySelector("big")?.textContent).toBe("Figure");
+    expect(caption?.querySelector("a")?.getAttribute("data-epub-anchor")).toBe("figure");
+    expect(doc?.querySelector('a[href="#"][aria-disabled="true"]')?.textContent).toBe(
+      "Legacy link",
+    );
+    const table = doc?.querySelector("table");
+    const cell = table?.querySelector("td");
+    expect(table?.querySelector(":scope > tr > td")).toBe(cell);
+    expect(doc!.defaultView!.getComputedStyle(table!).borderSpacing).toBe("0px");
+    const cellStyle = doc!.defaultView!.getComputedStyle(cell!);
+    expect(cellStyle.paddingTop).toBe("0px");
+    expect(cellStyle.textAlign).toMatch(/center$/);
+    expect(cellStyle.verticalAlign).toBe("top");
+    expect(doc?.querySelector("mfrac")?.namespaceURI).toBe("http://www.w3.org/1998/Math/MathML");
+    expect(
+      Array.from(doc?.querySelectorAll("#interval mo") ?? [], (operator) => operator.textContent),
+    ).toEqual(["[", ";", ";", "]"]);
+    const tupleFences = Array.from(doc?.querySelectorAll("#tuple > mo") ?? []);
+    expect(tupleFences.map((operator) => operator.textContent)).toEqual(["⟨", "⟩"]);
+    for (const fence of tupleFences) expect(fence.getBoundingClientRect().width).toBeGreaterThan(0);
+    const videos = doc?.querySelectorAll("video");
+    expect(videos?.[0]?.getAttribute("preload")).toBeNull();
+    expect(videos?.[0]?.autoplay).toBe(false);
+    expect(videos?.[1]?.preload).toBe("metadata");
+    expect(doc?.querySelector("object")).toBeNull();
+    expect(doc?.querySelector("#object-fallback")?.textContent).toBe("Fallback text");
+    const illustration = doc?.querySelector<HTMLImageElement>("img#illustrated-object");
+    expect(illustration?.alt).toBe("Illustration");
+    expect(illustration?.naturalWidth).toBeGreaterThan(0);
+    const workbook = doc?.querySelector<HTMLFormElement>("#workbook");
+    expect(workbook?.querySelector("legend")?.textContent).toBe("Worksheet");
+    expect(workbook?.hasAttribute("action")).toBe(false);
+    expect(workbook?.hasAttribute("onsubmit")).toBe(false);
+    const answer = workbook?.querySelector<HTMLInputElement>("#answer");
+    expect(answer?.labels?.[0]?.textContent).toBe("Answer");
+    expect(answer?.checked).toBe(true);
+    expect(answer?.autofocus).toBe(false);
+    expect(workbook?.querySelector("textarea")?.value).toBe("\nExample");
+    expect(workbook?.querySelector("select")?.value).toBe("Second");
+    expect(workbook?.querySelector("button")?.hasAttribute("formaction")).toBe(false);
+    expect(workbook?.querySelector<HTMLInputElement>('input[type="image"]')?.src).toMatch(/^blob:/);
+    expect(workbook?.querySelector("meter")?.value).toBe(75);
+    expect(
+      workbook?.querySelectorAll(
+        "input:disabled, textarea:disabled, select:disabled, button:disabled",
+      ),
+    ).toHaveLength(5);
+    expect(doc?.querySelector('a[data-epub-external][href="#"]')?.textContent).toBe("External");
+    expect(
+      doc?.querySelector('a[href="https://example.invalid/"],a[href^="javascript:"]'),
+    ).toBeNull();
+    expect(doc!.defaultView!.getComputedStyle(doc!.querySelector("#opening")!).color).toBe(
+      "rgb(30, 45, 60)",
+    );
+    expect(
+      doc!.defaultView!.getComputedStyle(doc!.querySelector("#opening")!).backgroundImage,
+    ).toContain("blob:");
+    expect(doc!.defaultView!.getComputedStyle(doc!.querySelector("#swatch")!).fill).toBe(
+      "rgb(0, 0, 255)",
+    );
+    expect(
+      doc!.defaultView!.getComputedStyle(doc!.querySelector("section")!).backgroundImage,
+    ).toContain("blob:");
+  });
+  const link = frame()!.contentDocument!.querySelector<HTMLAnchorElement>("a[href]")!;
+  link.click();
+  await vi.waitFor(() => {
+    const doc = frame()?.contentDocument;
+    expect(doc?.querySelector("svg#figure rect")).toBeTruthy();
+    expect(doc?.querySelector("base")).toBeNull();
+    expect(doc?.querySelector('a[href="#"]')?.getAttribute("data-epub-external")).toBe(
+      "https://publisher.example/illustrations",
+    );
+    expect(frame()?.contentWindow?.innerWidth).toBe(1000);
+    expect(frame()?.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(frame()?.getBoundingClientRect().width).toBeLessThan(1000);
+  });
+  await screen.getByRole("button", { name: "Next chapter" }).click();
+  await vi.waitFor(() => {
+    const doc = frame()?.contentDocument;
+    const poster = doc?.querySelector("#poster");
+    expect(poster).toBeTruthy();
+    expect(doc!.defaultView!.getComputedStyle(poster!).fill).toBe("rgb(230, 200, 12)");
+    expect(doc?.querySelector("marker#arrow")?.getAttribute("orient")).toBe("auto");
+    expect(doc?.querySelector("line")?.getAttribute("marker-end")).toBe("url(#arrow)");
+    expect(doc?.scrollingElement?.scrollHeight).toBe(100);
+  });
+  await screen.getByRole("button", { name: "Previous chapter" }).click();
+  await vi.waitFor(() =>
+    expect(frame()?.contentDocument?.querySelector("svg#figure")).toBeTruthy(),
+  );
+  await screen.getByRole("button", { name: "Previous chapter" }).click();
+  await vi.waitFor(() => expect(frame()?.contentDocument?.querySelector("#opening")).toBeTruthy());
+});
+
+it("highlights EPUB narration cues during playback and pauses on chapter change", async () => {
+  const sampleRate = 8_000;
+  const pcm = new Uint8Array(44 + sampleRate * 2 * 8);
+  const header = new DataView(pcm.buffer);
+  const encoder = new TextEncoder();
+  pcm.set(encoder.encode("RIFF"), 0);
+  pcm.set(encoder.encode("WAVEfmt "), 8);
+  pcm.set(encoder.encode("data"), 36);
+  header.setUint32(4, pcm.length - 8, true);
+  header.setUint32(16, 16, true);
+  header.setUint16(20, 1, true);
+  header.setUint16(22, 1, true);
+  header.setUint32(24, sampleRate, true);
+  header.setUint32(28, sampleRate * 2, true);
+  header.setUint16(32, 2, true);
+  header.setUint16(34, 16, true);
+  header.setUint32(40, pcm.length - 44, true);
+  const { default: JSZip } = await import("jszip");
+  const file = await new JSZip()
+    .file(
+      "META-INF/container.xml",
+      '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+    )
+    .file(
+      "book.opf",
+      `<package><manifest>
+      <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml" media-overlay="read"/>
+      <item id="end" href="end.xhtml" media-type="application/xhtml+xml"/>
+      <item id="read" href="read.smil" media-type="application/smil+xml"/>
+    </manifest><spine><itemref idref="chapter"/><itemref idref="end"/></spine></package>`,
+    )
+    .file(
+      "chapter.xhtml",
+      '<html><body><p id="first">First phrase</p><p id="second">Second phrase</p></body></html>',
+    )
+    .file("end.xhtml", "<html><body><p>End</p></body></html>")
+    .file(
+      "read.smil",
+      `<smil xmlns="http://www.w3.org/ns/SMIL"><body>
+      <par><text src="chapter.xhtml#first"/><audio src="audio.wav" clipEnd="4s"/></par>
+      <par><text src="chapter.xhtml#second"/><audio src="audio.wav" clipBegin="4s" clipEnd="8s"/></par>
+    </body></smil>`,
+    )
+    .file("audio.wav", pcm)
+    .generateAsync({ type: "blob" });
+  await using screen = await render(
+    <div className="flex h-[480px] w-[360px]">
+      <AttachmentFilePreview
+        name="read-along.epub"
+        mimeType="application/epub+zip"
+        sizeBytes={file.size}
+        file={file}
+      />
+    </div>,
+  );
+  const read = screen.getByRole("button", { name: "Read aloud" });
+  await expect.element(read).toBeVisible();
+  const player = screen.container.querySelector("audio")!;
+  player.muted = true;
+  const activePhrase = () =>
+    screen.container
+      .querySelector("iframe")
+      ?.contentDocument?.querySelector(".supaterm-epub-narration-active")?.id;
+  await read.click();
+  await vi.waitFor(() => expect(activePhrase()).toBe("first"));
+  player.currentTime = 4.1;
+  await vi.waitFor(() => expect(activePhrase()).toBe("second"));
+  await screen.getByRole("button", { name: "Next chapter" }).click();
+  await vi.waitFor(() => expect(player.paused).toBe(true));
+});
+
+it.each([
+  ["firmware", "Save it to open in an app that supports this format."],
+  [".cache", "Save it to open in an app that supports this format."],
+  ["a.dir/firmware", "Save it to open in an app that supports this format."],
+  ["blob.foo", "Save it to open in an app that supports foo files."],
+] as const)(
+  "describes unsupported binary attachment %s without misreading its name as an extension",
+  async (name, expected) => {
+    const file = new Blob([new Uint8Array([0, 1, 2, 3])], { type: "application/octet-stream" });
+    await using screen = await render(
+      <AttachmentFilePreview name={name} mimeType={file.type} sizeBytes={file.size} file={file} />,
+    );
+    await expect
+      .element(screen.getByText("No preview for this file", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText(expected, { exact: true })).toBeVisible();
+  },
+);
+
+it("selects only rendered Markdown attachment content on Cmd/Ctrl+A", async () => {
+  const file = new Blob(["# Heading\n\nRendered attachment body.\n"], { type: "text/markdown" });
+  await using screen = await render(
+    <>
+      <p>Surrounding chat thread.</p>
+      <div className="flex h-80 flex-col">
+        <AttachmentFilePreview
+          name="notes.md"
+          mimeType="text/markdown"
+          sizeBytes={file.size}
+          file={file}
+        />
+      </div>
+    </>,
+  );
+  const body = screen.getByText("Rendered attachment body.");
+  await expect.element(body).toBeVisible();
+
+  await userEvent.click(body);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+
+  const selection = window.getSelection()?.toString() ?? "";
+  expect(selection).toContain("Rendered attachment body.");
+  expect(selection).not.toContain("Surrounding chat thread.");
+  expect(selection).not.toContain("notes.md");
+});
+
+it("offers to save audio the browser cannot decode instead of a player that always fails", async () => {
+  const aiff = new Blob([new Uint8Array(12)], { type: "audio/aiff" });
+  await using screen = await render(
+    <AttachmentFilePreview
+      name="speech.aiff"
+      mimeType="audio/aiff"
+      sizeBytes={aiff.size}
+      file={aiff}
+    />,
+  );
+  await expect.element(screen.getByText("No preview for this file")).toBeVisible();
+  expect(screen.container.querySelector("audio")).toBeNull();
+});

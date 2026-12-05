@@ -9,7 +9,7 @@ import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { act as reactAct, createContext, use, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
-import { page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
+import { cdp, page, utils, type Locator, type LocatorSelectors } from "vite-plus/test/browser";
 
 import { DEFAULT_LOCALE } from "../src/i18n/locales";
 
@@ -131,6 +131,19 @@ export async function render(
 export function fakeTimers(config?: Parameters<typeof vi.useFakeTimers>[0]): Disposable {
   vi.useFakeTimers(config);
   return { [Symbol.dispose]: () => void vi.useRealTimers() };
+}
+
+/** Stills CSS transitions for one test, so a panel that animates open has its final size at once. */
+export async function reduceMotion(): Promise<AsyncDisposable> {
+  const session = cdp();
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await session.send("Emulation.setEmulatedMedia", { features: [] });
+    },
+  };
 }
 
 /** Replaces one global for one test and restores exactly that global on dispose. */

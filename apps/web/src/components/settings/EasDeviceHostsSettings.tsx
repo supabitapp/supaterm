@@ -175,7 +175,7 @@ type AccountCheck =
   | { status: "signed-in"; account: DeviceEasAccount }
   | { status: "failed"; error: string };
 
-function EasDeviceHostEditor(props: {
+export function EasDeviceHostEditor(props: {
   environmentId: EnvironmentId;
   host: EasDeviceHostConfig;
   isNew: boolean;
@@ -276,10 +276,10 @@ function EasDeviceHostEditor(props: {
         type="number"
         min={1}
         max={max}
-        value={draft[field]}
+        value={Number.isNaN(draft[field]) ? "" : draft[field]}
         disabled={props.busy}
         onChange={(event) => {
-          const value = Number(event.target.value);
+          const value = event.target.valueAsNumber;
           setDraft((current) => ({ ...current, [field]: value }));
         }}
       />

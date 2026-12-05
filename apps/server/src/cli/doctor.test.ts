@@ -1,18 +1,23 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as NetService from "@supaterm/shared/Net";
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { assert, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import { Command } from "effect/cli";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as BootService from "../service/bootService.ts";
-import { runDoctor } from "./doctor.ts";
+import { doctorCommand, runDoctor } from "./doctor.ts";
 import { DatabaseMaintenance } from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
@@ -29,6 +34,50 @@ const layerHost = Layer.mergeAll(
   ),
   Layer.succeed(HostProcess.Environment, {}),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+
+it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-doctor-dry-run-" });
+    const stateDir = path.join(baseDir, "userdata");
+    const attachmentsDir = path.join(stateDir, "attachments");
+    const upload = path.join(attachmentsDir, "upload.part");
+    yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+    yield* fs.writeFileString(upload, "partial upload");
+    yield* fs.utimes(upload, 0, 0);
+    yield* TestClock.setTime(2 * 60 * 60 * 1_000);
+    yield* SqlClient.SqlClient.pipe(
+      Effect.flatMap((sql) => sql`CREATE TABLE fixture (id INTEGER)`),
+      Effect.provide(NodeSqliteClient.layer({ filename: path.join(stateDir, "statev2.sqlite") })),
+    );
+
+    yield* Command.runWith(doctorCommand, { version: "0.0.0" })([
+      "--base-dir",
+      baseDir,
+      "--fix",
+      "--dry-run",
+    ]).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              SUPATERM_PORT: "3773",
+              SUPATERM_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+            },
+          }),
+        ),
+      ),
+    );
+
+    assert.isTrue(yield* fs.exists(upload));
+    assert.deepEqual(yield* fs.readDirectory(baseDir), ["userdata"]);
+    assert.deepEqual((yield* fs.readDirectory(stateDir)).toSorted(), [
+      "attachments",
+      "statev2.sqlite",
+    ]);
+  }).pipe(Effect.provide(Layer.mergeAll(layerHost, NetService.layer))),
+);
 
 it.effect(
   "--fix locks the home while the service is paused, names a server that holds it, and --dry-run changes nothing",
@@ -188,7 +237,7 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
                 return {
                   beforeBytes: 12.8 * 1024 ** 3,
                   afterBytes: 12.8 * 1024 ** 3,
-                  deletedEventCount: 0,
+                  deletedEventCount: 1,
                   pruneSchedule: null,
                 };
               }),
@@ -222,6 +271,7 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
       ["0:00", "1:05", "12:46", "12:47"],
       "each compaction step must print one line with the elapsed time as it starts",
     );
+    assert.include(output, "Done in 12:48: 12.80 GiB -> 12.80 GiB, 1 superseded event removed.");
   }).pipe(Effect.provide(layerHost)),
 );
 

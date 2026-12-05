@@ -1,5 +1,6 @@
-import { LoaderCircleIcon, PlayIcon, StopFilledIcon, TriangleAlertIcon } from "@supaterm/icons";
+import { LoaderCircleIcon, PauseIcon, PlayIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { createContext, useContext, useRef, useState } from "react";
+import { audioMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
@@ -10,6 +11,15 @@ import { useGT } from "gt-react";
 export const AudioPreviewUnmountContext = createContext<((audio: HTMLAudioElement) => void) | null>(
   null,
 );
+
+/** Chromium has no AIFF demuxer, so a known audio extension does not make a file playable. */
+export function browserCanPlayAudio(file: { readonly name: string; readonly mimeType?: string }) {
+  const mime = file.mimeType?.split(";", 1)[0]?.trim().toLowerCase();
+  const type = mime?.startsWith("audio/")
+    ? mime
+    : audioMimeTypeFromExtension(file.name.slice(file.name.lastIndexOf(".")));
+  return type == null || document.createElement("audio").canPlayType(type) !== "";
+}
 
 type AudioPreviewProps = {
   readonly src: string;
@@ -94,22 +104,21 @@ function AudioChip(props: AudioPreviewProps) {
   });
   const loading = !props.failed && !ready;
   const open = props.onOpen ?? (props.failed ? props.onRetry : undefined);
-  const action = props.failed
+  const actionLabel = props.failed
     ? props.onOpen
-      ? gt({ context: "verb, opens an audio file" })`Open`
-      : gt`Retry`
+      ? gt`Audio unavailable. Open ${{ name: props.name }}`
+      : gt`Audio unavailable. Retry ${{ name: props.name }}`
     : loading
-      ? gt`Loading`
+      ? gt`Loading ${{ name: props.name }}`
       : playing
-        ? gt({ context: "verb, pauses audio playback" })`Pause`
-        : gt`Play`;
-  // The icon set has no pause glyph, so the playing state shows stop.
+        ? gt`Pause ${{ name: props.name }}`
+        : gt`Play ${{ name: props.name }}`;
   const Icon = props.failed
     ? TriangleAlertIcon
     : loading
       ? LoaderCircleIcon
       : playing
-        ? StopFilledIcon
+        ? PauseIcon
         : PlayIcon;
 
   return (
@@ -127,11 +136,7 @@ function AudioChip(props: AudioPreviewProps) {
       />
       <ContextChipAction
         className="ml-0 [&_svg]:size-[1.17em]"
-        aria-label={
-          props.failed
-            ? gt`Audio unavailable. ${{ action }} ${{ name: props.name }}`
-            : gt`${{ action }} ${{ name: props.name }}`
-        }
+        aria-label={actionLabel}
         disabled={loading}
         onClick={() => {
           if (props.failed) {

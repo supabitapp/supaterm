@@ -45,11 +45,15 @@ export function SessionPermissions({
     </div>
   ) : (
     <p className="py-3 text-xs text-muted-foreground">
-      {sessionPermissionsUnavailableMessage({
-        connected,
-        failed: session.hasError,
-        rejected: !session.hasError && !session.isPending && session.data?.authenticated === false,
-      })}
+      {sessionPermissionsUnavailableMessage(
+        {
+          connected,
+          failed: session.hasError,
+          rejected:
+            !session.hasError && !session.isPending && session.data?.authenticated === false,
+        },
+        messages,
+      )}
     </p>
   );
 }

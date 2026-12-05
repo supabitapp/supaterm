@@ -18,7 +18,7 @@ import {
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
@@ -47,7 +47,10 @@ type Strained = {
   readonly canForceStop: boolean;
 };
 
-export function HostPressurePill(props: { readonly onOpenThread: OpenThread }) {
+export function HostPressurePill(props: {
+  readonly onOpenThread: OpenThread;
+  readonly onCollapsedHeightChange: (height: number | null) => void;
+}) {
   const gt = useGT();
   const configs = useServerConfigs();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -78,7 +81,13 @@ export function HostPressurePill(props: { readonly onOpenThread: OpenThread }) {
               ]
             : [];
         });
-  if (strained.length === 0) return null;
+  const shown = strained.length > 0;
+  const releaseClearance = useEffectEvent(() => props.onCollapsedHeightChange(null));
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the pill also leaves without an event, when pressure clears or its machine disconnects
+  useEffect(() => {
+    if (!shown) releaseClearance();
+  }, [shown]);
+  if (!shown) return null;
   const only = strained.length === 1 ? strained[0]! : null;
   const title =
     only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
@@ -109,6 +118,7 @@ export function HostPressurePill(props: { readonly onOpenThread: OpenThread }) {
         singleLine
         expanded={expanded}
         onExpandedChange={setExpanded}
+        onCollapsedHeightChange={props.onCollapsedHeightChange}
       >
         <Details
           strained={strained}

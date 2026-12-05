@@ -11,9 +11,13 @@ steps {
   }
   ["large-files"] {
     glob = List("**/*")
-    // Vendored native sources, prebuilt libraries and the Cursor SDK's minified-bundle patch are
-    // committed whole.
-    exclude = List("apps/mobile/modules/*/Vendor/**", "patches/@cursor__sdk@1.4.2.patch")
+    // Vendored native sources, prebuilt libraries, the Cursor SDK's minified-bundle patch and the
+    // generated Codex protocol schema are committed whole.
+    exclude = List(
+      "apps/mobile/modules/*/Vendor/**",
+      "patches/@cursor__sdk@1.5.4.patch",
+      "packages/effect-codex-app-server/src/_generated/**"
+    )
     check = "hk util check-added-large-files --maxkb=2048 {{files}}"
   }
   ["merge-conflicts"] = Builtins.check_merge_conflict

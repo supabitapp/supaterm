@@ -122,6 +122,7 @@ function Probe() {
   const current = useQueuedRunEditWithOutbox({
     environmentId,
     routeThreadRef,
+    currentRouteThreadKeyRef: { current: scopedThreadKey(routeThreadRef) },
     threadDraftTarget: routeThreadRef,
     activeThreadId: threadId,
     serverProjection: null,

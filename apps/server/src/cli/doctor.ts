@@ -210,9 +210,9 @@ const describeRemoved = (result: {
 }) => {
   switch (result.pruneSchedule?._tag) {
     case undefined:
-      return `${formatCount(result.deletedEventCount)} superseded events removed.`;
+      return `${formatCount(result.deletedEventCount)} superseded ${result.deletedEventCount === 1 ? "event" : "events"} removed.`;
     case "Due":
-      return `${formatCount(result.deletedEventCount)} events older than a day removed.`;
+      return `${formatCount(result.deletedEventCount)} ${result.deletedEventCount === 1 ? "event" : "events"} older than a day removed.`;
     case "Unmarked":
       return "history end recorded. Run doctor --prune-events again in a day to remove what came before it.";
     case "Waiting":
@@ -243,7 +243,9 @@ export const doctorCommand = Command.make("doctor", {
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const logLevel = yield* GlobalFlag.LogLevel;
-      const config = yield* resolveCliAuthConfig(flags, logLevel);
+      const config = yield* resolveCliAuthConfig(flags, logLevel, {
+        prepareDirectories: !flags.dryRun,
+      });
       yield* runDoctor(config, {
         fix: flags.fix,
         dryRun: flags.dryRun,

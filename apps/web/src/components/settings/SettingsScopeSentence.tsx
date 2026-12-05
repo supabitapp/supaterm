@@ -1,9 +1,8 @@
-import { useLocation } from "@tanstack/react-router";
-
 import { useEnvironments } from "../../state/environments";
 import { ScopeSentence } from "./ScopeSentence";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { useGT } from "gt-react";
+import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
 export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
@@ -21,7 +20,7 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
 export function SettingsScopeSentence() {
   const gt = useGT();
   const scope = useOptionalSettingsScope();
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
   return (

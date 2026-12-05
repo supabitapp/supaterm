@@ -22,7 +22,8 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
 import { AttachmentDocumentBody, nativeViewerKind } from "./AttachmentDocumentBody";
-import { msg, useGT } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { m } from "../../i18n/messages";
 
 export type AttachmentFileRouteParams = {
@@ -47,6 +48,8 @@ type AttachmentFileScreenProps = StaticScreenProps<AttachmentFileRouteParams>;
 export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   const gt = useGT();
   const navigation = useNavigation();
+  const messages = useMessages();
+  const locale = useFormattingLocale();
   const { appearance, setCodeWordBreak } = useAppearancePreferences();
   const params = props.route.params;
   const environmentId = params.environmentId?.trim()
@@ -230,9 +233,14 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
       ),
     ],
   };
-  const subtitle = `${
-    draftKey ? gt`Draft attachment` : gt`Attachment`
-  }${sizeBytes > 0 ? ` · ${formatAttachmentSize(sizeBytes)}` : ""}`;
+  const subtitle =
+    sizeBytes > 0
+      ? draftKey
+        ? gt`Draft attachment · ${{ size: formatAttachmentSize(sizeBytes, messages, locale) }}`
+        : gt`Attachment · ${{ size: formatAttachmentSize(sizeBytes, messages, locale) }}`
+      : draftKey
+        ? gt`Draft attachment`
+        : gt`Attachment`;
   const refresh = useRefreshAssetUrl(environmentId, resource);
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
   const threadId = params.threadId ? ThreadId.make(params.threadId) : null;

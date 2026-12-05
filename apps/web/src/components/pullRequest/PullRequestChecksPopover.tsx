@@ -16,7 +16,6 @@ import { useEnvironmentQuery } from "~/state/query";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
 import { groupPullRequestChecks } from "./pullRequestDetail.logic";
 import {
@@ -28,6 +27,7 @@ import {
 } from "./pullRequestPresentation";
 import { T, useGT, msg, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Fetch only on open to avoid per-row requests.
 function LazyChecksBody({
@@ -87,34 +87,28 @@ function ChecksBody({
           );
           return (
             <li key={key}>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    check.url === null ? (
-                      <span className={rowClassName} />
-                    ) : (
-                      <button
-                        type="button"
-                        className={rowClassName}
-                        onClick={(event) => {
-                          if (!check.url) return;
-                          void openLink(check.url, { event }).catch((error: unknown) => {
-                            console.error(error);
-                            toastManager.add({
-                              type: "error",
-                              title: m(msg("Unable to open check details")),
-                            });
+              <SharedTooltipTrigger
+                render={
+                  check.url === null ? (
+                    <span className={rowClassName} />
+                  ) : (
+                    <button
+                      type="button"
+                      className={rowClassName}
+                      onClick={(event) => {
+                        if (!check.url) return;
+                        void openLink(check.url, { event }).catch((error: unknown) => {
+                          console.error(error);
+                          toastManager.add({
+                            type: "error",
+                            title: m(msg("Unable to open check details")),
                           });
-                        }}
-                      />
-                    )
-                  }
-                >
-                  <PullRequestCheckStatusIcon status={check.status} />
-                  <span className="min-w-0 flex-1 truncate">{check.name}</span>
-                  <span className="sr-only">: {pullRequestCheckStatusLabel(check, messages)}</span>
-                </TooltipTrigger>
-                <TooltipPopup side="top">
+                        });
+                      }}
+                    />
+                  )
+                }
+                label={
                   <div className="flex flex-col gap-1">
                     <span>{check.name}</span>
                     <span className="text-muted-foreground">
@@ -122,8 +116,12 @@ function ChecksBody({
                     </span>
                     {check.description ? <span>{check.description}</span> : null}
                   </div>
-                </TooltipPopup>
-              </Tooltip>
+                }
+              >
+                <PullRequestCheckStatusIcon status={check.status} />
+                <span className="min-w-0 flex-1 truncate">{check.name}</span>
+                <span className="sr-only">: {pullRequestCheckStatusLabel(check, messages)}</span>
+              </SharedTooltipTrigger>
             </li>
           );
         })}
@@ -189,7 +187,12 @@ export function PullRequestChecksPopover({
           <presentation.Icon aria-hidden className={cn("size-3.5", presentation.toneClassName)} />
         )}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="md" side="bottom">
+      <PopoverPopup
+        align="start"
+        width="md"
+        side="bottom"
+        onClick={(event) => event.stopPropagation()}
+      >
         <p className="mb-1 font-medium text-sm">{presentation.label}</p>
         {summary === null ? null : (
           <p className="mb-2 text-muted-foreground text-xs tabular-nums">{summary}</p>

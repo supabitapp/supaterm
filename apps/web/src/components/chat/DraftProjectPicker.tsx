@@ -30,6 +30,7 @@ import { usePickerShortcuts } from "~/hooks/usePickerShortcuts";
 import { moveDraftToProject, resolveNewDraftWorkspace } from "~/lib/newDraftWorkspace";
 import {
   deriveLogicalProjectKeyFromSettings,
+  groupIconFallbacks,
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
@@ -161,7 +162,7 @@ export function DraftProjectPicker({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed draft target to a ref that async no-project continuations check for staleness
   useEffect(() => {
     latestTargetRef.current = { draftId, activeProjectKey, scratchTargetEnvironmentId };
-  }, [activeProjectKey, scratchTargetEnvironmentId, draftId]);
+  }, [activeProjectKey, scratchTargetEnvironmentId, draftId, latestTargetRef]);
   // Project selection changes the target of the open draft in place. The
   // prompt stays in the same composer session, so the sidebar only gets a
   // draft row if the user later navigates away.
@@ -355,7 +356,14 @@ export function DraftProjectPicker({
             {isScratchDraft ? (
               <MessageSquareMoreIcon className="size-3 shrink-0" />
             ) : activeProjectGroup ? (
-              <ProjectFavicon project={activeProjectGroup} className="size-3 shrink-0" />
+              <ProjectFavicon
+                project={activeProjectGroup}
+                fallbackProjects={groupIconFallbacks(
+                  activeProjectGroup.memberProjects,
+                  activeProjectGroup,
+                )}
+                className="size-3 shrink-0"
+              />
             ) : (
               <FolderIcon className="size-3 shrink-0" />
             )}
@@ -399,7 +407,11 @@ export function DraftProjectPicker({
               return (
                 <ComboboxItem key={item.value} value={item}>
                   {entry ? (
-                    <ProjectFavicon project={entry.group} className="size-4 shrink-0" />
+                    <ProjectFavicon
+                      project={entry.group}
+                      fallbackProjects={groupIconFallbacks(entry.group.memberProjects, entry.group)}
+                      className="size-4 shrink-0"
+                    />
                   ) : item.value === NO_PROJECT_VALUE ? (
                     <MessageSquareMoreIcon className="size-4 shrink-0" />
                   ) : (

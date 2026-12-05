@@ -35,6 +35,7 @@ function useColorDrag(
     handlers: {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (pointerId.current !== null || event.button !== 0) return;
+        event.preventDefault();
         pointerId.current = event.pointerId;
         (focusTarget?.current ?? event.currentTarget).focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -131,10 +132,18 @@ export function ColorSaturationValuePlane({
       </span>
       {(
         [
-          ["s", gt`Saturation`],
-          ["v", gt`Brightness`],
+          [
+            "s",
+            gt`${{ label }} saturation`,
+            gt`Saturation ${{ value: Math.round(value.s * 100) }}%`,
+          ],
+          [
+            "v",
+            gt`${{ label }} brightness`,
+            gt`Brightness ${{ value: Math.round(value.v * 100) }}%`,
+          ],
         ] as const
-      ).map(([axis, axisLabel]) => (
+      ).map(([axis, axisLabel, axisValueText]) => (
         <label key={axis} className="contents">
           <input
             ref={axis === "s" ? saturationRef : undefined}
@@ -143,7 +152,7 @@ export function ColorSaturationValuePlane({
             max={100}
             step="any"
             value={value[axis] * 100}
-            aria-label={`${label} ${axisLabel.toLowerCase()}`}
+            aria-label={axisLabel}
             aria-describedby={instructionsId}
             aria-valuetext={`${Math.round(value[axis] * 100)}%`}
             className="peer sr-only"
@@ -156,7 +165,7 @@ export function ColorSaturationValuePlane({
             aria-hidden
             className="pointer-events-none invisible absolute bottom-2 left-2 z-10 rounded bg-popover px-1.5 py-0.5 text-xs text-popover-foreground peer-focus-visible:visible"
           >
-            {axisLabel} {Math.round(value[axis] * 100)}%
+            {axisValueText}
           </span>
         </label>
       ))}

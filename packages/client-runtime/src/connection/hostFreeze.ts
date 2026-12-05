@@ -1,5 +1,5 @@
 import type { ServerEventLoopStall } from "@supaterm/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface HostFreezeNotice {
@@ -25,7 +25,13 @@ export function hostFreezeNotice(
     description:
       loadAverage !== undefined && loadAverage > cpuCount
         ? resolve(
-            msg`Its CPU is overloaded (load ${{ load: Math.round(loadAverage) }} on ${{ cpuCount }} cores).`,
+            msg`Its CPU is overloaded (load ${{ load: Math.round(loadAverage) }} on ${plural(
+              { cpuCount },
+              {
+                one: part`${{ cpuCount }} core`,
+                other: part`${{ cpuCount }} cores`,
+              },
+            )}).`,
           )
         : resolve(msg`Supaterm on ${{ host: hostLabel }} was too busy to answer.`),
   };
