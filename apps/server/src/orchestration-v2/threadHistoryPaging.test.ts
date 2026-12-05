@@ -643,6 +643,24 @@ describe("threadHistoryPaging", () => {
       work.slice(0, 75).map((row) => row.sourceItemId),
     );
     expect(deferred.nextCursor).toBeNull();
+    const longWork = Array.from({ length: 400 }, (_, index) => {
+      const row = makeRow(index);
+      return { ...row, item: { ...row.item, runId: RUN, ordinal: index + 100 } };
+    });
+    const longTail = longWork.at(-1)!;
+    const workPage = selectDeferredWorkPage({
+      items: longWork,
+      cursor: encodeThreadHistoryCursor({
+        snapshotSequence: 3,
+        sourceThreadId: THREAD,
+        sourceItemId: longTail.sourceItemId,
+        position: longTail.position,
+      }),
+      throughEntryId: longWork[0]!.sourceItemId,
+      snapshotSequence: 3,
+    });
+    expect(workPage.items).toHaveLength(2 * OLDER_THREAD_HISTORY_PAGE_POLICY.maxItems);
+    expect(workPage.nextCursor).not.toBeNull();
   });
 
   it("reaches a jump target far back in one page that stops at its turn", () => {

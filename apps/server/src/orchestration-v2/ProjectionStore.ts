@@ -119,7 +119,7 @@ import {
   isThreadHistoryHumanUserMessage,
   isThreadHistoryUserTurn,
   isConversationHistoryItem,
-  OLDER_THREAD_HISTORY_PAGE_POLICY,
+  DEFERRED_WORK_PAGE_POLICY,
   THREAD_HISTORY_DETACH_MIN_ROWS,
   THREAD_HISTORY_DETACHED_LEAD_ROWS,
   THREAD_HISTORY_DETACHED_LEAD_TURNS,
@@ -8285,8 +8285,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               interruptRequests,
             } = window ?? (yield* whole);
             const { page } = selection;
-            const policy =
-              workMode === "work" ? OLDER_THREAD_HISTORY_PAGE_POLICY : selection.policy;
+            const policy = workMode === "work" ? DEFERRED_WORK_PAGE_POLICY : selection.policy;
             const end = (page.items.at(-1)?.canonicalPosition ?? -1) + 1;
             const hasUserTurns =
               conversationOnly === true &&
