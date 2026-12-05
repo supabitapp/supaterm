@@ -64,7 +64,7 @@ export function captureOutboxAttachments(
       mimeType: attachment.mimeType,
       sizeBytes: attachment.sizeBytes,
       bytes: attachment.file,
-      ...(attachment.source ? { source: attachment.source } : {}),
+      ...(attachment.type === "file" && attachment.source ? { source: attachment.source } : {}),
       ...(uploaded ? { uploaded } : {}),
     };
   });

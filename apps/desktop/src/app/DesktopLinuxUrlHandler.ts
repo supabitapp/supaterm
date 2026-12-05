@@ -62,7 +62,7 @@ const escapeDesktopEntryString = (value: string): string =>
 // Exec values are unescaped twice by implementations: first the general
 // string-value rules, then the Exec quoting rules — so writing composes the
 // layers in reverse.
-export function escapeDesktopEntryExecArgument(value: string): string {
+function escapeDesktopEntryExecArgument(value: string): string {
   const quoted = value
     .replaceAll("\\", () => "\\\\")
     .replaceAll("`", () => "\\`")

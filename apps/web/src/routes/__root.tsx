@@ -5,7 +5,6 @@ import { type ServerLifecycleWelcomePayload } from "@supaterm/contracts";
 import {
   Outlet,
   Link,
-  redirect,
   createRootRoute,
   type ErrorComponentProps,
   useLocation,
@@ -26,7 +25,6 @@ import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutAp
 import { DevReplayHost } from "../components/DevReplayHost";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
 import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
-import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { TailnetAttentionCoordinator } from "../components/TailnetAttentionCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
@@ -51,9 +49,7 @@ import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { primaryServerWelcomeAtom } from "../state/server";
 
-import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
-import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
 import { T, useGT, Var } from "gt-react";
 
 const CodexMicroCoordinator = lazy(() =>
@@ -88,14 +84,6 @@ export const Route = createRootRoute({
     if (authGateState.status === "authenticated") {
       // Idempotent, so every navigation can ask for it.
       void configureClientTracing();
-    }
-    if (
-      authGateState.status === "authenticated" &&
-      getDesktopSnapShotBridge() &&
-      shouldResumeSnapShotSetupOnStartup() &&
-      location.pathname !== "/settings/snap-shot"
-    ) {
-      throw redirect({ to: "/settings/snap-shot", replace: true });
     }
     return {
       authGateState,
@@ -190,7 +178,6 @@ function RootRouteBranch() {
       ) : null}
       {isElectron ? <RunningThreadKeepAlive /> : null}
       <SshPasswordPromptDialog />
-      <SnapShotCoordinator />
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <WorktreeLayoutApprovalDialogHost />

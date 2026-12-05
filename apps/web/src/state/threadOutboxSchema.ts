@@ -11,11 +11,11 @@ import {
   ProviderInteractionMode,
   RunId,
   RuntimeMode,
-  SnapShotSource,
   PastedTextAttachmentSource,
   ThreadId,
   UploadChatAttachment,
 } from "@supaterm/contracts";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 const CreateThread = Schema.Struct({
@@ -74,7 +74,9 @@ export const OutboxAttachment = Schema.Struct({
   mimeType: Schema.String,
   sizeBytes: Schema.Number,
   bytes: Schema.NullOr(Schema.instanceOf(Blob)),
-  source: Schema.optionalKey(Schema.Union([SnapShotSource, PastedTextAttachmentSource])),
+  source: Schema.optionalKey(
+    PastedTextAttachmentSource.pipe(Schema.catchDecoding(() => Effect.succeedNone)),
+  ),
   uploaded: Schema.optionalKey(ChatAttachment),
 });
 

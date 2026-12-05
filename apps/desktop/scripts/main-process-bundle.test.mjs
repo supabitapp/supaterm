@@ -14,18 +14,8 @@ it("keeps lazy Linux imports and worker bundles from executing desktop startup t
     NodePath.join(NodeOS.tmpdir(), "supaterm-desktop-bundle-"),
   );
   try {
-    const workerEntries = [
-      "src/backend/DesktopBackendRecoveryWorker.ts",
-      "src/electron/WindowsForegroundFocusWorker.ts",
-      "src/snapShot/GlobalShiftShortcutWorker.ts",
-      "src/snapShot/RegionSnapShotWorker.ts",
-      "src/snapShot/SnapShotAccessibilityWorker.ts",
-    ];
-    await Promise.all([
-      NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true }),
-      NodeFSP.mkdir(NodePath.join(directory, "src/electron"), { recursive: true }),
-      NodeFSP.mkdir(NodePath.join(directory, "src/snapShot"), { recursive: true }),
-    ]);
+    const workerEntries = ["src/backend/DesktopBackendRecoveryWorker.ts"];
+    await NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true });
     await Promise.all([
       NodeFSP.writeFile(
         NodePath.join(directory, "src/main.ts"),
@@ -51,8 +41,9 @@ void import("./linux.ts").then(({ result }) => process.emit("ready", result));`,
     assert.ok(Array.isArray(desktopConfig.pack));
     const fixtureEntries = new Set(["src/main.ts", ...workerEntries]);
     for (const packConfig of desktopConfig.pack) {
-      if (!Array.isArray(packConfig.entry)) continue;
-      if (!packConfig.entry.some((entry) => fixtureEntries.has(entry))) continue;
+      if (typeof packConfig.entry !== "object") continue;
+      const entries = Object.values(packConfig.entry);
+      if (!entries.some((entry) => fixtureEntries.has(entry))) continue;
       await build({
         ...packConfig,
         config: false,

@@ -1,4 +1,4 @@
-import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { PendingUserInputDraftAnswer } from "@supaterm/client-runtime/state/pending-user-input";
 import {
   onThreadRequestsResolved,
@@ -6,12 +6,7 @@ import {
   resolvedQuestionDraftKeys,
   userInputDraftKey,
 } from "@supaterm/client-runtime/state/thread-requests";
-import type {
-  EnvironmentId,
-  RuntimeRequestId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
 import { create } from "zustand";
 import { DraftId, useComposerDraftStore } from "./composerDraftStore";
 import {
@@ -48,37 +43,6 @@ export function questionAttachmentDraftId(
   return DraftId.make(
     `${questionAttachmentDraftPrefix(environmentId, threadId)}${encodeURIComponent(JSON.stringify([requestId, questionId]))}`,
   );
-}
-
-type OpenQuestionAttachmentDraft = {
-  readonly draftId: DraftId;
-  readonly requestKeys: ReadonlyArray<DraftId>;
-};
-
-const openQuestionDrafts = new Map<string, OpenQuestionAttachmentDraft>();
-
-export function openQuestionAttachmentDraft(
-  threadRef: ScopedThreadRef,
-): OpenQuestionAttachmentDraft | null {
-  return openQuestionDrafts.get(scopedThreadKey(threadRef)) ?? null;
-}
-
-export function countQuestionRequestAttachments(draftId: DraftId): number | null {
-  for (const draft of openQuestionDrafts.values()) {
-    if (draft.draftId === draftId) return countQuestionAttachments(draft.requestKeys);
-  }
-  return null;
-}
-
-export function trackOpenQuestionAttachmentDraft(
-  threadRef: ScopedThreadRef,
-  draft: OpenQuestionAttachmentDraft,
-): () => void {
-  const key = scopedThreadKey(threadRef);
-  openQuestionDrafts.set(key, draft);
-  return () => {
-    if (openQuestionDrafts.get(key) === draft) openQuestionDrafts.delete(key);
-  };
 }
 
 export const useQuestionAttachmentPreparation = create<{ counts: Record<string, number> }>(() => ({

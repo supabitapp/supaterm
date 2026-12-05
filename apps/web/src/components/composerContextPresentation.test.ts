@@ -68,19 +68,12 @@ describe("composerContextRecordsFromDraft", () => {
     const fileContextId = ComposerContextId.make("file_local-notes");
     const imageId = ChatAttachmentId.make("server-shot");
     const fileId = ChatAttachmentId.make("server-notes");
-    const source = {
-      kind: "snap-shot" as const,
-      capturedAt: "2026-11-22T14:00:00.000Z",
-      appName: "Safari",
-      windowTitle: "Example",
-    };
     const imageAttachment = {
       type: "image" as const,
       id: imageId,
       name: "image.png",
       mimeType: "image/png",
       sizeBytes: 67,
-      source,
     };
     const draftRecords = composerContextRecordsFromDraft({
       terminalContexts: [],
@@ -112,7 +105,6 @@ describe("composerContextRecordsFromDraft", () => {
         id: imageId,
         name: "image.png",
         previewUrl: "http://127.0.0.1/assets/server-shot",
-        source,
       },
     });
     const uploadedImageRecord = uploadedContextRecordFromDraft(imageEntry!);
@@ -120,7 +112,6 @@ describe("composerContextRecordsFromDraft", () => {
       kind: "image",
       contextId: imageContextId,
       attachmentId: imageId,
-      source,
     });
     expect(
       isSameComposerContextPayload(

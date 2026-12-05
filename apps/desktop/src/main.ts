@@ -60,7 +60,6 @@ import * as DesktopShutdown from "./app/DesktopShutdown.ts";
 import * as DesktopObservability from "./app/DesktopObservability.ts";
 import * as DesktopServerExposure from "./backend/DesktopServerExposure.ts";
 import * as DesktopClientSettings from "./settings/DesktopClientSettings.ts";
-import * as DesktopSnapShot from "./snapShot/DesktopSnapShot.ts";
 import * as DesktopAppSettings from "./settings/DesktopAppSettings.ts";
 import * as DesktopPreReadyPlatform from "./app/DesktopPreReadyPlatform.ts";
 import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";
@@ -189,11 +188,6 @@ const layerDesktopWindow = DesktopWindow.layer.pipe(
 
 const layerDesktopWebLinks = DesktopWebLinks.layer.pipe(Layer.provideMerge(layerDesktopWindow));
 
-const layerDesktopSnapShot = DesktopSnapShot.layer.pipe(
-  Layer.provideMerge(layerDesktopWindow),
-  Layer.provideMerge(layerDesktopFoundation),
-);
-
 const layerDesktopCodexMicro = CodexMicroDesktop.layer.pipe(
   Layer.provideMerge(layerDesktopFoundation),
 );
@@ -233,7 +227,6 @@ const layerDesktopApplication = Layer.mergeAll(
   DesktopRelayGateway.layer,
 ).pipe(
   Layer.provideMerge(layerDesktopWebLinks),
-  Layer.provideMerge(layerDesktopSnapShot),
   Layer.provideMerge(layerDesktopSidePulse),
   Layer.provideMerge(
     DesktopUpdates.layer.pipe(

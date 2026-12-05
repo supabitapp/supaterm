@@ -394,43 +394,28 @@ export async function encodeCanvas(
   return blob?.type === mimeType ? blob : null;
 }
 
-const COMPOSER_THUMBNAIL_SIZES = {
-  square: { width: 256, height: 256 },
-
-  snapshot: { width: 832, height: 448 },
-} as const;
-export type ComposerImageThumbnailMode = keyof typeof COMPOSER_THUMBNAIL_SIZES;
-type ComposerThumbnails<T> = WeakMap<File, Partial<Record<ComposerImageThumbnailMode, T>>>;
-const composerThumbnails: ComposerThumbnails<Promise<string | null>> = new WeakMap();
-const settledComposerThumbnails: ComposerThumbnails<string | null> = new WeakMap();
+const COMPOSER_THUMBNAIL_SIZE = 256;
+const composerThumbnails = new WeakMap<File, Promise<string | null>>();
+const settledComposerThumbnails = new WeakMap<File, string | null>();
 
 function cacheComposerImageThumbnail(
   file: File,
-  mode: ComposerImageThumbnailMode,
   thumbnail: Promise<string | null>,
 ): Promise<string | null> {
-  composerThumbnails.set(file, { ...composerThumbnails.get(file), [mode]: thumbnail });
-  void thumbnail.then((src) =>
-    settledComposerThumbnails.set(file, { ...settledComposerThumbnails.get(file), [mode]: src }),
-  );
+  composerThumbnails.set(file, thumbnail);
+  void thumbnail.then((src) => settledComposerThumbnails.set(file, src));
   return thumbnail;
 }
 
 /** `undefined` until the thumbnail settles, so a tile can paint a known thumbnail immediately. */
-export function readComposerImageThumbnail(
-  file: File,
-  mode: ComposerImageThumbnailMode = "square",
-): string | null | undefined {
-  return settledComposerThumbnails.get(file)?.[mode];
+export function readComposerImageThumbnail(file: File): string | null | undefined {
+  return settledComposerThumbnails.get(file);
 }
 
-export function createComposerImageThumbnail(
-  file: File,
-  mode: ComposerImageThumbnailMode = "square",
-): Promise<string | null> {
+export function createComposerImageThumbnail(file: File): Promise<string | null> {
   return (
-    composerThumbnails.get(file)?.[mode] ??
-    cacheComposerImageThumbnail(file, mode, renderComposerImageThumbnail(file, mode))
+    composerThumbnails.get(file) ??
+    cacheComposerImageThumbnail(file, renderComposerImageThumbnail(file))
   );
 }
 
@@ -441,40 +426,25 @@ export function createComposerImageThumbnail(
  * when compression finished before the source's thumbnail did.
  */
 export async function inheritComposerImageThumbnail(source: File, target: File): Promise<void> {
-  const sourceThumbnails = composerThumbnails.get(source);
-  if (source === target || !sourceThumbnails) return;
-  await Promise.all(
-    (Object.keys(sourceThumbnails) as ComposerImageThumbnailMode[]).map(async (mode) => {
-      const sourceThumbnail = sourceThumbnails[mode];
-      if (!sourceThumbnail || composerThumbnails.get(target)?.[mode]) return;
-      cacheComposerImageThumbnail(
-        target,
-        mode,
-        sourceThumbnail.then((src) => src ?? renderComposerImageThumbnail(target, mode)),
-      );
-      const src = await sourceThumbnail;
-      if (src) {
-        settledComposerThumbnails.set(target, {
-          ...settledComposerThumbnails.get(target),
-          [mode]: src,
-        });
-      }
-    }),
+  const sourceThumbnail = composerThumbnails.get(source);
+  if (source === target || !sourceThumbnail || composerThumbnails.get(target)) return;
+  cacheComposerImageThumbnail(
+    target,
+    sourceThumbnail.then((src) => src ?? renderComposerImageThumbnail(target)),
   );
+  const src = await sourceThumbnail;
+  if (src) settledComposerThumbnails.set(target, src);
 }
 
-async function renderComposerImageThumbnail(
-  file: File,
-  mode: ComposerImageThumbnailMode,
-): Promise<string | null> {
-  if (isHeicImageFile(file) && mode === "square") return prepareHeicImage(file).thumbnail;
+async function renderComposerImageThumbnail(file: File): Promise<string | null> {
+  if (isHeicImageFile(file)) return prepareHeicImage(file).thumbnail;
   // Placeholders thumbnail the uncompressed source, which can be big enough to OOM the decode.
   if (!canRecompress() || file.size > MAX_COMPRESSIBLE_SOURCE_BYTES) return null;
   let bitmap: ImageBitmap | undefined;
   try {
     const colorSpace = await readImageColorSpace(file);
     bitmap = await createImageBitmap(file);
-    return await renderComposerImageThumbnailFromBitmap(bitmap, mode, colorSpace);
+    return await renderComposerImageThumbnailFromBitmap(bitmap, colorSpace);
   } catch {
     return null;
   } finally {
@@ -484,30 +454,24 @@ async function renderComposerImageThumbnail(
 
 async function renderComposerImageThumbnailFromBitmap(
   bitmap: ImageBitmap,
-  mode: ComposerImageThumbnailMode,
   colorSpace: PredefinedColorSpace,
 ): Promise<string | null> {
   try {
     if (bitmap.width <= 0 || bitmap.height <= 0) return null;
     const side = Math.min(bitmap.width, bitmap.height);
-    const sourceWidth = mode === "square" ? side : bitmap.width;
-    const sourceHeight = mode === "square" ? side : bitmap.height;
-    const bounds = COMPOSER_THUMBNAIL_SIZES[mode];
-    const scale = Math.min(1, bounds.width / sourceWidth, bounds.height / sourceHeight);
-    const width = Math.max(1, Math.round(sourceWidth * scale));
-    const height = Math.max(1, Math.round(sourceHeight * scale));
-    const surface = createCanvas(width, height, colorSpace);
+    const size = Math.max(1, Math.round(side * Math.min(1, COMPOSER_THUMBNAIL_SIZE / side)));
+    const surface = createCanvas(size, size, colorSpace);
     if (!surface) return null;
     surface.context.drawImage(
       bitmap,
-      (bitmap.width - sourceWidth) / 2,
-      (bitmap.height - sourceHeight) / 2,
-      sourceWidth,
-      sourceHeight,
+      (bitmap.width - side) / 2,
+      (bitmap.height - side) / 2,
+      side,
+      side,
       0,
       0,
-      width,
-      height,
+      size,
+      size,
     );
     const blob = await encodeCanvas(surface.canvas, 1, "image/png");
     return blob ? await readFileAsDataUrl(blob) : null;
@@ -784,7 +748,7 @@ async function convertHeicImage(
     surface.context.drawImage(bitmap, 0, 0, imageSize.width, imageSize.height);
     const [converted] = await Promise.all([
       encodeCanvas(surface.canvas, QUALITY_STEPS[0], "image/jpeg"),
-      renderComposerImageThumbnailFromBitmap(bitmap, "square", colorSpace).then(onThumbnail),
+      renderComposerImageThumbnailFromBitmap(bitmap, colorSpace).then(onThumbnail),
     ]);
     if (!converted) return { ok: false, reason: "unreadable" };
     return {

@@ -13,7 +13,6 @@
 - [Projects with several repositories](./user/multi-repo-projects.md)
 - [Appearance and themes](./user/appearance.md)
 - [Keyboard shortcuts](./user/keybindings.md)
-- [SnapShots](./user/snap-shot.md)
 - [Codex Micro](./user/codex-micro.md)
 - [SidePulse](./user/sidepulse.md)
 - [Visual replies](./user/html-renders.md)

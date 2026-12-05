@@ -363,16 +363,10 @@ jobs:
           components: rustfmt
 
       - name: Check Rust formatting
-        run: |
-          for crate in resource-monitor kde-snap-shot hyprland-snap-shot; do
-            cargo fmt --manifest-path "native/$crate/Cargo.toml" -- --check
-          done
+        run: cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
 
-      - name: Test Rust crates
-        run: |
-          for crate in resource-monitor kde-snap-shot hyprland-snap-shot; do
-            cargo test --locked --manifest-path "native/$crate/Cargo.toml"
-          done
+      - name: Test Rust crate
+        run: cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
 
   # The tailnet helper ships for every desktop target, so vet it for each OS.
   go:

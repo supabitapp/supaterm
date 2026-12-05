@@ -35,8 +35,6 @@
     ". O Supaterm tenta novamente em segundo plano. Logs: ",
     ["logDir"]
   ],
-  "90ccaf218f2b1927": "Configurar Gravação de Tela",
-  "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
   "fe3d15a71fec9929": "Configurar Monitoramento de Entrada",
   "edccac53f54612d3": "Configurar microfone",
@@ -126,6 +124,5 @@
   "65f3b974446a77d7": "Copiar link",
   "699e785bd8e7ccee": "Copiar endereço de e-mail",
   "7b82ecc522028dbb": "Copiar imagem",
-  "a99041bf11de0677": "Configuração do desktop",
   "4188ef53a7b02ef1": "Imagens"
 }

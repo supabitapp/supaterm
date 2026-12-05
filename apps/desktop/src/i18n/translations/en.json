@@ -35,8 +35,6 @@
     ". Supaterm tries again in the background. Logs: ",
     ["logDir"]
   ],
-  "90ccaf218f2b1927": "Set up Screen Recording",
-  "bec9cd92b8557fb9": "Set up Accessibility",
   "b4083a48aa3b4572": "Set up Full Disk Access",
   "fe3d15a71fec9929": "Set up Input Monitoring",
   "edccac53f54612d3": "Set up Microphone",
@@ -126,6 +124,5 @@
   "65f3b974446a77d7": "Copy Link",
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
-  "a99041bf11de0677": "Desktop config",
   "4188ef53a7b02ef1": "Images"
 }

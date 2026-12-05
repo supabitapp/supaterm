@@ -22,7 +22,6 @@ export async function serializeComposerImages(
           mimeType: image.mimeType,
           sizeBytes: image.sizeBytes,
           dataUrl,
-          ...(image.source ? { source: image.source } : {}),
         };
       } catch {
         return existingPersistedById.get(image.id);

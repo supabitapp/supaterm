@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { OutboxTurn, StoredOutboxEntry, encodeStoredOutboxEntry } from "./threadOutboxSchema";
 
 const decodeStored = Schema.decodeSync(StoredOutboxEntry);
+const decodeUnknownStored = Schema.decodeUnknownSync(StoredOutboxEntry);
 const { pendingWorktree: _, ...legacyPayloadFields } = OutboxTurn.fields;
 const decodeLegacy = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -99,4 +100,31 @@ describe("stored thread outbox compatibility", () => {
       expect(restored.payload).toEqual(saved.payload);
     },
   );
+
+  it("drops a retired window capture source without losing the queued message", () => {
+    const saved = encodeStoredOutboxEntry(queuedWorktree());
+    const image = {
+      id: "local-image",
+      type: "image" as const,
+      name: "Finder.png",
+      mimeType: "image/png",
+      sizeBytes: 5,
+      bytes: null,
+    };
+    const pasted = {
+      ...saved.payload.localAttachments[0]!,
+      source: { _tag: "pasted-text" as const },
+    };
+    const restored = decodeUnknownStored({
+      ...saved,
+      payload: {
+        ...saved.payload,
+        localAttachments: [
+          { ...image, source: { kind: "snap-shot", appName: "Finder", windowTitle: "Downloads" } },
+          pasted,
+        ],
+      },
+    });
+    expect(restored.payload.localAttachments).toEqual([image, pasted]);
+  });
 });
