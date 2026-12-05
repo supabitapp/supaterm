@@ -276,7 +276,7 @@ const storage = <A>(
 
 class OutboxDeliveryStepError extends Schema.TaggedError<OutboxDeliveryStepError>()(
   "OutboxDeliveryStepError",
-  { step: Schema.Literals(["voice-transcription", "branch-resolution"]), cause: Schema.Defect() },
+  { step: Schema.Literals(["branch-resolution"]), cause: Schema.Defect() },
 ) {
   override get message(): string {
     return `Queued message ${this.step} failed.`;
@@ -703,12 +703,6 @@ const preserveUploadedAttachmentsForEditor = Effect.fn(
   yield* Effect.promise(() => flushComposerDrafts());
 });
 
-function releaseVoiceRecordingsQuietly(): void {
-  void releaseUnusedQueuedVoiceRecordings().catch((error: unknown) => {
-    console.warn("[thread-outbox] failed to delete unused voice recordings", error);
-  });
-}
-
 /** Stops a queued message where only the user can continue it; its thread's queue waits. */
 export const holdQueuedMessage = Effect.fn("ThreadOutbox.holdQueuedMessage")(function* (
   queuedMessage: QueuedThreadMessage,
@@ -740,17 +734,15 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
     const file = yield* Effect.promise(() =>
       queuedVoiceRecordingFile(queuedMessage.messageId, voice),
     );
-    const outcome: Parameters<typeof resolveQueuedVoiceTranscription>[1] = file.exists
-      ? yield* Effect.tryPromise({
-          try: async (signal) => {
+    const outcome = file.exists
+      ? yield* Effect.promise(async (signal) => {
+          try {
             const prepared = await transcriber.prepare({ signal });
-            return prepared.transcribe(file.uri, { signal });
-          },
-          catch: (cause) => new OutboxDeliveryStepError({ step: "voice-transcription", cause }),
-        }).pipe(
-          Effect.map((transcript) => ({ transcript })),
-          Effect.catch((error) => Effect.succeed({ error: error.cause })),
-        )
+            return { transcript: await prepared.transcribe(file.uri, { signal }) };
+          } catch (error) {
+            return { error };
+          }
+        })
       : {
           error: new VoiceTranscriptionError({
             code: "unavailable",
@@ -776,7 +768,7 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
           () => !isEditingQueuedMessage(queuedMessage.messageId),
         ),
     ).pipe(Effect.catch(() => retryDelivery));
-    if (updated && step.step === "transcribed") releaseVoiceRecordingsQuietly();
+    if (updated && step.step === "transcribed") void releaseUnusedQueuedVoiceRecordings();
   },
 );
 
@@ -1734,7 +1726,7 @@ export function createThreadOutboxDelivery(): {
 function loadThreadOutbox(isActive: () => boolean): void {
   void threadOutboxManager.load().then((loaded) => {
     if (loaded) {
-      releaseVoiceRecordingsQuietly();
+      void releaseUnusedQueuedVoiceRecordings();
       return;
     }
     if (!isActive()) return;

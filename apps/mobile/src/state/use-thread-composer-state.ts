@@ -616,7 +616,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         createdAt: metadata.createdAt,
       },
       {
-        durationMs: Math.max(0, Math.round(recording.durationMs)),
+        durationMs: recording.durationMs,
         language: recording.locale,
         destination: recording.destination,
       },

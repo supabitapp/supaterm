@@ -59,7 +59,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-requests";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { enqueueThreadOutboxTurn, enqueueThreadOutboxTurns } from "../../state/threadOutbox";
-import type { QueuedVoiceMessage } from "../../speech/useEnvironmentSpeechInput";
+import type { OutboxVoice } from "../../state/threadOutboxSchema";
 import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
@@ -1255,7 +1255,7 @@ export function useComposerSend(input: ComposerSendInput) {
       createdAt: new Date().toISOString(),
     };
     const branch = localCheckoutBranchMismatch?.currentBranch;
-    return async (voice: QueuedVoiceMessage) => {
+    return async (voice: OutboxVoice) => {
       await enqueueThreadOutboxTurn({
         environmentId,
         input,

@@ -1,7 +1,7 @@
-import { appAtomRegistry } from "./atom-registry";
-import { createThreadOutboxManager } from "./thread-outbox-manager";
 import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 
+import { appAtomRegistry } from "./atom-registry";
+import { createThreadOutboxManager } from "./thread-outbox-manager";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import { expoThreadOutboxStorage, flushThreadOutboxWrites } from "./thread-outbox-storage";
 
@@ -43,7 +43,6 @@ export function retryHeldThreadOutboxMessage(
   message: QueuedThreadMessage,
   destination: VoiceTranscriptionDestination | null,
 ): Promise<boolean> {
-  if (message.failure === undefined) return Promise.resolve(false);
   const { failure: _, ...retried } = message;
   return threadOutboxManager.update(
     retried.voice ? { ...retried, voice: { ...retried.voice, destination } } : retried,

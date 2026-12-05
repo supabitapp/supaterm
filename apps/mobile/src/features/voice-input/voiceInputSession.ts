@@ -155,7 +155,6 @@ export class VoiceInputSession {
     deliver: (recording: VoiceMessageRecording) => Promise<void>,
     destination: VoiceTranscriptionDestination | null,
   ): Promise<void> {
-    if (this.controller.currentState.phase !== "recording") return Promise.resolve();
     this.sampleRecording();
     const durationMs = this.recordedMillis;
     return this.controller.send((recording) => deliver({ ...recording, durationMs, destination }));

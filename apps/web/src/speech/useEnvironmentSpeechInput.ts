@@ -34,19 +34,18 @@ import {
 } from "../hooks/useSettings";
 import { useEnvironment } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
-import type { AudioDestination } from "./audioDestination";
 import { useAudioChoice } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
+  SILENT_ACTIVITY,
   useRetainedVoiceInputSession,
   useVoiceInputSessionSnapshot,
-  type QueuedVoiceRecording,
   type VoiceInputSession,
-  type VoiceInputSessionActivity,
   type VoiceInputTarget,
 } from "./voiceInputSession";
 
@@ -76,30 +75,17 @@ function probeSpeechStatus(prepared: PreparedConnection, refresh = false) {
   return probe;
 }
 
-const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
-
-export type SpeechActivity = {
-  readonly subscribe: (listener: () => void) => () => void;
-  readonly read: () => VoiceInputSessionActivity;
-};
+export type SpeechActivity = Pick<VoiceInputSession, "subscribeActivity" | "getActivity">;
 
 const SILENT_SPEECH_ACTIVITY: SpeechActivity = {
-  subscribe: () => () => {},
-  read: () => SILENT_ACTIVITY,
+  subscribeActivity: () => () => {},
+  getActivity: () => SILENT_ACTIVITY,
 };
 
-function speechActivity(session: VoiceInputSession | null): SpeechActivity {
-  return session
-    ? { subscribe: session.subscribeActivity, read: session.getActivity }
-    : SILENT_SPEECH_ACTIVITY;
-}
-
 /** Re-renders on every microphone level; a meter alone should subscribe to `activity` directly. */
-export function useSpeechActivity(activity: SpeechActivity): VoiceInputSessionActivity {
-  return useSyncExternalStore(activity.subscribe, activity.read);
+export function useSpeechActivity(activity: SpeechActivity) {
+  return useSyncExternalStore(activity.subscribeActivity, activity.getActivity);
 }
-
-export type QueuedVoiceMessage = QueuedVoiceRecording & { readonly destination: AudioDestination };
 
 type DraftInput = {
   readonly text: string;
@@ -238,7 +224,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
-  const activity = speechActivity(owns ? session : null);
+  const activity: SpeechActivity = owns && session ? session : SILENT_SPEECH_ACTIVITY;
   const state = owns ? snapshot.state : IDLE_VOICE_STATE;
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
@@ -605,7 +591,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     freezesEditor: voiceInputBlocksSubmission(state),
     start,
     submitAfterDictation,
-    send: useStableCallback((deliver: (message: QueuedVoiceMessage) => Promise<void>) => {
+    send: useStableCallback((deliver: (message: OutboxVoice) => Promise<void>) => {
       const audioDestination = destination.audioDestination;
       if (!owns || !session || !audioDestination) return Promise.resolve();
       return session.send(latestRef.current.input.ownerKey, (recording) =>

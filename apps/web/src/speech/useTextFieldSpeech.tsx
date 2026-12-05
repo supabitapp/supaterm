@@ -97,12 +97,9 @@ export function TextFieldSpeechControls({
         <ComposerSpeechRecordingPill
           size="compact"
           state={speech.state}
-          progress={null}
           activity={speech.activity}
           recordingStartedAt={speech.recordingStartedAt}
           finishShortcutLabel={speech.shortcutLabel}
-          cancelShortcutLabel="Esc"
-          disabled={disabled}
           onStart={() => void speech.start()}
           onStop={() => void speech.stop()}
           onCancel={speech.cancel}

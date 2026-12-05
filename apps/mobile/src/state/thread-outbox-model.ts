@@ -34,6 +34,7 @@ import {
   type ServerProvider,
   type ServerProviderModel,
 } from "@supaterm/contracts";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { msg } from "gt-react-native";
@@ -66,9 +67,6 @@ const QueuedVoiceRecordingSchema = Schema.Struct({
   language: Schema.String,
   extension: Schema.optional(Schema.String),
   destination: Schema.optional(Schema.NullOr(VoiceTranscriptionDestination)),
-  // Written by builds that had the environment transcribe the WAV; unused since.
-  sizeBytes: Schema.optional(Schema.Unknown),
-  streamedUploadId: Schema.optional(Schema.Unknown),
 });
 
 const QueuedThreadMessageSchema = Schema.Struct({
@@ -254,7 +252,7 @@ export type AcknowledgedThreadMessage = QueuedThreadMessage & {
   readonly sequence?: number;
 };
 
-export type QueuedVoiceTranscriptionStep =
+type QueuedVoiceTranscriptionStep =
   /** `message` is the text message that replaces the recording. */
   | { readonly step: "transcribed"; readonly message: QueuedThreadMessage }
   /** Waits for the user. `message` replaces the queued entry. */
@@ -263,14 +261,10 @@ export type QueuedVoiceTranscriptionStep =
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
-function isSpeechRequestTransportFailure(error: unknown): boolean {
-  if (shouldRetryThreadOutboxDelivery(error)) return true;
-  if (typeof error !== "object" || error === null || !("_tag" in error)) return false;
-  return (
-    error._tag === "RemoteEnvironmentAuthFetchError" ||
-    error._tag === "RemoteEnvironmentAuthTimeoutError"
-  );
-}
+const isSpeechRequestTransportFailure = (error: unknown) =>
+  shouldRetryThreadOutboxDelivery(error) ||
+  Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError") ||
+  Predicate.isTagged(error, "RemoteEnvironmentAuthTimeoutError");
 
 /** Transport failures retry; anything the transcriber refused waits for the user. */
 export function resolveQueuedVoiceTranscription(

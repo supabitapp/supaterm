@@ -32,8 +32,7 @@ function hasTag(error: unknown, tag: string): error is { readonly _tag: string }
 }
 
 /** Only an unreachable destination is worth retrying; anything it answered needs the user. */
-export function isRetryableVoiceTranscriptionFailure(error: unknown): boolean {
-  if (isVoiceMessageError(error)) return error.retryable;
+function isRetryableVoiceTranscriptionFailure(error: unknown): boolean {
   if (hasTag(error, "RemoteEnvironmentAuthTimeoutError")) return true;
   if (hasTag(error, "RemoteEnvironmentAuthFetchError")) {
     const cause = "cause" in error ? error.cause : undefined;
@@ -59,7 +58,6 @@ function transcriptionFailure(error: unknown): VoiceMessageError {
   });
 }
 
-/** The turn with its recording replaced by the transcript, ready to send as text. */
 export async function transcribeQueuedVoiceTurn(
   payload: OutboxTurn,
   transcriber: QueuedVoiceTranscriber,

@@ -5,9 +5,6 @@ import { m, type MessageResolver } from "../../i18n/messages";
 
 export type VoiceComposerPresentation = {
   readonly leadingAction: "cancel" | "stop" | null;
-  /** A recording in progress can be thrown away without stopping it for review. */
-  readonly discardsRecording: boolean;
-  readonly trailingAction: "mic" | "confirm";
   readonly showsSend: boolean;
   readonly statusKind: "active" | "error" | null;
   readonly statusLabel: string | null;
@@ -23,8 +20,6 @@ export function resolveVoiceComposerPresentation(
     case "idle":
       return {
         leadingAction: null,
-        discardsRecording: false,
-        trailingAction: "mic",
         showsSend: true,
         statusKind: null,
         statusLabel: null,
@@ -33,8 +28,6 @@ export function resolveVoiceComposerPresentation(
     case "error":
       return {
         leadingAction: null,
-        discardsRecording: false,
-        trailingAction: "mic",
         showsSend: true,
         statusKind: "error",
         statusLabel: state.error,
@@ -43,8 +36,6 @@ export function resolveVoiceComposerPresentation(
     case "preparing":
       return {
         leadingAction: "cancel",
-        discardsRecording: false,
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(msg({ context: "voice input status" })`Preparing`),
@@ -54,8 +45,6 @@ export function resolveVoiceComposerPresentation(
       const seconds = Math.max(0, Math.floor(elapsedSeconds));
       return {
         leadingAction: "stop",
-        discardsRecording: true,
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(
@@ -68,8 +57,6 @@ export function resolveVoiceComposerPresentation(
     case "post-processing":
       return {
         leadingAction: "cancel",
-        discardsRecording: false,
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(msg({ context: "voice input status" })`Transcribing`),
@@ -78,8 +65,6 @@ export function resolveVoiceComposerPresentation(
     case "sending":
       return {
         leadingAction: null,
-        discardsRecording: false,
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(msg({ context: "voice input status" })`Saving`),

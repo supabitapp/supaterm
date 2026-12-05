@@ -7,7 +7,7 @@ import {
   type CloudSpeechProvider,
   type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
+  VoiceTranscriptionDestination,
 } from "@supaterm/contracts";
 import {
   getEnvironmentSpeechModels,
@@ -25,6 +25,7 @@ import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import { effectiveSpeechLanguage } from "@supaterm/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
 import { fetch as expoFetch } from "expo/fetch";
@@ -144,20 +145,11 @@ export function runSpeech<A, E>(
 // The connection is read when used, so a recording can start offline and be sent as a voice message.
 function environmentTranscriber(
   readConnection: () => PreparedConnection | null,
-  isCurrentChoice: () => boolean,
+  canSend: () => boolean,
   cloud?: CloudDestination,
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
-  const requireConnection = () => {
-    const prepared = readConnection();
-    if (prepared) return prepared;
-    throw new VoiceTranscriptionError({
-      code: "unavailable",
-      message: m(msg("Reconnect to transcribe this recording.")),
-    });
-  };
-  const canSend = isCurrentChoice;
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
@@ -198,7 +190,12 @@ function environmentTranscriber(
       return native.decodeRecording(uri);
     },
     upload: async (pcm, signal) => {
-      const prepared = requireConnection();
+      const prepared = readConnection();
+      if (!prepared)
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          message: m(msg("Reconnect to transcribe this recording.")),
+        });
       return (
         await runSpeech(
           provider
@@ -295,26 +292,11 @@ export const localVoiceTranscriberAtom = makePermissionStatusAtom<
   read: () => getLocalVoiceTranscriber().catch(() => null),
 }).pipe(Atom.keepAlive);
 
-export function currentVoiceDestination(
-  registry: AtomRegistry.AtomRegistry = appAtomRegistry,
-): VoiceTranscriptionDestination | null {
-  return registry.get(voiceGrantAtom)?.destination ?? null;
+export function currentVoiceDestination(): VoiceTranscriptionDestination | null {
+  return appAtomRegistry.get(voiceGrantAtom)?.destination ?? null;
 }
 
-function sameDestination(
-  left: VoiceTranscriptionDestination,
-  right: VoiceTranscriptionDestination,
-) {
-  return (
-    left.kind === right.kind &&
-    left.environmentId === right.environmentId &&
-    (left.kind !== "cloud" ||
-      (right.kind === "cloud" &&
-        left.provider === right.provider &&
-        ("model" in left ? left.model : undefined) ===
-          ("model" in right ? right.model : undefined)))
-  );
-}
+const sameDestination = Schema.toEquivalence(VoiceTranscriptionDestination);
 
 /** Set while dictation records or transcribes; on-device and local models take one job at a time. */
 export const dictationActiveAtom = Atom.make(false).pipe(
@@ -333,7 +315,7 @@ export const queuedVoiceTranscriptionInputsAtom = Atom.make((get) => {
   };
 });
 
-export type QueuedVoiceTranscriber =
+type QueuedVoiceTranscriber =
   | { readonly status: "ready"; readonly transcriber: VoiceTranscriber }
   | { readonly status: "wait" }
   | { readonly status: "unavailable"; readonly message: string };
@@ -344,9 +326,10 @@ export type QueuedVoiceTranscriber =
  */
 export function resolveQueuedVoiceTranscriber(
   destination: VoiceTranscriptionDestination | null | undefined,
-  registry: AtomRegistry.AtomRegistry = appAtomRegistry,
 ): QueuedVoiceTranscriber {
-  const { grant, dictating, local, connection } = registry.get(queuedVoiceTranscriptionInputsAtom);
+  const { grant, dictating, local, connection } = appAtomRegistry.get(
+    queuedVoiceTranscriptionInputsAtom,
+  );
   const wanted = destination === undefined ? (grant?.destination ?? null) : destination;
   if (wanted === null) {
     if (local === "checking" || dictating) return { status: "wait" };
@@ -367,7 +350,7 @@ export function resolveQueuedVoiceTranscriber(
       message: m(msg("Your transcription choice changed. Try again to use the current one.")),
     };
   }
-  const transcriber = registry.get(voiceRouteAtom)?.transcriber ?? null;
+  const transcriber = appAtomRegistry.get(voiceRouteAtom)?.transcriber ?? null;
   if (!transcriber) {
     return {
       status: "unavailable",

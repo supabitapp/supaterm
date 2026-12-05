@@ -291,7 +291,7 @@ it("tests the selected model after download and preserves its transcript across 
           },
           unavailable: null,
           state: { phase: "idle", error: null, errorAction: null },
-          activity: { subscribe: () => () => {}, read: () => SILENT },
+          activity: { subscribeActivity: () => () => {}, getActivity: () => SILENT },
           recordingStartedAt: null,
           preparing: false,
           blocksSubmission: false,

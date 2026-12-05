@@ -11,7 +11,7 @@ import {
 } from "@supaterm/contracts";
 import type { ThreadOutboxEntry } from "./threadOutboxDelivery";
 import { DraftId } from "../composerDraftStore";
-import type { OutboxTurn } from "./threadOutboxSchema";
+import type { OutboxTurn, OutboxVoice } from "./threadOutboxSchema";
 
 const harness = vi.hoisted(() => ({
   records: new Map<string, ThreadOutboxEntry<OutboxTurn>>(),
@@ -188,6 +188,30 @@ function worktreeTarget() {
         },
       },
     },
+  };
+}
+
+function voiceTarget(destination: OutboxVoice["destination"]) {
+  const original = target();
+  const voice: OutboxVoice = {
+    audio: new Blob([new Uint8Array(64)]),
+    durationMs: 1,
+    locale: "en-US",
+    grantId: "grant",
+    destination,
+    transcription: {
+      speechLanguage: "auto",
+      speechTranslateToEnglish: false,
+      speechCustomWords: [],
+      speechRemoveFillerWords: true,
+      speechSilenceFiltering: true,
+    },
+    cleanup: null,
+  };
+  return {
+    ...original,
+    input: { ...original.input, message: { ...original.input.message, text: "" } },
+    voice,
   };
 }
 
@@ -615,27 +639,10 @@ describe("web thread outbox delivery", () => {
     harness.online = true;
     harness.transcribe.mockResolvedValue(" Ship the fix ");
     harness.run.mockResolvedValue(AsyncResult.fail({ _tag: "RpcClientError" }));
-    const original = target();
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
-    await enqueueThreadOutboxTurn({
-      ...original,
-      input: { ...original.input, message: { ...original.input.message, text: "" } },
-      voice: {
-        audio: new Blob([new Uint8Array(64)]),
-        durationMs: 1,
-        locale: "en-US",
-        grantId: "grant",
-        destination: { kind: "environment", environmentId: EnvironmentId.make("environment") },
-        transcription: {
-          speechLanguage: "auto",
-          speechTranslateToEnglish: false,
-          speechCustomWords: [],
-          speechRemoveFillerWords: true,
-          speechSilenceFiltering: true,
-        },
-        cleanup: null,
-      },
-    });
+    await enqueueThreadOutboxTurn(
+      voiceTarget({ kind: "environment", environmentId: EnvironmentId.make("environment") }),
+    );
     await webThreadOutbox.drain();
     const saved = harness.records.get("message");
     if (!saved) throw new Error("Expected the retained pending message");
@@ -665,27 +672,8 @@ describe("web thread outbox delivery", () => {
   it("holds a voice message its destination could not hear for the user to retry or discard", async () => {
     harness.online = true;
     harness.transcribe.mockResolvedValue("   ");
-    const original = target();
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
-    await enqueueThreadOutboxTurn({
-      ...original,
-      input: { ...original.input, message: { ...original.input.message, text: "" } },
-      voice: {
-        audio: new Blob([new Uint8Array(64)]),
-        durationMs: 1,
-        locale: "en-US",
-        grantId: "grant",
-        destination: { kind: "device" },
-        transcription: {
-          speechLanguage: "auto",
-          speechTranslateToEnglish: false,
-          speechCustomWords: [],
-          speechRemoveFillerWords: true,
-          speechSilenceFiltering: true,
-        },
-        cleanup: null,
-      },
-    });
+    await enqueueThreadOutboxTurn(voiceTarget({ kind: "device" }));
     await webThreadOutbox.drain();
     const held = harness.records.get("message");
     expect(held?.status).toBe("failed");

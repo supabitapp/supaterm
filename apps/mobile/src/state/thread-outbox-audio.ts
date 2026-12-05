@@ -13,7 +13,7 @@ async function audioDirectory() {
   return directory;
 }
 
-export function recordingExtension(uri: string): string {
+function recordingExtension(uri: string): string {
   return /(\.[a-z\d]{1,5})$/i.exec(uri.split(/[?#]/)[0] ?? "")?.[1]?.toLowerCase() ?? "";
 }
 
@@ -34,36 +34,39 @@ export async function enqueueVoiceThreadOutboxMessage(
   draft: Omit<QueuedThreadMessage, "voice">,
   voice: Omit<QueuedVoiceRecording, "extension">,
 ): Promise<void> {
-  const message: QueuedThreadMessage = {
-    ...draft,
-    voice: { ...voice, extension: recordingExtension(recordingUri) },
-  };
+  const recording = { ...voice, extension: recordingExtension(recordingUri) };
   const { File } = await loadExpoFileSystem();
-  const destination = await queuedVoiceRecordingFile(message.messageId, message.voice!);
+  const destination = await queuedVoiceRecordingFile(draft.messageId, recording);
   if (destination.exists) destination.delete();
   new File(recordingUri).moveSync(destination);
   try {
-    await enqueueThreadOutboxMessage(message);
+    await enqueueThreadOutboxMessage({ ...draft, voice: recording });
   } catch (error) {
     if (destination.exists) destination.delete();
     throw error;
   }
 }
 
-/** Deletes recordings that no queued voice message owns any more. */
+/** Never rejects; a recording it fails to delete is retried by the next sweep. */
 export async function releaseUnusedQueuedVoiceRecordings(): Promise<void> {
-  // An unreadable outbox record may still own a recording.
-  if (!(await threadOutboxManager.load())) return;
-  const { File } = await loadExpoFileSystem();
-  const directory = await audioDirectory();
-  const owners = new Set<string>(
-    threadOutboxManager
-      .getSnapshot()
-      .flatMap((message: QueuedThreadMessage) =>
-        message.voice ? [`${encodeURIComponent(message.messageId)}${message.voice.extension}`] : [],
-      ),
-  );
-  for (const entry of directory.list()) {
-    if (entry instanceof File && !owners.has(entry.name)) entry.delete();
+  try {
+    // An unreadable outbox record may still own a recording.
+    if (!(await threadOutboxManager.load())) return;
+    const { File } = await loadExpoFileSystem();
+    const directory = await audioDirectory();
+    const owners = new Set(
+      threadOutboxManager
+        .getSnapshot()
+        .flatMap((message) =>
+          message.voice
+            ? [`${encodeURIComponent(message.messageId)}${message.voice.extension}`]
+            : [],
+        ),
+    );
+    for (const entry of directory.list()) {
+      if (entry instanceof File && !owners.has(entry.name)) entry.delete();
+    }
+  } catch (error) {
+    console.warn("[thread-outbox] failed to delete unused voice recordings", error);
   }
 }

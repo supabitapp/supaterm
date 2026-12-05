@@ -150,10 +150,8 @@ import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import { useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
-import {
-  useEnvironmentSpeechInput,
-  type QueuedVoiceMessage,
-} from "../../speech/useEnvironmentSpeechInput";
+import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
+import type { OutboxVoice } from "../../state/threadOutboxSchema";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
 import {
   ComposerSpeechButton,
@@ -538,7 +536,7 @@ export interface ChatComposerProps {
   /** Called when Send is pressed; the returned function queues the finished recording. */
   onPrepareVoiceSend: (
     dispatchMode: ComposerDispatchMode,
-  ) => ((message: QueuedVoiceMessage) => Promise<void>) | null;
+  ) => ((message: OutboxVoice) => Promise<void>) | null;
   onResume: () => void;
   onInterrupt: () => void;
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => void;

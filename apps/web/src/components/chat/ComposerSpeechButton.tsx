@@ -90,24 +90,23 @@ function VoiceElapsed(props: { readonly startedAt: number | null }) {
   );
 }
 
-/** Bars follow the microphone level outside React, so recording never re-renders the editor. */
 function VoiceLevelMeter(props: { readonly activity: SpeechActivity }) {
   const meter = useRef<HTMLSpanElement>(null);
-  const { subscribe, read } = props.activity;
+  const { subscribeActivity, getActivity } = props.activity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- draws microphone levels straight into the bars instead of re-rendering on every sample
   useEffect(() => {
     const element = meter.current;
     if (!element) return;
     const bars = Array.from(element.children) as HTMLElement[];
     const levels = Array<number>(bars.length).fill(0);
-    return subscribe(() => {
+    return subscribeActivity(() => {
       levels.copyWithin(0, 1);
-      levels[levels.length - 1] = read().level;
+      levels[levels.length - 1] = getActivity().level;
       bars.forEach((bar, index) => {
         bar.style.scale = `1 ${Math.max(0.15, levels[index] ?? 0)}`;
       });
     });
-  }, [subscribe, read]);
+  }, [subscribeActivity, getActivity]);
   return (
     <span ref={meter} aria-hidden className="pointer-events-none flex h-4 items-center gap-0.5">
       {VOICE_BAR_INDEXES.map((index) => (
@@ -150,7 +149,6 @@ function VoicePillButton(props: {
 
 export function ComposerSpeechButton(props: {
   state: VoiceInputState;
-  /** Where the recording is transcribed, named in the tooltip. */
   destinationLabel?: string | null | undefined;
   unavailable?: VoiceInputUnavailable | null | undefined;
   shortcutLabel?: string | null;
@@ -182,7 +180,6 @@ export function ComposerSpeechButton(props: {
             disabled={props.disabled || (unavailable !== null && !unavailable.opensSettings)}
             onPointerDown={keepFocus}
             onClick={() => {
-              if (props.disabled) return;
               if (unavailable) {
                 void navigate({ to: "/settings/voice" });
                 return;
@@ -204,7 +201,6 @@ export function ComposerSpeechButton(props: {
 
 function VoicePill(props: {
   readonly state: VoiceInputState;
-  readonly progress: DownloadProgress;
   readonly activity: SpeechActivity;
   readonly recordingStartedAt: number | null | undefined;
   readonly compact: boolean;
@@ -217,8 +213,8 @@ function VoicePill(props: {
   const gt = useGT();
   const m = useMessages();
   const { phase } = props.state;
-  const capturing = (phase === "preparing" && props.progress === null) || phase === "recording";
-  const presentation = resolveSpeechPresentation(props.state, props.progress, m);
+  const capturing = phase === "preparing" || phase === "recording";
+  const presentation = resolveSpeechPresentation(props.state, null, m);
   return (
     <div
       role="group"
@@ -259,7 +255,7 @@ function VoicePill(props: {
       ) : (
         <>
           <span aria-live="polite" className="flex items-center gap-2 text-muted-foreground">
-            {phase === "sending" || props.progress !== null ? <Spinner size="sm" /> : null}
+            {phase === "sending" ? <Spinner size="sm" /> : null}
             {presentation.status}
           </span>
           {phase === "post-processing" ? (
@@ -278,14 +274,11 @@ function VoicePill(props: {
   );
 }
 
-/** A recording in a text field, the global indicator, or the model test. */
 export function ComposerSpeechRecordingPill(props: {
   state: VoiceInputState;
-  progress: DownloadProgress;
   activity: SpeechActivity;
   finishShortcutLabel?: string | null;
-  cancelShortcutLabel?: string | null;
-  recordingStartedAt?: number | null | undefined;
+  recordingStartedAt: number | null;
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
   onStart(): void;
@@ -305,7 +298,6 @@ export function ComposerSpeechRecordingPill(props: {
         errorAction={props.state.errorAction}
         errorCode={props.state.errorCode}
         disabled={props.disabled ?? false}
-        cancelShortcutLabel={props.cancelShortcutLabel ?? null}
         onRetry={props.onStart}
         onDismiss={props.onCancel}
       />
@@ -314,7 +306,6 @@ export function ComposerSpeechRecordingPill(props: {
   return (
     <VoicePill
       state={props.state}
-      progress={props.progress}
       activity={props.activity}
       recordingStartedAt={props.recordingStartedAt}
       compact={props.size === "compact"}
@@ -327,7 +318,6 @@ export function ComposerSpeechRecordingPill(props: {
   );
 }
 
-/** The chat composer's recording: its Send either queues a voice message or transcribes and sends. */
 export function ComposerVoiceSession(props: {
   state: VoiceInputState;
   activity: SpeechActivity;
@@ -348,7 +338,6 @@ export function ComposerVoiceSession(props: {
     <>
       <VoicePill
         state={props.state}
-        progress={null}
         activity={props.activity}
         recordingStartedAt={props.recordingStartedAt}
         compact={false}

@@ -17,9 +17,7 @@ async function cleanUpRemovedMessages(
   removedMessages: ReadonlyArray<QueuedThreadMessage>,
 ): Promise<void> {
   if (removedMessages.some((message) => message.voice !== undefined)) {
-    void releaseUnusedQueuedVoiceRecordings().catch((error: unknown) => {
-      console.warn("[thread-outbox] failed to delete removed voice recordings", error);
-    });
+    void releaseUnusedQueuedVoiceRecordings();
   }
   const attachments = removedMessages.flatMap((message) => message.attachments);
   const removedCreations = removedMessages.filter((message) => message.creation !== undefined);

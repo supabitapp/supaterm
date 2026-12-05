@@ -26,6 +26,7 @@ import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
@@ -88,24 +89,11 @@ type SessionKey = {
   readonly cloudModel: CloudSpeechModelId | undefined;
 };
 
-/** A recording handed off by Send, with what it needs to be transcribed later. */
-export type QueuedVoiceRecording = {
-  readonly audio: Blob;
-  readonly durationMs: number;
-  readonly locale: string;
-  readonly grantId: string;
-  readonly transcription: SpeechTranscriptionOptions;
-  readonly cleanup: {
-    readonly options: SpeechPostProcessingOptions;
-    readonly grantId: string;
-  } | null;
-};
-
-type RecordingOptions = Pick<QueuedVoiceRecording, "transcription" | "cleanup">;
+type RecordingOptions = Pick<OutboxVoice, "transcription" | "cleanup">;
 
 const FLOAT32_PCM_16KHZ_BYTES_PER_MS = 64;
 
-const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
+export const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
 
 function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
@@ -369,7 +357,7 @@ export class VoiceInputSession {
   /** Hands the recording to `deliver` as a voice message instead of transcribing it into the draft. */
   send(
     ownerKey: string,
-    deliver: (recording: QueuedVoiceRecording) => Promise<void>,
+    deliver: (recording: Omit<OutboxVoice, "destination">) => Promise<void>,
   ): Promise<void> {
     if (
       this.disposed ||

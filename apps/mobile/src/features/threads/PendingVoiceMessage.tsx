@@ -52,7 +52,6 @@ function discard(message: QueuedThreadMessage) {
   });
 }
 
-/** Retry for a message whose delivery stopped, and discard for a recording. */
 export function PendingMessageActions(props: {
   readonly message: QueuedThreadMessage;
   readonly iconColor: ColorValue;

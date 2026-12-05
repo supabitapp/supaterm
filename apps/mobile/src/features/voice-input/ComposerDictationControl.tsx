@@ -53,12 +53,10 @@ const SESSION_CAPSULE_STYLE = {
 } as const;
 const TOOLBAR_PERSPECTIVE = 600;
 
-/** Height of the dictation toolbar row, taller while a session's capsules show. */
 export function composerDictationToolbarHeight(showsDictation: boolean): number {
   return showsDictation ? SESSION_CONTROL_HEIGHT : TOOLBAR_HEIGHT;
 }
 
-/** Rolls a face in or out around the horizontal axis at one of its edges. */
 function toolbarFlip(
   fromDegrees: number,
   toDegrees: number,
@@ -357,42 +355,6 @@ export function DictationElapsedTime(props: {
   );
 }
 
-function VoiceActionButton({
-  ref,
-  ...props
-}: {
-  readonly ref?: Ref<ViewInstance>;
-  readonly size?: "regular" | "large";
-  readonly accessibilityLabel: string;
-  readonly disabled?: boolean;
-  readonly icon: AppSymbolName;
-  readonly onPress: () => void;
-}) {
-  const { scale } = useAndroidControlSizing();
-  return (
-    <Pressable
-      ref={ref}
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: props.disabled }}
-      className={cn(
-        "size-[44px] shrink-0 items-center justify-center",
-        !props.disabled && "active:opacity-70",
-      )}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      style={{ opacity: props.disabled ? 0.4 : 1 }}
-    >
-      <SymbolView
-        name={props.icon}
-        size={Math.round((props.size === "large" ? 24 : 20) * scale)}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-      />
-    </Pressable>
-  );
-}
-
 export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly onDismiss: () => void;
@@ -534,7 +496,7 @@ export function ComposerDictationDiscardAction(props: {
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
-  if (!props.presentation.discardsRecording) return null;
+  if (props.presentation.leadingAction !== "stop") return null;
   return (
     <SessionCapsuleButton
       compact
@@ -564,16 +526,13 @@ export function ComposerDictationLeadingAction(props: {
   );
 }
 
-/** `sendsVoiceMessage` queues the recording itself; otherwise `submits` sends its transcript. */
-export type DictationConfirmation = "finish" | "submits" | "sendsVoiceMessage";
-
 export function ComposerDictationConfirmAction({
   ref,
   ...props
 }: {
   readonly ref?: Ref<ViewInstance>;
   readonly presentation: VoiceComposerPresentation;
-  readonly confirmation: DictationConfirmation;
+  readonly confirmation: "finish" | "submits" | "sendsVoiceMessage";
   readonly disabled?: boolean;
   readonly onConfirm: () => void;
 }) {
@@ -601,7 +560,6 @@ export function ComposerDictationConfirmAction({
   );
 }
 
-/** A text field's dictation row: discard, stop for review, status, and finish. */
 export function ComposerDictationSessionRow({
   finishRef,
   presentation,
@@ -657,15 +615,20 @@ export function ComposerDictationStartAction({
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
+  const { scale } = useAndroidControlSizing();
   if (!props.isAvailable) return null;
   const openSettings = props.state.phase === "error" && props.state.errorAction === "settings";
   return (
-    <VoiceActionButton
+    <Pressable
       ref={ref}
-      size={props.size}
       accessibilityLabel={openSettings ? gt`Open microphone settings` : gt`Start dictation`}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled }}
+      className={cn(
+        "size-[44px] shrink-0 items-center justify-center",
+        !props.disabled && "active:opacity-70",
+      )}
       disabled={props.disabled}
-      icon="mic"
       onPress={
         openSettings
           ? () => {
@@ -674,6 +637,14 @@ export function ComposerDictationStartAction({
             }
           : props.onStart
       }
-    />
+      style={{ opacity: props.disabled ? 0.4 : 1 }}
+    >
+      <SymbolView
+        name="mic"
+        size={Math.round((props.size === "large" ? 24 : 20) * scale)}
+        tintColorClassName="accent-icon"
+        type="monochrome"
+      />
+    </Pressable>
   );
 }

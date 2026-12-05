@@ -159,7 +159,6 @@ export function useVoiceInputController(input: {
     isBusy,
     freezesEditor: isBusy,
     blocksSubmission: isBusy,
-    /** Send while recording queues the recording itself instead of transcribing it first. */
     sendsVoiceMessage,
     start,
     stop,

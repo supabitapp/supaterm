@@ -88,7 +88,6 @@ export const OutboxAttachment = Schema.Union([
   }),
 ]);
 
-/** A voice message: the recording is transcribed through its destination, then sent as text. */
 export const OutboxVoice = Schema.Struct({
   audio: Schema.instanceOf(Blob),
   durationMs: Schema.Number,

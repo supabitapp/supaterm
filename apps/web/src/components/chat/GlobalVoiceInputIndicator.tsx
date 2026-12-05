@@ -34,8 +34,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
         </Button>
         <ComposerSpeechRecordingPill
           state={state}
-          progress={null}
-          activity={{ subscribe: session.subscribeActivity, read: session.getActivity }}
+          activity={session}
           recordingStartedAt={recordingStartedAt}
           onStart={() => void session.start(target)}
           onStop={() => void session.stop()}

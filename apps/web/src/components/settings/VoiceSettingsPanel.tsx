@@ -1246,8 +1246,8 @@ function TranscriptionTest(props: {
           <div className="order-last flex min-w-0 max-w-full basis-full items-center gap-1 @min-[28rem]/model:order-none @min-[28rem]/model:basis-auto">
             <ComposerSpeechRecordingPill
               state={speech.state}
-              progress={null}
               activity={speech.activity}
+              recordingStartedAt={speech.recordingStartedAt}
               onStart={() => void speech.start()}
               onStop={() => void speech.stop()}
               onCancel={() => speech.cancel()}

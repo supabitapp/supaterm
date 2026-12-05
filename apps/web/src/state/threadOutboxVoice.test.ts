@@ -10,11 +10,7 @@ import { HttpClientError, HttpClientRequest } from "effect/http";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { OutboxTurn } from "./threadOutboxSchema";
-import {
-  isRetryableVoiceTranscriptionFailure,
-  transcribeQueuedVoiceTurn,
-  VoiceMessageError,
-} from "./threadOutboxVoice";
+import { transcribeQueuedVoiceTurn, VoiceMessageError } from "./threadOutboxVoice";
 
 const turn: OutboxTurn = {
   environmentId: EnvironmentId.make("environment"),
@@ -83,8 +79,13 @@ describe("queued voice transcription", () => {
       false,
     ],
     ["withdrawn consent", new VoiceMessageError({ message: "off", retryable: false }), false],
-  ])("classifies %s", (_name, error, retryable) => {
-    expect(isRetryableVoiceTranscriptionFailure(error)).toBe(retryable);
+  ])("classifies %s", async (_name, error, retryable) => {
+    await expect(
+      transcribeQueuedVoiceTurn(turn, {
+        transcribe: () => Promise.reject(error),
+        cleanUp: () => null,
+      }),
+    ).rejects.toMatchObject({ _tag: "VoiceMessageError", retryable });
   });
 
   it("replaces the recording with its cleaned transcript, falling back to the raw one", async () => {
@@ -102,7 +103,7 @@ describe("queued voice transcription", () => {
     expect(raw.input.message.text).toBe("raw words");
   });
 
-  it("reports silence and failures as voice message errors the outbox can classify", async () => {
+  it("reports silence as a voice message error the user must resolve", async () => {
     await expect(
       transcribeQueuedVoiceTurn(turn, { transcribe: async () => " ", cleanUp: () => null }),
     ).rejects.toMatchObject({
@@ -110,11 +111,5 @@ describe("queued voice transcription", () => {
       message: "No speech was detected in this recording.",
       retryable: false,
     });
-    await expect(
-      transcribeQueuedVoiceTurn(turn, {
-        transcribe: () => Promise.reject(transportFailure()),
-        cleanUp: () => null,
-      }),
-    ).rejects.toMatchObject({ _tag: "VoiceMessageError", retryable: true });
   });
 });

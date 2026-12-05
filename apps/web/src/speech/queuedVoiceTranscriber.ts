@@ -11,8 +11,6 @@ import { VoiceMessageError, type QueuedVoiceTranscriber } from "../state/threadO
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
 
-const EMPTY_DRAFT = { text: "", selection: { start: 0, end: 0 } };
-
 async function transcribeWithAppleSpeech(locale: string, pcm: Uint8Array) {
   const appleSpeech = window.desktopBridge?.appleSpeech;
   const unavailable = () =>
@@ -35,7 +33,6 @@ async function transcribeWithAppleSpeech(locale: string, pcm: Uint8Array) {
   return result.value;
 }
 
-/** Transcribes a queued voice message under the consent it was recorded with. */
 export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
   transcribe: async (voice) => {
     const hasAudioConsent = bindAudioGrant(voice.grantId);
@@ -79,7 +76,7 @@ export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
       postProcessEnvironmentTranscript(
         prepared,
         transcript,
-        EMPTY_DRAFT,
+        { text: "", selection: { start: 0, end: 0 } },
         cleanup.options,
         () => hasAudioConsent() && cleanup.grantId === readCleanupGrant(),
       ),
