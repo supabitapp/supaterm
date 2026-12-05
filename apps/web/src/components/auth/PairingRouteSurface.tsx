@@ -13,6 +13,7 @@ import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { QRCodeSvg } from "../ui/qr-code";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { msg, T, useGT, Var, useMessages } from "gt-react";
@@ -244,13 +245,24 @@ export function HostedPairingRouteSurface() {
         </div>
       ) : null}
 
-      {status === "confirm" ? (
-        <p className="mt-4 text-sm text-muted-foreground">
-          <T>
-            Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
-            scan the QR code or paste this link there instead.
-          </T>
-        </p>
+      {request && status === "confirm" ? (
+        <div className="mt-4 flex items-center gap-4">
+          <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
+            <QRCodeSvg
+              value={request.pairingUrl}
+              size={144}
+              level="M"
+              marginSize={2}
+              title={gt`Pairing link QR code`}
+            />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            <T>
+              Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
+              scan the QR code or paste this link there instead.
+            </T>
+          </p>
+        </div>
       ) : null}
 
       {status === "error" ? (
