@@ -5965,14 +5965,14 @@
       }
     }
   ],
-  "1fa3d13ab3692bf7": [
+  "71918f306bca2ad9": [
     "¿Vas a emparejar la app móvil de Supaterm? Abre ",
     {
       "t": "strong",
       "i": 1,
       "c": "Añadir entorno"
     },
-    " en la app y escanea el mismo código QR."
+    " en la app y, en su lugar, escanea el código QR o pega este enlace allí."
   ],
   "ff5f1c260e87ecde": "Comprueba que se puede acceder al backend desde este navegador, que admite CORS para clientes alojados y que se sirve por HTTPS cuando abres esta página desde HTTPS.",
   "984c25ffcae69300": "Añadir backend",

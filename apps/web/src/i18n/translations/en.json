@@ -5861,14 +5861,14 @@
       }
     }
   ],
-  "1fa3d13ab3692bf7": [
+  "71918f306bca2ad9": [
     "Pairing the Supaterm mobile app? Open ",
     {
       "t": "strong",
       "i": 1,
       "c": "Add environment"
     },
-    " in the app and scan the same QR code instead."
+    " in the app and scan the QR code or paste this link there instead."
   ],
   "ff5f1c260e87ecde": "Verify the backend is reachable from this browser, supports CORS for hosted clients, and is served over HTTPS when opening this page from HTTPS.",
   "984c25ffcae69300": "Add backend",

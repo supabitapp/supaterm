@@ -248,7 +248,7 @@ export function HostedPairingRouteSurface() {
         <p className="mt-4 text-sm text-muted-foreground">
           <T>
             Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
-            scan the same QR code instead.
+            scan the QR code or paste this link there instead.
           </T>
         </p>
       ) : null}

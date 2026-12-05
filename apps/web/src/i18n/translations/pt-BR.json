@@ -5976,14 +5976,14 @@
       }
     }
   ],
-  "1fa3d13ab3692bf7": [
+  "71918f306bca2ad9": [
     "Pareando o app móvel do Supaterm? Abra ",
     {
       "t": "strong",
       "i": 1,
       "c": "Adicionar ambiente"
     },
-    " no app e leia o mesmo código QR."
+    " no app e, em vez disso, leia o código QR ou cole este link lá."
   ],
   "ff5f1c260e87ecde": "Verifique se o backend está acessível a partir deste navegador, se permite CORS para clientes hospedados e se é servido por HTTPS quando esta página é aberta via HTTPS.",
   "984c25ffcae69300": "Adicionar backend",
