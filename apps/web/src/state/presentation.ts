@@ -23,31 +23,24 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
 const OFFLINE_ENVIRONMENTS_STORAGE_KEY = "supaterm:offline-environments:v1";
 const StoredOfflineEnvironmentIds = Schema.Array(EnvironmentId);
 
-const rememberedOfflineEnvironmentIdsAtom = Atom.make<ReadonlySet<EnvironmentId>>(
-  new Set(readLocalStorageValue(OFFLINE_ENVIRONMENTS_STORAGE_KEY, [], StoredOfflineEnvironmentIds)),
-).pipe(Atom.keepAlive, Atom.withLabel("web:remembered-offline-environment-ids"));
-
 export const environmentSummaries = createEnvironmentSummaryAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   presentationAtom: environmentPresentations.presentationAtom,
-  rememberedOfflineEnvironmentIdsAtom,
+  savedOfflineEnvironmentIdsAtom: Atom.make<ReadonlySet<EnvironmentId> | null>(
+    new Set(
+      readLocalStorageValue(OFFLINE_ENVIRONMENTS_STORAGE_KEY, [], StoredOfflineEnvironmentIds),
+    ),
+  ),
 });
 
-/** App-lifetime: saves which environments are offline, so a reload keeps hiding them. */
 export function startOfflineEnvironmentMemory(): void {
-  appAtomRegistry.subscribe(
-    environmentSummaries.offlineEnvironmentIdsToRememberAtom,
-    (environmentIds) => {
-      if (environmentIds === null) return;
-      writeLocalStorageValue(
-        OFFLINE_ENVIRONMENTS_STORAGE_KEY,
-        [...environmentIds],
-        [],
-        StoredOfflineEnvironmentIds,
-      );
-      appAtomRegistry.set(rememberedOfflineEnvironmentIdsAtom, environmentIds);
-    },
-    { immediate: true },
+  environmentSummaries.rememberOfflineEnvironments(appAtomRegistry, (offlineEnvironmentIds) =>
+    writeLocalStorageValue(
+      OFFLINE_ENVIRONMENTS_STORAGE_KEY,
+      offlineEnvironmentIds,
+      [],
+      StoredOfflineEnvironmentIds,
+    ),
   );
 }
 

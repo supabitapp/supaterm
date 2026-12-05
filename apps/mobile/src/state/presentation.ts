@@ -26,31 +26,25 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
 
-const rememberedOfflineEnvironmentIdsAtom = Atom.make((get) => {
+const savedOfflineEnvironmentIdsAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
     ? new Set(preferences.value.offlineEnvironmentIds ?? [])
     : null;
-}).pipe(Atom.withLabel("mobile:remembered-offline-environment-ids"));
+}).pipe(Atom.withLabel("mobile:saved-offline-environment-ids"));
 
 const environmentSummaries = createEnvironmentSummaryAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   presentationAtom: environmentPresentations.presentationAtom,
-  rememberedOfflineEnvironmentIdsAtom,
+  savedOfflineEnvironmentIdsAtom,
 });
 export const { connectedEnvironmentIdsAtom, offlineEnvironmentIdsAtom } = environmentSummaries;
 
-/** App-lifetime: saves which environments are offline, so a relaunch keeps hiding them. */
 export function installOfflineEnvironmentMemory(): () => void {
-  return appAtomRegistry.subscribe(
-    environmentSummaries.offlineEnvironmentIdsToRememberAtom,
-    (environmentIds) => {
-      if (environmentIds === null) return;
-      void runAtomCommand(appAtomRegistry, saveMobilePreferences, {
-        offlineEnvironmentIds: [...environmentIds],
-      });
-    },
-    { immediate: true },
+  return environmentSummaries.rememberOfflineEnvironments(
+    appAtomRegistry,
+    (offlineEnvironmentIds) =>
+      void runAtomCommand(appAtomRegistry, saveMobilePreferences, { offlineEnvironmentIds }),
   );
 }
 

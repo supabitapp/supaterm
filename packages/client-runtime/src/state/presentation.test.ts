@@ -16,6 +16,7 @@ import type { EnvironmentCatalogState } from "./connections.ts";
 
 const FIRST = EnvironmentId.make("first");
 const SECOND = EnvironmentId.make("second");
+const THIRD = EnvironmentId.make("third");
 function entry(environmentId: EnvironmentId, label = environmentId as string) {
   return {
     target: new PrimaryConnectionTarget({
@@ -49,15 +50,15 @@ function harness(registryOptions?: Parameters<typeof AtomRegistry.make>[0]) {
     stateAtom: () => state,
     serverConfigValueAtom: configs,
   });
-  const remembered = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
+  const saved = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
   const summaries = createEnvironmentSummaryAtoms({
     catalogValueAtom: catalog,
     presentationAtom: full.presentationAtom,
-    rememberedOfflineEnvironmentIdsAtom: remembered,
+    savedOfflineEnvironmentIdsAtom: saved,
   });
   return {
     catalog,
-    remembered,
+    saved,
     configs,
     state,
     full,
@@ -373,48 +374,46 @@ describe("offline environments", () => {
     }
   });
 
-  it("keeps an environment that was offline last session offline until it connects", () => {
+  it("starts from the last session's offline set and saves each change once", () => {
     vi.useFakeTimers();
     const h = harness();
+    const saves: Array<ReadonlyArray<EnvironmentId>> = [];
     const stops = [
       h.registry.subscribe(h.offlineEnvironmentIdsAtom, () => {}),
-      h.registry.subscribe(h.offlineEnvironmentIdsToRememberAtom, () => {}),
+      h.rememberOfflineEnvironments(h.registry, (ids) => saves.push(ids)),
     ];
     const offline = () => [...h.registry.get(h.offlineEnvironmentIdsAtom)];
-    const toRemember = () => {
-      const ids = h.registry.get(h.offlineEnvironmentIdsToRememberAtom);
-      return ids === null ? null : [...ids];
-    };
     const setPhase = (phase: "connected" | "connecting" | "backoff") =>
       h.registry.set(
         h.state,
         AsyncResult.success({ ...AVAILABLE_CONNECTION_STATE, phase, attempt: 1 }),
       );
+    const loadedCatalog = h.registry.get(h.catalog);
     try {
       setPhase("connecting");
-      expect(offline()).toEqual([]);
-      // Nothing is saved before the last session's set loads, so a launch cannot erase it.
-      expect(toRemember()).toBeNull();
-
-      h.registry.set(h.remembered, new Set([SECOND]));
+      h.registry.set(h.catalog, { isReady: false, entries: new Map() });
+      // SECOND was offline last session; THIRD has not registered yet.
+      h.registry.set(h.saved, new Set([SECOND, THIRD]));
+      h.registry.set(h.catalog, loadedCatalog);
       expect(offline()).toEqual([SECOND]);
-      expect(toRemember()).toBeNull();
+      expect(saves).toEqual([]);
+      // Only the set loaded at launch counts; the session's own saves do not feed back.
+      h.registry.set(h.saved, new Set([FIRST, SECOND]));
+      expect(offline()).toEqual([SECOND]);
 
       setPhase("connected");
       expect(offline()).toEqual([]);
-      expect(toRemember()).toEqual([]);
-      h.registry.set(h.remembered, new Set());
-      expect(toRemember()).toBeNull();
+      expect(saves).toEqual([[THIRD]]);
 
-      // Once connected, a drop gets the full grace period.
-      h.registry.set(h.remembered, new Set([SECOND]));
+      // A drop after connecting gets the full grace period.
       setPhase("backoff");
       expect(offline()).toEqual([]);
       vi.advanceTimersByTime(OFFLINE_ENVIRONMENT_GRACE_MS);
-      expect(toRemember()).toEqual([FIRST, SECOND]);
-
-      h.registry.set(h.catalog, { isReady: false, entries: new Map() });
-      expect(toRemember()).toBeNull();
+      expect(offline()).toEqual([FIRST, SECOND]);
+      expect(saves.at(-1)).toEqual([THIRD, FIRST, SECOND]);
+      const saveCount = saves.length;
+      h.registry.set(h.catalog, { ...loadedCatalog });
+      expect(saves).toHaveLength(saveCount);
     } finally {
       for (const stop of stops) stop();
       h.registry.dispose();

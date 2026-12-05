@@ -7,7 +7,7 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import { AVAILABLE_CONNECTION_STATE, type SupervisorConnectionState } from "../connection/model.ts";
 import {
@@ -230,7 +230,7 @@ export function projectEnvironmentConnectionSummary(
 export const OFFLINE_ENVIRONMENT_GRACE_MS = 60_000;
 
 const NO_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
-const NOTHING_REMEMBERED = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
+const NOTHING_SAVED = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
 
 type OfflineEnvironmentTracking =
   | { readonly _tag: "Connected" }
@@ -271,11 +271,16 @@ export function createEnvironmentSummaryAtoms(input: {
   readonly presentationAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<EnvironmentPresentation | null>;
-  /** The offline set saved by the last session; null until it loads. */
-  readonly rememberedOfflineEnvironmentIdsAtom?: Atom.Atom<ReadonlySet<EnvironmentId> | null>;
+  /** The offline set the last session saved; null until it loads. Only its first loaded value is read. */
+  readonly savedOfflineEnvironmentIdsAtom?: Atom.Atom<ReadonlySet<EnvironmentId> | null>;
 }) {
-  const rememberedOfflineEnvironmentIdsAtom =
-    input.rememberedOfflineEnvironmentIdsAtom ?? NOTHING_REMEMBERED;
+  const savedOfflineEnvironmentIdsAtom = input.savedOfflineEnvironmentIdsAtom ?? NOTHING_SAVED;
+  // Frozen once loaded, so this session's own saves never feed back into offline tracking.
+  const launchOfflineEnvironmentIdsAtom = Atom.make(
+    (get): ReadonlySet<EnvironmentId> | null =>
+      Option.getOrNull(get.self<ReadonlySet<EnvironmentId> | null>()) ??
+      get(savedOfflineEnvironmentIdsAtom),
+  ).pipe(Atom.keepAlive);
   const environmentIdsAtom = Atom.make((get) => {
     const next = [...get(input.catalogValueAtom).entries.keys()];
     const previous = Option.getOrNull(get.self<ReadonlyArray<EnvironmentId>>());
@@ -364,7 +369,7 @@ export function createEnvironmentSummaryAtoms(input: {
       const remainingMs =
         connectionState === "error" ||
         connectionState === "unsupported" ||
-        (!connectedThisSession && get(rememberedOfflineEnvironmentIdsAtom)?.has(environmentId))
+        (!connectedThisSession && get(launchOfflineEnvironmentIdsAtom)?.has(environmentId))
           ? 0
           : since + OFFLINE_ENVIRONMENT_GRACE_MS - now;
       if (remainingMs > 0) {
@@ -387,16 +392,34 @@ export function createEnvironmentSummaryAtoms(input: {
     if (next.size === 0) return NO_ENVIRONMENT_IDS;
     return previous !== null && sameEnvironmentIds(previous, next) ? previous : next;
   }).pipe(Atom.keepAlive, Atom.setLazy(false));
-  /**
-   * The offline set the next launch should start from, or null while it matches the saved one.
-   * It waits for the catalog and the saved set, so a launch never saves a partial set.
-   */
-  const offlineEnvironmentIdsToRememberAtom = Atom.make((get) => {
-    const remembered = get(rememberedOfflineEnvironmentIdsAtom);
-    if (remembered === null || !get(input.catalogValueAtom).isReady) return null;
-    const offline = get(offlineEnvironmentIdsAtom);
-    return sameEnvironmentIds(remembered, offline) ? null : offline;
+  // Platform environments register after the catalog loads, so saved IDs it does not list yet stay saved.
+  const offlineEnvironmentIdsToSaveAtom = Atom.make((get): ReadonlySet<EnvironmentId> | null => {
+    const launch = get(launchOfflineEnvironmentIdsAtom);
+    const catalog = get(input.catalogValueAtom);
+    if (launch === null || !catalog.isReady) return null;
+    return new Set([
+      ...[...launch].filter((id) => !catalog.entries.has(id)),
+      ...get(offlineEnvironmentIdsAtom),
+    ]);
   });
+  /** Saves the offline set each time it changes. A failed save waits for the next change. */
+  const rememberOfflineEnvironments = (
+    registry: AtomRegistry.AtomRegistry,
+    save: (environmentIds: ReadonlyArray<EnvironmentId>) => void,
+  ) => {
+    let saved: ReadonlySet<EnvironmentId> | null = null;
+    return registry.subscribe(
+      offlineEnvironmentIdsToSaveAtom,
+      (next) => {
+        if (next === null) return;
+        const current = saved ?? registry.get(launchOfflineEnvironmentIdsAtom);
+        if (current !== null && sameEnvironmentIds(current, next)) return;
+        saved = next;
+        save([...next]);
+      },
+      { immediate: true },
+    );
+  };
   const machineByIdAtom = Atom.make((get) => {
     const next = new Map(
       get(environmentIdsAtom).map(
@@ -430,7 +453,7 @@ export function createEnvironmentSummaryAtoms(input: {
     environmentIdsAtom,
     connectedEnvironmentIdsAtom,
     offlineEnvironmentIdsAtom,
-    offlineEnvironmentIdsToRememberAtom,
+    rememberOfflineEnvironments,
     identitiesAtom,
     environmentsAtom,
     machineByIdAtom,
