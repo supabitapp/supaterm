@@ -251,7 +251,7 @@ export function HostedPairingRouteSurface() {
             <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
               <QRCodeSvg
                 value={request.pairingUrl}
-                size={144}
+                size={192}
                 level="M"
                 marginSize={2}
                 title={gt`Pairing link QR code`}
