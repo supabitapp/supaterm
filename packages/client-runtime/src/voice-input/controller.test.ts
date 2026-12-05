@@ -5,9 +5,11 @@ import {
   resolveTranscriptCommit,
   VoiceInputController,
   VOICE_RECORDING_LIMIT_SECONDS,
+  voiceInputCue,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceRecorder,
+  type VoiceRecordingHandOff,
 } from "./controller.ts";
 import {
   VoiceTranscriptionError,
@@ -358,6 +360,109 @@ describe("resolveTranscriptCommit", () => {
 
 describe("VoiceInputController", () => {
   beforeEach(() => resetVoiceInputGlobalsForTests());
+
+  it("hands a sent recording over before deleting its own copy, without transcribing", async () => {
+    const transcribe = vi.fn(async () => "never");
+    const handedOver = deferred<VoiceRecordingHandOff>();
+    const saving = deferred<void>();
+    const harness = createHarness({
+      getTranscriber: () => ({ prepare: async () => preparedTranscription(transcribe) }),
+    });
+    await harness.controller.start();
+    const sending = harness.controller.send(async (recording) => {
+      handedOver.resolve(recording);
+      await saving.promise;
+    });
+    expect(await handedOver.promise).toMatchObject({ uri: "file:///voice.m4a", locale: "en-US" });
+
+    expect(harness.controller.currentState.phase).toBe("sending");
+    harness.controller.cancel();
+    harness.controller.dispose();
+    expect(harness.deleted).toEqual([]);
+    saving.resolve();
+    await sending;
+
+    expect(harness.controller.currentState.phase).toBe("idle");
+    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(harness.commits).toEqual([]);
+  });
+
+  it("delivers to the destination bound when Send was pressed, after the draft moves on", async () => {
+    const stopping = deferred<undefined>();
+    const harness = createHarness();
+    harness.recorder.stop.mockImplementation(() => stopping.promise);
+    await harness.controller.start();
+    const delivered: string[] = [];
+    const sending = harness.controller.send(async () => {
+      delivered.push("thread A");
+    });
+    harness.controller.ownerChanged();
+    stopping.resolve(undefined);
+    await sending;
+
+    expect(delivered).toEqual(["thread A"]);
+    expect(harness.controller.currentState.phase).toBe("idle");
+  });
+
+  it("stops a live stream and still hands over the recorded file", async () => {
+    let streamSignal: AbortSignal | undefined;
+    const finish = vi.fn(async () => "never");
+    const harness = createHarness({
+      getTranscriber: () => ({
+        prepare: async ({ signal }) => {
+          streamSignal = signal;
+          return preparedStreamingTranscription(finish);
+        },
+      }),
+    });
+    await harness.controller.start();
+    const handedOver: string[] = [];
+    await harness.controller.send(async ({ uri }) => {
+      expect(streamSignal?.aborted).toBe(true);
+      handedOver.push(uri);
+    });
+
+    expect(handedOver).toEqual(["file:///voice.m4a"]);
+    expect(finish).not.toHaveBeenCalled();
+    expect(harness.commits).toEqual([]);
+  });
+
+  it("reports a recording it could not save", async () => {
+    const failing = createHarness();
+    await failing.controller.start();
+    await failing.controller.send(async () => {
+      throw new Error("quota");
+    });
+    expect(failing.controller.currentState).toEqual({
+      phase: "error",
+      error: "Could not save this recording.",
+      errorAction: "retry",
+      errorCode: "save-failed",
+    });
+    expect(failing.deleted).toEqual(["file:///voice.m4a"]);
+
+    resetVoiceInputGlobalsForTests();
+    const streamed = createHarness();
+    streamed.recorder.uri = null;
+    await streamed.controller.start();
+    await streamed.controller.send(async () => undefined);
+    expect(streamed.controller.currentState.errorCode).toBe("save-failed");
+  });
+
+  it.each([
+    ["idle", "recording", "start"],
+    ["preparing", "recording", "start"],
+    ["recording", "transcribing", "stop"],
+    ["recording", "sending", "stop"],
+    ["recording", "idle", "discard"],
+    ["transcribing", "error", "error"],
+    ["transcribing", "idle", null],
+    ["sending", "idle", null],
+    ["recording", "recording", null],
+  ] as const)("cues %s → %s as %s", (previous, next, cue) => {
+    expect(voiceInputCue(previous, next)).toBe(cue);
+  });
 
   it("checks support and permission before recording", async () => {
     const unsupported = createHarness({ getTranscriber: () => null });

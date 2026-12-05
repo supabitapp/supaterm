@@ -1,62 +1,165 @@
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { resetVoiceInputGlobalsForTests } from "../../../../../packages/client-runtime/src/voice-input/controller";
 
-const harness = vi.hoisted(() => ({
-  session: null as import("./voiceInputSession").VoiceInputSession | null,
-}));
+const harness = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  let revision = 0;
+  return {
+    session: null as import("./voiceInputSession").VoiceInputSession | null,
+    focused: true,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    snapshot: () => revision,
+    notify() {
+      revision += 1;
+      for (const listener of listeners) listener();
+    },
+  };
+});
 
+vi.mock("react-native", () => ({ Keyboard: { dismiss: vi.fn() } }));
+vi.mock("expo-haptics", () => ({ impactAsync: vi.fn(), ImpactFeedbackStyle: { Light: "light" } }));
 vi.mock("@react-navigation/native", () => ({
-  useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    useSyncExternalStore(harness.subscribe, harness.snapshot);
+    useEffect(() => (harness.focused ? callback() : undefined), [callback, harness.focused]);
+  },
 }));
+vi.mock("./voiceDestination", () => ({ currentVoiceDestination: () => null }));
 vi.mock("./VoiceInputProvider", () => ({
   useGlobalVoiceInput: () => {
     const session = harness.session!;
     const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
-    return { ...snapshot, isAvailable: true, isBusy: false, session };
+    return {
+      ...snapshot,
+      isAvailable: true,
+      isBusy: false,
+      session,
+      cancel: () => session.controller.cancel(),
+    };
   },
 }));
 
 import { useVoiceInputController } from "./useVoiceInputController";
-import { VoiceInputSession } from "./voiceInputSession";
-
-function Composer(props: { readonly hidden: boolean }) {
-  useVoiceInputController({
-    ownerKey: "thread-1",
-    label: "Thread",
-    readDraftMessage: () => "",
-    selection: { start: 0, end: 0 },
-    hidden: props.hidden,
-    onChangeDraftMessage: () => {},
-    onChangeSelection: () => {},
-  });
-  return null;
-}
+import { VoiceInputSession, type VoiceMessageRecording } from "./voiceInputSession";
 
 function setup() {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  resetVoiceInputGlobalsForTests();
+  harness.focused = true;
+  const drafts = new Map([
+    ["first", "Draft"],
+    ["second", "Other"],
+  ]);
+  const view = { ownerKey: "first", allowed: true, hidden: false };
+  const recording = Promise.withResolvers<void>();
+  const transcribing = Promise.withResolvers<void>();
+  const settled = Promise.withResolvers<void>();
+  const transcript = Promise.withResolvers<string>();
+  const sends = vi.fn<(text: string) => void>();
+  const reviews = vi.fn<() => void>();
+  const voiceSends = vi.fn(async (_recording: VoiceMessageRecording) => {});
+  const transcribe = vi.fn(() => {
+    transcribing.resolve();
+    return transcript.promise;
+  });
   const session = new VoiceInputSession({
     recorder: {
-      uri: "file:///voice.m4a",
+      uri: "file:///recording.m4a",
       prepareToRecordAsync: async () => {},
       record: () => {},
       stop: async () => {},
     },
-    getTranscriber: () => ({
-      prepare: async () => ({ locale: "en-US", transcribe: async () => "" }),
-    }),
+    getTranscriber: () => ({ prepare: async () => ({ locale: "en-US", transcribe }) }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     configureRecording: async () => {},
     releaseRecording: async () => {},
     deleteRecording: () => {},
-    sampleRecording: () => null,
+    sampleRecording: () => ({ durationMillis: 12_345, metering: undefined }),
     publishAudioLevels: () => {},
     keepAwake: () => () => {},
   });
   harness.session = session;
+  session.subscribe(() => {
+    const { phase } = session.getSnapshot().state;
+    if (phase === "recording") recording.resolve();
+    if (phase === "idle" || phase === "error") settled.resolve();
+  });
+  let control!: ReturnType<typeof useVoiceInputController>;
+
+  function Probe() {
+    useSyncExternalStore(harness.subscribe, harness.snapshot);
+    const key = view.ownerKey;
+    const text = drafts.get(key) ?? "";
+    const voice = useVoiceInputController({
+      ownerKey: key,
+      label: key,
+      readDraftMessage: () => drafts.get(key) ?? null,
+      selection: { start: text.length, end: text.length },
+      hidden: view.hidden,
+      onChangeDraftMessage: (value) => {
+        drafts.set(key, value);
+        harness.notify();
+      },
+      onChangeSelection: () => {},
+      onSubmit: () => {
+        if (view.allowed && !control.blocksSubmission) sends(drafts.get(key) ?? "");
+      },
+      onReviewTranscript: reviews,
+      voiceMessage: { accepts: () => (drafts.get(key) ?? "") === "", send: voiceSends },
+    });
+    useLayoutEffect(() => {
+      control = voice;
+    });
+    return null;
+  }
+
   const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
   return {
-    isFocused: () => session.getSnapshot().focusedOwners.has("thread-1"),
-    render: (hidden: boolean) => act(() => root.render(<Composer hidden={hidden} />)),
+    drafts,
+    view,
+    sends,
+    reviews,
+    voiceSends,
+    transcribe,
+    control: () => control,
+    isFocused: () => session.getSnapshot().focusedOwners.has("first"),
+    update: () => act(() => harness.notify()),
+    remount: () => {
+      act(() => root.render(null));
+      act(() => root.render(<Probe />));
+    },
+    start: () =>
+      act(async () => {
+        control.start();
+        await recording.promise;
+      }),
+    stop: () =>
+      act(async () => {
+        control.stop();
+        await transcribing.promise;
+      }),
+    send: () =>
+      act(async () => {
+        control.stopAndSubmit();
+        await transcribing.promise;
+      }),
+    finish: (text = "spoken words") =>
+      act(async () => {
+        transcript.resolve(text);
+        await settled.promise;
+      }),
+    fail: () =>
+      act(async () => {
+        transcript.reject(new Error("Transcription failed"));
+        await settled.promise;
+      }),
+    settled: () => act(() => settled.promise),
     [Symbol.dispose]: () => {
       act(() => root.unmount());
       session.dispose();
@@ -64,17 +167,105 @@ function setup() {
   };
 }
 
+describe("dictation submission", () => {
+  it("sends the committed transcript once, after the composer can submit again", async () => {
+    using voice = setup();
+    await voice.start();
+    await voice.send();
+    act(() => voice.control().stopAndSubmit());
+    expect(voice.sends).not.toHaveBeenCalled();
+    await voice.finish();
+    expect(voice.sends.mock.calls).toEqual([["Draft spoken words"]]);
+    expect(voice.reviews).not.toHaveBeenCalled();
+  });
+
+  it("queues an empty draft's recording as the message without transcribing it", async () => {
+    using voice = setup();
+    voice.drafts.set("first", "");
+    voice.update();
+    expect(voice.control().sendsVoiceMessage).toBe(true);
+    await voice.start();
+    act(() => voice.control().stopAndSubmit());
+    await voice.settled();
+    expect(voice.voiceSends.mock.calls).toEqual([
+      [{ uri: "file:///recording.m4a", locale: "en-US", durationMs: 12_345, destination: null }],
+    ]);
+    expect(voice.transcribe).not.toHaveBeenCalled();
+    expect(voice.sends).not.toHaveBeenCalled();
+    expect(voice.control().state.phase).toBe("idle");
+  });
+
+  it.each(["same", "remounted"] as const)(
+    "stops for review without sending in the %s composer",
+    async (composer) => {
+      using voice = setup();
+      await voice.start();
+      if (composer === "remounted") voice.remount();
+      await voice.stop();
+      await voice.finish();
+      expect(voice.drafts.get("first")).toBe("Draft spoken words");
+      expect(voice.sends).not.toHaveBeenCalled();
+      expect(voice.reviews).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("can send after returning to a recording in a remounted composer", async () => {
+    using voice = setup();
+    await voice.start();
+    voice.remount();
+    await voice.send();
+    await voice.finish();
+    expect(voice.sends.mock.calls).toEqual([["Draft spoken words"]]);
+  });
+
+  it.each(["blur", "owner", "permission"] as const)(
+    "preserves the transcript without sending after a %s change",
+    async (change) => {
+      using voice = setup();
+      await voice.start();
+      await voice.send();
+      if (change === "blur") harness.focused = false;
+      if (change === "owner") voice.view.ownerKey = "second";
+      if (change === "permission") voice.view.allowed = false;
+      voice.update();
+      await voice.finish();
+      expect(voice.drafts.get("first")).toBe("Draft spoken words");
+      expect(voice.drafts.get("second")).toBe("Other");
+      expect(voice.sends).not.toHaveBeenCalled();
+      expect(voice.reviews).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["cancel", "empty", "error", "edited"] as const)(
+    "does not send after %s transcription",
+    async (outcome) => {
+      using voice = setup();
+      await voice.start();
+      await voice.send();
+      if (outcome === "cancel") act(() => voice.control().cancel());
+      if (outcome === "edited") {
+        voice.drafts.set("first", "Changed draft");
+        voice.update();
+      }
+      if (outcome === "error") await voice.fail();
+      else await voice.finish(outcome === "empty" ? " " : "spoken words");
+      expect(voice.sends).not.toHaveBeenCalled();
+      expect(voice.drafts.get("first")).toBe(outcome === "edited" ? "Changed draft" : "Draft");
+    },
+  );
+});
+
 // GlobalVoiceInputControl hides its dictation pill while the recording owner is focused, so a
 // composer that stays mounted under display: none (e.g. behind an agent question) must unfocus.
 it("unfocuses a hidden composer so the global dictation controls can show", () => {
   using voice = setup();
-
-  voice.render(false);
   expect(voice.isFocused()).toBe(true);
 
-  voice.render(true);
+  voice.view.hidden = true;
+  voice.update();
   expect(voice.isFocused()).toBe(false);
 
-  voice.render(false);
+  voice.view.hidden = false;
+  voice.update();
   expect(voice.isFocused()).toBe(true);
 });

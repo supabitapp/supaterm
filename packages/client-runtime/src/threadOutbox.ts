@@ -534,6 +534,7 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
 
 export {
   shouldRetryThreadOutboxDelivery,
+  shouldRetryVoiceTranscription,
   threadOutboxRetryDelayMs,
   resolveThreadOutboxDeliveryAction,
   resolveThreadOutboxDispatchStep,

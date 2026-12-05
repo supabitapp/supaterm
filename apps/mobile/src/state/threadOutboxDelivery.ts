@@ -31,6 +31,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { createDebugLogger } from "../lib/debugLog";
@@ -67,14 +68,24 @@ import {
   confirmThreadOutboxMessageQueued,
   threadOutboxManager,
   threadOutboxRevision,
+  updateThreadOutboxMessage,
 } from "./thread-outbox";
 import { removeThreadOutboxMessage } from "./thread-outbox-removal";
+import {
+  queuedVoiceRecordingFile,
+  releaseUnusedQueuedVoiceRecordings,
+} from "./thread-outbox-audio";
+import {
+  queuedVoiceTranscriptionInputsAtom,
+  resolveQueuedVoiceTranscriber,
+} from "../features/voice-input/voiceDestination";
 import {
   isQueuedThreadCreationSendable,
   resolveThreadOutboxDeliveryAction,
   resolveThreadOutboxDispatchStep,
   resolveThreadOutboxFailureAction,
   resolveQueuedThreadSettings,
+  resolveQueuedVoiceTranscription,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
   type QueuedThreadCreation,
@@ -107,6 +118,10 @@ import { clearThreadComposerError, setThreadComposerError } from "./thread-compo
 import { workspaceConnections } from "./workspace";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
+import {
+  VoiceTranscriptionError,
+  type VoiceTranscriber,
+} from "@supaterm/client-runtime/voice-input";
 
 const threadOutboxDebug = createDebugLogger("thread-outbox");
 
@@ -239,6 +254,7 @@ class ThreadOutboxStorageError extends Schema.TaggedError<ThreadOutboxStorageErr
       "remove-recovered",
       "remove-restored",
       "hold",
+      "save-transcript",
     ]),
     messageId: Schema.String,
     cause: Schema.Defect(),
@@ -688,6 +704,78 @@ const preserveUploadedAttachmentsForEditor = Effect.fn(
   yield* Effect.promise(() => flushComposerDrafts());
 });
 
+/** Stops a queued message where only the user can continue it; its thread's queue waits. */
+export const holdQueuedMessage = Effect.fn("ThreadOutbox.holdQueuedMessage")(function* (
+  queuedMessage: QueuedThreadMessage,
+  failure: string,
+) {
+  if (!(yield* confirmQueued(queuedMessage))) return;
+  const revision = threadOutboxRevision(queuedMessage.messageId);
+  if (!isQueuedMessagePayloadCurrent(queuedMessage, revision)) return;
+  yield* storage("hold", queuedMessage.messageId, () =>
+    updateThreadOutboxMessage(
+      { ...queuedMessage, failure },
+      revision,
+      () => !isEditingQueuedMessage(queuedMessage.messageId),
+    ),
+  ).pipe(Effect.catch(() => retryDelivery));
+});
+
+/**
+ * Turns a queued recording into the message's text and deletes the audio; the drain then sends
+ * that text like a typed message. Nothing reaches the thread before then, so a retry never
+ * sends twice.
+ */
+// Each thread drains on its own fiber; on-device and local models take one job at a time.
+const queuedVoiceTranscription = Semaphore.makeUnsafe(1);
+
+export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVoiceMessage")(
+  function* (queuedMessage: QueuedThreadMessage, transcriber: VoiceTranscriber) {
+    const voice = queuedMessage.voice;
+    if (!voice || !(yield* confirmQueued(queuedMessage))) return;
+    const revision = threadOutboxRevision(queuedMessage.messageId);
+    if (!isQueuedMessagePayloadCurrent(queuedMessage, revision)) return;
+    const file = yield* Effect.promise(() =>
+      queuedVoiceRecordingFile(queuedMessage.messageId, voice),
+    );
+    const outcome = file.exists
+      ? yield* Effect.promise(async (signal) => {
+          try {
+            const prepared = await transcriber.prepare({ signal });
+            return { transcript: await prepared.transcribe(file.uri, { signal }) };
+          } catch (error) {
+            return { error };
+          }
+        }).pipe(Semaphore.withPermit(queuedVoiceTranscription))
+      : {
+          error: new VoiceTranscriptionError({
+            code: "unavailable",
+            message: m(msg("The recording is missing. Record it again.")),
+          }),
+        };
+    const step = resolveQueuedVoiceTranscription(queuedMessage, outcome);
+    if (step.step === "retry") {
+      threadOutboxDebug.log("voice message transcription failed; retrying", {
+        environmentId: queuedMessage.environmentId,
+        messageId: queuedMessage.messageId,
+        error: "error" in outcome ? outcome.error : null,
+      });
+      return yield* retryDelivery;
+    }
+    const updated = yield* storage(
+      step.step === "hold" ? "hold" : "save-transcript",
+      queuedMessage.messageId,
+      () =>
+        updateThreadOutboxMessage(
+          step.message,
+          revision,
+          () => !isEditingQueuedMessage(queuedMessage.messageId),
+        ),
+    ).pipe(Effect.catch(() => retryDelivery));
+    if (updated && step.step === "transcribed") void releaseUnusedQueuedVoiceRecordings();
+  },
+);
+
 // Everything delivery decides from. Each queued environment's session is read
 // here so a granted or revoked operate scope wakes delivery.
 
@@ -707,6 +795,7 @@ const deliveryInputsAtom = Atom.make((get) => {
   return {
     editingQueuedMessageIds: get(editingQueuedMessageIdsAtom),
     queuedMessagesByThreadKey: get(threadOutboxManager.queuedMessagesByThreadKeyAtom),
+    voiceTranscription: get(queuedVoiceTranscriptionInputsAtom),
     shellStatuses: get(threadOutboxShellStatusesAtom),
     threads: get(environmentThreadShells.threadShellsAtom),
     projects: get(environmentProjects.projectsAtom),
@@ -1289,7 +1378,7 @@ export function createThreadOutboxDelivery(): {
         ),
       };
     }
-    if (editingQueuedMessageIds[messageId]) {
+    if (nextQueuedMessage.failure !== undefined || editingQueuedMessageIds[messageId]) {
       return { _tag: "Wait" };
     }
     const blockedRecovery = blockedRecoveries.get(messageId);
@@ -1302,6 +1391,19 @@ export function createThreadOutboxDelivery(): {
     }
     if (retryNotBefore(messageId) > Date.now()) {
       return { _tag: "Wait", until: retryNotBefore(messageId) };
+    }
+    // A recording becomes text first, which needs no thread or connection when it stays on-device.
+    if (nextQueuedMessage.voice) {
+      const queued = resolveQueuedVoiceTranscriber(nextQueuedMessage.voice.destination);
+      if (queued.status === "wait") return { _tag: "Wait" };
+      return {
+        _tag: "Dispatch",
+        messageId,
+        run:
+          queued.status === "ready"
+            ? transcribeQueuedVoiceMessage(nextQueuedMessage, queued.transcriber)
+            : holdQueuedMessage(nextQueuedMessage, queued.message),
+      };
     }
     let thread = findThread(threads, nextQueuedMessage);
     if (thread && scopedThreadKey(thread.environmentId, thread.id) !== threadKey) {
@@ -1627,7 +1729,11 @@ export function createThreadOutboxDelivery(): {
 
 function loadThreadOutbox(isActive: () => boolean): void {
   void threadOutboxManager.load().then((loaded) => {
-    if (loaded || !isActive()) return;
+    if (loaded) {
+      void releaseUnusedQueuedVoiceRecordings();
+      return;
+    }
+    if (!isActive()) return;
     Dialog.alert(
       m(msg("Some queued messages could not be loaded")),
       m(

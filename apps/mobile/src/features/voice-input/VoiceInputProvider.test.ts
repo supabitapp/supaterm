@@ -31,14 +31,21 @@ vi.mock("../../state/preferences", async () => {
 });
 vi.mock("./voiceDestination", async () => {
   const { Atom } = await import("effect/reactivity");
-  return { voiceRouteAtom: Atom.make(null) };
+  return {
+    voiceRouteAtom: Atom.make(null),
+    localVoiceTranscriberAtom: Atom.make("checking"),
+    dictationActiveAtom: Atom.make(false),
+  };
 });
+vi.mock("expo-haptics", () => ({ impactAsync: async () => {}, ImpactFeedbackStyle: {} }));
+vi.mock("./voiceInputCues", () => ({ playVoiceInputCue: async () => {} }));
 
 import { setAudioModeAsync } from "expo-audio";
 import type { MicrophoneEntry } from "../../lib/microphonePriority";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import { localVoiceTranscriberAtom, voiceInputAtom } from "./VoiceInputProvider";
+import { voiceInputAtom } from "./VoiceInputProvider";
+import { localVoiceTranscriberAtom } from "./voiceDestination";
 import { createVoiceInputTarget } from "./voiceInputSession";
 
 it("uses the loaded microphone order when recording starts before preferences hydrate", async () => {
@@ -69,7 +76,7 @@ it("uses the loaded microphone order when recording starts before preferences hy
     setInput,
     release() {},
   });
-  registry.set(localVoiceTranscriberAtom, {
+  registry.set(localVoiceTranscriberAtom as Atom.Writable<unknown, unknown>, {
     prepare: async () => ({ locale: "en-US", transcribe: async () => "" }),
   });
   const { session } = registry.get(voiceInputAtom);

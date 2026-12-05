@@ -3260,7 +3260,7 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     setThreadError,
   });
-  const { onSend, awaitingLayout } = useComposerSend({
+  const { onSend, prepareVoiceSend, awaitingLayout } = useComposerSend({
     environmentId,
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
@@ -3332,6 +3332,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback(onSend);
+  const onComposerPrepareVoiceSendStable = useStableCallback(prepareVoiceSend);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4201,6 +4202,7 @@ export default function ChatView(props: ChatViewProps) {
                                   onPageScrollRelease={onComposerPageScrollReleaseStable}
                                   onCompactContext={onComposerCompactContextStable}
                                   onSend={onComposerSendStable}
+                                  onPrepareVoiceSend={onComposerPrepareVoiceSendStable}
                                   onResume={onComposerResumeStable}
                                   onInterrupt={onInterruptStable}
                                   onSelectActivePendingUserInputOption={

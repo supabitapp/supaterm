@@ -225,6 +225,7 @@ import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
+import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 
@@ -318,6 +319,8 @@ export interface ThreadDetailScreenProps {
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
   ) => Promise<MessageId | null>;
+  /** Queues a recording from an empty draft as the message. */
+  readonly onSendVoiceMessage?: (recording: VoiceMessageRecording) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
@@ -1461,6 +1464,23 @@ function ThreadDetailBody(
     revealSubmittedMessage(scope, targetThreadKey, messageId, hasUserMessage, dismissingKeyboard);
     return messageId;
   };
+  const { onSendVoiceMessage } = props;
+  // Declining approvals to redirect the agent is the text send path's job.
+  const handleSendVoiceMessage =
+    onSendVoiceMessage && clientCreation === null && props.activePendingApprovals.length === 0
+      ? async (recording: VoiceMessageRecording) => {
+          const scope = threadScope.current.signal;
+          const targetThreadKey = selectedThreadKey;
+          const hasUserMessage = selectedThreadFeed.some(
+            (entry) => entry.type === "message" && entry.message.role === "user",
+          );
+          const messageId = await onSendVoiceMessage(recording);
+          if (messageId === null) throw new Error("The recording was not queued.");
+          if (!scope.aborted) {
+            revealSubmittedMessage(scope, targetThreadKey, messageId, hasUserMessage);
+          }
+        }
+      : undefined;
   const revealSubmittedMessage = (
     scope: AbortSignal,
     targetThreadKey: string,
@@ -2114,6 +2134,7 @@ function ThreadDetailBody(
                         onStopThread={props.onStopThread}
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
+                        onSendVoiceMessage={props.draftMode ? undefined : handleSendVoiceMessage}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onUpdateModelSelection={props.onUpdateThreadModelSelection}

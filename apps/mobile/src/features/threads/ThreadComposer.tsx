@@ -117,16 +117,19 @@ import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@supaterm/client-runtime/composerThreadItems";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
-  ComposerDictationCancelAction,
+  ComposerDictationConfirmAction,
+  ComposerDictationDiscardAction,
   ComposerDictationDraftContent,
   ComposerDictationError,
-  ComposerDictationPrimaryAction,
+  ComposerDictationLeadingAction,
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  composerDictationToolbarHeight,
   useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
+import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import {
@@ -202,6 +205,8 @@ export interface ThreadComposerProps {
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
   readonly onResumeQueue: (() => Promise<void>) | null;
+  /** Queues a recording from an empty draft as the message, for the outbox to transcribe. */
+  readonly onSendVoiceMessage?: (recording: VoiceMessageRecording) => Promise<void>;
   /** `stillSendable` reports whether the draft is unchanged after any wait before sending. */
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
@@ -496,7 +501,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       draftKey: composerDraftKey,
     });
   };
-  const { onSendMessage, onChangeDraftMessage, onShowUsageLimits } = props;
+  const { onSendMessage, onSendVoiceMessage, onChangeDraftMessage, onShowUsageLimits } = props;
   const usageLimitsOffered =
     selectedProviderStatus !== null &&
     hasProviderUsageLimits(selectedProviderStatus.driver, props.serverConfig?.providers ?? []);
@@ -568,6 +573,27 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onOpenModelPicker: settingsSheetPresentation.open,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
   });
+  const attachmentBlockReason = composerAttachmentUploadBlockReason(
+    {
+      environmentId: props.environmentId,
+      attachments: draftAttachments,
+      connected: props.connectionState === "connected",
+      serverConfig: props.serverConfig,
+      states: uploadStates,
+    },
+    messages,
+  );
+  const contextImports = useAtomValue(composerContextImportsAtom);
+  const sendBlockedReason =
+    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
+    props.sendBlockedReason ??
+    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
+    attachmentBlockReason;
+  const canSubmitDraft =
+    (props.canOperateThread || props.connectionState !== "connected") &&
+    !contextImports[composerDraftKey] &&
+    sendBlockedReason === null &&
+    !modelUnavailable;
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
@@ -576,6 +602,27 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     hidden: props.hidden,
     onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
+    onSubmit: () => {
+      if (canSend) void handleSend();
+    },
+    onReviewTranscript: () => focusComposerEditor(inputRef),
+    ...(onSendVoiceMessage && queuedEdit === null
+      ? {
+          voiceMessage: {
+            accepts: () => {
+              const draft = getComposerDraftSnapshot(composerDraftKey);
+              return (
+                canSubmitDraft &&
+                props.interactionLocked !== true &&
+                draft.text.trim().length === 0 &&
+                draft.attachments.length === 0 &&
+                (draft.context?.records.length ?? 0) === 0
+              );
+            },
+            send: onSendVoiceMessage,
+          },
+        }
+      : {}),
   });
   const isSubmissionLocked =
     props.interactionLocked === true || queuedEdit?.saving === true || voiceInput.blocksSubmission;
@@ -603,27 +650,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     focusStart,
     focusFinish,
   } = useDictationAccessibilityFocus();
-  const attachmentBlockReason = composerAttachmentUploadBlockReason(
-    {
-      environmentId: props.environmentId,
-      attachments: draftAttachments,
-      connected: props.connectionState === "connected",
-      serverConfig: props.serverConfig,
-      states: uploadStates,
-    },
-    messages,
-  );
-  const contextImports = useAtomValue(composerContextImportsAtom);
-  const sendBlockedReason =
-    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
-    props.sendBlockedReason ??
-    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
-    attachmentBlockReason;
-  const canSubmitDraft =
-    (props.canOperateThread || props.connectionState !== "connected") &&
-    !contextImports[composerDraftKey] &&
-    sendBlockedReason === null &&
-    !modelUnavailable;
   const canSend = canSubmitDraft && hasContent && !isSubmissionLocked;
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the composer's expanded state to the host screen, which lays out its chrome around it
@@ -935,7 +961,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
               : {
                   borderRadius: usesLargeControls ? 31 : 27,
-                  minHeight: 44 + compactSurfaceInset * 2,
+                  minHeight:
+                    composerDictationToolbarHeight(isVoiceInputPresented) + compactSurfaceInset * 2,
                   overflow: "hidden" as const,
                   paddingVertical: compactSurfaceInset,
                 }
@@ -1228,9 +1255,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 paddingTop={0}
                 style={{ gap: voiceInput.isBusy ? 8 : 0, justifyContent: "space-between" }}
               >
-                <ComposerDictationCancelAction
-                  size={rowControlSize}
+                <ComposerDictationDiscardAction
                   presentation={voicePresentation}
+                  onCancel={voiceInput.cancel}
+                />
+                <ComposerDictationLeadingAction
+                  presentation={voicePresentation}
+                  onStop={voiceInput.stop}
                   onCancel={voiceInput.cancel}
                 />
                 {isVoiceInputPresented ? (
@@ -1270,16 +1301,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {voicePresentation.showsSend ? (
                   draftAction
                 ) : (
-                  <ComposerDictationPrimaryAction
+                  <ComposerDictationConfirmAction
                     ref={dictationFinishRef}
-                    size={rowControlSize}
-                    state={voiceInput.state}
                     presentation={voicePresentation}
-                    isAvailable={voiceInput.isAvailable}
-                    disabled={isSubmissionLocked}
-                    onStart={startDictation}
-                    onConfirm={voiceInput.stop}
-                    onCancel={voiceInput.cancel}
+                    confirmation={voiceInput.sendsVoiceMessage ? "sendsVoiceMessage" : "submits"}
+                    disabled={!canSubmitDraft}
+                    onConfirm={voiceInput.stopAndSubmit}
                   />
                 )}
               </ComposerToolbarRow>

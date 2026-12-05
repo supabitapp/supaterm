@@ -27,6 +27,7 @@ import { Spinner } from "../ui/spinner";
 import { ComposerBanner, type ComposerBannerVariant } from "./ComposerBanner";
 import { resolveThreadOutboxStatus, type ThreadOutboxStatus } from "./ThreadOutboxControl.logic";
 import { useThreadOutboxVisibility } from "./useThreadOutboxVisibility";
+import { formatVoiceDuration } from "../../speech/formatVoiceDuration";
 
 const STATUS_HEADERS = {
   failed: {
@@ -99,7 +100,7 @@ export function ThreadOutboxControl({
     editLatest(repeat) {
       const latest = pending.at(-1);
       if (!latest) return false;
-      if (!repeat && !busy && canChangeEntry(latest)) void act(() => props.onEditMessage(latest));
+      if (!repeat && !busy && canEditEntry(latest)) void act(() => props.onEditMessage(latest));
       return true;
     },
   }));
@@ -125,7 +126,6 @@ export function ThreadOutboxControl({
         <ComposerBanner.Scroll className="max-h-56">
           <ComposerBanner.Children render={<ol />}>
             {pending.map((entry) => {
-              const canChange = canChangeEntry(entry);
               const isEditing = props.editingMessageId === entry.id;
               const deliveryError = webThreadOutbox.isSending(entry.id) ? null : entry.error;
               return (
@@ -144,10 +144,14 @@ export function ThreadOutboxControl({
                             <T>Editing:</T>{" "}
                           </span>
                         ) : null}
-                        {replaceComposerContextReferences(
-                          entry.payload.input.message.text,
-                          (reference) => reference.label,
-                        ) || gt`Attachment`}
+                        {entry.payload.voice
+                          ? gt`Voice message · ${{
+                              duration: formatVoiceDuration(entry.payload.voice.durationMs),
+                            }}`
+                          : replaceComposerContextReferences(
+                              entry.payload.input.message.text,
+                              (reference) => reference.label,
+                            ) || gt`Attachment`}
                       </span>
                       {deliveryError ? (
                         <span className="block text-muted-foreground">{deliveryError}</span>
@@ -197,7 +201,7 @@ export function ThreadOutboxControl({
                         size="icon-xs"
                         variant="ghost-muted"
                         aria-label={gt`Edit pending message`}
-                        disabled={busy || !canChangeEntry(entry) || props.editingMessageId !== null}
+                        disabled={busy || !canEditEntry(entry) || props.editingMessageId !== null}
                         onClick={() => {
                           void act(() => props.onEditMessage(entry));
                         }}
@@ -210,7 +214,7 @@ export function ThreadOutboxControl({
                         size="icon-xs"
                         variant="ghost-muted"
                         aria-label={gt`Cancel pending message`}
-                        disabled={busy || !canChange}
+                        disabled={busy || !canCancelEntry(entry)}
                         onClick={() => {
                           void act(async () => {
                             await cancelThreadOutboxTurn(entry);
@@ -253,4 +257,12 @@ export function ThreadOutboxControl({
 
 function canChangeEntry(entry: PendingThreadTurn) {
   return !entry.attempted || entry.status === "failed";
+}
+
+function canCancelEntry(entry: PendingThreadTurn) {
+  return canChangeEntry(entry) || entry.payload.voice !== undefined;
+}
+
+function canEditEntry(entry: PendingThreadTurn) {
+  return canChangeEntry(entry) && entry.payload.voice === undefined;
 }

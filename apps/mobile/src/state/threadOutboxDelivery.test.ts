@@ -33,6 +33,8 @@ const harness = vi.hoisted(() => ({
   removeOutboxMessage: vi.fn(async (_message: QueuedThreadMessage) => undefined),
   writeOutboxMessage: vi.fn(async (_message: QueuedThreadMessage) => undefined),
   prepareTurnAttachments: vi.fn<typeof import("../lib/attachmentUpload").prepareTurnAttachments>(),
+  audioExists: true,
+  releaseRecordings: vi.fn(async () => undefined),
   draftFile: (() => {
     let document = "";
     let writeError: Error | null = null;
@@ -90,6 +92,22 @@ vi.mock("../lib/attachmentUpload", () => ({
   prepareTurnAttachments: harness.prepareTurnAttachments,
 }));
 vi.mock("./composer-attachment-uploads", () => ({ uploadComposerAttachmentShared: vi.fn() }));
+
+vi.mock("./thread-outbox-audio", () => ({
+  queuedVoiceRecordingFile: async (messageId: string, voice: { readonly extension: string }) => ({
+    exists: harness.audioExists,
+    uri: `file:///documents/thread-outbox-audio/${messageId}${voice.extension}`,
+  }),
+  releaseUnusedQueuedVoiceRecordings: harness.releaseRecordings,
+}));
+
+vi.mock("../features/voice-input/voiceDestination", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    queuedVoiceTranscriptionInputsAtom: Atom.make({}),
+    resolveQueuedVoiceTranscriber: () => ({ status: "wait" }),
+  };
+});
 
 vi.mock("./projects", () => ({ environmentProjects: {} }));
 
@@ -180,10 +198,12 @@ import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
   completeQueuedMessageDelivery,
   type DeliveryRetry,
+  holdQueuedMessage,
   prepareQueuedMessageAttachments,
   recoverEditedCreationAfterDelivery,
   removeAcknowledgedExistingThreadMessage,
   restoreRejectedQueuedMessage,
+  transcribeQueuedVoiceMessage,
 } from "./threadOutboxDelivery";
 
 function queuedMessage(input: {
@@ -253,6 +273,8 @@ afterEach(() => {
   harness.removeOutboxMessage.mockClear();
   harness.writeOutboxMessage.mockReset();
   harness.prepareTurnAttachments.mockReset();
+  harness.releaseRecordings.mockClear();
+  harness.audioExists = true;
 });
 
 /** True once a delivery step handled its message, false when it asks to retry. */
@@ -1421,6 +1443,91 @@ describe("thread outbox recovery rollback", () => {
 
       expect(composerDrafts.getComposerDraftSnapshot(draftKey).text).toBe("typed offline, again");
       expect(remainingMessages()).toEqual([message]);
+    }),
+  );
+});
+
+describe("queued voice message transcription", () => {
+  const voiceMessage = (): QueuedThreadMessage => ({
+    ...queuedMessage({ messageId: "voice-1", text: "" }),
+    dispatchMode: "queue",
+    voice: { durationMs: 3_000, language: "en-US", extension: ".m4a" },
+  });
+  const transcriber = (transcribe: (uri: string) => Promise<string>) => ({
+    prepare: async () => ({ locale: "en-US", transcribe }),
+  });
+  const enqueue = (message: QueuedThreadMessage) =>
+    Effect.promise(() => harness.manager.enqueue(message));
+
+  it.effect(
+    "replaces the recording with its transcript under the same ids, then drops the audio",
+    () =>
+      Effect.gen(function* () {
+        const message = voiceMessage();
+        yield* enqueue(message);
+        const transcribe = vi.fn(async (_uri: string) => "ship it");
+
+        expect(yield* handled(transcribeQueuedVoiceMessage(message, transcriber(transcribe)))).toBe(
+          true,
+        );
+
+        expect(transcribe.mock.calls.map(([uri]) => uri)).toEqual([
+          "file:///documents/thread-outbox-audio/voice-1.m4a",
+        ]);
+        const { voice: _, ...text } = message;
+        expect(remainingMessages()).toEqual([{ ...text, text: "ship it" }]);
+        expect(harness.releaseRecordings).toHaveBeenCalledOnce();
+      }),
+  );
+
+  it.effect("holds a silent or missing recording for the user and keeps its audio", () =>
+    Effect.gen(function* () {
+      const silent = voiceMessage();
+      yield* enqueue(silent);
+      yield* transcribeQueuedVoiceMessage(
+        silent,
+        transcriber(async () => " "),
+      );
+      expect(remainingMessages()).toEqual([{ ...silent, failure: "No speech was detected." }]);
+
+      appAtomRegistry.set(harness.manager.queuedMessagesByThreadKeyAtom, {});
+      harness.audioExists = false;
+      const missing = { ...voiceMessage(), messageId: MessageId.make("voice-2") };
+      yield* enqueue(missing);
+      const transcribe = vi.fn(async (_uri: string) => "never");
+      yield* transcribeQueuedVoiceMessage(missing, transcriber(transcribe));
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(remainingMessages()).toEqual([
+        { ...missing, failure: "The recording is missing. Record it again." },
+      ]);
+      expect(harness.releaseRecordings).not.toHaveBeenCalled();
+    }),
+  );
+
+  it.effect("retries a dropped request without touching the queued recording", () =>
+    Effect.gen(function* () {
+      const message = voiceMessage();
+      yield* enqueue(message);
+      const dropped = transcribeQueuedVoiceMessage(
+        message,
+        transcriber(async () => {
+          throw new Error("Socket is not connected");
+        }),
+      );
+
+      expect(yield* handled(dropped)).toBe(false);
+      expect(remainingMessages()).toEqual([message]);
+    }),
+  );
+
+  it.effect("holds a recording whose transcription choice is gone", () =>
+    Effect.gen(function* () {
+      const message = voiceMessage();
+      yield* enqueue(message);
+      yield* holdQueuedMessage(message, "Your transcription choice changed.");
+      expect(remainingMessages()).toEqual([
+        { ...message, failure: "Your transcription choice changed." },
+      ]);
     }),
   );
 });

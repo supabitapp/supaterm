@@ -17,11 +17,12 @@ import type {
   SpeechBenchmarkTier,
 } from "@supaterm/contracts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
+import { unlock } from "cuelume";
 import { chooseSetupSpeechModel } from "@supaterm/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { msg, useGT } from "gt-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { toastManager } from "../components/ui/toast";
@@ -33,6 +34,7 @@ import {
 } from "../hooks/useSettings";
 import { useEnvironment } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
@@ -40,9 +42,10 @@ import { useAudioChoice } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
+  SILENT_ACTIVITY,
   useRetainedVoiceInputSession,
-  useVoiceInputSessionActivity,
   useVoiceInputSessionSnapshot,
+  type VoiceInputSession,
   type VoiceInputTarget,
 } from "./voiceInputSession";
 
@@ -70,6 +73,18 @@ function probeSpeechStatus(prepared: PreparedConnection, refresh = false) {
     if (statusProbes.get(prepared) === probe) statusProbes.delete(prepared);
   });
   return probe;
+}
+
+export type SpeechActivity = Pick<VoiceInputSession, "subscribeActivity" | "getActivity">;
+
+const SILENT_SPEECH_ACTIVITY: SpeechActivity = {
+  subscribeActivity: () => () => {},
+  getActivity: () => SILENT_ACTIVITY,
+};
+
+/** Re-renders on every microphone level; a meter alone should subscribe to `activity` directly. */
+export function useSpeechActivity(activity: SpeechActivity) {
+  return useSyncExternalStore(activity.subscribeActivity, activity.getActivity);
 }
 
 type DraftInput = {
@@ -143,6 +158,7 @@ export function useVoiceTranscriptionDestination() {
     ] === true;
   return {
     ...(hydrated && choice === null ? { offerFirstRunSetup: true } : {}),
+    ...(hydrated && grant ? { audioDestination: grant.destination } : {}),
     environmentId,
     ...(device ? { device: true, onDevice: appleSpeechAvailable } : {}),
     ...(provider ? { cloudProvider: provider } : {}),
@@ -208,7 +224,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
-  const activity = useVoiceInputSessionActivity(session, input.ownerKey);
+  const activity: SpeechActivity = owns && session ? session : SILENT_SPEECH_ACTIVITY;
   const state = owns ? snapshot.state : IDLE_VOICE_STATE;
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
@@ -385,6 +401,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const start = useStableCallback(async () => {
     if (latestRef.current.input.disabled || (setup.open && setup.downloading)) return;
+    // The start cue plays after the microphone opens, outside this gesture.
+    void unlock();
     if (!grantId) {
       if (destination.offerFirstRunSetup && latestRef.current.input.offerSetup !== false)
         await navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
@@ -519,13 +537,29 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         (prepared !== null &&
           (cloudProvider !== undefined ||
             (status?.prepared === prepared && status.value?.supported !== false)));
+  const recordable =
+    typeof navigator !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof AudioWorkletNode !== "undefined";
+  const unavailable = !recordable
+    ? { reason: m(msg("Voice input needs HTTPS or localhost.")), opensSettings: false }
+    : busyElsewhere
+      ? { reason: m(msg("Another draft is recording.")), opensSettings: false }
+      : destinationReady || grantId === null
+        ? null
+        : destination.device
+          ? { reason: m(msg("Apple Speech is not available on this Mac.")), opensSettings: true }
+          : currentStatus?.supported === false
+            ? { reason: currentStatus.reason, opensSettings: true }
+            : prepared === null
+              ? {
+                  reason: m(msg("Voice input is unavailable until its environment reconnects.")),
+                  opensSettings: false,
+                }
+              : null;
   return {
-    available:
-      destinationReady &&
-      !busyElsewhere &&
-      typeof navigator !== "undefined" &&
-      Boolean(navigator.mediaDevices?.getUserMedia) &&
-      typeof AudioWorkletNode !== "undefined",
+    available: destinationReady && !busyElsewhere && recordable,
+    unavailable,
     status: currentStatus,
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
@@ -550,15 +584,20 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       },
     },
     state,
-    preview:
-      state.phase === "recording" || state.phase === "transcribing" ? activity.preview : null,
-    level: activity.level,
+    activity,
     recordingStartedAt: owns ? snapshot.recordingStartedAt : null,
     preparing: state.phase === "preparing",
     blocksSubmission: voiceInputBlocksSubmission(state),
     freezesEditor: voiceInputBlocksSubmission(state),
     start,
     submitAfterDictation,
+    send: useStableCallback((deliver: (message: OutboxVoice) => Promise<void>) => {
+      const audioDestination = destination.audioDestination;
+      if (!owns || !session || !audioDestination) return Promise.resolve();
+      return session.send(latestRef.current.input.ownerKey, (recording) =>
+        deliver({ ...recording, destination: audioDestination }),
+      );
+    }),
     stop: useStableCallback(() => (owns && session ? session.stop() : Promise.resolve())),
     cancel: useStableCallback(() => {
       startRequestRef.current += 1;

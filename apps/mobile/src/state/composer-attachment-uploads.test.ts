@@ -184,6 +184,13 @@ vi.mock("@supaterm/client-runtime/state/runtime", async (importOriginal) => {
     },
   };
 });
+vi.mock("../features/voice-input/voiceDestination", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    queuedVoiceTranscriptionInputsAtom: Atom.make({}),
+    resolveQueuedVoiceTranscriber: () => ({ status: "wait" }),
+  };
+});
 vi.mock("./use-thread-outbox", async () => {
   const { Atom } = await import("effect/reactivity");
   return {

@@ -11,7 +11,7 @@ import {
 } from "@supaterm/contracts";
 import type { ThreadOutboxEntry } from "./threadOutboxDelivery";
 import { DraftId } from "../composerDraftStore";
-import type { OutboxTurn } from "./threadOutboxSchema";
+import type { OutboxTurn, OutboxVoice } from "./threadOutboxSchema";
 
 const harness = vi.hoisted(() => ({
   records: new Map<string, ThreadOutboxEntry<OutboxTurn>>(),
@@ -19,6 +19,7 @@ const harness = vi.hoisted(() => ({
   verify: vi.fn(),
   marked: vi.fn(),
   finalized: vi.fn(),
+  transcribe: vi.fn(),
   online: false,
   existingThread: false,
   archivedThread: false,
@@ -107,6 +108,9 @@ vi.mock("./vcs", () => ({ fetchVcsRefs: { label: "refs" } }));
 vi.mock("./session", () => ({
   readPreparedConnection: () => ({ httpBaseUrl: "https://environment.example" }),
 }));
+vi.mock("../speech/queuedVoiceTranscriber", () => ({
+  queuedVoiceTranscriber: { transcribe: harness.transcribe, cleanUp: () => null },
+}));
 vi.mock("../lib/utils", () => ({
   randomUUID: () => "generated-command",
   newThreadId: () => ThreadId.make("replacement-thread"),
@@ -184,6 +188,30 @@ function worktreeTarget() {
         },
       },
     },
+  };
+}
+
+function voiceTarget(destination: OutboxVoice["destination"]) {
+  const original = target();
+  const voice: OutboxVoice = {
+    audio: new Blob([new Uint8Array(64)]),
+    durationMs: 1,
+    locale: "en-US",
+    grantId: "grant",
+    destination,
+    transcription: {
+      speechLanguage: "auto",
+      speechTranslateToEnglish: false,
+      speechCustomWords: [],
+      speechRemoveFillerWords: true,
+      speechSilenceFiltering: true,
+    },
+    cleanup: null,
+  };
+  return {
+    ...original,
+    input: { ...original.input, message: { ...original.input.message, text: "" } },
+    voice,
   };
 }
 
@@ -605,6 +633,53 @@ describe("web thread outbox delivery", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("transcribes a voice message once, keeps the transcript, and sends it as text", async () => {
+    harness.online = true;
+    harness.transcribe.mockResolvedValue(" Ship the fix ");
+    harness.run.mockResolvedValue(AsyncResult.fail({ _tag: "RpcClientError" }));
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(
+      voiceTarget({ kind: "environment", environmentId: EnvironmentId.make("environment") }),
+    );
+    await webThreadOutbox.drain();
+    const saved = harness.records.get("message");
+    if (!saved) throw new Error("Expected the retained pending message");
+    expect(saved.status).toBe("pending");
+    expect(saved.payload.voice).toBeUndefined();
+    expect(saved.payload.input.message.text).toBe("Ship the fix");
+
+    vi.resetModules();
+    harness.run.mockResolvedValue(AsyncResult.success({ sequence: 1 }));
+    harness.records.set("message", { ...saved, retryAt: 0 });
+    await (await import("./threadOutbox")).webThreadOutbox.drain();
+    expect(harness.transcribe).toHaveBeenCalledOnce();
+    expect(harness.run).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { label: "send" },
+      expect.objectContaining({
+        input: expect.objectContaining({
+          commandId: "stable-command",
+          message: expect.objectContaining({ text: "Ship the fix" }),
+        }),
+      }),
+      expect.anything(),
+    );
+    expect(harness.records.has("message")).toBe(false);
+  });
+
+  it("holds a voice message its destination could not hear for the user to retry or discard", async () => {
+    harness.online = true;
+    harness.transcribe.mockResolvedValue("   ");
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(voiceTarget({ kind: "device" }));
+    await webThreadOutbox.drain();
+    const held = harness.records.get("message");
+    expect(held?.status).toBe("failed");
+    expect(held?.error).toBe("No speech was detected in this recording.");
+    expect(held?.payload.voice?.audio).toBeInstanceOf(Blob);
+    expect(harness.run).not.toHaveBeenCalled();
   });
 
   it("retains an oversized attachment as a failed pending message", async () => {

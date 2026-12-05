@@ -10,7 +10,10 @@ import {
   type PreviewAnnotationPayload,
 } from "@supaterm/contracts";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
-import { type ComposerDispatchMode } from "@supaterm/client-runtime/state/composer-dispatch";
+import {
+  outboxDispatchMode,
+  type ComposerDispatchMode,
+} from "@supaterm/client-runtime/state/composer-dispatch";
 import {
   type ComposerImageAttachment,
   checkoutPullRequestUrlToLink,
@@ -33,6 +36,7 @@ import {
   buildExpiredTerminalContextToastCopy,
   deriveComposerSendState,
   formatOutgoingPrompt,
+  freshTurnDispatchMode,
   mergeDirectPreviewAnnotation,
   planComposerTurn,
   sendTitleFallbackLabels,
@@ -54,7 +58,8 @@ import {
   sendApprovalFeedback,
 } from "@supaterm/client-runtime/state/thread-requests";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
-import { enqueueThreadOutboxTurns } from "../../state/threadOutbox";
+import { enqueueThreadOutboxTurn, enqueueThreadOutboxTurns } from "../../state/threadOutbox";
+import type { OutboxVoice } from "../../state/threadOutboxSchema";
 import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
@@ -1227,6 +1232,40 @@ export function useComposerSend(input: ComposerSendInput) {
     sendInFlightRef.current = false;
   };
 
+  /**
+   * Bound when Send is pressed on a recording that is the whole message, so it keeps this
+   * thread, model and modes; the outbox transcribes it through its destination and sends the text.
+   */
+  const prepareVoiceSend = (dispatchMode: ComposerDispatchMode) => {
+    const sendCtx = composerRef.current?.getSendContext();
+    if (!activeThread || !isServerThread || isLocalDraftThread || !sendCtx) return null;
+    const freshArm = freshSessionAvailable ? readFreshSessionArm(routeThreadKey) : undefined;
+    const input = {
+      threadId: activeThread.id,
+      message: { messageId: newMessageId(), role: "user" as const, text: "", attachments: [] },
+      modelSelection: sendCtx.selectedModelSelection,
+      runtimeMode,
+      interactionMode: sendCtx.interactionMode,
+      dispatchMode: outboxDispatchMode({
+        dispatchMode: freshTurnDispatchMode(dispatchMode, freshArm !== undefined),
+        setupRunning: sendQueuesBehindSetup,
+        deferredSteering,
+      }),
+      ...(freshArm === undefined ? {} : { freshContext: true }),
+      createdAt: new Date().toISOString(),
+    };
+    const branch = localCheckoutBranchMismatch?.currentBranch;
+    return async (voice: OutboxVoice) => {
+      await enqueueThreadOutboxTurn({
+        environmentId,
+        input,
+        voice,
+        ...(branch === undefined ? {} : { branch }),
+      });
+      if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
+    };
+  };
+
   const onSendLatest = useStableCallback(onSend);
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
     const refresh =
@@ -1248,5 +1287,9 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
-  return { onSend: onSendWithRouting, awaitingLayout: awaitingLayoutFor === routeThreadKey };
+  return {
+    onSend: onSendWithRouting,
+    prepareVoiceSend,
+    awaitingLayout: awaitingLayoutFor === routeThreadKey,
+  };
 }

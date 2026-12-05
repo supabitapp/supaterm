@@ -4,8 +4,7 @@ import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export type VoiceComposerPresentation = {
-  readonly leadingAction: "cancel" | null;
-  readonly trailingAction: "mic" | "confirm";
+  readonly leadingAction: "cancel" | "stop" | null;
   readonly showsSend: boolean;
   readonly statusKind: "active" | "error" | null;
   readonly statusLabel: string | null;
@@ -21,7 +20,6 @@ export function resolveVoiceComposerPresentation(
     case "idle":
       return {
         leadingAction: null,
-        trailingAction: "mic",
         showsSend: true,
         statusKind: null,
         statusLabel: null,
@@ -30,7 +28,6 @@ export function resolveVoiceComposerPresentation(
     case "error":
       return {
         leadingAction: null,
-        trailingAction: "mic",
         showsSend: true,
         statusKind: "error",
         statusLabel: state.error,
@@ -39,7 +36,6 @@ export function resolveVoiceComposerPresentation(
     case "preparing":
       return {
         leadingAction: "cancel",
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(msg({ context: "voice input status" })`Preparing`),
@@ -48,8 +44,7 @@ export function resolveVoiceComposerPresentation(
     case "recording": {
       const seconds = Math.max(0, Math.floor(elapsedSeconds));
       return {
-        leadingAction: "cancel",
-        trailingAction: "confirm",
+        leadingAction: "stop",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(
@@ -62,10 +57,17 @@ export function resolveVoiceComposerPresentation(
     case "post-processing":
       return {
         leadingAction: "cancel",
-        trailingAction: "confirm",
         showsSend: false,
         statusKind: "active",
         statusLabel: resolve(msg({ context: "voice input status" })`Transcribing`),
+        confirmationEnabled: false,
+      };
+    case "sending":
+      return {
+        leadingAction: null,
+        showsSend: false,
+        statusKind: "active",
+        statusLabel: resolve(msg({ context: "voice input status" })`Saving`),
         confirmationEnabled: false,
       };
   }

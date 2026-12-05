@@ -16,7 +16,7 @@ import { toastManager } from "~/components/ui/toast";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useDictationShortcut, type DictationKeyHandlers } from "~/speech/useDictationShortcut";
-import { useEnvironmentSpeechInput } from "~/speech/useEnvironmentSpeechInput";
+import { useEnvironmentSpeechInput, useSpeechActivity } from "~/speech/useEnvironmentSpeechInput";
 import { useProject, useThreadShell } from "~/state/entities";
 import { previewBridge } from "./previewBridge";
 
@@ -90,16 +90,19 @@ export function PreviewAnnotationSpeech({
     ownsFocus: () => guestFocused.current,
     subscribeKeys,
   });
-  const { available, state, preview, freezesEditor, blocksSubmission, level } = speech;
+  const { available, state, freezesEditor, blocksSubmission } = speech;
+  const activity = useSpeechActivity(speech.activity);
+  const preview =
+    state.phase === "recording" || state.phase === "transcribing" ? activity.preview : null;
   const voiceState = {
     tabId,
     sessionId: config.sessionId,
     available,
-    phase: state.phase,
+    phase: state.phase === "sending" ? "transcribing" : state.phase,
     errorAction: state.errorAction,
     status: resolveSpeechPresentation(state, null, messages).status,
     preview: preview ? preview.committed + preview.tentative : null,
-    level,
+    level: activity.level,
     shortcutLabel,
     freezesEditor,
     blocksSubmission,

@@ -28,6 +28,7 @@ import { useEnvironments, type EnvironmentPresentation } from "../../state/envir
 import {
   chooseVoiceDestination,
   cloudVoiceConnectionAtom,
+  localVoiceTranscriberAtom,
   voiceConnectionAtom,
   voiceGrantAtom,
   hasEnvironmentVoiceCapture,
@@ -41,10 +42,7 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
-import {
-  deviceMicrophoneOrder,
-  localVoiceTranscriberAtom,
-} from "../voice-input/VoiceInputProvider";
+import { deviceMicrophoneOrder } from "../voice-input/VoiceInputProvider";
 
 type MicrophonePermission = "checking" | "granted" | "ask" | "denied";
 

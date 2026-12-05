@@ -2,6 +2,7 @@ import {
   postProcessEnvironmentTranscript,
   VoiceInputController,
   voiceInputBlocksSubmission,
+  voiceInputCue,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
@@ -25,6 +26,7 @@ import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
@@ -32,6 +34,7 @@ import {
 } from "./browserVoiceInput";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
+import { playVoiceInputCue } from "./voiceInputCues";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 
@@ -86,7 +89,11 @@ type SessionKey = {
   readonly cloudModel: CloudSpeechModelId | undefined;
 };
 
-const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
+type RecordingOptions = Pick<OutboxVoice, "transcription" | "cleanup">;
+
+const FLOAT32_PCM_16KHZ_BYTES_PER_MS = 64;
+
+export const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
 
 function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
@@ -122,6 +129,7 @@ export class VoiceInputSession {
   private readonly listeners = new Set<() => void>();
   private readonly activityListeners = new Set<() => void>();
   private disposed = false;
+  private recordingOptions: RecordingOptions | null = null;
   private onSpeechStatus: ((status: EnvironmentSpeechStatus) => void) | undefined;
 
   constructor(key: SessionKey) {
@@ -163,7 +171,7 @@ export class VoiceInputSession {
               }
             : null,
         };
-        return {
+        const transcription: SpeechTranscriptionOptions = {
           speechLanguage: settings.speechLanguage,
           speechTranslateToEnglish: settings.speechTranslateToEnglish,
           speechCustomWords,
@@ -172,6 +180,12 @@ export class VoiceInputSession {
           ...(cue.trim() ? { speechCorrectionWord: cue } : {}),
           speechSilenceFiltering: settings.speechSilenceFiltering,
         };
+        const { cleanup } = recordingPreferences;
+        this.recordingOptions = {
+          transcription,
+          cleanup: cleanup && cleanupGrant ? { options: cleanup, grantId: cleanupGrant } : null,
+        };
+        return transcription;
       },
       getMicrophoneId: chooseRecordingMicrophone,
       onLevel: (level: number) => this.publishActivity({ ...this.activity, level }),
@@ -251,6 +265,8 @@ export class VoiceInputSession {
       },
       onStateChange: (state) => {
         if (this.disposed) return;
+        const cue = voiceInputCue(this.snapshot.state.phase, state.phase);
+        if (cue) playVoiceInputCue(cue);
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
         this.publish({ ...this.snapshot, state, recordingStartedAt });
@@ -302,6 +318,7 @@ export class VoiceInputSession {
       this.target?.ownerKey !== target.ownerKey;
     if (busyElsewhere) return Promise.resolve();
     this.pendingSubmission = null;
+    this.recordingOptions = null;
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
     this.publishActivity(SILENT_ACTIVITY);
@@ -335,6 +352,33 @@ export class VoiceInputSession {
 
   stop(): Promise<void> {
     return this.controller.stop();
+  }
+
+  /** Hands the recording to `deliver` as a voice message instead of transcribing it into the draft. */
+  send(
+    ownerKey: string,
+    deliver: (recording: Omit<OutboxVoice, "destination">) => Promise<void>,
+  ): Promise<void> {
+    if (
+      this.disposed ||
+      this.target?.ownerKey !== ownerKey ||
+      this.controller.currentState.phase !== "recording"
+    )
+      return Promise.resolve();
+    this.pendingSubmission = null;
+    const options = this.recordingOptions;
+    const { grantId } = this.key;
+    return this.controller.send(async ({ uri, locale }) => {
+      if (!options) throw new Error("The recording has no transcription options.");
+      const audio = await (await fetch(uri)).blob();
+      await deliver({
+        audio,
+        durationMs: Math.round(audio.size / FLOAT32_PCM_16KHZ_BYTES_PER_MS),
+        locale,
+        grantId,
+        ...options,
+      });
+    });
   }
 
   cancel(): void {
@@ -457,20 +501,6 @@ export function useVoiceInputSessionSnapshot(
   return useSyncExternalStore(
     session?.subscribe ?? noSubscription,
     session ? session.getSnapshot : () => IDLE_SNAPSHOT,
-  );
-}
-
-export function useVoiceInputSessionActivity(
-  session: VoiceInputSession | null,
-  ownerKey: string | null,
-): VoiceInputSessionActivity {
-  // Activity changes many times a second, so only the owning editor reads it.
-  const owns = useSyncExternalStore(
-    session?.subscribe ?? noSubscription,
-    () => session !== null && ownerKey !== null && session.ownerKey === ownerKey,
-  );
-  return useSyncExternalStore(owns && session ? session.subscribeActivity : noSubscription, () =>
-    owns && session ? session.getActivity() : SILENT_ACTIVITY,
   );
 }
 

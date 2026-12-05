@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@supaterm/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@supaterm/client-runtime/errors";
-import { EnvironmentRpcUnavailableError } from "@supaterm/client-runtime/rpc";
+import {
+  EnvironmentRpcUnavailableError,
+  RemoteEnvironmentAuthTimeoutError,
+} from "@supaterm/client-runtime/rpc";
 import {
   CommandId,
   ComposerContextId,
@@ -85,10 +88,12 @@ import {
   resolveThreadOutboxDispatchStep,
   resolveThreadOutboxFailureAction,
   resolveQueuedThreadSettings,
+  resolveQueuedVoiceTranscription,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
   type QueuedThreadMessage,
 } from "./thread-outbox-model";
+import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { createThreadOutboxManager, ThreadOutboxManagerError } from "./thread-outbox-manager";
 import {
   expoThreadOutboxStorage,
@@ -350,17 +355,80 @@ describe("thread outbox", () => {
     expect(() => decodeQueuedThreadMessage({ schemaVersion: 6, ...message })).toThrow();
   });
 
-  it("skips voice and held messages queued by a build that transcribed on the environment", () => {
+  it("round-trips voice messages and held messages, including ones an older build queued", () => {
     const message = queuedMessage({
       messageId: "message-voice",
       createdAt: "2026-10-30T10:00:01.000Z",
     });
-    const voice = { durationMs: 4_200, sizeBytes: 134_444, language: "en-US" };
-    const stored = JSON.parse(JSON.stringify(encodeQueuedThreadMessage(message)));
+    const voiceMessage: QueuedThreadMessage = {
+      ...message,
+      text: "",
+      voice: {
+        durationMs: 4_200,
+        language: "en-US",
+        extension: ".m4a",
+        destination: { kind: "environment", environmentId: EnvironmentId.make("environment-1") },
+      },
+    };
+    const roundTrip = (value: QueuedThreadMessage) =>
+      decodeQueuedThreadMessage(JSON.parse(JSON.stringify(encodeQueuedThreadMessage(value))));
+    expect(roundTrip(voiceMessage)).toEqual(voiceMessage);
+    expect(roundTrip({ ...message, failure: "Not sent." })).toEqual({
+      ...message,
+      failure: "Not sent.",
+    });
 
-    expect(decodeQueuedThreadMessage(stored)).toEqual(message);
-    expect(decodeQueuedThreadMessage({ ...stored, text: "", voice })).toBeNull();
-    expect(decodeQueuedThreadMessage({ ...stored, failure: "Not sent." })).toBeNull();
+    const stored = JSON.parse(JSON.stringify(encodeQueuedThreadMessage(message)));
+    const legacyVoice = {
+      durationMs: 4_200,
+      sizeBytes: 134_444,
+      language: "en-US",
+      streamedUploadId: "dictation-1",
+    };
+    expect(decodeQueuedThreadMessage({ ...stored, text: "", voice: legacyVoice })).toEqual({
+      ...message,
+      text: "",
+      voice: { durationMs: 4_200, language: "en-US", extension: ".wav" },
+      failure: "Recorded before an update, so it wasn't sent. Try again or discard it.",
+    });
+  });
+
+  it("resolves a queued recording's transcription into text, a hold, or a retry", () => {
+    const message: QueuedThreadMessage = {
+      ...queuedMessage({ messageId: "voice-1", createdAt: "2026-10-30T10:00:01.000Z" }),
+      text: "",
+      voice: { durationMs: 1_000, language: "en-US", extension: ".m4a" },
+      failure: "No speech was detected.",
+    };
+    const { voice: _, failure: __, ...text } = message;
+    const hold = (failure: string) => ({ step: "hold", message: { ...message, failure } });
+
+    expect(resolveQueuedVoiceTranscription(message, { transcript: "  ship it  " })).toEqual({
+      step: "transcribed",
+      message: { ...text, text: "ship it" },
+    });
+    expect(resolveQueuedVoiceTranscription(message, { transcript: " " })).toEqual(
+      hold("No speech was detected."),
+    );
+    expect(
+      resolveQueuedVoiceTranscription(message, {
+        error: new VoiceTranscriptionError({ code: "unavailable", message: "No model." }),
+      }),
+    ).toEqual(hold("No model."));
+    for (const error of [
+      new RemoteEnvironmentAuthTimeoutError({
+        requestUrl: "https://environment.test/api/voice/transcribe",
+        timeoutMs: 130_000,
+      }),
+      new Error("Socket is not connected"),
+    ]) {
+      expect(resolveQueuedVoiceTranscription(message, { error })).toEqual({ step: "retry" });
+    }
+    const refused = Object.assign(new Error("refused"), {
+      _tag: "RemoteEnvironmentAuthFetchError",
+      cause: { _tag: "EnvironmentInternalError" },
+    });
+    expect(resolveQueuedVoiceTranscription(message, { error: refused })).toEqual(hold("refused"));
   });
 
   it("loads a schema v3 file without rewriting it eagerly", async () => {

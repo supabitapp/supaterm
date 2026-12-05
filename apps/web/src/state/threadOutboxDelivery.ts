@@ -55,6 +55,8 @@ export function createBrowserThreadOutbox<Payload>(options: {
     savePayload: (payload: Payload) => Promise<void>,
   ) => Promise<void>;
   readonly shouldRetry?: (error: unknown) => boolean;
+  /** An attempted entry that has reached nothing yet, so cancelling it loses no sent work. */
+  readonly canCancelAttempted?: (entry: ThreadOutboxEntry<Payload>) => boolean;
 }) {
   const queueOrder = (a: ThreadOutboxEntry<Payload>, b: ThreadOutboxEntry<Payload>) =>
     a.createdAt.localeCompare(b.createdAt) || a.position - b.position;
@@ -176,6 +178,7 @@ export function createBrowserThreadOutbox<Payload>(options: {
   async function withChangeableEntry(
     id: string,
     action: (entry: ThreadOutboxEntry<Payload>) => Promise<boolean>,
+    allowAttempted: (entry: ThreadOutboxEntry<Payload>) => boolean = () => false,
   ) {
     await load();
     const candidate = getEntries().find((entry) => entry.id === id);
@@ -184,7 +187,11 @@ export function createBrowserThreadOutbox<Payload>(options: {
       (await options.storage.withLock(`message:${id}`, async () => {
         await reload();
         const live = getEntries().find((entry) => entry.id === id);
-        if (!live || live.status === "delivered" || (live.attempted && live.status !== "failed"))
+        if (
+          !live ||
+          live.status === "delivered" ||
+          (live.attempted && live.status !== "failed" && !allowAttempted(live))
+        )
           return false;
         return action(live);
       })) ?? false
@@ -264,7 +271,14 @@ export function createBrowserThreadOutbox<Payload>(options: {
   }
 
   function cancel(id: string) {
-    return mutate(id, () => null);
+    return withChangeableEntry(
+      id,
+      async () => {
+        await remove(id);
+        return true;
+      },
+      (entry) => options.canCancelAttempted?.(entry) ?? false,
+    );
   }
 
   async function deliverScope(scope: string): Promise<number | null> {

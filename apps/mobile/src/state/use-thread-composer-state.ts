@@ -119,6 +119,8 @@ import {
 } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
 import { enqueueThreadOutboxMessage } from "./thread-outbox";
+import { enqueueVoiceThreadOutboxMessage } from "./thread-outbox-audio";
+import type { VoiceMessageRecording } from "../features/voice-input/voiceInputSession";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
 import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
@@ -576,6 +578,61 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     return outboxFollowUpDispatchMode({ followUpAction, setupRunning, deferredSteering });
   };
 
+  /** Queues a recording as the message; it moves into the outbox before it shows as queued. */
+  const onSendVoiceMessage = async (
+    recording: VoiceMessageRecording,
+  ): Promise<MessageId | null> => {
+    const thread = selectedThreadShell;
+    if (!thread || selectedThreadCreation?.outcome?.kind === "failed") return null;
+    const threadKey = scopedThreadKey(thread.environmentId, thread.id);
+    if (
+      selectedEnvironmentRuntime?.connectionState === "connected" &&
+      !readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
+    ) {
+      setThreadComposerError(threadKey, m(msg("This connection cannot control this task.")));
+      return null;
+    }
+    const draft = getComposerDraftSnapshot(threadKey);
+    const dispatchMode = resolveFollowUpDispatchMode(followUpBehavior);
+    const freshContext = isFreshSessionPending(threadKey);
+    const metadata = makeQueuedMessageMetadata();
+    const messageId = MessageId.make(metadata.messageId);
+    clearThreadComposerError(threadKey);
+    if (freshContext) setFreshSessionPending(threadKey, false);
+    return enqueueVoiceThreadOutboxMessage(
+      recording.uri,
+      {
+        environmentId: thread.environmentId,
+        threadId: thread.id,
+        messageId,
+        commandId: CommandId.make(metadata.commandId),
+        text: "",
+        attachments: [],
+        modelSelection: draft.modelSelection ?? thread.modelSelection,
+        runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
+        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+        ...(dispatchMode === null ? {} : { dispatchMode }),
+        ...(freshContext ? { freshContext: true } : {}),
+        createdAt: metadata.createdAt,
+      },
+      {
+        durationMs: recording.durationMs,
+        language: recording.locale,
+        destination: recording.destination,
+      },
+    ).then(
+      () => messageId,
+      (error: unknown) => {
+        if (freshContext) setFreshSessionPending(threadKey, true);
+        setThreadComposerError(
+          threadKey,
+          error instanceof Error ? error.message : m(msg("The recording couldn't be queued.")),
+        );
+        return null;
+      },
+    );
+  };
+
   const onSendMessage = async (
     followUpOverride?: ActiveTurnComposerAction,
     beforeDispatch?: (
@@ -917,6 +974,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     onNativePasteText,
     onRemoveDraftImage,
     onSendMessage,
+    onSendVoiceMessage,
     onUpdateModelSelection,
     onSendCommand,
   };

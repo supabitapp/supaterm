@@ -281,7 +281,7 @@ and use **Attach again** or remove the missing file before sending.
 
 ## Voice input
 
-Dictate into the composer with the microphone button or `ctrl+m` (web and desktop). Audio stays on-device or goes only to an environment or provider you explicitly choose in **Settings → Voice**. See [Voice input](./voice-input.md) for setup, mobile dictation, and microphone priority.
+Dictate into the composer with the microphone button or `ctrl+m` (web and desktop), or press Send while recording to queue the recording as a voice message. Audio stays on-device or goes only to an environment or provider you explicitly choose in **Settings → Voice**. See [Voice input](./voice-input.md) for setup, voice messages, mobile dictation, and microphone priority.
 
 ## Queued messages
 

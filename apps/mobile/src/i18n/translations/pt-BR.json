@@ -1189,6 +1189,7 @@
   "9f7fb2408b2b8d4c": "Não foi possível iniciar a gravação de voz.",
   "1772cf06f647b1bf": "A gravação de voz foi interrompida.",
   "5b8c82da953a2290": "A entrada de voz parou quando o app foi para segundo plano.",
+  "2792ad731e5697e6": "Não foi possível salvar esta gravação.",
   "1d14864a4e15c953": "Não foi possível concluir a gravação de voz.",
   "30ddc1e7b6b674a5": "O rascunho mudou durante a entrada de voz. A transcrição não foi adicionada.",
   "b41988d3bac56d0c": "Nenhuma fala detectada.",
@@ -3560,6 +3561,8 @@
   "0bb45e49433354bd": "Essa mensagem já começou, então a edição foi descartada.",
   "463fcb12d9b63828": "Não foi possível aplicar a seleção de modelo",
   "7e29ccd5cb6fa639": ["A escolha de modelo não foi salva. ", ["detail"]],
+  "51e20ff50ad73c9c": "Gravado antes de uma atualização, por isso não foi enviado. Tente novamente ou descarte.",
+  "87670aef1ce8ba53": "Não foi possível transcrever a gravação.",
   "9d0c24b338fe5036": [
     [
       "term",
@@ -3868,6 +3871,7 @@
     " anexos."
   ],
   "4cbc877d12a5a1c1": "Não foi possível restaurar a mensagem não enviada.",
+  "7ff44c888e31aeb5": "A gravação está faltando. Grave novamente.",
   "ef1c884368ed50a4": "Não foi possível enviar a mensagem.",
   "c47a7c5b9dbf582f": "Não foi possível enviar um anexo.",
   "aed328acd8c92fa5": [
@@ -3945,6 +3949,8 @@
   "ee73f305272c8fa9": "Não foi possível salvar a mensagem da fila",
   "bec1ad1f8e0c8823": "Sua edição continua no editor de mensagens.",
   "38e12614234123c2": "Ela pode já ter começado. Sua edição continua no editor de mensagens.",
+  "f0f7f5a4eeaef43f": "Esta conexão não pode controlar esta tarefa.",
+  "b1b398e7ea8f74c8": "Não foi possível colocar a gravação na fila.",
   "6523120a122f473a": "Contexto demais",
   "52149553c01146a9": ["Inicie uma thread do ", ["provider"], " primeiro"],
   "bae08e8a0a01c39a": "Envie uma mensagem antes de enviar feedback.",
@@ -7668,6 +7674,23 @@
   "4a498d0b15b91d52": "Resposta do usuário necessária",
   "00596c1358bf9e24": "Selecione uma ou mais opções.",
   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
+  "0b89d7a92fa4d815": "Descartar a mensagem de voz?",
+  "ddbf031866b1f558": "A gravação será excluída.",
+  "09499740d3b47159": "Descartar",
+  "98aac825980d3341": "Não foi possível descartar a mensagem",
+  "31e9bdf4cceaa137": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mensagem de voz, ", ["count"], " segundo"],
+        "other": ["Mensagem de voz, ", ["count"], " segundos"]
+      }
+    ]
+  ],
+  "d682717e6913528e": "Tentar enviar novamente",
+  "ae5be1c681a30278": "Descartar mensagem de voz",
+  "7f39645a27bede7d": "Mensagem de voz",
   "870b48c4ace8376f": ["Clone de ", ["name"], " cancelado"],
   "0d56a11efaf66ce6": ["Falha ao clonar ", ["name"]],
   "088489ac757c123b": "Confirmar remoção",
@@ -7894,6 +7917,7 @@
   "a2195e7a986c1341": "Pendente",
   "c2cd1abeed1da46d": "Compactação do contexto",
   "f823c8f5542dedb9": "Enviado pelo Supaterm",
+  "d9fb5f81e4193e31": "Não enviado",
   "c37f986818531665": "Editar mensagem pendente",
   "ded43a280aed9f20": "Abrir thread",
   "5097fdc4275cdf52": "Automação",
@@ -8821,7 +8845,11 @@
   ],
   "d1c32e217a2344a5": "Verificando as transcrições dos provedores…",
   "a3edb5a4f8bb2dce": "Dispensar erro da entrada de voz",
+  "da12a7736df87ba2": "Descartar gravação",
+  "763a4bdbcc4f39ec": "Parar o ditado e revisar",
   "e530f384a0d19632": "Cancelar ditado",
+  "ab01fb721831edac": "Enviar mensagem de voz",
+  "db8a2360c73f55e0": "Transcrever e enviar",
   "f03e8cc5b9869a42": "Concluir ditado",
   "27462e1470f4846e": "Preparando a entrada de voz",
   "90a904efa41ed1d8": "Abrir configurações do microfone",
@@ -8834,11 +8862,15 @@
   "048e5d07e2ae001e": "Sua escolha de transcrição mudou.",
   "3c3a60f7ed588826": "Não foi possível ler esta gravação. Tente gravar novamente.",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
+  "57d8825c58640f0c": "Reconecte para transcrever esta gravação.",
   "a10ccb794f8ad2a5": "Instale um modelo de transcrição para este ambiente em Configurações → Voz e tente novamente.",
   "98ea699174c6567f": "Atualize o Supaterm para transcrever em um ambiente.",
+  "e693c8fdcbb8df7b": "Este dispositivo não consegue transcrever mensagens de voz. Escolha um ambiente em Ajustes → Voz.",
+  "b72d493f82dfa6f9": "Sua escolha de transcrição mudou. Tente novamente para usar a atual.",
   "392ddd7038b5cc2b": "Preparando",
   "357e12a1c75e47a0": ["Gravando ", ["time"]],
   "ab3942bf93ba68fc": "Transcrevendo",
+  "546329714158f273": "Salvando",
   "e680f3baa388d993": "Pesquisar issues",
   "a8a98015e8b21e26": "Pesquisar pull requests",
   "2e6d340986340a5d": [["list"], ", trocar de lista"],

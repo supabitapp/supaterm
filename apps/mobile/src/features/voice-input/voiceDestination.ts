@@ -7,7 +7,7 @@ import {
   type CloudSpeechProvider,
   type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
+  VoiceTranscriptionDestination,
 } from "@supaterm/contracts";
 import {
   getEnvironmentSpeechModels,
@@ -18,12 +18,14 @@ import {
   getEnvironmentSpeechStatus,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
+  type VoiceTranscriber,
 } from "@supaterm/client-runtime/voice-input";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import { effectiveSpeechLanguage } from "@supaterm/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
 import { fetch as expoFetch } from "expo/fetch";
@@ -33,6 +35,8 @@ import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
+import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
+import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
@@ -138,8 +142,9 @@ export function runSpeech<A, E>(
     { signal },
   );
 }
+// The connection is read when used, so a recording can start offline and be sent as a voice message.
 function environmentTranscriber(
-  prepared: PreparedConnection,
+  readConnection: () => PreparedConnection | null,
   canSend: () => boolean,
   cloud?: CloudDestination,
 ) {
@@ -148,6 +153,8 @@ function environmentTranscriber(
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
+      const prepared = readConnection();
+      if (!prepared) return "auto";
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
         return "auto";
@@ -182,8 +189,14 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
-    upload: async (pcm, signal) =>
-      (
+    upload: async (pcm, signal) => {
+      const prepared = readConnection();
+      if (!prepared)
+        throw new VoiceTranscriptionError({
+          code: "unavailable",
+          message: m(msg("Reconnect to transcribe this recording.")),
+        });
+      return (
         await runSpeech(
           provider
             ? transcribeCloudPcm(
@@ -203,7 +216,8 @@ function environmentTranscriber(
           signal,
           canSend,
         )
-      ).text,
+      ).text;
+    },
   });
 }
 
@@ -245,23 +259,105 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
+function destinationConnectionAtom(destination: VoiceTranscriptionDestination) {
+  return (destination.kind === "cloud" ? cloudVoiceConnectionAtom : voiceConnectionAtom)(
+    destination.environmentId,
+  );
+}
+
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
   const grant = get(voiceGrantAtom);
   if (!grant) return null;
   const cloud = grant.destination.kind === "cloud" ? grant.destination : undefined;
-  const connectionAtom = (cloud ? cloudVoiceConnectionAtom : voiceConnectionAtom)(
-    grant.destination.environmentId,
-  );
-  const connection = get(connectionAtom);
+  const connectionAtom = destinationConnectionAtom(grant.destination);
   const registry = get.registry;
   return {
-    transcriber:
-      connection &&
-      environmentTranscriber(
-        connection,
-        () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
-        cloud,
-      ),
+    transcriber: hasEnvironmentVoiceCapture
+      ? environmentTranscriber(
+          () => registry.get(connectionAtom),
+          () => registry.get(voiceGrantAtom) === grant,
+          cloud,
+        )
+      : null,
   };
 });
+
+/** "checking" until the first availability probe settles; re-probed on foreground. */
+export const localVoiceTranscriberAtom = makePermissionStatusAtom<
+  VoiceTranscriber | null | "checking"
+>({
+  label: "mobile:voice-input:transcriber",
+  initial: "checking",
+  read: () => getLocalVoiceTranscriber().catch(() => null),
+}).pipe(Atom.keepAlive);
+
+export function currentVoiceDestination(): VoiceTranscriptionDestination | null {
+  return appAtomRegistry.get(voiceGrantAtom)?.destination ?? null;
+}
+
+const sameDestination = Schema.toEquivalence(VoiceTranscriptionDestination);
+
+/** Set while dictation records or transcribes; on-device and local models take one job at a time. */
+export const dictationActiveAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:voice-input:dictation-active"),
+);
+
+/** Everything a queued recording's transcription waits on, so a change wakes delivery. */
+export const queuedVoiceTranscriptionInputsAtom = Atom.make((get) => {
+  const grant = get(voiceGrantAtom);
+  return {
+    grant,
+    grantLoading: get(choice) === undefined && AsyncResult.isInitial(get(storedGrant)),
+    dictating: get(dictationActiveAtom),
+    local: get(localVoiceTranscriberAtom),
+    connection: grant ? get(destinationConnectionAtom(grant.destination)) : null,
+  };
+});
+
+type QueuedVoiceTranscriber =
+  | { readonly status: "ready"; readonly transcriber: VoiceTranscriber }
+  | { readonly status: "wait" }
+  | { readonly status: "unavailable"; readonly message: string };
+
+/**
+ * The transcriber for a recording queued for `destination`: null on this device, absent for
+ * the current choice. A destination the user has since moved away from is never used.
+ */
+export function resolveQueuedVoiceTranscriber(
+  destination: VoiceTranscriptionDestination | null | undefined,
+): QueuedVoiceTranscriber {
+  const { grant, grantLoading, dictating, local, connection } = appAtomRegistry.get(
+    queuedVoiceTranscriptionInputsAtom,
+  );
+  if (grantLoading && destination !== null) return { status: "wait" };
+  const wanted = destination === undefined ? (grant?.destination ?? null) : destination;
+  if (wanted === null) {
+    if (local === "checking" || dictating) return { status: "wait" };
+    return local
+      ? { status: "ready", transcriber: local }
+      : {
+          status: "unavailable",
+          message: m(
+            msg(
+              "This device can't transcribe voice messages. Choose an environment in Settings → Voice.",
+            ),
+          ),
+        };
+  }
+  if (!grant || !sameDestination(grant.destination, wanted)) {
+    return {
+      status: "unavailable",
+      message: m(msg("Your transcription choice changed. Try again to use the current one.")),
+    };
+  }
+  const transcriber = appAtomRegistry.get(voiceRouteAtom)?.transcriber ?? null;
+  if (!transcriber) {
+    return {
+      status: "unavailable",
+      message: m(msg("Update Supaterm to transcribe on an environment.")),
+    };
+  }
+  return connection && !dictating ? { status: "ready", transcriber } : { status: "wait" };
+}

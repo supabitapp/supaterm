@@ -115,6 +115,7 @@ function composerProps(
     onCancelQueuedMessageEdit: noop,
     onCompactContext: noop,
     onSend: async () => {},
+    onPrepareVoiceSend: () => null,
     onResume: noop,
     onInterrupt: noop,
     onSelectActivePendingUserInputOption: noop,

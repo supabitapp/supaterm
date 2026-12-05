@@ -2,6 +2,7 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
+import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -15,20 +16,20 @@ import {
   preferredMicrophoneInput,
   rememberMicrophones,
 } from "../../lib/microphonePriority";
-import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
   voiceInputBlocksSubmission,
-  type VoiceTranscriber,
+  voiceInputCue,
+  type VoiceInputCue,
 } from "@supaterm/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
+import { playVoiceInputCue } from "./voiceInputCues";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
-import { voiceRouteAtom } from "./voiceDestination";
-import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
+import { dictationActiveAtom, localVoiceTranscriberAtom, voiceRouteAtom } from "./voiceDestination";
 import {
   acquireAudioSession,
   activateAudioSession,
@@ -57,15 +58,6 @@ function keepScreenAwake(tag: string): () => void {
 export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
   microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
 
-/** "checking" until the first availability probe settles; re-probed on foreground. */
-export const localVoiceTranscriberAtom = makePermissionStatusAtom<
-  VoiceTranscriber | null | "checking"
->({
-  label: "mobile:voice-input:transcriber",
-  initial: "checking",
-  read: () => getLocalVoiceTranscriber().catch(() => null),
-}).pipe(Atom.keepAlive);
-
 const voiceInputAvailableAtom = Atom.make((get) => {
   const route = get(voiceRouteAtom);
   if (route) return route.transcriber !== null;
@@ -86,6 +78,7 @@ export const voiceInputAtom = Atom.make((get) => {
   );
   let keepAwakeSequence = 0;
   let audioToken: ReturnType<typeof acquireAudioSession> | null = null;
+  let cueAfterRecording: VoiceInputCue | null = null;
   let recordingMicrophoneOrder: ReadonlyArray<MicrophoneEntry> | null = null;
   const permission = createVoiceRecordingPermission(() => {
     void session.controller.appMovedToBackground();
@@ -151,7 +144,12 @@ export const voiceInputAtom = Atom.make((get) => {
       }
     },
     releaseRecording: async () => {
-      if (audioToken) await releaseAudioSession(audioToken);
+      if (audioToken) {
+        const cue = cueAfterRecording;
+        cueAfterRecording = null;
+        await playVoiceInputCue(cue, audioToken);
+        await releaseAudioSession(audioToken);
+      }
       audioToken = null;
     },
     deleteRecording: (uri) => new File(uri).delete(),
@@ -165,7 +163,21 @@ export const voiceInputAtom = Atom.make((get) => {
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
+  let phase = session.getSnapshot().state.phase;
+  const finishSubscription = session.subscribe(() => {
+    const next = session.getSnapshot().state.phase;
+    // The audio session is released before transcription, so iOS plays this.
+    if ((phase === "transcribing" || phase === "sending") && next === "idle") {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    const cue = voiceInputCue(phase, next);
+    if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);
+    else if (cue && audioToken) cueAfterRecording = cue;
+    phase = next;
+    registry.set(dictationActiveAtom, next !== "idle" && next !== "error");
+  });
   get.addFinalizer(() => {
+    finishSubscription();
     permission.dispose();
     session.dispose();
     recorder.release();

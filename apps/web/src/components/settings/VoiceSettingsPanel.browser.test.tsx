@@ -264,6 +264,7 @@ it("tests the selected model after download and preserves its transcript across 
     return fetch(input, init);
   });
   const transcript = "Keep this transcript.";
+  const SILENT = { level: 0, preview: null };
   using _scope = vi.mocked(useEnvironmentScope).mockReturnValue(true);
   await vi.mocked(useVoiceTranscriptionDestination).withImplementation(
     () => ({ environmentId: target.environmentId, label: target.label, grantId: "test", prepared }),
@@ -288,9 +289,9 @@ it("tests the selected model after download and preserves its transcript across 
             cancelDownload: async () => {},
             startRecording: async () => {},
           },
+          unavailable: null,
           state: { phase: "idle", error: null, errorAction: null },
-          preview: null,
-          level: 0,
+          activity: { subscribeActivity: () => () => {}, getActivity: () => SILENT },
           recordingStartedAt: null,
           preparing: false,
           blocksSubmission: false,
@@ -299,6 +300,7 @@ it("tests the selected model after download and preserves its transcript across 
             input.commitDraft(transcript, { start: transcript.length, end: transcript.length });
           },
           submitAfterDictation: () => {},
+          send: async () => {},
           stop: async () => {},
           cancel: () => {},
           skipPostProcessing: () => {},

@@ -4,8 +4,13 @@ import { expect, it, vi } from "vite-plus/test";
 import { ComposerDictationToolbar } from "./ComposerDictationControl";
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock("../../components/composerLayoutTransition", () => ({
+  COMPOSER_LAYOUT_TRANSITION: undefined,
+}));
+vi.mock("../../components/ui/GlassSurface", () => ({}));
 vi.mock("react-native-reanimated", () => ({
   default: { View: ({ children }: { children?: ReactNode }) => children },
   Easing: { out: () => undefined, inOut: () => undefined },

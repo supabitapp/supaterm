@@ -1,7 +1,8 @@
-import { VoiceTranscriptionDestination } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 import { randomUUID } from "../lib/utils";
+import { AudioDestination } from "./audioDestination";
 import {
   getLocalStorageItem,
   readLocalStorageValue,
@@ -13,12 +14,6 @@ import {
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
 const AUDIO_KEY = "supaterm:voice-audio-grant:v1";
 const CLEANUP_KEY = "supaterm:voice-cleanup-grant:v1";
-// "device" is Apple Speech in the macOS desktop app. Audio stays on this device, so it stays out of the shared contract.
-const AudioDestination = Schema.Union([
-  VoiceTranscriptionDestination,
-  Schema.Struct({ kind: Schema.Literal("device") }),
-]);
-export type AudioDestination = typeof AudioDestination.Type;
 const Grant = Schema.Struct({ id: Schema.String, destination: AudioDestination });
 const AudioGrant = Schema.NullOr(Grant);
 const sameGrant = Schema.toEquivalence(AudioGrant);
