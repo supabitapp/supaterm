@@ -33,7 +33,10 @@ test(
     for (const name of names) {
       await browser.keyboard.press("ControlOrMeta+p");
       await screen.getByPlaceholder("Search files…").fill(name);
-      await screen.getByRole("option", name, { exact: false }).tap();
+      // The picker keeps the previous query's rows while this one loads, and ignores picks then.
+      const picker = screen.getByRole("dialog", "File picker", { exact: true });
+      await expect(picker.getByRole("option")).toHaveCount(1);
+      await picker.getByRole("option", name, { exact: false }).tap();
       await screen
         .getByRole("button", `Close ${name}`, { exact: true })
         .waitFor({ state: "attached" });

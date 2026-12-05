@@ -79,36 +79,49 @@ test(
         });
       }).pipe(Effect.scoped),
     );
-    const { cli } = makeState(SCENARIO_HOME);
-    const started = await runPromise(
-      cli(
-        [
-          "thread",
-          "start",
-          project,
-          "Ask me where to run the tests.",
-          "--title",
-          "Choose test targets",
-          "--provider",
-          instanceId,
-          "--model",
-          "default",
-          "--wait",
-          "--json",
-        ],
-        [2],
-      ),
-    );
-    const { threadId } = JSON.parse(started.stdout) as { threadId: string };
-    await supaterm.open({ threadId });
+    // The copy lists the replay agent's models; left registered, later scenarios pick them by name.
+    try {
+      const { cli } = makeState(SCENARIO_HOME);
+      const started = await runPromise(
+        cli(
+          [
+            "thread",
+            "start",
+            project,
+            "Ask me where to run the tests.",
+            "--title",
+            "Choose test targets",
+            "--provider",
+            instanceId,
+            "--model",
+            "default",
+            "--wait",
+            "--json",
+          ],
+          [2],
+        ),
+      );
+      const { threadId } = JSON.parse(started.stdout) as { threadId: string };
+      await supaterm.open({ threadId });
 
-    const web = screen.getByRole("button", { name: /^Web\b/ });
-    const submit = screen.getByRole("button", { name: "Submit", exact: true });
-    await web.tap();
-    await expect(web).toHaveAttribute("aria-pressed", "true");
-    await app.screenshot("one-of-two-required-targets");
-    await expect(submit).toBeDisabled();
-    await screen.getByRole("button", { name: /^Mobile\b/ }).tap();
-    await expect(submit).toBeEnabled();
+      const web = screen.getByRole("button", { name: /^Web\b/ });
+      const submit = screen.getByRole("button", { name: "Submit", exact: true });
+      await web.tap();
+      await expect(web).toHaveAttribute("aria-pressed", "true");
+      await app.screenshot("one-of-two-required-targets");
+      await expect(submit).toBeDisabled();
+      await screen.getByRole("button", { name: /^Mobile\b/ }).tap();
+      await expect(submit).toBeEnabled();
+    } finally {
+      await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
+          yield* client["server.updateSettings"]({
+            patch: {},
+            providerInstanceMutation: { operation: "remove", instanceId },
+          });
+        }).pipe(Effect.scoped),
+      );
+    }
   },
 );

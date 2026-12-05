@@ -8,9 +8,7 @@ test(
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo");
     await supaterm.open("/");
-    const trigger = browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-      .first();
+    const trigger = browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first();
     await trigger.click();
     const search = browser.locator('input[placeholder="Search refs..."]');
     await search.click();

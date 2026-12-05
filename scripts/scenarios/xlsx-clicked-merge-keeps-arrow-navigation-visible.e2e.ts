@@ -36,7 +36,7 @@ test(
     const thread = await supaterm.thread({ project, title: "Review budget", messages: ["Start"] });
     await supaterm.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
     await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
     const grid = screen.getByRole("grid", "Budget");

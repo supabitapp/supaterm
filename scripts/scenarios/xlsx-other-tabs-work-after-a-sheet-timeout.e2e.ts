@@ -32,7 +32,7 @@ test(
     await supaterm.project("demo", { "budget.xlsx": await workbook() });
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
     await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
     await screen.getByRole("grid", "Overview").waitFor({ timeout: 120_000 });

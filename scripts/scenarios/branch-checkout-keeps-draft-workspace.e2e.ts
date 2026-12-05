@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { SOCKET_FRAME_PART_PREFIX } from "@supaterm/shared/socketFrameParts";
 import { expect } from "e2e";
 
 import { run } from "./shell.ts";
@@ -18,7 +19,7 @@ test(
     for (const { branch } of cases) {
       await runPromise(run("git", ["branch", branch], { cwd: project }));
     }
-    await browser.addInitScript(() => {
+    await browser.addInitScript((partPrefix) => {
       const starts = new WeakMap<WebSocket, string>();
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
@@ -42,12 +43,19 @@ test(
         if (type !== "message" || typeof listener !== "function") {
           return listen.call(this, type, listener, options);
         }
+        let pending = "";
         return listen.call(
           this,
           type,
           (event: Event) => {
             const { data } = event as MessageEvent;
-            const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
+            if (typeof data === "string" && data.startsWith(partPrefix)) {
+              pending += data.slice(partPrefix.length);
+              return listener.call(this, event);
+            }
+            const frame = typeof data === "string" ? pending + data : "";
+            pending = "";
+            const wire = frame === "" ? [] : [JSON.parse(frame)].flat();
             if (
               wire.some(
                 (message) =>
@@ -71,13 +79,13 @@ test(
           options,
         );
       } as typeof WebSocket.prototype.addEventListener;
-    });
+    }, SOCKET_FRAME_PART_PREFIX);
 
     await supaterm.open("/");
     const projectPicker = browser.locator("[data-draft-project-trigger]");
     await projectPicker.waitFor();
     const branchPicker = browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
+      .locator('[role="combobox"][aria-label^="Branch:"]:visible')
       .first();
     const workspace = browser
       .locator('[data-composer-shortcut~="composer.workspace"]:visible')
@@ -87,7 +95,8 @@ test(
       await screen.getByRole("option", project, { exact: true }).tap();
       await projectPicker.filter({ hasText: project }).waitFor();
     };
-    if ((await projectPicker.textContent())?.trim() !== "demo") await moveDraft("demo");
+    if ((await projectPicker.getAttribute("aria-label")) !== "Project: demo")
+      await moveDraft("demo");
     await screen.getByRole("textbox").fill("Plan the next change");
     const draftPath = await browser.evaluate(() => location.pathname);
 
@@ -122,7 +131,7 @@ test(
         await screen.getByRole("option", "New worktree", { exact: true }).tap();
         await expect(branchPicker).toHaveAttribute(
           "aria-label",
-          /^Branch: (Select ref|(From )?main\b)/,
+          /^Branch: (Select ref|Default branch|(From )?main\b)/,
         );
         await runPromise(run("git", ["switch", "main"], { cwd: project }));
         await workspace.tap();

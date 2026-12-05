@@ -97,10 +97,7 @@ test(
     await picker.filter({ hasText: "Source" }).waitFor();
 
     const openCheckout = async (project: string, number: number) => {
-      await browser
-        .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-        .first()
-        .tap();
+      await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().tap();
       await screen.getByPlaceholder("Search refs...").fill(`#${number}`);
       await screen.getByRole("option", /Checkout (?:pull|change) request/i).tap();
       const dialog = screen.getByRole("dialog", /Checkout (?:pull|change) request/i);
@@ -115,6 +112,7 @@ test(
       history.back();
       return null;
     });
+    await screen.getByRole("button", "New thread in Destination", { exact: true }).tap();
     await picker.filter({ hasText: "Destination" }).waitFor();
     const second = await openCheckout("Destination", 43);
 
@@ -126,7 +124,7 @@ test(
     await app.screenshot("destination-dialog-after-source-checkout");
     await expect(second.getByText("Destination changes", { exact: true })).toBeVisible();
     const branch = await browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
+      .locator('[role="combobox"][aria-label^="Branch:"]:visible')
       .first()
       .getAttribute("aria-label");
     expect(branch).not.toContain("review-42");

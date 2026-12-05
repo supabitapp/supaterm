@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { SOCKET_FRAME_PART_PREFIX } from "@supaterm/shared/socketFrameParts";
 import { expect } from "e2e";
 
 import { run } from "./shell.ts";
@@ -12,7 +13,7 @@ test(
     const project = await supaterm.project("demo", settings);
     await supaterm.project("other-project", settings);
     await runPromise(run("git", ["branch", "feature"], { cwd: project }));
-    await browser.addInitScript(() => {
+    await browser.addInitScript((partPrefix) => {
       const starts = new WeakMap<WebSocket, string>();
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
@@ -35,12 +36,19 @@ test(
         if (type !== "message" || typeof listener !== "function") {
           return listen.call(this, type, listener, options);
         }
+        let pending = "";
         return listen.call(
           this,
           type,
           (event: Event) => {
             const { data } = event as MessageEvent;
-            const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
+            if (typeof data === "string" && data.startsWith(partPrefix)) {
+              pending += data.slice(partPrefix.length);
+              return listener.call(this, event);
+            }
+            const frame = typeof data === "string" ? pending + data : "";
+            pending = "";
+            const wire = frame === "" ? [] : [JSON.parse(frame)].flat();
             if (
               wire.some(
                 (message) =>
@@ -64,19 +72,19 @@ test(
           options,
         );
       } as typeof WebSocket.prototype.addEventListener;
-    });
+    }, SOCKET_FRAME_PART_PREFIX);
 
     await supaterm.open("/");
     const projectPicker = browser.locator("[data-draft-project-trigger]");
     await projectPicker.waitFor();
-    if ((await projectPicker.textContent())?.trim() !== "demo") {
+    if ((await projectPicker.getAttribute("aria-label")) !== "Project: demo") {
       await projectPicker.tap();
       await screen.getByRole("option", "demo", { exact: true }).tap();
     }
     await screen.getByRole("textbox").fill("Plan the next change");
     const draftPath = await browser.evaluate(() => location.pathname);
     const branchPicker = browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
+      .locator('[role="combobox"][aria-label^="Branch:"]:visible')
       .first();
     await branchPicker.click();
     await screen.getByRole("option", /^feature\b/).tap();
@@ -95,6 +103,6 @@ test(
     });
     await expect(branchPicker).toBeEnabled();
     await app.screenshot("draft-after-old-branch-checkout");
-    expect((await projectPicker.textContent())?.trim()).toBe("other-project");
+    expect(await projectPicker.getAttribute("aria-label")).toBe("Project: other-project");
   },
 );

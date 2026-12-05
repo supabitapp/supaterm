@@ -15,7 +15,7 @@ test(
     await supaterm.open(match);
     await screen.getByText("first fixture turn complete").waitFor();
 
-    await browser.keyboard.press("Control+k");
+    await browser.keyboard.press("ControlOrMeta+k");
     const palette = screen.getByRole("dialog", "Command palette");
     await palette.getByRole("combobox").fill("open cafe");
     await palette.getByText(longer, { exact: true }).waitFor();

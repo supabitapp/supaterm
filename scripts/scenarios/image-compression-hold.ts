@@ -73,6 +73,33 @@ export const holdImageCompression = (browser: Browser) =>
       this.addEventListener("loadend", () => hold.inFlight--, { once: true });
       readAsDataURL.call(this, blob);
     };
+
+    // The page hands a resize to the image worker as a "fit" task and the worker decodes it there,
+    // so the hold keeps that task from reaching the worker and counts its answer as the decode.
+    window.Worker = class extends window.Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        if (!String(url).includes("imageCompression.worker")) return;
+        const tasks = new Map<number, string>();
+        this.addEventListener("message", (event: MessageEvent<{ id: number }>) => {
+          const kind = tasks.get(event.data.id);
+          if (kind === undefined) return;
+          tasks.delete(event.data.id);
+          if (kind === "fit") hold.compressionDecodes++;
+          hold.inFlight--;
+        });
+        const post = this.postMessage.bind(this) as (message: unknown, transfer?: unknown) => void;
+        this.postMessage = ((
+          message: { id: number; task: { kind: string } },
+          transfer?: Transferable[],
+        ) => {
+          tasks.set(message.id, message.task.kind);
+          hold.inFlight++;
+          if (message.task.kind !== "fit" || hold.released) return post(message, transfer);
+          hold.held.push(() => post(message, transfer));
+        }) as Worker["postMessage"];
+      }
+    };
   });
 
 /** Pastes a PNG wider than the 2000 px attachment limit into the focused composer. */

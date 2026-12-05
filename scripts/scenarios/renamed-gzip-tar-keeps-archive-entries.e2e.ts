@@ -15,7 +15,9 @@ test(
     const bytes = (() => {
       try {
         NodeFS.writeFileSync(NodePath.join(temp, "notes.txt"), "Backup notes\n");
-        return NodeChildProcess.execFileSync("tar", ["-czf", "-", "notes.txt"], { cwd: temp });
+        // macOS tar pads an archive written to stdout with zeros after the gzip stream ends.
+        NodeChildProcess.execFileSync("tar", ["-czf", "backup.tgz", "notes.txt"], { cwd: temp });
+        return NodeFS.readFileSync(NodePath.join(temp, "backup.tgz"));
       } finally {
         NodeFS.rmSync(temp, { recursive: true, force: true });
       }
@@ -24,7 +26,7 @@ test(
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
 
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("backup.gz");
     await screen.getByRole("option", "backup.gz", { exact: false }).tap();
     const listing = screen.getByRole("table", "Archive entries");

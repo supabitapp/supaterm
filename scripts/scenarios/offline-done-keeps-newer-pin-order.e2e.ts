@@ -9,7 +9,7 @@ import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 test(
   "An offline Done leaves a newer pin reorder in place",
   WEB,
-  async ({ supaterm, app, browser, screen }) => {
+  async ({ supaterm, app, browser }) => {
     const project = await supaterm.project("demo");
     const moved = await supaterm.thread({
       project,
@@ -73,12 +73,12 @@ test(
 
     await supaterm.open(other);
     const row = browser.locator(`li[data-thread-item$=":${moved.threadId}"]`);
-    await row.getByRole("button", "Unpin thread", { exact: true }).waitFor();
+    await row.getByRole("button", "Unpin thread", { exact: true }).first().waitFor();
     await browser.evaluate(() => {
       document.dispatchEvent(new Event("scenario-offline"));
       return null;
     });
-    await screen.getByRole("button", "Environment disconnected", { exact: true }).waitFor();
+    await row.getByText(/^(Reconnecting|Offline)$/).waitFor();
     await row.hover();
     await row.getByRole("button", "Mark thread as Done", { exact: true }).tap();
     const pending = row.getByText("Pending", { exact: true });

@@ -22,7 +22,7 @@ test(
       await screen.getByText("second fixture turn complete").waitFor();
     }
 
-    await browser.keyboard.press("Control+k");
+    await browser.keyboard.press("ControlOrMeta+k");
     const palette = screen.getByRole("dialog", "Command palette");
     await palette.getByRole("combobox").fill('"resume draft"');
     await palette.getByText("First notes", { exact: true }).waitFor();

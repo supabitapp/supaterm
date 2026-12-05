@@ -19,7 +19,7 @@ test(
     await supaterm.open();
     await screen.getByRole("button", "Neuer Thread in demo", { exact: true }).tap();
     await screen.getByTestId("composer-editor").waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Dateien durchsuchen…").fill("reports.zip");
     await screen.getByRole("option", "reports.zip", { exact: false }).tap();
     const member = screen.getByRole("row").filter({ hasText: "report.txt" });

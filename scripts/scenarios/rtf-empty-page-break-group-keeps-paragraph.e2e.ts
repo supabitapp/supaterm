@@ -13,7 +13,7 @@ test(
     await supaterm.project("demo", { "chapters.rtf": CHAPTERS });
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("chapters.rtf");
     await screen.getByRole("option", "chapters.rtf", { exact: false }).tap();
 

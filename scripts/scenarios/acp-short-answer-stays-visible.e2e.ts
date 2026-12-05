@@ -73,35 +73,48 @@ test(
         });
       }).pipe(Effect.scoped),
     );
-    const { cli } = makeState(SCENARIO_HOME);
-    const started = await runPromise(
-      cli([
-        "thread",
-        "start",
-        project,
-        "Were any files changed? Also check the backup schedule.",
-        "--title",
-        "File integrity and backups",
-        "--provider",
-        instanceId,
-        "--model",
-        "default",
-        "--wait",
-        "--json",
-      ]),
-    );
-    const { threadId } = JSON.parse(started.stdout) as { threadId: string };
-    await supaterm.open({ threadId });
+    // The copy lists the replay agent's models; left registered, later scenarios pick them by name.
+    try {
+      const { cli } = makeState(SCENARIO_HOME);
+      const started = await runPromise(
+        cli([
+          "thread",
+          "start",
+          project,
+          "Were any files changed? Also check the backup schedule.",
+          "--title",
+          "File integrity and backups",
+          "--provider",
+          instanceId,
+          "--model",
+          "default",
+          "--wait",
+          "--json",
+        ]),
+      );
+      const { threadId } = JSON.parse(started.stdout) as { threadId: string };
+      await supaterm.open({ threadId });
 
-    await screen.getByText(followUp, { exact: true }).waitFor();
-    const fold = screen.getByRole("button", /^Worked/);
-    await fold.tap();
-    const firstAnswer = screen.getByText(answer, { exact: true });
-    await firstAnswer.waitFor();
-    await fold.tap();
-    await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await screen.getByText(followUp, { exact: true }).waitFor();
+      const fold = screen.getByRole("button", /^Worked/);
+      await fold.tap();
+      const firstAnswer = screen.getByText(answer, { exact: true });
+      await firstAnswer.waitFor();
+      await fold.tap();
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
 
-    await app.screenshot("collapsed-turn");
-    await expect(firstAnswer).toBeVisible();
+      await app.screenshot("collapsed-turn");
+      await expect(firstAnswer).toBeVisible();
+    } finally {
+      await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
+          yield* client["server.updateSettings"]({
+            patch: {},
+            providerInstanceMutation: { operation: "remove", instanceId },
+          });
+        }).pipe(Effect.scoped),
+      );
+    }
   },
 );

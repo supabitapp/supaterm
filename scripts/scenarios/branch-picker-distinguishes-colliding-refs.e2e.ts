@@ -14,10 +14,7 @@ test(
     await git("update-ref", "refs/remotes/origin/topic", "HEAD");
 
     await supaterm.open("/");
-    await browser
-      .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
-      .first()
-      .click();
+    await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByRole("option", "main current").waitFor();
 
     await app.screenshot("branch-picker-colliding-refs");

@@ -209,21 +209,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       cli(["thread", ...args, "--wait", "--json"], [0, 2]);
     const [first = "Start", ...rest] = input.messages;
     const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
-    // Until its first ACP probe finishes, the replay provider advertises only a placeholder model.
-    const started = yield* turn([
-      "start",
-      input.project,
-      first,
-      "--title",
-      input.title,
-      ...replay,
-    ]).pipe(
-      Effect.retry({
-        schedule: Schedule.spaced("250 millis"),
-        times: 40,
-        while: (error) => error.message.includes("is not advertised by provider devReplay"),
-      }),
-    );
+    const started = yield* turn(["start", input.project, first, "--title", input.title, ...replay]);
     const { threadId } = yield* decodeLaunched(started.stdout);
     for (const message of rest) yield* turn(["send", threadId, message]);
     return { threadId } satisfies SupatermThread;

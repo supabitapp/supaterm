@@ -52,7 +52,7 @@ test(
     const thread = await supaterm.thread({ project, title: "Read a book", messages: ["Start"] });
     await supaterm.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("read-along.epub");
     await screen.getByRole("option", "read-along.epub", { exact: false }).tap();
     const read = screen.getByRole("button", "Read aloud");

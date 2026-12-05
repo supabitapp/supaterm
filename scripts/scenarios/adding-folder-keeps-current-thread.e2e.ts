@@ -41,30 +41,40 @@ test(
         if (type !== "message" || typeof listener !== "function") {
           return listen.call(this, type, listener, options);
         }
+        let pending = "";
         return listen.call(
           this,
           type,
           (event: Event) => {
             const { data } = event as MessageEvent;
-            const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
+            if (typeof data !== "string") return listener.call(this, event);
+            // The server splits a long frame into parts; all but the last start with this mark.
+            if (data.startsWith("\u001e")) {
+              pending += data.slice(1);
+              return;
+            }
+            const frame = new MessageEvent("message", { data: pending + data });
+            pending = "";
             if (
-              wire.some(
-                (message) =>
-                  message?._tag === "Exit" &&
-                  message.exit?._tag === "Success" &&
-                  String(message.requestId) === starts.get(this),
-              )
+              [JSON.parse(frame.data)]
+                .flat()
+                .some(
+                  (message) =>
+                    message?._tag === "Exit" &&
+                    message.exit?._tag === "Success" &&
+                    String(message.requestId) === starts.get(this),
+                )
             ) {
               document.documentElement.dataset.scenarioCreateReply = "ready";
               document.addEventListener(
                 "release-palette-create-project",
-                () => listener.call(this, event),
+                () => listener.call(this, frame),
                 {
                   once: true,
                 },
               );
             } else {
-              listener.call(this, event);
+              listener.call(this, frame);
             }
           },
           options,
@@ -75,7 +85,7 @@ test(
     await supaterm.open(thread);
     await screen.getByText("Start", { exact: true }).waitFor({ timeout: 30_000 });
     const palette = screen.getByRole("dialog", "Command palette");
-    await browser.keyboard.press("Control+k");
+    await browser.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("combobox").fill("> Add project");
     await palette.getByText("Add project", { exact: true }).tap();
     await palette.getByText("Local folder", { exact: true }).tap();
@@ -85,7 +95,7 @@ test(
     await reply.waitFor();
     await browser.keyboard.press("Escape");
     await palette.waitFor({ state: "hidden" });
-    await browser.keyboard.press("Control+k");
+    await browser.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("combobox").fill("Other work");
     await palette.getByText("Other work", { exact: true }).tap();
     await screen.getByText("Keep this thread open", { exact: true }).waitFor();

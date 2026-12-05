@@ -14,21 +14,24 @@ test(
     const chmod = (mode: number) =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.chmod(path, mode)));
     await browser.addInitScript(() => {
+      const writes = new Set<string>();
+      const watched = new WeakSet<WebSocket>();
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
         if (typeof data === "string") {
           for (const message of [JSON.parse(data)].flat()) {
-            if (message._tag !== "Request" || message.tag !== "projects.writeFile") continue;
-            const onReply = (event: MessageEvent) => {
-              if (typeof event.data !== "string") return;
-              for (const reply of [JSON.parse(event.data)].flat()) {
-                if (reply._tag !== "Exit" || String(reply.requestId) !== String(message.id))
-                  continue;
+            if (message._tag === "Request" && message.tag === "projects.writeFile") {
+              writes.add(String(message.id));
+            }
+          }
+          if (!watched.has(this)) {
+            watched.add(this);
+            window.readSocketFrames(this, (frame) => {
+              for (const reply of [JSON.parse(frame)].flat()) {
+                if (reply._tag !== "Exit" || !writes.delete(String(reply.requestId))) continue;
                 document.documentElement.dataset.fileWriteResult = reply.exit._tag;
-                this.removeEventListener("message", onReply);
               }
-            };
-            this.addEventListener("message", onReply);
+            });
           }
         }
         send.call(this, data);
@@ -37,7 +40,7 @@ test(
 
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("notes.txt");
     await screen.getByRole("option", "notes.txt", { exact: false }).tap();
     await browser.locator("diffs-container").waitFor({ state: "attached" });

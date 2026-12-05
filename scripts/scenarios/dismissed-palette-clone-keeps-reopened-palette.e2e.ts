@@ -57,7 +57,14 @@ test(
             type,
             (event: Event) => {
               const { data } = event as MessageEvent;
-              const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
+              // The server splits a large frame into parts that are not JSON on their own.
+              const wire = (() => {
+                try {
+                  return typeof data === "string" ? [JSON.parse(data)].flat() : [];
+                } catch {
+                  return [];
+                }
+              })();
               if (
                 wire.some(
                   (message) =>
@@ -95,7 +102,7 @@ test(
       await supaterm.open(thread);
       await screen.getByText("Start", { exact: true }).waitFor({ timeout: 30_000 });
       const palette = screen.getByRole("dialog", "Command palette");
-      await browser.keyboard.press("Control+k");
+      await browser.keyboard.press("ControlOrMeta+k");
       await palette.getByRole("combobox").fill("> Add project");
       await palette.getByText("Add project", { exact: true }).tap();
       await palette.getByRole("option", /^Git URL/).tap();
@@ -106,7 +113,7 @@ test(
       await browser.locator("html[data-scenario-clone-reply=ready]").waitFor();
       await browser.keyboard.press("Escape");
       await palette.waitFor({ state: "hidden" });
-      await browser.keyboard.press("Control+k");
+      await browser.keyboard.press("ControlOrMeta+k");
       await palette.getByRole("combobox").fill("Current work");
       await browser.evaluate(() => {
         document.dispatchEvent(new Event("release-palette-clone-start"));

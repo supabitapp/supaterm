@@ -23,7 +23,6 @@ test(
     await screen.getByRole("button", "Thread list options", { exact: true }).click();
     await screen.getByRole("menuitem").first().click();
     await screen.getByRole("menuitemradio", "other-project", { exact: true }).click();
-    await browser.keyboard.press("Escape");
     await threadRow.waitFor({ state: "hidden" });
 
     await browser.back();

@@ -38,7 +38,7 @@ test(
       ["events.csv", csv, 1],
       ["events.log", log, 0],
     ] as const) {
-      await browser.keyboard.press("Control+p");
+      await browser.keyboard.press("ControlOrMeta+p");
       await screen.getByPlaceholder("Search files…").fill(name);
       await screen.getByRole("option", name, { exact: false }).tap();
       const selector = `[data-preview-row="${row}"]`;

@@ -15,6 +15,8 @@ test(
     const chmod = (mode: number) =>
       runPromise(FileSystem.FileSystem.use((fs) => fs.chmod(path, mode)));
     await browser.addInitScript(() => {
+      const writes = new Set<string>();
+      const watched = new WeakSet<WebSocket>();
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
         const request = typeof data === "string" ? JSON.parse(data) : null;
@@ -29,15 +31,15 @@ test(
         // Hold both writes until the file has the intended permissions for that write.
         document.addEventListener(contents, () => send.call(this, data), { once: true });
         document.documentElement.dataset.heldNotesSave = contents;
-        const onReply = (event: MessageEvent) => {
-          if (typeof event.data !== "string") return;
-          for (const reply of [JSON.parse(event.data)].flat()) {
-            if (reply._tag !== "Exit" || String(reply.requestId) !== String(request.id)) continue;
+        writes.add(String(request.id));
+        if (watched.has(this)) return;
+        watched.add(this);
+        window.readSocketFrames(this, (frame) => {
+          for (const reply of [JSON.parse(frame)].flat()) {
+            if (reply._tag !== "Exit" || !writes.delete(String(reply.requestId))) continue;
             document.documentElement.dataset.notesSaveResult = reply.exit._tag;
-            this.removeEventListener("message", onReply);
           }
-        };
-        this.addEventListener("message", onReply);
+        });
       };
     });
 
@@ -45,7 +47,7 @@ test(
     await screen
       .getByRole("button", "Fork from this response", { exact: true })
       .waitFor({ state: "attached" });
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("notes.txt");
     await screen.getByRole("option", "notes.txt", { exact: false }).tap();
     const editor = screen.getByRole("textbox", "notes.txt", { exact: true });

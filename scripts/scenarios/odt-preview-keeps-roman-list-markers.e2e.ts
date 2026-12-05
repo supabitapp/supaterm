@@ -32,7 +32,7 @@ test(
     });
     await supaterm.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("procedure.odt");
     await screen.getByRole("option", "procedure.odt", { exact: false }).tap();
 
