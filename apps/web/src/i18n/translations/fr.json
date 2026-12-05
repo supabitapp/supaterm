@@ -5990,7 +5990,6 @@
   "62c756d18cdfaa1a": "Échec de l’appairage",
   "d3d17822e1244e3f": "Ajouter ce backend ?",
   "a27785e04cae4305": "Backend d’appairage",
-  "beae1681edb20105": "QR code du lien d’appairage",
   "8049e9ba2e8b4867": "Jeton d’appairage",
   "4f7aa9206a014532": [
     "Hôte :",
@@ -6004,9 +6003,8 @@
       }
     }
   ],
-  "d9c4ad9d591b7aaa": [
-    "Vous appairez l’app mobile Supaterm ? Ouvrez",
-    " ",
+  "71918f306bca2ad9": [
+    "Vous appairez l’app mobile Supaterm ? Ouvrez ",
     {
       "t": "strong",
       "i": 1,
@@ -13727,6 +13725,7 @@
   "517c97a25807d0b8": "Sélectionnez et copiez la valeur affichée ci-dessus.",
   "2e2ba69bcc34f5dc": "Scannez le QR code ou ouvrez le lien sur votre autre appareil pour le connecter.",
   "693b6c261a2241cf": "Utilisez ce lien ou ce code à usage unique sur un appareil qui peut joindre cet environnement.",
+  "beae1681edb20105": "QR code du lien d’appairage",
   "2d48a9c0573270b4": "Ou copiez le lien d’appairage",
   "9ecee14d30d369c3": "Votre lien d’appairage est prêt",
   "9fbd4cccbc90bc0d": "Votre code d’appairage est prêt",

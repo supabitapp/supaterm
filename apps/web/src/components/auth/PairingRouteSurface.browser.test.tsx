@@ -27,35 +27,40 @@ vi.mock("../../hostedPairing", () => ({ readHostedPairingRequest: () => state.re
 
 import { HostedPairingRouteSurface } from "./PairingRouteSurface";
 
-function setup(request = PAIRING_REQUEST) {
+const OVERSIZED_LABEL = "x".repeat(2400);
+
+function setup(request: HostedPairingRequest) {
   state.request = request;
   state.connect.mockReset();
   state.connect.mockResolvedValue(AsyncResult.success(undefined));
 }
 
-it("sends a link's pairing token only after the user confirms the backend", async () => {
-  setup();
-  await using screen = await render(<HostedPairingRouteSurface />);
+it.each([
+  { link: "a link", request: PAIRING_REQUEST, showsQrCode: true },
+  {
+    link: "a link too long for a QR code",
+    request: {
+      ...PAIRING_REQUEST,
+      label: OVERSIZED_LABEL,
+      pairingUrl: `https://app.example.com/pair?host=backend.example.com&label=${OVERSIZED_LABEL}#token=one-time`,
+    },
+    showsQrCode: false,
+  },
+])(
+  "sends $link's pairing token only after the user confirms the backend",
+  async ({ request, showsQrCode }) => {
+    setup(request);
+    await using screen = await render(<HostedPairingRouteSurface />);
 
-  await expect.element(screen.getByText("https://backend.example.com")).toBeVisible();
-  expect(state.connect).not.toHaveBeenCalled();
+    await expect.element(screen.getByText("https://backend.example.com")).toBeVisible();
+    expect(screen.container.querySelector('svg[aria-label="Pairing link QR code"]') !== null).toBe(
+      showsQrCode,
+    );
+    expect(state.connect).not.toHaveBeenCalled();
 
-  await screen.getByRole("button", { name: "Add backend" }).click();
-  await vi.waitFor(() =>
-    expect(state.connect).toHaveBeenCalledExactlyOnceWith({
-      pairingUrl: "https://app.example.com/pair?host=backend.example.com#token=one-time",
-    }),
-  );
-});
-
-it("still offers to add the backend when the link is too long for a QR code", async () => {
-  const label = "x".repeat(2400);
-  setup({
-    ...PAIRING_REQUEST,
-    label,
-    pairingUrl: `https://app.example.com/pair?host=backend.example.com&label=${label}#token=one-time`,
-  });
-  await using screen = await render(<HostedPairingRouteSurface />);
-
-  await expect.element(screen.getByRole("button", { name: "Add backend" })).toBeVisible();
-});
+    await screen.getByRole("button", { name: "Add backend" }).click();
+    await vi.waitFor(() =>
+      expect(state.connect).toHaveBeenCalledExactlyOnceWith({ pairingUrl: request.pairingUrl }),
+    );
+  },
+);

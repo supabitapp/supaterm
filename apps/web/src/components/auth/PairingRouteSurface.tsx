@@ -10,7 +10,8 @@ import {
   submitServerAuthCredential,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
-import { fitsPairingQr, resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import { QrCode } from "@supaterm/shared/qrCode";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { QRCodeSvg } from "../ui/qr-code";
@@ -162,6 +163,15 @@ export function HostedPairingRouteSurface() {
       return null;
     }
   });
+  const [showsQrCode] = useState(() => {
+    if (!request) return false;
+    try {
+      QrCode.encodeText(request.pairingUrl, QrCode.Ecc.MEDIUM);
+      return true;
+    } catch {
+      return false;
+    }
+  });
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
     origin ? "confirm" : "error",
   );
@@ -247,7 +257,7 @@ export function HostedPairingRouteSurface() {
 
       {request && status === "confirm" ? (
         <div className="mt-4 flex items-center gap-4">
-          {fitsPairingQr(request.pairingUrl) ? (
+          {showsQrCode ? (
             <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
               <QRCodeSvg
                 value={request.pairingUrl}
@@ -258,11 +268,10 @@ export function HostedPairingRouteSurface() {
               />
             </div>
           ) : null}
-          <p className="text-sm text-pretty text-muted-foreground">
+          <p className="text-sm text-pretty text-muted-foreground [&_strong]:whitespace-nowrap">
             <T>
-              Pairing the Supaterm mobile app? Open{" "}
-              <strong className="whitespace-nowrap">Add environment</strong> in the app and scan the
-              QR code or paste this link there instead.
+              Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
+              scan the QR code or paste this link there instead.
             </T>
           </p>
         </div>

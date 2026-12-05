@@ -5952,7 +5952,6 @@
   "62c756d18cdfaa1a": "Falló el emparejamiento",
   "d3d17822e1244e3f": "¿Añadir este backend?",
   "a27785e04cae4305": "Backend de emparejamiento",
-  "beae1681edb20105": "Código QR del enlace de emparejamiento",
   "8049e9ba2e8b4867": "Token de emparejamiento",
   "4f7aa9206a014532": [
     "Host:",
@@ -5966,9 +5965,8 @@
       }
     }
   ],
-  "d9c4ad9d591b7aaa": [
-    "¿Vas a emparejar la app móvil de Supaterm? Abre",
-    " ",
+  "71918f306bca2ad9": [
+    "¿Vas a emparejar la app móvil de Supaterm? Abre ",
     {
       "t": "strong",
       "i": 1,
@@ -13672,6 +13670,7 @@
   "517c97a25807d0b8": "Selecciona y copia el valor que se muestra arriba.",
   "2e2ba69bcc34f5dc": "Escanea el código QR o abre el enlace en tu otro dispositivo para conectarlo.",
   "693b6c261a2241cf": "Usa este enlace o código de un solo uso en un dispositivo que pueda llegar a este entorno.",
+  "beae1681edb20105": "Código QR del enlace de emparejamiento",
   "2d48a9c0573270b4": "O copia el enlace de emparejamiento",
   "9ecee14d30d369c3": "Tu enlace de emparejamiento está listo",
   "9fbd4cccbc90bc0d": "Tu código de emparejamiento está listo",

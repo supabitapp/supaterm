@@ -5848,7 +5848,6 @@
   "62c756d18cdfaa1a": "Pairing failed",
   "d3d17822e1244e3f": "Add this backend?",
   "a27785e04cae4305": "Pairing backend",
-  "beae1681edb20105": "Pairing link QR code",
   "8049e9ba2e8b4867": "Pairing token",
   "4f7aa9206a014532": [
     "Host:",
@@ -5862,9 +5861,8 @@
       }
     }
   ],
-  "d9c4ad9d591b7aaa": [
-    "Pairing the Supaterm mobile app? Open",
-    " ",
+  "71918f306bca2ad9": [
+    "Pairing the Supaterm mobile app? Open ",
     {
       "t": "strong",
       "i": 1,
@@ -13513,6 +13511,7 @@
   "517c97a25807d0b8": "Select and copy the value shown above.",
   "2e2ba69bcc34f5dc": "Scan the QR code or open the link on your other device to connect.",
   "693b6c261a2241cf": "Use this one-time link or code on a device that can reach this environment.",
+  "beae1681edb20105": "Pairing link QR code",
   "2d48a9c0573270b4": "Or copy the pairing link",
   "9ecee14d30d369c3": "Your pairing link is ready",
   "9fbd4cccbc90bc0d": "Your pairing code is ready",

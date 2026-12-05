@@ -5963,7 +5963,6 @@
   "62c756d18cdfaa1a": "Falha no pareamento",
   "d3d17822e1244e3f": "Adicionar este backend?",
   "a27785e04cae4305": "Pareando o backend",
-  "beae1681edb20105": "QR code do link de pareamento",
   "8049e9ba2e8b4867": "Token de pareamento",
   "4f7aa9206a014532": [
     "Host:",
@@ -5977,9 +5976,8 @@
       }
     }
   ],
-  "d9c4ad9d591b7aaa": [
-    "Pareando o app móvel do Supaterm? Abra",
-    " ",
+  "71918f306bca2ad9": [
+    "Pareando o app móvel do Supaterm? Abra ",
     {
       "t": "strong",
       "i": 1,
@@ -13665,6 +13663,7 @@
   "517c97a25807d0b8": "Selecione e copie o valor mostrado acima.",
   "2e2ba69bcc34f5dc": "Leia o QR code ou abra o link no seu outro dispositivo para conectar.",
   "693b6c261a2241cf": "Use este link ou código de uso único em um dispositivo que consiga acessar este ambiente.",
+  "beae1681edb20105": "QR code do link de pareamento",
   "2d48a9c0573270b4": "Ou copie o link de pareamento",
   "9ecee14d30d369c3": "Seu link de pareamento está pronto",
   "9fbd4cccbc90bc0d": "Seu código de pareamento está pronto",
