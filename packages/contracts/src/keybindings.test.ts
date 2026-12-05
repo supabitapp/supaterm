@@ -65,6 +65,7 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "diff.toggle",
   "editor.openFavorite",
   "filePicker.toggle",
+  "home.open",
   "hostPicker.jump.1",
   "hostPicker.jump.2",
   "hostPicker.jump.3",

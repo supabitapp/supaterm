@@ -1,0 +1,143 @@
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import {
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  type ThreadPullRequestLink,
+} from "@supaterm/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { makeThreadFixture, type ThreadFixtureOverrides } from "../../test-fixtures";
+import { groupHomeThreads } from "./homeThreads.logic";
+
+const NOW = "2026-03-10T12:00:00.000Z";
+const EARLIER = "2026-03-10T11:00:00.000Z";
+const LATER = "2026-03-10T13:00:00.000Z";
+
+function thread(id: string, overrides: ThreadFixtureOverrides = {}): EnvironmentThreadShell {
+  return makeThreadFixture({ id: ThreadId.make(id), title: id, ...overrides });
+}
+
+function run(status: "running" | "completed" | "failed", completedAt: string | null = EARLIER) {
+  return {
+    runtime: {
+      status,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: EARLIER,
+    },
+    latestRun: {
+      runId: RunId.make(`run-${status}`),
+      status,
+      assistantMessageId: null,
+      requestedAt: EARLIER,
+      startedAt: EARLIER,
+      completedAt: status === "running" ? null : completedAt,
+    },
+  };
+}
+
+function pullRequest(
+  number: number,
+  state: "open" | "merged",
+  overrides: Partial<ThreadPullRequestLink> = {},
+): ThreadPullRequestLink {
+  return {
+    host: "github.com",
+    repository: "acme/app",
+    number,
+    url: `https://github.com/acme/app/pull/${number}`,
+    source: "created",
+    linkedAt: EARLIER,
+    snapshot: {
+      state,
+      title: `PR ${number}`,
+      headBranch: `branch-${number}`,
+      baseBranch: "main",
+      isDraft: false,
+      updatedAt: EARLIER,
+      syncedAt: EARLIER,
+    },
+    stack: null,
+    ...overrides,
+  } as ThreadPullRequestLink;
+}
+
+const group = (
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  isWorking?: (thread: EnvironmentThreadShell) => boolean,
+) =>
+  groupHomeThreads({
+    threads,
+    delegatedUnderParent: new Set(),
+    now: NOW,
+    ...(isWorking ? { isWorking } : {}),
+  });
+
+const ids = (threads: ReadonlyArray<EnvironmentThreadShell>) => threads.map((entry) => entry.id);
+
+describe("groupHomeThreads", () => {
+  it("puts each inbox thread in one group and leaves the rest out", () => {
+    const groups = group([
+      thread("approval", { ...run("running"), hasPendingApprovals: true }),
+      thread("question", { ...run("running"), hasPendingUserInput: true }),
+      thread("failed-unseen", { ...run("failed"), lastVisitedAt: "2026-03-10T10:00:00.000Z" }),
+      thread("failed-seen", { ...run("failed"), lastVisitedAt: LATER }),
+      thread("running", run("running")),
+      thread("completed", run("completed")),
+      thread("never-ran"),
+      thread("done", { ...run("completed"), doneOverride: "done" }),
+      thread("snoozed", { ...run("running"), snoozedAt: EARLIER, snoozedUntil: LATER }),
+      thread("archived", { ...run("running"), archivedAt: EARLIER }),
+    ]);
+
+    expect(ids(groups.needsYou).toSorted()).toEqual(["approval", "failed-unseen", "question"]);
+    expect(ids(groups.working)).toEqual(["running"]);
+    expect(ids(groups.finished).toSorted()).toEqual(["completed", "failed-seen"]);
+  });
+
+  it("orders finished threads by when their run ended", () => {
+    const groups = group([
+      thread("older", run("completed", "2026-03-10T09:00:00.000Z")),
+      thread("newer", run("completed", "2026-03-10T11:30:00.000Z")),
+    ]);
+    expect(ids(groups.finished)).toEqual(["newer", "older"]);
+  });
+
+  it("keeps a thread in Working while the caller's grace holds it", () => {
+    const groups = group([thread("between-runs", run("completed"))], () => true);
+    expect(ids(groups.working)).toEqual(["between-runs"]);
+    expect(groups.finished).toEqual([]);
+  });
+
+  it("lists each open pull request once, newest first", () => {
+    const groups = group([
+      thread("first", {
+        ...run("completed"),
+        pullRequests: [
+          pullRequest(1, "open"),
+          pullRequest(2, "merged"),
+          pullRequest(3, "open", { snapshot: null }),
+          pullRequest(4, "open", { source: "stack-dismissed" }),
+        ],
+      }),
+      thread("second", {
+        doneOverride: "done",
+        pullRequests: [
+          pullRequest(1, "open"),
+          pullRequest(5, "open", {
+            snapshot: { ...pullRequest(5, "open").snapshot!, updatedAt: LATER },
+          }),
+        ],
+      }),
+      thread("archived", { archivedAt: EARLIER, pullRequests: [pullRequest(6, "open")] }),
+    ]);
+
+    expect(groups.pullRequests.map(({ link, thread: owner }) => [link.number, owner.id])).toEqual([
+      [5, "second"],
+      [1, "first"],
+    ]);
+  });
+});
