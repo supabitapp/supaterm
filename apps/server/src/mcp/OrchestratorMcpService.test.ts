@@ -1603,6 +1603,7 @@ describe("OrchestratorMcpService provider resolution", () => {
   const providerRegistryLayer = (providers: ReadonlyArray<ServerProvider>) =>
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.succeed(providers),
+      awaitFirstCheck: () => Effect.succeedNone,
       refreshInstance: () => Effect.succeed(providers),
     });
 
@@ -2705,6 +2706,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             getProviders: Effect.succeed([
               provider(availability === "already advertised" ? model : "muse-spark-1.3"),
             ]),
+            awaitFirstCheck: () => Effect.succeedNone,
             refreshInstance: (instanceId) =>
               Effect.sync(() => {
                 refreshedInstances.push(instanceId);
@@ -2807,6 +2809,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         ServerSettings.layerTest(),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed([opencode]),
+          awaitFirstCheck: () => Effect.succeedNone,
           refreshInstance: () => Effect.succeed([opencode]),
           refreshWorkspaceSnapshot: () => Effect.succeed([opencode]),
         }),

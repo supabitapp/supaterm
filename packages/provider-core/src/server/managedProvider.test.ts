@@ -727,6 +727,12 @@ describe("makeManagedServerProvider", () => {
           Stream.runCollect,
           Effect.forkChild,
         );
+        const settledFiber = yield* provider.awaitFirstCheck!.pipe(
+          Effect.flatMap((waited) =>
+            provider.getSnapshot.pipe(Effect.map((snapshot) => ({ waited, snapshot }))),
+          ),
+          Effect.forkChild,
+        );
         yield* Effect.yieldNow;
 
         yield* Deferred.succeed(releaseCheck, undefined);
@@ -738,6 +744,11 @@ describe("makeManagedServerProvider", () => {
 
         assert.deepStrictEqual(updates, [refreshedSnapshot, enrichedSnapshot]);
         assert.deepStrictEqual(latest, enrichedSnapshot);
+        assert.deepStrictEqual(yield* Fiber.join(settledFiber), {
+          waited: true,
+          snapshot: enrichedSnapshot,
+        });
+        assert.isFalse(yield* provider.awaitFirstCheck!);
       }),
     ).pipe(Effect.provide(layerAlwaysRunTest)),
   );

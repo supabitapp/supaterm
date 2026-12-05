@@ -77,6 +77,14 @@ export class ProviderRegistry extends Context.Service<
       instanceId: ProviderInstanceId,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
+    /**
+     * Waits for the instance's startup check, including the background work that lists its
+     * models, within that check's deadline. None when it had already finished.
+     */
+    readonly awaitFirstCheck: (
+      instanceId: ProviderInstanceId,
+    ) => Effect.Effect<Option.Option<ReadonlyArray<ServerProvider>>>;
+
     /** Re-reads secret-backed environments first, so a fixed secret applies without a restart. */
     readonly reloadSecretsAndRefresh: (
       instanceId?: ProviderInstanceId,
@@ -940,6 +948,27 @@ export const layer = Layer.effect(
       return yield* refreshOneSource(instance);
     });
 
+    const awaitFirstCheck = Effect.fn("ProviderRegistry.awaitFirstCheck")(function* (
+      instanceId: ProviderInstanceId,
+    ) {
+      const instance = yield* instanceRegistry.getInstance(instanceId);
+      const waited = instance?.snapshot.awaitFirstCheck;
+      if (instance === undefined || waited === undefined || !(yield* waited)) {
+        return Option.none();
+      }
+      if (!(yield* isCurrentInstance(instance))) {
+        return Option.some(yield* Ref.get(providersRef));
+      }
+      // The registry's own subscriber may not have applied the snapshot the check just published.
+      const source = buildSnapshotSource(instance);
+      return Option.some(
+        yield* source.getSnapshot.pipe(
+          Effect.flatMap((snapshot) => correlateSnapshotWithSource(source, snapshot)),
+          Effect.flatMap(syncProvider),
+        ),
+      );
+    });
+
     const reloadSecretsAndRefresh = Effect.fn("reloadSecretsAndRefresh")(function* (
       instanceId?: ProviderInstanceId,
     ) {
@@ -1587,6 +1616,7 @@ export const layer = Layer.effect(
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>
         refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
+      awaitFirstCheck,
       reloadSecretsAndRefresh: (instanceId?: ProviderInstanceId) =>
         reloadSecretsAndRefresh(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
       rebuildMissingAndRefresh: rebuildMissingAndRefresh().pipe(

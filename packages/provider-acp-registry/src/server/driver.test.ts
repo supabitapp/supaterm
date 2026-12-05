@@ -1736,3 +1736,45 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
     ).toBe(false);
   });
 });
+
+it.effect("finishes its first check once the probe lists the agent's models", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-" });
+    const agentPath = path.join(directory, "agent.mjs");
+    const modelsPath = path.join(directory, "models.json");
+    yield* fileSystem.writeFileString(agentPath, fakeAgentSource);
+    yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["question", "multi-turn"]));
+
+    const instance = yield* AcpRegistryDriver.create({
+      instanceId: identity.instanceId,
+      displayName: identity.displayName,
+      enabled: true,
+      environment: [],
+      config: decodeSettings({ agentId: "test-agent" }),
+    }).pipe(
+      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
+        ...catalogWithInspection({
+          status: "ready",
+          agentId: "test-agent",
+          version: "1.0.0",
+          distribution: "npx",
+        }),
+        resolve: () =>
+          Effect.succeed({
+            distribution: "npx" as const,
+            spawn: { command: process.execPath, args: [agentPath, modelsPath] },
+          }),
+      }),
+    );
+
+    // Live configuration watchers keep enrichment running, and the test clock never reaches its deadline.
+    expect(yield* instance.snapshot.awaitFirstCheck!).toBe(true);
+    expect((yield* instance.snapshot.getSnapshot).models.map((model) => model.slug)).toEqual([
+      "question",
+      "multi-turn",
+    ]);
+    expect(yield* instance.snapshot.awaitFirstCheck!).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(driverLayer)),
+);

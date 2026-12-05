@@ -2302,6 +2302,84 @@ it.layer(
           ),
         ),
       );
+      it.effect("hands a caller waiting on the first check the models it published", () =>
+        Effect.gen(function* () {
+          const currentProvider = yield* Ref.make<ServerProvider>(pendingProvider);
+          const firstCheck = yield* Deferred.make<void>();
+          const instance = {
+            instanceId: cachedProvider.instanceId,
+            driverKind: cachedProvider.driver,
+            continuationIdentity: {
+              driverKind: cachedProvider.driver,
+              continuationKey: "codex:instance:codex-personal",
+            },
+            displayName: undefined,
+            enabled: true,
+            snapshot: {
+              resolveMaintenance: () =>
+                Effect.succeed(
+                  makeManualOnlyProviderMaintenanceCapabilities({
+                    provider: cachedProvider.driver,
+                    packageName: null,
+                  }),
+                ),
+              getSnapshot: Ref.get(currentProvider),
+              isAwaitingFirstCheck: Effect.succeed(true),
+              awaitFirstCheck: Deferred.await(firstCheck).pipe(Effect.as(true)),
+              refresh: Ref.get(currentProvider),
+              // The registry's subscriber never sees this check's result.
+              streamChanges: Stream.empty,
+              applyUsageLimits: () => Effect.void,
+            },
+            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+            textGeneration: {} as ProviderInstance["textGeneration"],
+          } satisfies ProviderInstance;
+          const layerInstanceRegistry = Layer.succeed(
+            ProviderInstanceRegistry.ProviderInstanceRegistry,
+            {
+              getInstance: (id) =>
+                Effect.succeed(id === instance.instanceId ? instance : undefined),
+              listInstances: Effect.succeed([instance]),
+              listUnavailable: Effect.succeed([]),
+              streamChanges: Stream.empty,
+              subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
+            },
+          );
+
+          yield* Effect.gen(function* () {
+            const registry = yield* ProviderRegistry.ProviderRegistry;
+            const waiting = yield* registry
+              .awaitFirstCheck(instance.instanceId)
+              .pipe(Effect.forkChild);
+            yield* Ref.set(currentProvider, refreshedProvider);
+            yield* Deferred.succeed(firstCheck, undefined);
+
+            const published = yield* Fiber.join(waiting);
+            assert.deepStrictEqual(
+              Option.getOrUndefined(published)?.[0]?.models,
+              refreshedProvider.models,
+            );
+            assert.deepStrictEqual(
+              (yield* registry.getProviders)[0]?.models,
+              refreshedProvider.models,
+            );
+          }).pipe(
+            Effect.provide(
+              ProviderRegistry.layer.pipe(
+                Layer.provide(layerInstanceRegistry),
+                Layer.provide(layerUnusedMutator),
+              ),
+            ),
+            Effect.scoped,
+          );
+        }).pipe(
+          Effect.provide(
+            ServerConfig.layerTest(process.cwd(), {
+              prefix: "supatermx-first-check-waiter-",
+            }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+          ),
+        ),
+      );
     });
 
     describe("Antigravity model inventories", () => {

@@ -383,7 +383,19 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               ? requestedSelection
               : { ...requestedSelection, options };
           });
-          const checked = validateSelection(yield* registry.getProviders);
+          const checked = validateSelection(yield* registry.getProviders).pipe(
+            Effect.catchIf(
+              (error) => error.code === "model_unavailable",
+              (error) =>
+                registry
+                  .awaitFirstCheck(instanceId)
+                  .pipe(
+                    Effect.flatMap(
+                      Option.match({ onNone: () => Effect.fail(error), onSome: validateSelection }),
+                    ),
+                  ),
+            ),
+          );
           validatedModelSelection = yield* cwd === undefined
             ? checked
             : checked.pipe(

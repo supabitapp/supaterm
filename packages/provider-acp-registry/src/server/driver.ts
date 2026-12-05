@@ -1000,6 +1000,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         snapshot,
         getSnapshot,
         publishSnapshot,
+        signalEnriched,
       }) {
         let targetSnapshot = snapshot;
         if (!targetSnapshot.installed) {
@@ -1041,7 +1042,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
           liveSnapshotSemaphore.withPermit(
             Effect.gen(function* () {
               const current = yield* Ref.get(enrichmentCache);
-              if (current.generation !== generation) return;
+              if (current.generation !== generation) return yield* signalEnriched;
               if (fresh && provider.status === "ready") {
                 const probedBuiltIn = provider.models.filter((model) => !model.isCustom);
                 const authoritativeProbe =
@@ -1064,6 +1065,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
                 }
               }
               yield* publishSnapshot(yield* withLiveRuntimeState(provider));
+              yield* signalEnriched;
             }),
           );
         const enrichment = enrichProviderCached(targetSnapshot, publishEnriched);

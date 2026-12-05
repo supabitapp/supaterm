@@ -1780,15 +1780,21 @@ const make = Effect.gen(function* () {
       providers: withWorkspaceModels(input.providers, input.cwd),
     });
     if (instanceId === undefined) return resolved;
+    const recheck = providerRegistry.awaitFirstCheck(instanceId).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => providerRegistry.refreshInstance(instanceId),
+          onSome: Effect.succeed,
+        }),
+      ),
+    );
     return resolved.pipe(
       Effect.catchIf(
         (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
         () =>
           (input.cwd === undefined
-            ? providerRegistry.refreshInstance(instanceId)
-            : providerRegistry
-                .refreshInstance(instanceId)
-                .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
+            ? recheck
+            : recheck.pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
           ).pipe(
             Effect.flatMap((providers) =>
               resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),

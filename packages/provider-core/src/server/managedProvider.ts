@@ -727,6 +727,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     ),
   ).pipe(Effect.forkScoped);
 
+  const firstCheckSettled = yield* Deferred.make<void>();
   // Probes spawn provider CLIs; starting them during server startup slows the first client load.
   yield* (host.awaitServerReady ?? Effect.void).pipe(
     Effect.andThen(
@@ -737,7 +738,9 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         ),
       ),
     ),
+    Effect.andThen(awaitEnrichment()),
     Effect.ignoreCause({ log: true }),
+    Effect.ensuring(Deferred.succeed(firstCheckSettled, undefined)),
     Effect.forkScoped,
   );
 
@@ -745,6 +748,11 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     resolveMaintenance: input.resolveMaintenance,
     getSnapshot: Ref.get(snapshotStateRef).pipe(Effect.map((state) => state.snapshot)),
     isAwaitingFirstCheck: Ref.get(snapshotStateRef).pipe(Effect.map((state) => !state.checked)),
+    awaitFirstCheck: Deferred.isDone(firstCheckSettled).pipe(
+      Effect.flatMap((settled) =>
+        settled ? Effect.succeed(false) : Deferred.await(firstCheckSettled).pipe(Effect.as(true)),
+      ),
+    ),
     refresh: input
       .resolveMaintenance({ fresh: true })
       .pipe(Effect.andThen(refreshSnapshot), Effect.tapError(Effect.logError), Effect.orDie),

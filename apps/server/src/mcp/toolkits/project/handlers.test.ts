@@ -61,6 +61,7 @@ const clientLaunchHarness = (input: {
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
+  readonly awaitFirstCheck?: Effect.Effect<Option.Option<ReadonlyArray<ServerProvider>>>;
   /** Where Settings saves a project's model; the legacy project field stays null. */
   readonly overrideModel?: ModelSelection;
   readonly overrideScripts?: readonly ProjectScript[];
@@ -84,6 +85,7 @@ const clientLaunchHarness = (input: {
   const layerDependencies = Layer.mergeAll(
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.succeed(input.providers ?? []),
+      awaitFirstCheck: () => input.awaitFirstCheck ?? Effect.succeedNone,
       refreshWorkspaceSnapshot: () => Effect.succeed(input.providers ?? []),
     }),
     ServerSettings.layerTest({
@@ -537,6 +539,70 @@ it.effect("a launch with a model its provider does not advertise creates no thre
     });
     expect(launched).toHaveLength(2);
   }),
+);
+
+it.effect(
+  "a launch made before its provider's first check lands waits for the models it lists",
+  () =>
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const replay = (slugs: ReadonlyArray<string>): ServerProvider => ({
+        instanceId: ProviderInstanceId.make("devReplay"),
+        driver: ProviderDriverKind.make("acpRegistry"),
+        enabled: true,
+        installed: true,
+        status: "ready",
+        version: null,
+        auth: { status: "unknown" },
+        checkedAt: "2026-01-01T00:00:00Z",
+        models: slugs.map((slug) => ({ slug, name: slug, isCustom: false, capabilities: null })),
+        slashCommands: [],
+        skills: [],
+      });
+      const firstCheck = yield* Deferred.make<void>();
+      const { projectId, dependencies } = clientLaunchHarness({
+        runtimeModeCeiling: "auto",
+        launched,
+        providers: [replay(["default"])],
+        awaitFirstCheck: Deferred.await(firstCheck).pipe(
+          Effect.as(Option.some([replay(["question", "multi-turn"])])),
+        ),
+      });
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+            Layer.provide(dependencies),
+          ),
+        ),
+      );
+      const launchWith = (model: string) =>
+        toolkit
+          .handle("supaterm_thread_launch", {
+            title: "Replay",
+            projectId,
+            modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model },
+          })
+          .pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.map((result) => result.at(-1)?.result),
+            Effect.provide(dependencies),
+          );
+
+      const launch = yield* launchWith("question").pipe(Effect.forkChild);
+      yield* Deferred.succeed(firstCheck, undefined);
+      expect(yield* Fiber.join(launch)).toMatchObject({
+        modelSelection: { instanceId: "devReplay", model: "question" },
+      });
+
+      expect(yield* launchWith("unrecorded")).toMatchObject({
+        code: "model_unavailable",
+        message: expect.stringContaining(
+          "Model unrecorded is not advertised by provider devReplay. Advertised models: ",
+        ),
+      });
+      expect(launched).toHaveLength(1);
+    }),
 );
 
 it.effect(
