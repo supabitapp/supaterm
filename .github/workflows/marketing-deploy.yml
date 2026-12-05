@@ -8,6 +8,7 @@ on:
       - docs/user/**
       - scripts/install.sh
       - scripts/install.ps1
+      - packages/contracts/**
       - packages/icons/**
       - packages/shared/**
       - pnpm-lock.yaml
@@ -17,7 +18,7 @@ on:
 permissions:
   contents: read
 
-# A newer pending run replaces an older one, so an older commit never deploys last.
+# One deploy at a time. A re-run keeps its original commit, so redeploy by dispatching from main.
 concurrency:
   group: marketing-deploy
   cancel-in-progress: false
@@ -25,7 +26,8 @@ concurrency:
 jobs:
   build:
     name: Build marketing site
-    if: github.repository == 'supabitapp/supaterm'
+    # The release environment also allows v*.*.* tags, which would deploy an old site.
+    if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
