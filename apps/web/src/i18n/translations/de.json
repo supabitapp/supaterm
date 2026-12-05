@@ -6030,6 +6030,15 @@
       }
     }
   ],
+  "71918f306bca2ad9": [
+    "Koppelst du die mobile Supaterm-App? Öffne ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Umgebung hinzufügen"
+    },
+    " in der App und scanne dort stattdessen den QR-Code oder füge diesen Link ein."
+  ],
   "ff5f1c260e87ecde": "Prüfe, ob das Backend von diesem Browser aus erreichbar ist, CORS für gehostete Clients unterstützt und über HTTPS ausgeliefert wird, wenn du diese Seite über HTTPS öffnest.",
   "984c25ffcae69300": "Backend hinzufügen",
   "08570ee0982df89d": "Wird gekoppelt...",

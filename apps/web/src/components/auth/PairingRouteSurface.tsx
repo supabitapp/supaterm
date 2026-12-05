@@ -11,8 +11,10 @@ import {
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import { QrCode } from "@supaterm/shared/qrCode";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { QRCodeSvg } from "../ui/qr-code";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { msg, T, useGT, Var, useMessages } from "gt-react";
@@ -161,6 +163,15 @@ export function HostedPairingRouteSurface() {
       return null;
     }
   });
+  const [showsQrCode] = useState(() => {
+    if (!request) return false;
+    try {
+      QrCode.encodeText(request.pairingUrl, QrCode.Ecc.MEDIUM);
+      return true;
+    } catch {
+      return false;
+    }
+  });
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
     origin ? "confirm" : "error",
   );
@@ -241,6 +252,28 @@ export function HostedPairingRouteSurface() {
               <Var>{origin ?? request.host}</Var>
             </span>
           </T>
+        </div>
+      ) : null}
+
+      {request && status === "confirm" ? (
+        <div className="mt-4 flex items-center gap-4">
+          {showsQrCode ? (
+            <div className="pointer-events-none hidden shrink-0 select-none rounded-lg bg-white p-2 sm:block">
+              <QRCodeSvg
+                value={request.pairingUrl}
+                size={192}
+                level="M"
+                marginSize={2}
+                title={gt`Pairing link QR code`}
+              />
+            </div>
+          ) : null}
+          <p className="text-sm text-pretty text-muted-foreground [&_strong]:whitespace-nowrap">
+            <T>
+              Pairing the Supaterm mobile app? Open <strong>Add environment</strong> in the app and
+              scan the QR code or paste this link there instead.
+            </T>
+          </p>
         </div>
       ) : null}
 

@@ -6003,6 +6003,15 @@
       }
     }
   ],
+  "71918f306bca2ad9": [
+    "Vous appairez l’app mobile Supaterm ? Ouvrez ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Ajouter un environnement"
+    },
+    " dans l’app et scannez plutôt le code QR ou collez-y ce lien."
+  ],
   "ff5f1c260e87ecde": "Vérifiez que le backend est joignable depuis ce navigateur, qu’il prend en charge CORS pour les clients hébergés et qu’il est servi en HTTPS si cette page est ouverte en HTTPS.",
   "984c25ffcae69300": "Ajouter le backend",
   "08570ee0982df89d": "Appairage...",
