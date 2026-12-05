@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@supaterm/contracts";
+import type { ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
 import { relayName } from "@supaterm/shared/relay/name";
 import * as Option from "effect/Option";
 
@@ -7,6 +7,8 @@ import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
 import {
   connectionRouteAddress,
   connectionRouteId,
+  connectionRouteKind,
+  type ConnectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
   routeHttpBaseUrl,
@@ -115,21 +117,40 @@ export function connectionStatusTitle(
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 
-export function environmentMcpUrl(input: {
+export interface EnvironmentMcpUrl {
+  readonly kind: ConnectionRouteKind;
+  readonly url: string;
+}
+
+/**
+ * One MCP URL per kind of network that reaches the environment. The route this device is
+ * connected over wins its kind; elsewhere HTTPS wins, since MCP clients may refuse OAuth over
+ * plain http off loopback. The relay is left out: an app cannot speak its encrypted tunnel.
+ */
+export function environmentMcpUrls(input: {
   readonly entry: ConnectionCatalogEntry;
   readonly connectedTarget?: ConnectionTarget | null | undefined;
-}): string | null {
+  readonly directEndpoints?: ReadonlyArray<ServerDirectEndpoint> | undefined;
+}): ReadonlyArray<EnvironmentMcpUrl> {
   const connectedRouteId = input.connectedTarget ? connectionRouteId(input.connectedTarget) : null;
-  const routes = connectionRoutes(input.entry);
-  const connectedRoute = routes.find(
-    (route) => connectionRouteId(route.target) === connectedRouteId,
-  );
-  for (const route of connectedRoute ? [connectedRoute, ...routes] : routes) {
+  const routes = connectionRoutes(input.entry).flatMap((route) => {
+    const kind = connectionRouteKind(route);
     const httpBaseUrl = routeHttpBaseUrl(route);
-    const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
-    if (mcpUrl !== null) return mcpUrl;
-  }
-  return null;
+    const url = kind === "relay" || httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
+    return url === null
+      ? []
+      : [{ kind, url, connected: connectionRouteId(route.target) === connectedRouteId }];
+  });
+  const reported = (input.directEndpoints ?? []).flatMap((endpoint) => {
+    const url = mcpUrlFromBase(endpoint.httpBaseUrl);
+    return url === null ? [] : [{ kind: endpoint.kind, url, connected: false }];
+  });
+  const rank = (candidate: (typeof routes)[number]) =>
+    candidate.connected ? 0 : candidate.url.startsWith("https:") ? 1 : 2;
+  const byKind = new Map<ConnectionRouteKind, string>();
+  for (const { kind, url } of [...routes, ...reported].sort((a, b) => rank(a) - rank(b)))
+    if (!byKind.has(kind)) byKind.set(kind, url);
+  return Array.from(byKind, ([kind, url]) => ({ kind, url }));
 }
 
 function mcpUrlFromBase(httpBaseUrl: string): string | null {

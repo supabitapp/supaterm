@@ -15,7 +15,7 @@ import {
 import {
   connectionCatalogDisplayUrl,
   environmentConnectionAddress,
-  environmentMcpUrl,
+  environmentMcpUrls,
   presentConnectionState,
 } from "./presentation.ts";
 
@@ -161,8 +161,12 @@ describe("connection presentation", () => {
     ).toBe("http://192.168.4.53:7373/");
   });
 
-  it("copies the MCP address of the route this device is connected over", () => {
-    const route = (connectionId: string, httpBaseUrl: string): ConnectionRoute => {
+  it("lists one MCP address per network, the connected route first and HTTPS otherwise", () => {
+    const route = (
+      connectionId: string,
+      httpBaseUrl: string,
+      network?: "tailscale",
+    ): ConnectionRoute => {
       const target = new BearerConnectionTarget({ ...TARGET, connectionId });
       return {
         target,
@@ -173,12 +177,13 @@ describe("connection presentation", () => {
             label: TARGET.label,
             httpBaseUrl,
             wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
+            ...(network ? { network } : {}),
           }),
         ),
       };
     };
     const lan = route("lan", "http://192.168.4.53:3773/");
-    const tailnet = route("tailnet", "http://100.115.1.44:3773/");
+    const tailnet = route("tailnet", "http://100.115.1.44:3773/", "tailscale");
     const serve = route("serve", "https://machine.tailnet.ts.net/");
     const entry: ConnectionCatalogEntry = {
       ...ENTRY,
@@ -187,11 +192,31 @@ describe("connection presentation", () => {
       alternateRoutes: [tailnet, serve],
     };
 
-    expect(environmentMcpUrl({ entry, connectedTarget: tailnet.target })).toBe(
-      "http://100.115.1.44:3773/mcp",
-    );
+    expect(environmentMcpUrls({ entry, connectedTarget: tailnet.target })).toEqual([
+      { kind: "tailnet", url: "http://100.115.1.44:3773/mcp" },
+      { kind: "lan", url: "http://192.168.4.53:3773/mcp" },
+    ]);
+    expect(environmentMcpUrls({ entry })).toEqual([
+      { kind: "tailnet", url: "https://machine.tailnet.ts.net/mcp" },
+      { kind: "lan", url: "http://192.168.4.53:3773/mcp" },
+    ]);
 
-    expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+    const loopback = route("loopback", "http://127.0.0.1:3773/");
+    expect(
+      environmentMcpUrls({
+        entry: { ...ENTRY, target: loopback.target, profile: loopback.profile },
+        connectedTarget: loopback.target,
+        directEndpoints: [
+          { kind: "lan", httpBaseUrl: "http://192.168.4.53:3773/" },
+          { kind: "tailnet", httpBaseUrl: "http://100.115.1.44:3773/" },
+          { kind: "tailnet", httpBaseUrl: "https://machine.tailnet.ts.net/" },
+        ],
+      }),
+    ).toEqual([
+      { kind: "loopback", url: "http://127.0.0.1:3773/mcp" },
+      { kind: "tailnet", url: "https://machine.tailnet.ts.net/mcp" },
+      { kind: "lan", url: "http://192.168.4.53:3773/mcp" },
+    ]);
   });
 
   it("passes over routes without an address of their own", () => {
@@ -207,9 +232,9 @@ describe("connection presentation", () => {
       alternateRoutes: [{ target: ENTRY.target, profile: ENTRY.profile }],
     };
 
-    expect(environmentMcpUrl({ entry, connectedTarget: relay })).toBe(
-      "https://environment.example.test/mcp",
-    );
+    expect(environmentMcpUrls({ entry, connectedTarget: relay })).toEqual([
+      { kind: "public", url: "https://environment.example.test/mcp" },
+    ]);
   });
 
   it("distinguishes initial connection, reconnect, and retry errors", () => {

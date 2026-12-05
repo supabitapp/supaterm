@@ -1,6 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
-  type ConnectionRouteKind,
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
@@ -127,6 +126,7 @@ import {
 import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
+import { routeKindLabel } from "./routeKindLabel";
 import { SettingsSearchTarget } from "./settingsLayout";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -185,25 +185,6 @@ const ROUTE_STYLES: Record<
     pill: "border-dashed border-destructive/60 text-destructive",
   },
 };
-
-function routeKindLabel(kind: ConnectionRouteKind, gt: GT): string {
-  switch (kind) {
-    case "relay":
-      return gt`Encrypted Relay`;
-    case "loopback":
-      return gt`This device`;
-    case "lan":
-      return "LAN";
-    case "tailnet":
-      return "Tailscale";
-    case "vpn":
-      return "VPN";
-    case "ssh":
-      return "SSH";
-    case "public":
-      return gt({ context: "kind of network route: a public internet address" })`Public`;
-  }
-}
 
 function routeStateLabel(state: FleetRouteState, gt: GT): string {
   switch (state) {

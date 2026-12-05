@@ -1,4 +1,4 @@
-import { environmentMcpUrl } from "@supaterm/client-runtime/connection";
+import { environmentMcpUrls } from "@supaterm/client-runtime/connection";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
@@ -10,7 +10,7 @@ import {
   managedRuntimeModeDenial,
 } from "@supaterm/client-runtime/contract-labels";
 import { CheckIcon, CopyIcon, PlugIcon } from "@supaterm/icons";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
@@ -22,6 +22,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { AccessOption, accessConfig } from "../auth/ConnectAgentSurface";
+import { routeKindLabel } from "../settings/routeKindLabel";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -54,9 +55,10 @@ export function UseInAnotherAppDialog({
     reportFailure: false,
   });
   const prepared = usePreparedConnection(environmentId);
-  const mcpUrl = environmentMcpUrl({
+  const mcpUrls = environmentMcpUrls({
     entry: environment.entry,
     connectedTarget: prepared._tag === "Some" ? prepared.value.target : null,
+    directEndpoints: environment.serverConfig?.directEndpoints,
   });
   const [open, setOpen] = useState(false);
   const [access, setAccess] = useState<AuthMcpClientAccess>("read-only");
@@ -119,13 +121,19 @@ export function UseInAnotherAppDialog({
           <DialogTitle>{gt`Use Supaterm in another app (MCP)`}</DialogTitle>
           <DialogDescription>
             <T>
-              Add the URL to the app, then enter the code on the sign-in page it opens. The code
-              approves one sign-in at the level you pick.
+              Add a URL the app can reach, then enter the code on the sign-in page it opens. The
+              code approves one sign-in at the level you pick.
             </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {mcpUrl ? <CopyRow label="URL" value={mcpUrl} /> : null}
+          {mcpUrls.length > 0 ? (
+            <CopyRows>
+              {mcpUrls.map(({ kind, url }) => (
+                <CopyRow key={url} label={routeKindLabel(kind, gt)} value={url} />
+              ))}
+            </CopyRows>
+          ) : null}
           <div className="space-y-2">
             <span id="mcp-approval-access-label" className="block text-sm font-medium">
               {gt`What can the app do?`}
@@ -232,7 +240,9 @@ function ApprovalCode({
     );
   return (
     <div className="space-y-1.5">
-      <CopyRow label={gt({ context: "approval code" })`Code`} value={code.credential} />
+      <CopyRows>
+        <CopyRow label={gt({ context: "approval code" })`Code`} value={code.credential} />
+      </CopyRows>
       <p className="text-xs text-muted-foreground">
         {gt`Approves ${{ level: m(accessConfig[access].label) }} · one use · expires ${{ minutes: Math.floor(left / 60) }}:${{ seconds: String(left % 60).padStart(2, "0") }}`}
       </p>
@@ -240,14 +250,18 @@ function ApprovalCode({
   );
 }
 
+function CopyRows({ children }: { readonly children: ReactNode }) {
+  return <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-y-1.5">{children}</div>;
+}
+
 function CopyRow({ label, value }: { readonly label: string; readonly value: string }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({ timeout: 1500, target: label });
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 truncate font-mono text-sm">{value}</span>
+    <div className="col-span-full grid grid-cols-subgrid items-center gap-x-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="min-w-0 truncate font-mono text-sm">{value}</span>
       <Button
         size="icon-xs"
         variant="ghost"

@@ -9173,8 +9173,10 @@
     ["seconds"]
   ],
   "a25aa3b0fd78e5ae": ["Kopiera ", ["label"]],
+  "f06ff798d5e3ed75": "Encrypted Relay",
+  "af62f47adc48f93d": "Publik",
   "ee9249732796c1e0": "Använd i en annan app (MCP)",
-  "79f852299a146c40": "Lägg till URL:en i appen och ange sedan koden på inloggningssidan som öppnas. Koden godkänner en inloggning på den nivå du väljer.",
+  "73285fb469867d2e": "Lägg till en URL som appen kan nå och ange sedan koden på inloggningssidan som öppnas. Koden godkänner en inloggning på den nivå du väljer.",
   "fb4516dffeebe159": "Klar",
   "bf753d700be48474": "Koden har gått ut.",
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
@@ -13134,8 +13136,6 @@
     ": ",
     ["back"]
   ],
-  "f06ff798d5e3ed75": "Encrypted Relay",
-  "af62f47adc48f93d": "Publik",
   "49176210c2822002": "Avstängda",
   "0fe287ef0e9482b7": "Behöver uppdateras",
   "b3f75956c0383b83": "Har gått ut",

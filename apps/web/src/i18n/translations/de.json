@@ -9321,8 +9321,10 @@
     ["seconds"]
   ],
   "a25aa3b0fd78e5ae": [["label"], " kopieren"],
+  "f06ff798d5e3ed75": "Verschlüsseltes Relay",
+  "af62f47adc48f93d": "Öffentlich",
   "ee9249732796c1e0": "In einer anderen App verwenden (MCP)",
-  "79f852299a146c40": "Füge die URL der App hinzu und gib dann den Code auf der Anmeldeseite ein, die sich öffnet. Der Code genehmigt eine Anmeldung mit der gewählten Stufe.",
+  "73285fb469867d2e": "Füge der App eine URL hinzu, die sie erreichen kann, und gib dann den Code auf der Anmeldeseite ein, die sich öffnet. Der Code genehmigt eine Anmeldung mit der gewählten Stufe.",
   "fb4516dffeebe159": "Fertig",
   "bf753d700be48474": "Der Code ist abgelaufen.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
@@ -13254,8 +13256,6 @@
     ": ",
     ["back"]
   ],
-  "f06ff798d5e3ed75": "Verschlüsseltes Relay",
-  "af62f47adc48f93d": "Öffentlich",
   "49176210c2822002": "Ausgeschaltet",
   "0fe287ef0e9482b7": "Update nötig",
   "b3f75956c0383b83": "Abgelaufen",

@@ -9209,8 +9209,10 @@
     ["seconds"]
   ],
   "a25aa3b0fd78e5ae": ["Copiar ", ["label"]],
+  "f06ff798d5e3ed75": "Relay cifrado",
+  "af62f47adc48f93d": "Pública",
   "ee9249732796c1e0": "Usar en otra app (MCP)",
-  "79f852299a146c40": "Añade la URL a la app y luego introduce el código en la página de inicio de sesión que abre. El código aprueba un inicio de sesión con el nivel que elijas.",
+  "73285fb469867d2e": "Añade a la app una URL a la que pueda llegar y luego introduce el código en la página de inicio de sesión que abre. El código aprueba un inicio de sesión con el nivel que elijas.",
   "fb4516dffeebe159": "Terminado",
   "bf753d700be48474": "El código caducó.",
   "8d312dd412580772": "Vuelve a conectarte a este entorno e inténtalo de nuevo.",
@@ -13195,8 +13197,6 @@
     ": ",
     ["back"]
   ],
-  "f06ff798d5e3ed75": "Relay cifrado",
-  "af62f47adc48f93d": "Pública",
   "49176210c2822002": "Apagados",
   "0fe287ef0e9482b7": "Necesitan actualización",
   "b3f75956c0383b83": "Caducado",

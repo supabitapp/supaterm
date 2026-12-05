@@ -15,7 +15,7 @@ import {
   connectionRoutes,
   hasSavedBearerRoute,
   connectionStatusText,
-  environmentMcpUrl,
+  environmentMcpUrls,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
@@ -158,7 +158,7 @@ export function SavedBackendListRow({
   const diagnosis = resumingServerUpdate ? null : currentDiagnosis;
   const prepared = usePreparedConnection(environmentId);
   const connectedTarget = isConnected && prepared._tag === "Some" ? prepared.value.target : null;
-  const mcpUrl = environmentMcpUrl({ entry: environment.entry, connectedTarget });
+  const mcpUrl = environmentMcpUrls({ entry: environment.entry, connectedTarget })[0]?.url;
   const routeCount = connectionRoutes(environment.entry).length;
   const subtitleText = [
     environmentTransportLabel(environment, undefined, m),
