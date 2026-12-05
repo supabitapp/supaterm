@@ -107,7 +107,9 @@ describe("prepareImageForAttachment color", () => {
     const result = await prepareImageForAttachment(source, 20 * 1024 * 1024);
     if (!result.ok) throw new Error(result.reason);
     expect(result.recompressed).toBe(true);
-    expect(result.imageSize).toEqual({ width: 2000, height: 1333 });
+    const bitmap = await createImageBitmap(result.file);
+    expect([bitmap.width, bitmap.height]).toEqual([2000, 1333]);
+    bitmap.close();
     await expectSameColors(result.file, source);
   });
 

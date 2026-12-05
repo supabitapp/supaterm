@@ -455,7 +455,6 @@ describe("attachment max edge", () => {
     expect(encodes.map(({ type }) => type)).toEqual(["image/png"]);
     expect(fillRect).not.toHaveBeenCalled();
     expect(result.ok && result.recompressed).toBe(true);
-    expect(result.ok && result.imageSize).toEqual({ width: 2000, height: 1299 });
     expect(result.ok && result.file.name).toBe("shot.png");
     expect(result.ok && result.file.type).toBe("image/png");
   });
@@ -469,7 +468,6 @@ describe("attachment max edge", () => {
     expect(canvases).toEqual([{ width: 1500, height: 2000 }]);
     expect(encodes).toEqual([{ type: "image/jpeg", quality: 0.92 }]);
     expect(result.ok && result.file.type).toBe("image/jpeg");
-    expect(result.ok && result.imageSize).toEqual({ width: 1500, height: 2000 });
   });
 
   it.each([

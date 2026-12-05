@@ -23,7 +23,7 @@ import { removeInlineContextReference } from "../lib/composerContextReferences";
 import { takeReplyFromText } from "../lib/composerContextRecords";
 import { getUploadedAttachments, releaseDraftAttachments } from "../lib/attachmentUploadQueue";
 import { replaceThreadOutboxTurn, webThreadOutbox, type PendingThreadTurn } from "./threadOutbox";
-import type { OutboxTurn } from "./threadOutboxSchema";
+import type { OutboxAttachment, OutboxTurn } from "./threadOutboxSchema";
 
 const decodeAttachment = Schema.decodeUnknownSync(ChatAttachment);
 function inputAttachmentId(entry: PendingThreadTurn, index: number) {
@@ -50,23 +50,24 @@ export function captureOutboxAttachments(
   environmentId: EnvironmentId,
   attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>,
 ) {
-  return attachments.map((attachment) => {
+  return attachments.map((attachment): typeof OutboxAttachment.Type => {
     const uploaded =
       attachment.file === null
         ? getUploadedAttachments({ environmentId, images: [attachment] })?.[0]
         : undefined;
     if (attachment.file === null && uploaded === undefined)
       throw new Error(`Attach '${attachment.name}' again before sending.`);
-    return {
+    const common = {
       id: attachment.id,
-      type: attachment.type,
       name: attachment.name,
       mimeType: attachment.mimeType,
       sizeBytes: attachment.sizeBytes,
       bytes: attachment.file,
-      ...(attachment.type === "file" && attachment.source ? { source: attachment.source } : {}),
       ...(uploaded ? { uploaded } : {}),
     };
+    return attachment.type === "file"
+      ? { ...common, type: "file", ...(attachment.source ? { source: attachment.source } : {}) }
+      : { ...common, type: "image" };
   });
 }
 

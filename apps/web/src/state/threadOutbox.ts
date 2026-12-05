@@ -125,7 +125,7 @@ async function uploadAttachment(
     name: attachment.name,
     mimeType: attachment.mimeType,
     sizeBytes: attachment.sizeBytes,
-    ...(attachment.source ? { source: attachment.source } : {}),
+    ...(attachment.type === "file" && attachment.source ? { source: attachment.source } : {}),
   });
 }
 

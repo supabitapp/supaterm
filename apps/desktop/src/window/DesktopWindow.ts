@@ -1115,33 +1115,6 @@ export const make = Effect.gen(function* () {
     Effect.withSpan("desktop.window.showConnectingSplash"),
   );
 
-  const dispatchRendererEvent = Effect.fn("desktop.window.dispatchRendererEvent")(function* (
-    channel: string,
-    payload: unknown,
-    { reveal = true }: { readonly reveal?: boolean } = {},
-  ) {
-    if (yield* Ref.get(desktopState.quitting)) return;
-    // Only the main renderer loads the app preload that listens on these channels.
-    const existingWindow = yield* electronWindow.main;
-    if (Option.isNone(existingWindow) && (!reveal || (yield* waitingForBackend))) return;
-    const window = Option.isSome(existingWindow) ? existingWindow : yield* ensureMain;
-    if (Option.isNone(window) || window.value.isDestroyed()) return;
-    const targetWindow = window.value;
-    const send = Effect.sync(() => {
-      if (!targetWindow.isDestroyed()) targetWindow.webContents.send(channel, payload);
-    });
-    // The renderer must learn about the event even when another process refuses to
-    // yield the foreground, so send first and treat the reveal as best effort.
-    const dispatch = reveal
-      ? send.pipe(Effect.andThen(revealMain(targetWindow).pipe(Effect.ignoreCause)))
-      : send;
-    if (targetWindow.webContents.isLoadingMainFrame()) {
-      targetWindow.webContents.once("did-finish-load", () => void runPromise(dispatch));
-      return;
-    }
-    yield* dispatch;
-  });
-
   return DesktopWindow.of({
     createMain: createMain.pipe(Effect.flatMap(requireWindow)),
     ensureMain: ensureMain.pipe(Effect.flatMap(requireWindow)),
@@ -1181,9 +1154,31 @@ export const make = Effect.gen(function* () {
     flushMainWindowBounds: Effect.suspend(() => flushMainWindowBounds).pipe(
       Effect.withSpan("desktop.window.flushMainWindowBounds"),
     ),
-    dispatchMenuAction: Effect.fn("desktop.window.dispatchMenuAction")(function* (action, options) {
+    dispatchMenuAction: Effect.fn("desktop.window.dispatchMenuAction")(function* (
+      action,
+      { reveal = true } = {},
+    ) {
       yield* Effect.annotateCurrentSpan({ action });
-      yield* dispatchRendererEvent(MENU_ACTION_CHANNEL, action, options);
+      if (yield* Ref.get(desktopState.quitting)) return;
+      // Only the main renderer loads the app preload that listens on this channel.
+      const existingWindow = yield* electronWindow.main;
+      if (Option.isNone(existingWindow) && (!reveal || (yield* waitingForBackend))) return;
+      const window = Option.isSome(existingWindow) ? existingWindow : yield* ensureMain;
+      if (Option.isNone(window) || window.value.isDestroyed()) return;
+      const targetWindow = window.value;
+      const send = Effect.sync(() => {
+        if (!targetWindow.isDestroyed()) targetWindow.webContents.send(MENU_ACTION_CHANNEL, action);
+      });
+      // The renderer must learn about the action even when another process refuses to
+      // yield the foreground, so send first and treat the reveal as best effort.
+      const dispatch = reveal
+        ? send.pipe(Effect.andThen(revealMain(targetWindow).pipe(Effect.ignoreCause)))
+        : send;
+      if (targetWindow.webContents.isLoadingMainFrame()) {
+        targetWindow.webContents.once("did-finish-load", () => void runPromise(dispatch));
+        return;
+      }
+      yield* dispatch;
     }),
     zoomMain: Effect.fn("desktop.window.zoomMain")(function* (direction) {
       yield* Effect.annotateCurrentSpan({ direction });

@@ -25,7 +25,6 @@ const HEIC_IMAGE_EXTENSION = /\.(?:heic|heif)$/i;
 type ImageSize = { width: number; height: number };
 
 export interface CompressedStashImage {
-  imageSize?: ImageSize;
   dataUrl: string;
   mimeType: string;
   sizeBytes: number;
@@ -39,7 +38,7 @@ export type CompressStashImageResult =
   | { ok: false; reason: ImageCompressionFailureReason };
 
 export type CompressImageFileResult =
-  | { ok: true; file: File; recompressed: boolean; imageSize?: ImageSize }
+  | { ok: true; file: File; recompressed: boolean }
   | { ok: false; reason: ImageCompressionFailureReason };
 
 /** Finder and some browsers omit the MIME type when dragging HEIC photos. */
@@ -486,7 +485,7 @@ async function encodeWithinBudget(
   maxDimension: number,
   budgetChars: number,
   preferredMimeType?: "image/jpeg",
-): Promise<{ blob: Blob; mimeType: string; imageSize: ImageSize } | null> {
+): Promise<{ blob: Blob; mimeType: string } | null> {
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -510,14 +509,14 @@ async function encodeWithinBudget(
     const encoded = await encodeCanvas(target.canvas, quality, mimeType);
     if (!encoded) break;
     if (dataUrlLength(encoded) <= budgetChars) {
-      return { blob: encoded, mimeType, imageSize: { width, height } };
+      return { blob: encoded, mimeType };
     }
   }
   return null;
 }
 
 type ReencodeResult =
-  | { ok: true; blob: Blob; mimeType: string; imageSize: ImageSize }
+  | { ok: true; blob: Blob; mimeType: string }
   | { ok: false; reason: ImageCompressionFailureReason };
 
 async function reencodeWithinBudget(
@@ -559,12 +558,7 @@ async function reencodeWithinBudget(
       }
       encodeFailed = false;
       if (encoded) {
-        return {
-          ok: true,
-          blob: encoded.blob,
-          mimeType: encoded.mimeType,
-          imageSize: encoded.imageSize,
-        };
+        return { ok: true, blob: encoded.blob, mimeType: encoded.mimeType };
       }
     }
     return { ok: false, reason: encodeFailed ? "unreadable" : "too-large" };
@@ -600,7 +594,6 @@ export async function compressImageForStash(
         mimeType: reencoded.mimeType,
         sizeBytes: reencoded.blob.size,
         recompressed: true,
-        imageSize: reencoded.imageSize,
       },
     };
   } catch {
@@ -608,7 +601,7 @@ export async function compressImageForStash(
   }
 }
 
-async function fitImageToMaxEdge(file: File): Promise<{ file: File; imageSize: ImageSize } | null> {
+async function fitImageToMaxEdge(file: File): Promise<File | null> {
   const mimeType = downscalableImageMimeType(file.type);
   if (!mimeType || !canRecompress() || file.size > MAX_COMPRESSIBLE_SOURCE_BYTES) return null;
   let bitmap: ImageBitmap | undefined;
@@ -626,10 +619,7 @@ async function fitImageToMaxEdge(file: File): Promise<{ file: File; imageSize: I
     target.context.drawImage(bitmap, 0, 0, imageSize.width, imageSize.height);
     const blob = await encodeCanvas(target.canvas, QUALITY_STEPS[0], mimeType);
     if (!blob) return null;
-    return {
-      file: new File([blob], file.name, { type: mimeType, lastModified: file.lastModified }),
-      imageSize,
-    };
+    return new File([blob], file.name, { type: mimeType, lastModified: file.lastModified });
   } catch {
     return null;
   } finally {
@@ -643,8 +633,8 @@ export async function compressImageToByteLimit(
   options?: { preferredMimeType?: "image/jpeg"; sourceSizeBytes?: number },
 ): Promise<CompressImageFileResult> {
   const fitted = await fitImageToMaxEdge(file);
-  if (fitted && fitted.file.size <= maxBytes) {
-    return { ok: true, file: fitted.file, recompressed: true, imageSize: fitted.imageSize };
+  if (fitted && fitted.size <= maxBytes) {
+    return { ok: true, file: fitted, recompressed: true };
   }
   if (!fitted && file.size <= maxBytes) {
     return { ok: true, file, recompressed: false };
@@ -654,7 +644,7 @@ export async function compressImageToByteLimit(
   }
   const budgetChars = Math.floor(maxBytes / 3) * 4;
   const reencoded = await reencodeWithinBudget(
-    fitted?.file ?? file,
+    fitted ?? file,
     budgetChars,
     options?.preferredMimeType,
   );
@@ -669,7 +659,6 @@ export async function compressImageToByteLimit(
       { type: reencoded.mimeType },
     ),
     recompressed: true,
-    imageSize: reencoded.imageSize,
   };
 }
 
@@ -758,7 +747,6 @@ async function convertHeicImage(
         lastModified: file.lastModified,
       }),
       recompressed: true,
-      imageSize,
     };
   } catch {
     return { ok: false, reason: "unreadable" };
