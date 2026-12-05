@@ -57,7 +57,7 @@ export function installCommandPaletteCommands(
   );
 
   const openPage =
-    (to: "/usage" | "/automations"): CommandHandler =>
+    (to: "/usage" | "/automations" | "/home"): CommandHandler =>
     () => {
       dispatchCommandPalette({ _tag: "SetOpen", open: false });
       void router.navigate({ to });
@@ -99,6 +99,7 @@ export function installCommandPaletteCommands(
       },
       "usage.open": openPage("/usage"),
       "automations.open": openPage("/automations"),
+      "home.open": openPage("/home"),
       "commandPalette.toggle": toggleOverlay("commandPalette.toggle"),
       "filePicker.toggle": toggleOverlay("filePicker.toggle"),
       "projectSearch.toggle": toggleOverlay("projectSearch.toggle"),

@@ -78,6 +78,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GitForkIcon,
+  HouseIcon,
   LinkIcon,
   MessageSquareIcon,
   MessageSquareMoreIcon,
@@ -1999,6 +2000,18 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:home",
+    searchTerms: ["home", "widgets", "dashboard", "overview", "needs you", "working", "finished"],
+    title: gt`Open home`,
+    icon: <HouseIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "home.open",
+    run: async () => {
+      await navigate({ to: "/home" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

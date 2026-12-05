@@ -450,6 +450,11 @@ export const ClientSettingsSchema = Schema.Struct({
   threadDetailsItems: Schema.Record(Schema.String, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  // Ordered Home widgets. Null is the client's default, and ids this build does not know are
+  // dropped where the layout is resolved.
+  homeLayout: Schema.NullOr(
+    Schema.Array(Schema.Struct({ id: Schema.String, size: Schema.String })),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),

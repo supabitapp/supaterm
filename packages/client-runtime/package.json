@@ -55,6 +55,10 @@
       "types": "./src/threadRowLayout.ts",
       "default": "./src/threadRowLayout.ts"
     },
+    "./home-layout": {
+      "types": "./src/homeLayout.ts",
+      "default": "./src/homeLayout.ts"
+    },
     "./model-traits": {
       "types": "./src/modelTraits.ts",
       "default": "./src/modelTraits.ts"
