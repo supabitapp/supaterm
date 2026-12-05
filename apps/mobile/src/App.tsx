@@ -1,5 +1,6 @@
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import { installOfflineEnvironmentMemory } from "./state/presentation";
 import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
@@ -192,6 +193,7 @@ const appServiceDisposers = [
   installAppearanceRuntime(),
   installSubscriptionUsageRefresh(),
   installThreadOutboxDelivery(),
+  installOfflineEnvironmentMemory(),
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAppShortcuts(linkToAppPath),

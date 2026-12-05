@@ -49,12 +49,15 @@ function harness(registryOptions?: Parameters<typeof AtomRegistry.make>[0]) {
     stateAtom: () => state,
     serverConfigValueAtom: configs,
   });
+  const remembered = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
   const summaries = createEnvironmentSummaryAtoms({
     catalogValueAtom: catalog,
     presentationAtom: full.presentationAtom,
+    rememberedOfflineEnvironmentIdsAtom: remembered,
   });
   return {
     catalog,
+    remembered,
     configs,
     state,
     full,
@@ -365,6 +368,55 @@ describe("offline environments", () => {
       vi.advanceTimersByTime(OFFLINE_ENVIRONMENT_GRACE_MS / 2);
       expect(offline()).toEqual([FIRST, SECOND]);
     } finally {
+      h.registry.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps an environment that was offline last session offline until it connects", () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const stops = [
+      h.registry.subscribe(h.offlineEnvironmentIdsAtom, () => {}),
+      h.registry.subscribe(h.offlineEnvironmentIdsToRememberAtom, () => {}),
+    ];
+    const offline = () => [...h.registry.get(h.offlineEnvironmentIdsAtom)];
+    const toRemember = () => {
+      const ids = h.registry.get(h.offlineEnvironmentIdsToRememberAtom);
+      return ids === null ? null : [...ids];
+    };
+    const setPhase = (phase: "connected" | "connecting" | "backoff") =>
+      h.registry.set(
+        h.state,
+        AsyncResult.success({ ...AVAILABLE_CONNECTION_STATE, phase, attempt: 1 }),
+      );
+    try {
+      setPhase("connecting");
+      expect(offline()).toEqual([]);
+      // Nothing is saved before the last session's set loads, so a launch cannot erase it.
+      expect(toRemember()).toBeNull();
+
+      h.registry.set(h.remembered, new Set([SECOND]));
+      expect(offline()).toEqual([SECOND]);
+      expect(toRemember()).toBeNull();
+
+      setPhase("connected");
+      expect(offline()).toEqual([]);
+      expect(toRemember()).toEqual([]);
+      h.registry.set(h.remembered, new Set());
+      expect(toRemember()).toBeNull();
+
+      // Once connected, a drop gets the full grace period.
+      h.registry.set(h.remembered, new Set([SECOND]));
+      setPhase("backoff");
+      expect(offline()).toEqual([]);
+      vi.advanceTimersByTime(OFFLINE_ENVIRONMENT_GRACE_MS);
+      expect(toRemember()).toEqual([FIRST, SECOND]);
+
+      h.registry.set(h.catalog, { isReady: false, entries: new Map() });
+      expect(toRemember()).toBeNull();
+    } finally {
+      for (const stop of stops) stop();
       h.registry.dispose();
       vi.useRealTimers();
     }

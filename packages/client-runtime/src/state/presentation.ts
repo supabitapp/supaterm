@@ -230,10 +230,24 @@ export function projectEnvironmentConnectionSummary(
 export const OFFLINE_ENVIRONMENT_GRACE_MS = 60_000;
 
 const NO_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
+const NOTHING_REMEMBERED = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
 
-interface OfflineEnvironmentTracking {
-  readonly disconnectedSince: number;
-  readonly offline: boolean;
+type OfflineEnvironmentTracking =
+  | { readonly _tag: "Connected" }
+  | {
+      readonly _tag: "Disconnected";
+      readonly since: number;
+      readonly connectedThisSession: boolean;
+      readonly offline: boolean;
+    };
+
+const CONNECTED: OfflineEnvironmentTracking = { _tag: "Connected" };
+
+function sameEnvironmentIds(
+  left: ReadonlySet<EnvironmentId>,
+  right: ReadonlySet<EnvironmentId>,
+): boolean {
+  return left.size === right.size && [...left].every((id) => right.has(id));
 }
 
 /** The threads a list keeps while it hides offline environments. The open thread's row stays. */
@@ -257,7 +271,11 @@ export function createEnvironmentSummaryAtoms(input: {
   readonly presentationAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<EnvironmentPresentation | null>;
+  /** The offline set saved by the last session; null until it loads. */
+  readonly rememberedOfflineEnvironmentIdsAtom?: Atom.Atom<ReadonlySet<EnvironmentId> | null>;
 }) {
+  const rememberedOfflineEnvironmentIdsAtom =
+    input.rememberedOfflineEnvironmentIdsAtom ?? NOTHING_REMEMBERED;
   const environmentIdsAtom = Atom.make((get) => {
     const next = [...get(input.catalogValueAtom).entries.keys()];
     const previous = Option.getOrNull(get.self<ReadonlyArray<EnvironmentId>>());
@@ -332,35 +350,53 @@ export function createEnvironmentSummaryAtoms(input: {
   const offlineEnvironmentAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get): OfflineEnvironmentTracking | null => {
       const connectionState = get(environmentAtom(environmentId))?.connectionState;
-      if (connectionState === undefined || connectionState === "connected") return null;
+      if (connectionState === undefined) return null;
+      if (connectionState === "connected") return CONNECTED;
       // @effect-diagnostics-next-line globalDate:off - Atoms run outside an Effect runtime.
       const now = Date.now();
-      const disconnectedSince =
-        Option.getOrNull(get.self<OfflineEnvironmentTracking | null>())?.disconnectedSince ?? now;
-      // Retrying cannot fix a blocked connection, so it skips the grace period.
+      const previous = Option.getOrNull(get.self<OfflineEnvironmentTracking | null>());
+      const since = previous?._tag === "Disconnected" ? previous.since : now;
+      const connectedThisSession =
+        previous?._tag === "Connected" ||
+        (previous?._tag === "Disconnected" && previous.connectedThisSession);
+      // Retrying cannot fix a blocked connection, and the last session already waited out the
+      // grace period of an environment it saved as offline.
       const remainingMs =
-        connectionState === "error" || connectionState === "unsupported"
+        connectionState === "error" ||
+        connectionState === "unsupported" ||
+        (!connectedThisSession && get(rememberedOfflineEnvironmentIdsAtom)?.has(environmentId))
           ? 0
-          : disconnectedSince + OFFLINE_ENVIRONMENT_GRACE_MS - now;
+          : since + OFFLINE_ENVIRONMENT_GRACE_MS - now;
       if (remainingMs > 0) {
         // @effect-diagnostics-next-line globalTimers:off - Mirrors `Atom.withRefresh`, outside an Effect runtime.
         const handle = setTimeout(() => get.refreshSelf(), remainingMs);
         get.addFinalizer(() => clearTimeout(handle));
       }
-      return { disconnectedSince, offline: remainingMs <= 0 };
+      return { _tag: "Disconnected", since, connectedThisSession, offline: remainingMs <= 0 };
     }),
   );
   // Kept mounted and eager, so the grace period runs and reconnects reset it while no list is open.
   const offlineEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
-    const next = get(environmentIdsAtom).filter((id) => get(offlineEnvironmentAtom(id))?.offline);
+    const next = new Set(
+      get(environmentIdsAtom).filter((id) => {
+        const tracking = get(offlineEnvironmentAtom(id));
+        return tracking?._tag === "Disconnected" && tracking.offline;
+      }),
+    );
     const previous = Option.getOrNull(get.self<ReadonlySet<EnvironmentId>>());
-    if (next.length === 0) return NO_ENVIRONMENT_IDS;
-    return previous !== null &&
-      previous.size === next.length &&
-      next.every((id) => previous.has(id))
-      ? previous
-      : new Set(next);
+    if (next.size === 0) return NO_ENVIRONMENT_IDS;
+    return previous !== null && sameEnvironmentIds(previous, next) ? previous : next;
   }).pipe(Atom.keepAlive, Atom.setLazy(false));
+  /**
+   * The offline set the next launch should start from, or null while it matches the saved one.
+   * It waits for the catalog and the saved set, so a launch never saves a partial set.
+   */
+  const offlineEnvironmentIdsToRememberAtom = Atom.make((get) => {
+    const remembered = get(rememberedOfflineEnvironmentIdsAtom);
+    if (remembered === null || !get(input.catalogValueAtom).isReady) return null;
+    const offline = get(offlineEnvironmentIdsAtom);
+    return sameEnvironmentIds(remembered, offline) ? null : offline;
+  });
   const machineByIdAtom = Atom.make((get) => {
     const next = new Map(
       get(environmentIdsAtom).map(
@@ -394,6 +430,7 @@ export function createEnvironmentSummaryAtoms(input: {
     environmentIdsAtom,
     connectedEnvironmentIdsAtom,
     offlineEnvironmentIdsAtom,
+    offlineEnvironmentIdsToRememberAtom,
     identitiesAtom,
     environmentsAtom,
     machineByIdAtom,

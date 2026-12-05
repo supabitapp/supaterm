@@ -7,11 +7,14 @@ import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@supaterm/client-runtime/state/presentation";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
 
 import { environmentCatalog } from "../connection/catalog";
+import { appAtomRegistry } from "./atom-registry";
+import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { environmentSession } from "./session";
 import { createThreadListEnvironmentsAtom } from "./thread-list-environments";
@@ -23,11 +26,33 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
 
-export const { connectedEnvironmentIdsAtom, offlineEnvironmentIdsAtom } =
-  createEnvironmentSummaryAtoms({
-    catalogValueAtom: environmentCatalog.catalogValueAtom,
-    presentationAtom: environmentPresentations.presentationAtom,
-  });
+const rememberedOfflineEnvironmentIdsAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  return AsyncResult.isSuccess(preferences)
+    ? new Set(preferences.value.offlineEnvironmentIds ?? [])
+    : null;
+}).pipe(Atom.withLabel("mobile:remembered-offline-environment-ids"));
+
+const environmentSummaries = createEnvironmentSummaryAtoms({
+  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  presentationAtom: environmentPresentations.presentationAtom,
+  rememberedOfflineEnvironmentIdsAtom,
+});
+export const { connectedEnvironmentIdsAtom, offlineEnvironmentIdsAtom } = environmentSummaries;
+
+/** App-lifetime: saves which environments are offline, so a relaunch keeps hiding them. */
+export function installOfflineEnvironmentMemory(): () => void {
+  return appAtomRegistry.subscribe(
+    environmentSummaries.offlineEnvironmentIdsToRememberAtom,
+    (environmentIds) => {
+      if (environmentIds === null) return;
+      void runAtomCommand(appAtomRegistry, saveMobilePreferences, {
+        offlineEnvironmentIds: [...environmentIds],
+      });
+    },
+    { immediate: true },
+  );
+}
 
 export const threadListEnvironmentsAtom = createThreadListEnvironmentsAtom(
   environmentServerConfigsAtom,
