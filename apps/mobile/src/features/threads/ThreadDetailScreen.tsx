@@ -1475,7 +1475,8 @@ function ThreadDetailBody(
             (entry) => entry.type === "message" && entry.message.role === "user",
           );
           const messageId = await onSendVoiceMessage(recording);
-          if (messageId !== null && !scope.aborted) {
+          if (messageId === null) throw new Error("The recording was not queued.");
+          if (!scope.aborted) {
             revealSubmittedMessage(scope, targetThreadKey, messageId, hasUserMessage);
           }
         }

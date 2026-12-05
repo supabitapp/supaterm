@@ -1,3 +1,5 @@
+import * as Predicate from "effect/Predicate";
+import { HttpClientError } from "effect/http";
 import { isTransportConnectionErrorMessage } from "./errors/transport.ts";
 import {
   clampFileAttachmentUploadBytes,
@@ -38,6 +40,16 @@ export function shouldRetryThreadOutboxDelivery(error: unknown): boolean {
         ? error
         : null;
   return isTransportConnectionErrorMessage(message);
+}
+
+/** Only an unreachable speech destination is worth retrying; anything it answered needs the user. */
+export function shouldRetryVoiceTranscription(error: unknown): boolean {
+  if (Predicate.isTagged(error, "RemoteEnvironmentAuthTimeoutError")) return true;
+  if (Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError")) {
+    const cause = "cause" in error ? error.cause : undefined;
+    return HttpClientError.isHttpClientError(cause) && cause.reason._tag === "TransportError";
+  }
+  return shouldRetryThreadOutboxDelivery(error);
 }
 
 export type ThreadOutboxDeliveryAction = "wait" | "remove" | "send";

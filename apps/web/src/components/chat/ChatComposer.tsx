@@ -2123,6 +2123,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const canSendVoiceMessage =
     routeKind === "server" &&
     activeThread !== undefined &&
+    !submissionBlocked &&
+    !composerSendHeld &&
     multipleModelSelections === null &&
     !isEditingQueuedMessage &&
     activePendingProgress === null &&
@@ -2392,7 +2394,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
       const deliverVoiceMessage =
-        speechInput.state.phase === "recording" && canSendVoiceMessage
+        speechInput.state.phase === "recording" &&
+        canSendVoiceMessage &&
+        readCanQueueComposerMessage(environmentId)
           ? onPrepareVoiceSend(
               dispatchMode ??
                 resolveComposerDispatchMode({

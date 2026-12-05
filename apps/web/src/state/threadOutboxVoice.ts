@@ -1,8 +1,7 @@
-import { shouldRetryThreadOutboxDelivery } from "@supaterm/client-runtime/thread-outbox";
+import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { EnvironmentInternalError } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
-import { HttpClientError } from "effect/http";
 import { msg } from "gt-react";
 
 import { m } from "../i18n/messages";
@@ -27,23 +26,9 @@ export type QueuedVoiceTranscriber = {
   ) => Promise<string> | null;
 };
 
-function hasTag(error: unknown, tag: string): error is { readonly _tag: string } {
-  return typeof error === "object" && error !== null && "_tag" in error && error._tag === tag;
-}
-
-/** Only an unreachable destination is worth retrying; anything it answered needs the user. */
-function isRetryableVoiceTranscriptionFailure(error: unknown): boolean {
-  if (hasTag(error, "RemoteEnvironmentAuthTimeoutError")) return true;
-  if (hasTag(error, "RemoteEnvironmentAuthFetchError")) {
-    const cause = "cause" in error ? error.cause : undefined;
-    return HttpClientError.isHttpClientError(cause) && cause.reason._tag === "TransportError";
-  }
-  return shouldRetryThreadOutboxDelivery(error);
-}
-
 function transcriptionFailure(error: unknown): VoiceMessageError {
   if (isVoiceMessageError(error)) return error;
-  const retryable = isRetryableVoiceTranscriptionFailure(error);
+  const retryable = shouldRetryVoiceTranscription(error);
   const detail = isVoiceTranscriptionError(error)
     ? error.message
     : isEnvironmentInternalError(error)

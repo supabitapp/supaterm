@@ -424,6 +424,11 @@ describe("thread outbox", () => {
     ]) {
       expect(resolveQueuedVoiceTranscription(message, { error })).toEqual({ step: "retry" });
     }
+    const refused = Object.assign(new Error("refused"), {
+      _tag: "RemoteEnvironmentAuthFetchError",
+      cause: { _tag: "EnvironmentInternalError" },
+    });
+    expect(resolveQueuedVoiceTranscription(message, { error: refused })).toEqual(hold("refused"));
   });
 
   it("loads a schema v3 file without rewriting it eagerly", async () => {

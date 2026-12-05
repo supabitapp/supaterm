@@ -31,6 +31,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { createDebugLogger } from "../lib/debugLog";
@@ -725,6 +726,9 @@ export const holdQueuedMessage = Effect.fn("ThreadOutbox.holdQueuedMessage")(fun
  * that text like a typed message. Nothing reaches the thread before then, so a retry never
  * sends twice.
  */
+// Each thread drains on its own fiber; on-device and local models take one job at a time.
+const queuedVoiceTranscription = Semaphore.makeUnsafe(1);
+
 export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVoiceMessage")(
   function* (queuedMessage: QueuedThreadMessage, transcriber: VoiceTranscriber) {
     const voice = queuedMessage.voice;
@@ -742,7 +746,7 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
           } catch (error) {
             return { error };
           }
-        })
+        }).pipe(Semaphore.withPermit(queuedVoiceTranscription))
       : {
           error: new VoiceTranscriptionError({
             code: "unavailable",

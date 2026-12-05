@@ -1,7 +1,7 @@
 import {
   groupThreadOutboxMessages,
   flattenThreadOutboxMessages,
-  shouldRetryThreadOutboxDelivery,
+  shouldRetryVoiceTranscription,
 } from "@supaterm/client-runtime/thread-outbox";
 export {
   shouldRetryThreadOutboxDelivery,
@@ -34,7 +34,6 @@ import {
   type ServerProvider,
   type ServerProviderModel,
 } from "@supaterm/contracts";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { msg } from "gt-react-native";
@@ -261,11 +260,6 @@ type QueuedVoiceTranscriptionStep =
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
-const isSpeechRequestTransportFailure = (error: unknown) =>
-  shouldRetryThreadOutboxDelivery(error) ||
-  Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError") ||
-  Predicate.isTagged(error, "RemoteEnvironmentAuthTimeoutError");
-
 /** Transport failures retry; anything the transcriber refused waits for the user. */
 export function resolveQueuedVoiceTranscription(
   message: QueuedThreadMessage,
@@ -278,7 +272,7 @@ export function resolveQueuedVoiceTranscription(
   if ("error" in outcome) {
     const { error } = outcome;
     if (isVoiceTranscriptionError(error)) return hold(error.message);
-    return isSpeechRequestTransportFailure(error)
+    return shouldRetryVoiceTranscription(error)
       ? { step: "retry" }
       : hold(
           error instanceof Error ? error.message : m(msg("The recording couldn't be transcribed.")),
