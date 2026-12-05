@@ -45,10 +45,10 @@ const statusOrder = ({ link }: HomePullRequest) => ({
 });
 
 // Threads sync their links separately, so the same pull request can carry an older snapshot on
-// one thread. The newest answer decides whether it is still open.
-function openPullRequests(
+// one thread. The newest answer wins.
+function newestPullRequests(
   threads: ReadonlyArray<EnvironmentThreadShell>,
-): ReadonlyArray<HomePullRequest> {
+): ReadonlyMap<string, HomePullRequest> {
   const newest = new Map<string, HomePullRequest>();
   for (const thread of threads) {
     for (const link of visibleThreadPullRequests(thread.pullRequests)) {
@@ -65,8 +65,23 @@ function openPullRequests(
       }
     }
   }
-  return [...newest.values()]
-    .filter(({ link }) => link.snapshot.state === "open")
+  return newest;
+}
+
+/**
+ * Rows come from inbox threads, but whether a pull request is still open is read from every
+ * thread that links it: the merge may have been seen on a Done one.
+ */
+function openPullRequests(
+  inbox: ReadonlyArray<EnvironmentThreadShell>,
+  known: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyArray<HomePullRequest> {
+  const latest = newestPullRequests(known);
+  return [...newestPullRequests(inbox).values()]
+    .flatMap((row) => {
+      const newest = latest.get(row.key) ?? row;
+      return newest.link.snapshot.state === "open" ? [{ ...newest, thread: row.thread }] : [];
+    })
     .toSorted(
       (left, right) =>
         threadPullRequestUpdatedAtMs(right.link) - threadPullRequestUpdatedAtMs(left.link),
@@ -119,6 +134,6 @@ export function groupHomeThreads(input: {
       (left, right) =>
         completedAtMs(right) - completedAtMs(left) || left.id.localeCompare(right.id),
     ),
-    pullRequests: openPullRequests(inbox),
+    pullRequests: openPullRequests(inbox, input.threads),
   };
 }

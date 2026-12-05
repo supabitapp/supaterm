@@ -140,10 +140,12 @@ describe("groupHomeThreads", () => {
         ...run("completed"),
         pullRequests: [
           synced(pullRequest(1, "open", { repository: "Acme/App" }), LATER, "passing"),
-          pullRequest(7, "merged"),
         ],
       }),
-      thread("done", { doneOverride: "done", pullRequests: [pullRequest(5, "open")] }),
+      thread("done", {
+        doneOverride: "done",
+        pullRequests: [pullRequest(5, "open"), pullRequest(7, "merged")],
+      }),
     ]);
 
     expect(
