@@ -1580,7 +1580,7 @@ code,
 }
 
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
-/* Any ::-webkit-scrollbar style turns off overlay scrollbars, so platforms that use them keep the native ones. */
+/* A ::-webkit-scrollbar rule replaces overlay scrollbars with classic ones, so it skips overlay platforms and the probe that detects them. */
 :where(:root:not(.overlay-scrollbars) :not(iframe, [data-scrollbar-probe]))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
 }
