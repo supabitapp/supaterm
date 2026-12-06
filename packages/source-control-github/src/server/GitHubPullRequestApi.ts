@@ -454,7 +454,7 @@ const FILES_VIEWED_MAX_PAGES = 5;
 /** Files cleared or restored per request; a reader rarely ticks more than a page of them at once. */
 const FILES_VIEWED_PER_REQUEST = 100;
 
-export const NODE_ID_CACHE_CAPACITY = 128;
+const NODE_ID_CACHE_CAPACITY = 128;
 
 const REVIEW_THREAD_PAGES = 10;
 

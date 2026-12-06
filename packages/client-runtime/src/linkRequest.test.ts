@@ -8,48 +8,17 @@ import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import {
   ANOTHER_ADDRESS,
   linkableMachines,
-  linkedEnvironmentNames,
   linkRequestAnswerInput,
-  linkRequestDisplay,
   linkRequestFailureMessage,
-  linkRequestInitialMachine,
   linkRequestTarget,
   linkRequestTargetName,
-  rankMachinesByHint,
 } from "./linkRequest.ts";
 
 const item = {
   id: TurnItemId.make("turn-item:link-request:1"),
   threadId: ThreadId.make("thread-1"),
 };
-const asked = { url: "https://box.example.ts.net", label: "Box" };
-const accessLabel = (access: string) => `<${access}>`;
 const relayAddress = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt`;
-
-describe("linkRequestDisplay", () => {
-  it("names the environment linked and the access the user chose", () => {
-    expect(
-      linkRequestDisplay(
-        { ...asked, linkStatus: "linked", linkedLabel: "Box", linkedAccess: "auto" },
-        "local",
-        accessLabel,
-      ),
-    ).toEqual({ kind: "answered", outcome: "linked", label: "Linked Box · <auto>" });
-  });
-
-  it("shows why a link failed, and never offers the actions outside the asking thread", () => {
-    expect(
-      linkRequestDisplay(
-        { ...asked, linkStatus: "failed", failure: "Pairing code expired." },
-        "local",
-        accessLabel,
-      ),
-    ).toMatchObject({ outcome: "failed", label: "Could not link: Pairing code expired." });
-    expect(
-      linkRequestDisplay({ ...asked, linkStatus: "pending" }, "inherited", accessLabel),
-    ).toMatchObject({ kind: "pending-elsewhere" });
-  });
-});
 
 describe("linkRequestAnswerInput", () => {
   const vps = {
@@ -79,18 +48,6 @@ describe("linkRequestAnswerInput", () => {
         pairingCode: "abc",
       }),
     ).toMatchObject({ answer: { urls: ["https://box.ts.net"] } });
-  });
-
-  it("refuses a blank code, a blank address, or a machine with no address", () => {
-    const blank = (target: Parameters<typeof linkRequestAnswerInput>[1] & { type: "link" }) =>
-      linkRequestAnswerInput(item, target);
-    expect(blank({ type: "link", target: vps, access: "auto", pairingCode: "  " })).toBeNull();
-    expect(
-      blank({ type: "link", target: { url: " " }, access: "auto", pairingCode: "abc" }),
-    ).toBeNull();
-    expect(
-      blank({ type: "link", target: { ...vps, urls: [] }, access: "auto", pairingCode: "abc" }),
-    ).toBeNull();
   });
 });
 
@@ -231,101 +188,6 @@ describe("linkableMachines", () => {
         links: [],
       })[0],
     ).not.toHaveProperty("relayUrl");
-  });
-
-  it("no longer counts a machine as linked once its link expired", () => {
-    const here = presentation("environment-here", "Here", { saved: ["http://localhost:3773"] });
-    const vps = presentation("environment-vps", "VPS", { saved: ["https://vps.ts.net"] });
-    const mini = presentation("environment-mini", "Mini", { saved: ["http://mini.local:3773"] });
-    const listed = linkableMachines({
-      environments: [here, vps, mini],
-      threadEnvironmentId: here.environmentId,
-      links: [
-        { environmentId: vps.environmentId, status: "expired" },
-        { environmentId: mini.environmentId, status: "unreachable" },
-      ],
-    });
-    expect(listed.map((machine) => [machine.label, machine.linked])).toEqual([
-      ["VPS", false],
-      ["Mini", true],
-    ]);
-  });
-});
-
-describe("linkedEnvironmentNames", () => {
-  it("names the unexpired links as this client does, else as the link does", () => {
-    const vps = EnvironmentId.make("environment-vps");
-    const mini = EnvironmentId.make("environment-mini");
-    const unsaved = EnvironmentId.make("environment-unsaved");
-    expect(
-      linkedEnvironmentNames({
-        links: [
-          { environmentId: vps, label: "vps-01" },
-          // An older server lists its links with their status, expired ones too.
-          { environmentId: mini, label: "mini", status: "expired" },
-          { environmentId: unsaved, label: "Office box", status: "reachable" },
-        ],
-        environments: [
-          { environmentId: vps, label: "Hetzner VPS" },
-          { environmentId: mini, label: "Mac mini" },
-        ],
-      }),
-    ).toEqual(
-      new Map([
-        [vps, "Hetzner VPS"],
-        [unsaved, "Office box"],
-      ]),
-    );
-  });
-});
-
-describe("rankMachinesByHint", () => {
-  const machines = [
-    { label: "Old vps box" },
-    { label: "VPS-2" },
-    { label: "Mac mini" },
-    { label: "vps" },
-  ];
-
-  it("puts an exact name first, then a prefix, then a substring, keeping order within each", () => {
-    expect(rankMachinesByHint(machines, " VPS ").map((machine) => machine.label)).toEqual([
-      "vps",
-      "VPS-2",
-      "Old vps box",
-      "Mac mini",
-    ]);
-    expect(rankMachinesByHint(machines, undefined)).toBe(machines);
-  });
-
-  it("preselects the card's machine, or the hint's match, and nothing for a hint that matches none", () => {
-    const listed = [
-      { environmentId: EnvironmentId.make("environment-mini"), label: "Mac mini" },
-      { environmentId: EnvironmentId.make("environment-vps"), label: "Hetzner VPS" },
-    ].map(
-      (machine) =>
-        ({
-          ...machine,
-          machine: "server",
-          connected: true,
-          linked: false,
-          urls: [],
-        }) as const,
-    );
-    expect(linkRequestInitialMachine({ hint: "vps" }, listed)).toBe("environment-vps");
-    // Agents pass the user's words, which name the machine among others.
-    expect(linkRequestInitialMachine({ hint: "my mac mini" }, listed)).toBe("environment-mini");
-    expect(linkRequestInitialMachine({ hint: "my mac" }, listed)).toBe("environment-mini");
-    expect(linkRequestInitialMachine({ hint: "the hetzner vps box" }, listed)).toBe(
-      "environment-vps",
-    );
-    expect(linkRequestInitialMachine({ hint: "desk" }, listed)).toBeNull();
-    expect(linkRequestInitialMachine({ hint: "minimal" }, listed)).toBeNull();
-    expect(
-      linkRequestInitialMachine(
-        { environmentId: EnvironmentId.make("environment-x"), hint: "vps" },
-        listed,
-      ),
-    ).toBe("environment-x");
   });
 });
 

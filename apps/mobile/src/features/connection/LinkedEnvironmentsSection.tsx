@@ -101,7 +101,7 @@ function useIncomingLinkNames(
   });
 }
 
-export function LinkedEnvironmentHost(props: {
+function LinkedEnvironmentHost(props: {
   readonly environmentId: EnvironmentId;
   /** Names the environment when the screen lists more than one. */
   readonly environmentLabel: string | null;

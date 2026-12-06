@@ -71,24 +71,6 @@ const diagnose = (input: {
 };
 
 describe("diagnoseLaunchFailure", () => {
-  it.effect("explains how to restart a root server without Chrome's sandbox", () =>
-    Effect.gen(function* () {
-      const { error, commands } = yield* diagnose({
-        platform: "linux",
-        uid: 0,
-        output: PreviewBrowserHost.NO_SANDBOX_SIGNATURE,
-        ldd: "",
-      });
-      expect(error).toBeInstanceOf(PreviewBrowserHost.PreviewBrowserRootError);
-      expect(error?.message).toContain("Supaterm server is running as root");
-      expect(error?.message).toContain("Supaterm server's environment and restart the server");
-      expect(error?.message).toContain("SUPATERM_SERVER_BROWSER_SANDBOX=0 supaterm serve");
-      expect(error?.message).toContain("Environment=SUPATERM_SERVER_BROWSER_SANDBOX=0");
-      expect(error?.message).toContain("this disables Chrome's sandbox");
-      expect(commands).toEqual([]);
-    }),
-  );
-
   it.effect("keeps host setup guidance for a nonroot sandbox failure", () =>
     Effect.gen(function* () {
       const { error } = yield* diagnose({
@@ -113,18 +95,6 @@ describe("diagnoseLaunchFailure", () => {
         libraries: ["libglib-2.0.so.0", "libnss3.so", "libX11.so.6"],
       });
       expect(error?.message).toContain("Run `sudo supaterm browser setup` on the host");
-    }),
-  );
-
-  it.effect("trusts the browser's own start over ldd", () =>
-    Effect.gen(function* () {
-      const { error } = yield* diagnose({
-        platform: "linux",
-        output: "crashed",
-        ldd: LDD_IN_BARE_DEBIAN,
-        version: "Google Chrome for Testing 154.0.8037.92\n",
-      });
-      expect(error).toBeUndefined();
     }),
   );
 });

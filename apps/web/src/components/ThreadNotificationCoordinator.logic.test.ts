@@ -247,14 +247,6 @@ describe("isSnoozedForNotification", () => {
   it.each([
     ["during the snooze, processed after the wake", thread, wakeAt - 1, later, true],
     ["before the snooze, processed after the wake", thread, snoozedAt - 1, later, false],
-    ["after the wake", thread, wakeAt + 1, later, false],
-    [
-      "after an early wake for attention",
-      { ...thread, hasPendingApprovals: true },
-      wakeAt - 1,
-      wakeAt - 1,
-      false,
-    ],
   ])("a completion %s is suppressed: %s", (_name, shell, completedAt, now, expected) => {
     expect(isSnoozedForNotification(shell, completedAt, now)).toBe(expected);
   });

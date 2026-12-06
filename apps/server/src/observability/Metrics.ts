@@ -16,17 +16,14 @@ export const rpcRequestDuration = Metric.timer("supaterm_rpc_request_duration", 
   description: "RPC request handling duration.",
 });
 
-export const orchestrationCommandsTotal = Metric.counter("supaterm_orchestration_commands_total", {
+const orchestrationCommandsTotal = Metric.counter("supaterm_orchestration_commands_total", {
   description: "Total orchestration commands dispatched, by outcome.",
   incremental: true,
 });
 
-export const orchestrationCommandDuration = Metric.timer(
-  "supaterm_orchestration_command_duration",
-  {
-    description: "Orchestration command handling duration, excluding thread dispatch lock wait.",
-  },
-);
+const orchestrationCommandDuration = Metric.timer("supaterm_orchestration_command_duration", {
+  description: "Orchestration command handling duration, excluding thread dispatch lock wait.",
+});
 
 export const orchestrationEffectClaimsTotal = Metric.counter(
   "supaterm_orchestration_effect_claims_total",

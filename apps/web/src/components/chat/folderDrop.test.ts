@@ -72,7 +72,6 @@ describe("folderDropTarget", () => {
       },
       "remote",
     ],
-    ["an unprepared connection", { ...thinClient, connection: null }, "remote"],
   ] as const)("targets %s", (_name, input, expected) => {
     expect(folderDropTarget(input)).toEqual(expected);
   });

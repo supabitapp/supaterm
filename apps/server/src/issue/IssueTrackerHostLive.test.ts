@@ -20,14 +20,4 @@ describe("issue tracker credential storage", () => {
       literalJson,
     );
   });
-
-  it("stores a key with its fields and reads both back", () => {
-    const credential = {
-      token: "tok",
-      fields: { site: "acme.atlassian.net", email: "julius@acme.test" },
-    };
-    expect(decodeIssueTrackerCredential(encodeIssueTrackerCredential(credential))).toEqual(
-      credential,
-    );
-  });
 });

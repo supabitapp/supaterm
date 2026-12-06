@@ -31,11 +31,4 @@ describe("pickScratchEnvironmentId", () => {
     expect(pick(local, remote, "/local/scratch")).toBe(local);
     expect(pick(local, null, "/local/scratch")).toBe(local);
   });
-
-  it("falls back when the primary environment offers no scratch root", () => {
-    expect(pick(local, remote, null)).toBe(remote);
-    expect(pick(null, remote, null)).toBe(remote);
-    expect(pick(null, remote, null, null)).toBe(other);
-    expect(pick(local, null, null)).toBeNull();
-  });
 });

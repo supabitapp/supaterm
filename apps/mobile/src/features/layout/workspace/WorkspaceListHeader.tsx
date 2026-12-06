@@ -2,10 +2,14 @@ import { useRef } from "react";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
-import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
+import {
+  dispatchHardwareKeyboardCommand,
+  useHardwareKeyboardCommand,
+} from "../../keyboard/hardwareKeyboardCommands";
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { WorkspaceHeaderActions } from "./WorkspaceHeaderActions";
+import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 import {
   workspaceListFilterIcon,
   workspaceListFilterMenu,
@@ -14,12 +18,37 @@ import {
 import { useGT, useMessages } from "gt-react-native";
 
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
-  const messages = useMessages();
   return props.sidebar ? (
     <SidebarColumnHeader {...props} sidebar={props.sidebar} />
   ) : (
-    <WorkspaceHeaderActions filterMenu={workspaceListFilterMenu(props.filter, messages)} />
+    <PhoneListHeader {...props} />
   );
+}
+
+function PhoneListHeader(props: WorkspaceListHeaderProps) {
+  const messages = useMessages();
+  const { search } = props;
+  const searchHistory = useThreadSearchHistory(
+    (query) => {
+      search.onChangeText(query);
+      dispatchHardwareKeyboardCommand("focusSearch");
+    },
+    () => search.onChangeText(""),
+  );
+  const filter = searchHistory.menu
+    ? {
+        ...props.filter,
+        items: [
+          ...props.filter.items,
+          {
+            id: "search-history",
+            title: searchHistory.menu.title,
+            items: searchHistory.menu.items,
+          },
+        ],
+      }
+    : props.filter;
+  return <WorkspaceHeaderActions filterMenu={workspaceListFilterMenu(filter, messages)} />;
 }
 
 function SidebarColumnHeader(
@@ -30,6 +59,17 @@ function SidebarColumnHeader(
   const gt = useGT();
   const { search, sidebar } = props;
   const searchBarRef = useRef<SearchBarCommands>(null);
+  const searchHistory = useThreadSearchHistory(
+    (query) => {
+      searchBarRef.current?.setText(query);
+      search.onChangeText(query);
+      searchBarRef.current?.focus();
+    },
+    () => {
+      searchBarRef.current?.setText("");
+      search.onChangeText("");
+    },
+  );
   useHardwareKeyboardCommand("focusSearch", () => {
     const focus = () => searchBarRef.current?.focus();
     if (!sidebar.visible) {
@@ -46,7 +86,18 @@ function SidebarColumnHeader(
       accessibilityLabel: gt`Filter threads`,
       icon: workspaceListFilterIcon(props.filter.customized),
       title: gt`Thread list options`,
-      items: props.filter.items,
+      items: [
+        ...props.filter.items,
+        ...(searchHistory.menu
+          ? [
+              {
+                id: "search-history",
+                title: searchHistory.menu.title,
+                items: searchHistory.menu.items,
+              },
+            ]
+          : []),
+      ],
     },
     onOpenSettings: props.onOpenSettings,
   });
@@ -69,8 +120,12 @@ function SidebarColumnHeader(
           obscureBackground: false,
           placeholder: search.placeholder,
           placement: "stacked",
-          onCancelButtonPress: () => search.onChangeText(""),
+          onCancelButtonPress: () => {
+            searchHistory.remember(search.value);
+            search.onChangeText("");
+          },
           onChangeText: (event) => search.onChangeText(event.nativeEvent.text),
+          onSearchButtonPress: () => searchHistory.remember(search.value),
         },
         unstable_headerRightItems: () => items,
       }}

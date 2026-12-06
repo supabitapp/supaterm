@@ -1173,7 +1173,7 @@ const make = Effect.gen(function* () {
       }
       yield* setupTracker.stageStatus(threadId, "setup-script", "running");
       const setup =
-        worktreePath === null || (yield* projectCommandsNow) === "agent-below-full-access"
+        worktreePath === null || (yield* projectCommandsNow) !== "permitted"
           ? ({ status: "no-script" } as const)
           : yield* setupScripts
               .runForThread({
@@ -1181,6 +1181,9 @@ const make = Effect.gen(function* () {
                 projectId: input.projectId,
                 projectCwd: project.workspaceRoot,
                 worktreePath,
+                canWriteCommand: projectCommandsNow.pipe(
+                  Effect.map((policy) => policy === "permitted"),
+                ),
                 ...(tracked
                   ? {
                       observeCompletion: {
@@ -1211,6 +1214,10 @@ const make = Effect.gen(function* () {
         if (setup.completion) {
           const awaitCompletion = Effect.gen(function* () {
             const completion = yield* setup.completion!;
+            if (completion.skipped) {
+              yield* setupTracker.stageStatus(threadId, "setup-script", "skipped");
+              return;
+            }
             yield* setupTracker.stageStatus(
               threadId,
               "setup-script",

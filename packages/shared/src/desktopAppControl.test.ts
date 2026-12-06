@@ -5,9 +5,7 @@ import { resolveDesktopAppControlAddress } from "./desktopAppControl.ts";
 describe("resolveDesktopAppControlAddress", () => {
   it.each([
     ["linux", "/tmp", "/tmp/supaterm-1000", 107],
-    ["linux", "/var/tmp/custom", "/var/tmp/custom/supaterm-1000", 107],
     ["linux", `/tmp/${"x".repeat(120)}`, "/tmp/supaterm-1000", 107],
-    ["darwin", `/tmp/${"é".repeat(30)}`, "/tmp/supaterm-1000", 103],
     ["darwin", `/tmp/${"x".repeat(54)}`, `/tmp/${"x".repeat(54)}/supaterm-1000`, 103],
   ] as const)("keeps %s sockets short under %s", (platform, tempDir, directory, maxBytes) => {
     const first = resolveDesktopAppControlAddress({

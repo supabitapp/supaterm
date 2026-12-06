@@ -340,6 +340,7 @@ function SidebarProviderStack(props: {
 function SidebarThreadTooltip({
   thread,
   project,
+  projectIconFallbacks,
   projectDisplayName,
   environmentLabel,
   environmentMachine,
@@ -354,6 +355,7 @@ function SidebarThreadTooltip({
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
@@ -402,7 +404,13 @@ function SidebarThreadTooltip({
     >
       {projectDisplayName ? (
         <div className="flex min-w-0 items-start gap-2">
-          {project ? <ProjectFavicon project={project} className="mt-0.5 size-3 shrink-0" /> : null}
+          {project ? (
+            <ProjectFavicon
+              project={project}
+              fallbackProjects={projectIconFallbacks}
+              className="mt-0.5 size-3 shrink-0"
+            />
+          ) : null}
           <div dir="auto" className="min-w-0 text-foreground/75 wrap-anywhere">
             {projectDisplayName}
           </div>
@@ -671,6 +679,8 @@ type SidebarThreadRowProps = {
   environmentMachine: EnvironmentMachineKind;
   scratchMachineLabel: string | null;
   project: EnvironmentProject | null;
+  /** Projects whose icons the row tries, in order, when its own checkout has none. */
+  projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   /** Off under a project group, whose header already shows the icon. */
   showProjectIcon: boolean;
   projectDisplayName: string | null;
@@ -981,10 +991,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isRemote = thread.environmentId !== props.currentEnvironmentId;
   const showsScratchMachine = !checkoutThread.branch && props.scratchMachineLabel !== null;
 
+  const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const detailsTooltip = (
     <SidebarThreadTooltip
       thread={checkoutThread}
       project={props.project}
+      projectIconFallbacks={projectIconFallbacks}
       projectDisplayName={props.projectDisplayName}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
@@ -1430,7 +1442,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
             )}
           >
-            {props.project ? <ProjectFavicon project={props.project} className="size-4" /> : null}
+            {props.project ? (
+              <ProjectFavicon
+                project={props.project}
+                fallbackProjects={projectIconFallbacks}
+                className="size-4"
+              />
+            ) : null}
           </span>
           {draftIndicator}
           {title}
@@ -1701,9 +1719,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).find((line) =>
       props.layout[line].some((token) => token.id === "title"),
     ) ?? "middle";
-  const runningSubagents = thread.pendingBackgroundTasks.filter(
-    (task) => task.kind === "subagent",
-  ).length;
+  const runningSubagents = thread.runningSubagentCount ?? 0;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "title":
@@ -1714,7 +1730,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return statusSlot;
       case "projectIcon":
         return props.showProjectIcon && props.project ? (
-          <ProjectFavicon project={props.project} className="size-4" />
+          <ProjectFavicon
+            project={props.project}
+            fallbackProjects={projectIconFallbacks}
+            className="size-4"
+          />
         ) : null;
       case "projectName":
         return (

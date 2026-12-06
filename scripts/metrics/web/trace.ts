@@ -129,7 +129,7 @@ export const CallSite = Schema.Struct({
 export type CallSite = typeof CallSite.Type;
 
 /** `nm:react-dom/cjs/x.js` → `nm:react-dom`; `apps/web/src/x.tsx` → `apps/web`. */
-export function packageOf(source: string) {
+function packageOf(source: string) {
   if (source.startsWith("nm:")) {
     const parts = source.slice(3).split("/");
     return `nm:${parts[0]?.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0]}`;
@@ -139,7 +139,7 @@ export function packageOf(source: string) {
 }
 
 /** A sourcemapped path as a short, stable name: libraries as `nm:<path in the package>`. */
-export function normalizeSource(source: string) {
+function normalizeSource(source: string) {
   if (source.includes("node_modules/")) {
     return `nm:${source
       .split("node_modules/")

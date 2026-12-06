@@ -26,6 +26,16 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import { useGT, useMessages, select as gtSelect } from "gt-react-native";
+
+// Keyed by the ids' text: the caller rebuilds the id array on every environment update, and a new
+// atom per array hands back a new Set, re-rendering the whole list.
+const writableEnvironmentsAtom = Atom.family((key: string) => {
+  const ids: readonly EnvironmentId[] = JSON.parse(key);
+  return Atom.make(
+    (get) => new Set(ids.filter((id) => get(composerPullRequests.runAction.permissionAtom(id)))),
+  );
+});
+
 export function usePullRequestListActions(
   environmentIds: readonly EnvironmentId[],
   onChanged: (
@@ -38,14 +48,9 @@ export function usePullRequestListActions(
   const registry = use(RegistryContext);
   const selectDetail = useSelectWorkspaceDetail();
   const openDetail = useOpenWorkspaceDetail();
-  const permissionKey = JSON.stringify(environmentIds);
-  const permissionAtom = (() => {
-    const ids: readonly EnvironmentId[] = JSON.parse(permissionKey);
-    return Atom.make(
-      (get) => new Set(ids.filter((id) => get(composerPullRequests.runAction.permissionAtom(id)))),
-    );
-  })();
-  const writableEnvironments = useAtomValue(permissionAtom);
+  const writableEnvironments = useAtomValue(
+    writableEnvironmentsAtom(JSON.stringify(environmentIds)),
+  );
   const run = useAtomCommand(composerPullRequests.runAction, {
     reportFailure: false,
   });

@@ -8,7 +8,6 @@ import {
 import { mergeProjectDisabledSkills } from "./projectSettings.ts";
 
 type EffectiveTools = Pick<ServerSettings, "disabledSkills" | "mcpServers">;
-type OverrideKind = keyof ThreadToolOverrides;
 
 export function isSkillDisabled(disabledSkills: ReadonlyArray<string>, name: string): boolean {
   const lowered = name.toLowerCase();
@@ -59,21 +58,4 @@ export function applyThreadToolOverrides<Tools extends EffectiveTools>(
         Object.fromEntries(Object.entries(skills).map(([name, on]) => [name, !on])),
       );
   return { ...effective, mcpServers, disabledSkills };
-}
-
-export function withThreadToolOverride(
-  overrides: ThreadToolOverrides | undefined,
-  kind: OverrideKind,
-  name: string,
-  on: boolean,
-  settingsEnabled: boolean,
-): ThreadToolOverrides {
-  const same = (key: string) =>
-    kind === "skills" ? key.toLowerCase() === name.toLowerCase() : key === name;
-  const rest = Object.fromEntries(
-    Object.entries(overrides?.[kind] ?? {}).filter(([key]) => !same(key)),
-  );
-  const switches = on === settingsEnabled ? rest : { ...rest, [name]: on };
-  const { [kind]: _kind, ...others } = overrides ?? {};
-  return Object.keys(switches).length === 0 ? others : { ...others, [kind]: switches };
 }

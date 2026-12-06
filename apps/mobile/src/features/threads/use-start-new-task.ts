@@ -13,10 +13,13 @@ import {
   stickyNewTaskProjectAtom,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { savedConnectionsByIdAtom } from "../../state/use-remote-environment-registry";
 import { workspaceConnections } from "../../state/workspace";
 import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
-import { newTaskDestination, newTaskFilteredProject } from "./new-task-project-selection";
+import {
+  newTaskDestination,
+  newTaskFilteredProject,
+  newTaskListEnvironmentId,
+} from "./new-task-project-selection";
 
 /**
  * Compose opens a draft in the project the thread list is filtered to, else in the
@@ -58,21 +61,16 @@ export async function readStartNewTaskDestination(requestId: string) {
   const projectGroupingMode = (
     saved ? resolveMobileProjectGroupingSettings(saved) : DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS
   ).sidebarProjectGroupingMode;
-  // Resolve the thread list's filter as useHomeListOptions does: a removed connection's filter reads as all.
   const listFilters = saved?.threadListFilters;
-  const listEnvironmentId =
-    listFilters?.environmentId != null &&
-    appAtomRegistry.get(savedConnectionsByIdAtom)[listFilters.environmentId] !== undefined
-      ? listFilters.environmentId
-      : null;
+  const environments = appAtomRegistry.get(workspaceConnections.environmentsAtom);
+  const listEnvironmentId = newTaskListEnvironmentId(listFilters?.environmentId, environments);
   const filteredScope = resolveHomeProjectFilterScope(
     buildHomeProjectScopes({ projects, environmentId: listEnvironmentId, projectGroupingMode }),
     projects,
     { selectedProjectKey: listFilters?.projectKey ?? null, projectGroupingMode },
   );
   const connectedEnvironmentIds = new Set(
-    appAtomRegistry
-      .get(workspaceConnections.environmentsAtom)
+    environments
       .filter((environment) => environment.connectionState === "connected")
       .map((environment) => environment.environmentId),
   );

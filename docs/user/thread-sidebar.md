@@ -82,6 +82,10 @@ on Windows and Linux to start a new thread and immediately open another draft. T
 next draft keeps the workspace mode and base branch you selected. With **New
 worktree**, each background submission creates its own worktree.
 
+Press the same shortcut in an existing thread that is not running to send and open
+the next thread in the list that is not Done. After the last one, it opens a new
+thread. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`.
+
 To send the same prompt to several models on web or desktop, **Shift-click** models
 in a new thread's model picker to add or remove them. A regular click returns to a
 single model. Choose a base branch and send. Each selection starts a separate thread

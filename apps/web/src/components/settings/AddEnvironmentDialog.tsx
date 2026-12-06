@@ -78,7 +78,6 @@ const sshHostSuggestionValue = (target: DesktopDiscoveredSshHost) =>
 export function AddEnvironmentDialog({
   open,
   prefill = null,
-  initialHost = "",
   routeTarget,
   error,
   savedEnvironments,
@@ -87,7 +86,6 @@ export function AddEnvironmentDialog({
 }: {
   readonly open: boolean;
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
-  readonly initialHost?: string;
   readonly prefill?: AddEnvironmentPrefill | null;
   readonly routeTarget: EnvironmentPresentation | null;
   readonly error: string | null;
@@ -123,7 +121,7 @@ export function AddEnvironmentDialog({
   const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh">("remote");
   const [savedBackendForm, setSavedBackendForm] = useState({
     ...emptyRemotePairingForm,
-    host: prefill?.host ?? initialHost,
+    host: prefill?.host ?? "",
   });
   const [savedBackendSshHost, setSavedBackendSshHost] = useState("");
   const [savedBackendSshUsername, setSavedBackendSshUsername] = useState("");
@@ -175,10 +173,11 @@ export function AddEnvironmentDialog({
     const session = savedBackendSessionRef.current;
     setIsAddingSavedBackend(true);
     onErrorChange(null);
+    const expected = routeTarget ?? prefill;
     const result = await connectSshEnvironment({
       target,
       label: "",
-      ...(routeTarget ? { expectedEnvironmentId: routeTarget.environmentId } : {}),
+      ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
       if (session === savedBackendSessionRef.current && !isAtomCommandInterrupted(result)) {

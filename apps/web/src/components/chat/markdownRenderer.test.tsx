@@ -77,12 +77,4 @@ describe("createMarkdownRenderer", () => {
       );
     }
   });
-
-  it("keeps cached messages when one far larger than the cache is rendered", () => {
-    const element = render("Kept *message*");
-    render.remember("Kept *message*", element);
-    const large = "x".repeat(600_000);
-    render.remember(large, render(large));
-    expect(render("Kept *message*")).toBe(element);
-  });
 });

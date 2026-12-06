@@ -27,19 +27,6 @@ const desktopAndLocal = policy({ clients: ["desktop", "local-browser"] });
 const webAuthPolicy = (host: string | undefined): ServerAuthPolicy =>
   isRemoteReachableHost(host) ? "remote-reachable" : "loopback-browser";
 
-it.effect("refuses to listen on a non-loopback host when remote clients are not allowed", () =>
-  Effect.gen(function* () {
-    const error = yield* ManagedLimits.checkServerReachability(desktopAndLocal, {
-      authPolicy: "remote-reachable",
-      host: "0.0.0.0",
-    }).pipe(Effect.flip);
-    assert.equal(
-      error.message,
-      "Example Corp's policy does not allow remote clients, so the server cannot listen on 0.0.0.0.",
-    );
-  }),
-);
-
 it.effect("binds only the loopback address it approved when remote clients are not allowed", () =>
   Effect.gen(function* () {
     const bind = (

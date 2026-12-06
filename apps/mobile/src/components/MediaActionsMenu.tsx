@@ -12,7 +12,8 @@ export function MediaActionsMenu(props: {
   readonly inModal?: boolean;
   /** Long-press menus over a focused composer keep the keyboard up. */
   readonly preservesKeyboard?: boolean;
-  readonly children?: ReactElement<PressableProps>;
+  readonly openOnLongPress?: boolean;
+  readonly children?: ReactElement<PressableProps> | ReactElement;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const gt = useGT();
@@ -24,7 +25,7 @@ export function MediaActionsMenu(props: {
     <MediaMenu
       title={props.media.title}
       style={props.style}
-      shouldOpenOnLongPress={props.children !== undefined}
+      shouldOpenOnLongPress={props.openOnLongPress ?? props.children !== undefined}
       preservesKeyboard={props.preservesKeyboard}
       actions={props.media.actions.map(({ id, title, icon, disabled }) => ({
         id,
@@ -42,7 +43,7 @@ export function MediaActionsMenu(props: {
           accessible
           accessibilityRole="button"
           accessibilityLabel={gt`Media actions`}
-          className="min-h-11 min-w-11 items-center justify-center rounded-md bg-black/60"
+          className="min-h-[44px] min-w-[44px] items-center justify-center rounded-md bg-black/60 android:min-h-[48px] android:min-w-[48px]"
         >
           <SymbolView name="ellipsis" size={20} tintColor="#ffffff" type="monochrome" />
         </View>

@@ -61,7 +61,7 @@ function useServerPictureInPictureKey(): string | null {
   );
 }
 
-export function closeServerPictureInPicture(): void {
+function closeServerPictureInPicture(): void {
   const current = active;
   active = null;
   current?.stop();
@@ -69,7 +69,7 @@ export function closeServerPictureInPicture(): void {
 }
 
 /** Open during user activation, seeding the video with the currently visible frame. */
-export async function openServerPictureInPicture(input: {
+async function openServerPictureInPicture(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly tabId: string;

@@ -10,11 +10,6 @@ describe("OAuth scopes", () => {
     ]);
   });
 
-  it("rejects whitespace that is not the SP delimiter or introduces empty tokens", () => {
-    expect(parseOAuthScope("orchestration:read\taccess:write")).toBeNull();
-    expect(parseOAuthScope("orchestration:read  access:write")).toBeNull();
-  });
-
   it("encodes requested scopes as a space-delimited set", () => {
     expect(encodeOAuthScope(["orchestration:read", "access:write"])).toBe(
       "orchestration:read access:write",

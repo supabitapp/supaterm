@@ -14,7 +14,7 @@ interface LauncherWatchOptions {
   readonly interval?: Duration.Input;
 }
 
-export const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(function* (
+const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(function* (
   options?: LauncherWatchOptions,
 ): Effect.fn.Return<void> {
   const platform = yield* HostProcess.Platform;

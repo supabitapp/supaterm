@@ -183,6 +183,9 @@ export class McpInvocationContext extends Context.Service<
   McpInvocationScope
 >()("supaterm/mcp/McpInvocationContext") {}
 
+export const pendingUploadOwner = (scope: McpInvocationScope): string =>
+  scope.thread?.threadId ?? scope.requestNamespace;
+
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.
  * EnabledWhen only receives the MCP client profile, so read the Supaterm caller from the request fiber.

@@ -73,7 +73,7 @@ export function shouldNavigateAfterThreadPark(input: {
   );
 }
 
-export const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
+const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
 
 export function resolveSidebarRowAccessibility(input: {
   readonly title: string;
@@ -555,7 +555,7 @@ type ThreadTraversalDirection = "previous" | "next";
  * Whether lists leave a thread out because it shows under its parent. `delegatedUnderParent`
  * holds the tasks linked environments run for a listed thread, by thread key.
  */
-export function isSidebarHiddenThread(
+function isSidebarHiddenThread(
   thread: Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,
   delegatedUnderParent: ReadonlySet<string>,
 ): boolean {

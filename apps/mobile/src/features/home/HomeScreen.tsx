@@ -51,7 +51,6 @@ import {
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
-import type { SavedRemoteConnection } from "../../lib/connection";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import {
   NativePrimaryColumnContext,
@@ -64,7 +63,6 @@ import {
 } from "../../native/native-layout-metrics";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
-import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import { useThreadListNow } from "../threads/use-thread-list-now";
@@ -73,6 +71,7 @@ import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
@@ -103,6 +102,7 @@ import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
   findHomeProjectScope,
+  homeProjectIconFallbacksByKey,
   type HomeProjectSortOrder,
 } from "./homeThreadList";
 import { createSwipeRowActivation } from "./swipe-row-activation";
@@ -125,7 +125,6 @@ interface HomeScreenProps {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly catalogState: WorkspaceState;
-  readonly savedConnectionsById: Readonly<Record<string, SavedRemoteConnection>>;
   readonly environments: ReadonlyArray<
     HomeListFilterMenuEnvironment & Pick<WorkspaceEnvironment, "connectionState">
   >;
@@ -352,6 +351,10 @@ export function HomeScreen(props: HomeScreenProps) {
       ),
     [projects, selectedEnvironmentId, projectGroupingMode, m],
   );
+  const projectIconFallbacksByKey = useMemo(
+    () => homeProjectIconFallbacksByKey(projectScopes),
+    [projectScopes],
+  );
   const hasSearchQuery = props.searchQuery.trim().length > 0;
   const projectByKey = (() => {
     const map = new Map<string, EnvironmentProject>();
@@ -367,22 +370,35 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     v2ProjectScopeKey,
   );
-  const threadSearch = useThreadSearch(
-    searchEnvironmentIds,
-    tabActivity?.active === false ? "" : props.searchQuery,
-    v2ScopedProjectGroup === null
-      ? {}
-      : { projectIds: v2ScopedProjectGroup.projectRefs.map((ref) => ref.projectId) },
-  );
-  const threadSearchMatchByKey = useThreadListSearchMatches(props.threads, threadSearch);
-  const v2ProjectTitleByProjectKey = new Map(
-    projectScopes.flatMap((scope) =>
-      scope.projectRefs.map(
-        (projectRef) =>
-          [scopedProjectKey(projectRef.environmentId, projectRef.projectId), scope.title] as const,
+  const v2ProjectTitleByProjectKey = useMemo(
+    () =>
+      new Map(
+        projectScopes.flatMap((scope) =>
+          scope.projectRefs.map(
+            (projectRef) =>
+              [
+                scopedProjectKey(projectRef.environmentId, projectRef.projectId),
+                scope.title,
+              ] as const,
+          ),
+        ),
       ),
-    ),
+    [projectScopes],
   );
+  const environmentLabelsById = useSavedEnvironmentLabels();
+  const {
+    search: threadSearch,
+    searchMatches: threadSearchMatchByKey,
+    projectTitleByKey: searchProjectTitleByKey,
+    environmentLabelById: searchEnvironmentLabelById,
+  } = useThreadListSearchMatches({
+    threads: props.threads,
+    projects: props.projects,
+    environmentLabelsById,
+    environmentIds: searchEnvironmentIds,
+    projectRefs: v2ScopedProjectGroup?.projectRefs ?? null,
+    query: tabActivity?.active === false ? "" : props.searchQuery,
+  });
   // Done threads stay in the live shell stream (done is not archived), so the partition works
   // directly off live shells with no snapshot merging or optimistic holds.
   const handleMarkThreadDone = props.onMarkThreadDone;
@@ -442,14 +458,13 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleGroup,
   } = useThreadListV2ShelfPreferences();
   const now = useThreadListNow(props.threads);
-  const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
-  const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,
     loadedEnvironmentIds,
     snoozePresetsByEnvironmentId,
-  } = listEnvironments;
+  } = useAtomValue(threadListEnvironmentsAtom);
+  const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
@@ -473,6 +488,10 @@ export function HomeScreen(props: HomeScreenProps) {
     projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
+    projectTitleByKey: searchProjectTitleByKey,
+    ...(searchEnvironmentLabelById === undefined
+      ? {}
+      : { environmentLabelById: searchEnvironmentLabelById }),
     pendingOrder,
     queuedThreadKeys,
     loadedEnvironmentIds,
@@ -534,10 +553,10 @@ export function HomeScreen(props: HomeScreenProps) {
                 selectedThreadKey)
           }
           project={projectByKey.get(pendingScopeKey) ?? null}
+          projectIconFallbacks={projectIconFallbacksByKey.get(pendingScopeKey)}
           environmentLabel={
-            Object.keys(props.savedConnectionsById).length > 1
-              ? (props.savedConnectionsById[item.pendingTask.environmentId]?.environmentLabel ??
-                null)
+            environmentLabelsById.size > 1
+              ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
               : null
           }
           environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
@@ -656,11 +675,14 @@ export function HomeScreen(props: HomeScreenProps) {
         showTrailingDivider={item.showTrailingDivider}
         showProjectIcon={item.showProjectIcon}
         project={projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null}
+        projectIconFallbacks={projectIconFallbacksByKey.get(
+          scopedProjectKey(thread.environmentId, thread.projectId),
+        )}
         providerInstance={resolveProviderInstance(thread)}
         providers={providersByEnvironmentId.get(thread.environmentId)}
         environmentLabel={
-          Object.keys(props.savedConnectionsById).length > 1
-            ? (props.savedConnectionsById[thread.environmentId]?.environmentLabel ?? null)
+          environmentLabelsById.size > 1
+            ? (environmentLabelsById.get(thread.environmentId) ?? null)
             : null
         }
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
@@ -722,11 +744,15 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozeMenuLocale,
     activeNewTask,
     projectByKey,
+    projectIconFallbacksByKey,
     projectScopes,
     projectTitleByProjectKey: v2ProjectTitleByProjectKey,
-    listEnvironments,
+    providersByEnvironmentId,
+    machineByEnvironmentId,
+    loadedEnvironmentIds,
+    snoozePresetsByEnvironmentId,
     rowPermissionsByEnvironmentId,
-    savedConnectionsById: props.savedConnectionsById,
+    environmentLabelsById,
     searchQuery: props.searchQuery,
     selectedThreadKey,
     threadSearchMatchByKey,
@@ -750,8 +776,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const selectedEnvironmentLabel =
     props.selectedEnvironmentId === null
       ? null
-      : (props.savedConnectionsById[props.selectedEnvironmentId]?.environmentLabel ??
-        gt`this environment`);
+      : (environmentLabelsById.get(props.selectedEnvironmentId) ?? gt`this environment`);
   const emptyState = resolveHomeEmptyState(
     {
       phase: props.catalogState.phase,

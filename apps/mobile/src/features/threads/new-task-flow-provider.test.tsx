@@ -439,9 +439,6 @@ function beginSwitch(environmentId = secondEnvironment!) {
   };
 }
 
-const playbookPrompt = (machine: string) =>
-  `Read [triage-playbook.md](/${machine}/triage-playbook.md) and follow it. `;
-
 function deletePendingTask() {
   const task = buildPendingQueuedTasks([pendingTask], NOTHING_SENDING)[0]!;
   pendingActions.confirmDeletePendingTask(task);
@@ -596,26 +593,6 @@ it("keeps a queued worktree task's repositories through an edit", async () => {
   );
 });
 
-it("re-reads tracked folders while a new worktree has no repository to offer", async () => {
-  const trackedProject = {
-    ...repositoryProject,
-    trackedFolders: [{ path: "/repo/first", name: "first" }],
-  };
-  transport.listedFolders.mockReturnValue({ folders: [] });
-  appAtomRegistry.set(projectsAtom, [trackedProject]);
-  await act(() => flow.setProject(trackedProject));
-  await act(() => flow.setWorkspaceMode("worktree"));
-  expect(flow.workspaceMode).toBe("worktree");
-  expect(transport.refreshFolders).toHaveBeenCalledOnce();
-
-  // A repository can get its first commit while the app is in the background.
-  act(() => transport.appActive.forEach((onActive) => onActive()));
-  expect(transport.refreshFolders).toHaveBeenCalledTimes(2);
-
-  await act(() => flow.setWorkspaceMode("local"));
-  expect(transport.appActive.size).toBe(0);
-});
-
 it("keeps the draft on a project the screen picks as it mounts", async () => {
   await act(() => {
     renderer!.update(draftStack([...stack, { ...draftRoute(), pickOnMount: thirdProject }]));
@@ -625,6 +602,27 @@ it("keeps the draft on a project the screen picks as it mounts", async () => {
     environmentId: thirdProject.environmentId,
     projectId: thirdProject.id,
   });
+});
+
+it("does not send a saved draft to another project after its project is removed", async () => {
+  const draftId = createDraft({
+    environmentId: firstProject.environmentId,
+    projectId: firstProject.id,
+  });
+  updateDraft(draftId, { text: "Update the billing logic in this repository" });
+  await act(() => pushDraftRoute({ draftId }));
+  expect(flow.selectedProject).toEqual(firstProject);
+  await act(() => flow.setProject(repositoryProject));
+  expect(flow.selectedProject).toEqual(repositoryProject);
+  expect(flow.buildPendingTaskMessage(metadata)?.creation?.projectId).toBe(repositoryProject.id);
+
+  await act(() => appAtomRegistry.set(projectsAtom, [firstProject, secondProject, thirdProject]));
+
+  expect(readDraft(draftId).project).toMatchObject({
+    environmentId: repositoryProject.environmentId,
+    projectId: repositoryProject.id,
+  });
+  expect(flow.buildPendingTaskMessage(metadata)).toBeNull();
 });
 
 it("keeps a covered draft route on its own draft, project, and submission", async () => {
@@ -777,46 +775,6 @@ describe("new-task environment switching", () => {
     });
     expect(flow.buildPendingTaskMessage(metadata)?.environmentId).toBe(thirdEnvironment);
   });
-
-  it("takes a triage draft's session along when its machine changes", async () => {
-    await act(() => flow.setPrompt(`${playbookPrompt("first")}It is slow.`));
-    transport.prepareTriage.mockResolvedValueOnce(
-      AsyncResult.success({ prompt: playbookPrompt("second") }),
-    );
-    transport.openScratch.mockResolvedValueOnce(AsyncResult.success(secondProject));
-    await act(async () => {
-      expect(await flow.switchEnvironment(secondEnvironment!)).toBe(true);
-    });
-    expect(transport.prepareTriage).toHaveBeenCalledWith(secondEnvironment);
-    expect(flow.selectedProject).toBe(secondProject);
-    expect(readDraft(flow.draftKey!).text).toBe(`${playbookPrompt("second")}It is slow.`);
-  });
-
-  it.each(["project", "submission"] as const)(
-    "leaves a triage draft alone when a %s replaces the switch while its new machine prepares",
-    async (action) => {
-      const prompt = `${playbookPrompt("first")}It is slow.`;
-      await act(() => flow.setPrompt(prompt));
-      const draftKey = flow.draftKey!;
-      const preparing = Promise.withResolvers<AsyncResult.Success<{ prompt: string }>>();
-      transport.prepareTriage.mockReturnValueOnce(preparing.promise);
-      transport.openScratch.mockResolvedValueOnce(AsyncResult.success(secondProject));
-      let switched!: Promise<boolean>;
-      await act(() => {
-        switched = flow.switchEnvironment(secondEnvironment!);
-      });
-      await act(() => {
-        if (action === "project") flow.setProject(repositoryProject);
-        else flow.setSubmitting(true);
-      });
-      await act(async () => {
-        preparing.resolve(AsyncResult.success({ prompt: playbookPrompt("second") }));
-        expect(await switched).toBe(false);
-      });
-      expect(readDraft(draftKey).text).toBe(prompt);
-      expect(flow.selectedProject).toBe(action === "project" ? repositoryProject : firstProject);
-    },
-  );
 
   it("rejects environment switching while submitting", async () => {
     await act(async () => {

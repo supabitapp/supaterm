@@ -152,10 +152,12 @@ export function evaluatePullRequestWatch(
     gate.every((check) => check.status !== "pending" && !isFailedCheck(check));
   if (checks.length > 0 && !(unread && passedNow)) {
     const gateNames = gate.map((check) => check.name);
+    // A pass told on this head stays told through reruns until a gate check fails.
     const told = passed && passedChecks.length === 0 ? gateNames : passedChecks;
+    const gateFailed = gate.some(isFailedCheck);
     // Checks can start and finish between sweeps; a new name in the gate is news.
     const gateGrew = gateNames.some((name) => !told.includes(name));
-    const gatePassed = passedNow && (!passed || gateGrew);
+    const gatePassed = passedNow && (told.length === 0 || gateGrew);
     // CI running at the start that has since settled green is news. The start rollup can be
     // pending only on optional checks, so a passed gate alone is not.
     const settledGreen =
@@ -190,11 +192,13 @@ export function evaluatePullRequestWatch(
     }
     passed = passedNow;
     // Without required checks, told names add up, so a varying check list cannot wake twice.
-    passedChecks = !passedNow
+    passedChecks = gateFailed
       ? []
-      : required.length > 0
-        ? gateNames
-        : [...new Set([...told, ...gateNames])];
+      : !passedNow
+        ? told
+        : required.length > 0
+          ? gateNames
+          : [...new Set([...told, ...gateNames])];
   }
 
   // Only a head never read with checks waits for them; a legacy watch's clock starts at its next

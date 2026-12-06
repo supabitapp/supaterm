@@ -163,13 +163,13 @@ import {
   useProjects,
   useServerConfigs,
   useThreadProjection,
-  useDelegatedUnderParent,
   useVisibleThreadShells,
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
   useHiddenThreadKeys,
   waitForProject,
 } from "../state/entities";
+import { filterSearchableThreads } from "@supaterm/client-runtime/state/thread-search";
 import {
   resolveThreadActionProjectRef,
   startNewThreadFromContext,
@@ -258,7 +258,6 @@ import {
   type SearchOverlayMode,
 } from "./CommandPalette.logic";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
-import { isSidebarHiddenThread } from "./Sidebar.logic";
 import { CommandPaletteContent, type PendingInputSelection } from "./CommandPaletteContent";
 import {
   selectCommandPaletteClientSettings,
@@ -529,6 +528,7 @@ function OpenCommandPaletteDialog(props: {
   const deferredQuery = useDeferredValue(query);
   const isActionsOnly = deferredQuery.startsWith(">");
   const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
+  const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
   const resultListRef = useRef<LegendListRef | null>(null);
   // Entering or leaving browse mode remounts the input; carry the caret across it.
   const remountSelectionRef = useRef<PendingInputSelection | null>(null);
@@ -634,11 +634,8 @@ function OpenCommandPaletteDialog(props: {
     if (activeThreadReferenceCopyTarget === null) return;
     await copyThreadReference(activeThreadReferenceCopyTarget);
   };
-  // Side chats and subagents open inside their parent, so opening a project never lands on one.
-  const delegatedUnderParent = useDelegatedUnderParent();
-  const threads = useVisibleThreadShells().filter(
-    (thread) => !isSidebarHiddenThread(thread, delegatedUnderParent),
-  );
+  // Exclude subagents, delegated tasks, side chats, and departed copies so opening a project lands on a top-level thread.
+  const threads = filterSearchableThreads(useVisibleThreadShells());
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const providersByEnvironment = useEnvironmentProviders();
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
@@ -649,6 +646,13 @@ function OpenCommandPaletteDialog(props: {
   const tailnetItems = useCommandPaletteTailnetItems();
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
+  const [previousThreadSearchQuery, setPreviousThreadSearchQuery] = useState(threadSearchQuery);
+  if (previousThreadSearchQuery !== threadSearchQuery) {
+    setPreviousThreadSearchQuery(threadSearchQuery);
+    if (interactedSearchQuery !== null) {
+      setInteractedSearchQuery(null);
+    }
+  }
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   // Back and submenu moves stay local, so the palette store alone cannot tell a view was left.
@@ -1159,7 +1163,12 @@ function OpenCommandPaletteDialog(props: {
     now: searchNow,
     isSearchPending: isThreadSearchPending,
     isSearchFailed: isThreadSearchFailed,
-  } = useCommandPaletteThreadItems({ activeThread: activeThread ?? null, threadSearchQuery });
+  } = useCommandPaletteThreadItems({
+    activeThread: activeThread ?? null,
+    threadSearchQuery,
+    hasInteractedWithResults:
+      threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
+  });
   // Recent means used recently: written in or opened, whichever is later. The
   // open thread would always lead that list, so it is left out.
   const activeThreadValue = activeThread
@@ -3628,6 +3637,12 @@ function OpenCommandPaletteDialog(props: {
       virtualized
       onItemHighlighted={(value, eventDetails) => {
         setHighlightedItemValue(typeof value === "string" ? value : null);
+        if (
+          (eventDetails.reason === "keyboard" || eventDetails.reason === "pointer") &&
+          threadSearchQuery.length > 0
+        ) {
+          setInteractedSearchQuery(threadSearchQuery);
+        }
         const rowIndex = resultRows.rowIndexByItemIndex[eventDetails.index];
         if (eventDetails.reason === "keyboard" && rowIndex !== undefined) {
           scrollCommandPaletteRowIntoView(

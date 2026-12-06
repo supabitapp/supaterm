@@ -6,23 +6,28 @@ import { observeResize } from "~/lib/observeResize";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { FileSurfaceAction, FileSurfaceFailure } from "./fileSurfaceChrome";
 import { useGT } from "gt-react";
+import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
+import { previewErrorText } from "./previewFailureMessages";
 
 export default function PreviewImageContent(props: {
   readonly src: string;
   readonly name: string;
   readonly mimeType?: string;
-  readonly onError?: () => void;
+  readonly onError?: (message: string) => void;
 }) {
   const gt = useGT();
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
+  const [loadAnyway, setLoadAnyway] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [natural, setNatural] = useState({ width: 0, height: 0 });
+  const [natural, setNatural] = useState({ width: 0, height: 0, src: props.src });
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Measure the image viewport before paint and observe resizes to keep fit-to-view scaling accurate.
   useLayoutEffect(() => {
+    if (error) return;
     const node = ref.current;
     if (!node) return;
     // clientWidth rounds a fractional pane size up, and an image fitted to it overflows the pane.
@@ -36,7 +41,7 @@ export default function PreviewImageContent(props: {
     };
     update();
     return observeResize(node, update);
-  }, []);
+  }, [error]);
   const fit = natural.width
     ? Math.min(
         1,
@@ -46,7 +51,22 @@ export default function PreviewImageContent(props: {
     : 1;
   const scale = zoom ?? fit;
   const changeZoom = (factor: number) => setZoom(Math.max(0.05, Math.min(8, scale * factor)));
-  if (failed) return <FileSurfaceFailure message={gt`Unable to load image.`} />;
+  if (error)
+    return (
+      <FileSurfaceFailure
+        message={error}
+        downloadSize={{ src: props.src, sizeBytes: downloadTooLarge?.sizeBytes }}
+        onLoadAnyway={
+          downloadTooLarge && !loadAnyway
+            ? () => {
+                setError(null);
+                setDownloadTooLarge(null);
+                setLoadAnyway(true);
+              }
+            : undefined
+        }
+      />
+    );
   return (
     <>
       <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground">
@@ -105,6 +125,7 @@ export default function PreviewImageContent(props: {
               name={props.name}
               mimeType={props.mimeType}
               src={props.src}
+              allowLargeFile={loadAnyway}
               alt={props.name}
               className="block max-w-none"
               // A cached image has its natural size before onLoad runs, so it stays at 0x0 until the
@@ -118,11 +139,20 @@ export default function PreviewImageContent(props: {
                 setNatural({
                   width: event.currentTarget.naturalWidth,
                   height: event.currentTarget.naturalHeight,
+                  src: event.currentTarget.currentSrc,
                 })
               }
               onError={() => {
-                setFailed(true);
-                props.onError?.();
+                const message = gt`Unable to load image.`;
+                setError(message);
+                props.onError?.(message);
+              }}
+              onDecodeError={(cause) => {
+                const tooLarge = previewDownloadFailure(cause);
+                const message = previewErrorText(cause, gt`Unable to load image.`);
+                setDownloadTooLarge(tooLarge);
+                setError(message);
+                if (!tooLarge) props.onError?.(message);
               }}
             />
           </button>
@@ -133,9 +163,15 @@ export default function PreviewImageContent(props: {
           preview={{
             images: [
               {
-                src: props.src,
+                src: natural.src,
                 name: props.name,
                 ...(props.mimeType ? { mimeType: props.mimeType } : {}),
+                actionsSource: {
+                  kind: "image",
+                  name: props.name,
+                  src: props.src,
+                  copyImageSrc: natural.src,
+                },
               },
             ],
             index: 0,

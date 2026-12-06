@@ -9,7 +9,7 @@ import * as McpInvocationContext from "./McpInvocationContext.ts";
 const OWNER_TTL_MS = 24 * 60 * 60 * 1000 + ATTACHMENT_UPLOAD_URL_TTL_MS;
 
 const currentOwner = McpInvocationContext.McpInvocationContext.pipe(
-  Effect.map((scope) => scope.thread?.threadId ?? scope.requestNamespace),
+  Effect.map(McpInvocationContext.pendingUploadOwner),
 );
 
 /**
@@ -22,8 +22,10 @@ export class McpPendingUploads extends Context.Service<
     readonly record: (
       attachmentId: string,
     ) => Effect.Effect<void, never, McpInvocationContext.McpInvocationContext>;
+    readonly owns: (attachmentId: string, owner: string) => boolean;
     readonly requireOwner: (
       attachmentId: string,
+      action: string,
     ) => Effect.Effect<void, OrchestratorMcpFailure, McpInvocationContext.McpInvocationContext>;
     readonly forget: (attachmentId: string) => Effect.Effect<void>;
   }
@@ -39,11 +41,12 @@ const make = Effect.sync(() => {
       }
       owners.set(attachmentId, { owner: yield* currentOwner, issuedAt: now });
     }),
-    requireOwner: Effect.fn("McpPendingUploads.requireOwner")(function* (attachmentId) {
+    owns: (attachmentId, owner) => owners.get(attachmentId)?.owner === owner,
+    requireOwner: Effect.fn("McpPendingUploads.requireOwner")(function* (attachmentId, action) {
       if (owners.get(attachmentId)?.owner !== (yield* currentOwner)) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
-          message: "Only the caller that prepared a pending upload can use it.",
+          message: `Only the caller that prepared a pending upload can ${action} it.`,
         });
       }
     }),

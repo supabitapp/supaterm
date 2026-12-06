@@ -34,6 +34,7 @@ import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Sheet } from "../../components/ui/Sheet";
 import { PdfPreview } from "../../components/PdfPreview";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { readFreshPreviewStreamAccess, usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
@@ -75,6 +76,7 @@ async function sendFilesToPage(
   },
 ) {
   const files: Array<Blob & { readonly name?: string }> = [];
+  const stagedUris: string[] = [];
   if (pick) {
     const { getDocumentAsync } = await import("expo-document-picker");
     const endHandoff = beginForegroundHandoff();
@@ -85,6 +87,7 @@ async function sendFilesToPage(
       endHandoff();
     }
     for (const asset of result.canceled ? [] : result.assets) {
+      stagedUris.push(asset.uri);
       // React Native's FormData uploads a file part from its URI.
       files.push({
         uri: asset.uri,
@@ -93,11 +96,15 @@ async function sendFilesToPage(
       } as unknown as Blob & { readonly name: string });
     }
   }
-  await uploadPreviewStreamFiles(chooser, files, {
-    threadId: target.threadId,
-    tabId: target.tabId,
-    resolveAccess: () => readFreshPreviewStreamAccess(target.environmentId),
-  });
+  try {
+    await uploadPreviewStreamFiles(chooser, files, {
+      threadId: target.threadId,
+      tabId: target.tabId,
+      resolveAccess: () => readFreshPreviewStreamAccess(target.environmentId),
+    });
+  } finally {
+    await removeDocumentPickerCacheFiles(stagedUris);
+  }
 }
 
 function offerDownload(

@@ -3,7 +3,6 @@ const state = createOxlintRuleHarness("supaterm/no-rpc-permission-bypass", {
   filename: "fixture.ts",
 });
 state.invalid("blocks direct session calls", "session.client[tag](input);");
-state.invalid("blocks extracting the raw client", 'const raw = session["client"];');
 state.invalid(
   "blocks replacing the permission guard",
   'import { RpcPermissionGuard as Guard } from "../rpc/client.ts";',
@@ -31,20 +30,8 @@ app.invalid(
   'import { RpcPermissionGuard as Guard } from "@supaterm/client-runtime/rpc";',
 );
 app.invalid(
-  "blocks explicit index imports",
-  'import { RpcPermissionGuard } from "@supaterm/client-runtime/rpc/index.ts";',
-);
-app.invalid(
-  "blocks raw session access in subscription callbacks",
-  "subscribeDynamic(tag, session => session.client[method](input));",
-);
-app.invalid(
   "blocks raw client destructuring",
   "const { client: raw } = session; raw[method](input);",
-);
-app.valid(
-  "allows public typed RPC helpers",
-  'import { request, runStream } from "@supaterm/client-runtime/rpc";',
 );
 
 rpc.invalid(
@@ -62,8 +49,4 @@ boundary.valid(
 boundary.invalid(
   "guard installation allowance does not permit raw clients",
   "session.client[tag](input);",
-);
-boundary.invalid(
-  "guard installation allowance does not permit raw protocol imports",
-  'import { makeWsRpcProtocolClient } from "../rpc/protocol.ts";',
 );

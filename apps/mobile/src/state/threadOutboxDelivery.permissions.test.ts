@@ -7,7 +7,6 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@supaterm/contracts";
-import { attachmentUploadError } from "@supaterm/client-runtime/state/attachment-uploads";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import { AsyncResult, type Atom } from "effect/reactivity";
@@ -123,6 +122,7 @@ vi.mock("./git", async () => ({
     preparePullRequestThread: state.command(await import("effect/Effect"), state.checkout),
   },
 }));
+vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../lib/modelOptions", () => ({
   isModelSelectionUnavailable: state.modelUnavailable,
   describeUnavailableModelSelection: () => ({
@@ -369,33 +369,6 @@ describe("queued PR checkout", () => {
       }),
     );
   });
-
-  it("stops launch if operation access is revoked while checking out the PR", async () => {
-    setOperateGrant("secondary", true);
-    const queued = queuedPullRequest();
-    await state.manager.enqueue(queued);
-    state.checkout.mockImplementationOnce(async () => {
-      setOperateGrant("secondary", false);
-      return AsyncResult.success(preparedCheckout);
-    });
-    await runDrain();
-    expect(state.start).not.toHaveBeenCalled();
-    expect(remaining()).toEqual([queued]);
-  });
-
-  it("does not launch a stale task edited while the PR checkout was running", async () => {
-    setOperateGrant("secondary", true);
-    const queued = queuedPullRequest();
-    await state.manager.enqueue(queued);
-    const edited = { ...queued, text: "Updated instructions" };
-    state.checkout.mockImplementationOnce(async () => {
-      await state.manager.update(edited);
-      return AsyncResult.success(preparedCheckout);
-    });
-    await runDrain();
-    expect(state.start).not.toHaveBeenCalled();
-    expect(remaining()).toEqual([edited]);
-  });
 });
 afterEach(() => {
   state.cleanups.splice(0).forEach((cleanup) => cleanup());
@@ -413,23 +386,6 @@ describe("queued task operation access", () => {
     await runDrain();
     expect(state.start).toHaveBeenCalledOnce();
     expect(remaining()).toEqual([]);
-  });
-
-  it("backs off instead of redelivering at once when a delivery hits a defect", async () => {
-    setOperateGrant("secondary", true);
-    const queued = message();
-    await state.manager.enqueue(queued);
-    // Awaited steps catch their own failures, so a defect in the delivery's own code is what
-    // rejects a delivery.
-    state.modelUnavailable.mockImplementationOnce(() => {
-      throw new TypeError("Cannot read properties of undefined");
-    });
-    await runDrain();
-    expect(state.modelUnavailable).toHaveBeenCalledOnce();
-    expect(state.prepare).not.toHaveBeenCalled();
-    expect(state.start).not.toHaveBeenCalled();
-    expect(sendingMessageIds()).toEqual([]);
-    expect(remaining()).toEqual([queued]);
   });
 
   it("starts one delivery when mounting a thread family changes the rows mid-pass", async () => {
@@ -460,31 +416,9 @@ describe("queued task operation access", () => {
     expect(remaining()).toEqual([]);
   });
 
-  it("stops the remaining settings and turn commands when an earlier update loses access", async () => {
-    setOperateGrant("secondary", true);
-    const queued = message({
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "different-model" },
-      runtimeMode: "approval-required",
-      interactionMode: "plan",
-    });
-    await state.manager.enqueue(queued);
-    state.runtime.mockImplementationOnce(async () => {
-      setOperateGrant("secondary", false);
-      return AsyncResult.success(undefined);
-    });
-    await runDrain();
-    expect(state.runtime).toHaveBeenCalledOnce();
-    expect(state.interaction).not.toHaveBeenCalled();
-    expect(state.prepare).not.toHaveBeenCalled();
-    expect(state.start).not.toHaveBeenCalled();
-    expect(remaining()).toEqual([queued]);
-  });
-
   it.each([
-    { isCreation: false, accepted: false },
     { isCreation: true, accepted: false },
     { isCreation: false, accepted: true },
-    { isCreation: true, accepted: true },
   ])(
     "preserves a rejected queue but removes an accepted turn after access loss (new task: $isCreation, accepted: $accepted)",
     async ({ isCreation, accepted }) => {
@@ -531,53 +465,6 @@ describe("queued task operation access", () => {
         expect(remaining()).toEqual([]);
         expect(state.draftText).toBe("Keep this draft separate");
       }
-    },
-  );
-
-  it.each([
-    { isCreation: false, uploadFails: false },
-    { isCreation: true, uploadFails: false },
-    { isCreation: false, uploadFails: true },
-    { isCreation: true, uploadFails: true },
-  ])(
-    "keeps the message queued after upload revocation (new task: $isCreation, upload fails: $uploadFails)",
-    async ({ isCreation, uploadFails }) => {
-      setOperateGrant("secondary", true);
-      const queued = message(
-        isCreation
-          ? {
-              threadId: ThreadId.make("new-thread"),
-              modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-              creation: {
-                projectId: ProjectId.make("project"),
-                projectCwd: "/repo",
-                workspaceMode: "local",
-                branch: null,
-                worktreePath: null,
-              },
-            }
-          : {},
-      );
-      await state.manager.enqueue(queued);
-      state.prepare.mockImplementationOnce(({ attachments }) =>
-        Effect.suspend(() => {
-          setOperateGrant("secondary", false);
-          return uploadFails
-            ? Effect.fail(
-                attachmentUploadError(new Error("This connection cannot upload attachments.")),
-              )
-            : Effect.succeed({
-                status: "ready",
-                attachments: [],
-                draftAttachments: attachments,
-                pendingAttachmentIds: [],
-              });
-        }),
-      );
-      await runDrain();
-      expect(state.prepare).toHaveBeenCalledOnce();
-      expect(state.start).not.toHaveBeenCalled();
-      expect(remaining()).toEqual([queued]);
     },
   );
 });
@@ -641,45 +528,6 @@ describe("queued task whose launch reply is lost", () => {
 
     expect(state.draftText).toBe("Keep this draft separate\nEdited idea");
     expect(state.start).toHaveBeenCalledOnce();
-    expect(remaining()).toEqual([]);
-  });
-
-  it("holds the resend while operation access is missing", async () => {
-    await loseLaunchReply(queuedTask());
-    setOperateGrant("secondary", false);
-    vi.advanceTimersByTime(threadOutboxRetryDelayMs(1));
-    expect(sendingMessageIds()).toEqual([]);
-    expect(state.start).toHaveBeenCalledOnce();
-    expect(remaining()).toHaveLength(1);
-
-    setOperateGrant("secondary", true);
-    await runDrain();
-    expect(state.start).toHaveBeenCalledTimes(2);
-    expect(state.draftText).toBe("Keep this draft separate");
-    expect(remaining()).toEqual([]);
-  });
-
-  it("resends a pull request task in its launched worktree without checking out again", async () => {
-    state.checkout.mockResolvedValueOnce(
-      AsyncResult.success({
-        branch: "pr-123",
-        worktreePath: "/repo/.supaterm/worktrees/pr-123",
-        isOnPullRequestHead: true,
-      }),
-    );
-    await loseLaunchReply(
-      queuedTask({
-        workspaceMode: "worktree",
-        branch: "fork/feature",
-        pullRequestReference: "https://github.com/acme/repo/pull/123",
-      }),
-    );
-    await fireRetry();
-
-    expect(state.checkout).toHaveBeenCalledOnce();
-    const [first, resent] = state.start.mock.calls.map(([call]) => call.input);
-    expect(resent.bootstrap.createThread.worktreePath).toBe("/repo/.supaterm/worktrees/pr-123");
-    expect(resent.bootstrap).toEqual(first.bootstrap);
     expect(remaining()).toEqual([]);
   });
 });

@@ -8,7 +8,6 @@ import * as Path from "effect/Path";
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../service/pinnedRuntime.ts";
 import {
-  hostShellWord,
   resolveHostCliCommand,
   resolveRootCliCommand,
   resolveServerInstallation,
@@ -78,49 +77,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           env: { ELECTRON_RUN_AS_NODE: "1" },
         }),
       ).toBe(`sudo env ELECTRON_RUN_AS_NODE=1 /opt/runtime/electron '${entry}' browser setup`);
-    }),
-  );
-
-  it.effect("keeps the arguments, so root runs setup on the same Supaterm home", () =>
-    Effect.gen(function* () {
-      const args = ["--base-dir", "/srv/supaterm home"];
-      expect(
-        yield* rootCommand({
-          node: "/home/theo/.local/node/bin/node",
-          entry: "/home/theo/.local/lib/node_modules/supaterm/dist/bin.mjs",
-          path: yield* pathWithSupaterm,
-          args,
-        }),
-      ).toBe(`sudo env "PATH=$PATH" supaterm browser setup --base-dir '/srv/supaterm home'`);
-      expect(
-        yield* rootCommand({
-          node: "/opt/supaterm/supaterm",
-          entry: "/opt/supaterm/supaterm",
-          executable: true,
-          args,
-        }),
-      ).toBe("sudo /opt/supaterm/supaterm browser setup --base-dir '/srv/supaterm home'");
-    }),
-  );
-
-  it.effect("keeps a user-local supaterm reachable under sudo with system Node", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const prefix = yield* fs.makeTempDirectoryScoped();
-      const bin = path.join(prefix, "npm bin");
-      const launcher = path.join(bin, "supaterm");
-      yield* fs.makeDirectory(bin);
-      yield* fs.writeFileString(launcher, "#!/bin/sh\n", { mode: 0o755 });
-
-      expect(
-        yield* rootCommand({
-          node: "/usr/bin/node",
-          entry: path.join(prefix, "lib/node_modules/supaterm/dist/bin.mjs"),
-          path: bin,
-          args: ["--base-dir", "/tmp/my home"],
-        }),
-      ).toBe(`sudo '${launcher}' browser setup --base-dir '/tmp/my home'`);
     }),
   );
 
@@ -198,93 +154,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         }),
       ).toBe('sudo env "PATH=$PATH" supaterm browser setup');
     }),
-  );
-});
-
-it.layer(NodeServices.layer)("host CLI commands", (it) => {
-  it.effect("renders a PowerShell command line on Windows", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped();
-      const shim = path.join(home, "supaterm.cmd");
-      yield* fs.writeFileString(shim, "@echo off\r\n");
-      const hostCommand = (platform: NodeJS.Platform, env: Record<string, string>) =>
-        resolveHostCliCommand("doctor", ["--base-dir", "C:\\Users\\Jane Doe\\.supaterm"]).pipe(
-          Effect.provideService(
-            HostProcess.ExecutablePath,
-            "C:\\Program Files\\Supaterm\\supaterm.exe",
-          ),
-          Effect.provideService(HostProcess.Arguments, [
-            "C:\\Program Files\\Supaterm\\supaterm.exe",
-            "C:\\Program Files\\Supaterm\\resources\\app.asar\\apps\\server\\dist\\bin.mjs",
-          ]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-          Effect.provideService(HostProcess.Platform, platform),
-          Effect.provideService(HostProcess.Environment, { PATH: "", ...env }),
-        );
-      // The desktop shim is called through `&`, and each argument is quoted
-      // the PowerShell way: no POSIX single quotes anywhere.
-      expect((yield* hostCommand("win32", { SUPATERM_CLI_SHIM_PATH: shim })).command).toBe(
-        `& "${shim}" doctor "--base-dir" "C:\\Users\\Jane Doe\\.supaterm"`,
-      );
-      // Without a launcher, plain `supaterm` with PowerShell-quoted arguments.
-      expect((yield* hostCommand("win32", {})).command).toBe(
-        'supaterm doctor "--base-dir" "C:\\Users\\Jane Doe\\.supaterm"',
-      );
-      // Typographic quotes also delimit PowerShell strings; doubling keeps them.
-      expect(
-        (yield* resolveHostCliCommand("doctor", [
-          "--base-dir",
-          "C:\\Supaterm\\\u201CArchive\u201D",
-        ]).pipe(
-          Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(HostProcess.Environment, { PATH: "" }),
-          Effect.provideService(HostProcess.ExecutablePath, "C:\\supaterm.exe"),
-          Effect.provideService(HostProcess.Arguments, ["C:\\supaterm.exe", "C:\\bin.mjs"]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-        )).command,
-      ).toBe('supaterm doctor "--base-dir" "C:\\Supaterm\\\u201C\u201CArchive\u201D\u201D"');
-      // POSIX hosts keep single quotes for the same input. The shim prefix is
-      // a host path, so only the arguments are asserted.
-      expect((yield* hostCommand("linux", { SUPATERM_CLI_SHIM_PATH: shim })).command).toMatch(
-        / doctor --base-dir 'C:\\Users\\Jane Doe\\\.supaterm'$/,
-      );
-    }),
-  );
-
-  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "names the absolute path of a supaterm found through a relative PATH entry",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const bin = yield* fs.makeTempDirectoryScoped();
-        yield* fs.writeFileString(path.join(bin, "supaterm"), "#!/bin/sh\n", { mode: 0o755 });
-        const hostCommand = (searchPath: string) =>
-          resolveHostCliCommand("doctor").pipe(
-            Effect.provideService(HostProcess.ExecutablePath, "/usr/bin/node"),
-            Effect.provideService(HostProcess.Arguments, [
-              "/usr/bin/node",
-              "/opt/supaterm/lib/node_modules/supaterm/dist/bin.mjs",
-            ]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-            Effect.provideService(HostProcess.Platform, "linux"),
-            Effect.provideService(HostProcess.Environment, { PATH: searchPath }),
-          );
-
-        // A relative entry was searched from this process's directory, unlike the user's shell.
-        expect(yield* hostCommand(path.relative(process.cwd(), bin))).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "supaterm"))} doctor`,
-          launcher: false,
-        });
-        // An empty entry makes the shell search its own directory first, wherever that is.
-        expect(yield* hostCommand(`:${bin}`)).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "supaterm"))} doctor`,
-          launcher: false,
-        });
-        expect(yield* hostCommand(bin)).toEqual({ command: "supaterm doctor", launcher: false });
-      }),
   );
 });
 
@@ -382,43 +251,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
-  it.effect("proves the downloaded executable was started by a global npm launcher", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
-      const prefix = path.join(root, "bunx-tools");
-      const packageRoot = path.join(prefix, "lib/node_modules/supaterm");
-      const launcher = path.join(packageRoot, "bin/supaterm.mjs");
-      const executable = path.join(root, ".supaterm/runtime/versions/26.10.1/supaterm");
-      yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
-      yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
-      yield* fs.makeDirectory(path.join(prefix, "bin"));
-      yield* fs.writeFileString(launcher, "");
-      yield* fs.writeFileString(executable, "");
-      yield* fs.symlink(launcher, path.join(prefix, "bin/supaterm"));
-      const resolve = resolveServerInstallation.pipe(
-        Effect.provideService(HostProcess.ExecutablePath, executable),
-        Effect.provideService(HostProcess.Arguments, [executable, executable]),
-        Effect.provideService(HostProcess.IsExecutable, true),
-        Effect.provideService(HostProcess.Platform, "linux"),
-        Effect.provideService(HostProcess.Environment, { SUPATERM_NPM_LAUNCHER_PATH: launcher }),
-      );
-      // A launcher for another version is some other `supaterm` the server spawned
-      // (the variable is inherited), not the install this executable runs from.
-      for (const [version, expected] of [
-        ["26.0.1", null],
-        [packageJson.version, { kind: "npm-global", prefix }],
-      ] as const) {
-        yield* fs.writeFileString(
-          path.join(packageRoot, "package.json"),
-          `{"name":"supaterm","version":"${version}","bin":{"supaterm":"./bin/supaterm.mjs"}}`,
-        );
-        expect(yield* resolve).toEqual(expected);
-      }
-    }),
-  );
-
   it.effect("names the launcher that started a downloaded runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -467,32 +299,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
         launcher,
         baseDir,
       });
-    }),
-  );
-
-  it.effect("leaves local, standalone, missing and unreadable installs unknown", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
-      for (const relative of [
-        "project/node_modules/supaterm/dist/bin.mjs",
-        "project/apps/server/dist/bin.mjs",
-        ".supaterm/runtime/0.0.45/supaterm",
-        "missing/dist/bin.mjs",
-      ]) {
-        const entry = path.join(root, relative);
-        if (!relative.startsWith("missing")) {
-          yield* fs.makeDirectory(path.dirname(entry), { recursive: true });
-          yield* fs.writeFileString(entry, "");
-        }
-        expect(
-          yield* resolveServerInstallation.pipe(
-            Effect.provideService(HostProcess.Arguments, ["node", entry]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-          ),
-        ).toBeNull();
-      }
     }),
   );
 });

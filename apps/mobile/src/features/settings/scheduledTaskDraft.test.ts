@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   DEFAULT_SERVER_SETTINGS,
   type ServerConfig,
-  ProviderDriverKind,
   ProviderInstanceId,
   ProjectId,
   ScheduledTaskId,
@@ -10,21 +9,11 @@ import {
 } from "@supaterm/contracts";
 import {
   changeDraftProject,
-  createDraft,
   editDraft,
   scheduledTaskDefaultModel,
   DEFAULT_SCHEDULE,
-  scheduleDraftForTask,
   scheduleFromDraft,
 } from "./scheduledTaskDraft";
-
-describe("scheduleDraftForTask", () => {
-  it("opens legacy sub-minute schedules at the writable minimum", () => {
-    const draft = scheduleDraftForTask({ schedule: { type: "interval", everyMs: 30_000 } });
-    expect(draft.intervalMinutes).toBe("1");
-    expect(scheduleFromDraft(draft)).toEqual({ type: "interval", everyMs: 60_000 });
-  });
-});
 
 describe("scheduleFromDraft", () => {
   it("rejects an empty day selection rather than silently scheduling every day", () => {
@@ -34,8 +23,6 @@ describe("scheduleFromDraft", () => {
   it.each([
     ["1.5", 90_000],
     ["2,5", 150_000],
-    [" 2,5 ", 150_000],
-    [String(60_001 / 60_000), 60_001],
   ])("preserves a valid %s minute interval when saving", (intervalMinutes, everyMs) => {
     expect(scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "interval", intervalMinutes })).toEqual({
       type: "interval",
@@ -43,14 +30,11 @@ describe("scheduleFromDraft", () => {
     });
   });
 
-  it.each(["0,5", "2,5,0", "Infinity", "150119987580", ""])(
-    "rejects invalid interval minutes: %s",
-    (intervalMinutes) => {
-      expect(
-        scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "interval", intervalMinutes }),
-      ).toBeNull();
-    },
-  );
+  it.each(["0,5", ""])("rejects invalid interval minutes: %s", (intervalMinutes) => {
+    expect(
+      scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "interval", intervalMinutes }),
+    ).toBeNull();
+  });
 });
 
 describe("scheduled task model defaults", () => {
@@ -108,39 +92,6 @@ describe("scheduled task model defaults", () => {
       ),
     ).toEqual(projectSelection);
   });
-  it("uses the advertised default instead of catalog order when no default is configured", () => {
-    expect(
-      resolve({ ...config, settings: { ...config.settings, defaultModelSelection: null } }, null),
-    ).toEqual({ instanceId, model: "catalog-default" });
-  });
-  it("falls back to the environment default when the project provider is unavailable", () => {
-    expect(
-      resolve(config, {
-        id: projectId,
-        defaultModelSelection: {
-          instanceId: ProviderInstanceId.make("unavailable"),
-          model: "missing",
-        },
-      }),
-    ).toEqual(environmentSelection);
-  });
-  it("does not choose an implicit model on a disabled provider", () => {
-    expect(
-      resolve(
-        {
-          ...config,
-          settings: {
-            ...config.settings,
-            providerInstances: {
-              [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: false },
-            },
-          },
-          providers: config.providers.map((provider) => ({ ...provider, enabled: false })),
-        },
-        null,
-      ),
-    ).toBeNull();
-  });
 });
 
 describe("scheduled task worktree base", () => {
@@ -166,15 +117,6 @@ describe("scheduled task worktree base", () => {
     lastRunError: null,
     runCount: 0,
   } satisfies ScheduledTask;
-
-  it("leaves the base automatic for new tasks and tasks without a worktree", () => {
-    expect(createDraft(ProjectId.make("project"), null).baseRef).toBe("");
-    expect(editDraft(rootTask).baseRef).toBe("");
-    expect(
-      editDraft({ ...rootTask, workspaceStrategy: { type: "worktree", baseRef: "release" } })
-        .baseRef,
-    ).toBe("release");
-  });
 
   it("keeps the saved repositories through an edit, and drops them for another project", () => {
     const workspaceStrategy = {

@@ -1,3 +1,4 @@
+import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
   formatFilePathForClipboard,
@@ -30,7 +31,7 @@ import { environmentSession, readPreparedConnection } from "../../state/session"
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { downloadMedia, readMediaPng } from "./mediaContent";
+import { downloadMedia, readMediaBlob, readMediaPng } from "./mediaContent";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
 
@@ -38,6 +39,7 @@ export interface MediaActionSource {
   readonly kind: "image" | "video";
   readonly name: string;
   readonly src: string | null;
+  readonly copyImageSrc?: string;
   readonly reference?: MediaReference;
   readonly asset?: { readonly environmentId: EnvironmentId; readonly resource: AssetResource };
   readonly onOpenFile?: () => void;
@@ -107,11 +109,21 @@ export function useMediaActions(source: MediaActionSource) {
       );
     }
     // Start the clipboard write in the user gesture; fetching/decoding may finish later.
-    await navigator.clipboard.write([
-      new ClipboardItem({ "image/png": actionUrl().then(readMediaPng) }),
-    ]);
+    const png = source.copyImageSrc
+      ? readMediaPng(source.copyImageSrc)
+      : actionUrl().then(readMediaPng);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
   };
-  return { save, copyImage, canReadMedia, assertCanReadMedia };
+  const readAttachmentFile = async () => {
+    const blob = await readMediaBlob(await actionUrl());
+    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
+    const sniffedType =
+      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
+        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+        : null;
+    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+  };
+  return { save, copyImage, readAttachmentFile, canReadMedia, assertCanReadMedia };
 }
 
 export function MediaActions({
@@ -272,7 +284,7 @@ export function MediaActions({
           void showMenu({ x: bounds.left, y: bounds.bottom }, "keyboard");
         }}
       />
-      <TooltipPopup variant="code">{tooltip}</TooltipPopup>
+      <TooltipPopup variant={reference?.kind === "file" ? "path" : "code"}>{tooltip}</TooltipPopup>
     </Tooltip>
   );
 }

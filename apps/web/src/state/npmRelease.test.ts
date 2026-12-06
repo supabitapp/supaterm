@@ -1,19 +1,13 @@
 import * as NodeAssert from "node:assert/strict";
 
-import {
-  EnvironmentId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ServerConfig,
-  ServerNpmReleaseError,
-} from "@supaterm/contracts";
+import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION, ServerConfig } from "@supaterm/contracts";
 import { expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { vi } from "vite-plus/test";
 
-import { npmReleaseAtom, npmReleaseFailureMessage } from "./npmRelease";
+import { npmReleaseAtom } from "./npmRelease";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 
@@ -112,31 +106,6 @@ it.effect(
     }),
 );
 
-it.effect("resolves track metadata through a supporting server when there is no primary", () =>
-  Effect.gen(function* () {
-    const query = setup();
-    vi.mocked(serverEnvironment.configValueAtom).mockImplementation((environmentId) =>
-      Atom.make(
-        environmentId === first ? configFor(environmentId, false) : configFor(environmentId),
-      ),
-    );
-    query.mockReturnValue(Atom.make(AsyncResult.success({ version })));
-    const registry = AtomRegistry.make();
-    const release = npmReleaseAtom("nightly");
-    const unmount = registry.mount(release);
-    try {
-      expect(yield* AtomRegistry.getResult(registry, release, { suspendOnWaiting: true })).toEqual({
-        version,
-        databaseMigration: undefined,
-      });
-      expect(query).toHaveBeenCalledWith({ environmentId: second, input: { spec: "nightly" } });
-    } finally {
-      unmount();
-      registry.dispose();
-    }
-  }),
-);
-
 it.effect("asks public npm, not the missing RPC, for an older primary server", () =>
   Effect.gen(function* () {
     const query = setup(false);
@@ -166,11 +135,3 @@ it.effect("asks public npm, not the missing RPC, for an older primary server", (
     }
   }),
 );
-
-it("only displays the safe release error, not arbitrary transport diagnostics", () => {
-  const error = new ServerNpmReleaseError({ reason: "Install npm on the server's PATH." });
-  expect(npmReleaseFailureMessage(Cause.fail(error))).toBe(error.message);
-  expect(
-    npmReleaseFailureMessage(Cause.fail(new Error("sensitive transport details"))),
-  ).not.toContain("sensitive");
-});

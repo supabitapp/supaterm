@@ -10,7 +10,7 @@ import {
 } from "./pullRequestListPreferences";
 import { msg } from "gt-react";
 
-export function pullRequestViewMatches(
+function pullRequestViewMatches(
   view: SavedView<typeof PullRequestListPreferencesSchema.Type>,
   preferences: PullRequestListPreferences,
 ): boolean {

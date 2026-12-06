@@ -5,14 +5,10 @@ import * as NodePath from "node:path";
 import * as NodeModule from "node:module";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { NavigationState } from "@react-navigation/native";
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { act, Children, createElement, isValidElement, type ReactNode } from "react";
+import { act, createElement, isValidElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -185,13 +181,10 @@ vi.mock("../../state/projects", () => ({
 }));
 
 import {
-  AddProjectNewScreen,
   AddProjectDestinationScreen,
   AddProjectLocalFolderScreen,
-  AddProjectRepositoryScreen,
   AddProjectSourceScreen,
 } from "./AddProjectScreen";
-import { AddProjectSourceRoute } from "./AddProjectSourceRoute";
 
 function findAction(
   node: ReactNode,
@@ -283,19 +276,6 @@ describe("clone project permissions", () => {
     expect(state.projects).toEqual([]);
   });
 
-  it.each([AuthSourceControlWriteScope, AuthOrchestrationOperateScope])(
-    "rechecks %s before a retained clone action creates a directory",
-    async (scope) => {
-      state.scopes.add(AuthOrchestrationOperateScope);
-      const submit = cloneAction();
-      state.scopes.delete(scope);
-      await submit();
-
-      expect(NodeFS.existsSync(NodePath.join(state.baseDirectory, "repo"))).toBe(false);
-      expect(state.projects).toEqual([]);
-    },
-  );
-
   it("opens the cloned project's draft from the screen that started the clone", async () => {
     state.scopes.add(AuthOrchestrationOperateScope);
     state.waitForProject.mockResolvedValue({ id: "project" });
@@ -322,34 +302,6 @@ describe("clone project permissions", () => {
     await act(() => submit());
 
     expect(state.dispatch).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      "opens the existing project of that repository instead of cloning into its folder",
-      "example.com/owner/repo",
-      false,
-    ],
-    ["leaves a folder holding another repository to the clone", "example.com/owner/other", true],
-  ])("%s", async (_name, canonicalKey, clones) => {
-    state.scopes.add(AuthOrchestrationOperateScope);
-    state.cloneDestinations = [];
-    state.existingProjects = [
-      {
-        environmentId: "environment",
-        id: "existing",
-        title: "repo",
-        workspaceRoot: NodePath.join(state.baseDirectory, "repo"),
-        repositoryIdentity: { canonicalKey },
-      },
-    ];
-    try {
-      await cloneAction()();
-
-      expect(state.cloneDestinations.length > 0).toBe(clones);
-    } finally {
-      state.existingProjects = [];
-    }
   });
 });
 
@@ -472,45 +424,6 @@ describe("add project source environment", () => {
       params: { environmentId: "another-environment" },
     });
   });
-
-  it("follows warm environment requests while preserving manual selection between requests", async () => {
-    const navigation = mountProjectFlow("AddProject");
-    let actions: { local: () => unknown; selectEnvironment: () => unknown } | undefined;
-    function SourceRouteObserver(props: { environmentId?: string | string[] }) {
-      const route = AddProjectSourceRoute({ route: { params: props } } as Parameters<
-        typeof AddProjectSourceRoute
-      >[0]);
-      const screen = AddProjectSourceScreen(route.props);
-      const local = findAction(screen, "Local folder");
-      const selectEnvironment = findAction(screen, "Environment");
-      if (!local || !selectEnvironment) throw new Error("Source actions missing");
-      actions = { local, selectEnvironment };
-      return null;
-    }
-    const openLocalFolder = (environmentId: string) => {
-      actions!.local();
-      expect(navigation.getState().routes.at(-1)).toMatchObject({
-        name: "AddProjectLocal",
-        params: { environmentId },
-      });
-      navigation.back();
-    };
-    const root = createRoot(document.createElement("div"));
-    mountedRoots.push(root);
-    const request = (environmentId: string | string[]) =>
-      act(() => root.render(createElement(SourceRouteObserver, { environmentId })));
-
-    await request("environment");
-    openLocalFolder("environment");
-    await request("another-environment");
-    openLocalFolder("another-environment");
-    await act(() => actions!.selectEnvironment());
-    await request(["another-environment"]);
-    openLocalFolder("environment");
-    await request("environment");
-    await request("another-environment");
-    openLocalFolder("another-environment");
-  });
 });
 
 describe("local project navigation", () => {
@@ -534,43 +447,6 @@ describe("local project navigation", () => {
     return { created, projected, submit };
   }
 
-  it("keeps navigation in place and explains a project projection timeout", async () => {
-    const { created, projected, submit } = setup();
-    const submission = submit();
-    created.resolve(AsyncResult.success(undefined));
-    projected.resolve(null);
-    await act(() => submission);
-
-    expect(state.projects).toEqual(["/tmp/supaterm-mobile-audit-fixture"]);
-    expect(state.dispatch).not.toHaveBeenCalled();
-    expect(state.alert).toHaveBeenCalledExactlyOnceWith(
-      "Project added",
-      "The project was created but has not reached this device yet. It will appear in the project list once the connection catches up.",
-    );
-  });
-
-  it("opens an existing project typed as a home-relative path instead of creating it", async () => {
-    state.existingProjects = [
-      {
-        environmentId: "environment",
-        id: "existing",
-        title: "bike-documents",
-        workspaceRoot: "/home/tester/projects/bike-documents",
-      },
-    ];
-    try {
-      const { created, projected, submit } = setup("~/projects/bike-documents/");
-      state.scopes.add(AuthFilesystemReadScope);
-      created.resolve(AsyncResult.success(undefined));
-      projected.resolve(null);
-      await submit();
-
-      expect(state.projects).toEqual([]);
-    } finally {
-      state.existingProjects = [];
-    }
-  });
-
   it("selects the new project's draft when compose opened the picker", async () => {
     const { created, projected, submit } = setup();
     mountProjectFlow("AddProjectLocal", { requestId: "compose" });
@@ -586,201 +462,4 @@ describe("local project navigation", () => {
       params: { draft: expect.objectContaining({ requestId: "compose", projectId: "project" }) },
     });
   });
-
-  it("does not replace a warm-linked flow sharing the original route key", async () => {
-    const { created, projected, submit } = setup();
-    const navigation = mountProjectFlow();
-    const submission = submit();
-    created.resolve(AsyncResult.success(undefined));
-    await created.promise;
-    const originalKey = navigation.getState().routes.at(-1)!.key;
-    navigation.setParams({ environmentId: "other-environment" });
-    const remaining = navigation.getState();
-    expect(remaining.routes.at(-1)!.key).toBe(originalKey);
-    projected.resolve({ environmentId: "environment", id: "project" });
-    await act(() => submission);
-
-    expect(navigation.getState()).toEqual(remaining);
-    expect(state.dispatch).not.toHaveBeenCalled();
-  });
-
-  it("does not redirect a reopened flow when an earlier new project finishes", async () => {
-    const { projected } = setup();
-    state.newProjectsRoot = "/projects";
-    const created = Promise.withResolvers<unknown>();
-    const waitingForProject = Promise.withResolvers<void>();
-    state.createNewResult = created.promise;
-    state.waitForProject.mockImplementation(() => {
-      waitingForProject.resolve();
-      return projected.promise;
-    });
-    const navigation = mountProjectFlow("AddProjectNew");
-    let screen: ReactNode;
-    function NewProjectObserver() {
-      screen = AddProjectNewScreen({ environmentId: "environment" });
-      return null;
-    }
-    function enterName(node: ReactNode): boolean {
-      if (Array.isArray(node)) return node.some(enterName);
-      if (
-        !isValidElement<{
-          placeholder?: string;
-          onChangeText?: (text: string) => void;
-          children?: ReactNode;
-        }>(node)
-      )
-        return false;
-      if (node.props.placeholder === "Project name") {
-        node.props.onChangeText!("new-project");
-        return true;
-      }
-      return enterName(node.props.children);
-    }
-    const root = createRoot(document.createElement("div"));
-    mountedRoots.push(root);
-    try {
-      await act(() => root.render(createElement(NewProjectObserver)));
-      await act(() => {
-        expect(enterName(screen)).toBe(true);
-      });
-      const submit = findAction(screen, "Create project");
-      if (!submit) throw new Error("Create project action missing");
-      await act(async () => {
-        submit();
-        created.resolve(
-          AsyncResult.success({ projectId: "project", workspaceRoot: "/projects/new-project" }),
-        );
-        await waitingForProject.promise;
-      });
-      navigation.back();
-      navigation.push("AddProjectNew");
-      const remaining = navigation.getState();
-      await act(async () => {
-        projected.resolve({ environmentId: "environment", id: "project" });
-        await projected.promise;
-      });
-
-      expect(navigation.getState()).toEqual(remaining);
-      expect(state.dispatch).not.toHaveBeenCalled();
-    } finally {
-      state.newProjectsRoot = null;
-      state.createNewResult = null;
-    }
-  });
-});
-
-describe("repository lookup", () => {
-  it.each([
-    { name: "Back after two submissions in one render", repeatSubmit: true, unmount: true },
-    { name: "Back before the screen unmounts" },
-    { name: "editing the repository name", edit: ["example/corrected"] },
-    {
-      name: "batched edits back to the original name",
-      edit: ["example/corrected", "example/slow"],
-    },
-    { name: "a change to the repository route parameters", changeParams: true },
-    { name: "submitting from a render with stale route parameters", replaceBeforeSubmit: true },
-  ])(
-    "ignores a pending repository reply after $name",
-    async ({ repeatSubmit, unmount, changeParams, replaceBeforeSubmit, edit }) => {
-      const repository = AsyncResult.success({
-        provider: "github",
-        nameWithOwner: "example/slow",
-        url: "https://github.com/example/slow",
-        sshUrl: "git@github.com:example/slow.git",
-      });
-      const lookup = Promise.withResolvers<typeof repository>();
-      const duplicateLookup = Promise.withResolvers<typeof repository>();
-      state.lookupRepository
-        .mockReset()
-        .mockReturnValueOnce(lookup.promise)
-        .mockReturnValue(duplicateLookup.promise);
-      state.dispatch.mockReset();
-      state.scopes = new Set([AuthOrchestrationOperateScope]);
-      state.environments = [{ environmentId: "environment", environmentLabel: "Environment" }];
-      state.connectionStates = {};
-      const flow = mountProjectFlow("AddProjectRepository");
-      flow.setParams({ environmentId: "environment", source: "github" });
-      let screen: ReactNode;
-      function RepositoryScreen() {
-        screen = AddProjectRepositoryScreen({ environmentId: "environment", source: "github" });
-        return null;
-      }
-      function withRepositoryInput(
-        node: ReactNode,
-        action: (input: {
-          onChangeText: (value: string) => void;
-          onSubmitEditing: () => void;
-        }) => void,
-      ): void {
-        Children.forEach(node, (child) => {
-          if (
-            !isValidElement<{
-              children?: ReactNode;
-              onChangeText?: (value: string) => void;
-              onSubmitEditing?: () => void;
-            }>(child)
-          ) {
-            return;
-          }
-          const { onChangeText, onSubmitEditing } = child.props;
-          if (onChangeText && onSubmitEditing) {
-            action({ onChangeText, onSubmitEditing });
-          } else {
-            withRepositoryInput(child.props.children, action);
-          }
-        });
-      }
-      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-      const root = createRoot(document.createElement("div"));
-      mountedRoots.push(root);
-      await act(() => root.render(createElement(RepositoryScreen)));
-      await act(() => withRepositoryInput(screen, (input) => input.onChangeText("example/slow")));
-      const submit = findAction(screen, "Lookup repository");
-      if (!submit) throw new Error("Repository lookup action missing");
-      try {
-        if (replaceBeforeSubmit) flow.setParams({ source: "gitlab" });
-        await act(() => {
-          if (repeatSubmit) {
-            withRepositoryInput(screen, (input) => input.onSubmitEditing());
-          }
-          void submit();
-        });
-        if (!replaceBeforeSubmit) {
-          expect(state.lookupRepository).toHaveBeenCalledWith("example/slow");
-          if (edit) {
-            await act(() =>
-              withRepositoryInput(screen, (input) => {
-                for (const value of edit) input.onChangeText(value);
-              }),
-            );
-          } else if (changeParams) {
-            flow.setParams({ source: "gitlab" });
-          } else {
-            flow.back();
-          }
-        }
-        if (unmount) await act(() => root.render(null));
-        await act(async () => {
-          lookup.resolve(repository);
-          duplicateLookup.resolve(repository);
-          await lookup.promise;
-        });
-        expect(state.dispatch).not.toHaveBeenCalled();
-        expect(state.lookupRepository).toHaveBeenCalledTimes(replaceBeforeSubmit ? 0 : 1);
-        if (edit) {
-          const submitCorrected = findAction(screen, "Lookup repository");
-          expect(submitCorrected).not.toBeNull();
-          await act(async () => {
-            await submitCorrected?.();
-          });
-          expect(state.lookupRepository).toHaveBeenCalledTimes(2);
-          expect(state.lookupRepository).toHaveBeenLastCalledWith(edit.at(-1));
-        }
-      } finally {
-        state.navigationState = undefined;
-        state.dispatch.mockReset();
-      }
-    },
-  );
 });

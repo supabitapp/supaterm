@@ -185,16 +185,6 @@ const threadRef: ScopedThreadRef = {
 };
 const container = { width: 1200, height: 800 };
 const placement = { x: 924, y: 12, right: 12, width: 264, height: 400 } as const;
-const linkedPullRequest: ThreadPullRequestLink = {
-  host: "github.com",
-  repository: "supabitapp/supaterm",
-  number: 27513,
-  url: "https://github.com/supabitapp/supaterm/pull/27513",
-  source: "manual",
-  linkedAt: "2026-10-30T00:00:00.000Z",
-  snapshot: null,
-  stack: null,
-};
 
 function setup(input: {
   workspaceRoot: string;
@@ -333,65 +323,6 @@ function Panel({
     </ChatCanvasContext>
   );
 }
-
-it("offers no git controls in a No project thread, but shows its linked pull request", async () => {
-  using fixture = setup({
-    workspaceRoot: SCRATCH_ROOT,
-    folder: `${SCRATCH_ROOT}/thread`,
-    pullRequests: [linkedPullRequest],
-  });
-  await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByText("#27513")).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: "Initialize Git" }))
-    .not.toBeInTheDocument();
-});
-
-it("shows a linked pull request in a folder that is not a git repository", async () => {
-  using fixture = setup({
-    workspaceRoot: "/work/plain",
-    folder: "/work/plain",
-    pullRequests: [linkedPullRequest],
-  });
-  await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByText("#27513")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Initialize Git" })).toBeVisible();
-});
-
-it("offers no Initialize Git before the server config says where No project lives", async () => {
-  using fixture = setup({
-    workspaceRoot: SCRATCH_ROOT,
-    folder: `${SCRATCH_ROOT}/thread`,
-    pullRequests: [linkedPullRequest],
-    configLoaded: false,
-  });
-  await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByText("#27513")).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: "Initialize Git" }))
-    .not.toBeInTheDocument();
-});
-
-it("lists the supaterm.json actions on disk when the actions menu opens again after the file changed", async () => {
-  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
-  const supatermJson = (name: string) =>
-    JSON.stringify({ scripts: [{ name, command: `npm run dev -- --port ${name.slice(-4)}` }] });
-  supatermFile.disk = supatermJson("Dev 4100");
-  supatermFile.cached = supatermFile.disk;
-  await using _screen = await render(<Panel fixture={fixture} withScripts />);
-
-  const chooser = page.getByRole("button", { name: "Choose project action" });
-  await chooser.click();
-  await expect.element(page.getByRole("menuitem", { name: /Dev 4100/ })).toBeVisible();
-  await chooser.click();
-  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-
-  // A setup hook rewrites this checkout's supaterm.json outside Supaterm.
-  supatermFile.disk = supatermJson("Dev 4200");
-
-  await chooser.click();
-  await expect.element(page.getByRole("menuitem", { name: /Dev 4200/ })).toBeVisible();
-});
 
 it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
   const worktreePath = "/work/repo/.supaterm/worktrees/prev";

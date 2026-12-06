@@ -13,6 +13,7 @@ import { View } from "react-native";
 import Svg, { Line as SvgLine } from "react-native-svg";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { UsageCalendarHeatmap } from "./UsageCalendarHeatmap";
 import { AVERAGE_LINE_COLOR, UsageDailyChart } from "./UsageDailyChart";
 import { buildChartDays, type UsageChartDay, type UsageChartMetric } from "./usageChartData";
@@ -209,6 +210,7 @@ export function UsageSummary(props: {
   readonly metric: UsageChartMetric;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const { merged, metric } = props;
   return (
     <View className="gap-0.5">
@@ -216,12 +218,14 @@ export function UsageSummary(props: {
         {metric === "cost" ? gt`Raw token cost` : gt`Processed tokens`}
       </Text>
       <Text className="text-4xl font-supaterm-bold tabular-nums text-foreground">
-        {metric === "cost" ? `${formatUsd(merged.costUsd)}*` : formatTokens(merged.totalTokens)}
+        {metric === "cost"
+          ? `${formatUsd(merged.costUsd, locale)}*`
+          : formatTokens(merged.totalTokens)}
       </Text>
       <Text className="text-sm text-foreground-muted">
         {metric === "cost"
           ? gt`* if billed at full API rate`
-          : gt`${plural({ count: merged.sessions }, { one: part`Across ${{ sessions: formatCount(merged.sessions) }} session`, other: part`Across ${{ sessions: formatCount(merged.sessions) }} sessions` })}`}
+          : gt`${plural({ count: merged.sessions }, { one: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} session`, other: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} sessions` })}`}
       </Text>
     </View>
   );

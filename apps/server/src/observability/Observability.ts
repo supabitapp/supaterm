@@ -36,7 +36,8 @@ export const layer = Layer.unwrap(
       Layer.succeed(References.TracerTimingEnabled, config.traceTimingEnabled),
       // Preserve SQL spans while awaiting connections so lock waits can be recorded on them.
       Layer.succeed(Statement.SpanPropagationEnabled, true),
-      // Socket tickets, pairing tokens, and OAuth codes travel in query strings.
+      // Socket tickets, pairing tokens, and OAuth codes travel in query strings, as do the
+      // tokens and keys of signed mirror and collector URLs.
       Layer.effect(
         UrlParams.CurrentRedactedNames,
         Effect.map(UrlParams.CurrentRedactedNames, (names) => [
@@ -47,6 +48,11 @@ export const layer = Layer.unwrap(
           "code",
           "state",
           "challenge",
+          "access_token",
+          "api_key",
+          "apikey",
+          "key",
+          "X-Goog-Credential",
         ]),
       ),
     );

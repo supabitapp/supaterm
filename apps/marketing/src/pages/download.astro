@@ -171,7 +171,7 @@ const imageProps = {
 </Layout>
 
 <script>
-  import { fetchLatestRelease, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
+  import { createLatestReleaseLoader, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
 
   const page = document.getElementById("download-page")!;
   const macCard = document.getElementById("macos-download") as HTMLAnchorElement;
@@ -180,6 +180,7 @@ const imageProps = {
   const releasesPageLink = document.getElementById("releases-page-link") as HTMLAnchorElement;
   const tabs = page.querySelectorAll<HTMLButtonElement>(".channel-toggle button");
   const cards = page.querySelectorAll<HTMLAnchorElement>("a[data-asset]");
+  const loadLatestRelease = createLatestReleaseLoader();
 
   function readChannel(): ReleaseChannel {
     return new URLSearchParams(location.search).get("channel") === "nightly" ? "nightly" : "stable";
@@ -196,7 +197,11 @@ const imageProps = {
   async function load(channel: ReleaseChannel) {
     const fallback = channel === "nightly" ? NIGHTLY_RELEASES_URL : RELEASES_URL;
     page.dataset.channel = channel;
-    tabs.forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.channel === channel)));
+    tabs.forEach((tab) => {
+      const selected = tab.dataset.channel === channel;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
     releasesPageLink.href = fallback;
     changelogLink.href = fallback;
     versionLabel.textContent = "\u00a0";
@@ -207,9 +212,9 @@ const imageProps = {
     });
 
     try {
-      const release = await fetchLatestRelease(channel);
+      const release = await loadLatestRelease(channel);
       // A toggle click while the fetch was in flight wins; drop the stale result.
-      if (page.dataset.channel !== channel) return;
+      if (!release) return;
 
       // Stable shows its version. Nightly shows how fresh the build is; the tag is noise.
       versionLabel.textContent =
@@ -228,7 +233,7 @@ const imageProps = {
       page.dataset.installer = String(Boolean(installer));
       if (installer) macCard.href = installer.browser_download_url;
     } catch {
-      if (page.dataset.channel === channel) versionLabel.textContent = "Releases";
+      versionLabel.textContent = "Releases";
     }
   }
 
@@ -240,6 +245,12 @@ const imageProps = {
       else url.searchParams.delete("channel");
       history.replaceState(null, "", url);
       load(channel);
+    });
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      // Two tabs, so either arrow moves focus to the other one; Enter or Space activates it.
+      [...tabs].find((other) => other !== tab)?.focus();
     });
   });
 

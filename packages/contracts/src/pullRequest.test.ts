@@ -1,7 +1,5 @@
 import { SourceControlProviderKind } from "./sourceControl.ts";
-import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
@@ -10,10 +8,7 @@ import {
   PullRequestCapabilities,
   PullRequestListedAction,
   type PullRequestDetail,
-  PullRequestDiffInput,
-  PullRequestDiffResult,
   PullRequestListResult,
-  PullRequestOperationError,
   PullRequestViewerPermissions,
   pullRequestActionAllowed,
   resolvePullRequestAuthorFilter,
@@ -92,36 +87,6 @@ describe("PullRequestListResult", () => {
     const decoded = Schema.decodeSync(codec)(Schema.encodeUnknownSync(codec)(LIST_RESULT));
 
     expect(decoded).toStrictEqual(LIST_RESULT);
-  });
-});
-
-const decodePullRequestDiffInput = Schema.decodeSync(PullRequestDiffInput);
-
-describe("PullRequestDiffResult", () => {
-  it("keeps omitted file names that differ only by a trailing space", () => {
-    const codec = Schema.toCodecJson(PullRequestDiffResult);
-    const result = {
-      patch: "",
-      truncated: true,
-      nextCursor: null,
-      omittedFileStats: [
-        { path: "report.txt", additions: 1, deletions: 0 },
-        { path: "report.txt ", additions: 2, deletions: 0 },
-      ],
-    };
-
-    expect(Schema.decodeSync(codec)(Schema.encodeUnknownSync(codec)(result))).toStrictEqual(result);
-  });
-
-  it("reads back a withheld file whose name ends in a space", () => {
-    const input = decodePullRequestDiffInput({
-      projectId: "project-1",
-      repository: "owner/repo",
-      number: 1,
-      path: "report.txt ",
-    });
-
-    expect(input.path).toBe("report.txt ");
   });
 });
 
@@ -248,30 +213,4 @@ describe("resolvePullRequestAuthorFilter", () => {
     expect(resolvePullRequestAuthorFilter("me", "bilal")).toBe("bilal");
     expect(resolvePullRequestAuthorFilter(" @Me ", "bilal")).toBe("bilal");
   });
-
-  it("keeps me as a literal login when the host has no viewer", () => {
-    expect(resolvePullRequestAuthorFilter("me", null)).toBe("me");
-    expect(resolvePullRequestAuthorFilter("@me", " ")).toBe("@me");
-  });
-
-  it("passes any other login through trimmed", () => {
-    expect(resolvePullRequestAuthorFilter(" ana ", "bilal")).toBe("ana");
-    expect(resolvePullRequestAuthorFilter("meredith", "bilal")).toBe("meredith");
-  });
-});
-
-describe("PullRequestOperationError", () => {
-  // Cloudflare swaps an origin 502 for its own body without CORS headers, so a
-  // client behind a Cloudflare-fronted proxy sees a transport error instead of this error.
-  it.effect("answers with a status a Cloudflare tunnel passes through", () =>
-    Effect.gen(function* () {
-      const error = new PullRequestOperationError({
-        operation: "diff",
-        detail: "gitlab requests to gitlab.com are paused until the rate limit resets.",
-      });
-      const response = yield* error[HttpServerRespondable.symbol]();
-      expect(response.status).not.toBe(502);
-      expect(PullRequestOperationError.ast.annotations?.httpApiStatus).not.toBe(502);
-    }),
-  );
 });

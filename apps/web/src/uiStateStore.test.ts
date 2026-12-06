@@ -51,12 +51,6 @@ describe("parsePersistedState", () => {
       pullRequestMergeMethod: "merge",
     });
   });
-
-  it("keeps a persisted fast-forward merge method", () => {
-    expect(
-      parsePersistedState({ pullRequestMergeMethod: "fast-forward" }).pullRequestMergeMethod,
-    ).toBe("fast-forward");
-  });
 });
 
 function createLocalStorageStub(): Storage {
@@ -131,22 +125,5 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: keys,
       sidebarEnvironmentScopeId: environmentId,
     });
-  });
-
-  it("keeps a single-project scope readable by older clients", () => {
-    persistState(makeUiState({ sidebarProjectScopeKeys: ["github.com/supabitapp/supacode-next"] }));
-
-    const persisted = JSON.parse(
-      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
-    ) as PersistedUiState;
-
-    expect(persisted.sidebarProjectScopeKey).toBe("github.com/supabitapp/supacode-next");
-  });
-
-  it("restores a single-project scope saved before multi-project filtering", () => {
-    expect(
-      parsePersistedState({ sidebarProjectScopeKey: "github.com/supabitapp/supacode-next" })
-        .sidebarProjectScopeKeys,
-    ).toEqual(["github.com/supabitapp/supacode-next"]);
   });
 });

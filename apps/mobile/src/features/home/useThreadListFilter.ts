@@ -3,7 +3,10 @@ import { useMemo } from "react";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 
 import { useProjects } from "../../state/entities";
-import { steadyNavigationThreadShellsAtom } from "../../state/threads";
+import {
+  steadyLiveNavigationThreadShellsAtom,
+  steadyNavigationThreadShellsAtom,
+} from "../../state/threads";
 import { useLaunchingThreads } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
 import type { WorkspaceListHeaderProps } from "../layout/workspace/WorkspaceListHeader.types";
@@ -17,10 +20,13 @@ import {
 } from "./homeThreadList";
 import { useMessages } from "gt-react-native";
 
-export function useThreadListFilter(visible: boolean) {
+export function useThreadListFilter(visible: boolean, searching = false) {
   const messages = useMessages();
   const threads = useLaunchingThreads(
-    useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
+    useAtomValueWhileVisible(
+      searching ? steadyLiveNavigationThreadShellsAtom : steadyNavigationThreadShellsAtom,
+      visible,
+    ),
   );
   const projects = useProjects();
   const { environments: workspaceEnvironments } = useWorkspaceState();

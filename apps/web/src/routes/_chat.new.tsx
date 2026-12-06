@@ -1,4 +1,4 @@
-import { parseNewThreadLink } from "@supaterm/shared/promptLinksCopy";
+import { parseNewThreadLink } from "@supaterm/client-runtime/prompt-links";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";

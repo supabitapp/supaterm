@@ -81,6 +81,8 @@ export function useThreadListV2(input: {
   readonly searchQuery: string;
   /** Threads that match the search by content, keyed like `threadSearchMatchKey`. */
   readonly searchMatches: ReadonlyMap<string, unknown>;
+  readonly projectTitleByKey?: LayoutInput["projectTitleByKey"];
+  readonly environmentLabelById?: LayoutInput["environmentLabelById"];
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly queuedThreadKeys: ReadonlySet<string>;
   readonly loadedEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -148,6 +150,12 @@ export function useThreadListV2(input: {
         projectRefs: input.projectRefs,
         searchQuery: input.searchQuery,
         matchedThreadKeys: new Set(input.searchMatches.keys()),
+        ...(input.projectTitleByKey === undefined
+          ? {}
+          : { projectTitleByKey: input.projectTitleByKey }),
+        ...(input.environmentLabelById === undefined
+          ? {}
+          : { environmentLabelById: input.environmentLabelById }),
         queuedThreadKeys: input.queuedThreadKeys,
         doneLimit: input.doneLimit,
         isListedDone: isListed,
@@ -182,6 +190,8 @@ export function useThreadListV2(input: {
       input.projectRefs,
       input.searchQuery,
       input.searchMatches,
+      input.projectTitleByKey,
+      input.environmentLabelById,
       input.queuedThreadKeys,
       input.doneLimit,
       isListed,

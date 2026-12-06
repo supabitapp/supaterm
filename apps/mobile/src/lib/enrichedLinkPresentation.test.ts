@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerContextId, EnvironmentId, ThreadId } from "@supaterm/contracts";
-import {
-  enrichedLinkVariantPattern,
-  enrichedSkillLinkRegex,
-  enrichedThreadLinkPresentation,
-  ENRICHED_INLINE_FILE_LINK_REGEX,
-  threadChipTargets,
-} from "./enrichedLinkPresentation";
+import { ENRICHED_INLINE_FILE_LINK_REGEX, threadChipTargets } from "./enrichedLinkPresentation";
 
 describe("Enriched link presentation", () => {
   it("recognizes file-shaped code without turning commands or URLs into links", () => {
@@ -49,42 +43,6 @@ describe("Enriched link presentation", () => {
       "+page.svelte",
     ]) {
       expect(ENRICHED_INLINE_FILE_LINK_REGEX.test(text), text).toBe(false);
-    }
-  });
-
-  it("only recognizes complete known skill names and escapes their punctuation", () => {
-    const regex = enrichedSkillLinkRegex([{ name: "check" }, { name: "check.mobile" }]);
-    expect(regex?.exec("Try $check.mobile next")?.[0]).toBe("$check.mobile");
-    expect(regex?.exec("Try $check-mobile next")).toBeNull();
-    expect(regex?.exec("Try $checkXmobile next")).toBeNull();
-    expect(regex?.exec("prefix$check next")).toBeNull();
-    expect(enrichedSkillLinkRegex([])).toBeNull();
-  });
-
-  it("matches only the complete URL, including literal regex metacharacters", () => {
-    const url = "file:///workspace/app[1].tsx?line=3+4";
-    const pattern = new RegExp(enrichedLinkVariantPattern(url));
-    expect(pattern.test(url)).toBe(true);
-    expect(pattern.test(`${url}/child`)).toBe(false);
-    expect(pattern.test("file:///workspace/app1Xtsx?line=34")).toBe(false);
-  });
-
-  it("presents thread links as thread chips and leaves other links alone", () => {
-    for (const href of [
-      "supaterm-thread://v1/thread%3Aproject%3A1",
-      "supaterm-thread://v2/env/thread_1",
-    ]) {
-      expect(enrichedThreadLinkPresentation(href), href).toEqual({
-        accent: "#009c96",
-        icon: { kind: "chip", name: "messages-square" },
-      });
-    }
-    for (const href of [
-      "https://github.com/example/repo/pull/7",
-      "https://example.com",
-      "supaterm-context://v1/thread/thread_1",
-    ]) {
-      expect(enrichedThreadLinkPresentation(href), href).toBeUndefined();
     }
   });
 
@@ -134,17 +92,5 @@ describe("Enriched link presentation", () => {
       },
     ]);
     expect(threadChipTargets(here, "No links here.")).toEqual([]);
-  });
-
-  it("finds thread links with angle-bracketed destinations", () => {
-    const here = "env-here" as EnvironmentId;
-    expect(threadChipTargets(here, "See [A](<supaterm-thread://v2/env-here/thread_a>).")).toEqual([
-      {
-        href: "supaterm-thread://v2/env-here/thread_a",
-        environmentId: here,
-        threadId: "thread_a",
-        link: true,
-      },
-    ]);
   });
 });

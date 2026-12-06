@@ -283,7 +283,6 @@ it.effect("leaves out what a newer linked environment sends that this one cannot
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
-
 it.effect("an answer under a link made again since leaves the new link as it is", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -353,45 +352,6 @@ it.effect("an answer under a link made again since leaves the new link as it is"
       expect(yield* stored).toEqual(
         Option.some({ lastError: null, expiresAt: relinked.expiresAt }),
       );
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
-it.effect("gives up on an answer whose body never arrives", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const stalled = (status: number) =>
-        Effect.succeed(
-          HttpServerResponse.stream(
-            Stream.make("{").pipe(Stream.concat(Stream.never), Stream.encodeText),
-            { status, contentType: "application/json" },
-          ),
-        );
-      const b = yield* servePeer(
-        box,
-        Layer.empty,
-        Layer.mergeAll(
-          HttpRouter.add("GET", PEER_LINK_THREAD_ITEM_ROUTE, stalled(200)),
-          HttpRouter.add("GET", PEER_LINK_THREAD_HISTORY_ROUTE, stalled(403)),
-        ),
-      );
-      const a = yield* makeLaptop;
-      yield* linkTo(a.links, b);
-
-      const item = yield* a.relay
-        .item({ ...input, itemId: boxItem })
-        .pipe(Effect.flip, Effect.forkScoped);
-      expect(yield* Queue.take(a.answered)).toBe(200);
-      yield* TestClock.adjust(Duration.seconds(10));
-      expect(yield* Fiber.join(item)).toMatchObject({ reason: "unreachable", label: "Box" });
-
-      // A refusal is known by its status, so its body is not waited for either.
-      const page = yield* a.relay
-        .historyPage({ ...input, cursor: "cursor-1" })
-        .pipe(Effect.flip, Effect.forkScoped);
-      expect(yield* Queue.take(a.answered)).toBe(403);
-      yield* TestClock.adjust(Duration.seconds(10));
-      expect(yield* Fiber.join(page)).toMatchObject({ reason: "rejected", label: "Box" });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

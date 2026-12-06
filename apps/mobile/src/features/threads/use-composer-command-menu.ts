@@ -95,7 +95,7 @@ export function detectComposerMenuTrigger(text: string, cursor: number) {
  * still has the text it was placed in. Otherwise the composer's own caret is
  * clamped to the draft, and a caret from another owner starts at the end.
  */
-export function resolveComposerMenuSelection(input: {
+function resolveComposerMenuSelection(input: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
   readonly inserted: ComposerEditorSelection | null;

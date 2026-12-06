@@ -25,6 +25,7 @@ import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 import { Argument, Command, Flag } from "effect/cli";
 
+import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { projectLocationFlags } from "./config.ts";
 import {
   reportExpectedErrors,
@@ -252,7 +253,7 @@ const runResultText = Effect.fn("cli.thread.runResultText")(function* (
 });
 
 /** The latest run's last error once it ended without completing, else null. */
-export const latestRunError = Effect.fn("cli.thread.latestRunError")(function* (
+const latestRunError = Effect.fn("cli.thread.latestRunError")(function* (
   tools: ServerTools,
   thread: Pick<OrchestratorMcpThreadDetail, "threadId" | "status" | "latestRunId">,
 ) {
@@ -461,7 +462,7 @@ const finishRun = Effect.fn("cli.thread.finishRun")(function* (
 
 const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-export const titleFromMessage = (message: string) => {
+const titleFromMessage = (message: string) => {
   const firstLine =
     message
       .trim()
@@ -483,6 +484,16 @@ export const titleFromMessage = (message: string) => {
   while (kept.length > 0 && /^\p{M}/u.test(next)) next = kept.pop() ?? "";
   return `${kept.join("").trimEnd()}…`;
 };
+
+/** A title read off a `/compact` message was not chosen, so the next real message names the thread. */
+const launchTitle = (title: Option.Option<string>, message: string) =>
+  Option.match(title, {
+    onSome: (title) => ({ title, generateTitle: false }),
+    onNone: () => ({
+      title: titleFromMessage(message),
+      generateTitle: isNativeMaintenanceCommand({ text: message, attachments: [] }),
+    }),
+  });
 
 const launchWorkspaceStrategy = (input: {
   readonly worktree: Option.Option<string>;
@@ -559,7 +570,7 @@ const outputSchemaFlag = Flag.String("output-schema").pipe(
 const decodeOutputSchema = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
 );
-export const readOutputSchema = Effect.fn("cli.thread.readOutputSchema")(function* (
+const readOutputSchema = Effect.fn("cli.thread.readOutputSchema")(function* (
   path: Option.Option<string>,
 ) {
   if (Option.isNone(path)) return {};
@@ -672,9 +683,10 @@ const threadStartCommand = Command.make("start", {
       const output = yield* readOutputSchema(flags.outputSchema);
       const workspaceStrategy = yield* launchWorkspaceStrategy(flags);
       const modelSelection = yield* launchModelSelection(flags);
-      const title = yield* decodeTitle(
-        Option.getOrElse(flags.title, () => titleFromMessage(message)),
-      ).pipe(Effect.mapError(() => new ThreadUsageError({ detail: "The title is empty." })));
+      const launch = launchTitle(flags.title, message);
+      const title = yield* decodeTitle(launch.title).pipe(
+        Effect.mapError(() => new ThreadUsageError({ detail: "The title is empty." })),
+      );
       yield* withThreadTools(
         flags,
         Effect.fn("cli.thread.start")(function* (tools) {
@@ -684,7 +696,7 @@ const threadStartCommand = Command.make("start", {
             {
               projectId: project.id,
               title,
-              ...(flags.generateTitle ? { generateTitle: true } : {}),
+              ...(flags.generateTitle || launch.generateTitle ? { generateTitle: true } : {}),
               message,
               ...output,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),

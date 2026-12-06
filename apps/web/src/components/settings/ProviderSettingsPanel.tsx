@@ -133,6 +133,7 @@ import {
   buildProviderInstanceOverridePatch,
   classifyProviderEnvironmentAccess,
   isProviderSettingsEnvironmentAvailable,
+  providerInstanceFieldsDropped,
   type ProviderEnvironmentAccess,
   type ProviderOperateAccess,
   resolveProjectProviderOverride,
@@ -835,6 +836,18 @@ export function EnvironmentProviderSettings({
             ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`The settings update failed.`,
       });
+      return false;
+    }
+    if (
+      result._tag === "Success" &&
+      providerInstanceFieldsDropped(next, result.value.providerInstances?.[instanceId])
+    ) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update provider instance`,
+        description: gt`This environment does not support this setting. Update Supaterm on it.`,
+      });
+      return false;
     }
     return result._tag !== "Failure";
   };

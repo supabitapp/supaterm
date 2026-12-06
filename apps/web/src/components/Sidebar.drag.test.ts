@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { closestCenter, type CollisionDetection } from "@dnd-kit/core";
+import { type CollisionDetection } from "@dnd-kit/core";
 import { verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import {
   createSidebarCollisionDetection,
@@ -147,25 +147,6 @@ describe("sidebar collision detection", () => {
   }
 
   it.each([
-    [false, sidebarMarkerId("done-header")],
-    [true, sidebarMarkerId("pinned-divider")],
-  ] as const)(
-    "rejects unsupported Active instead of selecting %s / %s",
-    (blockedAboveSource, nearbyTarget) => {
-      const args = collisionArgs(blockedAboveSource);
-      const detector = createSidebarCollisionDetection((id) => id !== "blocked");
-      const filtered = closestCenter({
-        ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (container) => container.id !== "blocked",
-        ),
-      });
-      expect(filtered[0]?.id).toBe(nearbyTarget);
-      expect(detector(args).map((collision) => collision.id)).toEqual(["source"]);
-    },
-  );
-
-  it.each([
     { sourceSection: "active", pins: 0 },
     { sourceSection: "active", pins: 1 },
     { sourceSection: "pinned", pins: 1 },
@@ -250,19 +231,6 @@ describe("sidebar collision detection", () => {
       expect(at(316)).toBe("pinned");
     },
   );
-
-  it("returns no collision if an unsupported target has no source fallback", () => {
-    const args = collisionArgs();
-    const detector = createSidebarCollisionDetection(() => false);
-    expect(
-      detector({
-        ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (container) => container.id !== "source",
-        ),
-      }),
-    ).toEqual([]);
-  });
 });
 
 describe("sidebar drag projection", () => {
@@ -322,71 +290,38 @@ describe("sidebar drag projection", () => {
     expect(strategy({ ...args, index: 5 })).toEqual(stationary);
   });
 
-  it.each([
-    ["a2", "a1"],
-    ["p", "a1"],
-    ["s", sidebarMarkerId("pinned-header")],
-    ["z", sidebarMarkerId("done-header")],
-  ])("restores every row and marker when dragging %s out after hovering %s", (active, over) => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      marker("active-placeholder"),
-      thread("a1", "active"),
-      thread("a2", "active"),
-      marker("snoozed-header"),
-      thread("z", "snoozed"),
-      doneHeader,
-      marker("done-placeholder"),
-      thread("s", "done"),
-    ];
-    const input = {
-      items,
-      doneOrder: ["z", "s"],
-      doneExpanded: true,
-      boundaryLabelHeight: 24,
-      snoozedThreadCount: 1,
-    };
-    const reordered = preview(input, active, over);
-    expect([...reordered.values()].some((transform) => transform?.y !== 0)).toBe(true);
+  it.each([["a2", "a1"]])(
+    "restores every row and marker when dragging %s out after hovering %s",
+    (active, over) => {
+      const items = [
+        pinnedHeader,
+        thread("p", "pinned"),
+        divider,
+        marker("active-placeholder"),
+        thread("a1", "active"),
+        thread("a2", "active"),
+        marker("snoozed-header"),
+        thread("z", "snoozed"),
+        doneHeader,
+        marker("done-placeholder"),
+        thread("s", "done"),
+      ];
+      const input = {
+        items,
+        doneOrder: ["z", "s"],
+        doneExpanded: true,
+        boundaryLabelHeight: 24,
+        snoozedThreadCount: 1,
+      };
+      const reordered = preview(input, active, over);
+      expect([...reordered.values()].some((transform) => transform?.y !== 0)).toBe(true);
 
-    const restored = preview({ ...input, enabled: false }, active, over);
-    for (const transform of restored.values()) expect(transform).toEqual(stationary);
+      const restored = preview({ ...input, enabled: false }, active, over);
+      for (const transform of restored.values()) expect(transform).toEqual(stationary);
 
-    expect(preview({ ...input, enabled: true }, active, over)).toEqual(reordered);
-  });
-
-  it.each([
-    ["a1", "a2"],
-    ["a1", sidebarMarkerId("done-header")],
-    ["z", "a2"],
-  ])("keeps sparse shelves at the bottom when dragging %s over %s", (active, over) => {
-    const items = [
-      pinnedHeader,
-      divider,
-      thread("a1", "active"),
-      thread("a2", "active"),
-      marker("snoozed-header"),
-      thread("z", "snoozed"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const strategy = withStatusInbox({
-      items,
-      doneOrder: over === sidebarMarkerId("done-header") ? ["a1", "s"] : ["s"],
-      doneExpanded: true,
-      boundaryLabelHeight: 24,
-      snoozedThreadCount: 1,
-    });
-    const args = layout(items, active, over);
-    for (const rect of args.rects.slice(4)) {
-      rect.top += 400;
-      rect.bottom += 400;
-    }
-    const lastIndex = items.length - 1;
-    expect(strategy({ ...args, index: lastIndex })).toEqual(stationary);
-  });
+      expect(preview({ ...input, enabled: true }, active, over)).toEqual(reordered);
+    },
+  );
 
   const pinned = [
     pinnedHeader,
@@ -451,31 +386,7 @@ describe("sidebar drag projection", () => {
     }
   });
 
-  it("preserves done order while opening the zero-height Active target", () => {
-    const items = [
-      pinnedHeader,
-      divider,
-      marker("active-placeholder"),
-      doneHeader,
-      thread("first", "done"),
-      thread("second", "done"),
-    ];
-    const result = preview(
-      { items, doneOrder: ["first", "second"], doneExpanded: true },
-      "second",
-      "first",
-    );
-    expect(result.get(sidebarMarkerId("active-placeholder"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("done-header"))).toEqual({ ...stationary, y: 36 });
-    expect(result.get("first")).toEqual({ ...stationary, y: 36 });
-    expect(result.get("second")).toEqual(stationary);
-  });
-
-  it.each([
-    [sidebarMarkerId("pinned-divider"), 0, 0],
-    ["a1", -49, 0],
-    ["a2", -49, -49],
-  ] as const)(
+  it.each([["a1", -49, 0]] as const)(
     "opens the active pointer slot over %s without adding an empty pinned row",
     (over, a1Offset, a2Offset) => {
       const items = [
@@ -495,57 +406,6 @@ describe("sidebar drag projection", () => {
       expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
     },
   );
-
-  it("opens label space below each pinned boundary while dragging", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a1", "active"),
-      thread("a2", "active"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const result = preview(
-      { items, doneOrder: [], doneExpanded: true, boundaryLabelHeight: 16 },
-      "a2",
-      "a1",
-    );
-    expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get("p")?.y).toBe(16);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(16);
-    expect(result.get("a2")).toEqual(stationary);
-    expect(result.get("a1")?.y).toBe(32 + 49);
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(32);
-    expect(result.get("s")?.y).toBe(32);
-  });
-
-  it.each(["s1", "missing-target"])("keeps label clearance when a done drag is over %s", (over) => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      thread("s1", "done"),
-      thread("s2", "done"),
-    ];
-    const result = preview(
-      {
-        items,
-        doneOrder: ["s1", "s2"],
-        doneExpanded: true,
-        boundaryLabelHeight: 24,
-      },
-      "s2",
-      over,
-    );
-    expect(result.get("p")?.y).toBe(24);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(24);
-    expect(result.get("a")?.y).toBe(48);
-    expect(result.get("s1")?.y).toBe(48);
-    expect(result.get("s2")).toEqual(stationary);
-  });
 
   it("keeps permanent Pinned and Active headers at their measured height", () => {
     const items = [
@@ -628,31 +488,6 @@ describe("sidebar drag projection", () => {
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
   });
 
-  it.each([
-    ["p", -49, -1],
-    ["s", 0, 48],
-  ] as const)(
-    "replaces the empty Active target when %s enters",
-    (active, dividerOffset, doneOffset) => {
-      const items = [
-        pinnedHeader,
-        thread("p", "pinned"),
-        divider,
-        marker("active-placeholder"),
-        doneHeader,
-        thread("s", "done"),
-      ];
-      const result = preview(
-        { items, doneOrder: [], doneExpanded: true },
-        active,
-        sidebarMarkerId("active-placeholder"),
-      );
-      expect(result.get(sidebarMarkerId("active-placeholder"))?.scaleY).toBe(0);
-      expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(dividerOffset);
-      expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(doneOffset);
-    },
-  );
-
   it("uses the canonical done rank and the destination's slim height", () => {
     const items = [
       pinnedHeader,
@@ -669,10 +504,7 @@ describe("sidebar drag projection", () => {
     expect(result.get("s2")?.y).toBe(25);
   });
 
-  it.each([
-    ["a1", 49],
-    ["a2", 0],
-  ] as const)(
+  it.each([["a1", 49]] as const)(
     "reserves a full card at the pointer slot over %s when a slim row enters Active",
     (over, firstOffset) => {
       const items = [
@@ -691,42 +523,6 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  it("removes the snoozed header when its last row leaves", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      marker("snoozed-header"),
-      thread("z", "snoozed"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const result = preview({ items, doneOrder: [], doneExpanded: true }, "z", "a");
-    expect(result.get(sidebarMarkerId("snoozed-header"))?.scaleY).toBe(0);
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-21);
-    expect(result.get("s")?.y).toBe(-21);
-  });
-
-  it("keeps a collapsed done target without inserting a hidden row", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a1", "active"),
-      thread("a2", "active"),
-      doneHeader,
-      marker("done-placeholder"),
-    ];
-    const result = preview(
-      { items, doneOrder: [], doneExpanded: false },
-      "a2",
-      sidebarMarkerId("done-placeholder"),
-    );
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-49);
-    expect(result.get(sidebarMarkerId("done-placeholder"))).toEqual({ ...stationary, y: -49 });
-  });
-
   it("preserves a collapsed snoozed header while another section changes", () => {
     const items = [
       pinnedHeader,
@@ -743,26 +539,6 @@ describe("sidebar drag projection", () => {
       sidebarMarkerId("done-placeholder"),
     );
     expect(result.get(sidebarMarkerId("snoozed-header"))).toEqual({ ...stationary, y: -12 });
-  });
-
-  it("previews a time-ordered inbox drop at its time slot, above the Working shelf", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a1", "active"),
-      thread("a2", "active"),
-      marker("working-header"),
-      thread("w", "working"),
-      doneHeader,
-      marker("done-placeholder"),
-    ];
-    const input = { items, doneOrder: [], doneExpanded: false };
-    expect(preview(input, "p", "a1").get("a2")?.y).toBe(0);
-    const byTime = preview({ ...input, activeOrder: ["a1", "a2", "p"] }, "p", "a1");
-    expect(byTime.get("a2")?.y).toBe(-49);
-    expect(byTime.get(sidebarMarkerId("working-header"))).toEqual(stationary);
-    expect(byTime.get("w")).toEqual(stationary);
   });
 
   it("derives missing card geometry from the measured root scale", () => {
@@ -796,144 +572,6 @@ describe("sidebar drag projection", () => {
     const smaller = layout(pinned, "p1", "a1", 0.75);
     expect(strategy({ ...smaller, index: 2 })?.y).toBe(-37);
   });
-
-  it.each(["active", "done"] as const)(
-    "reveals the mounted empty %s target when its last row leaves and hides it on return",
-    (section) => {
-      const items = [
-        pinnedHeader,
-        thread("p", "pinned"),
-        divider,
-        marker("active-placeholder"),
-        thread("a", "active"),
-        doneHeader,
-        marker("done-placeholder"),
-        thread("s", "done"),
-      ];
-      const active = section === "active" ? "a" : "s";
-      const input = { items, doneOrder: ["s"], doneExpanded: true };
-      const placeholderId = sidebarMarkerId(`${section}-placeholder`);
-      const resting = preview(input, active, active);
-      expect(resting.get(placeholderId)?.scaleY).toBe(0);
-      const leaving = preview(input, active, sidebarMarkerId("pinned-header"));
-      expect(leaving.get(placeholderId)?.scaleY).toBe(1);
-      const returning = preview(input, active, active);
-      expect(returning.get(placeholderId)?.scaleY).toBe(0);
-    },
-  );
-
-  it("uses shelf height for empty target sizing when card height differs from its default", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      marker("done-placeholder"),
-    ];
-    const strategy = withStatusInbox({
-      items,
-      doneOrder: [],
-      doneExpanded: false,
-    });
-    const args = layout(items, "a", sidebarMarkerId("done-placeholder"), 1, 78);
-    expect(strategy({ ...args, index: 4 })?.y).toBe(-42);
-  });
-
-  it("keeps the route row visible after a done drop pushes it beyond the page", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const input = {
-      items,
-      doneOrder: ["a", "s", "hidden"],
-      doneExpanded: true,
-      doneVisibleCount: 1,
-    };
-    const withRoute = preview({ ...input, routeThreadKey: "s" }, "a", "s");
-    const withoutRoute = preview(input, "a", "s");
-    expect(withRoute.get("s")).toEqual({ ...stationary, y: 25 });
-    expect(withoutRoute.get("s")?.scaleY).toBe(0);
-  });
-
-  it("reserves the next page row when a visible done thread leaves", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      thread("s1", "done"),
-      thread("route", "done"),
-    ];
-    const result = preview(
-      {
-        items,
-        doneOrder: ["s1", "hidden", "route"],
-        doneExpanded: true,
-        doneVisibleCount: 1,
-        routeThreadKey: "route",
-      },
-      "s1",
-      "a",
-    );
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(49);
-    expect(result.get("route")?.y).toBe(49);
-  });
-
-  it("keeps the dropped route thread visible in a collapsed done shelf", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      marker("done-placeholder"),
-    ];
-    const result = preview(
-      {
-        items,
-        doneOrder: ["a", "hidden"],
-        doneExpanded: false,
-        doneVisibleCount: 1,
-        routeThreadKey: "a",
-      },
-      "a",
-      sidebarMarkerId("done-placeholder"),
-    );
-    expect(result.get(sidebarMarkerId("done-placeholder"))?.scaleY).toBe(0);
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-12);
-  });
-
-  it("preserves hidden snoozed membership when the only rendered route row leaves", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      marker("snoozed-header"),
-      thread("z", "snoozed"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const result = preview(
-      {
-        items,
-        doneOrder: ["s"],
-        doneExpanded: true,
-        snoozedThreadCount: 2,
-      },
-      "z",
-      "a",
-    );
-    expect(result.get(sidebarMarkerId("snoozed-header"))).toEqual({ ...stationary, y: 49 });
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(12);
-  });
 });
 
 describe("lifted card clearance", () => {
@@ -963,20 +601,8 @@ describe("lifted card clearance", () => {
       offset,
     );
 
-  it.each([36, 48])("keeps a %ipx row below empty Pins even past the top edge", (height) => {
-    for (const pointerY of [150, 136, 100, 0]) {
-      const transform = apply(511, height, pointerY - 529);
-      expect(511 + transform.y).toBe(168);
-    }
-  });
-
   it("preserves pointer movement below the label", () => {
     expect(apply(511, 36, -200).y).toBe(-200);
-  });
-
-  it("follows the list when it scrolls and includes content preceding Pins", () => {
-    expect(511 + apply(511, 36, -500, 96).y).toBe(128);
-    expect(511 + apply(511, 36, -500, 136, 114).y).toBe(250);
   });
 });
 

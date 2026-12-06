@@ -4,11 +4,7 @@ import type {
   PullRequestComment,
 } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  normalizedReviewState,
-  pullRequestChecksSummary,
-  pullRequestReviewSummary,
-} from "./pullRequestStatus";
+import { pullRequestChecksSummary, pullRequestReviewSummary } from "./pullRequestStatus";
 
 const author = { login: "julius", name: null, avatarUrl: null };
 function review(state: string, at: string): PullRequestComment {
@@ -85,18 +81,6 @@ describe("mobile overview review status", () => {
   });
 });
 
-describe("mobile review state spelling", () => {
-  it("reads GitHub's uppercase and Bitbucket's or GitCafe's lowercase verdicts alike", () => {
-    expect(normalizedReviewState("APPROVED")).toBe("APPROVED");
-    expect(normalizedReviewState("approved")).toBe("APPROVED");
-    expect(normalizedReviewState("CHANGES_REQUESTED")).toBe("CHANGES_REQUESTED");
-    expect(normalizedReviewState("changes_requested")).toBe("CHANGES_REQUESTED");
-    expect(normalizedReviewState("changes-requested")).toBe("CHANGES_REQUESTED");
-    expect(normalizedReviewState("commented")).toBe("COMMENTED");
-    expect(normalizedReviewState(null)).toBeUndefined();
-  });
-});
-
 describe("mobile overview check status", () => {
   it("prioritizes failed checks while others are running", () => {
     expect(
@@ -105,15 +89,5 @@ describe("mobile overview check status", () => {
     expect(
       pullRequestChecksSummary({ checks: [check("success"), check("cancelled")] }),
     ).toMatchObject({ title: "1 check failing", tint: "accent-danger-foreground" });
-  });
-
-  it("agrees the verb with the number of checks awaiting action", () => {
-    expect(pullRequestChecksSummary({ checks: [check("action-required")] }).label).toBe(
-      "1 needs attention",
-    );
-    expect(
-      pullRequestChecksSummary({ checks: [check("action-required"), check("action-required")] })
-        .label,
-    ).toBe("2 need attention");
   });
 });

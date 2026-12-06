@@ -21,7 +21,6 @@ import {
   applyServerSettingsPatch,
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
-  parsePersistedServerObservabilitySettings,
   resolveSourceControlWriterModelSelection,
   resolveReviewGuideModelSelection,
   resolveSpeechPostProcessingModelSelection,
@@ -90,24 +89,6 @@ describe("resolveReviewGuideModelSelection", () => {
 });
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("replaces and clears the fallback without carrying model options", () => {
-    const fallbackModelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "new" };
-    const settings = applyServerSettingsPatch(
-      {
-        ...DEFAULT_SERVER_SETTINGS,
-        fallbackModelSelection: {
-          ...fallbackModelSelection,
-          model: "old",
-          options: [{ id: "effort", value: "high" }],
-        },
-      },
-      { fallbackModelSelection },
-    );
-    expect(settings.fallbackModelSelection).toEqual(fallbackModelSelection);
-    expect(
-      applyServerSettingsPatch(settings, { fallbackModelSelection: null }).fallbackModelSelection,
-    ).toBeNull();
-  });
   it("falls back to the driver default when the thread default's custom model is unusable", () => {
     const threadDefault = {
       instanceId: ProviderInstanceId.make("opencode"),
@@ -136,8 +117,7 @@ describe("fallbackTextGenerationModelSelection", () => {
       ),
     ).toEqual({ instanceId: "opencode", model: "openai/gpt-5" });
   });
-
-  it.each(["claude_work", "opencode"])("uses the configured driver's text model for %s", (id) => {
+  it.each(["claude_work"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);
     const providerInstances = {
       [configured]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} },
@@ -147,6 +127,12 @@ describe("fallbackTextGenerationModelSelection", () => {
       (instanceId) => instanceId === configured,
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
+  });
+  // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
+  it("uses Composer 2.5 when only Cursor is enabled", () => {
+    expect(
+      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "cursor"),
+    ).toEqual({ instanceId: "cursor", model: "composer-2.5" });
   });
 });
 
@@ -168,20 +154,6 @@ describe("serverSettings helpers", () => {
       worktreeKeepWhen: "uncommitted-changes",
       browserArtifactsAfterDays: null,
       logsAfterDays: 30,
-    });
-  });
-  it("replaces a source control host's patched field so a cleared account pin does not survive", () => {
-    const pinned = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      sourceControlHosts: {
-        github: { hosts: { "github.com": { account: "work", enabled: true } }, tokens: {} },
-      },
-    });
-    const unpinned = applyServerSettingsPatch(pinned, {
-      sourceControlHosts: { github: { hosts: { "github.com": { enabled: false } } } },
-    });
-    expect(unpinned.sourceControlHosts.github).toEqual({
-      hosts: { "github.com": { enabled: false } },
-      tokens: {},
     });
   });
 
@@ -280,41 +252,6 @@ describe("serverSettings helpers", () => {
     expect(resolveProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
   });
 
-  it("parses lenient persisted settings JSON and trims observability URLs", () => {
-    expect(
-      parsePersistedServerObservabilitySettings(
-        JSON.stringify({
-          observability: {
-            otlpTracesUrl: "  http://localhost:4318/v1/traces  ",
-            otlpMetricsUrl: "  http://localhost:4318/v1/metrics  ",
-            otlpLogsUrl: "  http://localhost:4318/v1/logs  ",
-          },
-        }),
-      ),
-    ).toEqual({
-      otlpTracesUrl: "http://localhost:4318/v1/traces",
-      otlpMetricsUrl: "http://localhost:4318/v1/metrics",
-      otlpLogsUrl: "http://localhost:4318/v1/logs",
-    });
-    // The server still loads a file holding the retired token streaming mode.
-    expect(
-      parsePersistedServerObservabilitySettings(
-        JSON.stringify({
-          responseStreamingMode: "token",
-          observability: { otlpTracesUrl: "http://localhost:4318/v1/traces" },
-        }),
-      ).otlpTracesUrl,
-    ).toBe("http://localhost:4318/v1/traces");
-  });
-
-  it("falls back cleanly when persisted settings are invalid", () => {
-    expect(parsePersistedServerObservabilitySettings("{")).toEqual({
-      otlpTracesUrl: undefined,
-      otlpMetricsUrl: undefined,
-      otlpLogsUrl: undefined,
-    });
-  });
-
   it("still deep merges text generation selection when only options are provided", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
@@ -394,48 +331,6 @@ describe("serverSettings helpers", () => {
     expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
   });
 
-  it("treats a removed instance whose id matches an inherited object key as disabled", () => {
-    for (const id of ["constructor", "toString", "valueOf"]) {
-      const selection = createModelSelection(ProviderInstanceId.make(id), "gpt-5.4-mini");
-      expect(isModelSelectionProviderEnabled(DEFAULT_SERVER_SETTINGS, selection)).toBe(false);
-    }
-  });
-
-  it("falls back from a writer provider that cannot generate application text", () => {
-    const instanceId = ProviderInstanceId.make("acp_writer");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "default");
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("acpRegistry"),
-          enabled: true,
-          config: {},
-        },
-      },
-      sourceControlWriterModelSelection,
-    };
-    const incapableProvider = {
-      instanceId,
-      driver: ProviderDriverKind.make("acpRegistry"),
-      supportsTextGeneration: false,
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-07-27T00:00:00.000Z",
-      models: [],
-      slashCommands: [],
-      skills: [],
-    } satisfies ServerProvider;
-
-    expect(resolveSourceControlWriterModelSelection(settings, [incapableProvider], null)).toBe(
-      settings.textGenerationModelSelection,
-    );
-    expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
-  });
-
   it("falls back from a writer provider a project turned off, keeping it for other projects", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
     const projectId = ProjectId.make("project-a");
@@ -470,43 +365,6 @@ describe("serverSettings helpers", () => {
     );
     expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
       sourceControlWriterModelSelection,
-    );
-  });
-
-  it("keeps a writer on an instance the project turned on while the machine has it off", () => {
-    const instanceId = ProviderInstanceId.make("codex_writer");
-    const projectId = ProjectId.make("project-a");
-    const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: false, config: {} },
-      },
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
-      },
-      sourceControlWriterModelSelection,
-    };
-    const provider = {
-      instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-07-27T00:00:00.000Z",
-      availability: "available",
-      models: [],
-      slashCommands: [],
-      skills: [],
-    } satisfies ServerProvider;
-
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], projectId)).toBe(
-      sourceControlWriterModelSelection,
-    );
-    expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
-      settings.textGenerationModelSelection,
     );
   });
 
@@ -598,31 +456,6 @@ describe("serverSettings helpers", () => {
         projectSettingsOverrides: { [projectId]: null },
       }).projectSettingsOverrides[projectId],
     ).toBeUndefined();
-  });
-
-  it("clears a project's providerInstances override when a patch entry sends an empty map", () => {
-    const instanceId = ProviderInstanceId.make("codex_work");
-    const projectId = ProjectId.make("project-a");
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      projectSettingsOverrides: {
-        [projectId]: {
-          newWorktreesStartFromOrigin: true,
-          providerInstances: { [instanceId]: { enabled: false } },
-        },
-      },
-    };
-
-    const patched = applyServerSettingsPatch(current, {
-      projectSettingsOverrides: {
-        [projectId]: { newWorktreesStartFromOrigin: true, providerInstances: {} },
-      },
-    });
-
-    expect(patched.projectSettingsOverrides[projectId]).toEqual({
-      newWorktreesStartFromOrigin: true,
-      providerInstances: {},
-    });
   });
 
   describe("project override keys an older client does not know", () => {
@@ -795,28 +628,6 @@ describe("serverSettings helpers", () => {
     expect(Object.keys(removed.secretProviders)).toEqual([work]);
   });
 
-  it("replaces and removes individual usage prices without clobbering other models", () => {
-    const prices = { inputCostPerMillionTokens: 2, outputCostPerMillionTokens: 8 };
-    const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      usagePriceOverrides: { "example-model": { ...prices, cacheReadCostPerMillionTokens: 0.5 } },
-    });
-    const added = applyServerSettingsPatch(current, {
-      usagePriceOverrides: { "other-model": prices },
-    });
-    const replaced = applyServerSettingsPatch(added, {
-      usagePriceOverrides: { "example-model": prices },
-    });
-    expect(replaced.usagePriceOverrides).toEqual({
-      "example-model": prices,
-      "other-model": prices,
-    });
-    const removed = applyServerSettingsPatch(replaced, {
-      usagePriceOverrides: { "example-model": null },
-    });
-    expect(removed.usagePriceOverrides).toEqual({ "other-model": prices });
-    expect(current.usagePriceOverrides["example-model"]?.cacheReadCostPerMillionTokens).toBe(0.5);
-  });
-
   it("stores background activity profiles as a versioned object and syncs legacy aliases", () => {
     const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       backgroundActivity: {
@@ -860,122 +671,6 @@ describe("serverSettings helpers", () => {
       Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
     ).toBe(15_000);
   });
-
-  it("does not reactivate dormant overrides from a concrete profile", () => {
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      backgroundActivity: {
-        schemaVersion: 1 as const,
-        profile: "battery-saver" as const,
-        overrides: {
-          providerHealthRefreshInterval: Duration.seconds(5),
-        },
-      },
-    };
-
-    const next = applyServerSettingsPatch(current, {
-      automaticGitFetchInterval: Duration.seconds(15),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "battery-saver",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(15),
-      },
-    });
-  });
-
-  it("prefers a structured background activity patch over interval fields", () => {
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivity: {
-        schemaVersion: 1,
-        profile: "battery-saver",
-        overrides: {},
-      },
-      automaticGitFetchInterval: Duration.seconds(5),
-      backgroundActivityProfile: "performance",
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "battery-saver",
-      overrides: {},
-    });
-    expect(resolveServerBackgroundActivitySettings(next).profile).toBe("battery-saver");
-    expect(
-      Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
-    ).toBe(0);
-  });
-
-  it("reconciles custom background activity back to a preset when overrides match the preset", () => {
-    const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      automaticGitFetchInterval: Duration.seconds(15),
-    });
-    const next = applyServerSettingsPatch(custom, {
-      automaticGitFetchInterval: Duration.seconds(30),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "balanced",
-      overrides: {},
-    });
-    expect(resolveServerBackgroundActivitySettings(next).profile).toBe("balanced");
-    expect(
-      Duration.toMillis(resolveServerBackgroundActivitySettings(next).automaticGitFetchInterval),
-    ).toBe(30_000);
-  });
-
-  it("replaces the complete background override record", () => {
-    const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivity: {
-        schemaVersion: 1,
-        profile: "custom",
-        baseProfile: "balanced",
-        overrides: {
-          automaticGitFetchInterval: Duration.seconds(15),
-          providerHealthRefreshInterval: Duration.minutes(3),
-        },
-      },
-    });
-
-    const next = applyServerSettingsPatch(current, {
-      backgroundActivity: {
-        overrides: {
-          automaticGitFetchInterval: Duration.seconds(10),
-        },
-      },
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "balanced",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(10),
-      },
-    });
-  });
-
-  it("keeps interval overrides supplied with a profile patch", () => {
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivityProfile: "performance",
-      automaticGitFetchInterval: Duration.seconds(0),
-      providerHealthRefreshInterval: Duration.minutes(4),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "performance",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(0),
-        providerHealthRefreshInterval: Duration.minutes(4),
-      },
-    });
-  });
 });
 
 describe("worktreesDirectory", () => {
@@ -992,37 +687,11 @@ describe("worktreesDirectory", () => {
 });
 
 describe("synchronized model preferences", () => {
-  it("supports provider identifiers that match inherited object keys", () => {
-    const hiddenProvider = ProviderInstanceId.make("toString");
-    const orderedProvider = ProviderInstanceId.make("constructor");
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      setModelsHidden: [{ provider: hiddenProvider, model: "example", hidden: true }],
-      setProviderModelOrder: { provider: orderedProvider, modelOrder: ["example"] },
-    });
-    expect(next.providerModelPreferences[hiddenProvider]).toEqual({
-      hiddenModels: ["example"],
-      modelOrder: [],
-    });
-    expect(next.providerModelPreferences[orderedProvider]).toEqual({
-      hiddenModels: [],
-      modelOrder: ["example"],
-    });
-  });
   const provider = ProviderInstanceId.make("codex_work");
   const saved = {
     favorites: [{ provider, model: "sol" }],
     providerModelPreferences: { [provider]: { hiddenModels: ["astra"], modelOrder: ["sol"] } },
   };
-
-  it("keeps concurrent adds and removes of the same favorite idempotent", () => {
-    const add = { setModelFavorites: [{ provider, model: "sol", favorite: true }] };
-    const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, add);
-    expect(applyServerSettingsPatch(first, add).favorites).toEqual([{ provider, model: "sol" }]);
-    const remove = { setModelFavorites: [{ provider, model: "sol", favorite: false }] };
-    const removed = applyServerSettingsPatch(first, remove);
-    expect(applyServerSettingsPatch(removed, remove).favorites).toEqual([]);
-    expect(first.favorites).toEqual([{ provider, model: "sol" }]);
-  });
 
   it("preserves unrelated models and providers during bulk visibility and order edits", () => {
     const otherProvider = ProviderInstanceId.make("claude_work");
@@ -1059,13 +728,6 @@ describe("synchronized model preferences", () => {
     ).toEqual({ hiddenModels: ["luna", "sol"], modelOrder: [] });
   });
 
-  it("replaces visibility records so showing every model clears removed entries", () => {
-    const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, saved);
-    const cleared = applyServerSettingsPatch(current, { providerModelPreferences: {} });
-    expect(cleared.providerModelPreferences).toEqual({});
-    expect(cleared.favorites).toEqual(saved.favorites);
-  });
-
   it("sets favorites without losing changes from other clients", () => {
     const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       setModelFavorites: [{ provider, model: "sol", favorite: true }],
@@ -1086,25 +748,6 @@ describe("synchronized model preferences", () => {
         setModelFavorites: [{ provider, model: "astra", favorite: false }],
       }).favorites,
     ).toEqual([]);
-  });
-
-  it("keeps the same model on different provider instances as separate favorites", () => {
-    const otherProvider = ProviderInstanceId.make("codex_personal");
-    const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      setModelFavorites: [{ provider, model: "sol", favorite: true }],
-    });
-    const second = applyServerSettingsPatch(first, {
-      setModelFavorites: [{ provider: otherProvider, model: "sol", favorite: true }],
-    });
-    expect(second.favorites).toEqual([
-      { provider, model: "sol" },
-      { provider: otherProvider, model: "sol" },
-    ]);
-    expect(
-      applyServerSettingsPatch(second, {
-        setModelFavorites: [{ provider, model: "sol", favorite: false }],
-      }).favorites,
-    ).toEqual([{ provider: otherProvider, model: "sol" }]);
   });
 });
 

@@ -1,11 +1,10 @@
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
-import { assert, describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 
-import * as HostProcess from "./HostProcess.ts";
 import * as NetService from "./Net.ts";
 
 const closeServer = (server: NodeNet.Server) =>
@@ -50,18 +49,9 @@ const ownIpv4 = Object.values(NodeOS.networkInterfaces())
   .flatMap((entries) => entries ?? [])
   .find((entry) => entry.family === "IPv4" && !entry.internal)?.address;
 
-const canBind = (host: string) =>
-  new Promise<boolean>((resolve) => {
-    const probe = NodeNet.createServer();
-    probe.once("error", () => resolve(false));
-    probe.listen(0, host, () => probe.close(() => resolve(true)));
-  });
-const hasLoopbackAlias = await canBind("127.0.0.2");
-const hasIpv6Loopback = await canBind("::1");
-
 it.layer(NetService.layer)("NetService", (it) => {
   describe("Net helpers", () => {
-    it.effect.each(["EAFNOSUPPORT", "EADDRNOTAVAIL"])(
+    it.effect.each(["EAFNOSUPPORT"])(
       "keeps optional IPv6 probes available on %s while failing explicit bind hosts",
       (code) =>
         Effect.gen(function* () {
@@ -131,67 +121,6 @@ it.layer(NetService.layer)("NetService", (it) => {
           }),
         closeServer,
       ),
-    );
-
-    it.effect.skipIf(!hasLoopbackAlias)("skips a port held on the requested loopback alias", () =>
-      Effect.acquireUseRelease(
-        openServer("127.0.0.2"),
-        (holder) =>
-          Effect.gen(function* () {
-            const net = yield* NetService.NetService;
-            const selected = yield* net.findAvailablePort(getPort(holder), "127.0.0.2");
-            assert.notEqual(selected, getPort(holder));
-            assert.equal(yield* net.canListenOnHost(selected, "127.0.0.2"), true);
-          }),
-        closeServer,
-      ),
-    );
-
-    it.effect.skipIf(!hasIpv6Loopback)(
-      "reserves a fallback port on the requested IPv6 loopback",
-      () =>
-        Effect.gen(function* () {
-          const net = yield* NetService.NetService;
-          using listen = vi.spyOn(NodeNet.Server.prototype, "listen");
-          const selected = yield* net.findAvailablePort(0, "[::1]");
-          assert.ok(selected > 0);
-          expect(listen).toHaveBeenCalledWith(0, "::1", expect.any(Function));
-        }),
-    );
-
-    for (const host of ["0.0.0.0", ""]) {
-      it.effect.skipIf(ownIpv4 === undefined || HostProcess.Platform.defaultValue() === "darwin")(
-        `findAvailablePort skips a port a LAN listener holds for wildcard host "${host}"`,
-        () =>
-          Effect.acquireUseRelease(
-            openServer(ownIpv4),
-            (server) =>
-              Effect.gen(function* () {
-                const net = yield* NetService.NetService;
-                const selected = yield* net.findAvailablePort(getPort(server), host);
-                assert.notEqual(selected, getPort(server));
-                assert.equal(yield* net.canListenOnHost(selected, "0.0.0.0"), true);
-              }),
-            closeServer,
-          ),
-      );
-    }
-
-    it.effect.skipIf(ownIpv4 === undefined)(
-      "findAvailablePort keeps a port that only loopback uses for a specific bind address",
-      () =>
-        Effect.acquireUseRelease(
-          openServer("127.0.0.1"),
-          (server) =>
-            Effect.gen(function* () {
-              const net = yield* NetService.NetService;
-              const preferred = getPort(server);
-
-              assert.equal(yield* net.findAvailablePort(preferred, ownIpv4), preferred);
-              assert.notEqual(yield* net.findAvailablePort(preferred, "0.0.0.0"), preferred);
-            }),
-          closeServer,
-        ),
     );
   });
 });

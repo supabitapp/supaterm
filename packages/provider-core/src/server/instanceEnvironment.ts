@@ -18,9 +18,10 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   const home = yield* HostProcess.HomeDirectory;
   const next: NodeJS.ProcessEnv = { ...hostEnv };
   for (const variable of environment) {
-    // An unresolved secret reference carries no value; the registry resolves it for the provider.
-    if (typeof variable.value !== "string") continue;
-    next[variable.name] = expandHomeVariable(variable.name, variable.value, home);
+    // An unresolved secret reference carries no value (the registry resolves it for the
+    // provider), and an inherited value of the same name must not stand in for it.
+    if (typeof variable.value !== "string") delete next[variable.name];
+    else next[variable.name] = expandHomeVariable(variable.name, variable.value, home);
   }
   return next;
 });

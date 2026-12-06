@@ -30,7 +30,13 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layer;
 
 const layerProvidedClientConnection = layerSnapshotLoader.pipe(
-  Layer.provideMerge(Connection.layerWithOptions({ environmentThemes: true, hostPressure: true })),
+  Layer.provideMerge(
+    Connection.layerWithOptions({
+      environmentThemes: true,
+      hostPressure: true,
+      modelCapabilityProfiles: true,
+    }),
+  ),
   Layer.provideMerge(
     Layer.mergeAll(
       Runtime.layer,

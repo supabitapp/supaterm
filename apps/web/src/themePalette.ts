@@ -40,7 +40,7 @@ export const THEME_FILE_VERSION = 1 as const;
 export const CUSTOM_THEMES_STORAGE_KEY = "supaterm:themes:v1";
 export const THEME_APPEARANCE_MODE_STORAGE_KEY = "supaterm:theme-appearance-mode";
 export const THEME_HALVES_STORAGE_KEY = "supaterm:theme-halves:v1";
-export const ENVIRONMENT_THEMES_STORAGE_KEY = "supaterm:environment-themes:v1";
+const ENVIRONMENT_THEMES_STORAGE_KEY = "supaterm:environment-themes:v1";
 
 export const ThemePreference = Schema.String;
 export type ThemePreference = typeof ThemePreference.Type;
@@ -746,7 +746,7 @@ const CONTEXT_CHIP_CONTRAST = 5;
 const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
 const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
 
-export function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
+function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
   // CSS paints surfaces from their unrounded OKLCH, so measure them unrounded.
   const parsedCanvas = parseThemeColor(colors.canvas);
   const canvas = parsedCanvas ? themeOklchToRgb(parsedCanvas.color, false) : THEME_WHITE_FOREGROUND;

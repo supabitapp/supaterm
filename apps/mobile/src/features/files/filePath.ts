@@ -1,6 +1,10 @@
 import type { FilesystemEntryMetadata } from "@supaterm/contracts";
 import { filePreviewDelimiter } from "@supaterm/shared/delimitedPreview";
-import { joinPath, resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import {
+  joinPath,
+  resolveMarkdownLinkPath,
+  resolvePathLinkTarget,
+} from "@supaterm/shared/fileLinks";
 import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceVideoPreviewPath,
@@ -67,17 +71,6 @@ export function resolveFileLinkPath(
   return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);
 }
 
-function normalizeDotSegments(path: string): string {
-  const root = /^(?:[A-Za-z]:)?[\\/]*/.exec(path)?.[0] ?? "";
-  const separator = root.includes("\\") ? "\\" : "/";
-  const segments: string[] = [];
-  for (const segment of path.slice(root.length).split(separator)) {
-    if (segment === "..") segments.pop();
-    else if (segment !== "" && segment !== ".") segments.push(segment);
-  }
-  return root + segments.join(separator);
-}
-
 export function resolveMarkdownFileLinkPath(
   workspaceRoot: string,
   markdownDirectory: string,
@@ -86,7 +79,7 @@ export function resolveMarkdownFileLinkPath(
   if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
     return resolveFileLinkPath(workspaceRoot, targetPath);
   }
-  return normalizeDotSegments(resolveWorkspaceFilePath(markdownDirectory, targetPath));
+  return resolveMarkdownLinkPath(targetPath, markdownDirectory);
 }
 
 export function resolveWorkspaceRelativeFilePath(

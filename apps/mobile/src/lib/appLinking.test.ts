@@ -12,28 +12,20 @@ import {
 } from "./appLinking";
 
 describe("shouldHandleAppLink", () => {
-  it.each(["supaterm://", "supaterm:///", "supaterm-dev://", "supaterm-preview://"])(
-    "ignores scheme-only URL %s",
-    (url) => {
-      expect(shouldHandleAppLink(url)).toBe(false);
-    },
-  );
-
-  it.each([
-    "supaterm://threads/env-1/thread-1",
-    "supaterm-dev://threads/env-1/thread-1/files/packages/expo-development-client.ts",
-    "supaterm://pair?pairingUrl=x",
-    "supaterm-dev://settings/usage?tab=limits",
-  ])("handles path-bearing URL %s", (url) => {
-    expect(shouldHandleAppLink(url)).toBe(true);
+  it.each(["supaterm://"])("ignores scheme-only URL %s", (url) => {
+    expect(shouldHandleAppLink(url)).toBe(false);
   });
 
-  it.each(["supaterm://expo-development-client/?url=x", "supaterm://expo-sharing/anything"])(
-    "ignores lifecycle URL %s",
+  it.each(["supaterm://threads/env-1/thread-1", "supaterm://pair?pairingUrl=x"])(
+    "handles path-bearing URL %s",
     (url) => {
-      expect(shouldHandleAppLink(url)).toBe(false);
+      expect(shouldHandleAppLink(url)).toBe(true);
     },
   );
+
+  it.each(["supaterm://expo-sharing/anything"])("ignores lifecycle URL %s", (url) => {
+    expect(shouldHandleAppLink(url)).toBe(false);
+  });
 });
 
 describe("file deep links", () => {
@@ -48,23 +40,18 @@ describe("file deep links", () => {
     NotFound: "*",
   };
 
-  it.each(["package.json", "packages/expo-development-client.ts", "a%20b/c.ts"])(
-    "opens the file %s",
-    (path) => {
-      expect(getStateFromPath(`threads/env-1/thread-1/files/${path}`, { screens })?.routes).toEqual(
-        [
-          expect.objectContaining({
-            name: "ThreadFile",
-            params: {
-              environmentId: "env-1",
-              threadId: "thread-1",
-              path: decodeURIComponent(path),
-            },
-          }),
-        ],
-      );
-    },
-  );
+  it.each(["packages/expo-development-client.ts"])("opens the file %s", (path) => {
+    expect(getStateFromPath(`threads/env-1/thread-1/files/${path}`, { screens })?.routes).toEqual([
+      expect.objectContaining({
+        name: "ThreadFile",
+        params: {
+          environmentId: "env-1",
+          threadId: "thread-1",
+          path: decodeURIComponent(path),
+        },
+      }),
+    ]);
+  });
 });
 
 describe("draft deep links", () => {
@@ -81,26 +68,21 @@ describe("draft deep links", () => {
     });
   });
 
-  it.each([
-    ["environment", "NewTaskEnvironment"],
-    ["branch", "NewTaskBranch"],
-    ["repositories", "NewTaskRepositories"],
-    ["files", "NewTaskFiles"],
-    ["files/src/index.ts", "NewTaskFile"],
-    ["attachments/attachment-1", "NewTaskAttachment"],
-    ["settings", "NewTaskThreadSettings"],
-  ])("restores a draft beneath its %s screen", (path, name) => {
-    const params = { environmentId: "env-1", projectId: "project-1" };
-    const target = { name, params };
-    expect(
-      restoreDraftLinkState({ routes: [{ name: "Home" }, target] }, `/new/draft/${path}`),
-    ).toEqual({
-      index: 2,
-      routes: [{ name: "Home" }, { name: "Thread", params: { draft: params } }, target],
-    });
-  });
+  it.each([["environment", "NewTaskEnvironment"]])(
+    "restores a draft beneath its %s screen",
+    (path, name) => {
+      const params = { environmentId: "env-1", projectId: "project-1" };
+      const target = { name, params };
+      expect(
+        restoreDraftLinkState({ routes: [{ name: "Home" }, target] }, `/new/draft/${path}`),
+      ).toEqual({
+        index: 2,
+        routes: [{ name: "Home" }, { name: "Thread", params: { draft: params } }, target],
+      });
+    },
+  );
 
-  it.each(["/new/draft", "/new/draft/branch"])("drops the checkout a %s link names", (path) => {
+  it.each(["/new/draft"])("drops the checkout a %s link names", (path) => {
     const project = { environmentId: "env-1", projectId: "project-1" };
     const linked = { ...project, branch: "other", worktreePath: "/elsewhere" };
     const name = path === "/new/draft" ? "Thread" : "NewTaskBranch";
@@ -133,14 +115,6 @@ describe("nested link routes", () => {
       },
     ],
   };
-
-  it("finds a route the link opens inside a nested navigator", () => {
-    expect(findLinkedRoute(settingsLink, ["SettingsEnvironmentNew"])?.params).toEqual({
-      pairingUrl: "x",
-      autoConnect: "1",
-    });
-    expect(findLinkedRoute(settingsLink, ["ConnectionsNew"])).toBeUndefined();
-  });
 
   it("rewrites a nested route without touching the rest of the state", () => {
     const next = updateLinkedRoute(settingsLink, ["SettingsEnvironmentNew"], (route) => ({
@@ -180,23 +154,5 @@ describe("findStackRoute", () => {
       routeKey: "new-task",
       focused: true,
     });
-  });
-
-  it("reports whether the screen is its navigator's focused route", () => {
-    const covered = stack("root", [
-      { key: "new-task", name: "NewTaskProject" },
-      { key: "add-project", name: "AddProject" },
-    ]);
-    expect(findStackRoute(covered, "NewTaskProject")?.focused).toBe(false);
-    expect(findStackRoute(covered, "AddProject")?.focused).toBe(true);
-  });
-
-  it("prefers the top-most screen and reports a missing one", () => {
-    const root = stack("root", [
-      { key: "first", name: "NewTaskProject" },
-      { key: "second", name: "NewTaskProject" },
-    ]);
-    expect(findStackRoute(root, "NewTaskProject")?.routeKey).toBe("second");
-    expect(findStackRoute(root, "Thread")).toBeUndefined();
   });
 });

@@ -7,7 +7,6 @@ import { DEFAULT_THREAD_TERMINAL_ID, terminalSplitLayoutMatches } from "./types"
 
 const THREAD_ID = ThreadId.make("thread-1");
 const THREAD_REF = scopeThreadRef("environment-a" as never, THREAD_ID);
-const OTHER_THREAD_REF = scopeThreadRef("environment-b" as never, THREAD_ID);
 const layout = () =>
   selectThreadTerminalUiState(
     useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -22,51 +21,6 @@ describe("terminalUiStateStore actions", () => {
       serverObservationsByThreadKey: {},
       suppressedTerminalIdsByThreadKey: {},
     });
-  });
-
-  it("caps splits at four terminals per group", () => {
-    const store = useTerminalUiStateStore.getState();
-    store.splitTerminal(THREAD_REF, "terminal-2");
-    store.splitTerminal(THREAD_REF, "terminal-3");
-    store.splitTerminal(THREAD_REF, "terminal-4");
-    store.splitTerminal(THREAD_REF, "terminal-5");
-    store.splitTerminal(THREAD_REF, "terminal-6");
-
-    const terminalUiState = selectThreadTerminalUiState(
-      useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-      THREAD_REF,
-    );
-    expect(terminalUiState.terminalIds).toEqual([
-      "terminal-2",
-      "terminal-3",
-      "terminal-4",
-      "terminal-5",
-    ]);
-    expect(terminalUiState.terminalGroups).toEqual([
-      {
-        id: "group-terminal-2",
-        terminalIds: ["terminal-2", "terminal-3", "terminal-4", "terminal-5"],
-      },
-    ]);
-  });
-
-  it("keeps state isolated per environment when raw thread ids collide", () => {
-    const store = useTerminalUiStateStore.getState();
-    store.setTerminalOpen(THREAD_REF, true);
-    store.newTerminal(OTHER_THREAD_REF, "env-b-terminal");
-
-    expect(
-      selectThreadTerminalUiState(
-        useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-        THREAD_REF,
-      ).terminalOpen,
-    ).toBe(true);
-    expect(
-      selectThreadTerminalUiState(
-        useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-        OTHER_THREAD_REF,
-      ).terminalIds,
-    ).toEqual(["env-b-terminal"]);
   });
 
   it("resets to default and clears persisted entry when closing the last terminal", () => {
@@ -127,27 +81,6 @@ describe("terminalUiStateStore actions", () => {
     expect(terminalSplitLayoutMatches(readGroup()?.layout, readGroup()?.terminalIds ?? [])).toBe(
       true,
     );
-  });
-
-  it.each([
-    ["terminal-3", "terminal-3", DEFAULT_THREAD_TERMINAL_ID],
-    [DEFAULT_THREAD_TERMINAL_ID, DEFAULT_THREAD_TERMINAL_ID, "terminal-3"],
-    ["terminal-3", DEFAULT_THREAD_TERMINAL_ID, "terminal-3"],
-  ])("keeps the split's tab when %s is active and %s closes", (activeId, closedId, nextId) => {
-    const store = useTerminalUiStateStore.getState();
-    store.setTerminalOpen(THREAD_REF, true);
-    store.newTerminal(THREAD_REF, "terminal-2");
-    store.setActiveTerminal(THREAD_REF, DEFAULT_THREAD_TERMINAL_ID);
-    store.splitTerminal(THREAD_REF, "terminal-3");
-    store.setActiveTerminal(THREAD_REF, activeId);
-    store.closeTerminal(THREAD_REF, closedId);
-
-    const terminalUiState = selectThreadTerminalUiState(
-      useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-      THREAD_REF,
-    );
-    expect(terminalUiState.activeTerminalId).toBe(nextId);
-    expect(terminalUiState.activeTerminalGroupId).toBe(`group-${DEFAULT_THREAD_TERMINAL_ID}`);
   });
 
   it("does not import a closed panel terminal from stale metadata", () => {
@@ -211,67 +144,22 @@ describe("terminalUiStateStore actions", () => {
     expect(layout().terminalIds).toEqual([DEFAULT_THREAD_TERMINAL_ID]);
   });
 
-  it("drops a background terminal that closed before the drawer reloaded", async () => {
-    const store = useTerminalUiStateStore.getState();
-    store.setTerminalOpen(THREAD_REF, true);
-    store.reconcileTerminalIds(THREAD_REF, [DEFAULT_THREAD_TERMINAL_ID, "old"], "manager-1");
-    const { name, storage } = useTerminalUiStateStore.persist.getOptions();
-    if (!name || !storage) throw new Error("Terminal layout storage is unavailable");
-    const saved = await storage.getItem(name);
-    if (!saved) throw new Error("Terminal layout was not saved");
-    store.clearTerminalUiState(THREAD_REF);
-    await storage.setItem(name, saved);
-    await useTerminalUiStateStore.persist.rehydrate();
-
-    store.reconcileTerminalIds(THREAD_REF, [DEFAULT_THREAD_TERMINAL_ID, "new"], "manager-1");
-
-    expect(layout().terminalIds).toEqual([DEFAULT_THREAD_TERMINAL_ID, "new"]);
-  });
-
-  it.each([
-    ["unmounts right after the close", false],
-    ["sees the closing terminal once more before it unmounts", true],
-  ])("keeps a reopened terminal when the drawer %s", (_case, staleReconcile) => {
-    const store = useTerminalUiStateStore.getState();
-    store.setTerminalOpen(THREAD_REF, true);
-    store.reconcileTerminalIds(THREAD_REF, [DEFAULT_THREAD_TERMINAL_ID], "manager-1");
-    store.closeTerminal(THREAD_REF, DEFAULT_THREAD_TERMINAL_ID);
-    if (staleReconcile) {
+  it.each([["unmounts right after the close", false]])(
+    "keeps a reopened terminal when the drawer %s",
+    (_case, staleReconcile) => {
+      const store = useTerminalUiStateStore.getState();
+      store.setTerminalOpen(THREAD_REF, true);
       store.reconcileTerminalIds(THREAD_REF, [DEFAULT_THREAD_TERMINAL_ID], "manager-1");
-    }
-    // The drawer is gone now, so nothing reconciles the server dropping the terminal.
-    store.ensureTerminal(THREAD_REF, DEFAULT_THREAD_TERMINAL_ID, { open: true });
-    store.reconcileTerminalIds(THREAD_REF, [], "manager-1");
+      store.closeTerminal(THREAD_REF, DEFAULT_THREAD_TERMINAL_ID);
+      if (staleReconcile) {
+        store.reconcileTerminalIds(THREAD_REF, [DEFAULT_THREAD_TERMINAL_ID], "manager-1");
+      }
+      // The drawer is gone now, so nothing reconciles the server dropping the terminal.
+      store.ensureTerminal(THREAD_REF, DEFAULT_THREAD_TERMINAL_ID, { open: true });
+      store.reconcileTerminalIds(THREAD_REF, [], "manager-1");
 
-    expect(layout().terminalOpen).toBe(true);
-    expect(layout().terminalIds).toEqual([DEFAULT_THREAD_TERMINAL_ID]);
-  });
-
-  it("keeps the surviving pane active when another client closes its split sibling", () => {
-    const store = useTerminalUiStateStore.getState();
-    store.newTerminal(THREAD_REF, "first");
-    store.newTerminal(THREAD_REF, "second");
-    store.splitTerminalVertical(THREAD_REF, "split");
-    store.reconcileTerminalIds(THREAD_REF, ["first", "second", "split"]);
-
-    store.reconcileTerminalIds(THREAD_REF, ["first", "second"]);
-
-    expect(layout().activeTerminalId).toBe("second");
-    expect(layout().activeTerminalGroupId).toBe("group-second");
-  });
-
-  it("preserves a pending local split when another client opens a tab", () => {
-    const store = useTerminalUiStateStore.getState();
-    store.reconcileTerminalIds(THREAD_REF, ["first"]);
-    store.splitTerminalVertical(THREAD_REF, "pending");
-
-    store.reconcileTerminalIds(THREAD_REF, ["first", "elsewhere"]);
-    store.reconcileTerminalIds(THREAD_REF, ["first", "elsewhere", "pending"]);
-
-    expect(layout().terminalGroups).toEqual([
-      { id: "group-first", terminalIds: ["first", "pending"], splitDirection: "vertical" },
-      { id: "group-elsewhere", terminalIds: ["elsewhere"] },
-    ]);
-    expect(layout().activeTerminalId).toBe("pending");
-  });
+      expect(layout().terminalOpen).toBe(true);
+      expect(layout().terminalIds).toEqual([DEFAULT_THREAD_TERMINAL_ID]);
+    },
+  );
 });

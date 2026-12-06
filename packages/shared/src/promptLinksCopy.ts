@@ -6,6 +6,7 @@ import {
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkError,
   type PromptLinkResult,
+  type PromptLinkSourceControl,
 } from "./promptLinks.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -34,9 +35,12 @@ function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
 /** @public */
 export function parseNewThreadLink(
   search: string,
+  sourceControl: PromptLinkSourceControl,
   resolve: M = mFallback,
 ): PromptLinkResult<NewThreadLink> {
-  return parseNewThreadLinkWith(search, (error) => promptLinkErrorMessage(error, resolve));
+  return parseNewThreadLinkWith(search, sourceControl, (error) =>
+    promptLinkErrorMessage(error, resolve),
+  );
 }
 
 /** @public */

@@ -6,6 +6,7 @@ import {
   formatContextWindowPercentage,
   formatContextWindowTokens,
 } from "~/lib/contextWindow";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { Button } from "../ui/button";
 import {
   formatContextWindowCompactionMessage,
@@ -23,6 +24,7 @@ export function ContextWindowDetails(props: {
   const { usage, modelDisplayName, onCompact, compactDisabled, compactDisabledReason } = props;
   const gt = useGT();
   const m = useMessages();
+  const formattingLocale = useFormattingLocale();
   const usedPercentage = formatContextWindowPercentage(usage.usedPercentage);
   const normalizedPercentage = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
   const totalProcessedTokens = usage.totalProcessedTokens ?? null;
@@ -40,13 +42,13 @@ export function ContextWindowDetails(props: {
             <span>{usedPercentage}</span>
             <span className="mx-1">·</span>
             <span>
-              {formatContextWindowTokens(usage.usedTokens)}/
-              {formatContextWindowTokens(usage.maxTokens ?? null)}
+              {formatContextWindowTokens(usage.usedTokens, formattingLocale)}/
+              {formatContextWindowTokens(usage.maxTokens ?? null, formattingLocale)}
             </span>
           </div>
         ) : (
           <div className="text-secondary-label text-2xs tabular-nums">
-            {formatContextWindowTokens(usage.usedTokens)}
+            {formatContextWindowTokens(usage.usedTokens, formattingLocale)}
           </div>
         )}
       </div>
@@ -74,7 +76,7 @@ export function ContextWindowDetails(props: {
             <T>Total processed</T>
           </span>
           <span className="font-medium tabular-nums text-secondary-label">
-            {formatContextWindowTokens(totalProcessedTokens)}
+            {formatContextWindowTokens(totalProcessedTokens, formattingLocale)}
           </span>
         </div>
       ) : null}

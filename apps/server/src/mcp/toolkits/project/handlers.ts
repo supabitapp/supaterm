@@ -1,6 +1,6 @@
-import * as McpPendingUploads from "../../McpPendingUploads.ts";
 import {
   CommandId,
+  linkOriginIsFenced,
   MessageId,
   type ModelSelection,
   ThreadId,
@@ -109,13 +109,13 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
 ) {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const fileSystem = yield* FileSystem.FileSystem;
-  const real = (path: string) => fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => path));
+  const real = (path: string) => fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => null));
   const registered = yield* git
     .listWorktreePaths(workspaceRoot)
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
   const requested = yield* real(worktreePath);
   for (const candidate of registered) {
-    if ((yield* real(candidate)) === requested) return candidate;
+    if (requested !== null && (yield* real(candidate)) === requested) return candidate;
   }
   return yield* new OrchestratorMcpFailure({
     code: "invalid_request",
@@ -625,22 +625,18 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         });
         const imports = yield* ThreadImportService.ThreadImportService;
         const handoffs = yield* HandoffImport.HandoffImport;
-        const pendingUploads = yield* McpPendingUploads.McpPendingUploads;
         const bundle = input.bundle;
         const workspace =
           bundle === undefined
             ? undefined
-            : pendingUploads.requireOwner(bundle.attachmentId).pipe(
-                Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
-                Effect.andThen(
-                  handoffs.applyBundle({
-                    repoRoot: project.workspaceRoot,
-                    handoffId: input.source.handoffId,
-                    bundle,
-                  }),
-                ),
-                Effect.tap(() => pendingUploads.forget(bundle.attachmentId)),
-              );
+            : handoffs.applyBundle({
+                projectId: input.projectId,
+                repoRoot: project.workspaceRoot,
+                handoffId: input.source.handoffId,
+                fenced: linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
+                bundle,
+                uploadOwner: McpInvocationContext.pendingUploadOwner(scope),
+              });
         return yield* imports
           .importThread({
             ...input,

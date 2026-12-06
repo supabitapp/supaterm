@@ -5,7 +5,7 @@ import {
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
@@ -81,6 +81,8 @@ export function ThreadRouteView({
   const navigate = useNavigate();
   // Under Settings or Usage the thread stays mounted but must not move the route.
   const background = use(BackgroundThreadContext);
+  // Matches still name the thread being left while a navigation away from it loads.
+  const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
   const draftSession = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
@@ -263,7 +265,8 @@ export function ThreadRouteView({
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
       if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
-      if (environmentHasAnyThreads && !background) {
+      // A navigation under way, such as archive opening the project's draft, is not replaced.
+      if (environmentHasAnyThreads && !background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
@@ -272,6 +275,7 @@ export function ThreadRouteView({
     bootstrapComplete,
     environmentHasAnyThreads,
     navigate,
+    navigating,
     paneId,
     renderState,
     target,

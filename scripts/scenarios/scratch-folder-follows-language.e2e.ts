@@ -58,7 +58,7 @@ test(
               )
                 continue;
               for (const value of message.values) {
-                if (value.type === "snapshot") {
+                if (value.type === "snapshot" || value.type === "compactSnapshot") {
                   value.config.scratchWorkspaceRoot = scratchWorkspaceRoot;
                   changed = true;
                 }

@@ -159,6 +159,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "composer.sendAlternate",
   "composer.sendBackground",
   "composer.sendAndNewThread",
+  "composer.sendAndNextThread",
   "composer.host",
   ...HOST_PICKER_JUMP_KEYBINDING_COMMANDS,
   "composer.cycleHost",

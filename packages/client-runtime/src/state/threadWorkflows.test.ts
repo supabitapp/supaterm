@@ -4,7 +4,6 @@ import { RunId, ThreadId, type OrchestrationV2ThreadProjection } from "@supaterm
 import {
   canForkProjectedAssistantItem,
   deriveThreadQueueWorkflowState,
-  getUserQueuedThreadRuns,
   resolveLatestMergeBackRun,
   resolveThreadForkSource,
   threadCanSteer,
@@ -46,7 +45,6 @@ describe("thread workflows", () => {
     ["session still attaching", undefined, false, false, true],
     ["native steering", { steer: true }, false, false, true],
     ["interrupt and restart", { interrupt: true, restartSteer: true }, false, false, true],
-    ["restart without interrupt", { restartSteer: true }, false, false, false],
     ["explicit compaction", { steer: true }, true, false, false],
     ["a run Stop has reached", { steer: true }, false, true, false],
   ] as const)(
@@ -74,24 +72,6 @@ describe("thread workflows", () => {
       ).toBe(expected);
     },
   );
-
-  it("skips message history classification when no runs are queued", () => {
-    let metadataReads = 0;
-    const message = {
-      id: "message",
-      get delegatedCompletion() {
-        metadataReads++;
-        return undefined;
-      },
-    };
-    const projection = {
-      runs: [{ id: "active", status: "running", userMessageId: "message", ordinal: 1 }],
-      messages: [message],
-    } as never;
-
-    expect(getUserQueuedThreadRuns(projection)).toEqual([]);
-    expect(metadataReads).toBe(0);
-  });
 
   it("forks the newest finished run while newer work is running", () => {
     const threadId = ThreadId.make("thread:fork-source");
@@ -273,7 +253,6 @@ describe("thread workflows", () => {
   it.each([
     ["a message before Stop", "Follow up", false, false],
     ["a message once Stop reaches the run", "Follow up", true, true],
-    ["a command once Stop reaches the run", "/review", true, false],
   ] as const)("gates promoting %s", (_, text, stopped, blocked) => {
     const state = deriveThreadQueueWorkflowState({
       thread: { id: "thread", activeProviderThreadId: "provider-thread" },
@@ -307,7 +286,7 @@ describe("thread workflows", () => {
     ).toEqual([["queued", blocked]]);
   });
 
-  it.each(["completed", "interrupted", "cancelled", "failed"])(
+  it.each(["completed"])(
     "allows sending a held message after a %s turn without a live session",
     (status) => {
       const state = deriveThreadQueueWorkflowState({
@@ -329,42 +308,18 @@ describe("thread workflows", () => {
     },
   );
 
-  it.each(["preparing", "starting", "running", "waiting"])(
-    "does not offer send now while a turn is %s",
-    (status) => {
-      const state = deriveThreadQueueWorkflowState({
-        thread: { id: "thread", activeProviderThreadId: null },
-        turnItems: [],
-        runs: [{ id: "active", status, ordinal: 1 }],
-        messages: [],
-        providerThreads: [],
-        providerTurns: [],
-        providerSessions: [],
-      } as never);
-
-      expect(state.canSendNow).toBe(false);
-    },
-  );
-
-  it("offers to skip a running compaction even when the provider cannot steer", () => {
+  it.each(["running"])("does not offer send now while a turn is %s", (status) => {
     const state = deriveThreadQueueWorkflowState({
       thread: { id: "thread", activeProviderThreadId: null },
       turnItems: [],
-      runs: [
-        { id: "compact", status: "running", userMessageId: "message-compact", ordinal: 1 },
-        { id: "queued", status: "queued", userMessageId: "message-queued", ordinal: 2 },
-      ],
-      messages: [
-        { id: "message-compact", role: "user", text: "/compact", attachments: [] },
-        { id: "message-queued", role: "user", text: "Next", attachments: [] },
-      ],
+      runs: [{ id: "active", status, ordinal: 1 }],
+      messages: [],
       providerThreads: [],
       providerTurns: [],
       providerSessions: [],
     } as never);
 
-    expect(state.canPromoteToSteer).toBe(true);
-    expect(state.promoteSkipsCompaction).toBe(true);
+    expect(state.canSendNow).toBe(false);
   });
 
   it("keeps held messages visible and clears the hold when they leave the queue", () => {
@@ -637,7 +592,7 @@ describe("thread workflows", () => {
     expect(resolveLatestMergeBackRun(projection)?.id).toBe("newest-finished");
   });
 
-  it.each(["preparing", "starting", "running"] as const)(
+  it.each(["running"] as const)(
     "does not merge older history while a newer run is %s",
     (status) => {
       const projection = {

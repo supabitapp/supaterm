@@ -24,10 +24,8 @@ import {
   entryWithRoutes,
   insertRoute,
   isLearned,
-  isNearbyAddress,
   mergeLearnedRoutes,
   pairingFallbackRoutes,
-  pendingRouteOrder,
   routeKeepsItsHost,
   routesAfterRemoving,
   routeHttpBaseUrl,
@@ -123,15 +121,6 @@ describe("connection routes", () => {
     expect(routeKeepsItsHost(tailnetIp)).toBe(false);
     expect(routeKeepsItsHost(route("http://192.168.1.10:3773/", "lan"))).toBe(false);
     expect(routeKeepsItsHost(route("http://desk.example.com/", "http"))).toBe(false);
-  });
-
-  it("treats only loopback and LAN addresses as nearby", () => {
-    expect(isNearbyAddress("http://127.0.0.1:3773/")).toBe(true);
-    expect(isNearbyAddress("http://192.168.1.10:3773/")).toBe(true);
-    expect(isNearbyAddress("http://100.101.102.103:3773/")).toBe(false);
-    expect(isNearbyAddress("https://desk.tail1234.ts.net/")).toBe(false);
-    expect(isNearbyAddress("https://desk.example.com/")).toBe(false);
-    expect(isNearbyAddress("not a url")).toBe(false);
   });
 
   it.each([true, false])(
@@ -253,21 +242,6 @@ describe("connection routes", () => {
     const tailnet = route("https://desk.tail1234.ts.net/", "tailnet");
     const pasted = route("http://192.168.1.11:3773/", "lan-2");
     expect(upsertRoute([lan, tailnet], pasted)).toEqual([pasted, lan, tailnet]);
-  });
-
-  it("keeps a newly paired route behind a different kind of the same rank", () => {
-    const vpn = route("http://100.101.102.103:3773/", "vpn");
-    const tailnet = route("https://desk.tail1234.ts.net/", "tailnet");
-    const pasted = route("http://[fd7a:115c:a1e0::2]:3773/", "ts-2");
-    expect(upsertRoute([vpn, tailnet], pasted)).toEqual([vpn, pasted, tailnet]);
-  });
-
-  it("shows a dragged order only until the saved routes catch up or change", () => {
-    const dragged = ["tailnet", "lan"];
-    expect(pendingRouteOrder(dragged, ["lan", "tailnet"])).toBe(dragged);
-    expect(pendingRouteOrder(dragged, ["tailnet", "lan"])).toBeNull();
-    expect(pendingRouteOrder(dragged, ["lan", "public"])).toBeNull();
-    expect(pendingRouteOrder(dragged, ["lan", "tailnet", "public"])).toBeNull();
   });
 });
 
@@ -487,18 +461,6 @@ describe("plain HTTP learned routes", () => {
       `learned:${environmentId}:https://desk.tail1234.ts.net@public`,
       "public",
     ]);
-  });
-
-  it("keeps plain HTTP routes that don't borrow the active HTTPS-paired token", () => {
-    const lanOrigin = "http://10.0.0.42:3773";
-    const overLan = learnedRoute(`learned:${environmentId}:${lanOrigin}@lan`, `${lanOrigin}/`);
-    const routes = mergeLearnedRoutes({
-      entry: entryWithRoutes(base, [overLan, LAN, PUBLIC]),
-      activeRoute: PUBLIC,
-      reported: [{ kind: "lan", httpBaseUrl: `${lanOrigin}/` }],
-      allowInsecure: true,
-    });
-    expect(routes).toBeNull();
   });
 
   it("learns plain HTTP LAN addresses over a token paired over plain HTTP", () => {

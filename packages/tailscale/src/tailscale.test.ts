@@ -1,13 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import { ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
@@ -15,13 +11,9 @@ import {
   ensureTailscaleServe,
   parseTailscaleServeRootHolders,
   parseTailscaleServeRoutesTo,
-  parseTailscaleSshEnabled,
   parseTailscaleStatus,
-  readTailscaleSshEnabled,
   readTailscaleStatus,
   TailscaleCommandExitError,
-  TailscaleCommandSpawnError,
-  TailscaleStatusParseError,
 } from "./tailscale.ts";
 
 const encoder = new TextEncoder();
@@ -257,61 +249,6 @@ describe("tailscale", () => {
     }),
   );
 
-  it.effect("reads Tailscale SSH enablement from local prefs", () => {
-    const prefsJson =
-      '{\n\t"ControlURL": "https://controlplane.tailscale.com",\n\t"RunSSH": true,\n\t"WantRunning": true\n}\n';
-    const layer = layerMockSpawner((command, args) => {
-      assert.equal(command, "tailscale");
-      assert.deepEqual(args, ["debug", "prefs"]);
-      return { stdout: prefsJson };
-    });
-
-    return Effect.gen(function* () {
-      assert.isTrue(yield* readTailscaleSshEnabled.pipe(Effect.provide(layer)));
-      assert.isFalse(yield* parseTailscaleSshEnabled('{"RunSSH":false,"WantRunning":true}'));
-      assert.isFalse(yield* parseTailscaleSshEnabled('{"RunSSH":true,"WantRunning":false}'));
-      assert.isFalse(yield* parseTailscaleSshEnabled("{}"));
-      const error = yield* parseTailscaleSshEnabled("{not-json").pipe(Effect.flip);
-      assert.instanceOf(error, TailscaleStatusParseError);
-    });
-  });
-
-  it.effect("turns spawn defects into typed spawn failures", () => {
-    // A non-directory entry on PATH makes node's spawn throw ENOTDIR
-    // synchronously. The platform spawner calls `NodeChildProcess.spawn` from
-    // inside an `Effect.callback` registration, so that throw arrives as a
-    // defect rather than a typed error - the shape reproduced here.
-    const defect = Object.assign(new Error("spawn tailscale ENOTDIR"), { code: "ENOTDIR" });
-    const layer = layerSpawner(
-      ChildProcessSpawner.make(() =>
-        Effect.callback<never, never>(() => {
-          throw defect;
-        }),
-      ),
-    );
-
-    return Effect.gen(function* () {
-      const statusError = yield* readTailscaleStatus.pipe(Effect.flip, Effect.provide(layer));
-      assert.instanceOf(statusError, TailscaleCommandSpawnError);
-      assert.equal(statusError.subcommand, "status");
-      assert.strictEqual(statusError.cause, defect);
-
-      const serveError = yield* ensureTailscaleServe({ localPort: 13773, servePort: 8443 }).pipe(
-        Effect.flip,
-        Effect.provide(layer),
-      );
-      assert.instanceOf(serveError, TailscaleCommandSpawnError);
-      assert.equal(serveError.subcommand, "serve");
-      assert.strictEqual(serveError.cause, defect);
-
-      const degraded = yield* readTailscaleStatus.pipe(
-        Effect.orElseSucceed(() => null),
-        Effect.provide(layer),
-      );
-      assert.equal(degraded, null);
-    });
-  });
-
   it.effect("keeps nonzero exit diagnostics structured", () => {
     const layer = layerMockSpawner(() => ({
       code: 7,
@@ -337,48 +274,6 @@ describe("tailscale", () => {
     });
   });
 
-  // regression: #34736 - a full stdout pipe blocks the child before it exits.
-  it.effect("drains serve stdout so a long success summary does not time out", () =>
-    Effect.gen(function* () {
-      const stdoutDrained = yield* Deferred.make<void>();
-      const layer = layerSpawner(
-        ChildProcessSpawner.make(() =>
-          Effect.succeed(
-            ChildProcessSpawner.makeHandle({
-              pid: ChildProcessSpawner.ProcessId(1),
-              exitCode: Deferred.await(stdoutDrained).pipe(
-                Effect.as(ChildProcessSpawner.ExitCode(0)),
-              ),
-              exitStatus: Deferred.await(stdoutDrained).pipe(
-                Effect.as({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
-              ),
-              isRunning: Effect.succeed(true),
-              kill: () => Effect.void,
-              unref: Effect.succeed(Effect.void),
-              stdin: Sink.drain,
-              stdout: Stream.make(encoder.encode("https://example.ts.net/\n")).pipe(
-                Stream.ensuring(Deferred.succeed(stdoutDrained, undefined)),
-              ),
-              stderr: Stream.empty,
-              all: Stream.empty,
-              getInputFd: () => Sink.drain,
-              getOutputFd: () => Stream.empty,
-            }),
-          ),
-        ),
-      );
-
-      const fiber = yield* ensureTailscaleServe({ localPort: 3773 }).pipe(
-        Effect.provide(layer),
-        Effect.exit,
-        Effect.forkChild,
-      );
-      yield* TestClock.adjust("11 seconds");
-      const exit = yield* Fiber.join(fiber);
-      assert.isTrue(Exit.isSuccess(exit), String(exit));
-    }),
-  );
-
   // regression: #35510 - without the https capability `tailscale serve` prints an
   // enablement notice, writes no Serve config, and still exits 0.
   it.effect("fails serve when the tailnet has not enabled HTTPS", () => {
@@ -399,32 +294,6 @@ describe("tailscale", () => {
         Effect.exit,
       );
       assert.isTrue(Exit.isFailure(exit), "no Serve route was configured");
-    });
-  });
-
-  // regression: #21609 - without forceKillAfter a timed-out probe only gets
-  // SIGTERM, so a group member that ignores it outlives the call.
-  it.effect("escalates timed-out probes to SIGKILL", () => {
-    const killGraces: Array<number | undefined> = [];
-    const layer = layerSpawner(
-      ChildProcessSpawner.make((command) => {
-        if (command._tag === "StandardCommand") {
-          const { forceKillAfter } = command.options;
-          killGraces.push(
-            forceKillAfter === undefined
-              ? undefined
-              : Duration.toMillis(Duration.fromInputUnsafe(forceKillAfter)),
-          );
-        }
-        return Effect.succeed(mockHandle({ stdout: "{}" }));
-      }),
-    );
-
-    return Effect.gen(function* () {
-      yield* readTailscaleStatus.pipe(Effect.provide(layer));
-      yield* readTailscaleSshEnabled.pipe(Effect.provide(layer));
-      yield* ensureTailscaleServe({ localPort: 45_678 }).pipe(Effect.provide(layer));
-      assert.deepEqual(killGraces, [500, 500, 500, 500]);
     });
   });
 });

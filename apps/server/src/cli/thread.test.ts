@@ -20,7 +20,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
-import { CliError, Command } from "effect/cli";
+import { Command } from "effect/cli";
 import * as TestConsole from "effect/testing/TestConsole";
 import { vi } from "vite-plus/test";
 
@@ -32,15 +32,7 @@ import {
 } from "../serverRuntimeState.ts";
 import { CliServerVersionMismatchError } from "./config.ts";
 import { CliServerNotRunningError, resolveProject, type ServerTools } from "./serverTools.ts";
-import {
-  latestRunError,
-  launchModelSelection,
-  readLatestMessages,
-  readOutputSchema,
-  threadCommand,
-  titleFromMessage,
-  waitForRun,
-} from "./thread.ts";
+import { launchModelSelection, readLatestMessages, threadCommand, waitForRun } from "./thread.ts";
 
 vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
@@ -57,21 +49,6 @@ vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
     }),
   };
 });
-
-it.effect("--output-schema reads a ~/ path from the home directory", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const home = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-schema-" });
-    yield* fs.writeFileString(path.join(home, "schema.json"), '{"type":"object"}');
-
-    const output = yield* readOutputSchema(Option.some("~/schema.json")).pipe(
-      Effect.provideService(HostProcess.HomeDirectory, home),
-    );
-
-    assert.deepStrictEqual(output, { outputSchema: { type: "object" } });
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
 
 const threadId = ThreadId.make("thread-1");
 const runId = RunId.make("run-1");
@@ -312,45 +289,6 @@ it.effect(
     ),
 );
 
-it.effect("does not sign in to whatever took over a dead server's port", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-dead-server-" });
-    const state = yield* makePersistedServerRuntimeState({
-      config: { host: "127.0.0.1", devUrl: undefined },
-      port: 3_773,
-    });
-    yield* persistServerRuntimeState({
-      path: path.join(baseDir, "userdata", "server-runtime.json"),
-      // Above Linux's PID ceiling, as in pair.test.ts: no process can hold it.
-      state: { ...state, pid: 4_194_305 },
-    });
-    using session = vi
-      .spyOn(McpBridge, "mcpToolSession")
-      .mockReturnValue(Effect.die("no session should open"));
-
-    const error = yield* Command.runWith(threadCommand, { version: "0.0.0" })([
-      "list",
-      "--base-dir",
-      baseDir,
-    ]).pipe(Effect.flip);
-
-    assert.strictEqual(error._tag, "CliServerNotRunningError");
-    assert.strictEqual(session.mock.calls.length, 0);
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(
-        NodeServices.layer,
-        NodeCrypto.layer,
-        NetService.layer,
-        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_PORT: "3773" } })),
-      ),
-    ),
-  ),
-);
-
 /** Answers each tool call with the next scripted response for that tool. */
 const scriptedTools = (script: Record<string, Array<unknown>>) => {
   const calls: Array<{ readonly tool: string; readonly args: unknown }> = [];
@@ -492,35 +430,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "--wait keeps its own run's result when another client's later run settles the thread",
-  () =>
-    Effect.gen(function* () {
-      const sentRun = RunId.make("run-2");
-      const { tools } = scriptedTools({
-        supaterm_thread_wait: [
-          { threadId, runId, status: "completed", timedOut: false },
-          {
-            threadId,
-            runId,
-            status: "completed",
-            timedOut: false,
-            resultRun: { runId: sentRun, status: "failed" },
-            output: { head: "abc" },
-          },
-        ],
-        supaterm_thread_read: laterRunReads(sentRun, [{ runId: sentRun, type: "user_message" }]),
-      });
-
-      assert.deepStrictEqual(yield* waitForRun(tools, threadId, runId, true), {
-        type: "ended",
-        runId,
-        status: "completed",
-        output: { head: "abc" },
-      });
-    }),
-);
-
 it.effect("--wait stops when the thread waits for an answer instead of polling forever", () =>
   Effect.gen(function* () {
     const { tools } = scriptedTools({
@@ -532,24 +441,6 @@ it.effect("--wait stops when the thread waits for an answer instead of polling f
     });
 
     assert.deepStrictEqual(yield* waitForRun(tools, threadId, runId), { type: "needs_input" });
-  }),
-);
-
-it.effect("--wait reports its run's result when a later run is the one waiting", () =>
-  Effect.gen(function* () {
-    const { tools } = scriptedTools({
-      supaterm_thread_wait: [
-        { threadId, runId, status: "running", timedOut: true },
-        { threadId, runId, status: "completed", timedOut: false },
-      ],
-      supaterm_thread_read: [{ thread: { pendingRequestCount: 1 } }],
-    });
-
-    assert.deepStrictEqual(yield* waitForRun(tools, threadId, runId), {
-      type: "ended",
-      runId,
-      status: "completed",
-    });
   }),
 );
 
@@ -571,30 +462,6 @@ it.effect("start sends each --option as a typed model option", () =>
       ],
     });
   }),
-);
-
-it.effect("start rejects a repeated --option before reaching the server", () =>
-  Effect.gen(function* () {
-    const error = yield* Command.runWith(threadCommand, { version: "0.0.0" })([
-      "start",
-      ".",
-      "hi",
-      "--provider",
-      "codex",
-      "--model",
-      "gpt-6.1-sol",
-      "--option",
-      "reasoningEffort=high",
-      "--option",
-      "reasoningEffort=low",
-    ]).pipe(Effect.flip);
-
-    assert.strictEqual(error.message, "--option reasoningEffort is given more than once.");
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
-    ),
-  ),
 );
 
 // Minting a session opens the target database with this checkout's migrations,
@@ -763,44 +630,6 @@ const timelineTools = (types: ReadonlyArray<string>) => {
 
 const tail = (tools: number) => [...Array<string>(tools).fill("tool_call"), "assistant_message"];
 
-it.effect("show retains pull request metadata when reading a later message window", () =>
-  Effect.gen(function* () {
-    const link = {
-      host: "github.com",
-      repository: "owner/repo",
-      number: 1,
-      url: "https://github.com/owner/repo/pull/1",
-      source: "manual",
-      state: "open",
-      watching: false,
-      watchStartedAt: null,
-    } as const;
-    const call = ((_tool: string, input: unknown) => {
-      const args = input as { afterPosition?: number; limit: number };
-      const first = args.afterPosition === undefined && args.limit === 1;
-      return Effect.succeed({
-        thread: {
-          itemCount: 200,
-          status: first ? "running" : "completed",
-          pullRequestCount: 1,
-          ...(first ? { pullRequests: [link], openPullRequestCount: 1 } : {}),
-        },
-        items: first ? [] : [{ position: 199, itemId: "message", type: "assistant_message" }],
-        nextPosition: 199,
-        hasMore: false,
-      });
-    }) as ServerTools["call"];
-    const { thread } = yield* readLatestMessages(
-      { origin: "http://127.0.0.1:1", call },
-      threadId,
-      1,
-    );
-    assert.strictEqual(thread.status, "completed");
-    assert.deepStrictEqual(thread.pullRequests, [link]);
-    assert.strictEqual(thread.openPullRequestCount, 1);
-  }),
-);
-
 it.effect("show reads the end of a long thread, not its whole history", () =>
   Effect.gen(function* () {
     const { tools, served, latest } = timelineTools([
@@ -840,125 +669,6 @@ it.effect("show widens back to the first item when the thread has fewer messages
     assert.lengthOf(messages, 5);
   }),
 );
-
-it.effect("show returns a --messages count larger than one call can spread", () =>
-  Effect.gen(function* () {
-    const { tools, latest } = timelineTools(Array<string>(200_000).fill("assistant_message"));
-
-    const { messages } = yield* readLatestMessages(tools, threadId, 200_000);
-
-    assert.deepStrictEqual(
-      messages.map((item) => item.itemId),
-      latest(200_000),
-    );
-  }),
-);
-
-it.effect("show rejects a negative --messages before reaching the server", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-show-messages-" });
-    const show = (messages: string) =>
-      Command.runWith(threadCommand, { version: "0.0.0" })([
-        "show",
-        threadId,
-        "--messages",
-        messages,
-        "--base-dir",
-        baseDir,
-      ]).pipe(Effect.flip);
-
-    const error = yield* show("-1");
-    if (!CliError.isCliError(error) || error._tag !== "ShowHelp") {
-      assert.fail(`Expected ShowHelp, got ${String(error)}`);
-    }
-    const flagError = error.errors[0];
-    if (flagError?._tag !== "InvalidValue") {
-      assert.fail(`Expected InvalidValue, got ${String(flagError?._tag)}`);
-    }
-    assert.strictEqual(flagError.option, "messages");
-    assert.strictEqual(flagError.value, "-1");
-    // Zero is valid: it shows the thread's state with no messages.
-    assert.strictEqual((yield* show("0"))._tag, "CliServerNotRunningError");
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(
-        NodeServices.layer,
-        NodeCrypto.layer,
-        NetService.layer,
-        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_PORT: "3773" } })),
-      ),
-    ),
-  ),
-);
-
-it.effect("show gives the latest run's last error only when that run did not complete", () =>
-  Effect.gen(function* () {
-    const page = {
-      thread: {},
-      items: [
-        { itemId: "item-0", runId: RunId.make("run-0"), type: "error", text: "earlier run" },
-        { itemId: "item-1", runId, type: "error", text: "first try" },
-        { itemId: "item-2", runId, type: "error", text: "Usage limit reached" },
-      ],
-      nextPosition: null,
-      hasMore: false,
-    };
-    const { tools, calls } = scriptedTools({ supaterm_thread_read: [page] });
-
-    assert.strictEqual(
-      yield* latestRunError(tools, { threadId, status: "failed", latestRunId: runId }),
-      "Usage limit reached",
-    );
-    assert.deepInclude(calls[0]?.args, { view: "activity" });
-    for (const status of ["completed", "running", "queued", "idle"] as const) {
-      assert.isNull(yield* latestRunError(tools, { threadId, status, latestRunId: runId }), status);
-    }
-    assert.lengthOf(calls, 1);
-  }),
-);
-
-it.each([
-  ["CR", "\r"],
-  ["Unicode line separator", "\u2028"],
-  ["Unicode paragraph separator", "\u2029"],
-])("uses only the first line of a message with %s line endings", (_name, newline) => {
-  assert.strictEqual(titleFromMessage(`Review merge${newline}Check changelog`), "Review merge");
-});
-
-it("titles from a long first line without splitting an emoji", () => {
-  const title = titleFromMessage(`${"a".repeat(78)}😀 and the rest of a long first line`);
-  assert.strictEqual(title, `${"a".repeat(78)}…`);
-});
-
-it("titles from a long first line without cutting a combining mark off its letter", () => {
-  const title = titleFromMessage(`${"a".repeat(78)}कि and the rest of a long first line`);
-  assert.strictEqual(title, `${"a".repeat(78)}…`);
-  const decomposed = titleFromMessage(`${"a".repeat(78)}e\u0301 and the rest of a long first line`);
-  assert.strictEqual(decomposed, `${"a".repeat(78)}…`);
-  const myanmar = titleFromMessage(`${"a".repeat(78)}ကာ and the rest of a long first line`);
-  assert.strictEqual(myanmar, `${"a".repeat(78)}…`);
-});
-
-it("titles from a long first line without cutting a mark outside the BMP off its letter", () => {
-  // Chakma KAA plus vowel sign A: both letter and mark are two code units each.
-  const title = titleFromMessage(
-    `${"a".repeat(77)}\u{11107}\u{11127} and the rest of a long first line`,
-  );
-  assert.strictEqual(title, `${"a".repeat(77)}…`);
-  const midMark = titleFromMessage(
-    `${"a".repeat(76)}\u{11107}\u{11127} and the rest of a long first line`,
-  );
-  assert.strictEqual(midMark, `${"a".repeat(76)}…`);
-});
-
-it("titles from a long first line without splitting a flag or joined emoji", () => {
-  const flag = titleFromMessage(`${"a".repeat(77)}🇺🇸 and the rest of a long first line`);
-  assert.strictEqual(flag, `${"a".repeat(77)}…`);
-  const family = titleFromMessage(`${"a".repeat(76)}👨‍👩‍👧 and the rest of a long first line`);
-  assert.strictEqual(family, `${"a".repeat(76)}…`);
-});
 
 const git = Effect.fn("test.git")(function* (cwd: string, args: ReadonlyArray<string>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

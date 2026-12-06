@@ -2,6 +2,7 @@ import { T, useGT } from "gt-react";
 import { CircleGaugeIcon, DollarSignIcon } from "@supaterm/icons";
 import type { ComponentProps, ReactNode } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowPercentage, formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
 import { formatContextWindowCost, usageFillColor } from "./ContextWindow.logic";
@@ -23,6 +24,7 @@ export function ThreadDetailsUsage({
   children?: ReactNode;
 }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const usage = contextWindow?.usage;
   if (!usage && !children) return null;
 
@@ -35,6 +37,7 @@ export function ThreadDetailsUsage({
       headingId="thread-details-usage-heading"
       title={gt({ context: "thread details section heading" })`Usage`}
       showHeading={false}
+      data-thread-details-compact-rows
     >
       {contextWindow && usage ? (
         <dl className="m-0">
@@ -77,7 +80,7 @@ export function ThreadDetailsUsage({
                     ) : null}
                     <span className="min-w-10 text-right pointer-coarse:min-w-11">
                       {percentage ??
-                        gt`${{ used: formatContextWindowTokens(usage.usedTokens) }} tokens`}
+                        gt`${{ used: formatContextWindowTokens(usage.usedTokens, formattingLocale) }} tokens`}
                     </span>
                   </dd>
                 </div>

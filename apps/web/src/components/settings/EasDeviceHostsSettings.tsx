@@ -175,7 +175,7 @@ type AccountCheck =
   | { status: "signed-in"; account: DeviceEasAccount }
   | { status: "failed"; error: string };
 
-export function EasDeviceHostEditor(props: {
+function EasDeviceHostEditor(props: {
   environmentId: EnvironmentId;
   host: EasDeviceHostConfig;
   isNew: boolean;

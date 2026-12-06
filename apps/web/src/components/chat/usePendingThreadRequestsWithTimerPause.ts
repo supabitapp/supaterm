@@ -126,7 +126,7 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
   const onSelectActivePendingUserInputOption = useStableCallback(
     (questionId: string, optionValue: string) => {
       pauseActiveQuestionTimer();
-      requests.onSelectActivePendingUserInputOption(questionId, optionValue);
+      return requests.onSelectActivePendingUserInputOption(questionId, optionValue);
     },
   );
   const onChangeActivePendingUserInputCustomAnswer = (questionId: string, value: string) => {

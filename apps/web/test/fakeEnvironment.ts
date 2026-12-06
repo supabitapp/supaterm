@@ -2,13 +2,11 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
-  type AssetCreateUrlResult,
   AuthStandardClientScopes,
   EnvironmentId,
   EventId,
   ExecutionEnvironmentDescriptor,
   MessageId,
-  NodeId,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadBoundedSnapshot,
@@ -100,7 +98,7 @@ const readyProvider = (
   checkedAt: "2026-03-17T19:12:28.000Z",
   models: models.map((model) => ({ ...model, isCustom: false, capabilities: null })),
 });
-export const CODEX_PROVIDER = readyProvider(CODEX, "codex", [
+const CODEX_PROVIDER = readyProvider(CODEX, "codex", [
   { slug: "gpt-5.4", name: "GPT-5.4" },
   { slug: "gpt-5.5", name: "GPT-5.5" },
 ]);
@@ -115,6 +113,7 @@ const decodeServerConfig = Schema.decodeUnknownSync(ServerConfig);
 const makeServerConfig = (
   providers: ReadonlyArray<unknown>,
   supportsIssues = false,
+  scratchWorkspaceRoot?: string,
 ): ServerConfig => ({
   ...decodeServerConfig({
     environment: {
@@ -123,6 +122,7 @@ const makeServerConfig = (
     },
     auth,
     cwd: "/workspace/render",
+    ...(scratchWorkspaceRoot !== undefined ? { scratchWorkspaceRoot } : {}),
     keybindingsConfigPath: "/workspace/.supaterm/keybindings.json",
     keybindings: [],
     issues: [],
@@ -304,47 +304,6 @@ export function threadWithHistory(
   return { id, title: `Thread ${name}`, modelSelection, runs, items };
 }
 
-/** A one-turn thread whose agent waits on an answer to one question. */
-export function threadWithQuestion(name: string, question: string): FakeThread {
-  const thread = threadWithHistory(name, 1);
-  const requestId = RuntimeRequestId.make(`${name}-request`);
-  return {
-    ...thread,
-    items: [
-      ...thread.items,
-      {
-        ...base(thread.id, RunId.make(`${name}-run-0`), `${name}-question`, 2),
-        type: "user_input_request",
-        requestId,
-        responseMode: "message",
-        questions: [
-          {
-            id: "choice",
-            header: "Choice",
-            question,
-            required: true,
-            allowCustomAnswer: false,
-            options: [{ label: "Continue", value: "continue", description: "Resume work" }],
-          },
-        ],
-      },
-    ],
-    runtimeRequests: [
-      {
-        id: requestId,
-        nodeId: NodeId.make(`${name}-node`),
-        providerTurnId: null,
-        nativeRequestRef: null,
-        kind: "user_input",
-        status: "pending",
-        responseCapability: { type: "message" },
-        createdAt: AT,
-        resolvedAt: null,
-      },
-    ],
-  };
-}
-
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
 
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
@@ -464,7 +423,6 @@ let pendingDispatches: Array<{
   readonly command: OrchestrationV2Command;
   readonly reply: Deferred.Deferred<never, OrchestrationV2DispatchCommandError>;
 }> = [];
-let pendingAssetUrls: Array<Deferred.Deferred<AssetCreateUrlResult>> = [];
 let sequence = 1;
 let vcsStatusSubscriber: Queue.Queue<VcsStatusStreamEvent> | null = null;
 const serverConfigSubscribers = new Set<Queue.Queue<ServerConfigStreamEvent>>();
@@ -482,8 +440,8 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
-// The app's config subscription outlives a test's render, so a later fake pushes its providers
-// and keybindings.
+// The app's config subscription outlives a test's render, so a later fake pushes its providers,
+// keybindings and scratch workspace root.
 const subscribeServerConfig = () =>
   subscribe<ServerConfigStreamEvent>(
     [{ version: 1, type: "snapshot", config: serverConfig() }],
@@ -497,12 +455,19 @@ function configure(input: {
   readonly providers: ReadonlyArray<unknown>;
   readonly supportsIssues: boolean;
   readonly keybindings: ResolvedKeybindingsConfig;
+  readonly scratchWorkspaceRoot?: string | undefined;
 }): void {
   const events: ServerConfigStreamEvent[] = [];
   const providersChanged =
     input.providers.length !== configuredProviders.length ||
     input.providers.some((provider, index) => provider !== configuredProviders[index]);
-  baseServerConfig = makeServerConfig(input.providers, input.supportsIssues);
+  const scratchWorkspaceRootChanged =
+    input.scratchWorkspaceRoot !== baseServerConfig.scratchWorkspaceRoot;
+  baseServerConfig = makeServerConfig(
+    input.providers,
+    input.supportsIssues,
+    input.scratchWorkspaceRoot,
+  );
   configuredProviders = input.providers;
   if (providersChanged) {
     events.push({
@@ -518,6 +483,9 @@ function configure(input: {
       type: "keybindingsUpdated",
       payload: { keybindings: input.keybindings, issues: [] },
     });
+  }
+  if (scratchWorkspaceRootChanged) {
+    events.push({ version: 1, type: "snapshot", config: serverConfig() });
   }
   for (const queue of serverConfigSubscribers) Effect.runSync(Queue.offerAll(queue, events));
 }
@@ -557,13 +525,6 @@ const handlers: Record<string, (input: never) => unknown> = {
       }
       const reply = Deferred.makeUnsafe<never, OrchestrationV2DispatchCommandError>();
       pendingDispatches.push({ command, reply });
-      return Deferred.await(reply);
-    }),
-  // Held like any other unanswered call, until `answerAssetUrls`.
-  [WS_METHODS.assetsCreateUrl]: () =>
-    Effect.suspend(() => {
-      const reply = Deferred.makeUnsafe<AssetCreateUrlResult>();
-      pendingAssetUrls.push(reply);
       return Deferred.await(reply);
     }),
   [WS_METHODS.subscribeTerminalMetadata]: () =>
@@ -700,6 +661,7 @@ export function installFakeEnvironment(
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
+    readonly scratchWorkspaceRoot?: string;
   },
 ): Disposable {
   threads = fixtures;
@@ -707,6 +669,7 @@ export function installFakeEnvironment(
     providers: options?.providers ?? DEFAULT_PROVIDERS,
     supportsIssues: fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    scratchWorkspaceRoot: options?.scratchWorkspaceRoot,
   });
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
@@ -768,40 +731,8 @@ export function installFakeEnvironment(
       projects = [project];
       holdCommand = () => false;
       pendingDispatches = [];
-      pendingAssetUrls = [];
     },
   };
-}
-
-/** Answers the oldest unanswered command with the server's rejection. */
-export async function rejectPendingCommand(message: string): Promise<void> {
-  const pending = pendingDispatches.shift();
-  if (!pending) throw new Error("No pending command");
-  await Effect.runPromise(
-    Deferred.fail(
-      pending.reply,
-      new OrchestrationV2DispatchCommandError({
-        commandId: pending.command.commandId,
-        commandType: pending.command.type,
-        message,
-      }),
-    ),
-  );
-}
-
-export function hasPendingAssetUrl(): boolean {
-  return pendingAssetUrls.length > 0;
-}
-
-/** Answers every held asset URL request, as a server that still has the file. */
-export async function answerAssetUrls(): Promise<void> {
-  const replies = pendingAssetUrls;
-  pendingAssetUrls = [];
-  for (const reply of replies) {
-    await Effect.runPromise(
-      Deferred.succeed(reply, { relativeUrl: "/api/assets/fake", expiresAt: 4_102_444_800_000 }),
-    );
-  }
 }
 
 /** Commands the app dispatched to the environment, oldest first. */
@@ -810,18 +741,6 @@ export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
 }
 
 type ThreadEvent = Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }>["event"];
-
-/** Answers one RPC method with `handler` until disposed. */
-export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
-  const previous = handlers[method];
-  handlers[method] = handler;
-  return {
-    [Symbol.dispose]: () => {
-      if (previous) handlers[method] = previous;
-      else delete handlers[method];
-    },
-  };
-}
 
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(

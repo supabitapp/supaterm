@@ -1,4 +1,4 @@
-import { sanitizeNewRefName } from "@supaterm/shared/git";
+import { foldRefSearchText, sanitizeNewRefName } from "@supaterm/shared/git";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { resolveSendEnvMode } from "@supaterm/shared/projectSettings";
 import type { ComposerDraftWorkspaceSelection } from "../../state/use-composer-drafts";
@@ -142,10 +142,10 @@ export function filterNewTaskBranches<T extends { readonly name: string }>(
   branches: ReadonlyArray<T>,
   rawQuery: string,
 ): ReadonlyArray<T> {
-  const query = sanitizeNewRefName(rawQuery).toLowerCase();
+  const query = foldRefSearchText(sanitizeNewRefName(rawQuery));
   return query.length === 0
     ? branches
-    : branches.filter((branch) => branch.name.toLowerCase().includes(query));
+    : branches.filter((branch) => foldRefSearchText(branch.name).includes(query));
 }
 
 /**

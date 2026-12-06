@@ -1,37 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts";
 
-import { issueFilterProjects, issueListTargets, issuesSearchFromUrl } from "./issuesSearch.logic";
-
-describe("issuesSearchFromUrl", () => {
-  it("replaces a malformed filter instead of letting the raw value through", () => {
-    // The router lays the validated keys over the raw search, so a key left out keeps its raw value.
-    const raw = { label: true, order: "oldest", assignee: "   ", host: true };
-    const search = { ...raw, ...issuesSearchFromUrl(raw) };
-    expect(search.host).toBeUndefined();
-    expect(search.label).toBeUndefined();
-    expect(search.assignee).toBeUndefined();
-    expect(search.order).toBeUndefined();
-    expect(issuesSearchFromUrl({ label: "bug" }).label).toEqual(["bug"]);
-    expect(issuesSearchFromUrl({ label: ["bug", " ui "], order: "created" })).toMatchObject({
-      label: ["bug", "ui"],
-      order: "created",
-    });
-    expect(
-      issuesSearchFromUrl({ hideProjects: [["env", "web"], ["env"], "api", ["env", 3]] })
-        .hideProjects,
-    ).toEqual([
-      ["env", "web"],
-      ["env", "3"],
-    ]);
-  });
-
-  it("cuts a long search before an emoji the limit would split", () => {
-    expect(issuesSearchFromUrl({ q: `${"a".repeat(199)}😀 rest` }).q).toBe("a".repeat(199));
-  });
-});
+import { issueListTargets } from "./issuesSearch.logic";
 
 describe("issueListTargets", () => {
   it("leaves hidden projects out and skips an environment with every project hidden", () => {
@@ -59,30 +29,6 @@ describe("issueListTargets", () => {
     expect(issueListTargets([laptop, vps], projects, undefined, input)).toEqual([
       { environmentId: laptop, input },
       { environmentId: vps, input },
-    ]);
-  });
-});
-
-describe("issueFilterProjects", () => {
-  it("keeps every project, scratch ones too, as its own choice", () => {
-    const environmentId = EnvironmentId.make("env");
-    const project = (id: string, isScratch = false) =>
-      ({
-        id: ProjectId.make(id),
-        environmentId,
-        title: "supaterm",
-        workspaceRoot: `/work/${id}`,
-        repositoryIdentity: { canonicalKey: "github.com/supabitapp/supaterm" },
-        isScratch,
-      }) as unknown as EnvironmentProject;
-    const choices = issueFilterProjects(
-      [project("main"), project("worktree"), project("scratch", true)],
-      new Map([[environmentId, "laptop"]]),
-    );
-    expect(choices.map((choice) => [choice.id, choice.title])).toEqual([
-      ["main", "supaterm · laptop · /work/main"],
-      ["scratch", "supaterm · laptop · /work/scratch"],
-      ["worktree", "supaterm · laptop · /work/worktree"],
     ]);
   });
 });

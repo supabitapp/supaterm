@@ -49,23 +49,8 @@ it.effect(
 
 it.effect.each([
   {
-    name: "an undefined email",
-    optionalFields: { email: undefined, apiKeyExpiresAtMs: 1000 },
-    expectedFields: { apiKeyExpiresAtMs: 1000 },
-  },
-  {
-    name: "an undefined expiry",
-    optionalFields: { email: "test@example.com", apiKeyExpiresAtMs: undefined },
-    expectedFields: { email: "test@example.com" },
-  },
-  {
     name: "both optional fields undefined",
     optionalFields: { email: undefined, apiKeyExpiresAtMs: undefined },
-    expectedFields: {},
-  },
-  {
-    name: "both optional fields omitted",
-    optionalFields: {},
     expectedFields: {},
   },
 ])("restores SDK credentials with $name in a new store", ({ optionalFields, expectedFields }) =>

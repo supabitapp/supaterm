@@ -301,7 +301,7 @@ export const linkNeedsAttention = (health: PeerLinkHealth) =>
   health.kind !== "reachable" || health.expiresInDays !== null;
 
 const ACCESS_ORDER = AuthMcpClientAccess.literals;
-export const FLEET_LANE_PITCH = 12;
+const FLEET_LANE_PITCH = 12;
 const labelOrder = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 export type FleetFoldGroup = "offline" | "off" | "update";
@@ -324,7 +324,7 @@ export interface FleetStack {
 }
 
 const FLEET_STACK_MIN = 5;
-export const FLEET_FOLD_ENVIRONMENTS_OVER = 12;
+const FLEET_FOLD_ENVIRONMENTS_OVER = 12;
 const FLEET_FOLD_MIN = 3;
 export const FLEET_STACK_SHOWN_MAX = 24;
 
@@ -497,7 +497,15 @@ export type FleetLinkOffer =
         | { readonly kind: "machine"; readonly environmentId: EnvironmentId }
         | {
             readonly kind: "address";
-            readonly address: string | null;
+            /** The source's own saved addresses when it links there already, else another host's. */
+            readonly addresses: ReadonlyArray<string>;
+            /** The addresses are the source's own, so a code from any path links at them. */
+            readonly saved: boolean;
+            /**
+             * The machine the addresses must answer as. Only set when the source's links are
+             * known, so naming it never lets a link the source already has move elsewhere.
+             */
+            readonly expected?: { readonly environmentId: EnvironmentId; readonly label: string };
             readonly through?: {
               readonly viaEnvironmentId: EnvironmentId;
               readonly environmentId: EnvironmentId;
@@ -520,17 +528,21 @@ export function fleetLinkOffer(
   if (source.linking !== "ready") {
     return { kind: "unavailable", reason: `source-${source.linking}` as const };
   }
-  const renews = graph.edges.some(
-    (edge) =>
-      edge.kind === "link" &&
-      edge.from === source.id &&
-      edge.to === target.id &&
-      edge.health.kind !== "expired",
+  const own = graph.edges.find(
+    (edge): edge is FleetLinkEdge =>
+      edge.kind === "link" && edge.from === source.id && edge.to === target.id,
   );
-  const base = { kind: "link", sourceEnvironmentId: source.environmentId, renews } as const;
+  const base = {
+    kind: "link",
+    sourceEnvironmentId: source.environmentId,
+    renews: own !== undefined && own.health.kind !== "expired",
+  } as const;
   if (target.kind === "target") {
+    const known = source.outgoing === "loaded";
+    // A code got through a link always names the machine, so it too needs the source's links.
     const via = graph.edges.find(
       (edge): edge is FleetLinkEdge =>
+        known &&
         edge.kind === "link" &&
         edge.to === target.id &&
         edge.from !== source.id &&
@@ -545,12 +557,19 @@ export function fleetLinkOffer(
             node.canWriteAccess,
         ),
     );
+    // A link the source has keeps its own addresses, even if the client thinks it expired.
+    const ownUrls = own?.link.urls.filter((url) => url.trim() !== "") ?? [];
     return {
       ...base,
       path: via === undefined ? "pairing-code" : "through-link",
       target: {
         kind: "address",
-        address: target.address,
+        addresses: own !== undefined ? ownUrls : target.address === null ? [] : [target.address],
+        saved: ownUrls.length > 0,
+        // A link the source has without an address of its own names no machine at another's.
+        ...(known && (own === undefined || ownUrls.length > 0)
+          ? { expected: { environmentId: target.environmentId, label: target.label } }
+          : {}),
         ...(via === undefined
           ? {}
           : {
@@ -653,7 +672,7 @@ export interface FleetLayout {
 const HEADER = 28;
 const CLIENT = { height: 44 };
 const PILL = { height: 18 };
-export const FLEET_ROUTE_PITCH = 22;
+const FLEET_ROUTE_PITCH = 22;
 const PILL_OVERHANG = 9;
 const CARD = { height: 56, twoLines: 68, nameLine: 13 };
 const ROUTE_ENTRY = { pitch: 4, spread: 10 };
@@ -1589,7 +1608,6 @@ export interface FleetViewTransform {
 const FLEET_MIN_SCALE = 0.3;
 const FLEET_MAX_SCALE = 2;
 const FLEET_FIT_MAX_SCALE = 1.15;
-export const FLEET_FIT_LEGIBLE_SCALE = 0.85;
 
 export const fleetLayoutWidth = (canvasWidth: number) => Math.floor(canvasWidth / 16) * 16;
 

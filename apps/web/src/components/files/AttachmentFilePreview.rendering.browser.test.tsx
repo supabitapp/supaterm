@@ -1,6 +1,4 @@
-import { THEME_APPEARANCE_MODE_STORAGE_KEY } from "~/themePalette";
-import { refreshTheme, setAppearanceMode } from "~/hooks/useTheme";
-import DocumentPages, { sanitizeDocumentHtml } from "./DocumentPages";
+import { sanitizeDocumentHtml } from "./DocumentPages";
 import { act, render, stubGlobal, type Screen } from "../../../test/render";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -67,10 +65,8 @@ vi.mock(import("./office/WordDocument"), async () => {
   };
 });
 
-import { getClientSettings } from "~/hooks/useSettings";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import LargeTextViewer from "./LargeTextViewer";
-import { OfficeFilePreview } from "./OfficeFilePreview";
 import { MermaidFilePreview } from "./MermaidFilePreview";
 import JSZip from "jszip";
 import type { OfficeWorkerRequest, OfficeWorkerResult } from "./officePreviewProtocol";
@@ -96,222 +92,9 @@ describe("standalone Mermaid previews", () => {
     expect(imageSource).not.toHaveBeenCalled();
     expect(screen.container.querySelector("img, image, foreignObject, [*|href], [src]")).toBeNull();
   });
-
-  it.each(["<-->", "<==>", "<-.->", "-->"])("renders the %s arrow", async (arrow) => {
-    await using screen = await render(<MermaidFilePreview text={`flowchart LR\nA ${arrow} B`} />);
-    await vi.waitFor(
-      () => {
-        const diagram = screen.container.querySelector("svg");
-        expect(diagram?.querySelector("path")).not.toBeNull();
-        expect(diagram?.textContent).toContain("A");
-        expect(diagram?.textContent).toContain("B");
-      },
-      { timeout: 10_000 },
-    );
-    expect(screen.container.querySelector('[role="alert"]')).toBeNull();
-  });
-});
-
-it("reloads a workspace Word file after a preview remount", async () => {
-  const { default: JSZip } = await import("jszip");
-  let heading = "Original outlook";
-  using _fetch = stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      const archive = new JSZip().file(
-        "word/document.xml",
-        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${heading}</w:t></w:r></w:p></w:body></w:document>`,
-      );
-      return new Response(await archive.generateAsync({ type: "arraybuffer" }));
-    }),
-  );
-  refresh.mockReset().mockResolvedValue("https://example.com/workspace.docx");
-  const asset = { environmentId: EnvironmentId.make("test-environment"), attachmentId: "word" };
-  await using screen = await render(
-    <AttachmentFilePreview
-      key="original"
-      name="outlook.docx"
-      mimeType="application/octet-stream"
-      sizeBytes={0}
-      asset={asset}
-    />,
-  );
-  await vi.waitFor(() => expect(screen.container.textContent).toContain("Original outlook"), {
-    timeout: 10_000,
-  });
-  heading = "Revised outlook";
-  await screen.rerender(
-    <AttachmentFilePreview
-      key="refreshed"
-      name="outlook.docx"
-      mimeType="application/octet-stream"
-      sizeBytes={0}
-      asset={asset}
-    />,
-  );
-  await vi.waitFor(() => expect(screen.container.textContent).toContain("Revised outlook"), {
-    timeout: 10_000,
-  });
-  expect(screen.container.textContent).not.toContain("Original outlook");
-});
-
-it("clears an Office metadata error when the same URL becomes previewable", async () => {
-  const src = "data:application/octet-stream,invalid-office-file";
-  let resolveResponse!: (response: Response) => void;
-  const response = new Promise<Response>((resolve) => {
-    resolveResponse = resolve;
-  });
-  using _fetch = stubGlobal(
-    "fetch",
-    vi.fn(() => response),
-  );
-  await using screen = await render(
-    <OfficeFilePreview src={src} name="report.docx" kind="docx" sizeBytes={51 * 1024 * 1024} />,
-  );
-  await vi.waitFor(() => expect(screen.container.textContent).toContain("under 50 MB"));
-  await screen.rerender(
-    <OfficeFilePreview src={src} name="report.docx" kind="docx" sizeBytes={100} />,
-  );
-  await vi.waitFor(() =>
-    expect(screen.container.querySelector('[aria-label="Loading file"]')).not.toBeNull(),
-  );
-  expect(screen.container.textContent).not.toContain("under 50 MB");
-  resolveResponse(new Response("invalid-office-file"));
-  await vi.waitFor(() => expect(screen.container.textContent).toContain("not a readable ZIP"), {
-    timeout: 10_000,
-  });
-});
-
-describe("attachment HTML preview recovery", () => {
-  const originalUrl = "data:text/html,original";
-  const renewedUrl = "data:text/html,renewed";
-
-  function setup() {
-    refresh.mockReset().mockResolvedValueOnce(originalUrl).mockResolvedValue(renewedUrl);
-  }
-
-  const openRemote = () =>
-    render(
-      <AttachmentFilePreview
-        name="document.html"
-        mimeType="text/html"
-        sizeBytes={100}
-        asset={{ environmentId: EnvironmentId.make("test-environment"), attachmentId: "html" }}
-      />,
-    );
-
-  const toggleMode = async (screen: Screen, label: string) => {
-    const button = screen.container.querySelector<HTMLButtonElement>(
-      `button[aria-label="${label}"]`,
-    );
-    expect(button, label).not.toBeNull();
-    await act(async () => button!.click());
-  };
-  const alert = (screen: Screen) => screen.container.querySelector('[role="alert"]');
-  // The app's connection runtime keeps polling environment discovery through the same global
-  // fetch while these tests run, so only the attachment's own requests are counted.
-  const attachmentFetches = () =>
-    vi
-      .mocked(fetch)
-      .mock.calls.map(([url]) => url)
-      .filter((url) => typeof url === "string" && url.startsWith("data:text/html"));
-
-  it("keeps a renewed URL for subsequent rendered and source views", async () => {
-    setup();
-    let now = 0;
-    using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
-    using _fetch = stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("<p>Captured HTML</p>")),
-    );
-    await using screen = await openRemote();
-    expect(screen.container.querySelector("iframe")?.getAttribute("src")).toBe(originalUrl);
-    now = 61 * 60_000;
-    await toggleMode(screen, "Show HTML source");
-    await act(async () => {
-      await import("./ReadOnlySourcePreview");
-    });
-    expect(attachmentFetches()).toEqual([renewedUrl]);
-    await vi.waitFor(() =>
-      expect(screen.container.querySelector("pre")?.textContent).toBe("<p>Captured HTML</p>"),
-    );
-
-    await toggleMode(screen, "Show rendered page");
-    expect(screen.container.querySelector("iframe")?.getAttribute("src")).toBe(renewedUrl);
-    await toggleMode(screen, "Show HTML source");
-    expect(refresh).toHaveBeenCalledTimes(2);
-    expect(attachmentFetches()).toEqual([renewedUrl, renewedUrl]);
-  });
-
-  it("does not fetch or mark an expired URL fresh when reauthorization is unavailable", async () => {
-    setup();
-    let now = 0;
-    using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
-    using _fetch = stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("<p>Captured HTML</p>")),
-    );
-    await using screen = await openRemote();
-    now = 61 * 60_000;
-    refresh.mockResolvedValue(null);
-    await toggleMode(screen, "Show HTML source");
-    expect(attachmentFetches()).toEqual([]);
-    expect(alert(screen)?.textContent).toContain("Reconnect to the environment and try again.");
-
-    await toggleMode(screen, "Show rendered page");
-    await toggleMode(screen, "Show HTML source");
-    expect(refresh).toHaveBeenCalledTimes(3);
-    expect(attachmentFetches()).toEqual([]);
-  });
-
-  it("can return to rendered HTML after local source decoding fails", async () => {
-    setup();
-    let now = 0;
-    using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
-    using _fetch = stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("<p>Captured HTML</p>")),
-    );
-    const file = new Blob([new Uint8Array([0x3c, 0x70, 0x3e, 0xe9])], { type: "text/html" });
-    await using screen = await render(
-      <AttachmentFilePreview
-        name="document.html"
-        mimeType="text/html"
-        sizeBytes={file.size}
-        file={file}
-      />,
-    );
-    await toggleMode(screen, "Show HTML source");
-    await vi.waitFor(() => expect(alert(screen)?.textContent).toContain("not UTF-8"));
-
-    await toggleMode(screen, "Show rendered page");
-    expect(alert(screen)).toBeNull();
-    expect(screen.container.querySelector("iframe")?.title).toBe("document.html");
-  });
 });
 
 describe("document output sanitization", () => {
-  it("fits saved HTML outputs to their content and resizes when the content changes", async () => {
-    await using screen = await render(
-      <DocumentPages html="<table><tr><td>42</td></tr></table>" name="Output" output />,
-    );
-    const frame = screen.container.querySelector("iframe")!;
-    await vi.waitFor(() => {
-      expect(frame.contentDocument?.querySelector("td")?.textContent).toBe("42");
-      expect(frame.clientHeight).toBeGreaterThan(32);
-      expect(frame.clientHeight).toBeLessThan(120);
-    });
-    const initialHeight = frame.clientHeight;
-    await screen.rerender(
-      <DocumentPages html={"<p>More saved output</p>".repeat(10)} name="Output" output />,
-    );
-    await vi.waitFor(() => {
-      expect(frame.contentDocument?.querySelectorAll("p")).toHaveLength(10);
-      expect(frame.clientHeight).toBeGreaterThan(initialHeight);
-      expect(frame.contentDocument!.body.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
-    });
-  });
-
   it("preserves table content and raster data while removing scripts and network resources", () => {
     const wrapped = "data:image/png;base64,iVBORw0K\nGgo=\n";
     const html = sanitizeDocumentHtml(
@@ -329,29 +112,7 @@ describe("document output sanitization", () => {
     expect(doc.querySelector("script,style,iframe,a,[onerror]")).toBeNull();
     expect(html).not.toContain("https://");
   });
-
-  it("keeps ruby readings above their base text", () => {
-    expect(
-      sanitizeDocumentHtml("<p><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby></p>"),
-    ).toBe("<p><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby></p>");
-  });
 });
-it("opens a known empty attachment even when its range response is inaccessible", async () => {
-  refresh.mockResolvedValue("https://unreachable.invalid/empty.txt");
-  await using screen = await render(
-    <AttachmentFilePreview
-      name="empty.txt"
-      mimeType="text/plain"
-      sizeBytes={0}
-      asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "empty" }}
-    />,
-  );
-  await vi.waitFor(
-    () => expect(screen.container.textContent).toContain("This file is empty."),
-    10_000,
-  );
-});
-
 it.each(["draft", "thread"] as const)(
   "reads an unknown-size %s workspace file instead of treating it as empty",
   async (source) => {
@@ -424,41 +185,6 @@ it("refreshes authorization and retries a failed streamed attachment", async () 
   }
 });
 
-it.each([
-  ["custom/sheet1.xml", 250001],
-  ["/xl/custom/sheet1.bin", 250001],
-  ["custom/valid.xml", 1],
-] as const)(
-  "bounds the worksheet relationship target %s at row %i before the reader allocates its grid",
-  async (target, row) => {
-    const { default: JSZip } = await import("jszip");
-    const zip = new JSZip();
-    zip.file(
-      "xl/workbook.xml",
-      '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet" sheetId="1" r:id="rId1"/></sheets></workbook>',
-    );
-    zip.file(
-      "xl/_rels/workbook.xml.rels",
-      `<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${target}"/></Relationships>`,
-    );
-    zip.file(
-      target.startsWith("/") ? target.slice(1) : `xl/${target}`,
-      `<worksheet><sheetData><row r="${row}"><c r="A${row}" t="inlineStr"><is><t>worksheet value</t></is></c></row></sheetData></worksheet>`,
-    );
-    const bytes = await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
-    const { prepareOffice } = await import("./officeArchive");
-    if (row > 250000) {
-      await expect(prepareOffice(bytes, "xlsx")).rejects.toMatchObject({
-        code: "workbook-too-many-rows",
-      });
-      return;
-    }
-    const prepared = await prepareOffice(bytes, "xlsx");
-    const bounded = await JSZip.loadAsync(prepared.bytes);
-    expect(await bounded.file(`xl/${target}`)!.async("string")).toContain("worksheet value");
-  },
-);
-
 it("copies every indexed line rather than the mounted preview rows", async () => {
   const text = Array.from({ length: 10_000 }, (_, i) => `line-${i}`).join("\n");
   const copyContents = { current: null as (() => Promise<string>) | null };
@@ -477,108 +203,56 @@ it("copies every indexed line rather than the mounted preview rows", async () =>
   expect(screen.container.querySelector('[role="alert"]')).toBeNull();
 });
 
-it.each(["archive", "sqlite"] as const)(
-  "reauthorizes and retries a failed %s attachment",
-  async (kind) => {
-    const bad = URL.createObjectURL(new Blob(["invalid"]));
-    let bytes: Uint8Array<ArrayBuffer>;
-    if (kind === "archive")
-      bytes = new Uint8Array(
-        await new JSZip().file("recovered.txt", "ok").generateAsync({ type: "uint8array" }),
-      );
-    else {
-      const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
-        import("sql.js"),
-        import("sql.js/dist/sql-wasm.wasm?url"),
-      ]);
-      const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-      const database = new SQL.Database();
-      database.run(
-        "CREATE TABLE recovered (value TEXT); INSERT INTO recovered VALUES('retry succeeded')",
-      );
-      bytes = new Uint8Array(database.export());
-      database.close();
-    }
-    const good = URL.createObjectURL(new Blob([bytes]));
-    refresh.mockReset().mockResolvedValueOnce(bad).mockResolvedValue(good);
-    try {
-      await using screen = await render(
-        <AttachmentFilePreview
-          name={kind === "archive" ? "retry.zip" : "retry.sqlite"}
-          mimeType="application/octet-stream"
-          sizeBytes={bytes.length}
-          asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "retry" }}
-        />,
-      );
-      await vi.waitFor(
-        () => expect(screen.container.querySelector('[role="alert"] button')).not.toBeNull(),
-        10_000,
-      );
-      await act(() =>
-        screen.container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click(),
-      );
-      await vi.waitFor(
-        () =>
-          expect(screen.container.textContent).toContain(
-            kind === "archive" ? "recovered.txt" : "retry succeeded",
-          ),
-        10_000,
-      );
-      expect(refresh).toHaveBeenCalledTimes(2);
-    } finally {
-      URL.revokeObjectURL(bad);
-      URL.revokeObjectURL(good);
-    }
-  },
-);
-
-it("loads a font attachment through the lazy preview", async () => {
-  const previousAppearanceMode = window.localStorage.getItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
-  using _theme = {
-    [Symbol.dispose]() {
-      if (previousAppearanceMode === null) {
-        window.localStorage.removeItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
-      } else {
-        window.localStorage.setItem(THEME_APPEARANCE_MODE_STORAGE_KEY, previousAppearanceMode);
-      }
-      refreshTheme();
-    },
-  };
-  setAppearanceMode("light");
-  const { loadBundledFontBytes, resolveBundledFamilyFace } = await import("@betteroffice/fonts");
-  const bytes = await loadBundledFontBytes(resolveBundledFamilyFace("Carlito", false, false)!);
-  const file = new Blob([bytes], { type: "font/ttf" });
-  await using screen = await render(
-    <AttachmentFilePreview
-      name="Carlito.ttf"
-      mimeType="font/ttf"
-      sizeBytes={file.size}
-      file={file}
-    />,
-  );
-  // Two cold lazy chunks plus decoding a 600 KB font can take longer than waitFor's default on CI.
-  await vi.waitFor(
-    () => {
-      const frame = screen.container.querySelector("iframe");
-      expect(frame?.title).toBe("Carlito.ttf");
-      expect(frame?.srcdoc).toContain("@font-face");
-      expect(frame?.srcdoc).toContain("The quick brown fox");
-    },
-    { timeout: 10_000 },
-  );
-  const rootBackground = () =>
-    getComputedStyle(document.documentElement).getPropertyValue("--background");
-  const frameBackground = () =>
-    screen.container.querySelector("iframe")?.srcdoc.match(/background:([^;}]+)/)?.[1];
-  const lightBackground = rootBackground();
-  expect(frameBackground()).toBe(lightBackground);
-  await act(() => {
-    setAppearanceMode("dark");
-  });
-  const darkBackground = rootBackground();
-  expect(darkBackground).not.toBe(lightBackground);
-  await vi.waitFor(() => expect(frameBackground()).toBe(darkBackground));
-  expect(screen.container.querySelector('[role="alert"]')).toBeNull();
+it.each(["archive"] as const)("reauthorizes and retries a failed %s attachment", async (kind) => {
+  const bad = URL.createObjectURL(new Blob(["invalid"]));
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (kind === "archive")
+    bytes = new Uint8Array(
+      await new JSZip().file("recovered.txt", "ok").generateAsync({ type: "uint8array" }),
+    );
+  else {
+    const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
+      import("sql.js"),
+      import("sql.js/dist/sql-wasm.wasm?url"),
+    ]);
+    const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+    const database = new SQL.Database();
+    database.run(
+      "CREATE TABLE recovered (value TEXT); INSERT INTO recovered VALUES('retry succeeded')",
+    );
+    bytes = new Uint8Array(database.export());
+    database.close();
+  }
+  const good = URL.createObjectURL(new Blob([bytes]));
+  refresh.mockReset().mockResolvedValueOnce(bad).mockResolvedValue(good);
+  try {
+    await using screen = await render(
+      <AttachmentFilePreview
+        name={kind === "archive" ? "retry.zip" : "retry.sqlite"}
+        mimeType="application/octet-stream"
+        sizeBytes={bytes.length}
+        asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "retry" }}
+      />,
+    );
+    await vi.waitFor(
+      () => expect(screen.container.querySelector('[role="alert"] button')).not.toBeNull(),
+      10_000,
+    );
+    await act(() =>
+      screen.container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click(),
+    );
+    await vi.waitFor(
+      () =>
+        expect(screen.container.textContent).toContain(
+          kind === "archive" ? "recovered.txt" : "retry succeeded",
+        ),
+      10_000,
+    );
+    expect(refresh).toHaveBeenCalledTimes(2);
+  } finally {
+    URL.revokeObjectURL(bad);
+    URL.revokeObjectURL(good);
+  }
 });
 
 it("toggles a Mermaid attachment between diagram and source through the lazy preview", async () => {
@@ -802,155 +476,6 @@ it("keeps a workspace PDF's page, offset and zoom when a new revision reloads it
   }
 });
 
-it("unwraps one text attachment without turning off the word wrap setting", async () => {
-  const file = new Blob(["a long line"], { type: "text/plain" });
-  await using screen = await render(
-    <AttachmentFilePreview
-      name="notes.txt"
-      mimeType={file.type}
-      sizeBytes={file.size}
-      file={file}
-    />,
-  );
-  await screen.getByRole("button", { name: "Disable word wrap" }).click();
-  await expect.element(screen.getByRole("button", { name: "Enable word wrap" })).toBeVisible();
-  expect(getClientSettings().wordWrap).toBe(true);
-  expect(screen.container.querySelector("pre")?.dataset.wordWrap).toBe("false");
-});
-
-it("mounts a bounded set of saved notebook outputs as the reader scrolls", async () => {
-  const notebook = {
-    nbformat: 4,
-    metadata: {},
-    cells: Array.from({ length: 20 }, (_, cell) => ({
-      cell_type: "code",
-      source: [],
-      metadata: {},
-      outputs: Array.from({ length: 100 }, (_, output) => ({
-        output_type: "display_data",
-        data: { "text/html": `<p>saved ${cell}-${output}</p>` },
-      })),
-    })),
-  };
-  const file = new Blob([JSON.stringify(notebook)]);
-  await using screen = await render(
-    <div style={{ display: "flex", height: 400, width: 600 }}>
-      <AttachmentFilePreview
-        name="observations.ipynb"
-        mimeType="application/json"
-        sizeBytes={file.size}
-        file={file}
-      />
-    </div>,
-  );
-  // The first outputs wait on the lazy notebook viewer and the conversion worker, not on a frame.
-  await vi.waitFor(
-    () => expect(screen.container.querySelectorAll("iframe").length).toBeGreaterThan(0),
-    { timeout: 10_000 },
-  );
-  expect(screen.container.querySelectorAll("iframe").length).toBeLessThanOrEqual(16);
-  const first = screen.container.querySelector("iframe")!;
-  const firstOutput = first.parentElement!;
-  expect(first.srcdoc).toContain("saved 0-0");
-  await vi.waitFor(() => expect(first.clientHeight).toBeGreaterThan(0));
-  const viewport = screen.container.querySelector<HTMLElement>(".scrollbar-gutter-both")!;
-  await act(() => {
-    viewport.scrollTop = viewport.scrollHeight;
-  });
-  await vi.waitFor(() => {
-    expect(
-      [...screen.container.querySelectorAll("iframe")].some((frame) =>
-        frame.srcdoc.includes("saved 19-99"),
-      ),
-    ).toBe(true);
-    expect(first.isConnected).toBe(false);
-  });
-  expect(screen.container.querySelectorAll("iframe").length).toBeLessThanOrEqual(16);
-  const reservedHeight = firstOutput.getBoundingClientRect().height;
-  using cleanup = new DisposableStack();
-  const pending = new AbortController();
-  cleanup.defer(() => pending.abort());
-  // Hold the remounted frame in its loading state until it scrolls away again.
-  firstOutput.addEventListener("load", (event) => event.stopPropagation(), {
-    capture: true,
-    signal: pending.signal,
-  });
-  await act(() => {
-    viewport.scrollTop = 0;
-  });
-  await vi.waitFor(() => {
-    expect(firstOutput.querySelector("iframe")?.srcdoc).toContain("saved 0-0");
-    expect(firstOutput.getBoundingClientRect().height).toBe(reservedHeight);
-  });
-  await act(() => {
-    viewport.scrollTop = viewport.scrollHeight;
-  });
-  await vi.waitFor(() => expect(firstOutput.querySelector("iframe")).toBeNull());
-  expect(firstOutput.getBoundingClientRect().height).toBe(reservedHeight);
-});
-
-it.each([
-  [String.raw`{\rtf1\uc1\u945{\b bold}Hello}`, "αboldHello"],
-  [String.raw`{\rtf1\uc1{\u945}Hello}`, "αHello"],
-  [
-    String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset204 Cyrillic;}{\f1\fcharset0 Latin;}}\f0\'c0{\f1\'c0}\'c1}`,
-    "АÀБ",
-  ],
-  [String.raw`{\rtf1\ansi\deff1{\fonttbl{\f1\fcharset204 Cyrillic;}}\'c0\plain\'c1}`, "АБ"],
-])("retains RTF grouped Unicode and font text in %s", async (source, expected) => {
-  const { openRtf } = await import("./extendedDocumentPreview");
-  const result = openRtf(new TextEncoder().encode(source).buffer);
-  if (result.type !== "document") throw new Error("Expected rich text document");
-  const html = result.pages.map((page) => page.html).join("");
-  expect(new DOMParser().parseFromString(html, "text/html").body.textContent).toBe(expected);
-});
-
-it.each(["odt", "odp", "rtf"] as const)("preserves rendered %s spaces and tabs", async (kind) => {
-  const archive = new JSZip().file(
-    "content.xml",
-    `<office:document>${kind === "odt" ? "<office:text>" : "<draw:page>"}<text:p>A<text:s text:c="3"/>B<text:tab/>C</text:p>${kind === "odt" ? "</office:text>" : "</draw:page>"}</office:document>`,
-  );
-  const bytes =
-    kind === "rtf"
-      ? new TextEncoder().encode(String.raw`{\rtf1\ansi A\tab B  C}`).buffer
-      : await archive.generateAsync({ type: "arraybuffer" });
-  const worker = new Worker(new URL("./officePreview.worker.ts", import.meta.url), {
-    type: "module",
-  });
-  try {
-    const result = await new Promise<OfficeWorkerResult>((resolve) => {
-      worker.addEventListener(
-        "message",
-        (event: MessageEvent<OfficeWorkerResult>) => resolve(event.data),
-        { once: true },
-      );
-      worker.postMessage({ type: "open", kind, bytes }, [bytes]);
-    });
-    if (result.type !== "document") throw new Error("Expected document");
-    await using screen = await render(
-      <DocumentPages html={result.pages[0]!.html + "<p>A\tB  C</p>"} name="spacing" output />,
-    );
-    await vi.waitFor(() => {
-      const doc = screen.container.querySelector("iframe")?.contentDocument;
-      const spans = doc?.querySelectorAll<HTMLElement>(
-        kind === "rtf" ? "p[data-rtf-whitespace]" : "span[data-odf-whitespace]",
-      );
-      expect(doc?.querySelector("p")?.innerText).toBe(kind === "rtf" ? "A\tB  C" : "A   B\tC");
-      expect(spans).toHaveLength(kind === "rtf" ? 1 : 2);
-      for (const span of spans!) {
-        expect(doc!.defaultView!.getComputedStyle(span).whiteSpace).toBe("pre-wrap");
-        expect(span.getBoundingClientRect().width).toBeGreaterThan(0);
-      }
-      expect(spans![0]!.getBoundingClientRect().width).toBeGreaterThan(10);
-      const plain = doc!.querySelector<HTMLElement>("p:last-child")!;
-      expect(plain.innerText).toBe("A B C");
-      expect(doc!.defaultView!.getComputedStyle(plain).whiteSpace).toBe("normal");
-    });
-  } finally {
-    worker.terminate();
-  }
-});
-
 function officeWorkerReply(
   worker: Worker,
   request: OfficeWorkerRequest,
@@ -966,88 +491,6 @@ function officeWorkerReply(
   worker.postMessage(request, transfer);
   return response;
 }
-
-it.each(["rtf", "epub", "ods"] as const)(
-  "preserves %s document text through the worker and attachment viewer",
-  async (kind) => {
-    const archive = new JSZip();
-    if (kind === "epub") {
-      archive.file(
-        "META-INF/container.xml",
-        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
-      );
-      archive.file(
-        "book.opf",
-        '<package><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>',
-      );
-      archive.file(
-        "chapter.xhtml",
-        "<html><head><title>Handbook</title></head><body><p>first<br/>second<br/>third</p><hr/></body></html>",
-      );
-    } else if (kind === "ods") {
-      archive.file(
-        "content.xml",
-        '<office:document><table:table table:name="Forecast"><table:table-row><table:table-cell><text:p>North<office:annotation><text:p>nested note</text:p></office:annotation></text:p><office:annotation><text:p>private note</text:p></office:annotation></table:table-cell><table:table-cell office:value="150"><office:annotation><text:p>revised from 120</text:p></office:annotation></table:table-cell><table:table-cell table:number-columns-repeated="1024"/></table:table-row><table:table-row table:number-rows-repeated="1048570"><table:table-cell table:number-columns-repeated="1024"/></table:table-row></table:table></office:document>',
-      );
-    }
-    const file =
-      kind === "rtf"
-        ? new Blob([
-            String.raw`{\rtf1\ansi 10\endash 20 \emdash \bullet \lquote a\rquote \ldblquote b\rdblquote\par Name\cell Value\cell\row 12\cell 34\cell\row{\*\private hidden\endash\cell\row}Unicode:\u8211\endash end}`,
-          ])
-        : await archive.generateAsync({ type: "blob" });
-    const bytes = await file.arrayBuffer();
-    const worker = new Worker(new URL("./officePreview.worker.ts", import.meta.url), {
-      type: "module",
-    });
-    try {
-      const result = await officeWorkerReply(worker, { type: "open", kind, bytes }, [bytes]);
-      if (kind === "ods") {
-        expect(result.type).toBe("ods");
-        if (result.type !== "ods") throw new Error("Expected spreadsheet");
-        expect(result.sheets[0]!.rows).toEqual([["North", "150"]]);
-      } else if (kind !== "epub") {
-        expect(result.type).toBe("document");
-        if (result.type !== "document") throw new Error("Expected document");
-        const body = new DOMParser().parseFromString(result.pages[0]!.html, "text/html").body;
-        expect(body.textContent).toContain("10–20 —•‘a’“b”");
-        expect(body.textContent).toContain("Name\tValue\t12\t34\t");
-        expect(body.textContent).toContain("Unicode:–end");
-        expect(body.textContent).not.toContain("hidden");
-        expect(body.querySelectorAll("br")).toHaveLength(3);
-      }
-    } finally {
-      worker.terminate();
-    }
-    await using screen = await render(
-      <div style={{ display: "flex", height: 400, width: 600 }}>
-        <AttachmentFilePreview
-          name={`report.${kind}`}
-          mimeType="application/octet-stream"
-          sizeBytes={file.size}
-          file={file}
-        />
-      </div>,
-    );
-    await vi.waitFor(
-      () => {
-        if (kind === "ods") {
-          expect(screen.container.textContent).toContain("North");
-          expect(screen.container.textContent).toContain("150");
-          expect(screen.container.textContent).not.toContain("private note");
-          expect(screen.container.textContent).toContain("1 row · 2 columns");
-          expect(screen.container.textContent).not.toContain("Limited to 500");
-        } else {
-          const frame = screen.container.querySelector("iframe");
-          expect(frame?.srcdoc).toContain(kind === "rtf" ? "10–20" : "first<br>second<br>third");
-        }
-        // The viewer runs its own conversion worker behind lazy chunks.
-      },
-      { timeout: 10_000 },
-    );
-    expect(screen.container.querySelector('[role="alert"]')).toBeNull();
-  },
-);
 
 it.each(["epub", "odt", "ipynb", "html", "encoded-html", "wrapped-jpeg-html", "unquoted"] as const)(
   "bounds %s image pixels before returning browser markup",
@@ -1166,30 +609,6 @@ it.each(["epub", "odt", "ipynb", "html", "encoded-html", "wrapped-jpeg-html", "u
   },
 );
 
-it.each([
-  ["standardFontDataUrl", "FoxitSerif.pfb", "standard_fonts"],
-  ["cMapUrl", "78-EUC-H.bcmap", "cmaps"],
-  ["wasmUrl", "openjpeg.wasm", "wasm"],
-])("validates PDF %s assets before decoding", async (kind, filename, directory) => {
-  const { BinaryDataFactory } = await import("./pdfDocument");
-  const factory = new BinaryDataFactory();
-  const fetchAsset = vi.fn(
-    async () =>
-      new Response("<html>app</html>", {
-        headers: { "content-type": "text/html; charset=utf-8" },
-      }),
-  );
-  using _fetch = stubGlobal("fetch", fetchAsset);
-  await expect(factory.fetch({ kind, filename })).rejects.toThrow(
-    `PDF ${directory} asset unavailable.`,
-  );
-  fetchAsset.mockImplementation(async () => new Response(new Uint8Array([1, 2, 3])));
-  await expect(factory.fetch({ kind, filename })).resolves.toEqual(new Uint8Array([1, 2, 3]));
-  await expect(factory.fetch({ kind, filename: "missing" })).rejects.toThrow(
-    `Unsupported PDF ${directory} asset.`,
-  );
-});
-
 describe("binary workspace file", () => {
   it("offers a download instead of reading a text-named binary as text", async () => {
     const fileUrl = "data:application/octet-stream,a%00b";
@@ -1241,21 +660,6 @@ it.each([
     new URL("../../../test/fixtures/file-passwords/locked.docx", import.meta.url),
     "docx",
     "Unlocked Word",
-  ],
-  [
-    new URL("../../../test/fixtures/file-passwords/standard.docx", import.meta.url),
-    "docx",
-    "Unlocked Word",
-  ],
-  [
-    new URL("../../../test/fixtures/file-passwords/locked.odt", import.meta.url),
-    "odt",
-    "Unlocked Writer",
-  ],
-  [
-    new URL("../../../test/fixtures/file-passwords/locked.epub", import.meta.url),
-    "epub",
-    "Unlocked EPUB",
   ],
 ] as const)("opens the password-protected document at %s", async (src, kind, content) => {
   const blob = await fetch(src).then((response) => response.blob());

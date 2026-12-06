@@ -1,11 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
 // Runs CI's fast checks for this branch's changes: format and lint of the
-// changed files, knip, generated GraphQL operations, rendered icon inputs,
-// typecheck of the affected packages and their dependents, the test files
-// beside the changed files, and the cross-file checks those miss (agent context
-// budget, React Compiler coverage of the changed client files). A dependency
-// change also gets the unused-patch install check below. CI still runs the full
-// test suites and the jobs listed in the summary.
+// changed files, knip, generated GraphQL operations, rendered icon inputs, i18n
+// catalogs, typecheck of the affected packages and their dependents, the test
+// files beside the changed files, and the cross-file checks those miss (agent
+// context budget, React Compiler coverage of the changed client files). A
+// dependency change also gets the unused-patch install check below. CI still
+// runs the full test suites and the jobs listed in the summary.
 //
 //   vp run check:changed                  compare against the merge base with origin/main
 //   vp run check:changed <ref>            compare against the merge base with <ref>
@@ -284,7 +284,9 @@ const compilerCoverage = compilerApps.length > 0 && {
 
 // Suites written for `node --test` register nothing with Vitest, which then fails them.
 const nodeTests = [...tests].filter((file) =>
-  /from ["']node:test["']/.test(NodeFS.readFileSync(NodePath.join(root, file), "utf8")),
+  /^import[^\n]*from ["']node:test["']/m.test(
+    NodeFS.readFileSync(NodePath.join(root, file), "utf8"),
+  ),
 );
 const vitestTests = [...tests].filter((file) => !nodeTests.includes(file));
 
@@ -402,6 +404,12 @@ const iconInputs = files.some(
   (file) => file.startsWith("apps/marketing/src/lib/boltComputer/") || file.startsWith("assets/"),
 );
 
+// CI's Lint job checks the GT catalogs, which gt generates from these apps and the
+// packages they depend on.
+const runI18n = ["@supaterm/desktop", "@supaterm/mobile", "@supaterm/web"].some((app) =>
+  affected.includes(app),
+);
+
 const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
 const typecheckWorkers = Math.min(concurrency, affected.length);
 const steps = [
@@ -418,6 +426,7 @@ const steps = [
     args: ["run", "--filter", `./${dir}`, "generate", "--check"],
   })),
   iconInputs && { name: "icon inputs", args: ["run", "icons:check-inputs"] },
+  runI18n && { name: "i18n", args: ["run", "i18n:check"] },
   affected.length > 0 && {
     name: `typecheck (${affected.length} packages${everything ? ", all" : ""})`,
     // `effect-tsgo tsrs --noEmit` writes nothing another package reads, so dependency order

@@ -1,5 +1,5 @@
 import type { OfficePreviewKind } from "@supaterm/shared/filePreview";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 
@@ -11,9 +11,15 @@ export function OfficeFilePreview(props: {
   readonly kind: OfficePreviewKind;
   readonly sizeBytes?: number;
 }) {
+  const [loadAnyway, setLoadAnyway] = useState(false);
   return (
     <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeViewer key={JSON.stringify([props.src, props.kind, props.sizeBytes])} {...props} />
+      <OfficeViewer
+        key={JSON.stringify([props.src, props.kind, props.sizeBytes, loadAnyway])}
+        {...props}
+        allowLargeFile={loadAnyway}
+        onLoadAnyway={() => setLoadAnyway(true)}
+      />
     </Suspense>
   );
 }

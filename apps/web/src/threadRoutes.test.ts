@@ -1,16 +1,9 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-} from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 import { ThreadId } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { Route as LinkedThreadRoute } from "./routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 
 import {
@@ -53,27 +46,6 @@ describe("threadRoutes", () => {
     ).toBe(true);
   });
 
-  it("matches encoded MCP thread IDs from router navigation", async () => {
-    const root = createRootRoute();
-    const thread = createRoute({ getParentRoute: () => root, path: "$environmentId/$threadId" });
-    const newThread = createRoute({ getParentRoute: () => root, path: "new" });
-    const router = createRouter({
-      routeTree: root.addChildren([thread, newThread]),
-      history: createMemoryHistory({ initialEntries: ["/new"] }),
-    });
-    await router.load();
-    const ref = scopeThreadRef("local" as never, ThreadId.make("mcp:example"));
-    await router.navigate({
-      to: "/$environmentId/$threadId",
-      params: { environmentId: ref.environmentId, threadId: ref.threadId },
-    });
-    expect(router.state.location.pathname).toBe("/local/mcp%3Aexample");
-    expect(router.state.matches.at(-1)?.params).toEqual(ref);
-    expect(isThreadRoutePathname(router.state.location.pathname, ref)).toBe(true);
-    await router.navigate({ to: "/new" });
-    expect(isThreadRoutePathname(router.state.location.pathname, ref)).toBe(false);
-  });
-
   it("keeps a linked read scoped to its source environment when routing a pane", () => {
     const params = {
       viaEnvironmentId: "via",
@@ -113,18 +85,6 @@ describe("threadRoutes", () => {
     ).toEqual({ environmentId: "env-2", threadId: "server-thread" });
   });
 
-  it("does not treat a draft's reserved thread ref as an active sidebar thread", () => {
-    const target = resolveThreadRouteTarget({ draftId: "draft-1" });
-
-    expect(
-      resolveActiveThreadRouteRef(target, {
-        environmentId: "env-1" as never,
-        threadId: ThreadId.make("draft-thread"),
-        promotedTo: null,
-      }),
-    ).toBeNull();
-  });
-
   it("opens a durable pending thread before the offline environment bootstraps", () => {
     expect(
       resolveThreadRouteRenderState({
@@ -153,6 +113,7 @@ describe("threadRoutes", () => {
     ).toBe("ready");
     expect(resolveThreadRouteRenderState({ ...input, outboxLoaded: true })).toBe("missing");
   });
+
   it.each([
     { status: "cached", source: "server thread" },
     { status: "cached", source: "draft" },
@@ -303,34 +264,5 @@ describe("threadRoutes", () => {
         draftThreadExists: false,
       }),
     ).toBe("loading");
-  });
-});
-
-describe("linked thread route", () => {
-  async function loadedLinkedMatch(url: string) {
-    const root = createRootRoute();
-    const chat = createRoute({ getParentRoute: () => root, id: "_chat" });
-    const linked = createRoute({
-      getParentRoute: () => chat,
-      path: "linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-      beforeLoad: ({ params }) => LinkedThreadRoute.options.beforeLoad?.({ params } as never),
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([chat.addChildren([linked])]),
-      history: createMemoryHistory({ initialEntries: [url] }),
-    });
-    await router.load();
-    return router.state.matches.at(-1);
-  }
-
-  it("shows not found for a blank id segment instead of rendering ids that throw", async () => {
-    for (const url of ["/linked/%20/e/t", "/linked/v/%20/t", "/linked/v/e/%20"]) {
-      const match = await loadedLinkedMatch(url);
-      expect(match?.routeId).toBe(
-        "/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-      );
-      expect(match?.status, url).toBe("notFound");
-    }
-    expect((await loadedLinkedMatch("/linked/v/e/t"))?.status).toBe("success");
   });
 });

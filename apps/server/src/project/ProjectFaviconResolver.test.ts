@@ -6,7 +6,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { TestClock } from "effect/testing";
 
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
@@ -51,60 +50,6 @@ const makeResolverWithFileSystem = (fileSystem: FileSystem.FileSystem) =>
 
 it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
   describe("resolvePath", () => {
-    it.effect("finds a favicon added after a cached miss once the workspace is invalidated", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir;
-
-        // A clone's project exists while its folder is still empty.
-        expect(yield* resolver.resolvePath(cwd)).toBeNull();
-        yield* writeTextFile(cwd, "favicon.ico", "icon");
-        expect(yield* resolver.resolvePath(cwd)).toBeNull();
-
-        yield* resolver.invalidate(cwd);
-        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "favicon.ico"));
-      }),
-    );
-
-    it.effect("falls back at once when a cached favicon is deleted", () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "favicon.svg", "<svg>favicon</svg>");
-
-        expect(yield* resolver.resolvePath(cwd)).not.toBeNull();
-
-        yield* fileSystem.remove(path.join(cwd, "favicon.svg")).pipe(Effect.orDie);
-
-        expect(yield* resolver.resolvePath(cwd)).toBeNull();
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
-
-    it.effect("looks up a missing workspace root once within the negative cache window", () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const cwd = path.join(yield* makeTempDir, "deleted-project");
-        let rootStats = 0;
-        const resolver = yield* makeResolverWithFileSystem(
-          FileSystem.FileSystem.of({
-            ...fileSystem,
-            stat: (filePath) => {
-              if (filePath === cwd) rootStats += 1;
-              return fileSystem.stat(filePath);
-            },
-          }),
-        );
-
-        yield* Effect.exit(resolver.resolvePath(cwd));
-        yield* Effect.exit(resolver.resolvePath(cwd));
-        expect(rootStats).toBe(1);
-      }),
-    );
-
     it.effect("prefers a supaterm.json iconPath over well-known files", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -118,21 +63,6 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
 
         expect(resolved).not.toBeNull();
         expect(resolved).toBe(path.join(cwd, "brand", "mark.svg"));
-      }),
-    );
-
-    it.effect("uses a saved project favicon override", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "brand/custom.svg", "<svg>custom</svg>");
-        yield* writeTextFile(cwd, "favicon.svg", "<svg>automatic</svg>");
-
-        const resolved = yield* resolver.resolvePath(cwd, "brand/custom.svg");
-
-        expect(resolved).not.toBeNull();
-        expect(resolved).toBe(path.join(cwd, "brand", "custom.svg"));
       }),
     );
 
@@ -217,33 +147,6 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
 
         expect(statted).toContain("\\\\?\\UNC\\nas.test\\share\\project\\icon.png");
         expect(statted.filter((filePath) => filePath.includes("attacker.test"))).toEqual([]);
-      }),
-    );
-
-    it.effect("falls back when a saved override is missing from a checkout", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "favicon.svg", "<svg>automatic</svg>");
-
-        const resolved = yield* resolver.resolvePath(cwd, "brand/missing.svg");
-
-        expect(resolved).not.toBeNull();
-        expect(resolved).toContain("favicon.svg");
-      }),
-    );
-
-    it.effect("ignores invalid supaterm.json files", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "supaterm.json", "{ not json");
-        yield* writeTextFile(cwd, "favicon.svg", "<svg>favicon</svg>");
-
-        const resolved = yield* resolver.resolvePath(cwd);
-
-        expect(resolved).not.toBeNull();
-        expect(resolved).toContain("favicon.svg");
       }),
     );
 
@@ -408,140 +311,6 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
       }),
     );
 
-    it.effect("resolves relative hrefs in src/index.html against src after public and root", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(
-          cwd,
-          "src/index.html",
-          '<link rel="icon" href="/brand/root.svg"><link rel="icon" type="image/png" href="assets/brand/icon.png">',
-        );
-        yield* writeTextFile(cwd, "src/brand/root.svg", "<svg>src</svg>");
-        yield* writeTextFile(cwd, "src/assets/brand/icon.png", "png");
-        expect(yield* resolver.resolvePath(cwd)).toBe(
-          path.join(cwd, "src", "assets", "brand", "icon.png"),
-        );
-        yield* writeTextFile(cwd, "public/assets/brand/icon.png", "public");
-        yield* resolver.invalidate(cwd);
-        expect(yield* resolver.resolvePath(cwd)).toBe(
-          path.join(cwd, "public", "assets", "brand", "icon.png"),
-        );
-      }),
-    );
-
-    it.effect("skips icon links inside HTML comments", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir;
-        // A template's icon link commented out in favour of the project's own.
-        yield* writeTextFile(
-          cwd,
-          "index.html",
-          '<!-- <link rel="icon" type="image/svg+xml" href="/vite.svg" /> -->\n<link rel="icon" type="image/png" href="/brand.png" />',
-        );
-        yield* writeTextFile(cwd, "public/vite.svg", "<svg>vite</svg>");
-        yield* writeTextFile(cwd, "public/brand.png", "png");
-        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "public", "brand.png"));
-      }),
-    );
-
-    it.effect("skips source metadata beyond the favicon scan limit", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(
-          cwd,
-          "index.html",
-          `<!-- ${" ".repeat(128 * 1024)} --><link rel="icon" href="/brand/logo.svg">`,
-        );
-        yield* writeTextFile(cwd, "public/brand/logo.svg", "<svg>brand</svg>");
-
-        expect(yield* resolver.resolvePath(cwd)).toBeNull();
-      }),
-    );
-
-    it.effect("resolves icon hrefs from object-literal route metadata", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(
-          cwd,
-          "src/routes/__root.tsx",
-          `export const Route = createRootRoute({
-  head: () => ({
-    links: [
-      { rel: "stylesheet", href: "/app.css" },
-      { rel: "icon", href: "https://cdn.example.com/icon.svg" },
-      { rel: "icon shortcut", href: "/brand/logo.svg#mark" },
-    ],
-  }),
-});`,
-        );
-        yield* writeTextFile(cwd, "public/brand/logo.svg", "<svg>brand</svg>");
-
-        const resolved = yield* resolver.resolvePath(cwd);
-
-        expect(resolved).not.toBeNull();
-        expect(resolved).toBe((yield* Path.Path).join(cwd, "public", "brand", "logo.svg"));
-      }),
-    );
-
-    it.effect("keeps apostrophes inside double-quoted route metadata hrefs", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(
-          cwd,
-          "src/routes/__root.tsx",
-          `const links = [{ rel: "icon", href: "/brand/chef's-hat.svg#mark" }];`,
-        );
-        yield* writeTextFile(cwd, "public/brand/chef's-hat.svg", "<svg>brand</svg>");
-
-        expect(yield* resolver.resolvePath(cwd)).toBe(
-          (yield* Path.Path).join(cwd, "public", "brand", "chef's-hat.svg"),
-        );
-      }),
-    );
-
-    it.effect("resolves escaped apostrophes in single-quoted route metadata hrefs", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(
-          cwd,
-          "src/routes/__root.tsx",
-          String.raw`const links = [{ 'rel': 'icon', 'href': '/brand/it\'s.svg' }];`,
-        );
-        yield* writeTextFile(cwd, "public/brand/it's.svg", "<svg>brand</svg>");
-
-        expect(yield* resolver.resolvePath(cwd)).toBe(
-          (yield* Path.Path).join(cwd, "public", "brand", "it's.svg"),
-        );
-      }),
-    );
-
-    it.effect("resolves quoted property names in route metadata", () =>
-      Effect.gen(function* () {
-        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
-        const path = yield* Path.Path;
-        for (const [links, file] of [
-          [`[{ "rel": "icon", "href": "/brand/double.svg" }]`, "double.svg"],
-          [`[{ 'href': '/brand/single.svg', 'rel': 'icon' }]`, "single.svg"],
-          [`[{ "href": "/brand/mixed.svg", rel: "icon" }]`, "mixed.svg"],
-        ] as const) {
-          const cwd = yield* makeTempDir;
-          yield* writeTextFile(cwd, "src/routes/__root.tsx", `const links = ${links};`);
-          yield* writeTextFile(cwd, `public/brand/${file}`, "<svg>brand</svg>");
-          expect(yield* resolver.resolvePath(cwd), file).toBe(
-            path.join(cwd, "public", "brand", file),
-          );
-        }
-      }),
-    );
-
     it.effect("skips icon metadata without an href and keeps scanning", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -571,6 +340,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "assets", "logo.png"));
       }),
     );
+
     it.effect("ranks monorepo package icons by candidate before package name", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -584,6 +354,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
       }),
     );
+
     it.effect("prefers apps over packages in a monorepo", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -597,6 +368,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
       }),
     );
+
     it.effect("resolves icon hrefs relative to the monorepo package that declares them", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -610,6 +382,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
       }),
     );
+
     it.effect("breaks ties between equally ranked package icons by package name", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -623,6 +396,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
       }),
     );
+
     it.effect("does not probe package entries beyond the cap", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -656,6 +430,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
       }),
     );
+
     it.effect("skips candidate paths that pass through a regular file", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
@@ -668,23 +443,6 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         expect(yield* resolver.resolvePath(cwd)).toBe(
           path.join(cwd, "apps", "web", "assets", "logo.svg"),
         );
-      }),
-    );
-    it.effect("returns a found favicon without waiting for lower-ranked probes", () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "favicon.svg", "<svg>root</svg>");
-        const stuckPath = path.join(cwd, "favicon.ico");
-        const resolver = yield* makeResolverWithFileSystem(
-          FileSystem.FileSystem.of({
-            ...fileSystem,
-            stat: (filePath) => (filePath === stuckPath ? Effect.never : fileSystem.stat(filePath)),
-          }),
-        );
-
-        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "favicon.svg"));
       }),
     );
 

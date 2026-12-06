@@ -230,9 +230,9 @@ export const layerLinkingEnvironment = <E = never>(
   PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
     Layer.provideMerge(database),
+    Layer.provideMerge(secrets),
     Layer.provide(
       Layer.mergeAll(
-        secrets,
         FetchHttpClient.layer,
         RelayCompanion.layer(),
         ManagedPolicy.layerTest(policy),
