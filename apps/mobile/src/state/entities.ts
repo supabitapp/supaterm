@@ -198,11 +198,6 @@ export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(environmentThreadShells.threadShellsAtom);
 }
 
-/** Tasks linked environments run for a listed thread, by thread key; lists show them under it. */
-export function useDelegatedUnderParent(): ReadonlySet<string> {
-  return useAtomValue(environmentThreadShells.delegatedUnderParentAtom);
-}
-
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
 export function useVisibleThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(environmentThreadShells.visibleThreadShellsAtom);

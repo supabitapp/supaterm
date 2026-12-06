@@ -1,6 +1,5 @@
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
 

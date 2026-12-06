@@ -98,7 +98,7 @@ const readyProvider = (
   checkedAt: "2026-03-17T19:12:28.000Z",
   models: models.map((model) => ({ ...model, isCustom: false, capabilities: null })),
 });
-export const CODEX_PROVIDER = readyProvider(CODEX, "codex", [
+const CODEX_PROVIDER = readyProvider(CODEX, "codex", [
   { slug: "gpt-5.4", name: "GPT-5.4" },
   { slug: "gpt-5.5", name: "GPT-5.5" },
 ]);
@@ -735,40 +735,12 @@ export function installFakeEnvironment(
   };
 }
 
-/** Answers the oldest unanswered command with the server's rejection. */
-export async function rejectPendingCommand(message: string): Promise<void> {
-  const pending = pendingDispatches.shift();
-  if (!pending) throw new Error("No pending command");
-  await Effect.runPromise(
-    Deferred.fail(
-      pending.reply,
-      new OrchestrationV2DispatchCommandError({
-        commandId: pending.command.commandId,
-        commandType: pending.command.type,
-        message,
-      }),
-    ),
-  );
-}
-
 /** Commands the app dispatched to the environment, oldest first. */
 export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
   return dispatched;
 }
 
 type ThreadEvent = Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }>["event"];
-
-/** Answers one RPC method with `handler` until disposed. */
-export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
-  const previous = handlers[method];
-  handlers[method] = handler;
-  return {
-    [Symbol.dispose]: () => {
-      if (previous) handlers[method] = previous;
-      else delete handlers[method];
-    },
-  };
-}
 
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(

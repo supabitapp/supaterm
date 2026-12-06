@@ -1,4 +1,8 @@
-import { EnvironmentId, type ServerConfig, type ServerSelfUpdateOutcome } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  type ServerConfig,
+  type ServerSelfUpdateOutcome,
+} from "@supaterm/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "~/rpc/atomRegistry";

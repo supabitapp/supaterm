@@ -1,5 +1,4 @@
 import { EnvironmentId, ThreadId, type OrchestrationV2ThreadShell } from "@supaterm/contracts";
-import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render, type Screen } from "../../../test/render";

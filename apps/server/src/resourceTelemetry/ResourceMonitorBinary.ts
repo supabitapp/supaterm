@@ -79,7 +79,7 @@ function detectResourceMonitorLinuxLibc(): ResourceMonitorLinuxLibc {
   }
 }
 
-export const ResourceMonitorHostLinuxLibc = Context.Reference<ResourceMonitorLinuxLibc>(
+const ResourceMonitorHostLinuxLibc = Context.Reference<ResourceMonitorLinuxLibc>(
   "supaterm/resourceTelemetry/ResourceMonitorHostLinuxLibc",
   {
     defaultValue: detectResourceMonitorLinuxLibc,

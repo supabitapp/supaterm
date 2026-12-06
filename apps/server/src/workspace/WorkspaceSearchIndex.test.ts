@@ -454,7 +454,9 @@ it.live(
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const vcsProcess = yield* VcsProcess.VcsProcess;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-content-file-cap-" });
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "supaterm-content-file-cap-",
+      });
       yield* vcsProcess.run({ operation: "test.gitInit", command: "git", args: ["init"], cwd });
       yield* fileSystem.writeFileString(path.join(cwd, ".ignore"), "out/\n");
       yield* fileSystem.makeDirectory(path.join(cwd, "out"));

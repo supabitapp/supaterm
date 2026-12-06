@@ -58,7 +58,9 @@ export function getProviderSlashCommandsForSlashMenu(
   skills: ReadonlyArray<ServerProviderSkill>,
 ): ServerProviderSlashCommand[] {
   const skillNames = new Set(
-    skills.filter(isProviderSkillUserInvocable).map((skill) => skill.name.trim().toLowerCase()),
+    skills.flatMap((skill) =>
+      isProviderSkillUserInvocable(skill) ? [skill.name.trim().toLowerCase()] : [],
+    ),
   );
   return slashCommands.filter((command) => !skillNames.has(command.name.trim().toLowerCase()));
 }

@@ -9,18 +9,6 @@ const isThreadResumeResponse = Schema.is(CodexSchema.V2ThreadResumeResponse);
 const isThreadForkResponse = Schema.is(CodexSchema.V2ThreadForkResponse);
 const isTurnCompletedNotification = Schema.is(CodexSchema.V2TurnCompletedNotification);
 const decodeThreadResumeResponse = Schema.decodeUnknownSync(CodexSchema.V2ThreadResumeResponse);
-const isServerNotificationCollabAgentTool = Schema.is(
-  CodexSchema.ServerNotification__CollabAgentTool,
-);
-const isThreadResumeCollabAgentTool = Schema.is(
-  CodexSchema.V2ThreadResumeResponse__CollabAgentTool,
-);
-const isServerNotificationCollabAgentToolCallStatus = Schema.is(
-  CodexSchema.ServerNotification__CollabAgentToolCallStatus,
-);
-const isThreadResumeCollabAgentToolCallStatus = Schema.is(
-  CodexSchema.V2ThreadResumeResponse__CollabAgentToolCallStatus,
-);
 
 it("accepts generated images identified by fileId without inline result", () => {
   const item = {

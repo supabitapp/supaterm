@@ -76,7 +76,7 @@ export const mergeUpdateManifestFiles = Effect.fn("mergeUpdateManifestFiles")(fu
   yield* fs.writeFileString(outputPath, serializePlatformUpdateManifest(platform, merged));
 });
 
-export const mergeUpdateManifestsCommand = Command.make(
+const mergeUpdateManifestsCommand = Command.make(
   "merge-update-manifests",
   {
     platform: Flag.Literals("platform", UpdateManifestPlatform.literals).pipe(

@@ -194,11 +194,7 @@ function LinkedEnvironmentHost({
   );
 }
 
-export function LinkedEnvironmentsList({
-  environmentId,
-}: {
-  readonly environmentId: EnvironmentId;
-}) {
+function LinkedEnvironmentsList({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const links = useEnvironmentQuery(peerLinkEnvironment.list({ environmentId, input: {} }));
   const identities = useEnvironmentIdentities();

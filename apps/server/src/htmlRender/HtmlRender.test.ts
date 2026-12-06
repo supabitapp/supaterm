@@ -58,7 +58,9 @@ describe("HtmlRender", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const htmlRender = yield* HtmlRender.HtmlRender;
-      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-html-images-" });
+      const directory = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "supaterm-html-images-",
+      });
       const png = path.join(directory, "private.png");
       yield* fileSystem.writeFile(png, PNG_BYTES);
 

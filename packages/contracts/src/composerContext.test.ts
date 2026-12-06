@@ -182,5 +182,3 @@ describe("OrchestrationMessageContext", () => {
     expect(context.records.map((record) => record.kind)).toEqual(["skill", "terminal", "response"]);
   });
 });
-
-const encodeContextWire = Schema.encodeUnknownSync(Schema.toCodecJson(OrchestrationMessageContext));

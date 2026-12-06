@@ -167,14 +167,13 @@ export function stoppedRunIdsOnProviderThread(
   runs: ReadonlyArray<OrchestrationV2Run>,
   providerThreadId: OrchestrationV2Run["providerThreadId"],
 ): ReadonlyArray<OrchestrationV2Run["id"]> {
-  return runs
-    .filter(
-      (run) =>
-        run.providerThreadId === providerThreadId &&
-        run.status !== "rolled_back" &&
-        cohortWasStopped(run),
-    )
-    .map((run) => run.id);
+  return runs.flatMap((run) =>
+    run.providerThreadId === providerThreadId &&
+    run.status !== "rolled_back" &&
+    cohortWasStopped(run)
+      ? [run.id]
+      : [],
+  );
 }
 
 /**

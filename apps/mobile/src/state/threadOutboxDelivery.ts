@@ -396,7 +396,7 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
 });
 
 /** Archived threads leave the shell as deleted ones do; only the server can tell them apart. */
-export const queuedMessageThreadExists = Effect.fn("ThreadOutbox.threadExists")(function* (
+const queuedMessageThreadExists = Effect.fn("ThreadOutbox.threadExists")(function* (
   queuedMessage: QueuedThreadMessage,
 ) {
   const threads = yield* awaitAtomResult(
@@ -410,27 +410,27 @@ export const queuedMessageThreadExists = Effect.fn("ThreadOutbox.threadExists")(
   return threads[queuedMessage.threadId] !== undefined;
 });
 
-export const removeAcknowledgedExistingThreadMessage = Effect.fn(
-  "ThreadOutbox.removeAcknowledgedMessage",
-)(function* (queuedMessage: QueuedThreadMessage, acknowledgedMessageIds: Set<MessageId>) {
-  const removed = yield* storage("remove-acknowledged", queuedMessage.messageId, () =>
-    removeThreadOutboxMessage(queuedMessage),
-  ).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("[thread-outbox] failed to remove acknowledged queued message", {
-        environmentId: queuedMessage.environmentId,
-        threadId: queuedMessage.threadId,
-        messageId: queuedMessage.messageId,
-        error: error.cause,
-      }).pipe(Effect.as(false)),
-    ),
-  );
-  if (!removed) return yield* retryDelivery;
-  acknowledgedMessageIds.delete(queuedMessage.messageId);
-});
+const removeAcknowledgedExistingThreadMessage = Effect.fn("ThreadOutbox.removeAcknowledgedMessage")(
+  function* (queuedMessage: QueuedThreadMessage, acknowledgedMessageIds: Set<MessageId>) {
+    const removed = yield* storage("remove-acknowledged", queuedMessage.messageId, () =>
+      removeThreadOutboxMessage(queuedMessage),
+    ).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("[thread-outbox] failed to remove acknowledged queued message", {
+          environmentId: queuedMessage.environmentId,
+          threadId: queuedMessage.threadId,
+          messageId: queuedMessage.messageId,
+          error: error.cause,
+        }).pipe(Effect.as(false)),
+      ),
+    );
+    if (!removed) return yield* retryDelivery;
+    acknowledgedMessageIds.delete(queuedMessage.messageId);
+  },
+);
 
 /** Hands a new task edited after its launch back to the composer, then drops it from the queue. */
-export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recoverEditedCreation")(
+const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recoverEditedCreation")(
   function* (queuedMessage: QueuedThreadMessage) {
     const kept = Object.values(
       appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom),

@@ -1,6 +1,6 @@
-export const SHIMMER_SWEEP_MS = 1_350;
-export const SHIMMER_PAUSE_MS = 1_450;
-export const SHIMMER_STEPS = 12;
+const SHIMMER_SWEEP_MS = 1_350;
+const SHIMMER_PAUSE_MS = 1_450;
+const SHIMMER_STEPS = 12;
 const SHIMMER_STEP_MS = SHIMMER_SWEEP_MS / SHIMMER_STEPS;
 
 // No progress updates run during the pause. Progress 0 and 1 both sit off the

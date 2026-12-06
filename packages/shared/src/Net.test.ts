@@ -1,11 +1,10 @@
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
-import { assert, describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 
-import * as HostProcess from "./HostProcess.ts";
 import * as NetService from "./Net.ts";
 
 const closeServer = (server: NodeNet.Server) =>
@@ -49,15 +48,6 @@ const openServer = (host?: string): Effect.Effect<NodeNet.Server, NetService.Net
 const ownIpv4 = Object.values(NodeOS.networkInterfaces())
   .flatMap((entries) => entries ?? [])
   .find((entry) => entry.family === "IPv4" && !entry.internal)?.address;
-
-const canBind = (host: string) =>
-  new Promise<boolean>((resolve) => {
-    const probe = NodeNet.createServer();
-    probe.once("error", () => resolve(false));
-    probe.listen(0, host, () => probe.close(() => resolve(true)));
-  });
-const hasLoopbackAlias = await canBind("127.0.0.2");
-const hasIpv6Loopback = await canBind("::1");
 
 it.layer(NetService.layer)("NetService", (it) => {
   describe("Net helpers", () => {

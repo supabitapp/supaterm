@@ -1,4 +1,7 @@
-import { filePreviewResponseSize, readFilePreviewSize } from "@supaterm/client-runtime/file-preview";
+import {
+  filePreviewResponseSize,
+  readFilePreviewSize,
+} from "@supaterm/client-runtime/file-preview";
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import { errorDisplayMessage, Marked } from "@supaterm/client-runtime/errors";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";

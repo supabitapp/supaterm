@@ -17,7 +17,7 @@ export interface ThreadRowProviderInstance {
 }
 
 /** Scope by environment; default instance ids name different accounts on different servers. */
-export function resolveThreadProviderInstance(
+function resolveThreadProviderInstance(
   providers: ReadonlyArray<ThreadListProvider> | undefined,
   thread: EnvironmentThreadShell,
 ): ThreadRowProviderInstance | null {
@@ -46,7 +46,7 @@ export function describeProviderInstance(
 }
 
 /** Cache per provider-list generation so fresh resolver objects cannot invalidate every memoized row. */
-export function createThreadRowProviderInstanceResolver(
+function createThreadRowProviderInstanceResolver(
   providersByEnvironmentId: ReadonlyMap<EnvironmentId, ReadonlyArray<ThreadListProvider>>,
 ): (thread: EnvironmentThreadShell) => ThreadRowProviderInstance | null {
   const cache = new Map<string, ThreadRowProviderInstance | null>();
