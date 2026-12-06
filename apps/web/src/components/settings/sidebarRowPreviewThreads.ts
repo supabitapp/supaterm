@@ -268,7 +268,10 @@ function previewThread(
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: spec.branch,
-    worktreePath: null,
+    worktreePath:
+      spec.branch && spec.project === 0
+        ? `${project.workspaceRoot}/worktrees/${spec.branch}`
+        : null,
     activeProviderThreadId: null,
     lineage: { rootThreadId: id, parentThreadId: null, relationshipToParent: null },
     forkedFrom: null,
