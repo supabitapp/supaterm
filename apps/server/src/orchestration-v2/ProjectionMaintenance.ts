@@ -50,7 +50,7 @@ type EventLogPruneSchedule =
   /** No pass has marked the log: the next one marks it and deletes nothing. */
   | { readonly _tag: "Unmarked" }
   /** The mark is younger than the retained history. */
-  | { readonly _tag: "Waiting"; readonly dueAt: DateTime.Utc }
+  | { readonly _tag: "Waiting" }
   | { readonly _tag: "Due"; readonly throughSequence: number };
 
 export class ProjectionMaintenanceV2 extends Context.Service<
@@ -255,7 +255,7 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
           milliseconds: Duration.toMillis(RETAINED_EVENT_HISTORY),
         });
         schedule = DateTime.isLessThan(now, dueAt)
-          ? { _tag: "Waiting", dueAt }
+          ? { _tag: "Waiting" }
           : {
               _tag: "Due",
               throughSequence: Math.max(Math.min(mark.last_sequence, projected), prunedThrough),

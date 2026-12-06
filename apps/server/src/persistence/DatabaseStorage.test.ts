@@ -72,21 +72,8 @@ it.effect("a new database returns freed pages online without losing data", () =>
   }).pipe(Effect.provide(storageLayer(testConfig))),
 );
 
-const compactionLayer = (passes: Partial<ProjectionMaintenance.ProjectionMaintenanceV2Shape>) =>
-  DatabaseStorage.layer.pipe(
-    Layer.provide(
-      Layer.succeed(ProjectionMaintenance.ProjectionMaintenanceV2, {
-        pruneEventStore: () => Effect.die("unexpected prune"),
-        purgeDeletedThread: () => Effect.succeed(0),
-        ...passes,
-      }),
-    ),
-    Layer.provide(Sqlite.layerMemory),
-  );
-
 const minute = 60_000;
 const startupTime = Date.UTC(2026, 9, 19);
-const emptyCompaction = { deletedEventCount: 0, purgedRowCount: 0, reclaimableBytes: 0 };
 
 it.effect("remembers completion only after the paced pass finishes", () =>
   Effect.gen(function* () {
@@ -104,7 +91,7 @@ it.effect("remembers completion only after the paced pass finishes", () =>
         yield* Deferred.succeed(betweenPagesReached, undefined);
         yield* betweenPages;
         yield* Deferred.succeed(completed, undefined);
-        return emptyCompaction;
+        return { deletedEventCount: 0, purgedRowCount: 0, reclaimableBytes: 0 };
       });
     yield* Effect.gen(function* () {
       yield* TestClock.adjust(minute);
@@ -120,7 +107,17 @@ it.effect("remembers completion only after the paced pass finishes", () =>
       assert.isTrue(yield* Deferred.isDone(completed));
       assert.equal(Number(yield* fs.readFileString(timestampPath)), startupTime + minute + 300);
     }).pipe(
-      Effect.provide(compactionLayer({ pruneEventStore: compact })),
+      Effect.provide(
+        DatabaseStorage.layer.pipe(
+          Layer.provide(
+            Layer.succeed(ProjectionMaintenance.ProjectionMaintenanceV2, {
+              pruneEventStore: compact,
+              purgeDeletedThread: () => Effect.succeed(0),
+            }),
+          ),
+          Layer.provide(Sqlite.layerMemory),
+        ),
+      ),
       Effect.provideService(FileSystem.FileSystem, {
         ...fs,
         writeFileString: (file, content, options) =>

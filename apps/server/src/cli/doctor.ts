@@ -145,7 +145,7 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
         Clock.monotonicTimeNanos.pipe(
           Effect.flatMap((now) =>
             Console.log(
-              `Done in ${formatElapsed(now - startedAt)}: ${formatBytes(result.beforeBytes)} -> ${formatBytes(result.afterBytes)}, ${formatCount(result.deletedEventCount)} ${result.deletedEventCount === 1 ? "event" : "events"} older than a day removed.`,
+              `Done in ${formatElapsed(now - startedAt)}: ${formatBytes(result.beforeBytes)} -> ${formatBytes(result.afterBytes)}, ${result.deletedEventCount.toLocaleString("en-US")} ${result.deletedEventCount === 1 ? "event" : "events"} older than a day removed.`,
             ),
           ),
         ),
@@ -154,8 +154,6 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
     ),
   );
 });
-
-const formatCount = (count: number) => count.toLocaleString("en-US");
 
 export const doctorCommand = Command.make("doctor", {
   ...projectLocationFlags,
