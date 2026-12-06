@@ -21,10 +21,11 @@ it("summarizes each machine's preference in the UI language", async () => {
   });
   startI18n();
   await whenLocaleReady();
+  const connection = { phase: "connected" };
   const environments = [
-    { environmentId: "laptop", label: "Laptop" },
-    { environmentId: "remote", label: "Remote" },
-    { environmentId: "spare", label: "Spare" },
+    { environmentId: "laptop", label: "Laptop", connection },
+    { environmentId: "remote", label: "Remote", connection },
+    { environmentId: "spare", label: "Spare", connection },
   ] as unknown as ReadonlyArray<EnvironmentPresentation>;
 
   await using screen = await render(

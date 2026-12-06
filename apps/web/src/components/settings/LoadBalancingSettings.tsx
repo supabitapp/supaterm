@@ -1,3 +1,4 @@
+import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
 
 import {
@@ -91,46 +92,57 @@ export function LoadBalancingSettings({
           weighted by each machine's preference.
         </T>
       </p>
-      {environments.map((environment) => (
-        <EnvironmentRow
-          key={environment.environmentId}
-          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-          label={environment.label}
-          subtitle={<EnvironmentRoutesLabel environment={environment} />}
-        >
-          <Select
-            items={items}
-            value={loadPreferenceForWeight(
-              settings.loadBalancingWeights[environment.environmentId],
-            )}
-            disabled={!settingsHydrated || !settings.loadBalancingEnabled}
-            onValueChange={(value) => {
-              if (value === null) return;
-              updateClientSettings({
-                loadBalancingWeights: {
-                  ...settings.loadBalancingWeights,
-                  [environment.environmentId]: value,
-                },
-              });
-            }}
+      {environments.map((environment) => {
+        const skipped = environment.connection.phase !== "connected";
+        return (
+          <EnvironmentRow
+            key={environment.environmentId}
+            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+            label={environment.label}
+            dimmed={skipped}
+            status={
+              skipped ? (
+                <span className="text-xs text-muted-foreground">
+                  {connectionStatusTitle(environment.connection, m)}
+                </span>
+              ) : null
+            }
+            subtitle={<EnvironmentRoutesLabel environment={environment} />}
           >
-            <SelectTrigger
-              size="xs"
-              className="w-32"
-              aria-label={gt`${{ environment: environment.label }} load preference`}
+            <Select
+              items={items}
+              value={loadPreferenceForWeight(
+                settings.loadBalancingWeights[environment.environmentId],
+              )}
+              disabled={!settingsHydrated || !settings.loadBalancingEnabled}
+              onValueChange={(value) => {
+                if (value === null) return;
+                updateClientSettings({
+                  loadBalancingWeights: {
+                    ...settings.loadBalancingWeights,
+                    [environment.environmentId]: value,
+                  },
+                });
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              {items.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </EnvironmentRow>
-      ))}
+              <SelectTrigger
+                size="xs"
+                className="w-32"
+                aria-label={gt`${{ environment: environment.label }} load preference`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {items.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </EnvironmentRow>
+        );
+      })}
     </FoldedSettingsSection>
   );
 }
