@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { filePreviewDelimiter } from "@supaterm/shared/delimitedPreview";
 import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
@@ -15,6 +17,7 @@ import {
 import {
   ChevronRightIcon,
   DownloadIcon,
+  MessageSquarePlusIcon,
   TrashIcon,
   WrapTextIcon,
   XIcon,
@@ -25,7 +28,7 @@ import {
   TableIcon,
 } from "@supaterm/icons";
 
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
@@ -39,6 +42,8 @@ import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipb
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 
+import type { AttachPreviewFile } from "../media/mediaContent";
+import { localFileUrl } from "./archiveImageUrl";
 import { BinaryFilePreview } from "./BinaryFilePreview";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
@@ -72,47 +77,6 @@ const MermaidFilePreview = lazy(() =>
 const SourcePreview = lazy(() => import("./ReadOnlySourcePreview"));
 
 const STALE_URL_MS = 5 * 60_000;
-
-const objectUrlLeases = new Map<Blob, { readonly url: string; users: number }>();
-
-function leaseObjectUrl(blob: Blob, onChange: () => void): () => void {
-  let lease = objectUrlLeases.get(blob);
-  if (!lease) {
-    lease = { url: URL.createObjectURL(blob), users: 0 };
-    objectUrlLeases.set(blob, lease);
-    onChange();
-  }
-  const activeLease = lease;
-  activeLease.users += 1;
-  return () => {
-    activeLease.users -= 1;
-    if (activeLease.users > 0) return;
-    objectUrlLeases.delete(blob);
-    URL.revokeObjectURL(activeLease.url);
-  };
-}
-
-function readObjectUrl(blob: Blob | null | undefined): string | null {
-  return blob ? (objectUrlLeases.get(blob)?.url ?? null) : null;
-}
-
-// useSyncExternalStore resubscribes whenever the subscribe identity changes, and a
-// resubscribe revokes the lease, so each Blob keeps one subscribe function.
-const objectUrlSubscribers = new WeakMap<Blob, (onChange: () => void) => () => void>();
-
-function subscribeToObjectUrl(blob: Blob | null | undefined) {
-  if (!blob) return subscribeToNothing;
-  let subscribe = objectUrlSubscribers.get(blob);
-  if (!subscribe) {
-    subscribe = (onChange) => leaseObjectUrl(blob, onChange);
-    objectUrlSubscribers.set(blob, subscribe);
-  }
-  return subscribe;
-}
-
-function subscribeToNothing() {
-  return () => {};
-}
 
 const blobKeys = new WeakMap<Blob, string>();
 let nextBlobKey = 0;
@@ -159,6 +123,7 @@ export function AttachmentFilePreview(props: {
   htmlRender?: boolean;
   threadRef?: ScopedThreadRef;
   origin?: string;
+  onAttachFile?: AttachPreviewFile | undefined;
   onRemove?: () => void;
   onClose?: () => void;
   /**
@@ -167,6 +132,8 @@ export function AttachmentFilePreview(props: {
    */
   actionsTarget?: HTMLElement | null | undefined;
 }) {
+  const isClientHost = useAtomValue(clientHostEnvironmentAtom(props.asset?.environmentId ?? null));
+  const isLocalFile = !!props.file || isClientHost;
   const embedded = props.actionsTarget !== undefined;
   const messages = useMessages();
   const gt = useGT();
@@ -215,10 +182,8 @@ export function AttachmentFilePreview(props: {
   );
   const prepareDownload = useAssetUrlRefresh(props.asset?.environmentId ?? null, downloadResource);
   const [saving, setSaving] = useState(false);
-  const localFile = props.file;
-  const localUrl = useSyncExternalStore(subscribeToObjectUrl(localFile), () =>
-    readObjectUrl(localFile),
-  );
+  const [attaching, setAttaching] = useState(false);
+  const [localUrl, setLocalUrl] = useState<{ file: Blob; url: string } | null>(null);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [rendered, setRendered] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -227,27 +192,49 @@ export function AttachmentFilePreview(props: {
   const [contentError, setContentError] = useState<string | null>(null);
   const copyContents = useRef<(() => Promise<string>) | null>(null);
   const authorizedAt = useRef(0);
-  const [remoteUrlRequest, setRemoteUrlRequest] = useState({
+  const [urlRequest, setUrlRequest] = useState({
     file: props.file,
+    name: props.name,
     refresh,
     revision,
   });
   if (
-    remoteUrlRequest.file !== props.file ||
-    remoteUrlRequest.refresh !== refresh ||
-    remoteUrlRequest.revision !== revision
+    urlRequest.file !== props.file ||
+    urlRequest.name !== props.name ||
+    urlRequest.refresh !== refresh ||
+    urlRequest.revision !== revision
   ) {
-    setRemoteUrlRequest({ file: props.file, refresh, revision });
-    if (!props.file) {
-      setRemoteUrl(null);
-      setError(null);
-    }
+    setUrlRequest({ file: props.file, name: props.name, refresh, revision });
+    setLocalUrl(null);
+    setError(null);
+    if (!props.file) setRemoteUrl(null);
   }
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- creates a URL for the local file and revokes it on cleanup
+  useEffect(() => {
+    const { file, name } = urlRequest;
+    if (!file) return;
+    let revoke: (() => void) | undefined;
+    let disposed = false;
+    void localFileUrl(file, name).then(
+      (local) => {
+        if (disposed) return local.revoke();
+        revoke = local.revoke;
+        setLocalUrl({ file, url: local.url });
+      },
+      () => {
+        if (!disposed) setError(m(msg("The attachment is unavailable.")));
+      },
+    );
+    return () => {
+      disposed = true;
+      revoke?.();
+    };
+  }, [urlRequest]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
   useEffect(() => {
-    if (remoteUrlRequest.file) return;
+    if (urlRequest.file) return;
     let cancelled = false;
-    void remoteUrlRequest
+    void urlRequest
       .refresh()
       .then((url) => {
         if (cancelled) return;
@@ -262,8 +249,8 @@ export function AttachmentFilePreview(props: {
     return () => {
       cancelled = true;
     };
-  }, [remoteUrlRequest]);
-  const url = props.file ? localUrl : remoteUrl;
+  }, [urlRequest]);
+  const url = props.file ? (localUrl?.file === props.file ? localUrl.url : null) : remoteUrl;
   const streamsText =
     kind === "text" &&
     (props.sizeBytes > FILE_TEXT_PREVIEW_MAX_BYTES ||
@@ -336,6 +323,7 @@ export function AttachmentFilePreview(props: {
   const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
+  const visibleContent = needsText ? content : null;
   const showsRawText =
     failure === null &&
     needsText &&
@@ -343,17 +331,19 @@ export function AttachmentFilePreview(props: {
     !(delimiter && rendered) &&
     !((kind === "markdown" || kind === "mermaid") && rendered);
 
+  const readFile = async () => {
+    if (props.file) return props.file;
+    const target = await prepareDownload();
+    if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
+    const response = await fetch(target);
+    if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
+    return response.blob();
+  };
+
   const save = () => {
     setSaving(true);
     void settlePromise(async () => {
-      let file = props.file;
-      if (!file) {
-        const target = await prepareDownload();
-        if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
-        const response = await fetch(target);
-        if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-        file = await response.blob();
-      }
+      const file = await readFile();
       // A Blob keeps cross-origin downloads inside the desktop client instead of
       // navigating its custom app scheme to an external browser.
       const downloadUrl = URL.createObjectURL(file);
@@ -453,6 +443,7 @@ export function AttachmentFilePreview(props: {
       src={url}
       title={props.name}
       pdf={kind === "pdf"}
+      isLocalFile={isLocalFile}
       htmlRender={props.htmlRender === true}
       threadRef={props.threadRef}
       // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
@@ -486,7 +477,7 @@ export function AttachmentFilePreview(props: {
       src={url}
       name={props.name}
       mimeType={props.mimeType}
-      onError={() => setError(gt`Unable to load image.`)}
+      onError={setError}
     />
   ) : (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
@@ -531,15 +522,6 @@ export function AttachmentFilePreview(props: {
   );
   const actions = (
     <>
-      {renderedMode ? (
-        <FileSurfaceAction
-          label={renderedToggleLabel(renderedMode, rendered, messages)}
-          pressed={rendered}
-          onPress={() => setRendered((value) => !value)}
-        >
-          <Icon className="size-3.5" />
-        </FileSurfaceAction>
-      ) : null}
       {showsRawText ? (
         <FileSurfaceAction
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
@@ -549,12 +531,23 @@ export function AttachmentFilePreview(props: {
           <WrapTextIcon className="size-3.5" />
         </FileSurfaceAction>
       ) : null}
-      {failure === null && (content || streamsText) ? (
+      {renderedMode ? (
         <FileSurfaceAction
-          label={isCopied ? gt`Copied` : content?.truncated ? gt`Copy preview` : gt`Copy contents`}
+          label={renderedToggleLabel(renderedMode, rendered, messages)}
+          pressed={rendered}
+          onPress={() => setRendered((value) => !value)}
+        >
+          <Icon className="size-3.5" />
+        </FileSurfaceAction>
+      ) : null}
+      {failure === null && (visibleContent || streamsText) ? (
+        <FileSurfaceAction
+          label={
+            isCopied ? gt`Copied` : visibleContent?.truncated ? gt`Copy preview` : gt`Copy contents`
+          }
           onPress={() => {
-            if (content) {
-              void copyToClipboard(content.text, undefined);
+            if (visibleContent) {
+              void copyToClipboard(visibleContent.text, undefined);
               return;
             }
             const copy = copyContents.current;
@@ -589,6 +582,23 @@ export function AttachmentFilePreview(props: {
           <DownloadIcon className="size-3.5" />
         </FileSurfaceAction>
       ) : null}
+      {props.onAttachFile && url ? (
+        <FileSurfaceAction
+          label={gt`Add to chat`}
+          disabled={attaching}
+          onPress={() => {
+            setAttaching(true);
+            void props
+              .onAttachFile?.(async () => {
+                const blob = await readFile();
+                return new File([blob], props.name, { type: props.mimeType });
+              })
+              .finally(() => setAttaching(false));
+          }}
+        >
+          <MessageSquarePlusIcon className="size-3.5" />
+        </FileSurfaceAction>
+      ) : null}
       {props.onRemove ? (
         <FileSurfaceAction label={gt`Remove from draft`} onPress={props.onRemove}>
           <TrashIcon className="size-3.5" />
@@ -617,7 +627,7 @@ export function AttachmentFilePreview(props: {
           {actions}
         </div>
       )}
-      {content?.truncated ? (
+      {visibleContent?.truncated ? (
         <FileSurfaceNotice>
           {props.sizeBytes > 0
             ? gt`Preview limited to the first 1 MB of a ${{ size: sizeFormat.format(props.sizeBytes) }} byte file. Save the file to read it in full.`

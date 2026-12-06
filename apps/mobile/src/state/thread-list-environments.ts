@@ -12,25 +12,13 @@ export type ThreadListProvider = Pick<
   "instanceId" | "driver" | "enabled" | "displayName" | "accentColor" | "iconUrl"
 >;
 
-function selectEnvironment(config: ServerConfig, isConnected: boolean) {
-  return {
-    isConnected,
-    providers: config.providers.map(
-      ({ instanceId, driver, enabled, displayName, accentColor, iconUrl }) => ({
-        instanceId,
-        driver,
-        enabled,
-        displayName,
-        accentColor,
-        iconUrl,
-      }),
-    ),
-    machineKind: resolveEnvironmentMachineKind(config),
-    snoozePresets: config.settings.snoozePresets,
-  };
+interface ListEnvironment {
+  readonly config: ServerConfig;
+  readonly isConnected: boolean;
+  readonly providers: ReadonlyArray<ThreadListProvider>;
+  readonly machineKind: EnvironmentMachineKind;
+  readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
 }
-
-type ListEnvironment = ReturnType<typeof selectEnvironment>;
 
 function sameProviders(
   left: ReadonlyArray<ThreadListProvider>,
@@ -52,21 +40,133 @@ function sameProviders(
   );
 }
 
-function collectEnvironments(environments: ReadonlyMap<EnvironmentId, ListEnvironment>) {
-  const providersByEnvironmentId = new Map<EnvironmentId, ReadonlyArray<ThreadListProvider>>();
-  const machineByEnvironmentId = new Map<EnvironmentId, EnvironmentMachineKind>();
-  const snoozePresetsByEnvironmentId = new Map<EnvironmentId, ListEnvironment["snoozePresets"]>();
-  const reorderEnvironmentIds = new Set<EnvironmentId>();
+function sameSnoozePresets(
+  left: ListEnvironment["snoozePresets"],
+  right: ListEnvironment["snoozePresets"],
+) {
+  if (left === right) return true;
+  if (left === undefined || right === undefined || left.length !== right.length) return false;
+  return left.every((preset, index) => {
+    const other = right[index]!;
+    if (preset.kind === "after") {
+      return other.kind === "after" && preset.minutes === other.minutes;
+    }
+    return other.kind === "at" && preset.day === other.day && preset.time === other.time;
+  });
+}
+
+function sameMap<K, V>(left: ReadonlyMap<K, V>, right: ReadonlyMap<K, V>) {
+  if (left.size !== right.size) return false;
+  for (const [key, value] of left) {
+    if (!right.has(key) || right.get(key) !== value) return false;
+  }
+  return true;
+}
+
+function sameSet<T>(left: ReadonlySet<T>, right: ReadonlySet<T>) {
+  if (left.size !== right.size) return false;
+  for (const value of left) {
+    if (!right.has(value)) return false;
+  }
+  return true;
+}
+
+function selectEnvironment(
+  config: ServerConfig,
+  isConnected: boolean,
+  prior: ListEnvironment | undefined,
+): ListEnvironment {
+  if (prior !== undefined && prior.config === config) {
+    return prior.isConnected === isConnected ? prior : { ...prior, isConnected };
+  }
+  const providers =
+    prior !== undefined && sameProviders(prior.providers, config.providers)
+      ? prior.providers
+      : config.providers.map(
+          ({ instanceId, driver, enabled, displayName, accentColor, iconUrl }) => ({
+            instanceId,
+            driver,
+            enabled,
+            displayName,
+            accentColor,
+            iconUrl,
+          }),
+        );
+  const snoozePresets =
+    prior !== undefined && sameSnoozePresets(prior.snoozePresets, config.settings.snoozePresets)
+      ? prior.snoozePresets
+      : config.settings.snoozePresets;
+  return {
+    config,
+    isConnected,
+    providers,
+    machineKind: resolveEnvironmentMachineKind(config),
+    snoozePresets,
+  };
+}
+
+interface ThreadListEnvironments {
+  readonly providersByEnvironmentId: Map<EnvironmentId, ReadonlyArray<ThreadListProvider>>;
+  readonly machineByEnvironmentId: Map<EnvironmentId, EnvironmentMachineKind>;
+  readonly loadedEnvironmentIds: Set<EnvironmentId>;
+  readonly reorderEnvironmentIds: Set<EnvironmentId>;
+  readonly snoozePresetsByEnvironmentId: Map<EnvironmentId, ListEnvironment["snoozePresets"]>;
+}
+
+function collectEnvironments(
+  environments: ReadonlyMap<EnvironmentId, ListEnvironment>,
+  previous?: ThreadListEnvironments,
+): ThreadListEnvironments {
+  const nextProvidersByEnvironmentId = new Map<EnvironmentId, ReadonlyArray<ThreadListProvider>>();
+  const nextMachineByEnvironmentId = new Map<EnvironmentId, EnvironmentMachineKind>();
+  const nextSnoozePresetsByEnvironmentId = new Map<
+    EnvironmentId,
+    ListEnvironment["snoozePresets"]
+  >();
+  const nextReorderEnvironmentIds = new Set<EnvironmentId>();
   for (const [id, { providers, machineKind, isConnected, snoozePresets }] of environments) {
-    providersByEnvironmentId.set(id, providers);
-    snoozePresetsByEnvironmentId.set(id, snoozePresets);
-    machineByEnvironmentId.set(id, machineKind);
-    if (isConnected) reorderEnvironmentIds.add(id);
+    nextProvidersByEnvironmentId.set(id, providers);
+    nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
+    nextMachineByEnvironmentId.set(id, machineKind);
+    if (isConnected) nextReorderEnvironmentIds.add(id);
+  }
+  const nextLoadedEnvironmentIds = new Set(environments.keys());
+  const providersByEnvironmentId =
+    previous !== undefined &&
+    sameMap(previous.providersByEnvironmentId, nextProvidersByEnvironmentId)
+      ? previous.providersByEnvironmentId
+      : nextProvidersByEnvironmentId;
+  const machineByEnvironmentId =
+    previous !== undefined && sameMap(previous.machineByEnvironmentId, nextMachineByEnvironmentId)
+      ? previous.machineByEnvironmentId
+      : nextMachineByEnvironmentId;
+  const loadedEnvironmentIds =
+    previous !== undefined && sameSet(previous.loadedEnvironmentIds, nextLoadedEnvironmentIds)
+      ? previous.loadedEnvironmentIds
+      : nextLoadedEnvironmentIds;
+  const reorderEnvironmentIds =
+    previous !== undefined && sameSet(previous.reorderEnvironmentIds, nextReorderEnvironmentIds)
+      ? previous.reorderEnvironmentIds
+      : nextReorderEnvironmentIds;
+  const snoozePresetsByEnvironmentId =
+    previous !== undefined &&
+    sameMap(previous.snoozePresetsByEnvironmentId, nextSnoozePresetsByEnvironmentId)
+      ? previous.snoozePresetsByEnvironmentId
+      : nextSnoozePresetsByEnvironmentId;
+  if (
+    previous !== undefined &&
+    providersByEnvironmentId === previous.providersByEnvironmentId &&
+    machineByEnvironmentId === previous.machineByEnvironmentId &&
+    loadedEnvironmentIds === previous.loadedEnvironmentIds &&
+    reorderEnvironmentIds === previous.reorderEnvironmentIds &&
+    snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
+  ) {
+    return previous;
   }
   return {
     providersByEnvironmentId,
     machineByEnvironmentId,
-    loadedEnvironmentIds: new Set(environments.keys()),
+    loadedEnvironmentIds,
     // A config is cached for offline rendering; only a connected environment can store an order.
     reorderEnvironmentIds,
     snoozePresetsByEnvironmentId,
@@ -85,26 +185,20 @@ export function createThreadListEnvironmentsAtom(
     const next = new Map<EnvironmentId, ListEnvironment>();
     let changed = configs.size !== previous.size;
     for (const [id, config] of configs) {
-      const selected = selectEnvironment(config, connectedEnvironmentIds.has(id));
       const prior = previous.get(id);
-      if (prior && sameProviders(prior.providers, selected.providers)) {
-        selected.providers = prior.providers;
-      }
-      if (prior && JSON.stringify(prior.snoozePresets) === JSON.stringify(selected.snoozePresets)) {
-        selected.snoozePresets = prior.snoozePresets;
-      }
+      const selected = selectEnvironment(config, connectedEnvironmentIds.has(id), prior);
       const unchanged =
-        prior &&
+        prior !== undefined &&
         prior.providers === selected.providers &&
         prior.machineKind === selected.machineKind &&
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets;
-      next.set(id, unchanged ? prior : selected);
+      next.set(id, selected);
       if (!unchanged) changed = true;
     }
+    previous = next;
     if (changed) {
-      previous = next;
-      result = collectEnvironments(next);
+      result = collectEnvironments(next, result);
     }
     return result;
   }).pipe(Atom.withLabel("thread-list-environments"));

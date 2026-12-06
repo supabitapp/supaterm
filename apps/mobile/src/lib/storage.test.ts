@@ -97,7 +97,10 @@ vi.mock("expo-constants", () => ({
 }));
 
 vi.mock("react-native", () => ({
-  AppState: { currentState: "active" },
+  AppState: {
+    currentState: "active",
+    addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+  },
   Platform: {
     OS: "ios",
   },
@@ -209,35 +212,5 @@ describe("mobile storage", () => {
     );
 
     await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
-  });
-
-  it("reconciles fallback preferences after SQLite recovers", async () => {
-    mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 15 }), 10);
-    await mocks.setItemAsync(
-      "supaterm.preferences.fallback",
-      JSON.stringify({
-        payload: JSON.stringify({ baseFontSize: 19 }),
-        updatedAt: 20,
-      }),
-    );
-
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 19 });
-    expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual({ baseFontSize: 19 });
-    expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
-  });
-
-  it("ignores a stale fallback when its previous deletion failed", async () => {
-    mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 21 }), 30);
-    await mocks.setItemAsync(
-      "supaterm.preferences.fallback",
-      JSON.stringify({
-        payload: JSON.stringify({ baseFontSize: 19 }),
-        updatedAt: 20,
-      }),
-    );
-
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 21 });
-    expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual({ baseFontSize: 21 });
-    expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
   });
 });

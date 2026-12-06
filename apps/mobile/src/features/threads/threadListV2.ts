@@ -18,6 +18,7 @@ import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze"
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { resolveThreadProviderStack } from "@supaterm/client-runtime/state/models";
 import {
+  filterSearchableThreads,
   threadSearchMatchKey,
   threadSearchSubject,
 } from "@supaterm/client-runtime/state/thread-search";
@@ -838,6 +839,8 @@ interface ThreadListV2ItemsInput {
   }> | null;
   readonly searchQuery: string;
   readonly matchedThreadKeys?: ReadonlySet<string>;
+  readonly projectTitleByKey?: ReadonlyMap<string, string>;
+  readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   /** Max done rows to render; the rest are counted, not built. */
   readonly doneLimit?: number;
   /** Whether the shelf may list a done row yet; older done rows load in pages. */
@@ -946,19 +949,29 @@ function buildThreadListV2SearchLayout(
   query: string,
 ): ThreadListV2SearchLayout {
   const nowMs = Date.parse(input.now);
+  const searchableThreads = filterSearchableThreads(listedThreads);
   // The same matches as the command palette, typo fallback included. Only
   // listed threads are ranked: a hidden exact match must not turn typos off.
-  const rankedMatches = rankSearchItems(listedThreads, (thread, options) =>
-    scoreThreadSearch(query, threadSearchSubject(thread, null), nowMs, {
-      ...options,
-      picks: false,
-    }),
+  const rankedMatches = rankSearchItems(searchableThreads, (thread, options) =>
+    scoreThreadSearch(
+      query,
+      threadSearchSubject(
+        thread,
+        input.projectTitleByKey?.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
+        input.environmentLabelById?.get(thread.environmentId) ?? null,
+      ),
+      nowMs,
+      {
+        ...options,
+        picks: false,
+      },
+    ),
   ).map(({ item }) => item);
   const rankedThreads = new Set(rankedMatches);
   // Threads listed only because their messages match; only their rows show
   // the message and open at it.
   const contentOnlyByKey = new Map<string, EnvironmentThreadShell>();
-  for (const thread of listedThreads) {
+  for (const thread of searchableThreads) {
     if (rankedThreads.has(thread)) continue;
     const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
     if (input.matchedThreadKeys?.has(key) === true) contentOnlyByKey.set(key, thread);

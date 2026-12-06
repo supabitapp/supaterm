@@ -15,7 +15,10 @@ import { appAtomRegistry } from "./atom-registry";
 import type { ConnectedEnvironmentSummary, EnvironmentRuntimeState } from "./remote-runtime-types";
 import { environmentSession } from "./session";
 import { environmentCatalog } from "../connection/catalog";
-import { createRemoteEnvironmentProjectionAtoms } from "./remote-environment-projections";
+import {
+  createRemoteEnvironmentProjectionAtoms,
+  createSavedEnvironmentLabelsAtom,
+} from "./remote-environment-projections";
 import { serverEnvironment } from "./server";
 import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
 import { msg } from "gt-react-native";
@@ -91,6 +94,14 @@ const EMPTY_SAVED_CONNECTION_ATOM = Atom.make<SavedRemoteConnection | null>(null
 const EMPTY_RUNTIME_STATE_ATOM = Atom.make<EnvironmentRuntimeState | null>(null).pipe(
   Atom.withLabel("mobile:environment-runtime-state:empty"),
 );
+
+export const savedEnvironmentLabelsAtom = createSavedEnvironmentLabelsAtom(
+  environmentCatalog.catalogValueAtom,
+);
+
+export function useSavedEnvironmentLabels(): ReadonlyMap<EnvironmentId, string> {
+  return useAtomValue(savedEnvironmentLabelsAtom);
+}
 
 export const savedConnectionsByIdAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);

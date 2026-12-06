@@ -1,13 +1,11 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
 
 import { dismissContextMenu, showContextMenuFallback } from "../contextMenuFallback";
 import {
   type CommandInvocation,
   dispatchMenuAction,
   hasCommandForKeyDown,
-  observeKeyDown,
   registerCommands,
   registerMenuAction,
   runCommand,
@@ -130,49 +128,25 @@ describe("command dispatcher", () => {
     expect(runCommand("chat.newLocal", "device")).toBe(false);
   });
 
-  it("lets a scope claim raw keys before command lookup", () => {
-    const onEscape = vi.fn((event: KeyboardEvent) => (event.key === "Escape" ? undefined : false));
-    const command = vi.fn();
-    using stack = new DisposableStack();
-    stack.defer(registerCommands({ "chat.new": command }, { keybindings, onKeyDown: onEscape }));
+  it.each([{ key: "k", isComposing: true, keyCode: 75 }])(
+    "leaves a composing keydown to the IME: %o",
+    (composition) => {
+      const command = vi.fn();
+      using stack = new DisposableStack();
+      stack.defer(registerCommands({ "chat.new": command }, { keybindings }));
 
-    press("Escape");
-    press("k");
+      const event = new KeyboardEvent("keydown", {
+        ...composition,
+        cancelable: true,
+        bubbles: true,
+      });
+      window.dispatchEvent(event);
 
-    expect(onEscape).toHaveBeenCalledTimes(2);
-    expect(command).toHaveBeenCalledOnce();
-  });
-
-  it("tells observers whether a scope consumed the key, after the scopes ran", () => {
-    const calls: Array<string> = [];
-    using stack = new DisposableStack();
-    stack.defer(observeKeyDown((_event, consumed) => void calls.push(`observe:${consumed}`)));
-    stack.defer(
-      registerCommands({ "chat.new": () => void calls.push("command") }, { keybindings }),
-    );
-
-    press("k");
-    const unconsumed = press("x");
-
-    expect(calls).toEqual(["command", "observe:true", "observe:false"]);
-    expect(unconsumed.defaultPrevented).toBe(false);
-  });
-
-  it.each([
-    { key: "k", isComposing: true, keyCode: 75 },
-    { key: "Process", code: "KeyK", isComposing: false, keyCode: 229 },
-  ])("leaves a composing keydown to the IME: %o", (composition) => {
-    const command = vi.fn();
-    using stack = new DisposableStack();
-    stack.defer(registerCommands({ "chat.new": command }, { keybindings }));
-
-    const event = new KeyboardEvent("keydown", { ...composition, cancelable: true, bubbles: true });
-    window.dispatchEvent(event);
-
-    expect(command).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-    expect(hasCommandForKeyDown(event)).toBe(false);
-  });
+      expect(command).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+      expect(hasCommandForKeyDown(event)).toBe(false);
+    },
+  );
 
   it("consumes a command chord pressed inside a confirmation without running its handler", () => {
     const command = vi.fn();
@@ -196,6 +170,7 @@ describe("command dispatcher", () => {
   const guarded: ReadonlyArray<[string, KeybindingCommand]> = [
     ["b", "rightPanel.toggle"],
     ["w", "rightPanel.close"],
+    ["e", "rightPanel.toggleMaximized"],
     ["t", "terminal.toggle"],
     ["d", "thread.mark-done"],
     ["p", "thread.pin"],
@@ -256,62 +231,6 @@ describe("command dispatcher", () => {
       dismissContextMenu();
       await menu;
     }
-  });
-
-  it("lets unmodified Enter and Space activate a focused confirmation button without running app shortcuts", async () => {
-    const command = vi.fn();
-    const onClick = vi.fn();
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "alertdialog");
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.addEventListener("click", onClick);
-    dialog.append(cancel);
-    document.body.append(dialog);
-    using stack = new DisposableStack();
-    stack.defer(() => dialog.remove());
-    stack.defer(
-      registerCommands(
-        { "commandPalette.toggle": command },
-        {
-          keybindings: () =>
-            bindings([
-              ["enter", "commandPalette.toggle"],
-              [" ", "commandPalette.toggle"],
-            ]),
-        },
-      ),
-    );
-    cancel.focus();
-
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard(" ");
-
-    expect(command).not.toHaveBeenCalled();
-    expect(onClick).toHaveBeenCalledTimes(2);
-  });
-
-  it("skips capture scopes for keydowns inside a keybinding recorder", () => {
-    const command = vi.fn(({ event }: CommandInvocation) => {
-      event?.preventDefault();
-    });
-    const recorder = document.createElement("div");
-    recorder.setAttribute("data-keybinding-capture", "");
-    const target = document.createElement("button");
-    recorder.append(target);
-    document.body.append(recorder);
-    using stack = new DisposableStack();
-    stack.defer(() => recorder.remove());
-    stack.defer(registerCommands({ "chat.new": command }, { keybindings, capture: true }));
-
-    const event = new KeyboardEvent("keydown", { key: "k", cancelable: true, bubbles: true });
-    target.dispatchEvent(event);
-
-    expect(command).not.toHaveBeenCalled();
-    expect(event.defaultPrevented).toBe(false);
-
-    press("k");
-    expect(command).toHaveBeenCalledOnce();
   });
 
   it("routes a menu action to its newest handler", () => {

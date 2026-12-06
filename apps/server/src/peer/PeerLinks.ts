@@ -5,6 +5,8 @@ import {
   EnvironmentHttpApi,
   EnvironmentId,
   type ExecutionEnvironmentCapabilities,
+  isManagedSettingPath,
+  managedPolicyDeniedMessage,
   MCP_PEER_LINK_SOFTWARE_ID,
   type PeerLink,
   type PeerLinkCreateInput,
@@ -63,7 +65,7 @@ export const probeTimeout = (origin: string) =>
 const LIST_PROBE_TIMEOUT = Duration.seconds(3);
 
 /** Node's TLS verification code in a failed request's cause chain, if any. */
-export const certificateErrorCode = (error: unknown) => {
+const certificateErrorCode = (error: unknown) => {
   let current = error;
   for (let depth = 0; depth < 6 && Predicate.isObject(current); depth++) {
     if (
@@ -281,6 +283,15 @@ const make = Effect.gen(function* () {
           "so this environment cannot reach linked environments through it",
         ).message,
       });
+
+  const policy = managedPolicy.summary;
+  const policyDenial = Effect.succeed(
+    policy !== undefined &&
+      isManagedSettingPath(policy, "linkedEnvironmentsEnabled") &&
+      !managedPolicy.settings.applyLocks(managedPolicy.settings.defaults).linkedEnvironmentsEnabled
+      ? managedPolicyDeniedMessage(policy.organization, "linked environments")
+      : undefined,
+  );
 
   /** A fresh name for one link's token; the row records it. */
   const newSecretName = random.randomBytes(16).pipe(
@@ -742,6 +753,14 @@ const make = Effect.gen(function* () {
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
     const links = yield* Effect.forEach(yield* readRows, toLink);
     const now = yield* DateTime.now;
+    const denial = yield* policyDenial;
+    if (denial !== undefined) {
+      return links.map((link) => ({
+        ...link,
+        status: DateTime.isLessThanOrEqualTo(link.expiresAt, now) ? "expired" : "unreachable",
+        lastError: denial,
+      }));
+    }
     return yield* Effect.forEach(links, (link) => statusOf(link, now), {
       concurrency: "unbounded",
     });
@@ -841,6 +860,10 @@ const make = Effect.gen(function* () {
 
   const resolve: PeerLinks["Service"]["resolve"] = Effect.fn("PeerLinks.resolve")(
     function* (environmentId, options) {
+      const denial = yield* policyDenial;
+      if (denial !== undefined) {
+        return yield* new PeerLinkError({ reason: "disabled", message: denial });
+      }
       const notLinked = new PeerLinkError({
         reason: "unknown_link",
         message: `This environment is not linked to ${environmentId}. supaterm_environment_links lists the linked ones.`,

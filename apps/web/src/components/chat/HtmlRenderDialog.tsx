@@ -4,7 +4,7 @@ import {
   htmlRenderFrameHeight,
   type HtmlRenderReference,
 } from "@supaterm/shared/htmlRender";
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { ExpandedPreviewDialog } from "./ExpandedPreviewDialog";
@@ -17,6 +17,7 @@ export function HtmlRenderDialog(props: {
   readonly onClose: () => void;
 }) {
   const { title } = props.htmlRender;
+  const previewRef = useRef<HTMLIFrameElement>(null);
   const [contentHeight, setContentHeight] = useState<number>();
   return (
     <ExpandedPreviewDialog
@@ -25,15 +26,18 @@ export function HtmlRenderDialog(props: {
         initialWidth: HTML_RENDER_COLUMN_WIDTH,
         heightAtWidth: (width) => htmlRenderFrameHeight(props.htmlRender, width, contentHeight),
       }}
+      initialFocus={previewRef}
       onClose={props.onClose}
     >
       <HtmlRenderDocument
+        frameRef={previewRef}
         src={props.src}
         title={title}
         threadRef={props.threadRef}
-        className="block size-full"
+        className="block size-full outline-none"
         onContentHeight={setContentHeight}
         onSelection={props.onSelection}
+        onUnhandledEscape={props.onClose}
       />
     </ExpandedPreviewDialog>
   );

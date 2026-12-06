@@ -27,7 +27,9 @@ instead of waiting for the ping timeout. A failed probe reconnects, and so does 
 replacement session that connects first after a long mobile resume (below).
 Offline reports are often wrong, for example for a loopback server. Mobile resume
 preserves a healthy session so its subscriptions can resume without downloading
-another shell snapshot. The OS can kill a suspended socket without a close event, so a
+another shell snapshot. On mobile, a passed probe also keeps shell and thread
+subscriptions as they are: a socket that answers it has delivered every earlier
+update. The OS can kill a suspended socket without a close event, so a
 probe still unanswered after 500 ms asks the host for its public descriptor over
 a fresh request on the session's own origin, again each second until it answers.
 If the host answers while the socket delivers no frame, the socket is dead and is
@@ -84,6 +86,11 @@ session replacement alone cannot repair a dead native tunnel. While mobile is
 backgrounded, the supervisor retains established
 sessions but parks connection attempts and retries. Expected background
 disconnects do not become connection failures in the foreground UI.
+
+Android stops JS timers while the app is in the background (iOS runs them only
+during its short background grace). Pings, debounces, and periodic checks go
+quiet there, so anything that must reach a host as the app backgrounds is sent
+from the AppState event, not behind a timer.
 
 Native tunnels ([iOS](../../apps/mobile/modules/supaterm-relay-tunnel/Sources/RelayTunnelCore/RelayTunnel.swift),
 [Android](../../apps/mobile/modules/supaterm-relay-tunnel/android/src/main/java/expo/modules/supatermrelaytunnel/core/NativeTunnel.kt))
@@ -188,6 +195,13 @@ code that deletes data or a worktree on absence must check the family or the
 server first, and a link or chip must not call the thread unavailable. Render
 paths do not read families to settle that: a family read can hold the server's
 shared database reader for seconds on a large history.
+
+Clients commit a cursor after each delta, so the shell stream sends a live child
+row only after every row its walk to a listed ancestor meets. Each row keeps its
+own event's sequence. When the stream cannot show that the client holds a chain
+(a dormant chain wakes, or a resumed stream has not sent it), it sends an
+authoritative snapshot in place of the child. A resumed stream trusts only the
+root.
 
 The Done count is local Done rows, minus local rows below the cut, plus the
 server's counts

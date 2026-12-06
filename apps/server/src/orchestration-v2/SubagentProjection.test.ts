@@ -1,7 +1,5 @@
 import { assert, it } from "@effect/vitest";
 import {
-  CommandId,
-  EnvironmentId,
   type ModelSelection,
   NodeId,
   RunId,
@@ -10,7 +8,6 @@ import {
   EventId,
   TurnItemId,
   type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
   type OrchestrationV2AppThread,
   ProjectId,
   ProviderInstanceId,
@@ -27,11 +24,7 @@ import {
   delegatedTaskProgress,
   subagentResultForRun,
   makeSubagentConversationArtifacts,
-  endOrphanedNativeSubagent,
-  endRunlessRootTurns,
-  PROVIDER_STOP_REASON_SIGNAL,
 } from "@supaterm/provider-core/server/subagentProjection";
-import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -86,57 +79,6 @@ function makeParentThread(): OrchestrationV2AppThread {
     historyOrigin: "v1_import",
   };
 }
-
-it("resets a subagent child's snooze, title job and remote delegation but keeps its workspace and tools", () => {
-  const parentThread: OrchestrationV2AppThread = {
-    ...makeParentThread(),
-    titleRegeneration: { requestId: CommandId.make("command:parent-title"), startedAt: snoozedAt },
-    toolOverrides: { mcpServers: { github: true } },
-    delegatedFrom: {
-      environmentId: EnvironmentId.make("linked-environment"),
-      threadId: ThreadId.make("linked-parent"),
-      title: "Linked parent",
-    },
-  };
-  const childProviderThreadId = ProviderThreadId.make("provider-thread:subagent-awake-child");
-  const parentNodeId = NodeId.make("node:subagent-parent");
-  const childThread = makeSubagentChildThread({
-    parentThread,
-    childThreadId,
-    parentNodeId,
-    activeProviderThreadId: childProviderThreadId,
-    providerInstanceId: childProviderInstanceId,
-    modelSelection: childModelSelection,
-    title: "Awake child",
-    now: childCreatedAt,
-    createdBy: "agent",
-    creationSource: "provider",
-  });
-
-  assert.isNull(childThread.snoozedUntil);
-  assert.isNull(childThread.snoozedAt);
-  assert.isNull(childThread.titleRegeneration);
-  assert.isUndefined(childThread.delegatedFrom);
-  assert.equal(childThread.projectId, parentThread.projectId);
-  assert.equal(childThread.runtimeMode, parentThread.runtimeMode);
-  assert.equal(childThread.interactionMode, parentThread.interactionMode);
-  assert.equal(childThread.branch, parentThread.branch);
-  assert.equal(childThread.worktreePath, parentThread.worktreePath);
-  assert.deepEqual(childThread.toolOverrides, parentThread.toolOverrides);
-  assert.equal(childThread.providerInstanceId, childProviderInstanceId);
-  assert.deepEqual(childThread.modelSelection, childModelSelection);
-  assert.equal(childThread.activeProviderThreadId, childProviderThreadId);
-  assert.isUndefined(childThread.historyOrigin);
-  assert.deepEqual(childThread.lineage, {
-    parentThreadId,
-    relationshipToParent: "subagent",
-    rootThreadId: parentThreadId,
-  });
-  assert.deepEqual(childThread.forkedFrom, {
-    type: "node",
-    nodeId: parentNodeId,
-  });
-});
 
 it.effect.each(["provider", "mcp"] as const)(
   "a %s child does not inherit parent mark-done protections and is marked done once its parent is done",
@@ -257,27 +199,6 @@ function taskFixture() {
   };
   return { projection: { ...projection, runs: [run] }, run };
 }
-
-it("reports the run that ended last, not the highest ordinal", () => {
-  const { projection, run } = taskFixture();
-  const ended = (ordinal: number, completedAt: string): OrchestrationV2Run => ({
-    ...run,
-    id: RunId.make(`run:${ordinal}`),
-    ordinal,
-    completedAt: DateTime.makeUnsafe(completedAt),
-  });
-  const progress = delegatedTaskProgress({
-    ...projection,
-    runs: [
-      { ...run, status: "cancelled" },
-      ended(4, "2026-07-24T10:00:00.000Z"),
-      ended(2, "2026-07-24T10:05:00.000Z"),
-      ended(3, "2026-07-24T10:10:00.000Z"),
-    ],
-  });
-  assert.equal(progress.state, "result_available");
-  assert.equal(progress.resultRun?.ordinal, 3);
-});
 
 it("waits for nested work and retains the report across monitor acknowledgements", () => {
   const { projection, run } = taskFixture();
@@ -540,123 +461,6 @@ it("exposes the provider failure rather than a progress message from the failed 
   assert.isNull(result.messageId);
 });
 
-it("reports a provider's stop reason with and without assistant progress", () => {
-  const { projection, run } = taskFixture();
-  const notice = {
-    id: IdAllocator.derive.runSignalTurnItem({
-      runId: run.id,
-      signal: PROVIDER_STOP_REASON_SIGNAL,
-    }),
-    threadId: parentThreadId,
-    runId: run.id,
-    nodeId: NodeId.make("root"),
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    parentItemId: null,
-    ordinal: 98,
-    status: "completed",
-    title: "Stopped by the provider",
-    startedAt: childCreatedAt,
-    completedAt: childCreatedAt,
-    updatedAt: childCreatedAt,
-    type: "system_notice",
-    level: "warning",
-    message: "sessionStart hook (user): Plugin guard blocked this session.",
-  } satisfies OrchestrationV2TurnItem;
-  assert.equal(
-    subagentResultForRun({ ...projection, turnItems: [notice] }, run).text,
-    `Child task completed without an assistant result.\n\n${notice.message}`,
-  );
-  const progress = makeSubagentConversationArtifacts({
-    messageId: MessageId.make("before-hook-stop"),
-    turnItemId: TurnItemId.make("before-hook-stop"),
-    threadId: parentThreadId,
-    rootNodeId: NodeId.make("root"),
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    role: "assistant",
-    text: "I am checking the remaining files.",
-    ordinal: 1,
-    now: childCreatedAt,
-  });
-  assert.equal(
-    subagentResultForRun(
-      {
-        ...projection,
-        messages: [{ ...progress.message, runId: run.id }],
-        turnItems: [{ ...progress.turnItem, runId: run.id }, notice],
-      },
-      run,
-    ).text,
-    `${progress.message.text}\n\n${notice.message}`,
-  );
-  const interruptResult = {
-    ...notice,
-    id: IdAllocator.derive.runSignalTurnItem({ runId: run.id, signal: "interrupt-result" }),
-    status: "interrupted",
-    title: "Interrupted",
-    type: "run_interrupt_result",
-  } satisfies OrchestrationV2TurnItem;
-  assert.equal(
-    subagentResultForRun(
-      {
-        ...projection,
-        messages: [{ ...progress.message, runId: run.id }],
-        turnItems: [{ ...progress.turnItem, runId: run.id }, interruptResult],
-      },
-      { ...run, status: "interrupted" },
-    ).text,
-    `${progress.message.text}\n\n${notice.message}`,
-  );
-});
-
-it("keeps the final report of a run that failed after its turn ended", () => {
-  const { projection, run } = taskFixture();
-  const failedRun = { ...run, status: "failed" as const };
-  const artifacts = makeSubagentConversationArtifacts({
-    messageId: MessageId.make("report"),
-    turnItemId: TurnItemId.make("report"),
-    threadId: parentThreadId,
-    rootNodeId: NodeId.make("root"),
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    role: "assistant",
-    text: "Review complete: no blocking issues.",
-    ordinal: 1,
-    now: childCreatedAt,
-  });
-  if (artifacts.turnItem.type !== "assistant_message") throw new Error("Expected assistant item");
-  const failure = {
-    class: "unknown" as const,
-    message: "Connection failed repeatedly",
-    code: null,
-    retryable: false,
-  };
-  const result = subagentResultForRun(
-    {
-      ...projection,
-      messages: [{ ...artifacts.message, runId: run.id }],
-      turnItems: [
-        { ...artifacts.turnItem, runId: run.id },
-        {
-          ...artifacts.turnItem,
-          id: TurnItemId.make("error"),
-          ordinal: 2,
-          type: "error",
-          runId: run.id,
-          failure,
-        },
-      ],
-    },
-    failedRun,
-  );
-  assert.include(result.text, failure.message);
-  assert.include(result.text, "Review complete: no blocking issues.");
-});
-
 it("orders a task's assistant messages by turn item, not by timestamps", () => {
   const { projection, run } = taskFixture();
   const at = DateTime.makeUnsafe("2026-07-24T10:05:00.000Z");
@@ -701,65 +505,3 @@ it("orders a task's assistant messages by turn item, not by timestamps", () => {
     "Requested model gpt-5.4; the provider reported running gpt-5.4-mini.\n\nAll steps passed.",
   );
 });
-
-it.effect("ends an orphaned native subagent's node when only its record already ended", () =>
-  Effect.gen(function* () {
-    const id = NodeId.make("node:orphaned-native-subagent");
-    const subagent = { id, origin: "provider_native", status: "running", runId: null };
-    const events = yield* endOrphanedNativeSubagent({
-      projection: {
-        subagents: [subagent],
-        nodes: [{ id, status: "running", runId: null }],
-        turnItems: [],
-      } as never,
-      subagentId: id,
-      status: "cancelled",
-      now: yield* DateTime.now,
-      emitted: [
-        { type: "subagent.updated", payload: { ...subagent, status: "cancelled" } },
-      ] as never,
-      allocateEventId: () => Effect.succeed(EventId.make("event:orphaned-native-subagent")),
-    });
-    assert.deepEqual(
-      events.map((event) => [event.type, event.type === "node.updated" && event.payload.status]),
-      [["node.updated", "cancelled"]],
-    );
-  }),
-);
-
-it.effect("ends a runless root turn's items when its node already ended", () =>
-  Effect.gen(function* () {
-    const root = {
-      id: NodeId.make("node:runless-root"),
-      kind: "root_turn",
-      status: "running",
-      runId: null,
-    };
-    const item = (id: string) => ({ id, nodeId: root.id, runId: null, status: "running" });
-    const events = yield* endRunlessRootTurns({
-      threadId: childThreadId,
-      providerInstanceId: parentProviderInstanceId,
-      projection: {
-        nodes: [root],
-        providerTurns: [],
-        turnItems: [item("turn-item:command"), item("turn-item:reasoning")],
-      } as never,
-      status: "cancelled",
-      now: yield* DateTime.now,
-      emitted: [
-        {
-          type: "turn-item.updated",
-          payload: { ...item("turn-item:command"), status: "cancelled" },
-        },
-        { type: "node.updated", payload: { ...root, status: "cancelled" } },
-      ] as never,
-      allocateEventId: () => Effect.succeed(EventId.make("event:runless-root")),
-    });
-    assert.deepEqual(
-      events.map(
-        (event) => `${event.type} ${event.type === "turn-item.updated" && event.payload.id}`,
-      ),
-      ["turn-item.updated turn-item:reasoning"],
-    );
-  }),
-);

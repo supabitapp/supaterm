@@ -6,6 +6,7 @@ import { OrchestrationDispatchCommandError } from "@supaterm/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as HttpObservability from "@supaterm/shared/observability";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -97,6 +98,7 @@ import {
   withRelayAdvertisement,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
+  compactProviderModelCapabilities,
   serverProviderDeltas,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
@@ -152,6 +154,7 @@ import {
   loadOlderDoneThreadsPage,
   loadShellSnapshotParts,
   readShellResumeChanges,
+  guardShellChains,
   shellStreamItemFromEnrichmentRefresh,
   shellStreamItemFromThreadShell,
   shellStreamItemsFromInitialSnapshot,
@@ -353,7 +356,7 @@ export const withLateConfig = <E, R>(
   liveUpdates: Stream.Stream<ServerConfigStreamEvent, E, R>,
   launcher: EditorDiscovery,
   tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
-  remoteOpenTargets: RemoteOpenTargets.RemoteOpenTargets["Service"],
+  remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
   directEndpointChanges: DirectEndpoints.DirectEndpoints["Service"]["changes"],
 ) => {
   const lateEditorConfig = Stream.fromEffect(launcher.resolveAvailableEditors()).pipe(
@@ -459,7 +462,7 @@ export const withLateConfig = <E, R>(
 
 // Discoveries run side by side so the slowest one, not their sum, bounds the
 // server config snapshot. Each degrades on timeout rather than failing it.
-export const resolveOpenDiscoveryForConfig = <T, E1, R1, E2, R2, E3, R3>(discovery: {
+const resolveOpenDiscoveryForConfig = <T, E1, R1, E2, R2, E3, R3>(discovery: {
   readonly editors: Effect.Effect<ReadonlyArray<EditorId>, E1, R1>;
   readonly fileManagerRevealKind: Effect.Effect<FileManagerRevealKind | undefined, E2, R2>;
   readonly remoteOpenTargets: Effect.Effect<ReadonlyArray<T>, E3, R3>;
@@ -556,6 +559,61 @@ function withoutWorkspaceSnapshots(
   });
 }
 
+// A probe that finds nothing new still restamps `checkedAt`. Clients that opt into deltas get that
+// stamp only once the one they hold is this old, so a quiet provider costs a push per interval
+// instead of one per probe.
+const CHECKED_AT_ONLY_REFRESH_MS = 5 * 60_000;
+
+const onlyCheckedAtChanged = (
+  held: ReadonlyArray<ServerProvider>,
+  next: ReadonlyArray<ServerProvider>,
+) =>
+  held.length === next.length &&
+  next.every((provider, index) => {
+    const base = held[index];
+    if (base === undefined || base.instanceId !== provider.instanceId) return false;
+    const elapsed = Date.parse(provider.checkedAt) - Date.parse(base.checkedAt);
+    if (!(elapsed >= 0 && elapsed < CHECKED_AT_ONLY_REFRESH_MS)) {
+      return false;
+    }
+    return (
+      JSON.stringify({ ...base, checkedAt: "" }) === JSON.stringify({ ...provider, checkedAt: "" })
+    );
+  });
+
+// Runs after provider deltas so those compare lists as the provider registry reports them.
+const withModelCapabilityProfiles = (event: ServerConfigStreamEvent): ServerConfigStreamEvent => {
+  if (event.type === "snapshot") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.config.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : {
+          version: 1,
+          type: "compactSnapshot",
+          config: { ...event.config, providers, modelCapabilityProfiles },
+        };
+  }
+  if (event.type === "providerStatuses") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.payload.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : { ...event, payload: { providers, modelCapabilityProfiles } };
+  }
+  if (event.type === "providerStatusDeltas") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.payload.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : { ...event, payload: { providers, modelCapabilityProfiles } };
+  }
+  return event;
+};
+
 // Deltas are taken from the list this client last received, which a late snapshot replaces.
 const withProviderStatusDeltas = (sent: ReadonlyArray<ServerProvider>) =>
   Stream.mapAccum(
@@ -567,6 +625,7 @@ const withProviderStatusDeltas = (sent: ReadonlyArray<ServerProvider>) =>
       if (event.type === "snapshot") return [event.config.providers, [event]];
       if (event.type !== "providerStatuses") return [previous, [event]];
       const { providers } = event.payload;
+      if (onlyCheckedAtChanged(previous, providers)) return [previous, []];
       return [
         providers,
         [
@@ -961,10 +1020,16 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
           ),
         );
 
-    const completionMarker =
-      input.requestCompletionMarker === true
-        ? Stream.make({ kind: "synchronized" as const })
-        : Stream.empty;
+    // The marker shares the initial chunk, so RPC sends it without waiting for an Ack.
+    const initialThenLive = (
+      items: ReadonlyArray<OrchestrationV2ThreadStreamItem>,
+      liveAfterSequence: number,
+    ) =>
+      rpcInitialItems(
+        input.requestCompletionMarker === true
+          ? [...items, { kind: "synchronized" as const }]
+          : items,
+      ).pipe(Stream.concat(eventStreamFrom(liveAfterSequence)), withLiveDedupe);
 
     const snapshotThenLive = Effect.fn("ws.orchestrationV2.threadSnapshotThenLive")(function* () {
       const useBoundedSnapshot = shouldUseBoundedThreadSnapshot(input);
@@ -1002,11 +1067,7 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
               projection: dedupeBodies ? dedupeSnapshotBodies(projection) : projection,
             };
           })();
-      return rpcInitialItems([snapshotItem]).pipe(
-        Stream.concat(completionMarker),
-        Stream.concat(eventStreamFrom(snapshotSequence)),
-        withLiveDedupe,
-      );
+      return initialThenLive([snapshotItem], snapshotSequence);
     });
 
     // The event sink subscribes to live events before reading the persisted
@@ -1112,16 +1173,14 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
       if (plan.mode === "snapshot") {
         return yield* snapshotThenLive();
       }
-      return rpcInitialItems(replay).pipe(
-        Stream.concat(completionMarker),
-        Stream.concat(eventStreamFrom(highWater)),
-        withLiveDedupe,
-      );
+      return initialThenLive(replay, highWater);
     }
 
     return yield* snapshotThenLive();
   },
 );
+
+const SHELL_EVENT_BATCH_SIZE = 512;
 
 export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subscribeShell")(
   function* (input: {
@@ -1246,10 +1305,9 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
 
     const toShellStream = <E, R>(stream: Stream.Stream<ChangedApplicationAggregate, E, R>) =>
       stream.pipe(
-        Stream.groupedWithin(512, Duration.millis(50)),
+        Stream.groupedWithin(SHELL_EVENT_BATCH_SIZE, Duration.millis(50)),
         Stream.mapEffect((events) => projectShellItems(Array.from(events))),
         Stream.flatMap(Stream.fromIterable),
-        skipUnchangedThreadShells,
       );
 
     const liveFrom = (afterSequence: number) =>
@@ -1298,9 +1356,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     // Subscribe to enrichment before the first load so completions racing the HTTP snapshot
     // still push a refresh. One metadata refresh still goes out up front: getAvailable may have
     // been cold on the HTTP path, and PubSub drops events published before this subscribe.
-    const completionMarker =
+    const completionMarker = (throughSequence?: number) =>
       input.requestCompletionMarker === true
-        ? Stream.make({ kind: "synchronized" as const })
+        ? Stream.make({
+            kind: "synchronized" as const,
+            ...(throughSequence === undefined ? {} : { throughSequence }),
+          })
         : Stream.empty;
     const initialSnapshotItems = (loaded: {
       readonly snapshot: OrchestrationV2ShellSnapshot;
@@ -1325,8 +1386,24 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     // Initial unmarked (+ optional same-load marked) always drains first.
     // Enrichment merges only with the post-prefix tail so a ready marked
     // refresh cannot interleave before the authoritative initial frame.
-    const completionThenLive = (afterSequence: number) =>
-      Stream.concat(completionMarker, liveFrom(afterSequence));
+    const completionThenLive = (
+      afterSequence: number,
+      replayed?: ReadonlyArray<ChangedApplicationAggregate>,
+    ) => {
+      // A verified replay advances the cursor even when every event was filtered out.
+      const marker = completionMarker(replayed === undefined ? undefined : afterSequence);
+      const live = liveFrom(afterSequence);
+      if (!replayed?.length) return Stream.concat(marker, live);
+
+      // Batch only the finite replay and its marker. Waiting for a live event would stall sync.
+      const initial = Stream.concat(toShellStream(Stream.fromIterable(replayed)), marker);
+      return Stream.concat(
+        input.requestCompletionMarker === true && replayed.length <= SHELL_EVENT_BATCH_SIZE
+          ? Stream.rechunk(initial, SHELL_EVENT_BATCH_SIZE + 1)
+          : initial,
+        live,
+      );
+    };
 
     const stream = yield* Effect.gen(function* () {
       if (input.afterSequence === undefined) {
@@ -1363,10 +1440,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         startImmediately: true,
       });
       subagentThreadIds = new Set(yield* threadManagement.listActiveSubagentThreadIds());
-      const tail = Stream.concat(
-        toShellStream(Stream.fromIterable(changed.value)),
-        completionThenLive(highWater),
-      );
+      const replayed = input.afterSequence < highWater ? changed.value : undefined;
       const loaded = yield* Fiber.join(projectMetadata);
       return composeShellStreamWithEnrichment({
         initial: initialEnrichmentItems({
@@ -1377,7 +1451,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
             knownProjectIdentities: input.knownProjectIdentities,
           }),
         }),
-        tail,
+        tail: completionThenLive(highWater, replayed),
         enrichment: enrichmentRefreshes,
       });
     }).pipe(
@@ -1390,7 +1464,23 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       ),
     );
 
-    return stream.pipe(
+    // Trimmed snapshots leave out chains that a child waking later needs again.
+    const guarded =
+      input.omitIdleSubagents === true || input.omitOlderDone === true
+        ? stream.pipe(
+            guardShellChains(
+              loadSnapshot().pipe(
+                Effect.map((loaded) => loaded.snapshot),
+                Effect.provideService(
+                  ProjectEnrichmentService.ProjectEnrichmentService,
+                  projectEnrichment,
+                ),
+              ),
+            ),
+          )
+        : stream;
+    return guarded.pipe(
+      skipUnchangedThreadShells,
       dedupeShellEnrichment,
       Stream.mapError(
         (cause) =>
@@ -1860,7 +1950,7 @@ export const layerWsRpc = (
             localTracingEnabled: true,
             ...(config.otlpTracesUrl !== undefined
               ? {
-                  otlpTracesUrl: config.otlpTracesUrl,
+                  otlpTracesUrl: HttpObservability.redactConfiguredUrl(config.otlpTracesUrl),
                   otlpTracesSource: config.otlpTracesSource,
                   otlpTracesVariable: config.otlpTracesVariable,
                 }
@@ -1868,7 +1958,7 @@ export const layerWsRpc = (
             otlpTracesEnabled: config.otlpTracesUrl !== undefined,
             ...(config.otlpMetricsUrl !== undefined
               ? {
-                  otlpMetricsUrl: config.otlpMetricsUrl,
+                  otlpMetricsUrl: HttpObservability.redactConfiguredUrl(config.otlpMetricsUrl),
                   otlpMetricsSource: config.otlpMetricsSource,
                   otlpMetricsVariable: config.otlpMetricsVariable,
                 }
@@ -1876,7 +1966,7 @@ export const layerWsRpc = (
             otlpMetricsEnabled: config.otlpMetricsUrl !== undefined,
             ...(config.otlpLogsUrl !== undefined
               ? {
-                  otlpLogsUrl: config.otlpLogsUrl,
+                  otlpLogsUrl: HttpObservability.redactConfiguredUrl(config.otlpLogsUrl),
                   otlpLogsSource: config.otlpLogsSource,
                   otlpLogsVariable: config.otlpLogsVariable,
                 }
@@ -1945,12 +2035,14 @@ export const layerWsRpc = (
       // Rows the shell can omit, read with the same snapshot sequence the shell uses.
       const readOmittableShellRows = Effect.fn("ws.orchestrationV2.readOmittableShellRows")(
         function* (
-          options: { readonly familyOf: ThreadId } | { readonly worktreePath: string },
+          options:
+            | { readonly location: "active"; readonly familyOf: ThreadId }
+            | { readonly worktreePath: string },
           message: string,
         ) {
           const { threads, snapshotSequence } = yield* loadShellSnapshotParts({
             sql,
-            readThreads: threadManagement.readShellSnapshot({ location: "active", ...options }),
+            readThreads: threadManagement.readShellSnapshot(options),
             listProjects: Effect.succeed([]),
             latestSequence: applicationEvents.latestApplicationSequence,
           }).pipe(
@@ -1958,7 +2050,7 @@ export const layerWsRpc = (
               (cause) => new OrchestrationV2GetShellSnapshotError({ message, cause }),
             ),
           );
-          return { snapshotSequence, threads: threads.threads };
+          return { snapshotSequence, threads: [...threads.threads, ...threads.archivedThreads] };
         },
       );
 
@@ -2100,7 +2192,10 @@ export const layerWsRpc = (
         [ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]: (_input) =>
           getOrchestrationV2ArchivedShellSnapshot,
         [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input) =>
-          readOmittableShellRows({ familyOf: input.threadId }, "Failed to load the thread family"),
+          readOmittableShellRows(
+            { location: "active", familyOf: input.threadId },
+            "Failed to load the thread family",
+          ),
         [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: (input) =>
           threadManagement.getThreadLinkMetadata(input.threadIds).pipe(
             Effect.mapError(
@@ -2138,6 +2233,7 @@ export const layerWsRpc = (
             ),
           ),
         [ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds]: (input) =>
+          // Archived threads still own their checkout, so they keep the worktree too.
           readOmittableShellRows(
             { worktreePath: input.worktreePath },
             "Failed to load the worktree's threads",
@@ -3210,17 +3306,9 @@ export const layerWsRpc = (
           Stream.callback<
             GitActionProgressEvent,
             GitManagerServiceError,
-            | FileSystem.FileSystem
-            | GitWorkflowService.GitWorkflowService
-            | ProjectService.ProjectService
-            | ThreadManagementService.ThreadManagementService
+            Effect.Services<ReturnType<typeof assertCheckoutIdle>>
           >((queue) =>
-            Effect.context<
-              | FileSystem.FileSystem
-              | GitWorkflowService.GitWorkflowService
-              | ProjectService.ProjectService
-              | ThreadManagementService.ThreadManagementService
-            >().pipe(
+            Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
               Effect.flatMap((services) =>
                 gitWorkflow.runStackedAction(input, {
                   actionId: input.actionId,
@@ -3567,16 +3655,16 @@ export const layerWsRpc = (
                 initialConfig,
                 liveUpdates,
                 {
-                  // The snapshot may hold stale editors from an expired cache; deliver its refresh.
+                  // The snapshot may hold stale editors or targets from an expired cache; deliver its refresh.
                   resolveAvailableEditors: () => externalLauncher.resolveSettledAvailableEditors(),
                   resolveFileManagerRevealKind: () =>
                     externalLauncher.resolveSettledFileManagerRevealKind(),
                 },
                 directTunnel.advertisements,
-                { resolveTargets: () => Fiber.join(remoteTargets) },
+                { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
                 directEndpoints.changes,
               );
-              return Stream.concat(
+              const events = Stream.concat(
                 rpcInitialItems([
                   { version: 1 as const, type: "snapshot" as const, config: initialConfig },
                 ]),
@@ -3584,6 +3672,9 @@ export const layerWsRpc = (
                   ? updates.pipe(withProviderStatusDeltas(initialConfig.providers))
                   : updates,
               );
+              return input.modelCapabilityProfiles === true
+                ? events.pipe(Stream.map(withModelCapabilityProfiles))
+                : events;
             }),
           ),
         [WS_METHODS.subscribeServerLifecycle]: (_input) =>

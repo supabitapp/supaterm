@@ -7,6 +7,7 @@ import {
   toolGroupAction,
 } from "@supaterm/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
+import { markdownMathRanges } from "@supaterm/shared/markdownMath";
 import { isJavaScriptReplTool } from "@supaterm/shared/toolActivity";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -211,7 +212,7 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
 // Look past the visible label so long destinations and inline delimiters can close.
 // This is bounded lookahead, not document-wide Markdown parity: a closing delimiter
 // or reference definition beyond this prefix remains unresolved by the parser.
-export const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
+const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
 export const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
 
 export function sliceThoughtPreviewSource(text: string): string {
@@ -282,6 +283,18 @@ export function remarkThoughtPreview(fallback: string) {
       ? children
       : [{ type: "text", value: fallback }];
   };
+}
+
+/** Text whose emphasis is already resolved, for a Markdown preview: `*` stays literal, formulas stay math. */
+export function escapeAsterisksOutsideMath(text: string): string {
+  if (!text.includes("*")) return text;
+  let escaped = "";
+  let from = 0;
+  for (const { start, end } of markdownMathRanges(text)) {
+    escaped += text.slice(from, start).replaceAll("*", "\\*") + text.slice(start, end);
+    from = end;
+  }
+  return escaped + text.slice(from).replaceAll("*", "\\*");
 }
 
 const thoughtPreviews = new Map<string, PluggableList>();

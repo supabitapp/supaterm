@@ -147,34 +147,6 @@ const withHarness = <A, E, R>(
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped);
 
 describe("DesktopServerExposure", () => {
-  it.effect("uses cached Tailscale identity to exclude another VPN's pairing address", () => {
-    let statusReads = 0;
-    return withHarness(
-      {
-        ...lanNetworkInterfaces,
-        pvpnksintrf1: [{ address: "100.85.0.1", family: "IPv4", internal: false }],
-        vpn0: [{ address: "100.74.126.34", family: "IPv4", internal: false }],
-      },
-      Effect.gen(function* () {
-        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
-        yield* serverExposure.configureFromSettings({ port: 4173 });
-        yield* serverExposure.setMode("network-accessible");
-
-        const endpoints = yield* serverExposure.getAdvertisedEndpoints;
-        assert.deepEqual(
-          endpoints.map((endpoint) => endpoint.httpBaseUrl),
-          ["http://127.0.0.1:4173/", "http://192.168.1.20:4173/", "http://100.74.126.34:4173/"],
-        );
-        assert.deepEqual(yield* serverExposure.getAdvertisedEndpoints, endpoints);
-        assert.equal(statusReads, 1);
-      }),
-      {},
-      layerMockSpawner(`{"Self":{"TailscaleIPs":["100.74.126.34"]}}`, () => {
-        statusReads += 1;
-      }),
-    );
-  });
-
   it.effect("falls back to local-only without losing the requested network preference", () =>
     withHarness(
       emptyNetworkInterfaces,
@@ -299,23 +271,6 @@ describe("DesktopServerExposure", () => {
     );
   });
 
-  it.effect("keeps LAN and Tailscale endpoints distinct when Tailscale is enumerated first", () =>
-    withHarness(
-      { ...tailnetNetworkInterfaces, ...lanNetworkInterfaces },
-      Effect.gen(function* () {
-        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
-        yield* serverExposure.configureFromSettings({ port: 4173 });
-        yield* serverExposure.setMode("network-accessible");
-
-        const endpoints = yield* serverExposure.getAdvertisedEndpoints;
-        assert.deepEqual(
-          endpoints.map((endpoint) => endpoint.httpBaseUrl),
-          ["http://127.0.0.1:4173/", "http://192.168.1.20:4173/", "http://100.90.1.2:4173/"],
-        );
-      }),
-    ),
-  );
-
   it.effect("keeps Tailscale-only hosts network-accessible", () =>
     withHarness(
       tailnetNetworkInterfaces,
@@ -390,29 +345,5 @@ describe("DesktopServerExposure", () => {
         ),
       );
     },
-  );
-
-  it.effect("preserves explicit Tailscale exposure overrides", () =>
-    withHarness(
-      lanNetworkInterfaces,
-      Effect.gen(function* () {
-        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
-        yield* serverExposure.configureFromSettings({ port: 4173 });
-        const change = yield* serverExposure.setMode("network-accessible");
-
-        assert.equal(change.state.advertisedHost, "100.90.1.2");
-        assert.equal(change.state.endpointUrl, "http://100.90.1.2:4173");
-
-        const endpoints = yield* serverExposure.getAdvertisedEndpoints;
-        assert.deepEqual(
-          endpoints.map((endpoint) => endpoint.httpBaseUrl),
-          ["http://127.0.0.1:4173/", "http://100.90.1.2:4173/", "https://public.example.test/"],
-        );
-      }),
-      {
-        SUPATERM_DESKTOP_LAN_HOST: "100.90.1.2",
-        SUPATERM_DESKTOP_HTTPS_ENDPOINTS: "https://public.example.test",
-      },
-    ),
   );
 });

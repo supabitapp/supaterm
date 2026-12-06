@@ -311,7 +311,7 @@ const decodeTailscalePrefsJson = Schema.decodeEffect(Schema.fromJsonString(Tails
  * `tailscale status --json` does not report this for the local node. `tailscale
  * down` clears WantRunning but keeps RunSSH, so check both.
  */
-export const parseTailscaleSshEnabled = (
+const parseTailscaleSshEnabled = (
   rawPrefsJson: string,
 ): Effect.Effect<boolean, TailscaleStatusParseError> =>
   decodeTailscalePrefsJson(rawPrefsJson).pipe(

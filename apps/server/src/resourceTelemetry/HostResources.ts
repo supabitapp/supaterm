@@ -128,11 +128,7 @@ function darwinAvailableMemory(output: string): number | null {
   return Number.isSafeInteger(available) && Number(pageSize) > 0 ? available : null;
 }
 
-export function psiAverage(
-  text: string,
-  kind: "some" | "full",
-  window: "avg10" | "avg60",
-): number | null {
+function psiAverage(text: string, kind: "some" | "full", window: "avg10" | "avg60"): number | null {
   const value = new RegExp(`^${kind} .*\\b${window}=(\\d+(?:\\.\\d+)?)`, "m").exec(text)?.[1];
   return value === undefined ? null : Number(value);
 }
@@ -258,7 +254,7 @@ const MAX_UNREAD_PRESSURE_SAMPLES = 6;
 const HEAVIEST_AGENT_COUNT = 3;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
 
-export function roundCoarsely(bytes: number): number {
+function roundCoarsely(bytes: number): number {
   if (!Number.isFinite(bytes) || bytes <= 0) return 0;
   const step = 2 ** Math.max(20, Math.floor(Math.log2(bytes)) - 3);
   return Math.ceil(bytes / step) * step;
@@ -269,7 +265,7 @@ function roundCores(cores: number): number {
   return cores < 2 ? Math.max(0.5, Math.round(cores * 2) / 2) : Math.round(cores);
 }
 
-export function heaviestAgents(
+function heaviestAgents(
   agents: ReadonlyArray<HostPressureAgent>,
   by: "memory" | "cpu",
 ): ReadonlyArray<HostPressureAgent> {

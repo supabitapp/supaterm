@@ -32,6 +32,7 @@ import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -342,6 +343,7 @@ export const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const git = yield* GitManager.GitManager;
   const pullRequests = yield* PullRequestService.PullRequestService;
+  const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -649,12 +651,14 @@ export const make = Effect.gen(function* () {
             { refresh: true },
           );
           const project = projects.get(thread.projectId);
-          if (
-            current?.state === "open" &&
-            project !== undefined &&
-            pullRequestMatchesProject(current, project)
-          ) {
-            return current;
+          if (current?.state === "open" && project !== undefined) {
+            const repositoryIdentity = yield* repositoryIdentities.resolve(project.workspaceRoot, {
+              refresh: true,
+            });
+            if (repositoryIdentity === null) return undefined;
+            if (pullRequestMatchesProject(current, { repositoryIdentity })) {
+              return current;
+            }
           }
         }
         return terminal;
@@ -819,13 +823,16 @@ export const make = Effect.gen(function* () {
 
   // The done script skips the shared checkout, where other threads may still be working.
   const runDoneScript = Effect.fn("ThreadDoneServiceV2.runDoneScript")(
-    function* (threadId: ThreadId) {
+    function* (threadId: ThreadId, queuedAt: DateTime.Utc) {
+      // Leaving the script queued instead runs it again after a restart.
+      const dequeue = pendingDoneScripts.clear(threadId, queuedAt);
       // Read the thread once the slot is held: it may have re-engaged, moved or gone while queued.
       const queued = yield* projections.getThread(threadId);
-      if (queued.deletedAt !== null || queued.doneOverride !== "done") return;
+      if (queued.deletedAt !== null || queued.doneOverride !== "done") return yield* dequeue;
       const worktreePath = queued.worktreePath;
-      if (worktreePath === null) return;
+      if (worktreePath === null) return yield* dequeue;
       if (!(yield* fileSystem.exists(worktreePath))) {
+        yield* dequeue;
         // A done script that tears something down would otherwise be skipped with no trace.
         const project = Option.getOrUndefined(yield* projectStore.getShell(queued.projectId));
         if (
@@ -841,10 +848,13 @@ export const make = Effect.gen(function* () {
       }
       // Recheck after worktree I/O; only live, done threads may run scripts.
       const thread = yield* projections.getThread(threadId);
-      if (thread.deletedAt !== null || thread.doneOverride !== "done") return;
-      if (thread.worktreePath !== worktreePath) return;
-      const doneAtMs = toMillis(thread.doneAt);
-      if (doneAtMs === null || doneActionRunAt.get(threadId) === doneAtMs) return;
+      if (thread.deletedAt !== null || thread.doneOverride !== "done") return yield* dequeue;
+      if (thread.worktreePath !== worktreePath) return yield* dequeue;
+      const doneAt = thread.doneAt;
+      const doneAtMs = toMillis(doneAt);
+      if (doneAt === null || doneAtMs === null) return yield* dequeue;
+      // The run that started this Done mark's script dequeues it once its command is written.
+      if (doneActionRunAt.get(threadId) === doneAtMs) return;
       // The parent's worktree belongs to the parent; shared-worktree children
       // (subagents, forks, side chats) skip duplicate cleanup there.
       if (thread.lineage.parentThreadId !== null) {
@@ -853,7 +863,7 @@ export const make = Effect.gen(function* () {
             ProjectionStoreThreadNotFoundError: () => Effect.succeed(null),
           }),
         );
-        if (parent?.worktreePath === worktreePath) return;
+        if (parent?.worktreePath === worktreePath) return yield* dequeue;
       }
       const run = yield* projectScripts.runForThread({
         threadId,
@@ -893,6 +903,24 @@ export const make = Effect.gen(function* () {
           ),
       });
       doneActionRunAt.set(threadId, doneAtMs);
+      yield* (
+        run.status === "started"
+          ? (run.commandWritten ?? Effect.succeed(true))
+          : Effect.succeed(true)
+      ).pipe(
+        // An unwritten command stays queued: a re-emitted Done mark or a restart retries it.
+        Effect.flatMap((written) =>
+          written
+            ? // The script that ran is for the thread's current Done mark, which may be newer.
+              pendingDoneScripts.clear(threadId, doneAt)
+            : Effect.sync(() => {
+                if (doneActionRunAt.get(threadId) === doneAtMs) {
+                  doneActionRunAt.delete(threadId);
+                }
+              }),
+        ),
+        FiberSet.run(doneScriptRuns),
+      );
       if (run.status === "started" && run.completion) {
         // Interrupting the completion closes the script's terminal, so only the wait is bounded:
         // a script that never finishes keeps running but stops holding back later Done marks.
@@ -909,18 +937,19 @@ export const make = Effect.gen(function* () {
         }
       }
     },
-    (effect, threadId) =>
+    (effect, threadId, queuedAt) =>
       effect.pipe(
-        doneScriptSlot.withPermits(1),
-        pendingDoneScripts.track(threadId),
+        // A failure would fail again on every start; only a shutdown leaves the script queued.
         Effect.catchCauseIf(
           (cause) => !Cause.hasInterruptsOnly(cause),
           (cause) =>
             Effect.logWarning("running a done script failed", {
               threadId,
               cause: Cause.pretty(cause),
-            }),
+            }).pipe(Effect.andThen(pendingDoneScripts.clear(threadId, queuedAt))),
         ),
+        doneScriptSlot.withPermits(1),
+        pendingDoneScripts.track(threadId),
       ),
   );
 
@@ -930,9 +959,18 @@ export const make = Effect.gen(function* () {
     function* (threadId: ThreadId) {
       const done = yield* projections.getThread(threadId);
       if (done.deletedAt !== null || done.doneOverride !== "done") return;
+      const doneAt =
+        done.worktreePath !== null &&
+        done.doneAt !== null &&
+        doneActionRunAt.get(threadId) !== toMillis(done.doneAt)
+          ? done.doneAt
+          : null;
+      // The Done mark's write persisted the queue entry; marking it here keeps storage cleanup
+      // off the worktree while its terminals close.
+      if (doneAt !== null) yield* pendingDoneScripts.enqueue(threadId, doneAt);
       yield* terminals.closeOnDone({ threadId });
-      if (done.worktreePath === null) return;
-      yield* runDoneScript(threadId).pipe(FiberSet.run(doneScriptRuns));
+      if (doneAt === null) return;
+      yield* runDoneScript(threadId, doneAt).pipe(FiberSet.run(doneScriptRuns));
     },
     (effect, threadId) =>
       effect.pipe(
@@ -1005,6 +1043,12 @@ export const make = Effect.gen(function* () {
       const events = orchestrator.streamDomainEvents;
       const initialSettings = yield* settingsService.getSettings.pipe(Effect.orDie);
       let lastDoneSettings = autoMarkDoneSettingsKey(initialSettings);
+      // Done marks whose script had not started before the last stop.
+      yield* forkParked(
+        Effect.forEach(pendingDoneScripts.unstarted, (script) =>
+          runDoneScript(script.threadId, script.doneAt).pipe(FiberSet.run(doneScriptRuns)),
+        ),
+      );
       yield* forkParked(
         Effect.gen(function* () {
           yield* enqueueFullSweep();

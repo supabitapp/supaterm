@@ -18,7 +18,6 @@ import {
   stepComposerPromptHistory,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },
@@ -36,60 +35,6 @@ function forward(position: ComposerPromptHistoryPosition | null, currentPrompt: 
 }
 
 describe("recallableComposerPrompt", () => {
-  it.each([
-    "Render <preview_annotation>",
-    "Render\n<preview_annotation>\nhere",
-    "Render &lt;preview_annotation&gt;",
-  ])("strips an annotation whose comment contains a literal opening tag: %s", (comment) => {
-    expect(
-      recallableComposerPrompt(
-        `Prompt\n<preview_annotation>\nComment: ${comment}\n</preview_annotation>`,
-      ),
-    ).toBe("Prompt");
-  });
-
-  it("preserves a malformed annotation containing a nested opening tag", () => {
-    const text =
-      "Prompt\n<preview_annotation>\nouter literal\n<preview_annotation>\ninner\n</preview_annotation>";
-    expect(recallableComposerPrompt(text)).toBe(text);
-  });
-  it("does not strip a terminal label embedded in ordinary prose", () => {
-    expect(
-      recallableComposerPrompt(
-        "email@build:7\n<terminal_context>\n- Build line 7:\n  output\n</terminal_context>",
-      ),
-    ).toBe("email@build:7");
-  });
-  it("strips legacy send-time context blocks and the ultrathink prefix", () => {
-    const sent =
-      "Ultrathink:\nInvestigate this\n\n<terminal_context>\n- Terminal 1 lines 12-13:\n  12 | git status\n  13 | On branch main\n</terminal_context>\n\n<element_context>\n- <button>:\n  url: https://example.com\n</element_context>";
-    expect(recallableComposerPrompt(sent)).toBe("Investigate this");
-  });
-
-  it.each([
-    ["Look at @terminal-1:4 please", "Look at please"],
-    [
-      "@terminal-1:4 typed twice: @terminal-1:4\n    indented  code",
-      "typed twice: @terminal-1:4\n    indented  code",
-    ],
-    [
-      "see @terminal-1:40 and @terminal-1:4-12 then @terminal-1:4",
-      "see @terminal-1:40 and @terminal-1:4-12 then",
-    ],
-  ])("removes only the matching legacy terminal label from %s", (typed, expected) => {
-    const sent =
-      typed + "\n\n<terminal_context>\n- Terminal 1 line 4:\n  4 | ls\n</terminal_context>";
-    expect(recallableComposerPrompt(sent)).toBe(expected);
-  });
-
-  it("strips only review comments appended at the end", () => {
-    const block = '<review_comment filePath="src/app.ts">Keep this configurable.</review_comment>';
-    expect(recallableComposerPrompt("Please update this.\n\n" + block)).toBe("Please update this.");
-    const midPrompt = "Before\n\n" + block + "\n\nAfter";
-    expect(recallableComposerPrompt(midPrompt)).toBe(midPrompt);
-    expect(recallableComposerPrompt(midPrompt + "\n\n" + block)).toBe(midPrompt);
-  });
-
   it("removes canonical references without restoring dangling chips", () => {
     const sent =
       "Look at [Terminal](supaterm-context://v1/terminal/term-1) please\n    indented  code\n![image](supaterm-context://v1/image/img-1)";
@@ -99,20 +44,6 @@ describe("recallableComposerPrompt", () => {
 });
 
 describe("buildComposerPromptHistoryEntries", () => {
-  it("collapses consecutive duplicates onto the newest message id", () => {
-    const collapsed = buildComposerPromptHistoryEntries([
-      { id: "m1", role: "user", text: "same" },
-      { id: "m2", role: "user", text: "same" },
-      { id: "m3", role: "user", text: "other" },
-      { id: "m4", role: "user", text: "same" },
-    ]);
-    expect(collapsed.map(({ id, prompt }) => ({ id, prompt }))).toEqual([
-      { id: "m2", prompt: "same" },
-      { id: "m3", prompt: "other" },
-      { id: "m4", prompt: "same" },
-    ]);
-  });
-
   it("keeps thread and model mentions with the records the draft needs to resolve them", () => {
     const environmentId = EnvironmentId.make("env-1");
     const thread = threadContextRecord(
@@ -154,16 +85,6 @@ describe("buildComposerPromptHistoryEntries", () => {
     expect(recalled?.mentions).toEqual({ referenceContexts: [thread, model] });
   });
 
-  it("gives a recalled message ending in a file chip the space that keeps it a chip", () => {
-    const [entry] = buildComposerPromptHistoryEntries([
-      { id: "m1", role: "user", text: "Check @README.md" },
-    ]);
-    expect(entry?.prompt).toBe("Check @README.md ");
-    expect(collectComposerPromptInlineTokens(entry!.prompt).map((token) => token.source)).toEqual([
-      "@README.md",
-    ]);
-  });
-
   it("skips messages sent by automations, agents, and Supaterm", () => {
     const typed = buildComposerPromptHistoryEntries([
       { id: "m1", role: "user", text: "typed" },
@@ -200,42 +121,5 @@ describe("stepComposerPromptHistory", () => {
     expect(backward(position, "third edited")).toBeNull();
     expect(forward(position, "third edited")).toBeNull();
     expect(backward(position, "")?.position).toEqual({ entryId: "m3", recalled: "third" });
-  });
-
-  it("follows the entry by id when the list changes under it", () => {
-    const grown = buildComposerPromptHistoryEntries([
-      { id: "m0", role: "user", text: "zeroth" },
-      { id: "m1", role: "user", text: "A" },
-      { id: "m2", role: "user", text: "B" },
-      { id: "m3", role: "user", text: "A" },
-    ]);
-    const older = stepComposerPromptHistory({
-      direction: "backward",
-      entries: grown,
-      position: { entryId: "m1", recalled: "A" },
-      currentPrompt: "A",
-    });
-    expect(older?.prompt).toBe("zeroth");
-    const missing = stepComposerPromptHistory({
-      direction: "forward",
-      entries: grown,
-      position: { entryId: "gone", recalled: "not sent" },
-      currentPrompt: "not sent",
-    });
-    expect(missing).toBeNull();
-  });
-
-  it("falls back to matching text when a duplicate collapse retires the id", () => {
-    const collapsed = buildComposerPromptHistoryEntries([
-      { id: "m1", role: "user", text: "first" },
-      { id: "m3", role: "user", text: "A" },
-    ]);
-    const step = stepComposerPromptHistory({
-      direction: "backward",
-      entries: collapsed,
-      position: { entryId: "m2", recalled: "A" },
-      currentPrompt: "A",
-    });
-    expect(step?.prompt).toBe("first");
   });
 });

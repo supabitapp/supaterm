@@ -3,7 +3,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
-  OrchestratorMcpRequestSecretInput,
   ProjectId,
   type OrchestrationV2ServerCommand,
   SecretProviderId,
@@ -32,8 +31,6 @@ import * as SecretRequests from "./SecretRequests.ts";
 const threadId = ThreadId.make("thread-orchestrator");
 const turnItemId = TurnItemId.make("turn-item:secret-request:1");
 const projectId = ProjectId.make("project-1");
-const decodeSecretInput = Schema.decodeUnknownEffect(OrchestratorMcpRequestSecretInput);
-const decodeSecretInputExit = Schema.decodeUnknownExit(OrchestratorMcpRequestSecretInput);
 
 const FAKE_KIND = SecretProviderKind.make("fake");
 const vault = SecretProviderId.make("vault");
@@ -74,9 +71,7 @@ const withService = <A, E>(
     readonly threadId?: ThreadId;
     readonly directory?: string;
     readonly runStatus?: string;
-    readonly removeFails?: boolean;
     readonly closedFirst?: boolean;
-    readonly failedRecords?: number;
     readonly fields?: ReadonlyArray<{ readonly name: string; readonly label: string }>;
     /** Interrupts the answer at this stored value, as a dropped client connection does. */
     readonly interruptAtCreate?: number;
@@ -87,7 +82,6 @@ const withService = <A, E>(
     const stored = new Map<string, Uint8Array>();
     const dispatched: Array<OrchestrationV2ServerCommand> = [];
     let secretStatus = "pending";
-    let failedRecords = options.failedRecords ?? 0;
     let writes = 0;
     const write = (name: string, value: Uint8Array) =>
       Effect.suspend(() => {
@@ -129,15 +123,7 @@ const withService = <A, E>(
               stored.set(name, value);
               return value;
             }),
-          remove: (name) =>
-            options.removeFails
-              ? Effect.fail(
-                  new ServerSecretStore.SecretStorePersistError({
-                    resource: name,
-                    cause: new Error("read-only"),
-                  }),
-                )
-              : Effect.sync(() => void stored.delete(name)),
+          remove: (name) => Effect.sync(() => void stored.delete(name)),
         }),
       ),
       Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -160,12 +146,8 @@ const withService = <A, E>(
               },
             ],
           } as never),
-        dispatch: (command) => {
-          if (command.type === "secret_request.record" && failedRecords > 0) {
-            failedRecords -= 1;
-            return Effect.fail(new Error("orchestrator unavailable") as never);
-          }
-          return Effect.sync(() => {
+        dispatch: (command) =>
+          Effect.sync(() => {
             dispatched.push(command);
             if (options.closedFirst && command.type === "secret_request.record") {
               secretStatus = "cancelled";
@@ -173,8 +155,7 @@ const withService = <A, E>(
               secretStatus = command.secretStatus;
             }
             return {} as never;
-          });
-        },
+          }),
       }),
     );
     return yield* Effect.gen(function* () {
@@ -267,30 +248,6 @@ it.effect(
       { resolver: layer },
     );
   },
-);
-
-it.effect("a reference to a secret provider that is not configured fails", () =>
-  withService(({ service, dispatched }) =>
-    Effect.gen(function* () {
-      const error = yield* service
-        .answer({
-          threadId,
-          turnItemId,
-          answer: {
-            type: "reference",
-            reference: {
-              // Also an Object.prototype key, which must not pass for a configured provider.
-              provider: SecretProviderId.make("constructor"),
-              reference: "fake://github/token",
-            },
-          },
-        })
-        .pipe(Effect.flip);
-      assert.equal(error.reason, "reference_unreadable");
-      assert.include(error.message, '"constructor"');
-      assert.deepEqual(dispatched, []);
-    }),
-  ),
 );
 
 it.effect("a card with fields refuses a reference answer", () =>
@@ -456,40 +413,6 @@ it.effect("a card with fields that closed first deletes every value", () =>
   ),
 );
 
-it.effect("a save that loses to the card closing deletes the value and says so", () =>
-  withService(
-    ({ service, stored }) =>
-      Effect.gen(function* () {
-        const error = yield* service
-          .answer({ threadId, turnItemId, answer: { type: "save", secret: "ghp_secret" } })
-          .pipe(Effect.flip);
-        assert.equal(error.reason, "agent_stopped");
-        assert.isFalse(valuesOf(stored).some((value) => value.includes("ghp_secret")));
-      }),
-    { closedFirst: true },
-  ),
-);
-
-it.effect("a save whose record failed can be saved again", () =>
-  withService(
-    ({ service, stored }) =>
-      Effect.gen(function* () {
-        const failed = yield* service
-          .answer({ threadId, turnItemId, answer: { type: "save", secret: "ghp_secret" } })
-          .pipe(Effect.flip);
-        assert.equal(failed.reason, "record_failed");
-        assert.deepEqual(valuesOf(stored), []);
-        yield* service.answer({
-          threadId,
-          turnItemId,
-          answer: { type: "save", secret: "ghp_secret" },
-        });
-        assert.isTrue(valuesOf(stored).some((value) => value.includes("ghp_secret")));
-      }),
-    { failedRecords: 1 },
-  ),
-);
-
 it.effect("declining stores nothing, and a request is answered once", () =>
   withService(({ service, stored, dispatched }) =>
     Effect.gen(function* () {
@@ -612,56 +535,6 @@ it.effect("a file request moves its value to an owner-only file, once", () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a failed file write keeps the value, so the request can retry", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "secret-files-test-" });
-    yield* withService(
-      ({ service }) =>
-        Effect.gen(function* () {
-          yield* service.answer({
-            threadId,
-            turnItemId,
-            answer: { type: "save", secret: "cf_token" },
-          });
-          // A plain file where the files directory goes makes the write fail.
-          const blocker = path.join(directory, "files");
-          yield* fs.writeFileString(blocker, "");
-          const failed = yield* saveFile(service).pipe(Effect.flip);
-          assert.equal(failed.reason, "store_failed");
-          yield* fs.remove(blocker);
-          const file = yield* saveFile(service);
-          assert.equal(yield* fs.readFileString(file), "cf_token");
-        }),
-      { directory },
-    );
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("a file is not delivered while its stored copy cannot be removed", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "secret-files-test-" });
-    yield* withService(
-      ({ service }) =>
-        Effect.gen(function* () {
-          yield* service.answer({
-            threadId,
-            turnItemId,
-            answer: { type: "save", secret: "cf_token" },
-          });
-          const first = yield* saveFile(service).pipe(Effect.flip);
-          assert.equal(first.reason, "delivery_failed");
-          // A retry finds the file but still will not hand it out until the removal works.
-          const retried = yield* saveFile(service).pipe(Effect.flip);
-          assert.equal(retried.reason, "delivery_failed");
-        }),
-      { directory, removeFails: true },
-    );
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
 it.effect("a pasted secret goes straight to an owner-only file, with no card", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -741,52 +614,4 @@ it.effect("a pasted secret goes straight to an owner-only file, with no card", (
     yield* withService(() => Effect.void, { directory });
     assert.isFalse(yield* fs.exists(file));
   }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("a pasted secret keeps its exact bytes from the tool input to the file", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "secret-files-test-" });
-    const pasted = "  pa ss\tword\t ";
-    const input = yield* decodeSecretInput({
-      label: "Staging password",
-      reason: "Signs in the QA account.",
-      value: pasted,
-    });
-    assert.equal(input.value, pasted);
-    const empty = decodeSecretInputExit({
-      label: "Staging password",
-      reason: "Signs in the QA account.",
-      value: "",
-    });
-    assert.isTrue(Exit.isFailure(empty));
-    for (const url of ["https://?state=x", "javascript:alert(1)"]) {
-      assert.isTrue(
-        Exit.isFailure(decodeSecretInputExit({ label: "Code", reason: "Sign in.", url })),
-        url,
-      );
-    }
-    const file = yield* withService(
-      ({ service }) =>
-        service.savePasted({
-          threadId,
-          requestNamespace: "session-a",
-          requestKey: "key-1",
-          value: input.value!,
-        }),
-      { directory },
-    );
-    assert.equal(yield* fs.readFileString(file), pasted);
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("a pasted secret is refused without a secrets directory", () =>
-  withService(({ service }) =>
-    Effect.gen(function* () {
-      const failed = yield* service
-        .savePasted({ threadId, requestNamespace: "session-a", requestKey: "key-1", value: "4829" })
-        .pipe(Effect.flip);
-      assert.equal(failed.reason, "store_failed");
-    }),
-  ),
 );

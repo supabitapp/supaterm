@@ -61,10 +61,7 @@ import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "./i18n/messages";
 
-export {
-  workEntryDisplayIndicatesToolFailure,
-  workEntryIndicatesToolFailure,
-} from "@supaterm/client-runtime/work-log/presentation";
+export { workEntryDisplayIndicatesToolFailure } from "@supaterm/client-runtime/work-log/presentation";
 
 export type WorkLogToolLifecycleStatus =
   | "idle"
@@ -318,7 +315,7 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
   }
 }
 
-export function providerErrorPresentation(
+function providerErrorPresentation(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
   resolve: MessageResolver = m,
 ): { readonly label: string; readonly detail: string } {

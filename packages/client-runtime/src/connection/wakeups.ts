@@ -11,12 +11,18 @@ export type ConnectionWakeup =
   // Desktop: the machine woke from sleep or was unlocked.
   | "system-resumed";
 
-export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
+export function isForegroundWakeup(reason: ConnectionWakeup): boolean {
   return (
     reason === "application-active" ||
     reason === "application-resumed" ||
     reason === "system-resumed"
   );
+}
+
+// A mobile resume leaves freshness to the supervisor's probe: a socket that answers it has
+// delivered every earlier update, and a socket that fails it is replaced, which resubscribes.
+export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
+  return reason === "application-active" || reason === "system-resumed";
 }
 
 export class ConnectionWakeups extends Context.Service<

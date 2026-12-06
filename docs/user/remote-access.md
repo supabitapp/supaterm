@@ -585,7 +585,7 @@ The destination continues the conversation in a new worktree with your unpushed 
 
 An agent can also ask to move its thread. The request card lets you choose a machine, set up a link if needed, and accept or decline. An accepted move starts when the agent finishes its reply. Sending a message before then cancels the move.
 
-Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the repository uses Git submodules or Git LFS files.
+Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged, the repository uses Git LFS files, or the thread's folder is not a Git repository with at least one commit. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
 On a limited link, the moved thread waits for you to adopt it. Open it on the destination and choose **Make it a normal thread** to start the continuation. The app can also do this as part of the move when you’re connected to the destination with the required access.
 

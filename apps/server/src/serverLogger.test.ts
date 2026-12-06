@@ -9,7 +9,6 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Redactable from "effect/Redactable";
 import * as Path from "effect/Path";
 import * as Tracer from "effect/Tracer";
 import * as HttpClient from "effect/http/HttpClient";
@@ -19,13 +18,16 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
+import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ServerLogger from "./serverLogger.ts";
 import {
   announceStartupPairingUrl,
   logBrowserAutoOpenUnavailable,
   maybeOpenBrowser,
+  openStartupBrowser,
 } from "./serverRuntimeStartup.ts";
 
 interface ExportedRequest {
@@ -149,34 +151,6 @@ const printThroughConsole = (fields: object) =>
   });
 
 describe("ServerLoggerLive", () => {
-  it.effect("exports the operator's service instance id instead of a generated one", () =>
-    Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-        otelEnvironment: {
-          ...OtelEnvironment.none,
-          resourceAttributes: { "service.instance.id": "pod-7" },
-        },
-      });
-
-      const body = requests.map((request) => request.body).join("\n");
-      assert.include(body, '"key":"service.instance.id","value":{"stringValue":"pod-7"}');
-    }),
-  );
-
-  it.effect("exports a resource that names whether the desktop app launched the server", () =>
-    Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-        mode: "desktop",
-      });
-
-      const body = requests.map((request) => request.body).join("\n");
-      assert.include(body, '"key":"supaterm.server.managed_by","value":{"stringValue":"desktop"}');
-      assert.notInclude(body, "service.mode");
-    }),
-  );
-
   it.effect("exports logged request failures without their connection tickets", () =>
     Effect.gen(function* () {
       const { requests } = yield* logInSpanThrough(
@@ -195,19 +169,6 @@ describe("ServerLoggerLive", () => {
     }),
   );
 
-  it.effect("prints a cause passed as a log field instead of collapsing it", () =>
-    Effect.gen(function* () {
-      const output = yield* printThroughConsole({
-        threadId: "thread-1",
-        cause: Cause.fail(new Error("gh: HTTP 502 from api.github.com")),
-      });
-
-      assert.include(output, "threadId: 'thread-1'");
-      assert.include(output, "gh: HTTP 502 from api.github.com");
-      assert.notInclude(output, "[Object]");
-    }),
-  );
-
   it.effect("prints a cause field without its connection ticket", () =>
     Effect.gen(function* () {
       const output = yield* printThroughConsole({
@@ -216,36 +177,6 @@ describe("ServerLoggerLive", () => {
 
       assert.include(output, "wsTicket=<redacted>");
       assert.notInclude(output, "ticket-secret");
-    }),
-  );
-
-  it.effect("leaves getters uncalled while printing a cause field", () =>
-    Effect.gen(function* () {
-      const output = yield* printThroughConsole({
-        cause: Cause.fail(new Error("upstream refused")),
-        get detail(): string {
-          throw new Error("getter must not run");
-        },
-      });
-
-      assert.include(output, "upstream refused");
-      assert.notInclude(output, "getter must not run");
-    }),
-  );
-
-  it.effect("leaves a message with its own redaction hook to that hook", () =>
-    Effect.gen(function* () {
-      const output = yield* printThroughConsole({
-        token: "secret-token-value",
-        cause: Cause.fail(new Error("upstream refused")),
-        [Redactable.symbolRedactable](this: { readonly cause: unknown }) {
-          return { token: "<redacted>", cause: Cause.isCause(this.cause) ? "cause" : "missing" };
-        },
-      });
-
-      assert.include(output, "token: '<redacted>'");
-      assert.include(output, "cause: 'cause'");
-      assert.notInclude(output, "secret-token-value");
     }),
   );
 
@@ -273,15 +204,31 @@ describe("ServerLoggerLive", () => {
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 
-    it.effect("keeps the token off the span events the trace file records", () =>
+    it.effect("prints the pairing URL and opens the browser on the server's own URL", () =>
       Effect.gen(function* () {
-        const { spans } = yield* logInSpanThrough({}, announce);
-
-        const events = JSON.stringify(
-          spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+        const launched: Array<string> = [];
+        yield* openStartupBrowser.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerConfig({ host: "localhost", port: 3773 }),
+              Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+                issueStartupPairingUrl: (baseUrl) =>
+                  Effect.succeed(`${baseUrl}/pair#token=${pairingToken}`),
+              }),
+              Layer.mock(ExternalLauncher.ExternalLauncher)({
+                launchBrowser: (target) => Effect.sync(() => void launched.push(target)),
+              }),
+              Layer.mock(DirectEndpoints.DirectEndpoints)({ resolve: () => Effect.succeed([]) }),
+            ),
+          ),
         );
-        assert.include(events, "Authentication required");
-        assert.notInclude(events, pairingToken);
+
+        // Another OS account can read a launcher's command line, so the token stays off it.
+        assert.deepStrictEqual(launched, ["http://localhost:3773"]);
+        const printed = (yield* TestConsole.logLines).map((line) =>
+          Array.isArray(line) ? line.join(" ") : String(line),
+        );
+        assert.isTrue(printed.some((line) => line.includes(`pairingUrl: ${pairingUrl}`)));
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 

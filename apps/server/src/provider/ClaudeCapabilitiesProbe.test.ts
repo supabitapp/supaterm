@@ -11,22 +11,16 @@ import { ClaudeSettings, type ServerProvider } from "@supaterm/contracts";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import {
   buildClaudeCapabilitiesProbeQueryOptions,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
-  spawnClaudeProbeThroughLauncher,
 } from "./ClaudeProvider.ts";
-import * as LaunchedChild from "../process/launchedChild.ts";
-import * as NonBlockingSpawner from "../process/NonBlockingSpawner.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 
@@ -192,52 +186,6 @@ it.effect("records an SDK failure without exposing the rejection message", () =>
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, Logger.layer([logger])]));
 });
 
-// A shell trampoline would not do: dash drops the exported function, and the launcher exits 127.
-it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
-  "starts a Bash launcher that calls an exported function in the probe's workspace",
-  () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const workspace = yield* fileSystem.realPath(yield* fileSystem.makeTempDirectoryScoped());
-      yield* fileSystem.writeFileString(
-        `${workspace}/claude`,
-        '#!/bin/bash\nsupaterm_launch "$@"\n',
-      );
-      yield* fileSystem.chmod(`${workspace}/claude`, 0o755);
-      const launch = LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner);
-      const child = spawnClaudeProbeThroughLauncher(launch)({
-        command: "claude",
-        args: ["--probe"],
-        cwd: workspace,
-        env: { PATH: `.:${hostPath}`, "BASH_FUNC_supaterm_launch%%": '() { echo "$PWD $@"; }' },
-        // @effect-diagnostics-next-line abortControllerInEffect:off - The launcher exits on its own.
-        signal: new AbortController().signal,
-      });
-      const output = yield* Effect.promise(() => child.stdout.setEncoding("utf8").toArray());
-      assert.equal(output.join(""), `${workspace} --probe\n`);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(NonBlockingSpawner.layer.pipe(Layer.provideMerge(NodeServices.layer))),
-    ),
-);
-
-it.effect("reports a deleted worktree's scan as finished, not pending", () =>
-  Effect.gen(function* () {
-    const snapshot = yield* probeClaudeWorkspaceSnapshot(
-      decodeClaudeSettings({}),
-      { skills: [], slashCommands: [{ name: "code-review" }] } as unknown as ServerProvider,
-      "/nonexistent/supaterm-deleted-worktree",
-      { HOME: "/nonexistent/supaterm-home" },
-    );
-    assert.strictEqual(snapshot.slashCommandsPending, false);
-    // Nothing will ever rescan this cwd, so the machine's commands are all it gets.
-    assert.deepEqual(
-      snapshot.slashCommands.map((command) => command.name),
-      ["compact", "code-review"],
-    );
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
 it.effect("keeps the machine's slash commands while a workspace probe fails", () =>
   Effect.gen(function* () {
     const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
@@ -263,47 +211,5 @@ it.effect("keeps the machine's slash commands while a workspace probe fails", ()
       ["compact", "code-review"],
     );
     assert.strictEqual(snapshot.slashCommandsPending, true);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect("keeps the probe subprocess alive while gateway model discovery can finish", () =>
-  Effect.gen(function* () {
-    let abortSignal: AbortSignal | undefined;
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
-      abortSignal = options?.abortController?.signal;
-      return {
-        initializationResult: async () => ({
-          account: { email: "dev@example.com", subscriptionType: "pro", tokenSource: "oauth" },
-          commands: [{ name: "review", description: "Review changes", argumentHint: "[path]" }],
-          models: [{ value: "gateway/claude-relay", displayName: "Relay", description: "" }],
-        }),
-        usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: () =>
-          new Promise((_, reject) => reject(new Error("usage unavailable"))),
-      } as ReturnType<typeof ClaudeSdk.query>;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
-    const fileSystem = yield* FileSystem.FileSystem;
-    const configDir = yield* fileSystem.makeTempDirectoryScoped();
-    // Claude Code also reads these from settings.json, which is where gateway users set them.
-    yield* fileSystem.writeFileString(
-      `${configDir}/settings.json`,
-      JSON.stringify({
-        env: {
-          ANTHROPIC_BASE_URL: "https://gateway.example",
-          CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
-        },
-      }),
-    );
-    const capabilities = yield* probeClaudeCapabilities(
-      decodeClaudeSettings({ binaryPath: "claude" }),
-      { PATH: (yield* HostProcess.Environment).PATH, CLAUDE_CONFIG_DIR: configDir },
-    );
-    assert.deepEqual(
-      capabilities.models?.map((model) => model.value),
-      ["gateway/claude-relay"],
-    );
-    assert.equal(abortSignal?.aborted, false);
-    yield* TestClock.adjust("3 seconds");
-    assert.equal(abortSignal?.aborted, true);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

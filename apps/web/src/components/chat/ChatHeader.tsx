@@ -7,6 +7,10 @@ import {
 } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import {
+  resolveProjectDisplayTitle,
+  selectProjectGroupingSettings,
+} from "@supaterm/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -33,6 +37,7 @@ import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
+import { useProjects } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -103,7 +108,13 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const activeProjectName = activeProject?.isScratch ? gt`No project` : activeProject?.title;
+  const projects = useProjects();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const activeProjectName = activeProject
+    ? activeProject.isScratch
+      ? gt`No project`
+      : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : undefined;
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -191,6 +202,10 @@ export const ChatHeader = memo(function ChatHeader({
       title: activeThreadTitle,
     });
   });
+  const closeRename = () => {
+    flushSync(() => setRenaming(null));
+    titleButtonRef.current?.focus({ preventScroll: true });
+  };
   const isPaneInputOwner = usePaneInputOwner();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to the window rename event the command palette dispatches for this thread
   useEffect(
@@ -272,13 +287,14 @@ export const ChatHeader = memo(function ChatHeader({
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (isImeComposing(event)) return;
     if (event.key === "Enter") {
+      event.preventDefault();
       renameCommittedRef.current = true;
       commitRename(event.currentTarget.value);
+      closeRename();
     } else if (event.key === "Escape") {
       event.preventDefault();
       renameCommittedRef.current = true;
-      flushSync(() => setRenaming(null));
-      titleButtonRef.current?.focus({ preventScroll: true });
+      closeRename();
     }
   };
   return (

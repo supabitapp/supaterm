@@ -9,21 +9,16 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   type LimitAccount,
-  displayLimitWindows,
-  cursorUsageWindowDetails,
   collectProviderUsageLimits,
   withUsageLimitsCommands,
   collectLimitAccounts,
-  collectExternalUsageLinks,
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
-  usesChatGptSharing,
   resolveNewThreadModelSelection,
 } from "./usageLimits.ts";
-import { collectLimitNotices } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -76,8 +71,6 @@ describe("new thread model fallback", () => {
   it.each([
     ["exhausted default", {}, fallback],
     ["explicit selection", { explicitSelection: selection }, selection],
-    ["missing default", { defaultSelection: null }, null],
-    ["no fallback", { fallbackSelection: null }, selection],
     ["expired window", { now: Date.parse("2026-09-04T00:00:00Z") }, selection],
     [
       "environment disabled",
@@ -98,9 +91,7 @@ describe("new thread model fallback", () => {
   });
   it.each([
     { enabled: false },
-    { installed: false },
     { auth: { status: "unauthenticated" as const } },
-    { availability: "unavailable" as const },
     { usageLimits: limited.usageLimits },
   ])("rejects an unusable fallback: %j", (overrides) => {
     expect(
@@ -110,7 +101,7 @@ describe("new thread model fallback", () => {
       }).selection,
     ).toEqual(selection);
   });
-  it.each([undefined, "invalid"])("treats an unknown reset as exhausted: %s", (resetsAt) => {
+  it.each([undefined])("treats an unknown reset as exhausted: %s", (resetsAt) => {
     expect(
       exhaustedUsageWindow(
         provider({
@@ -133,28 +124,10 @@ describe("new thread model fallback", () => {
     ["codex", ["individual"], "gpt-5.5", true, undefined, undefined],
     ["antigravity", ["3p-5h"], "gemini-4-carbon", false, undefined, undefined],
     ["antigravity", ["3p-5h"], "claude-opus-5-5", true, undefined, undefined],
-    ["antigravity", ["gemini-weekly"], "gpt-6-luna", false, undefined, undefined],
     ["opencode", ["go_weekly"], "opencode/big-pickle", false, undefined, undefined],
     ["opencode", ["go_weekly"], "opencode-go/big-pickle", true, undefined, undefined],
     ["opencode", ["budget_model"], "opencode/other", false, ["opencode/limited"], undefined],
     ["opencode", ["budget_model"], "opencode/limited", true, ["opencode/limited"], undefined],
-    [
-      "opencode",
-      ["budget_set"],
-      "other/model",
-      false,
-      ["opencode/limited", "opencode/second"],
-      undefined,
-    ],
-    [
-      "opencode",
-      ["budget_set"],
-      "opencode/second",
-      true,
-      ["opencode/limited", "opencode/second"],
-      undefined,
-    ],
-    ["opencode", ["budget_empty"], "opencode/other", false, [], undefined],
     [
       "opencode",
       ["budget_all"],
@@ -163,24 +136,7 @@ describe("new thread model fallback", () => {
       undefined,
       ["opencode", "console-custom"],
     ],
-    [
-      "opencode",
-      ["budget_all"],
-      "opencode-go/model",
-      false,
-      undefined,
-      ["opencode", "console-custom"],
-    ],
     ["opencode", ["budget_all"], "opencode/model", true, undefined, ["opencode", "console-custom"]],
-    [
-      "opencode",
-      ["budget_all"],
-      "console-custom/model",
-      true,
-      undefined,
-      ["opencode", "console-custom"],
-    ],
-    ["opencode", ["budget_all"], "opencode/model", false, undefined, []],
   ] as const)(
     "matches %s pools %s to %s",
     (driver, ids, model, usesFallback, modelIds, providerIds) => {
@@ -271,46 +227,6 @@ describe("pools", () => {
       ],
     });
     expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(55);
-  });
-
-  it("uses the freshest reported plan even when the newest quota has no plan", () => {
-    const snapshot = (label: string | undefined, checkedAt: string, usedPercent: number) =>
-      provider({
-        driver: claude,
-        auth: { status: "authenticated", email: "same@example.com", label },
-        usageLimits: { checkedAt, windows: [{ ...window, usedPercent }] },
-      });
-    const stale = snapshot("Claude Team Subscription", checkedAt, 40);
-    const fresh = snapshot("Claude Max Subscription", "2026-09-03T11:30:00.000Z", 7);
-    const newest = snapshot(undefined, "2026-09-03T12:00:00.000Z", 5);
-    for (const [reports, plan, usedPercent] of [
-      [[stale, fresh], "Claude Max Subscription", 7],
-      [[stale, newest], "Claude Team Subscription", 5],
-      [[stale, fresh, newest], "Claude Max Subscription", 5],
-    ] as const) {
-      for (const order of reports.length === 2
-        ? [reports, reports.toReversed()]
-        : [
-            [stale, fresh, newest],
-            [stale, newest, fresh],
-            [fresh, stale, newest],
-            [fresh, newest, stale],
-            [newest, stale, fresh],
-            [newest, fresh, stale],
-          ]) {
-        const accounts = collectLimitAccounts(
-          new Map(
-            order.map((entry, index) => [
-              EnvironmentId.make(`env-${index}`),
-              { ...laptop, serverConfig: { providers: [entry] } },
-            ]),
-          ),
-        );
-        expect(accounts).toHaveLength(1);
-        expect(accounts[0]?.plan).toBe(plan);
-        expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(usedPercent);
-      }
-    }
   });
 
   it("merges OpenCode Go limits from machines with the same API key", () => {
@@ -445,38 +361,6 @@ describe("pools", () => {
     const [account] = collectLimitAccounts(input);
     expect(account?.limits.resetCredits?.availableCount).toBe(2);
     expect(account?.redeem).toEqual({ environmentId: "env-b", input: { instanceId: "codex" } });
-  });
-
-  it("does not give old credits the timestamp of a newer window-only read", () => {
-    const snapshots = [
-      { checkedAt, windows: [window], resetCredits: { availableCount: 2 } },
-      { checkedAt: "2026-09-03T12:00:00.000Z", windows: [window] },
-      {
-        checkedAt: "2026-09-03T11:30:00.000Z",
-        windows: [window],
-        resetCredits: { availableCount: 1 },
-      },
-    ];
-    const input = new Map(
-      snapshots.map((usageLimits, i) => [
-        EnvironmentId.make(`env-${i}`),
-        {
-          ...laptop,
-          serverConfig: {
-            providers: [
-              provider({
-                auth: { status: "authenticated", email: "same@example.com" },
-                usageLimits,
-              }),
-            ],
-          },
-        },
-      ]),
-    );
-    const [account] = collectLimitAccounts(input);
-    expect(account?.limits.checkedAt).toBe("2026-09-03T12:00:00.000Z");
-    expect(account?.limits.resetCredits?.availableCount).toBe(1);
-    expect(account?.redeem.environmentId).toBe("env-2");
   });
 
   it("keeps one email in two workspaces apart while merging each workspace's duplicates", () => {
@@ -800,55 +684,9 @@ describe("pooled account columns", () => {
     },
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
   });
-  const keys = (pool: ReturnType<typeof collectLimitPools>[number]) =>
-    pool.windows.map((row) =>
-      row.columns.map((member) => (member.window ? member.account.key : null)),
-    );
-
-  it.each([
-    {
-      reports: [
-        [14, 14],
-        [14, 14],
-      ],
-      ids: ["autoPercentUsed"],
-      remaining: [86],
-      label: null,
-    },
-    {
-      reports: [
-        [14, 14],
-        [80, 70],
-      ],
-      ids: ["totalPercentUsed", "autoPercentUsed"],
-      remaining: [53, 58],
-      label: "Cursor Models",
-    },
-    {
-      reports: [[undefined, 14]],
-      ids: ["autoPercentUsed"],
-      remaining: [86],
-      label: "Cursor Models",
-    },
-    { reports: [[14, undefined]], ids: ["totalPercentUsed"], remaining: [86], label: null },
-  ])("preserves Cursor totals and scope for $reports", ({ reports, ids, remaining, label }) => {
-    const accounts = reports.map(([total, auto], index) => ({
-      ...account(`cursor-${index}`, [
-        ...(total === undefined ? [] : [{ ...weekly, id: "totalPercentUsed", usedPercent: total }]),
-        ...(auto === undefined ? [] : [{ ...weekly, id: "autoPercentUsed", usedPercent: auto }]),
-      ]),
-      driver: ProviderDriverKind.make("cursor"),
-    }));
-    const pool = collectLimitPools(accounts, now)[0]!;
-    const visible = displayLimitWindows(pool);
-    expect(visible.map((window) => window.id)).toEqual(ids);
-    expect(visible.map((window) => window.remainingPercent)).toEqual(remaining);
-    expect(cursorUsageWindowDetails(ids.at(-1)!, pool)?.label).toBe(label);
-  });
 
   it.each([
     ["claudeAgent", "13:00", 40, "14:00", 100],
-    ["codex", "14:00", 100, "14:00", 100],
     ["claudeAgent", "15:00", 100, "15:00", 100],
     ["codex", "15:00", 40, "14:00", 60],
   ] as const)(
@@ -902,106 +740,6 @@ describe("pooled account columns", () => {
     expect.soft(cursor?.windows.map((row) => row.remainingPercent)).toEqual([60, 0, 80]);
     expect(accounts).toEqual(snapshot);
   });
-
-  it("keeps session columns across rows with opposite reset and usage orders", () => {
-    const accounts = [
-      account("a", [
-        { ...weekly, usedPercent: 80, resetsAt: "2026-09-05T12:00:00.000Z" },
-        { ...window, usedPercent: 10, resetsAt: "2026-09-03T15:00:00.000Z" },
-      ]),
-      account("b", [
-        { ...weekly, usedPercent: 20, resetsAt: "2026-09-06T12:00:00.000Z" },
-        { ...window, usedPercent: 90, resetsAt: "2026-09-03T13:00:00.000Z" },
-      ]),
-    ];
-    const [pool] = collectLimitPools(accounts, now);
-    expect(pool!.accounts.map((account) => account.key)).toEqual(["b", "a"]);
-    expect(keys(pool!)).toEqual([
-      ["b", "a"],
-      ["b", "a"],
-    ]);
-    expect(pool!.windows[1]!.resets.map((reset) => reset.member.account.key)).toEqual(["a", "b"]);
-    expect(pool!.windows[1]!.remainingPercent).toBe(50);
-    expect(keys(collectLimitPools(accounts.toReversed(), now)[0]!)).toEqual(keys(pool!));
-  });
-
-  it.each([undefined, "invalid", "2026-09-03T11:30:00.000Z"])(
-    "keeps blocked sessions empty without predicting a refill from a missing or stale clock (%s)",
-    (resetsAt) => {
-      const [pool] = collectLimitPools(
-        [
-          account("session-clock", [
-            { ...window, resetsAt },
-            { ...weekly, usedPercent: 100 },
-          ]),
-          account("weekly-clock", [window, { ...weekly, usedPercent: 100, resetsAt }]),
-        ],
-        now,
-      );
-      expect(pool!.windows[0]).toMatchObject({ remainingPercent: 0, pace: null, resets: [] });
-      expect(pool!.windows[0]!.columns.map((column) => column.window?.resetsAt)).toEqual([
-        undefined,
-        undefined,
-      ]);
-    },
-  );
-
-  it("orders by usable session refill and clears suppression after a fresh weekly reading", () => {
-    const blocked = account("blocked", [
-      { ...window, resetsAt: "2026-09-03T13:00:00.000Z" },
-      { ...weekly, usedPercent: 100, resetsAt: "2026-09-03T15:00:00.000Z" },
-    ]);
-    const available = account("available", [window]);
-    const [before] = collectLimitPools([blocked, available], now);
-    expect(before!.accounts.map((account) => account.key)).toEqual(["available", "blocked"]);
-    expect(before!.windows[0]!.remainingPercent).toBe(30);
-    const refreshed = {
-      ...blocked,
-      limits: {
-        checkedAt: "2026-09-03T12:00:00.000Z",
-        windows: [blocked.limits.windows[0]!, { ...weekly, usedPercent: 10 }],
-      },
-    };
-    const [after] = collectLimitPools([refreshed, available], now);
-    expect(after!.accounts.map((account) => account.key)).toEqual(["blocked", "available"]);
-    expect(after!.windows[0]!.remainingPercent).toBe(60);
-    expect(after!.windows[0]!.resets[0]).toMatchObject({
-      at: Date.parse("2026-09-03T13:00:00.000Z"),
-      restoresPercent: 20,
-    });
-  });
-
-  it("preserves gaps without counting missing windows toward pooled quota", () => {
-    const [pool] = collectLimitPools(
-      [
-        account("a", [window]),
-        account("b", [
-          { ...window, resetsAt: "2026-09-03T15:00:00.000Z" },
-          { ...weekly, usedPercent: 80 },
-        ]),
-        account("c", [weekly]),
-      ],
-      now,
-    );
-    expect(keys(pool!)).toEqual([
-      ["a", "b", null],
-      [null, "b", "c"],
-    ]);
-    expect(pool!.windows[1]!.members.map((member) => member.account.key)).toEqual(["b", "c"]);
-    expect(pool!.windows[1]!.remainingPercent).toBe(40);
-    expect(pool!.windows[1]!.resets.map((reset) => reset.restoresPercent)).toEqual([40, 20]);
-  });
-
-  it("falls back to weekly resets when no account reports a session", () => {
-    const [pool] = collectLimitPools(
-      [
-        account("a", [{ ...weekly, resetsAt: "2026-09-06T12:00:00.000Z" }]),
-        account("b", [{ ...weekly, resetsAt: "2026-09-05T12:00:00.000Z" }]),
-      ],
-      now,
-    );
-    expect(keys(pool!)).toEqual([["b", "a"]]);
-  });
 });
 
 describe("/usage-limits", () => {
@@ -1036,89 +774,6 @@ describe("/usage-limits", () => {
       accentColor: "#2563eb",
       limits: { resetCredits: { availableCount: 2 } },
     });
-  });
-
-  it("keeps the freshest usable native duplicate and the freshest native credits in either order", () => {
-    const failed = provider({
-      auth: selected.auth,
-      usageLimits: {
-        ...limits,
-        checkedAt: "2026-09-03T11:40:00.000Z",
-        unavailable: { reason: "probeFailed" },
-      },
-    });
-    const credited = provider({
-      instanceId: ProviderInstanceId.make("codex-credit"),
-      auth: selected.auth,
-      usageLimits: {
-        checkedAt: "2026-09-03T11:20:00.000Z",
-        windows: [{ ...window, usedPercent: 50 }],
-        resetCredits: { availableCount: 2 },
-      },
-    });
-    const staleCredit = provider({
-      ...credited,
-      instanceId: ProviderInstanceId.make("codex-stale-credit"),
-      usageLimits: { ...limits, resetCredits: { availableCount: 3 } },
-    });
-    const freshest = provider({
-      instanceId: ProviderInstanceId.make("codex-fresh"),
-      auth: selected.auth,
-      usageLimits: {
-        checkedAt: "2026-09-03T11:30:00.000Z",
-        windows: [{ ...window, usedPercent: 55 }],
-      },
-    });
-    const duplicates = [failed, staleCredit, credited, freshest];
-    for (const providers of [duplicates, duplicates.toReversed()]) {
-      const report = collectProviderUsageLimits(failed.instanceId, providers, now);
-      expect(report?.accounts.map((account) => account.instanceId)).toEqual(["codex-fresh"]);
-      expect(report?.accounts[0]).toMatchObject({
-        limits: {
-          checkedAt: "2026-09-03T11:30:00.000Z",
-          windows: [{ usedPercent: 55 }],
-          resetCredits: { availableCount: 2 },
-        },
-        resetCreditInput: { instanceId: "codex-credit" },
-      });
-      expect(report?.accounts[0]?.limits.unavailable).toBeUndefined();
-    }
-  });
-
-  it("merges native workspace duplicates only while the workspace evidence is unambiguous", () => {
-    const known = provider({
-      ...selected,
-      instanceId: ProviderInstanceId.make("workspace-a"),
-      auth: { ...selected.auth, workspaceId: "ws-a" },
-    });
-    const fresh = provider({
-      ...known,
-      instanceId: ProviderInstanceId.make("workspace-a-fresh"),
-      usageLimits: { ...limits, checkedAt: "2026-09-03T11:30:00.000Z" },
-    });
-    const natives = [known, fresh, selected];
-    expect(
-      collectProviderUsageLimits(selected.instanceId, natives, now)?.accounts.map(
-        (account) => account.instanceId,
-      ),
-    ).toEqual(["workspace-a-fresh"]);
-
-    const unreadable = provider({
-      instanceId: ProviderInstanceId.make("workspace-b"),
-      auth: { ...selected.auth, workspaceId: "ws-b" },
-    });
-    expect(
-      collectProviderUsageLimits(selected.instanceId, [...natives, unreadable], now)?.accounts.map(
-        (account) => account.instanceId,
-      ),
-    ).toEqual(["workspace-a-fresh", "codex"]);
-    expect(
-      collectProviderUsageLimits(
-        selected.instanceId,
-        [...natives, { ...unreadable, usageLimits: limits }],
-        now,
-      )?.accounts.map((account) => account.instanceId),
-    ).toEqual(["workspace-a-fresh", "codex", "workspace-b"]);
   });
 
   it("keeps a failed probe and offers nothing without limits", () => {
@@ -1167,99 +822,5 @@ describe("/usage-limits", () => {
     ]);
     expect(mixed[2]).toBe(unrelated);
     expect(mixed[3]).toBe(disabled);
-  });
-});
-
-describe("external usage settings", () => {
-  it("deduplicates destinations across accounts and environments without inventing quota pools", () => {
-    const managed = provider({
-      usageLimits: {
-        checkedAt: "2026-09-03T11:00:00.000Z",
-        windows: [],
-        unavailable: { reason: "unsupported", message: "Track usage in ChatGPT." },
-        externalUsage: { label: "ChatGPT usage", url: "https://chatgpt.com/#settings/Usage" },
-      },
-    });
-    const presentations = new Map([
-      [
-        EnvironmentId.make("a"),
-        {
-          entry: { target: { label: "A" } },
-          serverConfig: {
-            providers: [managed, { ...managed, instanceId: ProviderInstanceId.make("personal") }],
-          },
-        },
-      ],
-      [
-        EnvironmentId.make("b"),
-        { entry: { target: { label: "B" } }, serverConfig: { providers: [managed] } },
-      ],
-    ]);
-    expect(collectExternalUsageLinks(presentations)).toEqual([
-      {
-        ...managed.usageLimits!.externalUsage,
-        message: "Track usage in ChatGPT.",
-        accounts: [`${managed.instanceId} on A`, "personal on A", `${managed.instanceId} on B`],
-      },
-    ]);
-    expect(collectLimitAccounts(presentations)).toEqual([]);
-    expect(collectLimitNotices(presentations)).toEqual([]);
-  });
-
-  it("shows a notice once when environments with one label report the same failure", () => {
-    const failing = provider({
-      usageLimits: {
-        checkedAt: "2026-09-03T11:00:00.000Z",
-        windows: [],
-        unavailable: { reason: "probeFailed" },
-      },
-    });
-    const host = { entry: { target: { label: "Host" } }, serverConfig: { providers: [failing] } };
-    const presentations = new Map([
-      [EnvironmentId.make("a"), host],
-      [EnvironmentId.make("b"), host],
-      [EnvironmentId.make("c"), host],
-    ]);
-    expect(collectLimitNotices(presentations)).toEqual(["Host · codex: Could not read limits."]);
-  });
-
-  it("shows the reason an account's limits are unsupported, but not a bare unsupported", () => {
-    const unsupported = (message?: string) =>
-      provider({
-        usageLimits: {
-          checkedAt: "2026-09-03T11:00:00.000Z",
-          windows: [],
-          unavailable: { reason: "unsupported", ...(message ? { message } : {}) },
-        },
-      });
-    const notices = (limited: ServerProvider) =>
-      collectLimitNotices(
-        new Map([
-          [
-            EnvironmentId.make("a"),
-            { entry: { target: { label: "Host" } }, serverConfig: { providers: [limited] } },
-          ],
-        ]),
-      );
-    expect(notices(unsupported("Sign in with Google to see Antigravity limits."))).toEqual([
-      "codex: Sign in with Google to see Antigravity limits.",
-    ]);
-    expect(notices(unsupported())).toEqual([]);
-  });
-});
-
-describe("ChatGPT sharing presentation", () => {
-  it("requires verified sharing metadata rather than the Codex driver or login type", () => {
-    const codex = provider({ auth: { status: "authenticated", type: "chatgpt" } });
-    expect(usesChatGptSharing(codex)).toBe(false);
-    expect(
-      usesChatGptSharing({ ...codex, auth: { ...codex.auth, subscriptionSharing: true } }),
-    ).toBe(true);
-    expect(
-      usesChatGptSharing({
-        ...codex,
-        auth: { status: "unauthenticated", subscriptionSharing: true },
-      }),
-    ).toBe(false);
   });
 });

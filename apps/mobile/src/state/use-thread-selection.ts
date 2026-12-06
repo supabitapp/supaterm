@@ -206,6 +206,8 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
     selectedThreadRef,
     selectedThreadShell,
     selectedThread,
+    /** Whether the shell rows hold the thread; `selectedThread` can also come from its detail. */
+    selectedThreadListed: selectedThreadShell !== null,
     selectedThreadCreation,
     selectedThreadProject,
     selectedEnvironmentConnection,

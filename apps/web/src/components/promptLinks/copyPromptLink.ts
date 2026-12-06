@@ -1,3 +1,5 @@
+import { promptLinkSourceControl } from "@supaterm/client-runtime/prompt-links";
+import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
   type ModelSelection,
@@ -6,7 +8,6 @@ import {
 } from "@supaterm/contracts";
 import {
   buildNewThreadLink,
-  parsePromptLinkRepository,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
   sanitizeLinkedPrompt,
@@ -47,10 +48,8 @@ export function promptLinkRepositoryOf(
 ): PromptLinkRepository | null {
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
-  const key = repositoryGroupingKeyOf(identity);
-  return key.startsWith("github.com/")
-    ? parsePromptLinkRepository(key.slice("github.com/".length))
-    : null;
+  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
+  return promptLinkSourceControl.repository(`https://${key}`);
 }
 
 export function composerPromptLink(input: {

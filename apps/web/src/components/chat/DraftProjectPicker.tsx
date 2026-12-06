@@ -32,6 +32,7 @@ import {
   deriveLogicalProjectKeyFromSettings,
   groupIconFallbacks,
   pickableProjectGroups,
+  resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
@@ -149,6 +150,9 @@ export function DraftProjectPicker({
             project.environmentId === activeProjectRef.environmentId &&
             project.id === activeProjectRef.projectId,
         ) ?? null);
+  const resolvedProjectTitle = activeProject
+    ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : activeProjectTitle;
   const scratchTargetEnvironmentId = scratchEnvironmentId(
     activeProjectRef?.environmentId ?? primaryEnvironmentId,
   );
@@ -181,13 +185,12 @@ export function DraftProjectPicker({
       !composerDraftHasUserContent(getComposerDraft(draftId)) &&
       draftThreadHasOpenPreview(useComposerDraftStore.getState().getDraftSession(draftId))
     ) {
-      void openProjectDraft(projectRef);
-      return;
+      return openProjectDraft(projectRef);
     }
     const serverConfig = environments.find(
       (environment) => environment.environmentId === project.environmentId,
     )?.serverConfig;
-    void resolveNewDraftWorkspace(projectRef, serverConfig).then((workspace) => {
+    return resolveNewDraftWorkspace(projectRef, serverConfig).then((workspace) => {
       // A send that started meanwhile goes to the project still shown.
       if (moveRequestRef.current !== moveRequest || isSendInFlight()) {
         return;
@@ -219,7 +222,10 @@ export function DraftProjectPicker({
     ) {
       return;
     }
-    selectProject(project, deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings));
+    await selectProject(
+      project,
+      deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings),
+    );
     const activeElement = document.activeElement;
     if (activeElement === document.body || pickerRef.current?.contains(activeElement)) {
       composerRef?.current?.focusAtEnd();
@@ -280,7 +286,7 @@ export function DraftProjectPicker({
       moveRequestRef.current += 1;
       return;
     }
-    selectProject(entry.targetProject, entry.group.projectKey);
+    void selectProject(entry.targetProject, entry.group.projectKey);
   };
   const projectJumpLabels = usePickerShortcuts({
     picker: "project",
@@ -299,7 +305,7 @@ export function DraftProjectPicker({
   });
   const triggerLabel = isScratchDraft
     ? gt`No project`
-    : (activeProjectTitle ?? gt`Choose a project`);
+    : (resolvedProjectTitle ?? gt`Choose a project`);
 
   if (!canChooseProject) {
     return (
@@ -310,7 +316,7 @@ export function DraftProjectPicker({
         onClick={openAddProject}
       >
         <FolderPlusIcon className="size-3 shrink-0" />
-        <ComposerContextLabel>{activeProjectTitle ?? gt`Add project`}</ComposerContextLabel>
+        <ComposerContextLabel>{resolvedProjectTitle ?? gt`Add project`}</ComposerContextLabel>
       </ComposerControl>
     );
   }

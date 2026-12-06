@@ -42,11 +42,13 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -688,6 +690,7 @@ interface HarnessOptions {
   readonly settings?: ContractServerSettings;
   readonly branchPullRequest?: GitManager.GitManager["Service"]["branchPullRequest"];
   readonly pullRequestSummary?: PullRequestService.PullRequestService["Service"]["summary"];
+  readonly resolveRepositoryIdentity?: RepositoryIdentityResolver.RepositoryIdentityResolver["Service"]["resolve"];
   readonly existingWorktreePaths?: ReadonlyArray<string>;
   readonly unreadablePaths?: ReadonlyArray<string>;
   readonly onExists?: (path: string) => Effect.Effect<void>;
@@ -897,6 +900,9 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       ),
       subscribeRefreshes: Stream.fromPubSub(pullRequestRefreshes),
     }),
+    Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+      resolve: options.resolveRepositoryIdentity ?? (() => Effect.succeed(null)),
+    }),
     Layer.succeed(ServerSettings.ServerSettingsService, serverSettings),
     Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
@@ -916,6 +922,20 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
             ),
     }),
     Path.layer,
+  ).pipe(
+    // Reuse the test's database, so what a harness stores outlives it as across a restart.
+    Layer.provideMerge(
+      Layer.unwrap(
+        Effect.serviceOption(SqlClient.SqlClient).pipe(
+          Effect.map(
+            Option.match({
+              onNone: () => SqlitePersistence.layerMemory,
+              onSome: (sql) => Layer.succeed(SqlClient.SqlClient, sql),
+            }),
+          ),
+        ),
+      ),
+    ),
   );
 
   return {
@@ -2611,6 +2631,78 @@ describe("ThreadDoneServiceV2 worker", () => {
       }).pipe(Effect.provide(fixture.layer));
     }),
   );
+  it.effect(
+    "keeps a thread whose reused branch has a new open pull request in its project's repository",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const identity = (owner: string) => ({
+          canonicalKey: `example.test/${owner}/repository`,
+          locator: {
+            source: "git-remote" as const,
+            remoteName: "origin",
+            remoteUrl: `https://example.test/${owner}/repository.git`,
+          },
+          provider: SourceControlProviderKind.make("github"),
+          owner,
+          name: "repository",
+        });
+        const project = (id: ProjectId, workspaceRoot: string): OrchestrationProjectShell => ({
+          ...makeProject(id, workspaceRoot),
+          repositoryIdentity: null,
+        });
+        const sameProject = project(PROJECT_ID, "/workspace/same");
+        const otherProject = project(ProjectId.make("other-project"), "/workspace/other");
+        const unknownProject = project(ProjectId.make("unknown-project"), "/workspace/unknown");
+        const reusedThread = (id: string, projectId: ProjectId, repository: string) =>
+          makeThread(id, {
+            projectId,
+            branch: "feature",
+            branchPullRequest: {
+              projectId,
+              repository,
+              number: 41,
+              url: `https://example.test/${repository}/pull/41`,
+            },
+          });
+        const sameThread = reusedThread("reused-same-repo", sameProject.id, "owner/repository");
+        const otherThread = reusedThread("reused-other-repo", otherProject.id, "other/repository");
+        const unknownThread = reusedThread(
+          "reused-unknown-repo",
+          unknownProject.id,
+          "unknown/repository",
+        );
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot(
+            [sameThread, otherThread, unknownThread],
+            [sameProject, otherProject, unknownProject],
+          ),
+          settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoMarkDoneAfterDays: null },
+          pullRequestSummary: (input) =>
+            Effect.succeed({
+              ...makePullRequestSummary({ ...input, state: "merged" }),
+              mergedAt: NOW,
+            }),
+          branchPullRequest: () => Effect.succeed(makeBranchPullRequest("open")),
+          resolveRepositoryIdentity: (cwd, options) => {
+            if (options?.refresh !== true) {
+              return Effect.succeed(cwd === sameProject.workspaceRoot ? identity("other") : null);
+            }
+            if (cwd === sameProject.workspaceRoot) return Effect.succeed(identity("owner"));
+            if (cwd === otherProject.workspaceRoot) return Effect.succeed(identity("other"));
+            return Effect.succeed(null);
+          },
+        });
+
+        yield* Effect.gen(function* () {
+          const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+          yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
+          expect(
+            (yield* Ref.get(fixture.commands)).map((command) => command.threadId).toSorted(),
+          ).toEqual([otherThread.id]);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+  );
 });
 
 describe("ThreadDoneServiceV2 terminals", () => {
@@ -3010,6 +3102,187 @@ describe("ThreadDoneServiceV2 terminals", () => {
         yield* TestClock.adjust("2 minutes");
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, second.id);
         yield* Deferred.succeed(firstFinished, undefined);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("runs teardown after a restart during Done terminal cleanup", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const thread = appThread("done-during-shutdown", "done", "/worktrees/thread");
+      yield* projections.apply({
+        type: "thread.created",
+        id: EventId.make(`create:${thread.id}`),
+        threadId: thread.id,
+        occurredAt: thread.createdAt,
+        payload: { ...thread, doneOverride: null, doneAt: null },
+      });
+      const resourceRunning = yield* Ref.make(true);
+      const project = {
+        ...makeProject(),
+        scripts: [
+          {
+            id: "teardown",
+            name: "Teardown",
+            command: "node teardown.cjs",
+            icon: "configure",
+            runOnWorktreeCreate: false,
+            runOnDone: true,
+          },
+        ],
+      } as const;
+      const options = {
+        projections,
+        snapshot: makeSnapshot([], [project]),
+        existingWorktreePaths: ["/worktrees/thread"],
+        onScriptRun: () => Ref.set(resourceRunning, false),
+      } satisfies HarnessOptions;
+      const beforeRestart = yield* makeHarness({ ...options, onCloseIdle: () => Effect.never });
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, beforeRestart.activation, beforeRestart.snapshotReads);
+        const event = doneEvent(thread);
+        yield* projections.apply(event);
+        yield* beforeRestart.publishEvent(event);
+        yield* Queue.take(beforeRestart.closedIdle);
+        assert.deepStrictEqual(yield* Queue.clear(beforeRestart.scriptRuns), []);
+      }).pipe(Effect.provide(beforeRestart.layer), Effect.scoped);
+
+      const afterRestart = yield* makeHarness(options);
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, afterRestart.activation, afterRestart.snapshotReads);
+        yield* TestClock.adjust("0 seconds");
+        assert.equal((yield* projections.getThread(thread.id)).doneOverride, "done");
+        assert.isFalse(yield* Ref.get(resourceRunning));
+        assert.deepStrictEqual(
+          (yield* Queue.clear(afterRestart.scriptRuns)).map((run) => [
+            run.threadId,
+            run.worktreePath,
+          ]),
+          [[thread.id, "/worktrees/thread"]],
+        );
+      }).pipe(Effect.provide(afterRestart.layer));
+    }).pipe(Effect.provide(projectionStoreSql)),
+  );
+
+  it.effect("runs a queued teardown after the server restarts", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const first = appThread("first-teardown", "done", "/worktrees/first");
+      const second = appThread("second-teardown", "done", "/worktrees/second");
+      const marker = appThread("done-marker", "done");
+      // Created already Done, as an imported agent session is, so it never queued a script.
+      const imported = appThread("imported-session", "done", "/worktrees/imported");
+      for (const thread of [first, second, marker, imported]) {
+        yield* projections.apply({
+          type: "thread.created",
+          id: EventId.make(`create:${thread.id}`),
+          threadId: thread.id,
+          occurredAt: thread.createdAt,
+          payload: thread === imported ? thread : { ...thread, doneOverride: null, doneAt: null },
+        });
+      }
+      const finishFirst = yield* Deferred.make<void>();
+      const resourceRunning = yield* Ref.make(true);
+      const options = {
+        snapshot: makeSnapshot(
+          [],
+          [
+            {
+              ...makeProject(),
+              scripts: [
+                {
+                  id: "teardown",
+                  name: "Teardown",
+                  command: "node teardown.cjs",
+                  icon: "configure",
+                  runOnWorktreeCreate: false,
+                  runOnDone: true,
+                },
+              ],
+            },
+          ],
+        ),
+        existingWorktreePaths: ["/worktrees/first", "/worktrees/second", "/worktrees/imported"],
+        projections,
+        onScriptRun: (input) =>
+          Effect.succeed({
+            status: "started",
+            scriptId: "teardown",
+            scriptName: "Teardown",
+            scriptCommand: "node teardown.cjs",
+            terminalId: `teardown:${input.threadId}`,
+            cwd: input.worktreePath,
+            async: true,
+            completion: (input.threadId === first.id
+              ? Deferred.await(finishFirst)
+              : Ref.set(resourceRunning, false)
+            ).pipe(Effect.as({ exitCode: 0, durationMs: 0 })),
+          }),
+      } satisfies HarnessOptions;
+      const beforeRestart = yield* makeHarness(options);
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, beforeRestart.activation, beforeRestart.snapshotReads);
+        for (const thread of [first, second, marker]) {
+          const event = doneEvent(thread);
+          yield* projections.apply(event);
+          yield* beforeRestart.publishEvent(event);
+        }
+        for (const thread of [first, second, marker]) {
+          assert.equal((yield* Queue.take(beforeRestart.closedIdle)).threadId, thread.id);
+        }
+        assert.equal((yield* Queue.take(beforeRestart.scriptRuns)).threadId, first.id);
+        assert.isTrue((yield* PendingDoneScripts.PendingDoneScripts).has(second.id));
+      }).pipe(Effect.provide(beforeRestart.layer), Effect.scoped);
+      yield* Deferred.succeed(finishFirst, undefined);
+
+      const afterRestart = yield* makeHarness(options);
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        yield* startHarness(service, afterRestart.activation, afterRestart.snapshotReads);
+        yield* TestClock.adjust("0 seconds");
+        assert.equal((yield* projections.getThread(second.id)).doneOverride, "done");
+        assert.isFalse(yield* Ref.get(resourceRunning));
+        assert.deepEqual(
+          (yield* Queue.takeAll(afterRestart.scriptRuns)).map((run) => run.threadId),
+          [second.id],
+        );
+      }).pipe(Effect.provide(afterRestart.layer));
+    }).pipe(Effect.provide(projectionStoreSql)),
+  );
+
+  it.effect("releases a Done script that fails to start", () =>
+    Effect.gen(function* () {
+      const failing = appThread("failing-start-thread", "done", "/worktrees/failing");
+      const next = appThread("next-thread", "done", "/worktrees/next");
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [failing, next],
+        existingWorktreePaths: ["/worktrees/failing", "/worktrees/next"],
+        onScriptRun: (input) =>
+          input.threadId === failing.id ? Effect.die(new Error("unsupported shell")) : Effect.void,
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const pending = yield* PendingDoneScripts.PendingDoneScripts;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(doneEvent(failing));
+        yield* fixture.publishEvent(doneEvent(next));
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, failing.id);
+        // Scripts run one at a time, so the failed one is handled once the next one starts.
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, next.id);
+        assert.isFalse(pending.has(failing.id));
+        assert.deepEqual(
+          (yield* Effect.service(PendingDoneScripts.PendingDoneScripts).pipe(
+            Effect.provide(PendingDoneScripts.layer),
+          )).unstarted
+            .map((script) => script.threadId)
+            .filter((id) => id === failing.id),
+          [],
+        );
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

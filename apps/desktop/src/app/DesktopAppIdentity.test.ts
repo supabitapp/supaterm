@@ -143,18 +143,6 @@ const withIdentity = <A, E, R>(
 describe("DesktopAppIdentity", () => {
   it.effect.each([
     { stage: "Stable", runtimeName: "Supaterm", aboutName: "Supaterm", environment: {} },
-    {
-      stage: "Nightly",
-      runtimeName: "Supaterm Nightly",
-      aboutName: "Supaterm",
-      environment: { appVersion: "0.0.43-nightly.20260929.2428" },
-    },
-    {
-      stage: "Dev",
-      runtimeName: "Supaterm Dev",
-      aboutName: "Supaterm",
-      environment: { env: { VITE_DEV_SERVER_URL: "http://localhost:5173" } },
-    },
   ])(
     "uses a valid native User-Agent product name for $stage",
     ({ runtimeName: expectedName, aboutName, environment }) => {

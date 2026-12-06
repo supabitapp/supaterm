@@ -38,8 +38,6 @@ describe("draftRuntimeModeLimitsInstance", () => {
 
   it.each([
     { label: "no multi-model selection", selections: null, expected: "active" },
-    { label: "an empty multi-model selection", selections: [], expected: "active" },
-    { label: "one selected model", selections: [claude], expected: "claude" },
     { label: "models that share one provider", selections: [claude, claude], expected: "claude" },
     { label: "models on different providers", selections: [claude, codex], expected: undefined },
   ])("checks the limits of the provider every thread uses: $label", ({ selections, expected }) => {

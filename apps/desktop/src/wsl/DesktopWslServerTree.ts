@@ -41,7 +41,7 @@ export class DesktopWslServerTree extends Context.Service<
   }
 >()("@supaterm/desktop/wsl/DesktopWslServerTree") {}
 
-export const forEachBoundedTree = Effect.fn("DesktopWslServerTree.forEachBoundedTree")(function* <
+const forEachBoundedTree = Effect.fn("DesktopWslServerTree.forEachBoundedTree")(function* <
   Node,
   E,
   R,

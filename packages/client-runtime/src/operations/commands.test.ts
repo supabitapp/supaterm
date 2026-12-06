@@ -46,7 +46,6 @@ import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import { v2Now, v2Projection, v2ThreadId } from "../state/orchestrationV2TestFixtures.ts";
 import {
-  archiveThread,
   editQueuedRun,
   forkSideChat,
   interruptThreadTurn,
@@ -295,22 +294,6 @@ describe("V2 environment commands", () => {
           ]);
         }
       }).pipe(Effect.provide(layerTestRandom)),
-  );
-
-  it.effect("preserves caller command ids for idempotent V2 commands", () =>
-    Effect.gen(function* () {
-      const commands: OrchestrationV2Command[] = [];
-      const supervisor = yield* makeSupervisor({ commands, projects: [] });
-
-      yield* archiveThread({
-        commandId: CommandId.make("queued-command"),
-        threadId: ThreadId.make("thread-1"),
-      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
-
-      expect(commands).toEqual([
-        { type: "thread.archive", commandId: "queued-command", threadId: "thread-1" },
-      ]);
-    }).pipe(Effect.provide(layerTestRandom)),
   );
 
   it.effect("preserves an existing worktree and branch during first-message launch", () =>

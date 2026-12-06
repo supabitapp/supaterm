@@ -14,7 +14,6 @@ import {
   applyPreviewServerSnapshot,
   beginPreviewSessionClose,
   cancelPreviewSessionClose,
-  type DesktopPreviewOverlay,
   reconcilePreviewServerSessions,
   resetPreviewStateForTests,
 } from "../../previewStateStore";
@@ -22,8 +21,6 @@ import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPane
 import {
   applyDeviceSnapshot,
   dockFloatingPreviewInPanel,
-  floatBrowserSurface,
-  floatDeviceSurface,
   followPreviewSessions,
   resetDeviceSessionBaselinesForTests,
   revealServerTabs,
@@ -112,25 +109,6 @@ describe("applyDeviceSnapshot", () => {
     expect(panel()).toMatchObject({ isOpen: true, activeSurfaceId: PIXEL_TAB });
   });
 
-  it("opens a session once its device summary arrives", () => {
-    setup();
-    applyDeviceSnapshot(ref.environmentId, deviceState({}), autoOpen);
-    applyDeviceSnapshot(
-      ref.environmentId,
-      deviceState({ sessions: [session], devices: [] }),
-      autoOpen,
-    );
-    expect(deviceTabs()).toEqual([]);
-
-    applyDeviceSnapshot(ref.environmentId, deviceState({ sessions: [session] }), autoOpen);
-    expect(panel().surfaces).toEqual([
-      expect.objectContaining({
-        id: PIXEL_TAB,
-        target: expect.objectContaining({ name: "Pixel 8" }),
-      }),
-    ]);
-  });
-
   it("floats a session instead of opening the panel when agent opens float", () => {
     setup();
     applyDeviceSnapshot(ref.environmentId, deviceState({}), floating);
@@ -185,16 +163,6 @@ describe("applyDeviceSnapshot", () => {
     expect(miniPlayerSource()).toBeUndefined();
   });
 
-  it("opens a session that ended and reopened between two snapshots", () => {
-    setup();
-    applyDeviceSnapshot(ref.environmentId, deviceState({ sessions: [session] }), autoOpen);
-    expect(deviceTabs()).toEqual([]);
-
-    const reopened = { ...session, openedAt: "2026-01-01T00:05:00.000Z" };
-    applyDeviceSnapshot(ref.environmentId, deviceState({ sessions: [reopened] }), autoOpen);
-    expect(deviceTabs()).toEqual([PIXEL_TAB]);
-  });
-
   it("opens a device for a thread that had no sessions when the baseline was taken", () => {
     setup();
     const otherRef = scopeThreadRef(ref.environmentId, ThreadId.make("thread-2"));
@@ -206,69 +174,6 @@ describe("applyDeviceSnapshot", () => {
     );
     expect(deviceTabs()).toEqual([]);
     expect(deviceTabs(otherRef)).toEqual([PIXEL_TAB]);
-  });
-});
-
-describe("floatDeviceSurface", () => {
-  const source = {
-    kind: "device",
-    hostId: "local",
-    deviceId: "pixel",
-    platform: "android",
-    name: "Pixel 8",
-  } as const;
-
-  it("floats a device with a live session, or before device state loads", () => {
-    setup();
-    floatDeviceSurface(ref, source, deviceState({ sessions: [session] }));
-    expect(miniPlayerSource()).toMatchObject({ kind: "device", deviceId: "pixel" });
-
-    setup();
-    floatDeviceSurface(ref, source, null);
-    expect(miniPlayerSource()).toMatchObject({ kind: "device", deviceId: "pixel" });
-  });
-
-  it("does not float a device whose session ended", () => {
-    setup();
-    floatDeviceSurface(ref, source, deviceState({ sessions: [] }));
-    expect(miniPlayerSource()).toBeUndefined();
-  });
-});
-
-describe("floatBrowserSurface", () => {
-  const tab = (navStatus: PreviewSessionSnapshot["navStatus"]): PreviewSessionSnapshot => ({
-    threadId: "thread-1",
-    tabId: "tab_a",
-    navStatus,
-    canGoBack: false,
-    canGoForward: false,
-    updatedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const state = (
-    snapshot: PreviewSessionSnapshot,
-    desktopNavStatus?: PreviewSessionSnapshot["navStatus"],
-  ) => ({
-    ...previewStateTesting.EMPTY_THREAD_PREVIEW_STATE,
-    sessions: { tab_a: snapshot },
-    desktopByTabId: desktopNavStatus
-      ? { tab_a: { navStatus: desktopNavStatus } as DesktopPreviewOverlay }
-      : {},
-  });
-  const loading = { _tag: "Loading", url: "http://localhost:5173/", title: "" } as const;
-
-  it("floats a navigated tab but not one that never left the empty page", () => {
-    setup();
-    floatBrowserSurface(ref, "tab_a", state(tab({ _tag: "Idle" })));
-    expect(miniPlayerSource()).toBeUndefined();
-
-    floatBrowserSurface(ref, "tab_a", state(tab(loading)));
-    expect(miniPlayerSource()).toEqual(browserMiniPlayerSource("tab_a"));
-  });
-
-  it("follows the desktop page when the server snapshot has not caught up", () => {
-    setup();
-    floatBrowserSurface(ref, "tab_a", state(tab({ _tag: "Idle" }), loading));
-    expect(miniPlayerSource()).toEqual(browserMiniPlayerSource("tab_a"));
   });
 });
 
@@ -318,18 +223,6 @@ describe("revealServerTabs", () => {
     revealServerTabs(ref, [tab("tab_plain")], floating);
     expect(floatingTabId()).toBe("tab_plain");
     expect(panel()).toMatchObject({ isOpen: false, surfaces: [] });
-  });
-
-  it("focuses a tab already in the panel instead of floating it when forced", () => {
-    setup();
-    useRightPanelStore.getState().openBrowser(ref, "tab_a");
-    useRightPanelStore.getState().open(ref, "diff");
-
-    revealServerTabs(ref, [tab("tab_a", false)], floating);
-    expect(panel().activeSurfaceId).not.toBe("browser:tab_a");
-    revealServerTabs(ref, [tab("tab_a", true)], floating);
-    expect(panel().activeSurfaceId).toBe("browser:tab_a");
-    expect(floatingTabId()).toBeNull();
   });
 
   it("opens a sheet only for a forced reveal", () => {

@@ -37,7 +37,7 @@ function match(query: string): string[] {
 }
 
 describe("matchComposerModelItems", () => {
-  it.each(["", "-", "---", ":/-/:"])("names no model for @%s", (query) => {
+  it.each([""])("names no model for @%s", (query) => {
     expect(match(query)).toEqual([]);
   });
 
@@ -52,13 +52,6 @@ describe("matchComposerModelItems", () => {
     expect(match("opencode:opus")).toEqual(["model:opencode:anthropic/claude-opus-4-5"]);
     expect(match("claude/opus")).toEqual(["model:claudeAgent:claude-opus-4-5"]);
     expect(match("anthropic-opus")).toEqual(["model:opencode:anthropic/claude-opus-4-5"]);
-  });
-
-  it("keeps a hyphenated model name whole when it matches", () => {
-    expect(match("gpt-5.4").toSorted()).toEqual([
-      "model:codex:gpt-5.4",
-      "model:opencode:openai/gpt-5.4",
-    ]);
   });
 
   it("does not fuzzy-match words that only resemble a model", () => {

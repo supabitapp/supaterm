@@ -302,7 +302,7 @@ function itemSummary({
   );
 }
 
-export function DiscoveryItemRow({
+function DiscoveryItemRow({
   item,
   children,
 }: {

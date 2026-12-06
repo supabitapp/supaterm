@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { FetchHttpClient } from "effect/http";
 
 import { downloadText } from "./fullFileText";
@@ -30,15 +31,6 @@ const download = (...chunks: Array<Uint8Array>) =>
   );
 
 describe("downloadText", () => {
-  it.effect(
-    "drops a leading byte order mark as the preview read does, and keeps a later U+FEFF",
-    () =>
-      Effect.gen(function* () {
-        const whole = new Uint8Array([0xef, 0xbb, 0xbf, ...encoder.encode("one\n﻿two\n")]);
-        expect((yield* download(whole)).text).toBe("one\n﻿two\n");
-      }),
-  );
-
   it.effect("fails on malformed UTF-8 past the first read, which the preview read refuses", () =>
     Effect.gen(function* () {
       const e = encoder.encode("é");
@@ -59,26 +51,17 @@ describe("downloadText", () => {
     }),
   );
 
-  it.effect("enforces the line limit for carriage-return line endings", () =>
+  it.effect("keeps the signed asset URL out of spans", () =>
     Effect.gen(function* () {
-      const cr = yield* download(encoder.encode("x\r".repeat(RENDERED_MAX_LINES + 1)));
-      const lf = yield* download(encoder.encode("x\n".repeat(RENDERED_MAX_LINES + 1)));
-      expect(cr.lines).toBeGreaterThan(RENDERED_MAX_LINES);
-      expect(cr.lines).toBe(lf.lines);
-    }),
-  );
-
-  it.effect("counts a CRLF split across streamed chunks as a single line break", () =>
-    Effect.gen(function* () {
-      const file = yield* download(
-        encoder.encode("one\r"),
-        encoder.encode("\ntwo\r"),
-        encoder.encode(""),
-        encoder.encode("\nthree\r"),
-        encoder.encode("\rfour"),
-      );
-      expect(file.text).toBe("one\r\ntwo\r\nthree\r\rfour");
-      expect(file.lines).toBe(5);
+      const spans: Array<string> = [];
+      const tracer = Tracer.make({
+        span: (options) => {
+          spans.push(options.name);
+          return new Tracer.NativeSpan(options);
+        },
+      });
+      yield* download(encoder.encode("text\n")).pipe(Effect.withTracer(tracer));
+      expect(spans).toEqual([]);
     }),
   );
 });

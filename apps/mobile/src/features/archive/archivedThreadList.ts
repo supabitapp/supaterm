@@ -9,6 +9,7 @@ import { threadSearchSubject } from "@supaterm/client-runtime/state/thread-searc
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   foldSearchQuery,
+  projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
 } from "@supaterm/shared/paletteSearch";
@@ -67,7 +68,7 @@ export function buildArchivedThreadGroups(input: {
       const groupMatches =
         query.length === 0 ||
         matchesQuery(project.title, query) ||
-        matchesQuery(project.workspaceRoot, query) ||
+        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
         matchesQuery(environmentLabel, query);
       // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches

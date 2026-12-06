@@ -70,6 +70,32 @@ describe("deleting", () => {
     await pressAgain(deleteButton());
     expect(onDelete).toHaveBeenCalledOnce();
   });
+
+  it("ignores Shift and Alt on Mod+Backspace while still deleting on plain Mod+Backspace", async () => {
+    await using _fixture = await setup();
+
+    const onDelete = vi.fn();
+    await renderMenu({ onDelete });
+    const press = (init: KeyboardEventInit) =>
+      act(async () => {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Backspace",
+            ...init,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+
+    await press({ ctrlKey: true, shiftKey: true });
+    await press({ metaKey: true, altKey: true });
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await press({ ctrlKey: true });
+    await press({ metaKey: true });
+    expect(onDelete).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("sending all", () => {

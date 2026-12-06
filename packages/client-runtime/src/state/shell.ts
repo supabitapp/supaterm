@@ -169,6 +169,10 @@ interface ShellSubscription extends ShellConfig {
   readonly session: RpcSession;
   /** Set on pipelined opening sessions until initialConfig validates environmentId and flags. */
   readonly verification?: Deferred.Deferred<OpeningVerification>;
+  /** The cursor this subscription asked the server to replay from. */
+  readonly afterSequence?: number;
+  /** Once an authoritative WS snapshot lands on this subscription, throughSequence must not advance past it. */
+  readonly receivedAuthoritativeSnapshot?: boolean;
 }
 
 function shellOmissions(flags: {
@@ -342,12 +346,14 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
 
   yield* runCachePersistence(persistence, persist).pipe(Effect.forkScoped);
 
+  // Every supervisor stage lands in one of these, and each publish wakes every reader of the
+  // shell, so a stage that changes nothing here publishes nothing.
   const setDisconnected = Ref.set(awaitingCompletion, false).pipe(
     Effect.andThen(
-      SubscriptionRef.update(state, (current) => ({
-        ...current,
-        status: shellStatusForSnapshot(current.snapshot),
-      })),
+      SubscriptionRef.updateSome(state, (current) => {
+        const status = shellStatusForSnapshot(current.snapshot);
+        return current.status === status ? Option.none() : Option.some({ ...current, status });
+      }),
     ),
     Effect.andThen(flushLiveShellSnapshot.pipe(Effect.forkScoped)),
     Effect.asVoid,
@@ -460,10 +466,22 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       if (item.kind === "synchronized") {
         // A marker still buffered from a replaced session says nothing about the current one.
         if (source !== subscription?.session) continue;
+        const wasWaiting = waiting;
         waiting = false;
         if (Option.isSome(next.snapshot)) {
+          const currentSnapshot = next.snapshot.value;
+          const snapshot =
+            wasWaiting &&
+            subscription.afterSequence !== undefined &&
+            subscription.receivedAuthoritativeSnapshot !== true &&
+            snapshotSession === null &&
+            item.throughSequence !== undefined &&
+            item.throughSequence > currentSnapshot.snapshotSequence
+              ? { ...currentSnapshot, snapshotSequence: item.throughSequence }
+              : currentSnapshot;
           next = {
             ...next,
+            snapshot: snapshot === currentSnapshot ? next.snapshot : Option.some(snapshot),
             status: "live",
             error: Option.none(),
             // A cache resume that caught up is as current as a snapshot for generation readers.
@@ -545,6 +563,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     if (snapshotRequired) {
       yield* Ref.set(lastAuthoritativeSession, null);
       yield* Queue.offer(reloadRequests, undefined);
+    }
+    if (snapshotSession !== null && snapshotSession === subscription?.session) {
+      yield* Ref.update(activeSubscription, (active) =>
+        active?.session === snapshotSession
+          ? { ...active, receivedAuthoritativeSnapshot: true }
+          : active,
+      );
     }
     if (next === initial && nextOrigin === previousOrigin) return;
     if (pendingLinkIds !== undefined && Option.isSome(next.snapshot)) {
@@ -1012,8 +1037,12 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         if (Option.isNone(current.snapshot) || !(resumingHeldRows || loaded?.kind === "snapshot")) {
           return { ...omission, requestCompletionMarker: true as const };
         }
+        const afterSequence = current.snapshot.value.snapshotSequence;
+        yield* Ref.update(activeSubscription, (active) =>
+          active?.session === session ? { ...active, afterSequence } : active,
+        );
         return {
-          afterSequence: current.snapshot.value.snapshotSequence,
+          afterSequence,
           // Only rows the client already held may be refused; a cursor from the snapshot just
           // loaded falls back to the socket snapshot, so a refusal cannot loop.
           ...(resumingHeldRows ? { httpSnapshotFallback: true as const } : {}),

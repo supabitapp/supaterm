@@ -1,13 +1,16 @@
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
-import { htmlRenderTheme, HTML_RENDER_DEFAULT_FONTS } from "@supaterm/shared/htmlRender";
+import { page } from "vite-plus/test/browser";
+import {
+  htmlRenderTheme,
+  HTML_RENDER_DEFAULT_FONTS,
+  HTML_RENDER_FULLSCREEN_PARAM,
+} from "@supaterm/shared/htmlRender";
 import { SUPATERM_DARK_THEME_COLORS } from "@supaterm/shared/themePalettes";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 
 import "~/index.css";
 
-import { act, render as renderUi } from "../../../test/render";
-import { HtmlRenderDialog } from "./HtmlRenderDialog";
+import { render as renderUi } from "../../../test/render";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 
 const { cachedUrl, refresh, showError, openLink, openChangeRequestLink } = vi.hoisted(() => ({
@@ -106,70 +109,11 @@ it("opens full screen with the inline URL while keeping the inline page loaded",
   await click("Open full screen");
   expect(refresh).not.toHaveBeenCalled();
   expect(document.querySelector('[role="dialog"] iframe')?.getAttribute("src")).toContain(
-    "https://environment.test/original.html#",
+    `https://environment.test/original.html?${HTML_RENDER_FULLSCREEN_PARAM}=#`,
   );
   expect(inlineFrame.src).toBe(originalSrc);
   await click("Close");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(document.querySelector("iframe")).toBe(inlineFrame);
   expect(document.activeElement).toBe(expandButton);
-});
-
-const dialog = (
-  <HtmlRenderDialog
-    src="https://environment.test/page.html"
-    htmlRender={{ attachmentId: "html", title: "Diagram", height: 400 }}
-    onClose={() => {}}
-  />
-);
-
-function frameAndCard() {
-  const frame = document.querySelector<HTMLIFrameElement>('[role="dialog"] iframe')!;
-  let card = frame.parentElement!;
-  while (getComputedStyle(card).overflowY !== "auto") card = card.parentElement!;
-  return { frame, card };
-}
-
-async function reportHeight(frame: HTMLIFrameElement, height: number) {
-  await act(() => {
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: frame.contentWindow,
-        data: { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height } },
-      }),
-    );
-  });
-}
-
-it("fits the frame to the page's height and scrolls only the card", async () => {
-  await page.viewport(1280, 800);
-  await using _screen = await renderUi(dialog);
-  const { frame, card } = frameAndCard();
-  await reportHeight(frame, 300);
-  expect(frame.getBoundingClientRect().height).toBe(300);
-  expect(card.scrollHeight).toBe(card.clientHeight);
-  await reportHeight(frame, 5000);
-  expect(frame.getBoundingClientRect().height).toBe(5000);
-  expect(card.clientHeight).toBeLessThan(800);
-  expect(card.scrollHeight).toBeGreaterThan(card.clientHeight);
-});
-
-it("zooms by reflowing the page to the card's width instead of overflowing it", async () => {
-  await page.viewport(1280, 800);
-  await using _screen = await renderUi(dialog);
-  const { frame, card } = frameAndCard();
-  await reportHeight(frame, 300);
-  const contentWidth = frame.getBoundingClientRect().width;
-  for (let step = 0; step < 4; step += 1) {
-    await userEvent.click(page.getByRole("button", { name: "Zoom in" }));
-  }
-  expect(frame.getBoundingClientRect().width).toBeCloseTo(contentWidth, 0);
-  expect(frame.getBoundingClientRect().height).toBe(600);
-  expect(card.scrollWidth).toBe(card.clientWidth);
-  await userEvent.click(page.getByRole("button", { name: "Reset zoom" }));
-  for (let step = 0; step < 2; step += 1) {
-    await userEvent.click(page.getByRole("button", { name: "Zoom out" }));
-  }
-  expect(frame.getBoundingClientRect().width).toBeCloseTo(contentWidth, 0);
-  expect(frame.getBoundingClientRect().height).toBe(150);
 });

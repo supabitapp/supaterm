@@ -104,7 +104,7 @@ import {
   useEnvironmentSessionState,
 } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
-import { addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
+import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
 import {
   desktopNetworkAccessStateAtom,
   refreshDesktopNetworkAccessState,
@@ -367,20 +367,18 @@ function ConnectionsSettingsContent({
     setAddBackendDialogOpen(open);
     if (!open) {
       setSavedBackendError(null);
-      setInitialHost("");
       setRouteTarget(null);
       setAddPrefill(null);
     }
   };
-  const [initialHost, setInitialHost] = useState("");
   const roomForMap = useMediaQuery("md");
   const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list">("map");
   const environmentsView = roomForMap ? pickedEnvironmentsView : "list";
-  const openAddEnvironment = (host = "") => {
-    setInitialHost(host);
+  // A machine the map knows only through a link is paired as that machine, at its address.
+  const openAddEnvironment = (target: AddEnvironmentPrefill) => {
     setRouteTarget(null);
     setSavedBackendError(null);
-    setAddBackendDialogOpen(true);
+    setAddPrefill(target);
   };
   const [removingSavedEnvironmentId, setRemovingSavedEnvironmentId] =
     useState<EnvironmentId | null>(null);
@@ -1579,8 +1577,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
             ) : null}
             <AddEnvironmentDialog
-              key={`${addPrefill?.environmentId ?? "any"}:${initialHost}`}
-              initialHost={initialHost}
+              key={addPrefill?.environmentId ?? "any"}
               open={addBackendDialogOpen || addPrefill !== null}
               prefill={addPrefill}
               routeTarget={routeTarget}

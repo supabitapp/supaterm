@@ -4,9 +4,6 @@ import * as Schema from "effect/Schema";
 import * as V1 from "./_generated/schema-v1.gen.ts";
 import * as V2 from "./schema.ts";
 
-const isV1AvailableCommand = Schema.is(V1.AvailableCommand);
-const isV2AvailableCommand = Schema.is(V2.AvailableCommand);
-
 describe("pinned ACP wire schemas", () => {
   it("validates known content variants without accepting malformed ones as future content", () => {
     const accepts = Schema.is(V2.ContentBlock);
@@ -37,9 +34,14 @@ describe("pinned ACP wire schemas", () => {
     }
   });
 
-  it("keeps v1 command inputs compatible with native agents", () => {
-    const command = { name: "plan", description: "Make a plan", input: { hint: "Task" } };
-    expect(isV1AvailableCommand(command)).toBe(true);
-    expect(isV2AvailableCommand({ ...command, input: { type: "text", hint: "Task" } })).toBe(true);
+  it("accepts any v1 config value tag except a boolean tag on a value id", () => {
+    const isSetConfig = Schema.is(V1.SetSessionConfigOptionRequest);
+    const request = { sessionId: "session-1", configId: "model", value: "fast" };
+
+    for (const type of [undefined, null, "future_tag", 1]) {
+      expect(isSetConfig(type === undefined ? request : { ...request, type })).toBe(true);
+    }
+    expect(isSetConfig({ ...request, type: "boolean" })).toBe(false);
+    expect(isSetConfig({ ...request, type: "boolean", value: true })).toBe(true);
   });
 });

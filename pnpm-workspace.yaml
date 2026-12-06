@@ -139,12 +139,12 @@ minimumReleaseAgeExclude:
   - "@pierre/diffs@1.7.0-beta.4"
   - "@pierre/highlights@0.5.0"
   - "@pierre/theming@1.0.2"
-  - "@cursor/sdk-darwin-arm64@1.5.4"
-  - "@cursor/sdk-darwin-x64@1.5.4"
-  - "@cursor/sdk-linux-arm64@1.5.4"
-  - "@cursor/sdk-linux-x64@1.5.4"
-  - "@cursor/sdk-win32-x64@1.5.4"
-  - "@cursor/sdk@1.5.4"
+  - "@cursor/sdk-darwin-arm64@1.5.5"
+  - "@cursor/sdk-darwin-x64@1.5.5"
+  - "@cursor/sdk-linux-arm64@1.5.5"
+  - "@cursor/sdk-linux-x64@1.5.5"
+  - "@cursor/sdk-win32-x64@1.5.5"
+  - "@cursor/sdk@1.5.5"
   - "@voidzero-dev/vite-plus-core@8.3.8001"
   - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
   - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"
@@ -169,7 +169,7 @@ overrides:
   expo-audio: 58.0.12
   "@expo/ui": 58.0.29
   expo-network: 58.0.5
-  "@cursor/sdk": 1.5.4
+  "@cursor/sdk": 1.5.5
   expo-sharing: 58.0.23
   expo-video: 58.0.14
   expo-widgets: 58.0.29
@@ -331,7 +331,7 @@ patchedDependencies:
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
   # Preserve resume for runs saved before 1.5.4. Report startup phases and keep background
   # shells alive for the host. Refresh model lists on a miss and clone marketplace caches sparsely.
-  "@cursor/sdk@1.5.4": patches/@cursor__sdk@1.5.4.patch
+  "@cursor/sdk@1.5.5": patches/@cursor__sdk@1.5.5.patch
   # Android: a marker orient other than "auto" or a number (auto-start-reverse) no longer throws.
   react-native-svg@15.16.1: patches/react-native-svg@15.16.1.patch
   # Android: double-tap zoom no longer cancels itself, and taps near a link open it.

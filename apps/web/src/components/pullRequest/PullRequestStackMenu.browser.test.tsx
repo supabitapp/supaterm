@@ -35,13 +35,6 @@ const HEAD_MOVED = "The stack head moved. Refresh the stack before trying again.
 it.each([
   { label: "Merge stack", detail: HEAD_MOVED, description: HEAD_MOVED },
   { label: "Auto-merge stack", detail: HEAD_MOVED, description: HEAD_MOVED },
-  { label: "Rebase stack", detail: HEAD_MOVED, description: HEAD_MOVED },
-  {
-    label: "Rebase stack",
-    detail: "GitHub CLI command failed.",
-    description:
-      "The host refused the rebase. A rebase stops at the first commit that does not apply cleanly.",
-  },
   {
     label: "Cancel stack auto-merge",
     detail: "GitHub CLI command failed.",

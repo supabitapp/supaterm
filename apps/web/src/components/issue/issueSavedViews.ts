@@ -9,7 +9,7 @@ import {
 } from "./issueListPreferences";
 import { msg } from "gt-react";
 
-export function issueViewMatches(
+function issueViewMatches(
   view: SavedView<typeof IssueListPreferencesSchema.Type>,
   preferences: IssueListPreferences,
 ): boolean {

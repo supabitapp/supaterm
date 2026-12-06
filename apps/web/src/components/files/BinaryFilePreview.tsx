@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 
@@ -10,9 +10,15 @@ export function BinaryFilePreview(props: {
   readonly kind: "archive" | "sqlite";
   readonly onRetry?: () => void;
 }) {
+  const [loadAnyway, setLoadAnyway] = useState(false);
   return (
     <Suspense fallback={<FileSurfaceLoading />}>
-      <BinaryViewer key={props.src} {...props} />
+      <BinaryViewer
+        key={JSON.stringify([props.src, loadAnyway])}
+        {...props}
+        allowLargeFile={loadAnyway}
+        onLoadAnyway={() => setLoadAnyway(true)}
+      />
     </Suspense>
   );
 }

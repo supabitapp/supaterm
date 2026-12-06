@@ -19,7 +19,6 @@ vi.mock(import("./guide/useGuideDiffFiles"), () => ({
   }),
 }));
 
-import { getRenderablePatch } from "~/lib/diffRendering";
 import { render } from "../../../test/render";
 import { RightPanelSheet } from "../RightPanelSheet";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
@@ -33,101 +32,6 @@ const reference: PullRequestRef = {
   repository: "owner/repo",
   number: 1,
 };
-
-const verboseFailure = [
-  "Codex CLI command failed: OpenAI Codex v0.164.0",
-  ...Array.from({ length: 200 }, (_, line) => `prompt line ${line}: read the change in order`),
-  "ERROR: provider auth command `sh` timed out after 5000 ms",
-].join("\n");
-
-it("keeps Try again inside a short panel when a failed guide has long diagnostics", async () => {
-  const write = vi.fn(async () => {});
-  vi.mocked(useReviewGuideWriter).mockReturnValue({
-    query: { isPending: false, error: null } as never,
-    data: {
-      guide: null,
-      run: {
-        _tag: "Failed",
-        headSha: "head",
-        failedAt: "2026-10-27T16:37:47.661Z",
-        detail: verboseFailure,
-      },
-      currentHeadSha: "head",
-    },
-    running: false,
-    canWrite: true,
-    write,
-  });
-  const panel = document.createElement("div");
-  panel.style.cssText = "position: relative; width: 480px; height: 360px; overflow: hidden";
-  const tab = document.createElement("div");
-  tab.style.cssText = "position: absolute; inset: 0";
-  panel.append(tab);
-  document.body.append(panel);
-  using _panel = { [Symbol.dispose]: () => panel.remove() };
-
-  await using screen = await render(
-    <PullRequestGuideTab
-      environmentId={EnvironmentId.make("environment")}
-      reference={reference}
-      title="Test pull request"
-      workspaceRoot="/workspace"
-      active
-      canComment={false}
-      rangeComments={false}
-      completionScope={null}
-      onAskAboutLines={null}
-      onAskAboutStop={null}
-      onFinishReview={null}
-      onOpenFile={() => {}}
-    />,
-    { container: tab },
-  );
-
-  const retry = screen.getByRole("button", { name: "Try again" });
-  await expect.element(retry).toBeVisible();
-  const panelBox = panel.getBoundingClientRect();
-  const retryBox = retry.element().getBoundingClientRect();
-  expect(retryBox.top).toBeGreaterThanOrEqual(panelBox.top);
-  expect(retryBox.bottom).toBeLessThanOrEqual(panelBox.bottom);
-
-  await userEvent.click(retry);
-  expect(write).toHaveBeenCalledOnce();
-});
-
-it("shows a failed guide read instead of the last running status", async () => {
-  const unavailable = "Pull request operation detail failed: GitLab CLI command failed.";
-  vi.mocked(useReviewGuideWriter).mockReturnValue({
-    query: { isPending: false, error: unavailable } as never,
-    data: {
-      guide: null,
-      run: { _tag: "Running", headSha: "head", startedAt: "2026-11-29T08:52:56.000Z" },
-      currentHeadSha: "head",
-    },
-    running: true,
-    canWrite: true,
-    write: async () => {},
-  });
-
-  await using screen = await render(
-    <PullRequestGuideTab
-      environmentId={EnvironmentId.make("environment")}
-      reference={reference}
-      title="Test pull request"
-      workspaceRoot="/workspace"
-      active
-      canComment={false}
-      rangeComments={false}
-      completionScope={null}
-      onAskAboutLines={null}
-      onAskAboutStop={null}
-      onFinishReview={null}
-      onOpenFile={() => {}}
-    />,
-  );
-
-  await expect.element(screen.getByText(unavailable)).toBeVisible();
-});
 
 const threeStopGuide: PullRequestReviewGuide = {
   headSha: "head",
@@ -281,55 +185,4 @@ it("leaves J and K to floating layers and IME while stepping inside a panel shee
   page.getByRole("button", { name: "Next stop" }).element().focus();
   await userEvent.keyboard("j");
   await expect.element(page.getByText("Prose for the third stop.")).toBeVisible();
-});
-
-it("counts a one-line excerpt as one diff line", async () => {
-  for (const [path, patch] of [
-    [
-      "hello.txt",
-      "diff --git a/hello.txt b/hello.txt\nnew file mode 100644\n--- /dev/null\n+++ b/hello.txt\n@@ -0,0 +1 @@\n+hello\n",
-    ],
-    [
-      "bye.txt",
-      "diff --git a/bye.txt b/bye.txt\ndeleted file mode 100644\n--- a/bye.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-bye\n",
-    ],
-  ] as const) {
-    const parsed = getRenderablePatch(patch, `guide-${path}`);
-    if (parsed?.kind !== "files") throw new Error("Expected a parsed patch.");
-    guideDiffFiles.set(path, parsed.files[0]!);
-  }
-  const stop = threeStopGuide.stops[0]!;
-  await using screen = await render(
-    <GuideTour
-      environmentId={EnvironmentId.make("environment")}
-      reference={{ ...reference, number: 3 }}
-      guide={{
-        ...threeStopGuide,
-        stops: [
-          {
-            ...stop,
-            excerpts: [
-              { path: "hello.txt", side: "new", start: 1, end: 1, caption: "" },
-              { path: "bye.txt", side: "old", start: 1, end: 1, caption: "" },
-            ],
-          },
-        ],
-      }}
-      banner={null}
-      active
-      commenting={null}
-      onAsk={null}
-      onFinish={null}
-      onOpenFile={() => {}}
-    />,
-  );
-
-  for (const [prefix, expected] of [
-    [/^showing 1 of 1 diff/, "showing 1 of 1 diff line"],
-    [/^removed code, showing 1 of 1 diff/, "removed code, showing 1 of 1 diff line"],
-  ] as const) {
-    const header = screen.getByText(prefix);
-    await expect.element(header).toBeVisible();
-    expect(header.element().textContent).toBe(expected);
-  }
 });

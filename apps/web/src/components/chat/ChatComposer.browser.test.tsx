@@ -121,7 +121,7 @@ function composerProps(
     onSteerNextQueuedMessage: () => false,
     onResume: noop,
     onInterrupt: noop,
-    onSelectActivePendingUserInputOption: noop,
+    onSelectActivePendingUserInputOption: () => true,
     onAdvanceActivePendingUserInput: noop,
     onDismissActivePendingUserInput: noop,
     onPreviousActivePendingUserInputQuestion: noop,

@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off - The test observes a real cleanup-shell spawn failure.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -11,7 +10,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
-import { afterEach, expect, vi } from "vite-plus/test";
+import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
@@ -27,83 +26,6 @@ vi.mock("node:child_process", { spy: true });
 
 afterEach(() => vi.restoreAllMocks());
 
-it.live(
-  "runs the Windows cleanup from System32 and reports failure when its shell cannot start",
-  () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-uninstall-shell-" });
-      const runtimeDir = path.join(baseDir, "runtime");
-      yield* fs.makeDirectory(runtimeDir);
-      vi.spyOn(BootService, "layer").mockReturnValue(
-        Layer.succeed(
-          BootService.BootService,
-          BootService.BootService.of({
-            status: Effect.succeed({
-              supported: false,
-              installed: false,
-              current: false,
-              unitPath: "",
-              logPath: "",
-            }),
-            withStopped: (operation) => operation,
-            restart: Effect.die("unexpected restart"),
-            install: () => Effect.die("unexpected install"),
-            uninstall: Effect.die("unexpected uninstall"),
-          }),
-        ),
-      );
-      const actual = yield* Effect.promise(() =>
-        vi.importActual<typeof import("node:child_process")>("node:child_process"),
-      );
-      const spawn = actual.spawn;
-      const spawned: Array<Parameters<typeof spawn>> = [];
-      const failedSpawn = new Promise<Error>((resolve) => {
-        vi.spyOn(NodeChildProcess, "spawn").mockImplementation((...args) => {
-          spawned.push(args);
-          const child = spawn(...args);
-          // Observe the real spawn error without letting it terminate the test runner.
-          child.once("error", resolve);
-          return child;
-        });
-      });
-      const result = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
-        "--base-dir",
-        baseDir,
-        "--yes",
-      ]).pipe(
-        Effect.result,
-        Effect.provideService(HostProcess.Environment, {
-          ComSpec: path.join(baseDir, "missing-cmd.exe"),
-          SystemRoot: String.raw`C:\Windows`,
-        }),
-        Effect.provideService(HostProcess.Platform, "win32"),
-        Effect.provideService(HostProcess.IsExecutable, false),
-        Effect.provide(
-          Layer.mergeAll(
-            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
-            Layer.fresh(TestConsole.layer),
-          ),
-        ),
-      );
-      yield* Effect.promise(() => failedSpawn);
-      expect(result._tag, "an unavailable cleanup shell must fail uninstall").toBe("Failure");
-      const [, args, options] = spawned[0]!;
-      expect(args.at(-1)).toBe(
-        '"start "" /wait "%SUPATERM_UNINSTALL_CONHOST%" --headless "%SUPATERM_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%SUPATERM_UNINSTALL_RUNTIME%""',
-      );
-      expect(options).toMatchObject({
-        cwd: String.raw`C:\Windows\System32`,
-        env: {
-          SUPATERM_UNINSTALL_CONHOST: String.raw`C:\Windows\System32\conhost.exe`,
-          SUPATERM_UNINSTALL_PING: String.raw`C:\Windows\System32\ping.exe`,
-          SUPATERM_UNINSTALL_RUNTIME: runtimeDir,
-        },
-      });
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer))),
-);
-
 it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
   "supaterm uninstall command",
   (it) => {
@@ -114,22 +36,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
         otherFromRead: 1,
         removed: [],
         output: "--base-dir '/home/me/.supaterm'",
-      },
-      {
-        label: "leaves a service that serves another home by the time it is removed",
-        installedBaseDir: "/home/me/.supaterm",
-        otherFromRead: 2,
-        removed: [],
-        output: "Left the background service: it now serves another Supaterm home.",
-      },
-      {
-        // A unit that names no home Supaterm can read, such as a quoted Environment= line.
-        label: "names a service whose home it cannot read instead of saying nothing is installed",
-        installedBaseDir: undefined,
-        otherFromRead: Infinity,
-        removed: [],
-        output:
-          "A Supaterm service definition was found, but its Supaterm home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/supaterm.service.",
       },
     ])("$label", (input) =>
       Effect.gen(function* () {

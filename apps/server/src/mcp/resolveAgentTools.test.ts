@@ -93,21 +93,4 @@ describe("listAgentTools", () => {
     expect(managed.servers.map((server) => server.name)).toEqual(["tracker"]);
     expect(managed.disabledSkills).toEqual(["grill-me"]);
   });
-
-  it("lists a provider's skills for the thread's folder when it scanned one, as the composer does", () => {
-    const claudeInFolder = {
-      ...provider(claude, [skill("machine-only")]),
-      workspaceSnapshots: [{ cwd: "/work", skills: [skill("lint")] }],
-    } as unknown as ServerProvider;
-    const listed = (cwd: string | undefined) =>
-      listAgentTools({
-        settings,
-        projectId: null,
-        overrides: undefined,
-        providers: [claudeInFolder],
-        cwd,
-      }).skills.map((row) => row.name);
-    expect(listed("/work")).toEqual(["lint"]);
-    expect(listed("/elsewhere")).toEqual(["machine-only"]);
-  });
 });

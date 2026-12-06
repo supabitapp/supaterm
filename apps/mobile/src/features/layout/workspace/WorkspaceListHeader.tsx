@@ -6,6 +6,7 @@ import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardComma
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { WorkspaceHeaderActions } from "./WorkspaceHeaderActions";
+import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 import {
   workspaceListFilterIcon,
   workspaceListFilterMenu,
@@ -30,6 +31,17 @@ function SidebarColumnHeader(
   const gt = useGT();
   const { search, sidebar } = props;
   const searchBarRef = useRef<SearchBarCommands>(null);
+  const searchHistory = useThreadSearchHistory(
+    (query) => {
+      searchBarRef.current?.setText(query);
+      search.onChangeText(query);
+      searchBarRef.current?.focus();
+    },
+    () => {
+      searchBarRef.current?.setText("");
+      search.onChangeText("");
+    },
+  );
   useHardwareKeyboardCommand("focusSearch", () => {
     const focus = () => searchBarRef.current?.focus();
     if (!sidebar.visible) {
@@ -46,7 +58,18 @@ function SidebarColumnHeader(
       accessibilityLabel: gt`Filter threads`,
       icon: workspaceListFilterIcon(props.filter.customized),
       title: gt`Thread list options`,
-      items: props.filter.items,
+      items: [
+        ...props.filter.items,
+        ...(searchHistory.menu
+          ? [
+              {
+                id: "search-history",
+                title: searchHistory.menu.title,
+                items: searchHistory.menu.items,
+              },
+            ]
+          : []),
+      ],
     },
     onOpenSettings: props.onOpenSettings,
   });
@@ -69,8 +92,12 @@ function SidebarColumnHeader(
           obscureBackground: false,
           placeholder: search.placeholder,
           placement: "stacked",
-          onCancelButtonPress: () => search.onChangeText(""),
+          onCancelButtonPress: () => {
+            searchHistory.remember(search.value);
+            search.onChangeText("");
+          },
           onChangeText: (event) => search.onChangeText(event.nativeEvent.text),
+          onSearchButtonPress: () => searchHistory.remember(search.value),
         },
         unstable_headerRightItems: () => items,
       }}

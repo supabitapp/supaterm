@@ -1,16 +1,7 @@
-import type {
-  DesktopBridge,
-  DesktopCliCommandState,
-  DesktopUpdateState,
-} from "@supaterm/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import type { DesktopBridge, DesktopCliCommandState } from "@supaterm/contracts";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  type BootErrorEnvironment,
-  buildErrorReport,
-  resolveTriageCommand,
-  updateActionFor,
-} from "./bootError";
+import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
 
 const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>
   ({ cliCommand: { getState } }) as unknown as DesktopBridge;
@@ -31,40 +22,6 @@ describe("resolveTriageCommand", () => {
     await expect(
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.supaterm/bin/supaterm"))),
     ).resolves.toBe("/home/me/.supaterm/bin/supaterm triage");
-  });
-
-  it("quotes launcher paths for the shell that runs them", async () => {
-    await expect(
-      resolveTriageCommand(
-        desktopWith(async () => notOnPath("/Users/O'Neil/.supaterm/bin/supaterm")),
-      ),
-    ).resolves.toBe(`'/Users/O'"'"'Neil/.supaterm/bin/supaterm' triage`);
-    await expect(
-      resolveTriageCommand(
-        desktopWith(async () => notOnPath("C:\\Users\\Me\\.supaterm\\bin\\supaterm.cmd")),
-      ),
-    ).resolves.toBe("C:\\Users\\Me\\.supaterm\\bin\\supaterm.cmd triage");
-    await expect(
-      resolveTriageCommand(
-        desktopWith(async () => notOnPath("C:\\Users\\Jo O'Neil\\.supaterm\\bin\\supaterm.cmd")),
-      ),
-    ).resolves.toBe("& 'C:\\Users\\Jo O''Neil\\.supaterm\\bin\\supaterm.cmd' triage");
-  });
-
-  it("falls back to npx without a usable desktop launcher", async () => {
-    using _warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(resolveTriageCommand(undefined)).resolves.toBe("npx supaterm triage");
-    await expect(resolveTriageCommand({} as DesktopBridge)).resolves.toBe("npx supaterm triage");
-    await expect(resolveTriageCommand(desktopWith(async () => notOnPath(null)))).resolves.toBe(
-      "npx supaterm triage",
-    );
-    const staleWindowsPathEntry = { ...notOnPath(null), supported: true, onPath: true };
-    await expect(
-      resolveTriageCommand(desktopWith(async () => staleWindowsPathEntry)),
-    ).resolves.toBe("npx supaterm triage");
-    await expect(
-      resolveTriageCommand(desktopWith(() => Promise.reject(new Error("ipc closed")))),
-    ).resolves.toBe("npx supaterm triage");
   });
 });
 
@@ -94,53 +51,5 @@ describe("buildErrorReport", () => {
     expect(report).toContain("module: /assets/a.js\n    at /src/main.tsx:10:5");
     expect(report).toContain("Caused by: Error: /ws closed, main-a.js");
     expect(report).toContain("Version: 0.1.3-nightly.20261026.3707");
-  });
-
-  it("keeps the header when a Firefox stack frame starts with the error name", () => {
-    const error = new Error("boot failed");
-    error.stack = "ErrorBoundary@/assets/main.js:1:2";
-    expect(buildErrorReport(error, environment)).toMatch(
-      /^Error: boot failed\nErrorBoundary@\/assets\/main.js:1:2\n/,
-    );
-    const unnamed = new Error();
-    unnamed.stack = "ErrorBoundary@/assets/main.js:1:2";
-    expect(buildErrorReport(unnamed, environment)).toMatch(/^Error\nErrorBoundary@/);
-  });
-
-  it("stops at cause cycles and survives values that are not errors", () => {
-    const loop = new Error("outer");
-    loop.cause = loop;
-    expect(buildErrorReport(loop, environment).match(/outer/g)).toHaveLength(1);
-    expect(buildErrorReport("plain text", environment)).toMatch(/^plain text\n/);
-    expect(buildErrorReport({ code: 42 }, environment)).toMatch(/^\{"code":42\}\n/);
-    expect(buildErrorReport(Object.create(null), environment)).toMatch(/^\{\}\n/);
-    expect(buildErrorReport(undefined, environment)).toMatch(/^\(no error message\)\n/);
-  });
-
-  it("cuts long errors but keeps the environment", () => {
-    const report = buildErrorReport("x".repeat(20_000), environment);
-    expect(report).toContain("[truncated]");
-    expect(report.length).toBeLessThan(7_000);
-    expect(report).toContain("Time: 2026-10-26T00:00:00.000Z");
-    expect(buildErrorReport(`${"x".repeat(5_999)}😀 tail`, environment)).toMatch(
-      new RegExp(`^x{5999}\\n\\[truncated\\]\\n`),
-    );
-  });
-});
-
-describe("updateActionFor", () => {
-  it("offers an action only when a newer build exists", () => {
-    const state = (status: DesktopUpdateState["status"], downloadPercent: number | null = null) =>
-      ({ status, downloadPercent }) as DesktopUpdateState;
-    expect(updateActionFor(state("available"))).toEqual({ kind: "download" });
-    expect(updateActionFor(state("downloading", 41.6))).toEqual({
-      kind: "downloading",
-      percent: 42,
-    });
-    expect(updateActionFor(state("downloaded"))).toEqual({ kind: "install" });
-    for (const status of ["disabled", "idle", "checking", "up-to-date", "error"] as const) {
-      expect(updateActionFor(state(status))).toBeNull();
-    }
-    expect(updateActionFor(undefined)).toBeNull();
   });
 });

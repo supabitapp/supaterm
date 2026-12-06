@@ -168,6 +168,7 @@ const SEND_ACTION_ORDER: ReadonlyArray<ComposerSendAction> = [
   "newLine",
   "alternate",
   "background",
+  "next",
 ];
 
 /** Every way to send from the composer with the key that does it. */
@@ -196,6 +197,7 @@ function SendActionsTooltip(props: {
     newLine: gt`New line`,
     alternate: m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)]),
     background: isDraftThread ? gt`Send in background` : gt`Send and start new thread`,
+    next: gt`Send and go to next thread`,
   };
 
   return (

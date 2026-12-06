@@ -1,4 +1,3 @@
-import * as McpPendingUploads from "../../McpPendingUploads.ts";
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
   clampedPositiveInt,
@@ -208,7 +207,6 @@ const ThreadImportTool = Tool.make("supaterm_thread_import", {
     ThreadImportService.ThreadImportService,
     ProviderRegistry.ProviderRegistry,
     HandoffImport.HandoffImport,
-    McpPendingUploads.McpPendingUploads,
     GitVcsDriver.GitVcsDriver,
     FileSystem.FileSystem,
   ],

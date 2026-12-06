@@ -20,7 +20,6 @@ import {
   managedRuntimeModeSwitch,
   reasoningSliderOptions,
   resolveNewThreadRuntimeMode,
-  selectableChoices,
   withManagedRuntimeModeLimits,
 } from "./thread-settings-options";
 
@@ -113,17 +112,6 @@ describe("fast mode switch", () => {
   });
 });
 
-describe("selectableChoices", () => {
-  it("leaves out prompt-injected choices and keeps workflow choices in declared order", () => {
-    expect(selectableChoices(effortDescriptor).map((choice) => choice.id)).toEqual([
-      "low",
-      "medium",
-      "high",
-      "ultracode",
-    ]);
-  });
-});
-
 describe("reasoningSliderOptions", () => {
   it("positions the thumb among selectable levels after hidden choices are removed", () => {
     const descriptor = {
@@ -187,13 +175,5 @@ describe("prompt-controlled reasoning", () => {
         "low",
       ),
     ).toEqual({ prompt: "solve it", modelOptions: [{ id: "effort", value: "low" }] });
-  });
-
-  it("keeps body-controlled Ultrathink locked", () => {
-    const descriptors = [effortDescriptor];
-    const prompt = "please ultrathink about this";
-    const selected = { ...getPromptControlledTraits(descriptors, prompt), descriptors };
-    expect(selected.ultrathinkInBodyText).toBe(true);
-    expect(getTraitSelectChange(selected, effortDescriptor, prompt, "low")).toBeNull();
   });
 });

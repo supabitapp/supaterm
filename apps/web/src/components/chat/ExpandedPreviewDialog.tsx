@@ -1,7 +1,15 @@
 import { useGT } from "gt-react";
 import { PREVIEW_ZOOM, stepPreviewZoom } from "@supaterm/client-runtime/preview-zoom";
 import { MinusIcon, PlusIcon, XIcon } from "@supaterm/icons";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { observeResize } from "~/lib/observeResize";
 
@@ -21,6 +29,7 @@ interface ContentFit {
 export function ExpandedPreviewDialog(props: {
   readonly title: string;
   readonly fit: ContentFit;
+  readonly initialFocus?: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -52,7 +61,7 @@ export function ExpandedPreviewDialog(props: {
         showCloseButton={false}
         bottomStickOnMobile={false}
         className="row-start-1"
-        initialFocus={closeButtonRef}
+        initialFocus={props.initialFocus ?? closeButtonRef}
       >
         <DialogTitle className="sr-only">
           {gt`Expanded ${{ title: props.title }} preview`}

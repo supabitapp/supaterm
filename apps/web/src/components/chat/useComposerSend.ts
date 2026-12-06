@@ -66,6 +66,7 @@ import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
 import { isClearComposerCommand, parseSideChatCommand } from "@supaterm/shared/composerTrigger";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import { newMessageId, newThreadId } from "~/lib/utils";
+import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import {
   parseCodexFeedbackCommand,
   submitCodexFeedback,
@@ -1072,6 +1073,12 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
     }
+    // Snapshot the next thread now; starting a turn can move this thread in the list.
+    const advanceToNextThread =
+      submissionIntent === "next" && !isLocalDraftThread
+        ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
+          handleNewThreadInActiveProject)
+        : null;
     // A side chat draft becomes its fork first; its message then goes out like any other.
     const forkSideChatFirst = isLocalDraftThread ? sideChatDraftParentRef : null;
     const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
@@ -1230,7 +1237,9 @@ export function useComposerSend(input: ComposerSendInput) {
       if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
       clearUsageLimitsFor(routeThreadKey);
       if (submissionIntent === "background") handleNewThreadInActiveProject();
-      else if (isLocalDraftThread && targets[0]) {
+      else if (advanceToNextThread !== null) {
+        if (currentRouteThreadKeyRef.current === routeThreadKey) advanceToNextThread();
+      } else if (isLocalDraftThread && targets[0]) {
         void openPaneThread(
           { kind: "server", threadRef: scopeThreadRef(environmentId, targets[0].threadId) },
           { replace: true },

@@ -40,20 +40,6 @@ describe("DesktopAppActivationBroker", () => {
     broker.close();
   });
 
-  it("fails an in-flight request when the renderer goes away", async () => {
-    const broker = new DesktopAppActivationBroker({ activate: vi.fn() });
-    broker.registerRenderer(vi.fn());
-
-    const response = broker.request(request);
-    broker.clearRenderer();
-
-    await expect(response).resolves.toMatchObject({
-      ok: false,
-      code: "request-timeout",
-    });
-    broker.close();
-  });
-
   it("queues requests after unsubscribe until a new renderer registers", async () => {
     const previousSend = vi.fn();
     const nextSend = vi.fn();

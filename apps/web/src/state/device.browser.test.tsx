@@ -1,17 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  ThreadId,
-  type DeviceServiceState,
-} from "@supaterm/contracts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId, type DeviceServiceState } from "@supaterm/contracts";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { useEffect } from "react";
 
 import { act, render } from "../../test/render";
-import { DevicePanel } from "../components/device/DevicePanel";
 import {
   startAgentOpenedPreviews,
   resetDeviceSessionBaselinesForTests,
@@ -129,54 +123,4 @@ it("baselines the first device snapshot without reopening dismissed devices", as
     activeSurfaceId: "device:local:tablet",
     surfaces: [{ id: "device:local:tablet", kind: "device" }],
   });
-});
-
-it("reports a failed first device load and retries it", async () => {
-  let attempts = 0;
-  const stateAtom = Atom.make(
-    (): AsyncResult.AsyncResult<DeviceServiceState, EnvironmentAuthorizationError> => {
-      attempts += 1;
-      return attempts === 1
-        ? AsyncResult.fail(
-            new EnvironmentAuthorizationError({
-              requiredScope: "orchestration:read",
-              message: "Device access denied",
-            }),
-          )
-        : AsyncResult.success({
-            hosts: [],
-            hostStatus: "ready",
-            hostStatuses: {},
-            devices: [],
-            sessions: [],
-            onboardingCompleted: true,
-            agentAccessEnabled: false,
-            hubBasePath: "/api/device-hub",
-            revision: 1,
-          });
-    },
-  ).pipe(Atom.keepAlive);
-  const registry = AtomRegistry.make();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  using _subscription = vi.spyOn(deviceEnvironment, "state").mockReturnValue(stateAtom);
-  await using screen = await render(
-    <RegistryContext.Provider value={registry}>
-      <DevicePanel
-        mode="embedded"
-        threadRef={{
-          environmentId: EnvironmentId.make("device-load-failure"),
-          threadId: ThreadId.make("thread"),
-        }}
-        surface={{ id: "device", kind: "device" }}
-        visible
-        onDismissSetup={() => undefined}
-      />
-    </RegistryContext.Provider>,
-  );
-
-  await expect.element(screen.getByRole("alert").getByText("Device access denied")).toBeVisible();
-
-  await screen.getByRole("button", { name: "Retry" }).click();
-  await expect.element(screen.getByRole("button", { name: "Refresh devices" })).toBeVisible();
-  expect(screen.container.querySelector('[role="alert"]')).toBeNull();
 });

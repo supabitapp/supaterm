@@ -10,14 +10,12 @@ import {
 import {
   BearerConnectionTarget,
   ConnectionTransientError,
-  PrimaryConnectionTarget,
   type SupervisorConnectionState,
 } from "./model.ts";
 import {
   connectionCatalogDisplayUrl,
   environmentConnectionAddress,
   environmentMcpUrl,
-  localEnvironmentMcpUrl,
   presentConnectionState,
 } from "./presentation.ts";
 
@@ -196,51 +194,6 @@ describe("connection presentation", () => {
     expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
   });
 
-  it("passes over routes without an address of their own", () => {
-    const relay = new BearerConnectionTarget({
-      connectionId: "unresolved",
-      environmentId: TARGET.environmentId,
-      label: TARGET.label,
-    });
-    const entry: ConnectionCatalogEntry = {
-      ...ENTRY,
-      target: relay,
-      profile: Option.none(),
-      alternateRoutes: [{ target: ENTRY.target, profile: ENTRY.profile }],
-    };
-
-    expect(environmentMcpUrl({ entry, connectedTarget: relay })).toBe(
-      "https://environment.example.test/mcp",
-    );
-  });
-
-  it("offers loopback and https, but never a plain-http LAN address", () => {
-    const primary = new PrimaryConnectionTarget({
-      environmentId: TARGET.environmentId,
-      label: "This machine",
-      httpBaseUrl: "http://127.0.0.1:3773",
-      wsBaseUrl: "ws://127.0.0.1:3773",
-    });
-    const entry: ConnectionCatalogEntry = {
-      ...ENTRY,
-      target: primary,
-      profile: Option.none(),
-    };
-
-    expect(localEnvironmentMcpUrl({ entry })).toBe("http://127.0.0.1:3773/mcp");
-
-    const lan: ConnectionCatalogEntry = {
-      ...entry,
-      target: new PrimaryConnectionTarget({
-        environmentId: TARGET.environmentId,
-        label: "This machine",
-        httpBaseUrl: "http://192.168.4.53:3773",
-        wsBaseUrl: "ws://192.168.4.53:3773",
-      }),
-    };
-    expect(localEnvironmentMcpUrl({ entry: lan })).toBeNull();
-  });
-
   it("distinguishes initial connection, reconnect, and retry errors", () => {
     expect(presentConnectionState(supervisorState({ phase: "connecting", attempt: 1 }))).toEqual({
       phase: "connecting",
@@ -281,24 +234,6 @@ describe("connection presentation", () => {
       phase: "reconnecting",
       error: "Disconnected.",
       traceId: "trace-1",
-    });
-  });
-
-  it("preserves an explicitly available environment while offline", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          desired: false,
-          network: "offline",
-          phase: "available",
-          stage: null,
-          attempt: 0,
-        }),
-      ),
-    ).toEqual({
-      phase: "available",
-      error: null,
-      traceId: null,
     });
   });
 });

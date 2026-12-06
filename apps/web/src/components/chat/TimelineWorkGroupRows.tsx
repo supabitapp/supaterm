@@ -16,6 +16,7 @@ import {
   ToolActivityIconView,
 } from "./TimelineToolActivityIcon";
 import {
+  escapeAsterisksOutsideMath,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
   workEntryIconName,
@@ -45,6 +46,7 @@ import {
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
 import { toServerClock } from "@supaterm/client-runtime/clock";
 import { useAssetUrls } from "~/assets/assetUrls";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { formatElapsedSeconds } from "./AgentElapsed";
@@ -245,7 +247,7 @@ function ExpandedWorkGroupEntries({
       onToggleWorkEntry(anchorKey, collapsed);
     },
   };
-  const updateScrollFades = () => {
+  const updateScrollFades = useStableCallback(() => {
     const element = listRef.current?.getScrollableNode();
     if (!element) return;
     const distanceFromEnd = element.scrollHeight - element.clientHeight - element.scrollTop;
@@ -259,7 +261,7 @@ function ExpandedWorkGroupEntries({
         ? previous
         : { top, bottom, viewportHeight },
     );
-  };
+  });
 
   const handleScroll = () => {
     const state = listRef.current?.getState();
@@ -298,16 +300,18 @@ function ExpandedWorkGroupEntries({
       // A row sliding open can overflow a list that is below either cap, so the content is
       // measured against the cap, not the list's box. Fractional zoom can round scrollHeight
       // 1px above content that fits.
-      const cap =
-        Number.parseFloat(getComputedStyle(element).maxHeight) -
-        (fitsWithAllowance ? workGroupOverflowAllowance : 0);
-      setFitsWithAllowance(element.scrollHeight <= cap + workGroupOverflowAllowance + 1);
+      const maxHeight = Number.parseFloat(getComputedStyle(element).maxHeight);
+      setFitsWithAllowance(
+        (previous) =>
+          element.scrollHeight <=
+          maxHeight - (previous ? workGroupOverflowAllowance : 0) + workGroupOverflowAllowance + 1,
+      );
       updateScrollFades();
     };
     updateLayout();
     const content = element.firstElementChild;
     return observeResize(content ? [element, content] : element, updateLayout);
-  }, [fitsWithAllowance, updateScrollFades]);
+  }, [updateScrollFades]);
 
   const renderEntry = ({ item }: { item: TimelineWorkEntry }) => (
     <SimpleWorkEntryRow key={item.id} workEntry={item} workspaceRoot={workspaceRoot} />
@@ -702,7 +706,7 @@ export function LiveWorkEntryTimelineRow({
                 <span className="line-clamp-4">
                   <ChatMarkdown
                     inline
-                    text={thoughtLine}
+                    text={escapeAsterisksOutsideMath(thoughtLine)}
                     cwd={ctx.markdownCwd}
                     parseRawHtml={false}
                     extraRemarkPlugins={thoughtPreviewPlugins(gt`Thought`)}

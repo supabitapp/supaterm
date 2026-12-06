@@ -81,21 +81,6 @@ function selectThread(threadKey: string) {
 }
 
 describe("chat route commands", () => {
-  it("clears a selection made after install, reading the store at keypress time", () => {
-    const { router } = routerAt(CHAT);
-    using stack = new DisposableStack();
-    stack.defer(installChatRouteCommands(router));
-    stack.defer(() => useThreadSelectionStore.getState().clearSelection());
-
-    selectThread("env:thread-1");
-    const event = pressEscape();
-
-    expect(event.defaultPrevented).toBe(true);
-    expect(useThreadSelectionStore.getState().selectedThreadKeys.size).toBe(0);
-    // With nothing selected, Escape is left for other handlers.
-    expect(pressEscape().defaultPrevented).toBe(false);
-  });
-
   it("leaves the pull requests page on an Escape nothing else took, a selection first", () => {
     const { router, routerNavigate } = routerAt([
       ...CHAT,

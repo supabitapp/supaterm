@@ -103,6 +103,7 @@ function blockConfirmationShortcut(event: KeyboardEvent): boolean {
 const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggle",
+  "rightPanel.toggleMaximized",
   "terminal.toggle",
   "thread.mark-done",
   "thread.pin",
@@ -123,7 +124,9 @@ function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
   if (!BLOCKED_BY_OPEN_LAYER.has(command)) return false;
   if (isContextMenuOpen()) return true;
   const layer =
-    command === "rightPanel.close" || command === "rightPanel.toggle"
+    command === "rightPanel.close" ||
+    command === "rightPanel.toggle" ||
+    command === "rightPanel.toggleMaximized"
       ? RIGHT_PANEL_LAYER_SELECTOR
       : TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR;
   return document.querySelector(layer) !== null;

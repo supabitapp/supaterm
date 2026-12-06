@@ -4,7 +4,7 @@ Agents can answer with a page instead of only text: a chart, table, diagram, ima
 
 Pages use your current theme, including custom themes, and follow light and dark mode as you switch. Scripts run inside the page, but it is sandboxed away from Supaterm and your session. Links you click in a page open in your browser. Use the expand button to open a page full screen. On web and desktop, use the zoom controls there to see more detail, or open the page in the panel to view its source or save it. Select text in a page to [quote it in your next message](composer.md#quote-an-assistant-response).
 
-Agents can place local images in a page by file path. Supaterm embeds them when the page is published, so the page keeps working after the original files move or are deleted. Deleting the thread deletes its pages.
+Agents can place local images in a page by file path. Supaterm embeds them when the page is published, so the page keeps working after the original files move or are deleted. Only threads with Full access can reference a local image by path; other threads embed it as a `data:` URI. Deleting the thread deletes its pages.
 
 Before publishing, agents check their work with screenshots from a small headless browser that Supaterm keeps for itself; it never uses a browser you installed. The first preview on a machine downloads it once (about 120 MB) into Supaterm's data folder, so that preview can take a minute. Browser tabs on a remote environment use the same browser, so whichever comes first downloads it. Some Linux hosts need [setup](remote-access.md#browser-host-setup) before it can start. Pages publish without it.
 

@@ -536,12 +536,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     payload?.type === "dynamic_tool"
       ? claudeSkillInvocation(payload.toolName, payload.input)
       : undefined;
-  const plainOutput =
-    toolGroupAction(workEntry) === "read"
-      ? workEntryReadOutput(workEntry, workspaceRoot)
-      : skill
-        ? (skill.args ?? null)
-        : undefined;
+  const fileRead = toolGroupAction(workEntry) === "read";
+  const plainOutput = fileRead
+    ? workEntryReadOutput(workEntry, workspaceRoot)
+    : skill
+      ? (skill.args ?? null)
+      : undefined;
   const viewedImage =
     viewedImagePath && threadRef
       ? resolveViewedImageAsset(viewedImagePath, {
@@ -559,14 +559,15 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       workEntry.changedFiles?.length ||
       viewedImage,
     );
-  const plainOutputFetches =
+  const showsPlainToolOutput =
     plainOutput !== undefined &&
-    workEntry.projectedItem !== undefined &&
-    turnItemNeedsDetailFetch(workEntry.projectedItem.item);
+    item !== undefined &&
+    (turnItemNeedsDetailFetch(item) ||
+      (fileRead && item.type === "dynamic_tool" && item.output != null));
   const canExpandProjectedItem = labelOnly
     ? expanded || labelCutOff
     : plainOutput !== undefined
-      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
+      ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || showsPlainToolOutput)
       : item === undefined
         ? canExpand
         : isReasoning
@@ -765,7 +766,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               workspaceRoot={workspaceRoot}
               previewText={previewText}
               plainOutput={plainOutput}
-              plainOutputFetches={plainOutputFetches}
+              fileRead={fileRead}
+              showsPlainToolOutput={showsPlainToolOutput}
               viewedImage={viewedImage}
               viewedImagePath={viewedImagePath}
               labelOnly={labelOnly}
@@ -782,7 +784,8 @@ function WorkEntryLogDetails({
   workspaceRoot,
   previewText,
   plainOutput,
-  plainOutputFetches,
+  fileRead,
+  showsPlainToolOutput,
   viewedImage,
   viewedImagePath,
   labelOnly,
@@ -791,7 +794,8 @@ function WorkEntryLogDetails({
   workspaceRoot: string | undefined;
   previewText: string;
   plainOutput: string | null | undefined;
-  plainOutputFetches: boolean;
+  fileRead: boolean;
+  showsPlainToolOutput: boolean;
   viewedImage: ViewedImageAsset | null;
   viewedImagePath: string | null;
   labelOnly: boolean;
@@ -818,6 +822,9 @@ function WorkEntryLogDetails({
             viewedImage ? viewedImagePath : null,
             m,
           );
+  const plainBody = expandedBody ? (
+    <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
+  ) : null;
   return (
     // A formatting context keeps child margins inside the measured panel height.
     <div className="flow-root">
@@ -845,7 +852,7 @@ function WorkEntryLogDetails({
       !labelOnly &&
       !workEntry.questionAnswer &&
       (expandedBody ||
-        plainOutputFetches ||
+        showsPlainToolOutput ||
         (workEntry.projectedItem && plainOutput === undefined)) ? (
         <WorkLogDetails
           kind={workEntry.projectedItem?.item.type === "file_change" ? "compact-panel" : "panel"}
@@ -860,20 +867,20 @@ function WorkEntryLogDetails({
               onOpenToolDiff={ctx.onOpenToolDiff}
               onImageExpand={expandImage}
             />
+          ) : showsPlainToolOutput && workEntry.projectedItem ? (
+            <FetchedToolOutput
+              projectedItem={workEntry.projectedItem}
+              environmentId={ctx.activeThreadEnvironmentId}
+              fileRead={fileRead}
+              cwd={ctx.markdownCwd ?? workspaceRoot}
+              workspaceRoot={workspaceRoot}
+              fallbackBody={plainBody}
+              onImageExpand={expandImage}
+              source={ctx.turnItemSource}
+              showsViewedImage={Boolean(viewedImage)}
+            />
           ) : (
-            <>
-              {expandedBody ? (
-                <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
-              ) : null}
-              {plainOutputFetches && workEntry.projectedItem ? (
-                <FetchedToolOutput
-                  projectedItem={workEntry.projectedItem}
-                  environmentId={ctx.activeThreadEnvironmentId}
-                  source={ctx.turnItemSource}
-                  onImageExpand={expandImage}
-                />
-              ) : null}
-            </>
+            plainBody
           )}
         </WorkLogDetails>
       ) : null}

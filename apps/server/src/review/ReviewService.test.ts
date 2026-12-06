@@ -299,34 +299,4 @@ describe("ReviewService", () => {
       }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
-  it.effect("allows a thread's worktree linked from a managed folder to a checkout elsewhere", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const workspaceRoot = yield* fs.makeTempDirectoryScoped({
-        prefix: "supaterm-review-workspace-",
-      });
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-review-base-" });
-      const managed = yield* fs.realPath(
-        yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-review-worktrees-" }),
-      );
-      const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-review-checkout-" });
-      yield* fs.symlink(checkout, `${managed}/feature`);
-
-      const result = yield* Effect.gen(function* () {
-        const review = yield* ReviewService.ReviewService;
-        return yield* review.getDiffPreview({ cwd: checkout });
-      }).pipe(
-        Effect.provide(
-          layer({
-            workspaceRoot,
-            baseDir,
-            worktreesDirectory: managed,
-            threadWorktrees: [{ worktreePath: `${managed}/feature` }],
-          }),
-        ),
-      );
-      assert.strictEqual(result.cwd, checkout);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
 });

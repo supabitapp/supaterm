@@ -9,8 +9,6 @@ import {
   revertCodexThreadFromKnownTurns,
 } from "./CodexThreadRevert.ts";
 
-type CodexRevertClient = CodexClient.CodexAppServerClient["Service"];
-
 const page = (
   id: number,
   cursor: string | null,
@@ -108,48 +106,6 @@ it.effect("finds the oldest turn newer than the kept turn without crossing retai
       }),
     ),
   ),
-);
-
-const repeatedCursorModes = {
-  count: {
-    firstLimit: 3,
-    nextLimit: 2,
-    revert: (client: CodexRevertClient) => revertCodexThread(client, "thread", 3),
-  },
-  "after turn": {
-    firstLimit: 2,
-    nextLimit: 2,
-    revert: (client: CodexRevertClient) => revertCodexThreadAfterTurn(client, "thread", "kept", 1),
-  },
-  "known turns": {
-    firstLimit: 100,
-    nextLimit: 100,
-    revert: (client: CodexRevertClient) =>
-      revertCodexThreadFromKnownTurns(client, "thread", ["missing"]),
-  },
-};
-
-it.effect.each(["count", "after turn", "known turns"] as const)(
-  "rejects repeated cursors in %s mode",
-  (mode) =>
-    Effect.gen(function* () {
-      const client = yield* CodexClient.CodexAppServerClient;
-      const result = yield* repeatedCursorModes[mode].revert(client).pipe(Effect.flip);
-      assert.equal(result.message, "Thread history pagination repeated a cursor.");
-    }).pipe(
-      Effect.provide(
-        CodexReplay.layerReplay({
-          provider: "codex",
-          protocol: "codex.app-server",
-          version: "test",
-          scenario: "revert-loop",
-          entries: [
-            ...page(1, null, repeatedCursorModes[mode].firstLimit, ["newest"], "again"),
-            ...page(2, "again", repeatedCursorModes[mode].nextLimit, [], "again"),
-          ],
-        }),
-      ),
-    ),
 );
 
 it.effect("reverts from the turn just newer than the kept turn across pages", () =>

@@ -82,6 +82,7 @@ import {
   limitRecoveryOwnsSnooze,
   presentPendingBackgroundWork,
   presentProviderGoal,
+  providerGoalControls,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { resolveSubagentPillSegment } from "@supaterm/client-runtime/state/thread-subagents";
 import {
@@ -144,6 +145,7 @@ import type { StatusTone } from "../../components/StatusPill";
 import { getComposerDraftSnapshot, setFreshSessionPending } from "../../state/use-composer-drafts";
 import type { MarkdownTextSelection } from "../../native/SelectableMarkdownText";
 import { annotateAssistantText } from "./annotateAssistantText";
+import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -308,6 +310,7 @@ export interface ThreadDetailScreenProps {
   readonly onPickDraftMedia: () => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
   readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
+  readonly onAttachPreviewFile?: AttachPreviewFile;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
@@ -1024,9 +1027,13 @@ function ThreadDetailBody(
     }
     if (props.selectedThread.goal !== null) {
       const goal = presentProviderGoal(props.selectedThread.goal, false, messages);
-      const goalDriver = props.serverConfig?.providers.find(
-        (provider) => provider.instanceId === props.selectedThread.modelSelection.instanceId,
-      )?.driver;
+      const goalControls = providerGoalControls({
+        goal: props.selectedThread.goal,
+        driver: props.serverConfig?.providers.find(
+          (provider) => provider.instanceId === props.selectedThread.modelSelection.instanceId,
+        )?.driver,
+        busy: props.activeThreadBusy,
+      });
       const goalAction = (
         label: string,
         accessibilityLabel: string,
@@ -1037,22 +1044,16 @@ function ThreadDetailBody(
         disabled: !props.canOperateThread || goalCommandPending,
         onPress: () => void runGoalCommand(command),
       });
-      // The server rejects Antigravity goal controls and Claude resume. Resume would stop
-      // unrelated work, so it waits for the thread to go idle.
-      const goalActions =
-        goalDriver === "antigravity"
-          ? []
-          : [
-              ...(goal.canResume && goalDriver !== "claudeAgent" && !props.activeThreadBusy
-                ? [goalAction(gt`Resume`, gt`Resume goal`, "/goal resume")]
-                : []),
-              goalAction(gt`Clear`, gt`Clear goal`, "/goal clear"),
-            ];
       return {
         kind: "goal",
         label: goal.title,
         accessibilityLabel: `${goal.title}: ${goal.objective}`,
-        actions: goalActions,
+        actions: [
+          ...(goalControls.canResume
+            ? [goalAction(gt`Resume`, gt`Resume goal`, "/goal resume")]
+            : []),
+          ...(goalControls.canClear ? [goalAction(gt`Clear`, gt`Clear goal`, "/goal clear")] : []),
+        ],
       };
     }
     if (extensionStatus !== null) {
@@ -1760,6 +1761,15 @@ function ThreadDetailBody(
                   onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
                   onIsAtEndChange={setIsAtEnd}
                   skills={selectedProviderSkills}
+                  onAttachPreviewFile={
+                    props.canOperateThread &&
+                    !isProviderSubagent &&
+                    !composerSlotHidden &&
+                    !props.isSavingQueuedEdit &&
+                    props.composerDraftKey !== null
+                      ? props.onAttachPreviewFile
+                      : undefined
+                  }
                   onUseArtifactTemplate={handleUseArtifactTemplate}
                   onAnnotateAssistantText={
                     annotationDraftKey === null ? undefined : handleAnnotateAssistantText

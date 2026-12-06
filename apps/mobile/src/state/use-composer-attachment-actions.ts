@@ -3,9 +3,11 @@ import { useRef } from "react";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type ServerConfig } from "@supaterm/contracts";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { nextPastedTextFileName } from "@supaterm/client-runtime/text-paste";
+import { imageMimeType } from "@supaterm/shared/image";
 import type { ComposerTextPaste } from "../native/SupatermComposerEditor.types";
 import {
   convertPastedImagesToAttachments,
+  createComposerFileAttachment,
   createPastedTextComposerAttachment,
   pickComposerFiles,
   pickComposerMedia,
@@ -24,6 +26,7 @@ import {
 import { startComposerDraftOperation } from "./composerDraftOperations";
 import { msg, useGT } from "gt-react-native";
 import { m } from "../i18n/messages";
+import type { AttachPreviewFile } from "../lib/mediaActionsSource";
 
 export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
@@ -137,6 +140,44 @@ export function useComposerAttachmentActions(props: {
       }
     });
   };
+  const onAttachPreviewFile: AttachPreviewFile = async (loadFile) => {
+    const key = props.draftKey;
+    if (!key || props.locked) return;
+    const insertion = captureComposerDraftInsertion(key);
+    await withDraftOperation(key, async (signal) => {
+      const file = await loadFile(signal);
+      if (!file) return;
+      if (signal.aborted) {
+        file.dispose();
+        return;
+      }
+      if (!file.mimeType.startsWith("image/") && imageMimeType(file) === null) {
+        // Videos, PDFs and other files take the file picker's path.
+        if (maxUploadBytes === undefined) {
+          file.dispose();
+          throw new Error(m(msg("This server does not support file attachments.")));
+        }
+        const attachment = await createComposerFileAttachment({
+          uri: file.uri,
+          name: file.name,
+          mimeType: file.mimeType || "application/octet-stream",
+          sizeBytes: null,
+          maxBytes: clampFileAttachmentUploadBytes(maxUploadBytes),
+        }).finally(file.dispose);
+        const appended = await append(key, signal, [attachment], insertion);
+        if (appended.rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);
+        if (!signal.aborted) report(m(msg("Could not attach file")), null, appended);
+        return;
+      }
+      const result = await convertPastedImagesToAttachments({
+        uris: [file.uri],
+        previewNames: [file.name],
+      }).finally(file.dispose);
+      const appended = await append(key, signal, result.attachments, insertion);
+      if (!signal.aborted)
+        report(m(msg("Could not attach photo or video")), result.error, appended);
+    });
+  };
   const onNativePasteText = async (paste: ComposerTextPaste) => {
     const key = props.draftKey;
     if (!key || props.locked || maxUploadBytes === undefined) return;
@@ -166,5 +207,11 @@ export function useComposerAttachmentActions(props: {
       }
     });
   };
-  return { onPickDraftMedia, onPickDraftFiles, onNativePasteImages, onNativePasteText };
+  return {
+    onPickDraftMedia,
+    onPickDraftFiles,
+    onNativePasteImages,
+    onNativePasteText,
+    onAttachPreviewFile,
+  };
 }

@@ -94,6 +94,11 @@ and shows the server's error for users to send you. Check every policy with
 locked value. Any other value fails with a message that names your organization. A boot script
 that sets the same values the policy locks keeps working.
 
+Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. Supaterm stops reading,
+waiting on, or interrupting threads through those links and stops checking whether linked machines
+are reachable. You can still unlink and revoke access. Saved links work again after removing the
+policy and restarting Supaterm if the links are still valid and linked environments are enabled.
+
 A lock on a top-level setting also applies inside every project's settings. A few settings need
 more than one entry:
 

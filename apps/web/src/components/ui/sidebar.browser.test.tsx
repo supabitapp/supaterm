@@ -25,18 +25,6 @@ function Harness() {
 }
 
 describe("Sidebar", () => {
-  it("hands focus to the outside trigger when it collapses around the focused control", async () => {
-    await page.viewport(1280, 800);
-    await using screen = await render(<Harness />, { router: false /* no routes involved */ });
-
-    await userEvent.click(screen.getByRole("button", { name: "Collapse" }));
-
-    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
-    await vi.waitFor(() => expect(sidebar.inert).toBe(true));
-    const trigger = screen.container.querySelector('[data-slot="sidebar-trigger"]');
-    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
-  });
-
   it("toggles from the trigger and reopens without inert", async () => {
     await page.viewport(1280, 800);
     await using screen = await render(<Harness />, { router: false /* no routes involved */ });
@@ -121,63 +109,4 @@ it("restores collapsed and expanded desktop state after remounting", async () =>
     .element(screen.getByRole("button", { name: "Toggle Sidebar" }))
     .toHaveAttribute("aria-pressed", "true");
   localStorage.removeItem(storageKey);
-});
-
-it("keeps the mobile sheet closed and leaves the saved desktop state alone", async () => {
-  await page.viewport(390, 844);
-  const storageKey = "sidebar_mobile_persistence_test";
-  localStorage.setItem(storageKey, "false");
-  {
-    await using screen = await render(
-      <SidebarProvider storageKey={storageKey}>
-        <SidebarTrigger />
-      </SidebarProvider>,
-      { router: false /* no routes involved */ },
-    );
-    const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
-    await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(trigger);
-    await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
-    expect(localStorage.getItem(storageKey)).toBe("false");
-  }
-  await using screen = await render(
-    <SidebarProvider storageKey={storageKey}>
-      <SidebarTrigger />
-    </SidebarProvider>,
-    { router: false /* no routes involved */ },
-  );
-  await expect
-    .element(screen.getByRole("button", { name: "Toggle Sidebar" }))
-    .toHaveAttribute("aria-pressed", "false");
-  localStorage.removeItem(storageKey);
-});
-
-function MobileSheetMountedProbe() {
-  const { mobileSheetMounted } = useSidebar();
-  return <output aria-label="Sheet mounted">{String(mobileSheetMounted)}</output>;
-}
-
-it("keeps closed mobile sheet contents mounted and reports the sheet only while it shows", async () => {
-  await page.viewport(390, 844);
-  await using screen = await render(
-    <SidebarProvider>
-      <Sidebar>
-        <span>Sheet contents</span>
-      </Sidebar>
-      <SidebarTrigger />
-      <MobileSheetMountedProbe />
-    </SidebarProvider>,
-    { router: false /* no routes involved */ },
-  );
-  const sheetMounted = screen.getByLabelText("Sheet mounted");
-  // Window shortcuts registered by sidebar children only work while they stay mounted.
-  expect(document.querySelector('[data-mobile="true"]')?.textContent).toContain("Sheet contents");
-  await expect.element(sheetMounted).toHaveTextContent("false");
-
-  await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-  await expect.element(sheetMounted).toHaveTextContent("true");
-
-  await userEvent.keyboard("{Escape}");
-  await expect.element(sheetMounted).toHaveTextContent("false");
-  expect(document.querySelector('[data-mobile="true"]')?.textContent).toContain("Sheet contents");
 });

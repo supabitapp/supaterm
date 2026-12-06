@@ -135,6 +135,33 @@ function mergeRefusedRoutes(
     : next;
 }
 
+// Every reader of these refs, every environment query among them, wakes on each publish, and
+// an attempt reports a stage or lease it already holds. Only a change is published.
+function setIfChanged<A>(
+  ref: SubscriptionRef.SubscriptionRef<A>,
+  next: A,
+  same: (current: A, next: A) => boolean,
+) {
+  return SubscriptionRef.updateSome(ref, (current) =>
+    same(current, next) ? Option.none() : Option.some(next),
+  );
+}
+
+const sameConnectionState = (current: SupervisorConnectionState, next: SupervisorConnectionState) =>
+  (Object.keys(next) as Array<keyof SupervisorConnectionState>).every((key) =>
+    Object.is(current[key], next[key]),
+  );
+
+const setLease = <A>(
+  ref: SubscriptionRef.SubscriptionRef<Option.Option<A>>,
+  next: Option.Option<A>,
+) =>
+  setIfChanged(
+    ref,
+    next,
+    (current, value) => Option.getOrUndefined(current) === Option.getOrUndefined(value),
+  );
+
 type AttemptOutcome =
   | {
       readonly _tag: "Interrupted";
@@ -554,9 +581,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const clearLease = Effect.all(
     [
       Ref.set(activeHttpOriginChecks, undefined),
-      SubscriptionRef.set(session, Option.none()),
-      SubscriptionRef.set(openingSession, Option.none()),
-      SubscriptionRef.set(prepared, Option.none()),
+      setLease(session, Option.none()),
+      setLease(openingSession, Option.none()),
+      setLease(prepared, Option.none()),
     ],
     { discard: true },
   );
@@ -573,15 +600,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* Ref.set(answeredRoute, Option.some({ route, expiresAtNanos }));
   });
 
-  const setState = Effect.fn("EnvironmentSupervisor.setState")(function* (
-    next: SupervisorConnectionState,
-  ) {
-    yield* SubscriptionRef.set(state, next);
-  });
+  // These and `reportProgress` are untraced: they run per event inside the attempt's span, and
+  // a traced call captures a stack each time.
+  const setState = (next: SupervisorConnectionState) =>
+    setIfChanged(state, next, sameConnectionState);
 
-  const signal = Effect.fn("EnvironmentSupervisor.signal")(function* (next: SupervisorSignal) {
-    yield* Queue.offer(signals, next);
-  });
+  const signal = (next: SupervisorSignal) => Queue.offer(signals, next).pipe(Effect.asVoid);
 
   const logUnexpectedFailure = (
     failed: "attempt" | "release" | "loop",
@@ -601,22 +625,22 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
   };
 
-  const reportProgress = Effect.fn("EnvironmentSupervisor.reportProgress")(function* (
+  const reportProgress = Effect.fnUntraced(function* (
     attempt: number,
     generation: number,
     lastFailure: ConnectionAttemptError | null,
     progress: ConnectionDriver.ConnectionDriverProgress,
   ) {
     if ("prepared" in progress) {
-      yield* SubscriptionRef.set(prepared, Option.some(progress.prepared));
-      yield* SubscriptionRef.set(
+      yield* setLease(prepared, Option.some(progress.prepared));
+      yield* setLease(
         openingSession,
         progress.stage === "synchronizing"
           ? Option.fromUndefinedOr(progress.session)
           : Option.none(),
       );
     } else {
-      yield* SubscriptionRef.set(openingSession, Option.none());
+      yield* setLease(openingSession, Option.none());
     }
     yield* setState(
       connectingState(yield* Ref.get(intent), generation, attempt, lastFailure, progress.stage),
@@ -1216,7 +1240,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   ) {
     const switchingTo = yield* Ref.get(preferredRoute);
     const routes = connectionRoutes(yield* Ref.get(currentEntry));
-    yield* SubscriptionRef.set(prepared, Option.none());
+    yield* setLease(prepared, Option.none());
     const synchronizedRoutes = yield* Ref.make(0);
     const routeOpen = yield* SubscriptionRef.make(false);
     const wakeRecovery = yield* Ref.getAndSet(wakeRecoveryPending, false);
@@ -1341,9 +1365,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const connectedAt = yield* Clock.currentTimeMillis;
     generation = nextGeneration;
     yield* startHttpOriginChecks(connectedLease);
-    yield* SubscriptionRef.set(prepared, Option.some(lease.prepared));
-    yield* SubscriptionRef.set(session, Option.some(lease.session));
-    yield* SubscriptionRef.set(openingSession, Option.none());
+    yield* setLease(prepared, Option.some(lease.prepared));
+    yield* setLease(session, Option.some(lease.session));
+    yield* setLease(openingSession, Option.none());
     if (learner !== undefined) yield* learner.subscribe.pipe(Effect.forkScoped);
     yield* setState({
       desired: true,
@@ -1402,9 +1426,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           const next = yield* Queue.take(signals);
           switch (next._tag) {
             case "Wakeup":
-              return ConnectionWakeups.shouldResubscribeAfterWakeup(next.reason)
-                ? next.reason
-                : null;
+              return ConnectionWakeups.isForegroundWakeup(next.reason) ? next.reason : null;
             case "ConnectRequested":
             case "DisconnectRequested":
             case "RetryRequested":
@@ -1421,7 +1443,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const waitForSignal = Queue.take(signals).pipe(
     Effect.repeat({ while: (next) => next._tag === "BetterRouteAvailable" }),
     Effect.map((next) =>
-      next._tag === "Wakeup" && ConnectionWakeups.shouldResubscribeAfterWakeup(next.reason)
+      next._tag === "Wakeup" && ConnectionWakeups.isForegroundWakeup(next.reason)
         ? next.reason
         : null,
     ),
@@ -1672,7 +1694,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             backgrounded:
               reason === "application-background"
                 ? true
-                : ConnectionWakeups.shouldResubscribeAfterWakeup(reason)
+                : ConnectionWakeups.isForegroundWakeup(reason)
                   ? false
                   : current.backgrounded,
           }));

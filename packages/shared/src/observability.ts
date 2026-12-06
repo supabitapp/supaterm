@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Tracer from "effect/Tracer";
+import * as UrlParams from "effect/http/UrlParams";
 import { OtlpResource, OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import { makeAsyncRotatingFileSink } from "./logging.ts";
@@ -365,7 +366,7 @@ function truncateNestedValue(value: unknown): unknown {
 }
 
 /** Clones only when clamping; never mutates attributes shared with other tracers. */
-export function truncateTraceAttributes(attributes: TraceAttributes): TraceAttributes {
+function truncateTraceAttributes(attributes: TraceAttributes): TraceAttributes {
   let truncated: Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(attributes)) {
     if (typeof value === "string" && ALWAYS_TRUNCATED_TRACE_ATTRIBUTES.has(key)) {
@@ -419,6 +420,18 @@ const URL_CREDENTIAL_PARAMS = /(^|[?&"\s])(wsTicket|dpop)=[^&#"\\\s]*/g;
 
 export const redactUrlCredentials = (text: string) =>
   text.replace(URL_CREDENTIAL_PARAMS, "$1$2=<redacted>");
+
+const EVERY_NAME: ReadonlyArray<RegExp> = [/^/];
+
+/**
+ * `url` with its userinfo and every query value redacted, for a URL an operator configured,
+ * whose credentials can sit under any parameter name.
+ */
+export const redactConfiguredUrl = (url: string): string => UrlParams.redactUrl(url, EVERY_NAME);
+
+/** Redacts every query value in the URLs of HTTP requests, spans and errors `effect` makes. */
+export const redactingEveryUrlParam = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.provideService(effect, UrlParams.CurrentRedactedNames, EVERY_NAME);
 
 export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: TraceSinkOptions) {
   const sink = yield* makeAsyncRotatingFileSink({

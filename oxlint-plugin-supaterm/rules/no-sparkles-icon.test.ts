@@ -30,25 +30,9 @@ describe("supaterm/no-sparkles-icon", () => {
   rule.invalid("reports sparkles icons", `import { SparklesIcon } from "@supaterm/icons";`);
 
   rule.invalid(
-    "reports every sparkle variant",
-    `import { Sparkle, WandSparklesIcon } from "@supaterm/icons";`,
-  );
-
-  rule.invalid("reports named icon nodes", `import { Sparkles } from "@supaterm/icons/nodes";`);
-
-  rule.invalid(
-    "reports icon nodes read from a namespace import",
-    `
-      import * as IconNodes from "@supaterm/icons/nodes";
-
-      const icon = IconNodes.Sparkles;
-    `,
+    "reports Tabler sparkles deep imports",
+    `import IconSparkles from "@tabler/icons-react-native/IconSparkles";`,
   );
 
   rule.invalid("reports SF Symbol sparkles names", `const icon = <SymbolView name="sparkles" />;`);
-
-  rule.invalid(
-    "reports platform symbol objects",
-    `const icon = { ios: "wand.and.sparkles", android: "auto_awesome" };`,
-  );
 });

@@ -52,6 +52,11 @@ import Migration0039 from "./Migrations/039_PullRequestThreadIndex.ts";
 import Migration0040 from "./Migrations/040_ScheduledTaskPendingOutcome.ts";
 import Migration0041 from "./Migrations/041_ForkHistoryMembership.ts";
 import Migration0042 from "./Migrations/042_ScheduledRunPromptIndex.ts";
+import Migration0043 from "./Migrations/043_RunRestartContinuationIndex.ts";
+import Migration0044 from "./Migrations/044_PendingDoneScripts.ts";
+import Migration0045 from "./Migrations/045_CleanMessageSearchIndex.ts";
+import Migration0046 from "./Migrations/046_DropCommandReceiptSequenceIndex.ts";
+import Migration0047 from "./Migrations/047_StripStoredToolOutputImageBytes.ts";
 
 /**
  * Add a schema change as a new entry with the next id. Never edit, renumber, or
@@ -101,6 +106,11 @@ const migrationEntries = [
   [40, "ScheduledTaskPendingOutcome", Migration0040],
   [41, "ForkHistoryMembership", Migration0041],
   [42, "ScheduledRunPromptIndex", Migration0042],
+  [43, "RunRestartContinuationIndex", Migration0043],
+  [44, "PendingDoneScripts", Migration0044],
+  [45, "CleanMessageSearchIndex", Migration0045],
+  [46, "DropCommandReceiptSequenceIndex", Migration0046],
+  [47, "StripStoredToolOutputImageBytes", Migration0047],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

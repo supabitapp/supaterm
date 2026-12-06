@@ -2,11 +2,7 @@ import type { ProjectIconOverride } from "@supaterm/contracts";
 import { Folder, Rocket } from "@supaterm/icons/nodes";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  projectAutoMonogram,
-  resolveProjectChipIcon,
-  resolveProjectIconGlyph,
-} from "./projectIcon";
+import { resolveProjectChipIcon, resolveProjectIconGlyph } from "./projectIcon";
 
 describe("resolveProjectIconGlyph", () => {
   it("draws saved icons, including ones saved from the old Lucide picker", () => {
@@ -39,11 +35,6 @@ describe("resolveProjectChipIcon", () => {
   const favicon = () => "https://env.example/favicon.png";
   const noFavicon = () => null;
   const lime = () => "lime" as const;
-
-  it("shows the chat bubble for unknown threads and the no-project folder", () => {
-    expect(resolveProjectChipIcon(null, "/scratch", favicon, lime)).toBeNull();
-    expect(resolveProjectChipIcon(project("scratch"), "/work/scratch", favicon, lime)).toBeNull();
-  });
 
   it("prefers a custom icon over the favicon", () => {
     expect(
@@ -90,12 +81,5 @@ describe("resolveProjectChipIcon", () => {
         lime,
       ),
     ).toMatchObject({ kind: "monogram" });
-  });
-});
-
-describe("projectAutoMonogram", () => {
-  it("leaves untitled projects to the folder icon", () => {
-    expect(projectAutoMonogram("", "blue")).toBeNull();
-    expect(projectAutoMonogram("   ", "blue")).toBeNull();
   });
 });

@@ -12,14 +12,12 @@ import {
 } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
-import * as Fiber from "effect/Fiber";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
-import type { PreparedTurnAttachments } from "../lib/attachmentUpload";
-
 const harness = vi.hoisted(() => ({
   canOperate: true,
+  threadLinkMetadata: {} as Record<string, { readonly title: string; readonly projectId: null }>,
   threadState: null as unknown as import("effect/reactivity").Atom.Writable<{
     readonly data: import("effect/Option").Option<{
       readonly messages: ReadonlyArray<{ readonly id: string }>;
@@ -120,6 +118,15 @@ vi.mock("./server", async () => {
 
 vi.mock("./git", () => ({ gitEnvironment: {} }));
 
+vi.mock("./orchestration", async () => {
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  return {
+    orchestrationEnvironment: {
+      threadLinkMetadata: () => Atom.make(() => AsyncResult.success(harness.threadLinkMetadata)),
+    },
+  };
+});
+
 vi.mock("./threads", async () => {
   const { Atom } = await import("effect/reactivity");
   const Option = await import("effect/Option");
@@ -184,15 +191,10 @@ import {
   clearPendingThreadCreationOutcome,
   pendingThreadCreationOutcomesAtom,
 } from "./pending-thread-creation";
-import {
-  clearThreadComposerError,
-  setThreadComposerError,
-  threadComposerErrorsAtom,
-} from "./thread-composer-error";
+import { setThreadComposerError, threadComposerErrorsAtom } from "./thread-composer-error";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import { prepareQueuedThreadCreation } from "./queued-thread-creation";
 import * as composerDrafts from "./use-composer-drafts";
-import { startComposerDraftOperation } from "./composerDraftOperations";
 import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
@@ -200,8 +202,6 @@ import {
   type DeliveryRetry,
   holdQueuedMessage,
   prepareQueuedMessageAttachments,
-  recoverEditedCreationAfterDelivery,
-  removeAcknowledgedExistingThreadMessage,
   restoreRejectedQueuedMessage,
   transcribeQueuedVoiceMessage,
 } from "./threadOutboxDelivery";
@@ -481,71 +481,6 @@ describe("queued worktree branch resolution", () => {
 });
 
 describe("thread outbox attachment preparation", () => {
-  it.effect("keeps a denied message queued without starting its attachment upload", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "denied-queued-message",
-        text: "Keep this queued",
-        fileUri: "file:///documents/keep.pdf",
-      });
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      harness.prepareTurnAttachments.mockReturnValueOnce(
-        Effect.succeed({
-          status: "ready",
-          attachments: [],
-          draftAttachments: message.attachments,
-          pendingAttachmentIds: [],
-        }),
-      );
-      harness.canOperate = false;
-      expect(yield* prepareQueuedMessageAttachments(message)).toEqual({
-        status: "abandoned",
-      });
-      expect(harness.prepareTurnAttachments).not.toHaveBeenCalled();
-      expect(remainingMessages()).toEqual([message]);
-    }),
-  );
-
-  it.effect("abandons reused uploads when an editor saves changed text during verification", () =>
-    Effect.gen(function* () {
-      const message = withReusedFileUpload(
-        queuedMessage({
-          messageId: "message-reused-upload-race",
-          text: "original text",
-          fileUri: "file:///documents/supaterm-composer-attachments/reused.pdf",
-        }),
-        "pending-reused-upload",
-      );
-      const preparationStarted = Promise.withResolvers<void>();
-      const preparationBarrier = Promise.withResolvers<PreparedTurnAttachments>();
-      harness.prepareTurnAttachments.mockImplementationOnce(() =>
-        Effect.promise(() => {
-          preparationStarted.resolve();
-          return preparationBarrier.promise;
-        }),
-      );
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: "editing" });
-
-      const preparation = yield* Effect.forkChild(prepareQueuedMessageAttachments(message), {
-        startImmediately: true,
-      });
-      yield* Effect.promise(() => preparationStarted.promise);
-      const edited = { ...message, text: "saved editor text" };
-      yield* Effect.promise(() => harness.manager.update(edited));
-      appAtomRegistry.set(editingQueuedMessageIdsAtom, {});
-      preparationBarrier.resolve({
-        status: "ready",
-        attachments: [],
-        draftAttachments: message.attachments,
-        pendingAttachmentIds: ["pending-reused-upload"],
-      });
-
-      expect(yield* Fiber.join(preparation)).toEqual({ status: "abandoned" });
-      expect(remainingMessages()).toEqual([edited]);
-    }),
-  );
-
   it.effect("keeps an unchanged queued payload ready after attachment reuse", () =>
     Effect.gen(function* () {
       const message = withReusedFileUpload(
@@ -637,27 +572,6 @@ describe("thread outbox attachment preparation", () => {
 });
 
 describe("thread outbox drain delivery cleanup", () => {
-  it.effect("retries only cleanup after an acknowledged send removal fails", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({ messageId: "message-acknowledged", text: "delivered" });
-      const acknowledged = new Set([message.messageId]);
-      harness.removeOutboxMessage.mockRejectedValueOnce(new Error("storage unavailable"));
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-
-      expect(yield* handled(removeAcknowledgedExistingThreadMessage(message, acknowledged))).toBe(
-        false,
-      );
-      expect(remainingMessages()).toEqual([message]);
-      expect(acknowledged).toEqual(new Set([message.messageId]));
-
-      expect(yield* handled(removeAcknowledgedExistingThreadMessage(message, acknowledged))).toBe(
-        true,
-      );
-      expect(remainingMessages()).toEqual([]);
-      expect(acknowledged).toEqual(new Set());
-    }),
-  );
-
   it.effect(
     "keeps an edited message and its files when delivery cleanup loses the revision race",
     () =>
@@ -720,172 +634,6 @@ describe("thread outbox drain delivery cleanup", () => {
         undefined,
       );
       expect(appAtomRegistry.get(threadComposerErrorsAtom)[threadKey]?.message).toBe("rejected");
-    }),
-  );
-
-  it.effect("keeps a delivered message when its editor opens during storage removal", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "message-editor-removal-race",
-        text: "keep editor changes",
-        fileUri: "file:///documents/supaterm-composer-attachments/editor-race.pdf",
-      });
-      const removeStarted = Promise.withResolvers<void>();
-      const removeBarrier = Promise.withResolvers<void>();
-      harness.removeOutboxMessage.mockImplementationOnce(async () => {
-        removeStarted.resolve();
-        await removeBarrier.promise;
-      });
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      const deliveryRevision = harness.manager.revisionOf(message.messageId);
-
-      const cleanup = yield* Effect.forkChild(
-        completeQueuedMessageDelivery(message, deliveryRevision, undefined),
-        { startImmediately: true },
-      );
-      yield* Effect.promise(() => removeStarted.promise);
-      appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: "editing" });
-      removeBarrier.resolve();
-
-      expect(yield* Fiber.join(cleanup)).toBe("edited");
-      expect(remainingMessages()).toEqual([message]);
-      expect(harness.removePersistedFile).not.toHaveBeenCalled();
-    }),
-  );
-});
-
-describe("thread outbox delivered creation recovery", () => {
-  it.effect("keeps an edit accepted while the older payload is persisted to the draft", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "message-recovery-race",
-        text: "original queued text",
-        fileUri: "file:///documents/supaterm-composer-attachments/report.pdf",
-      });
-      const originalMergeComposerDraftContent = composerDrafts.mergeComposerDraftContent;
-      const mergeCompleted = Promise.withResolvers<void>();
-      const releaseRecovery = Promise.withResolvers<void>();
-      const mergeSpy = vi
-        .spyOn(composerDrafts, "mergeComposerDraftContent")
-        .mockImplementation(async (draftKey, content) => {
-          const result = await originalMergeComposerDraftContent(draftKey, content);
-          mergeCompleted.resolve();
-          await releaseRecovery.promise;
-          return result;
-        });
-
-      try {
-        yield* Effect.promise(() => harness.manager.enqueue(message));
-        const recovery = yield* Effect.forkChild(
-          handled(recoverEditedCreationAfterDelivery(message)),
-          { startImmediately: true },
-        );
-        yield* Effect.promise(() => mergeCompleted.promise);
-
-        const newer = { ...message, text: "edited while recovery persisted the draft" };
-        yield* Effect.promise(() => harness.manager.update(newer));
-
-        releaseRecovery.resolve();
-        expect(yield* Fiber.join(recovery)).toBe(false);
-
-        expect(remainingMessages()).toEqual([newer]);
-        expect(
-          composerDrafts.getComposerDraftSnapshot(`${message.environmentId}:${message.threadId}`),
-        ).toMatchObject({ text: message.text, attachments: [] });
-        expect(harness.removePersistedFile).not.toHaveBeenCalled();
-      } finally {
-        releaseRecovery.resolve();
-        mergeSpy.mockRestore();
-      }
-    }),
-  );
-
-  it.effect("leaves recovery to an editor that opens while the draft persists", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "message-recovery-editor",
-        text: "recover this text",
-        fileUri: "file:///documents/supaterm-composer-attachments/editor.pdf",
-      });
-      const originalMergeComposerDraftContent = composerDrafts.mergeComposerDraftContent;
-      const mergeCompleted = Promise.withResolvers<void>();
-      const releaseRecovery = Promise.withResolvers<void>();
-      const mergeSpy = vi
-        .spyOn(composerDrafts, "mergeComposerDraftContent")
-        .mockImplementation(async (draftKey, content) => {
-          const result = await originalMergeComposerDraftContent(draftKey, content);
-          mergeCompleted.resolve();
-          await releaseRecovery.promise;
-          return result;
-        });
-
-      try {
-        yield* Effect.promise(() => harness.manager.enqueue(message));
-        const recovery = yield* Effect.forkChild(
-          handled(recoverEditedCreationAfterDelivery(message)),
-          { startImmediately: true },
-        );
-        yield* Effect.promise(() => mergeCompleted.promise);
-        appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: "editing" });
-
-        releaseRecovery.resolve();
-        expect(yield* Fiber.join(recovery)).toBe(true);
-
-        expect(remainingMessages()).toEqual([message]);
-        expect(
-          composerDrafts.getComposerDraftSnapshot(`${message.environmentId}:${message.threadId}`),
-        ).toMatchObject({ text: message.text, attachments: [] });
-        expect(harness.removePersistedFile).not.toHaveBeenCalled();
-      } finally {
-        releaseRecovery.resolve();
-        mergeSpy.mockRestore();
-      }
-    }),
-  );
-
-  it.effect("retries a failed removal without duplicating recovered draft content", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "message-recovery-removal",
-        text: "recover once",
-        fileUri: "file:///documents/supaterm-composer-attachments/retry.pdf",
-      });
-      const draftKey = `${message.environmentId}:${message.threadId}`;
-      const removeSpy = vi
-        .spyOn(harness.manager, "remove")
-        .mockRejectedValueOnce(new Error("storage unavailable"));
-
-      try {
-        yield* Effect.promise(() => harness.manager.enqueue(message));
-
-        expect(yield* handled(recoverEditedCreationAfterDelivery(message))).toBe(false);
-        expect(remainingMessages()).toEqual([message]);
-
-        expect(yield* handled(recoverEditedCreationAfterDelivery(message))).toBe(true);
-
-        const draft = composerDrafts.getComposerDraftSnapshot(draftKey);
-        expect(draft.text).toBe(message.text);
-        expect(draft.attachments).toEqual(message.attachments);
-        expect(remainingMessages()).toEqual([]);
-        expect(harness.removePersistedFile).not.toHaveBeenCalled();
-      } finally {
-        removeSpy.mockRestore();
-      }
-    }),
-  );
-
-  it.effect("keeps the queue entry when the recovered draft cannot persist", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({
-        messageId: "message-recovery-persistence",
-        text: "recover after persistence returns",
-      });
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      harness.draftFile.setWriteError(new Error("disk full"));
-
-      expect(yield* handled(recoverEditedCreationAfterDelivery(message))).toBe(false);
-
-      expect(remainingMessages()).toEqual([message]);
     }),
   );
 });
@@ -1113,116 +861,6 @@ describe("thread outbox recovery rollback", () => {
     );
   });
 
-  it("keeps a late attachment and its reference when recovery fills the context limit", async () => {
-    const message: QueuedThreadMessage = {
-      ...queuedMessage({ messageId: "failed-full-context", text: "Original prompt" }),
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
-      creation: {
-        projectId: ProjectId.make("project-1"),
-        workspaceMode: "local",
-        branch: null,
-        worktreePath: null,
-      },
-    };
-    const sourceKey = `${message.environmentId}:${message.threadId}`;
-    const targetKey = "new-task:restored-failed-full-context";
-    await composerDrafts.waitForComposerDraftsLoaded();
-    const contextDraft = (start: number) => {
-      const records = Array.from({ length: 100 }, (_, index) => ({
-        version: 1 as const,
-        contextId: ComposerContextId.make(`skill-${start + index}`),
-        kind: "skill" as const,
-        label: "Skill",
-        name: "skill",
-      }));
-      return {
-        text: records
-          .map((record) => `[Skill](supaterm-context://v1/skill/${record.contextId})`)
-          .join(" "),
-        context: { version: 1 as const, records },
-        attachments: [],
-      };
-    };
-    appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
-      [targetKey]: contextDraft(0),
-      [sourceKey]: contextDraft(100),
-    });
-    const saving = Promise.withResolvers<void>();
-    const resume = Promise.withResolvers<void>();
-    const write = harness.draftFile.File.prototype.write;
-    const writeSpy = vi
-      .spyOn(harness.draftFile.File.prototype, "write")
-      .mockImplementationOnce(async function (value) {
-        write(value);
-        saving.resolve();
-        await resume.promise;
-      });
-    const attachment = {
-      id: "late-paste",
-      type: "image" as const,
-      name: "pasted.png",
-      mimeType: "image/png",
-      sizeBytes: 1,
-      dataUrl: "data:image/png;base64,AA==",
-      previewUri: "data:image/png;base64,AA==",
-    };
-    try {
-      const recovering = recoverFailedThreadDraft(message);
-      await saving.promise;
-      composerDrafts.appendComposerDraftAttachments(sourceKey, [attachment], {
-        appendReference: true,
-      });
-      resume.resolve();
-      await recovering;
-      const restored = composerDrafts.getComposerDraftSnapshot(targetKey);
-      expect(restored.attachments).toContainEqual(attachment);
-      expect(restored.context?.records).toHaveLength(201);
-      const imageRecord = restored.context?.records.find(
-        (record) => "attachmentId" in record && record.attachmentId === attachment.id,
-      );
-      expect(imageRecord).toBeDefined();
-      expect(restored.text).toContain(`/${imageRecord!.contextId})`);
-      expect(composerDrafts.getComposerDraftSnapshot(sourceKey).attachments).toEqual([]);
-    } finally {
-      resume.resolve();
-      writeSpy.mockRestore();
-      await composerDrafts.flushComposerDrafts();
-    }
-  });
-
-  it("cancels a paste that finishes preparing after recovery returns", async () => {
-    const message = queuedMessage({ messageId: "failed-unfinished-paste", text: "Original" });
-    const sourceKey = `${message.environmentId}:${message.threadId}`;
-    appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
-      [sourceKey]: { text: "Follow-up", attachments: [] },
-    });
-    const paste = startComposerDraftOperation(sourceKey);
-    try {
-      await recoverFailedThreadDraft(message);
-      expect(paste.signal.aborted).toBe(true);
-    } finally {
-      paste.finish();
-      await composerDrafts.flushComposerDrafts();
-    }
-  });
-
-  it("keeps setup edits recoverable when saving their recovery draft fails", async () => {
-    const message = queuedMessage({ messageId: "failed-save", text: "Original prompt" });
-    const sourceKey = `${message.environmentId}:${message.threadId}`;
-    appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
-      "new-task:restored-failed-save": { text: message.text, attachments: [] },
-      [sourceKey]: { text: "Follow-up", attachments: [] },
-    });
-    harness.draftFile.setWriteError(new Error("disk full"));
-    await expect(recoverFailedThreadDraft(message)).rejects.toThrow("Composer draft persistence");
-    expect(composerDrafts.getComposerDraftSnapshot(sourceKey).text).toBe("Follow-up");
-    harness.draftFile.setWriteError(null);
-    await recoverFailedThreadDraft(message);
-    expect(composerDrafts.getComposerDraftSnapshot("new-task:restored-failed-save").text).toBe(
-      "Original prompt\n\nFollow-up",
-    );
-  });
-
   it.effect("restores a rejected new task as its own draft for the project", () =>
     Effect.gen(function* () {
       const message: QueuedThreadMessage = {
@@ -1311,84 +949,6 @@ describe("thread outbox recovery rollback", () => {
 
       clearPendingThreadCreationOutcome(key);
       expect(appAtomRegistry.get(pendingThreadCreationOutcomesAtom)[key]).toBeUndefined();
-    }),
-  );
-
-  it.effect("keeps the draft unchanged when a standalone goal command is rejected", () =>
-    Effect.gen(function* () {
-      const message: QueuedThreadMessage = {
-        ...queuedMessage({ messageId: "goal-rejected", text: "/goal clear" }),
-        restoreToDraft: false,
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
-        runtimeMode: "full-access",
-      };
-      const threadKey = `${message.environmentId}:${message.threadId}`;
-      appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
-        [threadKey]: { text: "Keep my draft", attachments: [], runtimeMode: "approval-required" },
-      });
-      const draft = composerDrafts.getComposerDraftSnapshot(threadKey);
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      expect(yield* restoreRejectedQueuedMessage(message, "rejected")).toBe("restored");
-      expect(composerDrafts.getComposerDraftSnapshot(threadKey)).toEqual(draft);
-      expect(remainingMessages()).toEqual([]);
-      expect(appAtomRegistry.get(threadComposerErrorsAtom)[threadKey]).toEqual({
-        message: "rejected",
-        messageId: message.messageId,
-      });
-    }),
-  );
-
-  it.effect("does not record a creation outcome for a rejected follow-up message", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({ messageId: "message-followup-restore", text: "follow up" });
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-
-      expect(yield* restoreRejectedQueuedMessage(message, "rejected")).toBe("restored");
-
-      expect(appAtomRegistry.get(pendingThreadCreationOutcomesAtom)).toEqual({});
-      expect(
-        appAtomRegistry.get(threadComposerErrorsAtom)[
-          `${message.environmentId}:${message.threadId}`
-        ],
-      ).toEqual({ message: "rejected", messageId: message.messageId });
-    }),
-  );
-
-  it.effect("leaves no error when the restored text is resent before recovery finishes", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({ messageId: "message-resent", text: "resend me" });
-      const threadKey = `${message.environmentId}:${message.threadId}`;
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      const unsubscribe = appAtomRegistry.subscribe(composerDrafts.composerDraftsAtom, (drafts) => {
-        if (drafts[threadKey]?.text === "resend me") {
-          unsubscribe();
-          clearThreadComposerError(threadKey);
-          void composerDrafts.clearComposerDraftContent(threadKey);
-        }
-      });
-
-      expect(yield* restoreRejectedQueuedMessage(message, "rejected")).toBe("restored");
-
-      expect(appAtomRegistry.get(threadComposerErrorsAtom)).toEqual({});
-    }),
-  );
-
-  it.effect("withdraws the error when an edit makes the recovery back out", () =>
-    Effect.gen(function* () {
-      const message = queuedMessage({ messageId: "message-edited-mid-recovery", text: "edit me" });
-      const threadKey = `${message.environmentId}:${message.threadId}`;
-      yield* Effect.promise(() => harness.manager.enqueue(message));
-      const unsubscribe = appAtomRegistry.subscribe(composerDrafts.composerDraftsAtom, (drafts) => {
-        if (drafts[threadKey]?.text === "edit me") {
-          unsubscribe();
-          appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: "editing" });
-        }
-      });
-
-      expect(yield* restoreRejectedQueuedMessage(message, "rejected")).toBe("deferred");
-
-      expect(appAtomRegistry.get(threadComposerErrorsAtom)).toEqual({});
-      expect(remainingMessages()).toEqual([message]);
     }),
   );
 

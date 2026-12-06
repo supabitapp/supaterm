@@ -16,9 +16,12 @@ inserts a new line. This applies to the web and desktop composer at desktop widt
 `mod+Enter` to do the opposite for one message, even when the send shortcut
 requires a modifier. `mod+Alt+Enter` sends, keeps that thread running in the
 background, and opens a fresh new-thread composer. In a new thread, `mod+Enter`
-does the same. Change these shortcuts in **Settings → Keybindings** under
-**Composer: Opposite Queue or Steer Action**, **Composer: Start in Background**,
-or **Composer: Send and Start New Thread**. These bindings take priority over the
+does the same. In an existing thread that is not running, `mod+Enter` sends and
+opens the next thread in the list that is not Done; add `Shift` if your send
+shortcut already requires `mod+Enter`. Change these shortcuts in
+**Settings → Keybindings** under **Composer: Opposite Queue or Steer Action**,
+**Composer: Start in Background**, **Composer: Send and Start New Thread**, or
+**Composer: Send and Go to Next Thread**. These bindings take priority over the
 send shortcut. Click the send button to use the configured follow-up behavior.
 
 When a thread has queued messages, `mod+Shift+Enter` sends the first: as a steer while a
@@ -173,6 +176,11 @@ and **Escape** to close find.
 is also in the browser's **⋮** menu and the command palette. A page that handles `mod+f` itself,
 such as a code editor, keeps its own find. Use the **⋮** menu to reach the browser's find there.
 Streamed browser tabs and Supaterm in a web browser do not support it.
+
+## Find in a PDF
+
+`preview.find` (`mod+f` while a PDF preview has focus) searches the loaded document. Press
+**Escape** to close find.
 
 ## Precedence
 

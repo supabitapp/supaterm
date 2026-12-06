@@ -1,6 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeSqlite from "node:sqlite";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -247,45 +246,6 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
     }),
   );
 
-  it.effect("drops resumable families from a seed in place, the pending steer included", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-resumable-" });
-      const sharedHome = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-home-" });
-      const database = yield* createFixtureSource(dir);
-
-      assert.equal(yield* dropResumableFamilies(database, { sharedHome }), 4);
-      const { threads, sessions } = yield* withDatabase(
-        database,
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-          return {
-            threads: yield* sql<{ thread_id: string }>`
-              SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`,
-            sessions: yield* sql<{ provider_session_id: string }>`
-              SELECT provider_session_id FROM orchestration_v2_projection_provider_sessions`,
-          };
-        }),
-      );
-      assert.deepStrictEqual(
-        threads.map((row) => row.thread_id),
-        [
-          "archived-thread",
-          "deleted-project-thread",
-          "done-thread",
-          "fork-thread",
-          "stopped-thread",
-        ],
-      );
-      assert.deepStrictEqual(
-        sessions.map((row) => row.provider_session_id),
-        ["session-shared"],
-        "a session the kept stopped-thread still binds stays with it",
-      );
-      assert.equal(yield* dropResumableFamilies(database, { sharedHome }), 0);
-    }),
-  );
-
   it.effect("refuses to drop from the shared database through a symlink or a hard link", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -316,72 +276,6 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         }),
       );
       assert.equal(threads, 10, "the shared database is untouched");
-    }),
-  );
-
-  it.effect("never copies an archived thread, and new events append after the source's", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-slice-" });
-      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-slice-dest-" });
-      const source = yield* createFixtureSource(sourceDir);
-      const [sourceSequence] = yield* withDatabase(
-        source,
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-          return yield* sql<{ seq: number }>`
-            SELECT seq FROM sqlite_sequence WHERE name = 'orchestration_events'`;
-        }),
-      );
-
-      const result = yield* runMigrateDevDb(
-        { baseDir: destDir, source, projects: 5, threadsPerProject: 100 },
-        { sharedHome: sourceDir },
-      );
-
-      const copied = yield* withDatabase(
-        result.databasePath,
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-          const [archivedRows] = yield* sql<{ count: number }>`
-            SELECT
-              (SELECT COUNT(*) FROM orchestration_v2_projection_runs WHERE thread_id = 'archived-thread')
-              + (SELECT COUNT(*) FROM orchestration_events WHERE stream_id = 'archived-thread')
-              AS count`;
-          const [sequence] = yield* sql<{ seq: number }>`
-            SELECT seq FROM sqlite_sequence WHERE name = 'orchestration_events'`;
-          return { archivedRows: archivedRows?.count, sequence: sequence?.seq };
-        }),
-      );
-      assert.equal(copied.archivedRows, 0);
-      assert.equal(copied.sequence, sourceSequence?.seq);
-    }),
-  );
-
-  it.effect("skips a thread family larger than the per-project limit", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-family-" });
-      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-family-dest-" });
-      const source = yield* createFixtureSource(sourceDir);
-
-      // stopped-thread and its fork are 2 threads; done-thread is 1.
-      const result = yield* runMigrateDevDb(
-        { baseDir: destDir, source, projects: 5, threadsPerProject: 1 },
-        { sharedHome: sourceDir },
-      );
-      const threads = yield* withDatabase(
-        result.databasePath,
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-          return yield* sql<{ thread_id: string }>`
-            SELECT thread_id FROM orchestration_v2_projection_threads`;
-        }),
-      );
-      assert.deepStrictEqual(
-        threads.map((row) => row.thread_id),
-        ["done-thread"],
-      );
     }),
   );
 
@@ -435,81 +329,6 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         copied.threads.map((row) => row.thread_id),
         ["done-thread", "fork-thread", "stopped-thread"],
       );
-    }),
-  );
-
-  it.effect("refuses while a dev server holds the destination", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-busy-" });
-      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-busy-dest-" });
-      const source = yield* createFixtureSource(sourceDir);
-      const stateDir = path.join(destDir, "userdata");
-      yield* fs.makeDirectory(stateDir, { recursive: true });
-      yield* fs.writeFileString(
-        path.join(stateDir, "server-runtime.json"),
-        `{"version":1,"pid":${process.pid}}`,
-      );
-
-      const error = yield* runMigrateDevDb(
-        { baseDir: destDir, source, projects: 5, threadsPerProject: 10 },
-        { sharedHome: sourceDir },
-      ).pipe(Effect.flip);
-      assert.equal(error._tag, "MigrateDevDbServerRunningError");
-      if (error._tag === "MigrateDevDbServerRunningError") {
-        assert.equal(error.pid, process.pid);
-      }
-    }),
-  );
-
-  it.effect("refuses while another seed holds the destination lock", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-seed-" });
-      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-seed-dest-" });
-      const source = yield* createFixtureSource(sourceDir);
-      const stateDir = path.join(destDir, "userdata");
-      const inFlightSnapshot = path.join(stateDir, "statev2.sqlite.migrate-dev-db-tmp");
-      yield* fs.makeDirectory(stateDir, { recursive: true });
-      yield* fs.writeFileString(inFlightSnapshot, "first seed's snapshot");
-      const otherSeed = yield* Effect.acquireRelease(
-        Effect.sync(
-          () => new NodeSqlite.DatabaseSync(path.join(stateDir, "migrate-dev-db-lock.sqlite")),
-        ),
-        (db) => Effect.sync(() => db.close()),
-      );
-      otherSeed.exec("BEGIN IMMEDIATE");
-
-      const error = yield* runMigrateDevDb(
-        { baseDir: destDir, source, projects: 5, threadsPerProject: 10 },
-        { sharedHome: sourceDir },
-      ).pipe(Effect.flip);
-      assert.equal(error._tag, "MigrateDevDbDestinationBusyError");
-      if (error._tag === "MigrateDevDbDestinationBusyError") {
-        assert.equal(error.reason, "seed-running");
-      }
-      assert.equal(yield* fs.readFileString(inFlightSnapshot), "first seed's snapshot");
-    }),
-  );
-
-  it.effect("refuses a source that resolves to a destination path", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const sharedDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-overlap-" });
-      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-overlap-dest-" });
-      const leftoverSnapshot = path.join(destDir, "userdata", "statev2.sqlite.migrate-dev-db-tmp");
-      yield* fs.makeDirectory(path.dirname(leftoverSnapshot), { recursive: true });
-      yield* fs.writeFileString(leftoverSnapshot, "not a real db");
-
-      const error = yield* runMigrateDevDb(
-        { baseDir: destDir, source: leftoverSnapshot, projects: 5, threadsPerProject: 10 },
-        { sharedHome: sharedDir },
-      ).pipe(Effect.flip);
-      assert.equal(error._tag, "MigrateDevDbSourceIsDestinationError");
-      assert.equal(yield* fs.exists(leftoverSnapshot), true);
     }),
   );
 

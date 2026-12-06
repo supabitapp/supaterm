@@ -17,6 +17,7 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { SOURCE_CODE_URL, WEBSITE_URL } from "../../branding";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
+import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { m } from "../../i18n/messages";
@@ -287,6 +288,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const [hiddenEntries] = useHiddenNavigationEntries();
   const usageShortcut = useShortcutLabel("usage.open");
   const settingsShortcut = isElectron ? formatShortcutLabel(DESKTOP_SETTINGS_SHORTCUT) : null;
   const closeMobileSidebar = () => {
@@ -342,26 +344,28 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             shortcut={settingsShortcut}
             onClick={handleSettingsClick}
           />
-          {pullRequestsSupported ? (
+          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt`Pull requests`}
               onClick={handlePullRequestsClick}
             />
           ) : null}
-          {issuesSupported ? (
+          {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
               label={gt({ context: "sidebar link to the list of issues" })`Issues`}
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<ChartColumnIcon />}
-            label={gt`Usage`}
-            shortcut={usageShortcut}
-            onClick={handleUsageClick}
-          />
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUtilityItem
+              icon={<ChartColumnIcon />}
+              label={gt`Usage`}
+              shortcut={usageShortcut}
+              onClick={handleUsageClick}
+            />
+          ) : null}
         </>
       )}
       <SidebarThreadUndoNotice />

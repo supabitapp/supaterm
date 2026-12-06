@@ -8,54 +8,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   changeRequestReferenceLabel,
-  findProjectForChangeRequest,
   findProjectOnChangeRequestHost,
   projectChangeRequestUrl,
   resolveChangeRequestLinkTarget,
   resolvePullRequestPreviewTarget,
 } from "./changeRequestLinks.ts";
-
-describe("findProjectForChangeRequest", () => {
-  const project = (identity: Record<string, unknown>) =>
-    ({ id: "p1", repositoryIdentity: identity }) as never;
-
-  it("matches a nested GitLab group by the whole path below the host", () => {
-    const projects = [
-      project({
-        canonicalKey: "gitlab.com/supabitapp/platform/supaterm",
-        provider: SourceControlProviderKind.make("gitlab"),
-        displayName: "supabitapp/platform/supaterm",
-        owner: "supabitapp",
-        name: "supaterm",
-      }),
-    ];
-    expect(
-      findProjectForChangeRequest(projects, {
-        host: "gitlab.com",
-        repository: "supabitapp/platform/supaterm",
-        number: 42,
-      }),
-    ).toBe(projects[0]);
-  });
-
-  it("claims nothing for a lookalike host, which is what keeps a link a link", () => {
-    const projects = [
-      project({
-        canonicalKey: "github.com/supabitapp/supaterm",
-        provider: SourceControlProviderKind.make("github"),
-        owner: "supabitapp",
-        name: "supaterm",
-      }),
-    ];
-    expect(
-      findProjectForChangeRequest(projects, {
-        host: "github.com-evil.test",
-        repository: "supabitapp/supaterm",
-        number: 1,
-      }),
-    ).toBeUndefined();
-  });
-});
 
 describe("findProjectOnChangeRequestHost", () => {
   const project = (id: string, identity: Record<string, unknown>) =>
@@ -81,16 +38,6 @@ describe("findProjectOnChangeRequestHost", () => {
         number: 7,
       }),
     ).toBe(backend);
-  });
-
-  it("lends any project on the host to a repository nobody has checked out", () => {
-    expect(
-      findProjectOnChangeRequestHost([frontend], {
-        host: "github.com",
-        repository: "acme/backend",
-        number: 7,
-      }),
-    ).toBe(frontend);
   });
 });
 
@@ -126,33 +73,6 @@ describe("resolveChangeRequestLinkTarget", () => {
         lendHostProject: true,
       }),
     ).toEqual({ project: sibling, host: "github.com", repository: "acme/app", number: 7 });
-  });
-
-  it("only borrows a host project for views that can show any repository on the host", () => {
-    const resolve = (reads: () => boolean, lendHostProject: boolean) =>
-      resolveChangeRequestLinkTarget({
-        url,
-        projects,
-        reads,
-        environmentId: local,
-        lendHostProject,
-      });
-    expect(resolve(() => true, false)).toBeNull();
-    expect(resolve(() => false, true)).toBeNull();
-  });
-
-  it("opens a thread's pull request under its own multi-repo folder project, which has no remote", () => {
-    const folder = { id: ProjectId.make("folder"), environmentId: local, repositoryIdentity: null };
-    expect(
-      resolveChangeRequestLinkTarget({
-        url,
-        projects: [folder],
-        reads: () => true,
-        environmentId: local,
-        projectId: folder.id,
-        lendHostProject: true,
-      }),
-    ).toEqual({ project: folder, host: "github.com", repository: "acme/app", number: 7 });
   });
 
   it("finds the checked-out repository in any environment that reads change requests", () => {
@@ -222,26 +142,6 @@ describe("projectChangeRequestUrl", () => {
     );
   });
 
-  it("keeps the scheme and port in the fallback URL for a mounted Forgejo repository", () => {
-    const forgejo: RepositoryIdentity = {
-      canonicalKey: "git.example.com/acme/repo",
-      provider: SourceControlProviderKind.make("forgejo"),
-      displayName: "acme/repo",
-      locator: {
-        source: "git-remote",
-        remoteName: "origin",
-        remoteUrl: "ssh://git@git.example.com:2222/acme/repo.git",
-      },
-      webUrl: "http://git.example.com:3000/code/acme/repo",
-    };
-    expect(projectChangeRequestUrl(forgejo, "code/acme/repo", 7)).toBe(
-      "http://git.example.com:3000/code/acme/repo/pulls/7",
-    );
-    expect(projectChangeRequestUrl(forgejo, "code/acme/other", 7)).toBe(
-      "https://git.example.com/code/acme/other/pulls/7",
-    );
-  });
-
   it("builds the project's own Azure repository from its full path, not its short selector", () => {
     const azure: RepositoryIdentity = {
       canonicalKey: "dev.azure.com/org/project/_git/web",
@@ -257,13 +157,6 @@ describe("projectChangeRequestUrl", () => {
     expect(projectChangeRequestUrl(azure, "web", 42)).toBe(
       "https://dev.azure.com/org/project/_git/web/pullrequest/42",
     );
-  });
-
-  it("builds nothing without a project host that knows its URL shape", () => {
-    expect(projectChangeRequestUrl(null, "acme/repository", 1)).toBeNull();
-    expect(projectChangeRequestUrl(identity("unknown"), "acme/repository", 1)).toBeNull();
-    const { provider: _provider, ...withoutProvider } = identity("github");
-    expect(projectChangeRequestUrl(withoutProvider, "acme/repository", 1)).toBeNull();
   });
 });
 

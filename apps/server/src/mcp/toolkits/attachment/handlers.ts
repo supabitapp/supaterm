@@ -55,7 +55,7 @@ export const layer = McpToolAccess.toLayer(
       supaterm_attachment_discard: McpToolAccess.writes(
         (input) =>
           Effect.gen(function* () {
-            yield* pendingUploads.requireOwner(input.attachmentId);
+            yield* pendingUploads.requireOwner(input.attachmentId, "discard");
             yield* Upload.deletePendingAttachment(input.attachmentId);
             yield* pendingUploads.forget(input.attachmentId);
             return {};
@@ -66,7 +66,13 @@ export const layer = McpToolAccess.toLayer(
         (input) => [input.threadId],
         (input) =>
           Effect.gen(function* () {
-            const { caller, projection } = yield* readThread(input.threadId, ["messages"]);
+            const { caller, projection } = yield* readThread(
+              input.threadId,
+              ["messages"],
+              input.attachments.every(Claims.attachmentIsPendingUpload)
+                ? { messageIds: [] }
+                : undefined,
+            );
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",
