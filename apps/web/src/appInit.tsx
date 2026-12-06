@@ -201,6 +201,17 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
+function markOverlayScrollbars(): void {
+  const root = document.documentElement;
+  // The probe must be unstyled, because any ::-webkit-scrollbar style forces a classic scrollbar.
+  root.classList.add("overlay-scrollbars");
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;width:50px;height:50px;overflow:scroll";
+  document.body.append(probe);
+  root.classList.toggle("overlay-scrollbars", probe.offsetWidth === probe.clientWidth);
+  probe.remove();
+}
+
 /**
  * Starts every app-lifetime service once, before the first render, and returns the router.
  * They run for the life of the page, so their disposers are dropped here.
@@ -216,6 +227,7 @@ export function startAppServices(): AppRouter {
     syncDocumentElectronPlatformClasses(navigator.platform);
     syncDocumentWindowControlsOverlayClass();
   }
+  markOverlayScrollbars();
 
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();

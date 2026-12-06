@@ -1580,20 +1580,21 @@ code,
 }
 
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
-:where(:not(iframe))::-webkit-scrollbar {
+/* Any ::-webkit-scrollbar style turns off overlay scrollbars, so platforms that use them keep the native ones. */
+:where(:root:not(.overlay-scrollbars) :not(iframe))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
 }
 
-:where(:not(iframe))::-webkit-scrollbar-track {
+:where(:root:not(.overlay-scrollbars) :not(iframe))::-webkit-scrollbar-track {
   background: transparent;
 }
 
-:where(:not(iframe))::-webkit-scrollbar-thumb {
+:where(:root:not(.overlay-scrollbars) :not(iframe))::-webkit-scrollbar-thumb {
   background: var(--app-scrollbar-thumb);
   border-radius: 3px;
 }
 
-:where(:not(iframe))::-webkit-scrollbar-thumb:hover {
+:where(:root:not(.overlay-scrollbars) :not(iframe))::-webkit-scrollbar-thumb:hover {
   background: var(--app-scrollbar-thumb-hover);
 }
 
