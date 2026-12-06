@@ -4,7 +4,6 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
-  usableRoutes,
 } from "@supaterm/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@supaterm/contracts";
 import * as Option from "effect/Option";
@@ -15,7 +14,7 @@ import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { msg, useLocale, useMessages } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
@@ -23,6 +22,15 @@ export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): str
     target.port && target.hostname.includes(":") ? `[${target.hostname}]` : target.hostname;
   const authority = target.username ? `${target.username}@${host}` : host;
   return target.port ? `${authority}:${target.port}` : authority;
+}
+
+export function thisMachineLabel(
+  environment: EnvironmentPresentation,
+  resolve: MessageResolver = m,
+): string | null {
+  return environment.entry.target._tag === "PrimaryConnectionTarget"
+    ? resolve(msg("This machine"))
+    : null;
 }
 
 /**
@@ -34,8 +42,9 @@ export function environmentTransportLabel(
   activeTarget: ConnectionTarget | null = null,
   resolve: MessageResolver = m,
 ): string {
+  const thisMachine = thisMachineLabel(environment, resolve);
+  if (thisMachine !== null) return thisMachine;
   const { entry } = environment;
-  if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
   const routes = connectionRoutes(entry);
   if (routes.length > 1 && activeTarget !== null) {
     const activeId = connectionRouteId(activeTarget);
@@ -72,24 +81,6 @@ export function EnvironmentTransportLabel({
   );
 }
 
-/** Every route to a machine, for per-machine preferences, which apply over whichever route is live. */
-export function EnvironmentRoutesLabel({
-  environment,
-}: {
-  readonly environment: EnvironmentPresentation;
-}) {
-  const messages = useMessages();
-  const locale = useLocale();
-  const labels = [
-    ...new Set(
-      usableRoutes(environment.entry).map((route) => connectionRouteLabelText(route, messages)),
-    ),
-  ];
-  return labels.length > 1
-    ? new Intl.ListFormat(locale, { type: "disjunction" }).format(labels)
-    : environmentTransportLabel(environment, null, messages);
-}
-
 export function EnvironmentRow({
   kind,
   label,
@@ -104,7 +95,7 @@ export function EnvironmentRow({
   readonly kind: EnvironmentMachineKind;
   readonly label: string;
   readonly status?: ReactNode;
-  readonly subtitle: ReactNode;
+  readonly subtitle?: ReactNode;
   readonly below?: ReactNode;
   /** Optional full-width detail content rendered below the row. */
   readonly detail?: ReactNode;
@@ -129,7 +120,9 @@ export function EnvironmentRow({
           <p className="min-w-0 truncate text-sm font-medium text-foreground">{label}</p>
           {status}
         </div>
-        <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
+        {subtitle === undefined ? null : (
+          <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
+        )}
         {below}
       </div>
       <div className="flex shrink-0 items-center gap-1">{children}</div>

@@ -10,7 +10,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { EnvironmentRow, EnvironmentRoutesLabel } from "./EnvironmentRow";
+import { EnvironmentRow, thisMachineLabel } from "./EnvironmentRow";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { useSearchableSetting } from "./settingsSearch";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -94,6 +94,9 @@ export function LoadBalancingSettings({
       </p>
       {environments.map((environment) => {
         const skipped = environment.connection.phase !== "connected";
+        const note = skipped
+          ? connectionStatusTitle(environment.connection, m)
+          : thisMachineLabel(environment, m);
         return (
           <EnvironmentRow
             key={environment.environmentId}
@@ -101,13 +104,8 @@ export function LoadBalancingSettings({
             label={environment.label}
             dimmed={skipped}
             status={
-              skipped ? (
-                <span className="text-xs text-muted-foreground">
-                  {connectionStatusTitle(environment.connection, m)}
-                </span>
-              ) : null
+              note === null ? null : <span className="text-xs text-muted-foreground">{note}</span>
             }
-            subtitle={<EnvironmentRoutesLabel environment={environment} />}
           >
             <Select
               items={items}
