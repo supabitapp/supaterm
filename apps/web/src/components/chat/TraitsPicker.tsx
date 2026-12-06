@@ -46,7 +46,7 @@ import {
 } from "../ui/menu";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -599,13 +599,43 @@ function SpeedToggleControl({
           })}
     />
   );
+  const levelLabel = (
+    <TooltipShortcutLabel shortcut={shortcutLabel}>
+      {messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
+    </TooltipShortcutLabel>
+  );
   const trigger = (
     <SharedTooltipTrigger
-      render={choices ? <MenuTrigger render={button} /> : button}
+      render={
+        choices ? (
+          <MenuTrigger
+            render={button}
+            onMouseDown={(event) => {
+              if (event.altKey) event.preventBaseUIHandler();
+            }}
+            onClick={(event) => {
+              if (!event.altKey) return;
+              event.preventBaseUIHandler();
+              onSelect(getSpeedToggleNextValue(speedToggle, true));
+            }}
+          />
+        ) : (
+          button
+        )
+      }
       label={
-        <TooltipShortcutLabel shortcut={shortcutLabel}>
-          {messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
-        </TooltipShortcutLabel>
+        choices ? (
+          <span className="grid gap-1.5 py-0.5">
+            {levelLabel}
+            <TooltipShortcutLabel
+              shortcut={isMacPlatform(navigator.platform) ? "⌥ Click" : "Alt+Click"}
+            >
+              {gt`Toggle Ultrafast`}
+            </TooltipShortcutLabel>
+          </span>
+        ) : (
+          levelLabel
+        )
       }
       side="top"
     >

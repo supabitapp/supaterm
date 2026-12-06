@@ -61,7 +61,13 @@ export function getSpeedToggle(
   return null;
 }
 
-export function getSpeedToggleNextValue(toggle: SpeedToggle): string | boolean {
+export function getSpeedToggleNextValue(
+  toggle: SpeedToggle,
+  preferUltrafast = false,
+): string | boolean {
+  if (preferUltrafast && toggle.ultrafastValue !== undefined && toggle.level !== "ultrafast") {
+    return toggle.ultrafastValue;
+  }
   return toggle.level === "off" ? toggle.onValue : toggle.offValue;
 }
 
