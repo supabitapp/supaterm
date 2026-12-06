@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { issueProjectKeys } from "../issue/issuesSearch.logic";
-import { mergeHomeIssues } from "./homeIssues.logic";
+import { disconnectedIssueTracker, mergeHomeIssues } from "./homeIssues.logic";
 
 const LAPTOP = EnvironmentId.make("laptop");
 const SERVER = EnvironmentId.make("server");
@@ -38,7 +38,7 @@ function issue(key: string, updatedAt: string, overrides: Partial<IssueListEntry
 }
 
 describe("mergeHomeIssues", () => {
-  it("lists an issue two environments read once, newest first, up to the limit", () => {
+  it("lists an issue two environments read once, from its newest copy, newest first, up to the limit", () => {
     const merged = mergeHomeIssues(
       [
         [
@@ -57,6 +57,7 @@ describe("mergeHomeIssues", () => {
             entries: [
               issue("7", "2026-12-01T00:00:00.000Z", { host: "GitHub.com" }),
               issue("9", "2026-12-05T00:00:00.000Z"),
+              issue("3", "2026-12-04T06:00:00.000Z"),
               issue("1", "2026-11-01T00:00:00.000Z"),
             ],
           },
@@ -68,8 +69,31 @@ describe("mergeHomeIssues", () => {
 
     expect(merged.map(({ key, environmentId }) => [key, environmentId])).toEqual([
       ["9", SERVER],
-      ["3", LAPTOP],
+      ["3", SERVER],
       ["7", LAPTOP],
     ]);
+  });
+});
+
+describe("disconnectedIssueTracker", () => {
+  const tracker = (host: string, configured: boolean) => ({
+    tracker: "github" as IssueTrackerKind,
+    host,
+    projectCount: 1,
+    capabilities: null,
+    configured,
+    detail: configured ? null : `${host} is not signed in`,
+  });
+
+  it("blames a tracker that is not set up only when none is", () => {
+    const off = tracker("git.example.test", false);
+    expect(disconnectedIssueTracker([[LAPTOP, { trackers: [off] }]])).toBe(off);
+    expect(
+      disconnectedIssueTracker([
+        [LAPTOP, { trackers: [off] }],
+        [SERVER, { trackers: [tracker("github.com", true)] }],
+      ]),
+    ).toBeUndefined();
+    expect(disconnectedIssueTracker([[LAPTOP, { trackers: [] }]])).toBeUndefined();
   });
 });

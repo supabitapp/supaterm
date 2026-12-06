@@ -15,7 +15,7 @@ import {
   issueProjectKeys,
   withoutHiddenIssueProjects,
 } from "../issue/issuesSearch.logic";
-import { homeIssueKey, mergeHomeIssues } from "./homeIssues.logic";
+import { disconnectedIssueTracker, homeIssueKey, mergeHomeIssues } from "./homeIssues.logic";
 import {
   HOME_WIDGET_ROW_CLASS,
   HOME_WIDGET_ROW_DETAIL_CLASS,
@@ -81,13 +81,11 @@ export function AssignedIssuesWidget() {
     if (failure !== null) {
       return <HomeWidgetEmpty title={gt`Issues could not be read`} hint={failure} />;
     }
-    const unconfigured = list.answers
-      .flatMap(([, answer]) => answer.trackers)
-      .find((tracker) => !tracker.configured);
-    return unconfigured ? (
+    const disconnected = disconnectedIssueTracker(list.answers);
+    return disconnected ? (
       <HomeWidgetEmpty
         title={gt`Issue tracker not connected`}
-        hint={unconfigured.detail ? issueTrackerDetailText(unconfigured.detail, m) : undefined}
+        hint={disconnected.detail ? issueTrackerDetailText(disconnected.detail, m) : undefined}
       />
     ) : (
       <HomeWidgetEmpty
