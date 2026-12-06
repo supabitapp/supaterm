@@ -9424,13 +9424,6 @@
   "cc219dda86f357ab": "Reprend les fils interrompus après une mise à jour ou un redémarrage.",
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
-  "2fce325185fadff8": "Historique",
-  "e48ccf669024b0f7": "Supprimer l’historique de plus d’un jour",
-  "8bf92614aa83145a": [
-    "Conserve toutes les conversations. Sauvegarde la base de données une fois, puis supprime l’historique interne de plus d’un jour. Les anciennes versions de ",
-    ["product"],
-    " ne pourront plus utiliser la base ensuite."
-  ],
   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
   "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
   "3c65f5fcf5915911": "Mixte",
@@ -11722,20 +11715,6 @@
   "fd75e79dc12ef8db": "Désinstallation…",
   "f8e1716121f62896": "Désinstaller",
   "b58b115c32c04e00": "Réessayer les environnements sélectionnés.",
-  "533a460e5f9b9767": [
-    "Rien n’a été supprimé sur ",
-    ["environment"],
-    " : la sauvegarde unique nécessite ",
-    ["needed"],
-    " d’espace libre, et ",
-    ["free"],
-    " sont disponibles."
-  ],
-  "54f1819e0850e965": [
-    "Rien n’a été supprimé sur ",
-    ["environment"],
-    " : la sauvegarde unique a échoué. Le journal du serveur contient les détails."
-  ],
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Que doit faire l’agent à chaque fois ?",
   "3c6e7b02cb4c62de": "Prompt",

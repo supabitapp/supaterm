@@ -17954,7 +17954,6 @@
   "57f49234792f5ab8": "Poursuivre les fils après un redémarrage",
   "786cf46a0c226dc5": "Activité en arrière-plan",
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",
-  "e48ccf669024b0f7": "Supprimer l’historique de plus d’un jour",
   "cdc4bd4153a3c440": "Mode des nouveaux fils",
   "7977c8bfe083b169": "Les nouveaux worktrees partent du distant",
   "31024bdb03ce8c2e": "Répertoire de base pour l’ajout de projets",
@@ -18059,20 +18058,6 @@
   "bb425b66e1b438f2": "les suggestions de prompt suivant",
   "8782b3642e2d3d52": "Suggestions de prompt suivant",
   "d3cb8c2e53aa7680": "le streaming des réponses",
-  "533a460e5f9b9767": [
-    "Rien n’a été supprimé sur ",
-    ["environment"],
-    " : la sauvegarde unique nécessite ",
-    ["needed"],
-    " d’espace libre, et ",
-    ["free"],
-    " sont disponibles."
-  ],
-  "54f1819e0850e965": [
-    "Rien n’a été supprimé sur ",
-    ["environment"],
-    " : la sauvegarde unique a échoué. Le journal du serveur contient les détails."
-  ],
   "474db3fce8eb73f9": "Mises à jour",
   "d26b3b9f8b540a62": "la vérification des mises à jour des fournisseurs",
   "be59e72e2dd9153b": "Vérifier les versions des fournisseurs",
@@ -18081,9 +18066,6 @@
   "6d06e678f2b01f87": "la reprise des fils après un redémarrage",
   "648e1a87627b7bf8": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent, puis le laisse se mettre en veille quand ils ont terminé. Fermer le capot d’un portable le met quand même en veille.",
   "a8a2f9a5347d366b": "le maintien en éveil pendant que les agents travaillent",
-  "2fce325185fadff8": "Historique",
-  "d3d17a13b394f0a6": "Conserve toutes les conversations. Sauvegarde la base de données une fois, puis supprime l’historique interne de plus d’un jour pour que la base cesse de grossir. Les anciennes versions de Supaterm ne pourront plus utiliser la base ensuite.",
-  "90bd445c97a97e62": "la suppression de l’historique de plus d’un jour",
   "f9fc4e986733133f": "Examiner les processus, l’utilisation des ressources et les journaux.",
   "479399190a553894": "Organisation",
   "515276a96c03e6f4": [
@@ -19378,7 +19360,6 @@
   "638e14382e89a758": "sous-agent discussion annexe fil associé clic panneau droit panneau latéral vue principale commande ctrl clic du milieu",
   "dc537c6650e2c7b3": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
-  "36cf77f8742fc49a": "élaguer journal d’événements taille de la base de données réduire croissance stockage sauvegarde",
   "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
   "fac80dfea8e8b072": "Commande supaterm",
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",

@@ -171,38 +171,27 @@ Downloads, it may need Full Disk Access for the `supaterm` executable listed in
 `ProgramArguments` in
 `~/Library/LaunchAgents/com.supaterm.desktop.service.plist`.
 
-## Delete history older than a day
+## Internal history
 
-Supaterm keeps its internal event history and, while it runs, removes only
-entries that newer ones replace, so the database keeps growing. To stop that,
-turn on **Delete history older than a day** in Settings > Maintenance (web,
-desktop and mobile), or run `supaterm doctor --prune-events`. Your
-conversations, diffs and checkpoints are kept.
+Supaterm records every change to a thread in an internal history. While it
+runs, it removes history older than a day, so that history no longer grows
+without limit. Your conversations, diffs and checkpoints are kept.
 
-- Before it deletes anything the first time, Supaterm copies the database to
-  `statev2-before-pruning.sqlite` beside it, in the `userdata` folder of the
-  data directory. If a copy of an earlier database is already there, it is kept
-  and the new copy gets a number, as in `statev2-before-pruning-2.sqlite`. The
-  copy needs free disk space about the size of the data in
-  use; without it nothing is deleted, and Settings > Maintenance and
-  `supaterm doctor` say why. Delete the copy once you no longer need it.
-- The first pass only records where history ends. A pass at least a day later
-  removes what came before that point. With the setting on, passes run every
-  six hours. `supaterm doctor --prune-events --dry-run` shows how many events a
-  pass would remove now, or when it can start.
-- **An older Supaterm cannot use a pruned database.** It would show incomplete
-  threads to clients that reconnect from before the pruned point. Do not
-  downgrade after pruning. To undo pruning, turn the setting off, stop
-  Supaterm, replace `statev2.sqlite` with the copy, and delete
-  `statev2.sqlite-wal` and `statev2.sqlite-shm`; work done since the copy was
-  taken is lost.
+- Removal starts about a day after you update, and at least the last day of
+  history always stays.
+- **An older Supaterm cannot use the database once history has been removed.**
+  It would show incomplete threads to clients that reconnect. Do not downgrade
+  after that point.
+- If you turned on **Delete history older than a day** in an earlier version,
+  the `userdata` folder of the data directory may hold a copy of the database
+  named `statev2-before-pruning.sqlite`. Delete it once you no longer need it.
 - The freed space stays inside the database file until it shrinks, on its own
   or after the repair below.
 
 ## Reclaim database space
 
-Supaterm removes superseded internal history on its own while it runs; your
-conversations are kept. Databases created before this shrank automatically
+Supaterm removes internal history older than a day on its own while it runs;
+your conversations are kept. Databases created before this shrank automatically
 still hold the freed space on disk until a one-time offline repair returns it
 and turns on automatic shrinking. Settings > Maintenance (web and desktop) or
 Settings > Maintenance (mobile) suggests the repair when at least 1 GiB can be

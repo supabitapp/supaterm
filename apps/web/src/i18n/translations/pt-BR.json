@@ -17892,7 +17892,6 @@
   "57f49234792f5ab8": "Continuar threads após reinícios",
   "786cf46a0c226dc5": "Atividade em segundo plano",
   "ed2b58aa84b4ca1c": "Manter ativo enquanto os agentes trabalham",
-  "e48ccf669024b0f7": "Excluir histórico com mais de um dia",
   "cdc4bd4153a3c440": "Modo de nova thread",
   "7977c8bfe083b169": "Novos worktrees começam do remoto",
   "31024bdb03ce8c2e": "Diretório base para adicionar projetos",
@@ -17993,20 +17992,6 @@
   "bb425b66e1b438f2": "sugestões de próximo prompt",
   "8782b3642e2d3d52": "Sugestões de próximo prompt",
   "d3cb8c2e53aa7680": "streaming de respostas",
-  "533a460e5f9b9767": [
-    "Nada foi excluído em ",
-    ["environment"],
-    ": o backup único precisa de ",
-    ["needed"],
-    " de espaço livre, e há ",
-    ["free"],
-    " livres."
-  ],
-  "54f1819e0850e965": [
-    "Nada foi excluído em ",
-    ["environment"],
-    ": o backup único falhou. O log do servidor tem os detalhes."
-  ],
   "474db3fce8eb73f9": "Atualizações",
   "d26b3b9f8b540a62": "verificações de atualização dos provedores",
   "be59e72e2dd9153b": "Verificar versões dos provedores",
@@ -18015,9 +18000,6 @@
   "6d06e678f2b01f87": "continuar threads após reinicializações",
   "648e1a87627b7bf8": "Impede que o computador entre em repouso enquanto os agentes trabalham e permite o repouso quando terminam. Fechar a tampa do notebook ainda o coloca em repouso.",
   "a8a2f9a5347d366b": "manter ativo enquanto os agentes trabalham",
-  "2fce325185fadff8": "Histórico",
-  "d3d17a13b394f0a6": "Mantém todas as conversas. Faz backup do banco de dados uma vez e depois remove o histórico interno com mais de um dia para que o banco de dados pare de crescer. Versões anteriores do Supaterm não poderão usar o banco de dados depois disso.",
-  "90bd445c97a97e62": "excluir histórico com mais de um dia",
   "f9fc4e986733133f": "Inspecionar processos, uso de recursos e logs.",
   "479399190a553894": "Organização",
   "515276a96c03e6f4": [
@@ -19310,7 +19292,6 @@
   "638e14382e89a758": "subagente chat paralelo thread vinculada clique painel direito painel lateral visualização principal comando ctrl clique do meio",
   "dc537c6650e2c7b3": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
-  "36cf77f8742fc49a": "limpar log de eventos tamanho do banco de dados reduzir crescimento armazenamento backup",
   "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
   "fac80dfea8e8b072": "Comando supaterm",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",

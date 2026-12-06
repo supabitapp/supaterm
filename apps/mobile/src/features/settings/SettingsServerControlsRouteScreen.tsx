@@ -30,7 +30,6 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { BranchNamingSettings } from "./components/BranchNamingSettings";
 import { ThreadTitleInstructionsSettings } from "./components/ThreadTitleInstructionsSettings";
 import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
-import { PruneBackupFailureNotice } from "./components/PruneBackupFailureNotice";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -631,23 +630,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
                     />
                   </View>
-                </SettingsSection>
-                <SettingsSection
-                  title={gt({ context: "settings section, stored event history" })`History`}
-                >
-                  <SettingsSwitchRow
-                    icon="trash"
-                    label={gt`Delete history older than a day`}
-                    subtitle={
-                      projectSelected
-                        ? gt`Environment-wide setting. Select All projects to change it.`
-                        : gt`Keeps every conversation. Backs up the database once, then removes internal history older than a day. Older ${{ product: "Supaterm" }} versions can't use the database afterwards.`
-                    }
-                    value={uniform("pruneEventHistory")}
-                    disabled={disabledFor("pruneEventHistory")}
-                    onValueChange={(value) => write({ pruneEventHistory: value })}
-                  />
-                  <PruneBackupFailureNotice targets={selectedTargets} />
                 </SettingsSection>
               </>
             ) : null}

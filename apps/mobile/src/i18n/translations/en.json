@@ -9282,13 +9282,6 @@
   "cc219dda86f357ab": "Resume interrupted threads after an update or restart.",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
-  "2fce325185fadff8": "History",
-  "e48ccf669024b0f7": "Delete history older than a day",
-  "8bf92614aa83145a": [
-    "Keeps every conversation. Backs up the database once, then removes internal history older than a day. Older ",
-    ["product"],
-    " versions can't use the database afterwards."
-  ],
   "5debd2174f396089": "Selected project checkouts use different values",
   "2e07ac73a545eb58": "Selected environments use different values",
   "3c65f5fcf5915911": "Mixed",
@@ -11554,20 +11547,6 @@
   "fd75e79dc12ef8db": "Uninstalling…",
   "f8e1716121f62896": "Uninstall",
   "b58b115c32c04e00": "Retry the selected environments.",
-  "533a460e5f9b9767": [
-    "Nothing deleted on ",
-    ["environment"],
-    ": the one-time backup needs ",
-    ["needed"],
-    " of free disk space, and ",
-    ["free"],
-    " is free."
-  ],
-  "54f1819e0850e965": [
-    "Nothing deleted on ",
-    ["environment"],
-    ": the one-time backup failed. The server log has the details."
-  ],
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "What should the agent do each time?",
   "3c6e7b02cb4c62de": "Prompt",

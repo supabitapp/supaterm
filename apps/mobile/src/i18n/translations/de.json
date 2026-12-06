@@ -9395,13 +9395,6 @@
   "cc219dda86f357ab": "Unterbrochene Threads nach einem Update oder Neustart fortsetzen.",
   "ed2b58aa84b4ca1c": "Wach halten, während Agenten arbeiten",
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
-  "2fce325185fadff8": "Verlauf",
-  "e48ccf669024b0f7": "Verlauf löschen, der älter als einen Tag ist",
-  "8bf92614aa83145a": [
-    "Behält jede Unterhaltung. Sichert die Datenbank einmal und entfernt dann internen Verlauf, der älter als einen Tag ist. Ältere ",
-    ["product"],
-    "-Versionen können die Datenbank danach nicht mehr verwenden."
-  ],
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
   "3c65f5fcf5915911": "Gemischt",
@@ -11705,20 +11698,6 @@
   "fd75e79dc12ef8db": "Wird deinstalliert…",
   "f8e1716121f62896": "Deinstallieren",
   "b58b115c32c04e00": "Ausgewählte Umgebungen erneut versuchen.",
-  "533a460e5f9b9767": [
-    "Auf ",
-    ["environment"],
-    " wurde nichts gelöscht: Die einmalige Sicherung braucht ",
-    ["needed"],
-    " freien Speicherplatz, frei sind ",
-    ["free"],
-    "."
-  ],
-  "54f1819e0850e965": [
-    "Auf ",
-    ["environment"],
-    " wurde nichts gelöscht: Die einmalige Sicherung ist fehlgeschlagen. Details stehen im Serverprotokoll."
-  ],
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Was soll der Agent jedes Mal tun?",
   "3c6e7b02cb4c62de": "Prompt",

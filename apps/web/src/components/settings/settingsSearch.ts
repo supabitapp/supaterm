@@ -774,13 +774,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
-    id: "prune-event-history",
-    title: msg("Delete history older than a day"),
-    to: "/settings/maintenance",
-    scope: "environment-defaults",
-    searchTerms: [msg("prune event log database size shrink growth storage backup")],
-  },
-  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

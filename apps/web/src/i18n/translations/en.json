@@ -17696,7 +17696,6 @@
   "57f49234792f5ab8": "Continue threads after restarts",
   "786cf46a0c226dc5": "Background activity",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
-  "e48ccf669024b0f7": "Delete history older than a day",
   "cdc4bd4153a3c440": "New thread mode",
   "7977c8bfe083b169": "New worktrees start from remote",
   "31024bdb03ce8c2e": "Add project base directory",
@@ -17797,20 +17796,6 @@
   "bb425b66e1b438f2": "Next prompt suggestions",
   "8782b3642e2d3d52": "Next prompt suggestions",
   "d3cb8c2e53aa7680": "response streaming",
-  "533a460e5f9b9767": [
-    "Nothing deleted on ",
-    ["environment"],
-    ": the one-time backup needs ",
-    ["needed"],
-    " of free disk space, and ",
-    ["free"],
-    " is free."
-  ],
-  "54f1819e0850e965": [
-    "Nothing deleted on ",
-    ["environment"],
-    ": the one-time backup failed. The server log has the details."
-  ],
   "474db3fce8eb73f9": "Updates",
   "d26b3b9f8b540a62": "provider update checks",
   "be59e72e2dd9153b": "Check provider versions",
@@ -17819,9 +17804,6 @@
   "6d06e678f2b01f87": "continue threads after restarts",
   "648e1a87627b7bf8": "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
   "a8a2f9a5347d366b": "keep awake while agents work",
-  "2fce325185fadff8": "History",
-  "d3d17a13b394f0a6": "Keeps every conversation. Backs up the database once, then removes internal history older than a day so the database stops growing. Older Supaterm versions can't use the database afterwards.",
-  "90bd445c97a97e62": "delete history older than a day",
   "f9fc4e986733133f": "Inspect processes, resource use, and logs.",
   "479399190a553894": "Organization",
   "515276a96c03e6f4": [
@@ -19082,7 +19064,6 @@
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
-  "36cf77f8742fc49a": "prune event log database size shrink growth storage backup",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
   "fac80dfea8e8b072": "supaterm command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
