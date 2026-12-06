@@ -71,10 +71,11 @@ export type StoredHomeLayout = ClientSettings["homeLayout"];
 const DEFAULT_SIZE: HomeWidgetSize = "medium";
 
 export const DEFAULT_HOME_LAYOUT: HomeLayout = [
-  { id: "needsYou", size: "medium" },
-  { id: "working", size: "medium" },
-  { id: "finished", size: "medium" },
-  { id: "pullRequests", size: "medium" },
+  { id: "myPullRequests", size: "medium" },
+  { id: "assignedIssues", size: "medium" },
+  { id: "environments", size: "medium" },
+  { id: "usageLimits", size: "medium" },
+  { id: "spend", size: "wide" },
 ];
 
 const isWidgetId = (id: string): id is HomeWidgetId => Object.hasOwn(HOME_WIDGETS, id);

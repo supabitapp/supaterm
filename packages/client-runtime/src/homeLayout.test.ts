@@ -34,20 +34,22 @@ describe("home layout", () => {
   it("stores the default as null and anything else in full", () => {
     expect(storedHomeLayout(DEFAULT_HOME_LAYOUT)).toBeNull();
     expect(storedHomeLayout([])).toEqual([]);
-    const resized = resizeHomeWidget(DEFAULT_HOME_LAYOUT, "working", "tall");
+    const { id, size } = DEFAULT_HOME_LAYOUT[0]!;
+    const resized = resizeHomeWidget(DEFAULT_HOME_LAYOUT, id, "tall");
     expect(storedHomeLayout(resized)).toEqual(resized);
-    expect(storedHomeLayout(resizeHomeWidget(resized, "working", "medium"))).toBeNull();
+    expect(storedHomeLayout(resizeHomeWidget(resized, id, size))).toBeNull();
   });
 
   it("removes a widget and offers it again", () => {
-    const removed = removeHomeWidget(DEFAULT_HOME_LAYOUT, "working");
-    expect(ids(removed)).not.toContain("working");
-    expect(availableHomeWidgets(DEFAULT_HOME_LAYOUT)).not.toContain("working");
-    expect(availableHomeWidgets(removed)[0]).toBe("working");
+    const { id } = DEFAULT_HOME_LAYOUT[0]!;
+    const removed = removeHomeWidget(DEFAULT_HOME_LAYOUT, id);
+    expect(ids(removed)).not.toContain(id);
+    expect(availableHomeWidgets(DEFAULT_HOME_LAYOUT)).not.toContain(id);
+    expect(availableHomeWidgets(removed)).toContain(id);
 
-    const added = addHomeWidget(removed, "working");
-    expect(ids(added).at(-1)).toBe("working");
-    expect(addHomeWidget(added, "working")).toEqual(added);
+    const added = addHomeWidget(removed, id);
+    expect(ids(added).at(-1)).toBe(id);
+    expect(addHomeWidget(added, id)).toEqual(added);
   });
 
   it("moves a widget to an index, clamped to the layout", () => {

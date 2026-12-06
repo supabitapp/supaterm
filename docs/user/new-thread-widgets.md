@@ -1,15 +1,17 @@
 # New thread widgets
 
-A new thread shows widgets under the composer: which threads need you, what your
-agents and environments are doing, and the pull requests, issues, and usage you
-follow. You arrange them yourself. They show on web and desktop whenever you
+A new thread shows widgets under the composer: your pull requests and issues,
+what your environments are doing, and how much of your limits and budget is
+used. You can add widgets for the threads that need you, are working, or just
+finished. You arrange them yourself. They show on web and desktop whenever you
 start a new thread, and make way for the conversation once you send the first
 message.
 
 ## Widgets
 
-A new thread starts with the first four. Add the others under **Customize
-widgets**.
+A new thread starts with **My pull requests**, **Assigned issues**,
+**Environments**, **Usage limits**, and **Spend**. Add the others under
+**Customize widgets**.
 
 | Widget                | Shows                                                                                               | A row opens         |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------- |
