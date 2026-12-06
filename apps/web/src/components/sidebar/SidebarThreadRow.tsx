@@ -1733,26 +1733,31 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             providerEntryByInstanceId={props.providerEntryByInstanceId}
           />
         );
-      case "branch":
-        return checkoutThread.branch ? (
-          token.form === "compact" ? (
-            checkoutThread.worktreePath?.trim() ? (
-              <ThreadWorktreeIndicator thread={checkoutThread} />
-            ) : (
-              <GitBranchIcon aria-label={checkoutThread.branch} className="size-3.5" />
-            )
-          ) : (
-            <span className="flex min-w-0 items-center gap-1">
-              <ThreadWorktreeIndicator thread={checkoutThread} />
-              <MiddleTruncate value={checkoutThread.branch} showTitle={false} />
+      case "branch": {
+        const branch = checkoutThread.branch;
+        if (!branch) {
+          return props.layout.hidden.some((item) => item.id === "projectName") &&
+            token.form !== "compact" ? (
+            <span className="truncate">
+              {showsScratchMachine ? props.scratchMachineLabel : props.projectDisplayName}
             </span>
-          )
-        ) : props.layout.hidden.some((item) => item.id === "projectName") &&
-          token.form !== "compact" ? (
-          <span className="truncate">
-            {showsScratchMachine ? props.scratchMachineLabel : props.projectDisplayName}
+          ) : null;
+        }
+        const compact = token.form === "compact";
+        const icon = checkoutThread.worktreePath?.trim() ? (
+          <ThreadWorktreeIndicator thread={checkoutThread} />
+        ) : (
+          <GitBranchIcon aria-label={compact ? branch : undefined} className="size-3.5 shrink-0" />
+        );
+        return compact ? (
+          icon
+        ) : (
+          <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+            {icon}
+            <MiddleTruncate value={branch} showTitle={false} />
           </span>
-        ) : null;
+        );
+      }
       case "environment":
         return props.environmentLabel &&
           (isRemote || showsScratchMachine || token.form !== "compact" || props.preview) ? (
