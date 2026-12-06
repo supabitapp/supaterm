@@ -5,6 +5,7 @@
 - [Install Supaterm](./user/install.md)
 - [Messages and context](./user/composer.md)
 - [Working with threads](./user/thread-sidebar.md)
+- [New thread widgets](./user/new-thread-widgets.md)
 - [Automations](./user/automations.md)
 - [Permission modes](./user/permission-modes.md)
 - [Terminal history](./user/terminal.md)

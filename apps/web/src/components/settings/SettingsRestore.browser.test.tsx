@@ -50,12 +50,17 @@ describe("Restore device defaults", () => {
       ...DEFAULT_UNIFIED_SETTINGS,
       sidebarRowLayout: { top: ["time", "projectName"], middle: ["title"] },
       threadDetailsItems: { branch: false },
+      homeLayout: [{ id: "working", size: "large" }],
       fontSmoothing: false,
     } as UnifiedSettings;
     await using screen = await render(<RestoreProbe />);
 
     await expect
-      .element(screen.getByRole("button", { name: /Sidebar thread rows, Thread details/ }))
+      .element(
+        screen.getByRole("button", {
+          name: /Sidebar thread rows, Thread details, New thread widgets/,
+        }),
+      )
       .toBeInTheDocument();
     await expect
       .element(screen.getByRole("button", { name: /Font smoothing/ }))
@@ -64,6 +69,7 @@ describe("Restore device defaults", () => {
     await expect.element(screen.getByRole("button", { name: "Restore: nothing" })).toBeVisible();
     expect(state.settings?.sidebarRowLayout).toEqual({});
     expect(state.settings?.threadDetailsItems).toEqual({});
+    expect(state.settings?.homeLayout).toBeNull();
     expect(state.settings?.fontSmoothing).toBe(true);
   });
 

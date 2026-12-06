@@ -409,6 +409,7 @@ import {
   latestProviderTurnTokenUsage,
 } from "../lib/contextWindow";
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME } from "./chat/draftHeroTransition";
+import { HomeWidgets } from "./home/HomeWidgets";
 import { animationsSettled, runningSizeAnimation } from "../lib/motion";
 import { ScrollToEndPill } from "./chat/ScrollToEndPill";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
@@ -4129,11 +4130,14 @@ export default function ChatView(props: ChatViewProps) {
                   data-chat-composer-overlay="true"
                   className={
                     isDraftHeroState
-                      ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+                      ? "group/draft-hero pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:before:basis-[max(1rem,calc(12%-2rem))]"
                       : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
                   }
                 >
-                  <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
+                  <div
+                    ref={draftHeroTransitionGroupRef}
+                    className="chat-composer-lane w-full shrink-0"
+                  >
                     <div
                       data-chat-composer-stack="true"
                       className="pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
@@ -4401,8 +4405,9 @@ export default function ChatView(props: ChatViewProps) {
                         </ComposerSurface.Shell>
                         {isDraftHeroState && composerBannerItems.length > 0 ? (
                           // Out of flow, like the headline, so a notice never moves the centered composer.
-                          // Short windows keep the notice in flow so it can use the space above.
-                          <div className="absolute inset-x-0 top-full flex flex-col gap-1 [@media(max-height:34rem)]:static [@media(max-height:34rem)]:pt-4">
+                          // Short windows keep the notice in flow so it can use the space above, and
+                          // so do widgets, which a notice would otherwise cover.
+                          <div className="absolute inset-x-0 top-full flex flex-col gap-1 group-has-[[data-home-widgets]]/draft-hero:static group-has-[[data-home-widgets]]/draft-hero:pt-4 [@media(max-height:34rem)]:static [@media(max-height:34rem)]:pt-4">
                             <ComposerBannerStack items={composerBannerItems} detached />
                           </div>
                         ) : null}
@@ -4413,6 +4418,7 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   </div>
+                  {showDraftProjectPicker ? <HomeWidgets /> : null}
                 </div>
 
                 {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser ? (
