@@ -94,7 +94,7 @@ export function SpendWidget() {
       metric="cost"
       className="flex h-full min-h-0 flex-col gap-2 rounded-md px-2 pb-1 outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
-      <dl className="grid shrink-0 grid-cols-2 gap-x-3">
+      <dl className="flex shrink-0 gap-x-8">
         <Figure
           label={gt({ context: "spend period" })`Today`}
           costUsd={today?.costUsd ?? 0}

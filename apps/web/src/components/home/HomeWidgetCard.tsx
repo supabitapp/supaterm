@@ -23,7 +23,7 @@ function Root({ className, children, ...props }: ComponentProps<"section">) {
   return (
     <section
       className={cn(
-        "flex size-full min-h-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card/40 shadow-xs/5",
+        "flex size-full min-h-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card/40 shadow-xs/5 has-[[data-home-widget-body]:focus-visible]:ring-2 has-[[data-home-widget-body]:focus-visible]:ring-ring has-[[data-home-widget-body]:focus-visible]:ring-inset",
         className,
       )}
       {...props}
@@ -86,11 +86,13 @@ function Body({ className, children, ...props }: ComponentProps<"div">) {
   };
   return (
     // A tab stop, so the keyboard reaches a card whose rows are not mounted yet and can scroll one.
+    // The card draws the focus ring, so it follows the card's corners.
     <div
       ref={watch}
       tabIndex={0}
+      data-home-widget-body=""
       className={cn(
-        "@container/home-widget min-h-0 flex-1 overflow-y-auto rounded-b-xl px-1 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "@container/home-widget min-h-0 flex-1 overflow-y-auto px-1 pb-1 outline-none",
         className,
       )}
       {...props}
@@ -103,7 +105,7 @@ function Body({ className, children, ...props }: ComponentProps<"div">) {
 export const HomeWidgetCard = { Root, Header, Title, CountSlot, Body };
 
 export const HOME_WIDGET_ROW_CLASS =
-  "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11";
 
 /** A row's second fact, shown once the card is wide enough to keep the first readable. */
 export const HOME_WIDGET_ROW_DETAIL_CLASS =

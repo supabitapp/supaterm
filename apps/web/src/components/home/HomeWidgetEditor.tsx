@@ -46,7 +46,7 @@ import {
 } from "../ui/menu";
 import { HomeWidgetBody } from "./HomeWidgetBody";
 import { HomeWidgetCard } from "./HomeWidgetCard";
-import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./HomeWidgetGrid";
+import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./homeGrid";
 import { HOME_WIDGET_ICONS } from "./homeWidgetIcons";
 
 /** The pressed button's item is about to leave its list; its neighbor's button takes focus. */

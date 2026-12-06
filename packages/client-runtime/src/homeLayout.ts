@@ -33,11 +33,11 @@ export const HOME_WIDGETS = {
   },
   environments: {
     label: msg("Environments"),
-    description: msg("Each environment's connection, load, and agents at work."),
+    description: msg("Each environment’s connection, load, and agents at work."),
   },
   usageLimits: {
     label: msg("Usage limits"),
-    description: msg("How much of each provider's limit is left, and when it resets."),
+    description: msg("How much of each provider’s limit is left, and when it resets."),
   },
   spend: {
     label: msg({ context: "money spent on agents" })`Spend`,
