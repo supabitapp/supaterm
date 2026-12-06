@@ -4,6 +4,7 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
+  usableRoutes,
 } from "@supaterm/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@supaterm/contracts";
 import * as Option from "effect/Option";
@@ -14,7 +15,7 @@ import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { msg, useMessages } from "gt-react";
+import { msg, useLocale, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
@@ -69,6 +70,24 @@ export function EnvironmentTransportLabel({
       : null,
     messages,
   );
+}
+
+/** Every route to a machine, for per-machine preferences, which apply over whichever route is live. */
+export function EnvironmentRoutesLabel({
+  environment,
+}: {
+  readonly environment: EnvironmentPresentation;
+}) {
+  const messages = useMessages();
+  const locale = useLocale();
+  const labels = [
+    ...new Set(
+      usableRoutes(environment.entry).map((route) => connectionRouteLabelText(route, messages)),
+    ),
+  ];
+  return labels.length > 1
+    ? new Intl.ListFormat(locale, { type: "disjunction" }).format(labels)
+    : environmentTransportLabel(environment, null, messages);
 }
 
 export function EnvironmentRow({
