@@ -24,17 +24,39 @@ export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): str
   return target.port ? `${authority}:${target.port}` : authority;
 }
 
+export function thisMachineLabel(
+  environment: EnvironmentPresentation,
+  resolve: MessageResolver = m,
+): string | null {
+  return environment.entry.target._tag === "PrimaryConnectionTarget"
+    ? resolve(msg("This machine"))
+    : null;
+}
+
+/** The saved address of a machine whose name another listed machine shares. */
+export function distinguishingAddress(
+  environment: EnvironmentPresentation,
+  environments: ReadonlyArray<EnvironmentPresentation>,
+  resolve: MessageResolver = m,
+): string | undefined {
+  return thisMachineLabel(environment, resolve) === null &&
+    environments.some((other) => other !== environment && other.label === environment.label)
+    ? environmentTransportLabel(environment, null, resolve)
+    : undefined;
+}
+
 /**
- * How this client reaches a machine, printed first in every environment row so
- * SSH, WSL, and plain remote links are told apart without a legend.
+ * How this client reaches a machine, printed first in connection rows so SSH,
+ * WSL, and plain remote links are told apart without a legend.
  */
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
   activeTarget: ConnectionTarget | null = null,
   resolve: MessageResolver = m,
 ): string {
+  const thisMachine = thisMachineLabel(environment, resolve);
+  if (thisMachine !== null) return thisMachine;
   const { entry } = environment;
-  if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
   const routes = connectionRoutes(entry);
   if (routes.length > 1 && activeTarget !== null) {
     const activeId = connectionRouteId(activeTarget);
@@ -84,8 +106,9 @@ export function EnvironmentRow({
 }: {
   readonly kind: EnvironmentMachineKind;
   readonly label: string;
+  /** Beside the name; plain text renders as a muted note. */
   readonly status?: ReactNode;
-  readonly subtitle: ReactNode;
+  readonly subtitle?: ReactNode;
   readonly below?: ReactNode;
   /** Optional full-width detail content rendered below the row. */
   readonly detail?: ReactNode;
@@ -108,9 +131,15 @@ export function EnvironmentRow({
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p className="min-w-0 truncate text-sm font-medium text-foreground">{label}</p>
-          {status}
+          {typeof status === "string" ? (
+            <span className="text-xs text-muted-foreground">{status}</span>
+          ) : (
+            status
+          )}
         </div>
-        <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
+        {subtitle === undefined ? null : (
+          <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
+        )}
         {below}
       </div>
       <div className="flex shrink-0 items-center gap-1">{children}</div>

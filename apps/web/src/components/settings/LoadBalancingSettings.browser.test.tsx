@@ -1,4 +1,6 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
+import { BearerConnectionTarget } from "@supaterm/client-runtime/connection";
+import { DEFAULT_CLIENT_SETTINGS, EnvironmentId } from "@supaterm/contracts";
+import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
 
 import {
@@ -11,6 +13,23 @@ import type { EnvironmentPresentation } from "~/state/environments";
 import { render } from "../../../test/render";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 
+function environment(id: string, label: string): EnvironmentPresentation {
+  const environmentId = EnvironmentId.make(id);
+  return {
+    environmentId,
+    label,
+    displayUrl: null,
+    entry: {
+      target: new BearerConnectionTarget({ environmentId, label, connectionId: id }),
+      profile: Option.none(),
+      enabled: true,
+    },
+    connection: { phase: "connected", error: null, traceId: null },
+    serverConfig: null,
+    refusedRouteIds: [],
+  };
+}
+
 it("summarizes each machine's preference in the UI language", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   __setClientSettingsForTests({
@@ -22,10 +41,10 @@ it("summarizes each machine's preference in the UI language", async () => {
   startI18n();
   await whenLocaleReady();
   const environments = [
-    { environmentId: "laptop", label: "Laptop" },
-    { environmentId: "remote", label: "Remote" },
-    { environmentId: "spare", label: "Spare" },
-  ] as unknown as ReadonlyArray<EnvironmentPresentation>;
+    environment("laptop", "Laptop"),
+    environment("remote", "Remote"),
+    environment("spare", "Spare"),
+  ];
 
   await using screen = await render(
     <I18nProvider>
