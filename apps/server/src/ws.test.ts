@@ -886,7 +886,7 @@ it.live.each(["events", "live"] as const)(
           stream.pipe(
             Stream.tap((item) =>
               Effect.gen(function* () {
-                if (mode === "live" && item.kind === "synchronized") {
+                if (mode === "live" && item.kind === "synchronized" && wake === 0) {
                   wake = yield* work("Working");
                   yield* publish(highWater);
                 } else if (
@@ -988,7 +988,13 @@ it.live.each(["events", "live"] as const)(
       assert.deepEqual(
         kinds,
         mode === "live"
-          ? [`${child.id}@${transcriptHead}`, "synchronized", "snapshot", `${child.id}@${again}`]
+          ? [
+              `${child.id}@${transcriptHead}`,
+              "synchronized",
+              "snapshot",
+              "synchronized",
+              `${child.id}@${again}`,
+            ]
           : ["snapshot", "synchronized", `${child.id}@${again}`],
       );
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),

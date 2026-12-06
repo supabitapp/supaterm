@@ -896,6 +896,8 @@ interface ShellChainState {
    * so another snapshot would not hold them either.
    */
   absent: ReadonlySet<string>;
+  /** Whether the client's completion marker went out; a later snapshot needs another one. */
+  synchronized: boolean;
 }
 
 function holdSnapshot(state: ShellChainState, snapshot: OrchestrationV2ShellSnapshot) {
@@ -925,11 +927,13 @@ export const guardShellChains =
           complete: false,
           coveredThrough: -1,
           absent: new Set(),
+          synchronized: false,
         }),
         (state, items) =>
           Effect.gen(function* () {
             const sent: Array<OrchestrationV2ShellStreamItem> = [];
             for (const item of items) {
+              if (item.kind === "synchronized") state.synchronized = true;
               if (item.kind === "snapshot") {
                 if (item.resolvedRepositoryIdentityRoots === undefined) {
                   holdSnapshot(state, item.snapshot);
@@ -955,6 +959,7 @@ export const guardShellChains =
                     const snapshot = yield* loadSnapshot;
                     holdSnapshot(state, snapshot);
                     sent.push({ kind: "snapshot", snapshot });
+                    if (state.synchronized) sent.push({ kind: "synchronized" });
                     if (item.sequence <= state.coveredThrough) continue;
                   }
                   state.held.set(thread.id, nextInWalk(thread));

@@ -266,9 +266,11 @@ describe("guardShellChains", () => {
     Effect.gen(function* () {
       // A resume after filtered events: the completion marker may move the client's cursor to
       // their high water, so no sequence below the child is free for its chain.
+      // A snapshot after the marker resets the client's resume progress; the marker after it
+      // restores it, so the next reconnect resumes instead of reloading.
       expect(yield* run([{ kind: "synchronized" }, updated(child, 111)])).toEqual({
         loads: 1,
-        sent: ["synchronized", "snapshot@120"],
+        sent: ["synchronized", "snapshot@120", "synchronized"],
       });
       // A chain sent above the child in order needs nothing more, on every level. A resume
       // trusts the root, as clients did before subagent chains were trimmed.
