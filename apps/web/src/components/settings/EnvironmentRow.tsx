@@ -33,6 +33,18 @@ export function thisMachineLabel(
     : null;
 }
 
+/** The saved address of a machine whose name another listed machine shares. */
+export function distinguishingAddress(
+  environment: EnvironmentPresentation,
+  environments: ReadonlyArray<EnvironmentPresentation>,
+  resolve: MessageResolver = m,
+): string | undefined {
+  return thisMachineLabel(environment, resolve) === null &&
+    environments.some((other) => other !== environment && other.label === environment.label)
+    ? environmentTransportLabel(environment, null, resolve)
+    : undefined;
+}
+
 /**
  * How this client reaches a machine, printed first in connection rows so SSH,
  * WSL, and plain remote links are told apart without a legend.

@@ -10,7 +10,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { EnvironmentRow, thisMachineLabel } from "./EnvironmentRow";
+import { distinguishingAddress, EnvironmentRow, thisMachineLabel } from "./EnvironmentRow";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { useSearchableSetting } from "./settingsSearch";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -92,54 +92,51 @@ export function LoadBalancingSettings({
           weighted by each machine's preference.
         </T>
       </p>
-      {environments.map((environment) => {
-        const connected = isEnvironmentConnected(environment);
-        return (
-          <EnvironmentRow
-            key={environment.environmentId}
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            label={environment.label}
-            dimmed={!connected}
-            status={
-              connected
-                ? thisMachineLabel(environment, m)
-                : connectionStatusTitle(environment.connection, m)
-            }
+      {environments.map((environment) => (
+        <EnvironmentRow
+          key={environment.environmentId}
+          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+          label={environment.label}
+          status={
+            isEnvironmentConnected(environment)
+              ? thisMachineLabel(environment, m)
+              : connectionStatusTitle(environment.connection, m)
+          }
+          subtitle={distinguishingAddress(environment, environments, m)}
+        >
+          <Select
+            items={items}
+            value={loadPreferenceForWeight(
+              settings.loadBalancingWeights[environment.environmentId],
+            )}
+            disabled={!settingsHydrated || !settings.loadBalancingEnabled}
+            onValueChange={(value) => {
+              if (value === null) return;
+              updateClientSettings({
+                loadBalancingWeights: {
+                  ...settings.loadBalancingWeights,
+                  [environment.environmentId]: value,
+                },
+              });
+            }}
           >
-            <Select
-              items={items}
-              value={loadPreferenceForWeight(
-                settings.loadBalancingWeights[environment.environmentId],
-              )}
-              disabled={!settingsHydrated || !settings.loadBalancingEnabled}
-              onValueChange={(value) => {
-                if (value === null) return;
-                updateClientSettings({
-                  loadBalancingWeights: {
-                    ...settings.loadBalancingWeights,
-                    [environment.environmentId]: value,
-                  },
-                });
-              }}
+            <SelectTrigger
+              size="xs"
+              className="w-32"
+              aria-label={gt`${{ environment: environment.label }} load preference`}
             >
-              <SelectTrigger
-                size="xs"
-                className="w-32"
-                aria-label={gt`${{ environment: environment.label }} load preference`}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {items.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </EnvironmentRow>
-        );
-      })}
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {items.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </EnvironmentRow>
+      ))}
     </FoldedSettingsSection>
   );
 }

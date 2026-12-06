@@ -12,7 +12,7 @@ import type { EnvironmentPresentation } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
-import { EnvironmentRow, thisMachineLabel } from "./EnvironmentRow";
+import { distinguishingAddress, EnvironmentRow, thisMachineLabel } from "./EnvironmentRow";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { useSearchableSetting } from "./settingsSearch";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
@@ -96,6 +96,7 @@ export function PullRequestRoutingSettings({
           kind={resolveEnvironmentMachineKind(environment.serverConfig)}
           label={environment.label}
           status={thisMachineLabel(environment, m)}
+          subtitle={distinguishingAddress(environment, environments, m)}
         >
           <Select
             items={items}
