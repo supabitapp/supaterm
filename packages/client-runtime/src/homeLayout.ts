@@ -49,11 +49,36 @@ export type HomeWidgetId = keyof typeof HOME_WIDGETS;
 
 /** Cells of a four-column grid; narrower grids clamp the columns. */
 export const HOME_WIDGET_SIZES = {
-  small: { columns: 1, rows: 1, label: msg({ context: "widget size" })`Small` },
-  medium: { columns: 2, rows: 1, label: msg({ context: "widget size" })`Medium` },
-  tall: { columns: 1, rows: 2, label: msg({ context: "widget size" })`Tall` },
-  large: { columns: 2, rows: 2, label: msg({ context: "widget size" })`Large` },
-  wide: { columns: 4, rows: 1, label: msg({ context: "widget size" })`Wide` },
+  small: {
+    columns: 1,
+    rows: 1,
+    label: msg({ context: "widget size" })`Small`,
+    short: msg({ context: "one or two letters standing for the widget size Small" })`S`,
+  },
+  medium: {
+    columns: 2,
+    rows: 1,
+    label: msg({ context: "widget size" })`Medium`,
+    short: msg({ context: "one or two letters standing for the widget size Medium" })`M`,
+  },
+  tall: {
+    columns: 1,
+    rows: 2,
+    label: msg({ context: "widget size" })`Tall`,
+    short: msg({ context: "one or two letters standing for the widget size Tall" })`T`,
+  },
+  large: {
+    columns: 2,
+    rows: 2,
+    label: msg({ context: "widget size" })`Large`,
+    short: msg({ context: "one or two letters standing for the widget size Large" })`L`,
+  },
+  wide: {
+    columns: 4,
+    rows: 1,
+    label: msg({ context: "widget size" })`Wide`,
+    short: msg({ context: "one or two letters standing for the widget size Wide" })`W`,
+  },
 } as const;
 
 export type HomeWidgetSize = keyof typeof HOME_WIDGET_SIZES;
@@ -141,4 +166,99 @@ export function moveHomeWidget(layout: HomeLayout, id: HomeWidgetId, index: numb
   const next = layout.filter((placement) => placement.id !== id);
   next.splice(Math.max(0, Math.min(index, next.length)), 0, moved);
   return next;
+}
+
+const sizeRank = (size: HomeWidgetSize) => {
+  const { columns, rows } = HOME_WIDGET_SIZES[size];
+  return columns * rows * 10 + columns;
+};
+
+const SIZES_BY_AREA = [...HOME_WIDGET_SIZE_IDS].sort(
+  (left, right) => sizeRank(left) - sizeRank(right),
+);
+
+/** The next size up or down by area, then width, as a key press asks for. The ends stay put. */
+export function stepHomeWidgetSize(size: HomeWidgetSize, direction: 1 | -1): HomeWidgetSize {
+  const index = SIZES_BY_AREA.indexOf(size) + direction;
+  return SIZES_BY_AREA[Math.max(0, Math.min(index, SIZES_BY_AREA.length - 1))] ?? size;
+}
+
+/** The size nearest `columns` by `rows` cells, as a dragged corner asks for. A tie keeps `current`. */
+export function snapHomeWidgetSize(
+  columns: number,
+  rows: number,
+  current: HomeWidgetSize,
+): HomeWidgetSize {
+  const distance = (size: HomeWidgetSize) =>
+    Math.abs(HOME_WIDGET_SIZES[size].columns - columns) +
+    Math.abs(HOME_WIDGET_SIZES[size].rows - rows);
+  return HOME_WIDGET_SIZE_IDS.reduce(
+    (best, size) => (distance(size) < distance(best) ? size : best),
+    current,
+  );
+}
+
+interface HomeWidgetCell {
+  readonly id: HomeWidgetId;
+  readonly row: number;
+  readonly column: number;
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/** Where the grid draws each widget: in order, each at the next spot it fits, never back-filling. */
+function packHomeLayout(layout: HomeLayout, gridColumns: number): ReadonlyArray<HomeWidgetCell> {
+  const taken = new Set<string>();
+  let row = 0;
+  let column = 0;
+  return layout.map(({ id, size }) => {
+    const columns = Math.min(HOME_WIDGET_SIZES[size].columns, gridColumns);
+    const { rows } = HOME_WIDGET_SIZES[size];
+    const cells = () =>
+      Array.from({ length: columns * rows }, (_, index) => {
+        const cellRow = row + Math.floor(index / columns);
+        return `${cellRow}:${column + (index % columns)}`;
+      });
+    while (column + columns > gridColumns || cells().some((cell) => taken.has(cell))) {
+      column += 1;
+      if (column + columns > gridColumns) {
+        row += 1;
+        column = 0;
+      }
+    }
+    for (const cell of cells()) taken.add(cell);
+    return { id, row, column, columns, rows };
+  });
+}
+
+export type HomeWidgetDirection = "left" | "right" | "up" | "down";
+
+/**
+ * The widget a key press moves `id` toward. Left and right are the one before and after it in
+ * order. Up and down are the nearest one drawn above or below it in a grid of `gridColumns`.
+ */
+export function homeWidgetNeighbor(
+  layout: HomeLayout,
+  id: HomeWidgetId,
+  direction: HomeWidgetDirection,
+  gridColumns: number,
+): HomeWidgetId | undefined {
+  const index = layout.findIndex((placement) => placement.id === id);
+  if (index === -1) return undefined;
+  if (direction === "left") return layout[index - 1]?.id;
+  if (direction === "right") return layout[index + 1]?.id;
+  const cells = packHomeLayout(layout, gridColumns);
+  const own = cells[index];
+  if (own === undefined) return undefined;
+  const beside = cells.filter(
+    (cell) =>
+      cell.column < own.column + own.columns &&
+      own.column < cell.column + cell.columns &&
+      (direction === "up" ? cell.row + cell.rows <= own.row : cell.row >= own.row + own.rows),
+  );
+  return beside.sort(
+    (left, right) =>
+      (direction === "up" ? right.row - left.row : left.row - right.row) ||
+      Math.abs(left.column - own.column) - Math.abs(right.column - own.column),
+  )[0]?.id;
 }

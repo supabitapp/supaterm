@@ -1,15 +1,13 @@
 import {
-  isDefaultHomeLayout,
   resolveHomeLayout,
   storedHomeLayout,
   type HomeLayout,
 } from "@supaterm/client-runtime/home-layout";
-import { CheckIcon, PlusIcon, RotateCcwIcon, SlidersHorizontalIcon } from "@supaterm/icons";
+import { PlusIcon, SlidersHorizontalIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
-import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./homeGrid";
 import { HomeWidgetCard } from "./HomeWidgetCard";
@@ -38,8 +36,14 @@ export function HomeWidgets() {
   const gt = useGT();
   const layout = resolveHomeLayout(useClientSettings((settings) => settings.homeLayout));
   const [editing, setEditing] = useState(false);
+  const returnFocus = useRef(false);
   const setLayout = (next: HomeLayout) =>
     void updateClientSettings({ homeLayout: storedHomeLayout(next) });
+  const focusOnReturn = (button: HTMLButtonElement | null) => {
+    if (button === null || !returnFocus.current) return;
+    returnFocus.current = false;
+    button.focus();
+  };
 
   if (layout.length === 0 && !editing) {
     return (
@@ -47,7 +51,12 @@ export function HomeWidgets() {
         data-home-widgets="add"
         className="pointer-events-auto flex shrink-0 justify-center [@media(max-height:34rem)]:hidden"
       >
-        <Button variant="ghost-muted" size="xs" onClick={() => setEditing(true)}>
+        <Button
+          ref={focusOnReturn}
+          variant="ghost-muted"
+          size="xs"
+          onClick={() => setEditing(true)}
+        >
           <PlusIcon />
           <T>Add widgets</T>
         </Button>
@@ -60,34 +69,32 @@ export function HomeWidgets() {
       aria-label={gt`Widgets`}
       className="pointer-events-auto mx-auto w-full max-w-5xl shrink-0 px-4 pb-10 sm:px-6 [@media(max-height:34rem)]:hidden"
     >
-      {/* A quiet button's label, not its padding, lines up with the grid's edge. */}
-      <div className={cn("flex items-center justify-end gap-1 pb-1.5", !editing && "-mr-1.5")}>
-        {editing ? (
-          <>
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              disabled={isDefaultHomeLayout(layout)}
-              onClick={() => void updateClientSettings({ homeLayout: null })}
-            >
-              <RotateCcwIcon />
-              <T context="verb, restores the default widgets">Reset</T>
-            </Button>
-            <Button size="xs" onClick={() => setEditing(false)}>
-              <CheckIcon />
-              <T context="finishes customizing">Done</T>
-            </Button>
-          </>
-        ) : (
-          <Button variant="ghost-muted" size="xs" onClick={() => setEditing(true)}>
+      {editing ? null : (
+        // A quiet button's label, not its padding, lines up with the grid's edge.
+        <div className="-mr-1.5 flex items-center justify-end pb-1.5">
+          <Button
+            ref={focusOnReturn}
+            variant="ghost-muted"
+            size="xs"
+            onClick={() => setEditing(true)}
+          >
             <SlidersHorizontalIcon />
             <T>Customize widgets</T>
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       <div className="@container/home">
         <Suspense fallback={<HomeWidgetsPlaceholder layout={layout} />}>
-          <HomeWidgetsContent layout={layout} editing={editing} onLayoutChange={setLayout} />
+          <HomeWidgetsContent
+            layout={layout}
+            editing={editing}
+            onLayoutChange={setLayout}
+            onReset={() => void updateClientSettings({ homeLayout: null })}
+            onDone={() => {
+              returnFocus.current = true;
+              setEditing(false);
+            }}
+          />
         </Suspense>
       </div>
     </section>

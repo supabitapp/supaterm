@@ -15,60 +15,126 @@ import {
   HOME_WIDGET_SIZE_IDS,
   HOME_WIDGET_SIZES,
   HOME_WIDGETS,
+  homeWidgetNeighbor,
+  isDefaultHomeLayout,
   moveHomeWidget,
   removeHomeWidget,
   resizeHomeWidget,
+  snapHomeWidgetSize,
+  stepHomeWidgetSize,
   type HomeLayout,
+  type HomeWidgetDirection,
   type HomeWidgetId,
   type HomeWidgetPlacement,
   type HomeWidgetSize,
 } from "@supaterm/client-runtime/home-layout";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChevronDownIcon,
+  CheckIcon,
+  ExpandIcon,
   GripVerticalIcon,
   PlusIcon,
+  RotateCcwIcon,
   XIcon,
 } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import {
-  Menu,
-  MenuItemDetail,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { HomeWidgetBody } from "./HomeWidgetBody";
 import { HomeWidgetCard } from "./HomeWidgetCard";
 import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./homeGrid";
 import { HOME_WIDGET_ICONS } from "./homeWidgetIcons";
 
-/** The pressed button's item is about to leave its list; its neighbor's button takes focus. */
-function focusNeighbor(button: HTMLElement) {
-  const item = button.closest("li");
-  const neighbor = item?.nextElementSibling ?? item?.previousElementSibling;
-  neighbor?.querySelector<HTMLElement>("[data-home-leaves-list]")?.focus();
+const HINT_ID = "home-widgets-customize-hint";
+
+const ARROW_DIRECTIONS: Partial<Record<string, HomeWidgetDirection>> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
+
+const gridColumnsOf = (grid: Element) =>
+  getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+
+function SizeChips({
+  name,
+  size,
+  onResize,
+}: {
+  readonly name: string;
+  readonly size: HomeWidgetSize;
+  readonly onResize: (size: HomeWidgetSize) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <div
+      role="group"
+      aria-label={gt`${{ name }} size`}
+      className="absolute start-1.5 bottom-1.5 flex items-center rounded-md border bg-popover p-0.5 shadow-xs/5"
+    >
+      {HOME_WIDGET_SIZE_IDS.map((candidate) => {
+        const { columns, rows, label, short } = HOME_WIDGET_SIZES[candidate];
+        const description = gt`${{ size: m(label) }}, ${{ columns }} by ${{ rows }}`;
+        return (
+          <Tooltip key={candidate}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-pressed={candidate === size}
+                  aria-label={description}
+                  onClick={() => onResize(candidate)}
+                  className={cn(
+                    "h-5 min-w-6 rounded-sm px-1 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    candidate === size
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                />
+              }
+            >
+              {m(short)}
+            </TooltipTrigger>
+            <TooltipPopup>{description}</TooltipPopup>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+interface ResizeOrigin {
+  readonly x: number;
+  readonly y: number;
+  readonly columns: number;
+  readonly rows: number;
+  readonly cellWidth: number;
+  readonly cellHeight: number;
 }
 
 function EditableHomeWidget({
   placement,
-  index,
-  count,
+  attachHandle,
   onResize,
   onMove,
   onRemove,
 }: {
   readonly placement: HomeWidgetPlacement;
-  readonly index: number;
-  readonly count: number;
+  readonly attachHandle: (id: HomeWidgetId, handle: HTMLButtonElement | null) => void;
   readonly onResize: (size: HomeWidgetSize) => void;
-  readonly onMove: (steps: number) => void;
+  readonly onMove: (direction: HomeWidgetDirection) => void;
   readonly onRemove: () => void;
 }) {
   const gt = useGT();
@@ -76,91 +142,148 @@ function EditableHomeWidget({
   const { setNodeRef, setActivatorNodeRef, listeners, isDragging, isOver } = useSortable({
     id: placement.id,
   });
+  const resizeOrigin = useRef<ResizeOrigin | null>(null);
   const name = m(HOME_WIDGETS[placement.id].label);
+
+  const onHandleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    // Some layouts type a bracket with Alt, or with AltGr, which Windows reports as Ctrl+Alt.
+    if (event.metaKey || (event.ctrlKey && !event.getModifierState("AltGraph"))) return;
+    if (event.key === "[" || event.key === "]") {
+      event.preventDefault();
+      onResize(stepHomeWidgetSize(placement.size, event.key === "]" ? 1 : -1));
+      return;
+    }
+    if (event.altKey) return;
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (direction !== undefined) {
+      event.preventDefault();
+      onMove(direction);
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      onRemove();
+    }
+  };
+
+  const startResize = (event: PointerEvent<HTMLSpanElement>) => {
+    const item = event.currentTarget.closest("li");
+    const grid = item?.parentElement;
+    if (!item || !grid) return;
+    event.preventDefault();
+    const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const rect = item.getBoundingClientRect();
+    const { columns, rows } = HOME_WIDGET_SIZES[placement.size];
+    // A narrow grid draws a widget in fewer columns than its size names, so the drag counts
+    // cells from the size, not from what is drawn: a grab that does not move changes nothing.
+    resizeOrigin.current = {
+      x: event.clientX,
+      y: event.clientY,
+      columns,
+      rows,
+      cellWidth: (rect.width + gap) / Math.min(columns, gridColumnsOf(grid)),
+      cellHeight: (rect.height + gap) / rows,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const resizeToPointer = (event: PointerEvent<HTMLSpanElement>) => {
+    const origin = resizeOrigin.current;
+    if (origin === null) return;
+    const columns = origin.columns + Math.round((event.clientX - origin.x) / origin.cellWidth);
+    const rows = origin.rows + Math.round((event.clientY - origin.y) / origin.cellHeight);
+    onResize(snapHomeWidgetSize(Math.max(1, columns), Math.max(1, rows), placement.size));
+  };
+  const endResize = () => {
+    resizeOrigin.current = null;
+  };
+
   return (
     <li
       ref={setNodeRef}
-      className={cn(homeWidgetSpanClassName(placement.size), isDragging && "opacity-40")}
+      className={cn(
+        "relative",
+        homeWidgetSpanClassName(placement.size),
+        isDragging && "opacity-40",
+      )}
     >
       <HomeWidgetCard.Root
         aria-label={name}
-        className={isOver && !isDragging ? "border-ring ring-2 ring-ring/40" : "border-dashed"}
+        className={
+          isOver && !isDragging ? "border-ring ring-2 ring-ring/40 ring-inset" : "border-dashed"
+        }
       >
-        <HomeWidgetCard.Header className="justify-end gap-x-1 px-1.5">
-          <span
-            ref={setActivatorNodeRef}
+        <HomeWidgetCard.Header className="flex-nowrap gap-x-1 px-1">
+          <button
+            ref={(handle) => {
+              setActivatorNodeRef(handle);
+              attachHandle(placement.id, handle);
+            }}
+            type="button"
+            aria-label={gt`Move ${{ name }}`}
+            aria-describedby={HINT_ID}
             {...listeners}
-            className="flex h-9 min-w-40 flex-1 cursor-grab touch-none items-center gap-2 px-1.5 select-none active:cursor-grabbing"
+            onKeyDown={onHandleKeyDown}
+            className="flex h-7 min-w-0 flex-1 cursor-grab touch-none items-center gap-1.5 rounded-md px-1.5 text-start outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate text-sm font-medium">{name}</span>
-          </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <Menu>
-              <MenuTrigger
-                render={<Button size="xs" variant="outline" aria-label={gt`${{ name }} size`} />}
-              >
-                {m(HOME_WIDGET_SIZES[placement.size].label)}
-                <ChevronDownIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuRadioGroup
-                  value={placement.size}
-                  onValueChange={(value) => {
-                    const size = HOME_WIDGET_SIZE_IDS.find((candidate) => candidate === value);
-                    if (size !== undefined) onResize(size);
-                  }}
-                >
-                  {HOME_WIDGET_SIZE_IDS.map((size) => (
-                    <MenuRadioItem key={size} value={size} closeOnClick>
-                      <span className="flex items-center">
-                        {m(HOME_WIDGET_SIZES[size].label)}
-                        <MenuItemDetail>
-                          {HOME_WIDGET_SIZES[size].columns} × {HOME_WIDGET_SIZES[size].rows}
-                        </MenuItemDetail>
-                      </span>
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              </MenuPopup>
-            </Menu>
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-disabled={index === 0}
-              aria-label={gt`Move ${{ name }} earlier`}
-              onClick={index === 0 ? undefined : () => onMove(-1)}
-            >
-              <ArrowLeftIcon />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-disabled={index === count - 1}
-              aria-label={gt`Move ${{ name }} later`}
-              onClick={index === count - 1 ? undefined : () => onMove(1)}
-            >
-              <ArrowRightIcon />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Remove ${{ name }}`}
-              data-home-leaves-list=""
-              onClick={(event) => {
-                focusNeighbor(event.currentTarget);
-                onRemove();
-              }}
-            >
-              <XIcon />
-            </Button>
-          </div>
+          </button>
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
+            aria-label={gt`Remove ${{ name }}`}
+            onClick={onRemove}
+          >
+            <XIcon />
+          </Button>
         </HomeWidgetCard.Header>
-        <HomeWidgetCard.Body inert className="opacity-60">
+        <HomeWidgetCard.Body inert className="pb-9 opacity-60">
           <HomeWidgetBody id={placement.id} />
         </HomeWidgetCard.Body>
       </HomeWidgetCard.Root>
+      <SizeChips name={name} size={placement.size} onResize={onResize} />
+      <span
+        aria-hidden
+        onPointerDown={startResize}
+        onPointerMove={resizeToPointer}
+        onPointerUp={endResize}
+        onPointerCancel={endResize}
+        className="absolute end-1.5 bottom-1.5 flex size-6 cursor-se-resize touch-none items-center justify-center rounded-md border bg-popover text-muted-foreground shadow-xs/5 hover:text-foreground"
+      >
+        <ExpandIcon className="size-3 rotate-90" />
+      </span>
     </li>
+  );
+}
+
+function AddWidgetMenu({
+  available,
+  onAdd,
+  trigger,
+}: {
+  readonly available: ReadonlyArray<HomeWidgetId>;
+  readonly onAdd: (id: HomeWidgetId) => void;
+  readonly trigger: ReactElement;
+}) {
+  const m = useMessages();
+  return (
+    <Menu>
+      <MenuTrigger render={trigger} />
+      <MenuPopup align="end">
+        {available.map((id) => {
+          const Icon = HOME_WIDGET_ICONS[id];
+          return (
+            <MenuItem key={id} onClick={() => onAdd(id)}>
+              <Icon />
+              <span className="flex min-w-0 flex-col py-0.5">
+                <span>{m(HOME_WIDGETS[id].label)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {m(HOME_WIDGETS[id].description)}
+                </span>
+              </span>
+            </MenuItem>
+          );
+        })}
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -171,16 +294,35 @@ const noDisplacement: SortingStrategy = () => null;
 export function HomeWidgetEditor({
   layout,
   onLayoutChange,
+  onReset,
+  onDone,
 }: {
   readonly layout: HomeLayout;
   readonly onLayoutChange: (layout: HomeLayout) => void;
+  readonly onReset: () => void;
+  readonly onDone: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [dragging, setDragging] = useState<HomeWidgetId | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const grid = useRef<HTMLUListElement>(null);
+  const handles = useRef(new Map<HomeWidgetId, HTMLButtonElement>());
+  const addButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<HomeWidgetId | "add" | null>(layout[0]?.id ?? "add");
   const available = availableHomeWidgets(layout);
   const DragIcon = dragging ? HOME_WIDGET_ICONS[dragging] : null;
+  const nameOf = (id: HomeWidgetId) => m(HOME_WIDGETS[id].label);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- DOM focus lands on the first widget on entry, then follows the one a key press moved or the neighbor of a removed one, once the new order is on screen
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null) return;
+    if (target !== "add" && !layout.some((placement) => placement.id === target)) return;
+    pendingFocus.current = null;
+    (target === "add" ? addButton.current : handles.current.get(target))?.focus();
+  }, [layout]);
 
   const handleDragStart = ({ active }: DragStartEvent) => {
     setDragging(layout.find((placement) => placement.id === active.id)?.id ?? null);
@@ -193,8 +335,92 @@ export function HomeWidgetEditor({
     }
   };
 
+  const moveToward = (id: HomeWidgetId, direction: HomeWidgetDirection) => {
+    const target = homeWidgetNeighbor(
+      layout,
+      id,
+      direction,
+      grid.current ? gridColumnsOf(grid.current) : 1,
+    );
+    const index = layout.findIndex((placement) => placement.id === target);
+    if (index === -1) return;
+    pendingFocus.current = id;
+    onLayoutChange(moveHomeWidget(layout, id, index));
+    setAnnouncement(
+      gt`${{ name: nameOf(id) }}, ${{ position: index + 1 }} of ${{ count: layout.length }}`,
+    );
+  };
+  const resize = (id: HomeWidgetId, size: HomeWidgetSize) => {
+    if (layout.some((placement) => placement.id === id && placement.size === size)) return;
+    onLayoutChange(resizeHomeWidget(layout, id, size));
+    setAnnouncement(gt`${{ name: nameOf(id) }}, ${{ size: m(HOME_WIDGET_SIZES[size].label) }}`);
+  };
+  const remove = (id: HomeWidgetId) => {
+    const index = layout.findIndex((placement) => placement.id === id);
+    pendingFocus.current = (layout[index + 1] ?? layout[index - 1])?.id ?? "add";
+    onLayoutChange(removeHomeWidget(layout, id));
+    setAnnouncement(gt`${{ name: nameOf(id) }} removed`);
+  };
+  const add = (id: HomeWidgetId) => {
+    pendingFocus.current = id;
+    onLayoutChange(addHomeWidget(layout, id));
+    setAnnouncement(gt`${{ name: nameOf(id) }} added`);
+  };
+
   return (
-    <>
+    <div
+      className="flex flex-col gap-2.5"
+      onKeyDown={(event) => {
+        // A menu's own Escape arrives here through React from outside this element.
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          dragging === null &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) {
+          onDone();
+        }
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col">
+          <h2 className="text-sm font-medium">
+            <T>Customize widgets</T>
+          </h2>
+          <p id={HINT_ID} className="text-xs text-muted-foreground">
+            <T>
+              Drag a heading to move a widget, or focus it and use the arrow keys.{" "}
+              <kbd className="font-mono">[</kbd> and <kbd className="font-mono">]</kbd> resize,
+              Delete removes. Saved as you go.
+            </T>
+          </p>
+        </div>
+        <Button
+          variant="ghost-muted"
+          size="xs"
+          disabled={isDefaultHomeLayout(layout)}
+          onClick={onReset}
+        >
+          <RotateCcwIcon />
+          <T context="verb, restores the default widgets">Reset</T>
+        </Button>
+        <AddWidgetMenu
+          available={available}
+          onAdd={add}
+          trigger={
+            <Button ref={addButton} variant="outline" size="xs" disabled={available.length === 0}>
+              <PlusIcon />
+              <T>Add widget</T>
+            </Button>
+          }
+        />
+        <Button size="xs" onClick={onDone}>
+          <CheckIcon />
+          <T context="finishes customizing">Done</T>
+        </Button>
+      </div>
+
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
@@ -203,76 +429,51 @@ export function HomeWidgetEditor({
         onDragCancel={() => setDragging(null)}
       >
         <SortableContext items={layout.map((placement) => placement.id)} strategy={noDisplacement}>
-          <ul className={HOME_GRID_CLASS}>
-            {layout.map((placement, index) => (
+          <ul ref={grid} className={HOME_GRID_CLASS}>
+            {layout.map((placement) => (
               <EditableHomeWidget
                 key={placement.id}
                 placement={placement}
-                index={index}
-                count={layout.length}
-                onResize={(size) => onLayoutChange(resizeHomeWidget(layout, placement.id, size))}
-                onMove={(steps) =>
-                  onLayoutChange(moveHomeWidget(layout, placement.id, index + steps))
-                }
-                onRemove={() => onLayoutChange(removeHomeWidget(layout, placement.id))}
+                attachHandle={(id, handle) => {
+                  if (handle) handles.current.set(id, handle);
+                  else handles.current.delete(id);
+                }}
+                onResize={(size) => resize(placement.id, size)}
+                onMove={(direction) => moveToward(placement.id, direction)}
+                onRemove={() => remove(placement.id)}
               />
             ))}
+            {available.length > 0 ? (
+              <li className="min-w-0">
+                <AddWidgetMenu
+                  available={available}
+                  onAdd={add}
+                  trigger={
+                    <button
+                      type="button"
+                      className="flex size-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/60 text-sm text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <PlusIcon className="size-4" />
+                      <T>Add widget</T>
+                    </button>
+                  }
+                />
+              </li>
+            ) : null}
           </ul>
         </SortableContext>
         <DragOverlay dropAnimation={null}>
           {dragging && DragIcon ? (
             <div className="flex h-9 w-fit items-center gap-2 rounded-lg border bg-popover px-3 text-sm font-medium shadow-lg">
               <DragIcon className="size-3.5 text-muted-foreground" />
-              {m(HOME_WIDGETS[dragging].label)}
+              {nameOf(dragging)}
             </div>
           ) : null}
         </DragOverlay>
       </DndContext>
-
-      <section aria-labelledby="home-available-widgets" className="flex flex-col gap-2">
-        <h2 id="home-available-widgets" className="text-sm font-medium">
-          <T>Available widgets</T>
-        </h2>
-        {available.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            <T>Every widget is placed. A widget you remove waits here.</T>
-          </p>
-        ) : (
-          <ul className="grid gap-2 @xl/home:grid-cols-2">
-            {available.map((id) => {
-              const Icon = HOME_WIDGET_ICONS[id];
-              const name = m(HOME_WIDGETS[id].label);
-              return (
-                <li
-                  key={id}
-                  className="flex items-center gap-3 rounded-xl border border-dashed border-border/60 py-2.5 pr-2.5 pl-3"
-                >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {m(HOME_WIDGETS[id].description)}
-                    </p>
-                  </div>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    aria-label={gt`Add ${{ name }}`}
-                    data-home-leaves-list=""
-                    onClick={(event) => {
-                      focusNeighbor(event.currentTarget);
-                      onLayoutChange(addHomeWidget(layout, id));
-                    }}
-                  >
-                    <PlusIcon />
-                    <T context="verb, adds a widget">Add</T>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-    </>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+    </div>
   );
 }

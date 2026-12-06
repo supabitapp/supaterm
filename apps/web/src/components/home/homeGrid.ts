@@ -3,7 +3,7 @@ import { HOME_WIDGET_SIZES, type HomeWidgetSize } from "@supaterm/client-runtime
 import { cn } from "../../lib/utils";
 
 // Rows fill in order, never densely: a widget that jumped ahead to fill a gap would sit
-// somewhere its place in the layout, and so its move buttons and tab order, does not say.
+// somewhere its place in the layout, and so its arrow-key moves and tab order, does not say.
 export const HOME_GRID_CLASS =
   "grid auto-rows-[11rem] grid-cols-1 gap-3 @xl/home:grid-cols-2 @4xl/home:grid-cols-4";
 

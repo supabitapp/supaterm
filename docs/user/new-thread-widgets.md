@@ -50,13 +50,16 @@ Supaterm.
 
 Select **Customize widgets** to arrange them:
 
-- Drag a widget by its title onto another to take its place, or use its arrow
-  buttons.
-- Choose a size from the widget's size menu. A size is a number of cells in a
-  four-column grid; a narrow window shows two columns or one.
-- Remove a widget with **×**. It moves to **Available widgets**, where **Add**
-  puts it back.
+- Drag a widget by its heading onto another to take its place.
+- Choose a size with the **S**, **M**, **T**, **L**, and **W** buttons at the
+  bottom of the widget, or drag its bottom corner. A size is a number of cells
+  in a four-column grid; a narrow window shows two columns or one.
+- Remove a widget with **×**. **Add widget** puts it back.
 - **Reset** restores the default widgets.
+
+From the keyboard, focus a widget's heading. The arrow keys move it, **[** and
+**]** make it smaller or larger, and **Delete** removes it. **Esc** leaves
+Customize.
 
 Remove every widget to get the composer on its own again. **Add widgets** under
 it brings them back.
