@@ -93,7 +93,7 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { SessionPhase } from "../../types";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import type { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
-import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
+import { usePaneInputOwner, usePaneThreadNavigation } from "../../chatPanes/paneScope";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -281,6 +281,7 @@ export function useComposerSend(input: ComposerSendInput) {
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const openPaneThread = usePaneThreadNavigation();
+  const ownsPaneInput = usePaneInputOwner();
   const clientSettingsHydrated = useClientSettingsHydrated();
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
     reportFailure: false,
@@ -1238,7 +1239,8 @@ export function useComposerSend(input: ComposerSendInput) {
       clearUsageLimitsFor(routeThreadKey);
       if (submissionIntent === "background") handleNewThreadInActiveProject();
       else if (advanceToNextThread !== null) {
-        if (currentRouteThreadKeyRef.current === routeThreadKey) advanceToNextThread();
+        if (currentRouteThreadKeyRef.current === routeThreadKey && ownsPaneInput())
+          advanceToNextThread();
       } else if (isLocalDraftThread && targets[0]) {
         void openPaneThread(
           { kind: "server", threadRef: scopeThreadRef(environmentId, targets[0].threadId) },
