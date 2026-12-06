@@ -4133,10 +4133,20 @@ export default function ChatView(props: ChatViewProps) {
                     // The hero scrolls once widgets sit under the composer, which stays centered.
                     "scrollbar-gutter-both",
                     isDraftHeroState
-                      ? "group/draft-hero pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:pointer-events-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:overflow-y-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:topbar-scroll-fade [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:before:shrink-0"
+                      ? "group/draft-hero pointer-events-none absolute inset-0 z-20 flex flex-col [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:pointer-events-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:overflow-y-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:topbar-scroll-fade"
                       : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
                   )}
                 >
+                  {isDraftHeroState ? (
+                    // A size container, so the title shows only when it fits above the composer.
+                    <div className="flex basis-[max(0px,calc(50%-5rem))] flex-col justify-end [container-type:size] [@media(max-height:34rem)]:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:group-has-[[data-home-widgets=grid]]/draft-hero:shrink-0">
+                      {showDraftProjectPicker ? (
+                        <h1 className="hidden px-4 pb-6 text-center text-2xl font-semibold tracking-tight text-balance sm:text-3xl [@container_(min-height:6rem)]:block">
+                          {gt`What should we work on today?`}
+                        </h1>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div
                     ref={draftHeroTransitionGroupRef}
                     className="chat-composer-lane w-full shrink-0"
