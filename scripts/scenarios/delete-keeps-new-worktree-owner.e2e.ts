@@ -47,45 +47,62 @@ test(
       ?.slice("worktree ".length);
     if (!worktree) throw new Error("The thread has no linked worktree");
 
-    await supaterm.open({ threadId });
-    await screen.getByRole("button", "Thread actions for Work to delete").tap();
-    await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
-    const dialog = screen.getByRole("alertdialog");
-    await dialog.getByText('Delete thread "Work to delete"?', { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-    await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
+    // Automatic cleanup on delete skips the question this scenario answers.
+    const setCleanupOnDelete = (worktreeOnDelete: boolean) =>
+      runPromise(
+        Effect.scoped(
+          Effect.flatMap(rpcClient(SCENARIO_HOME, app.baseUrl ?? ""), (client) =>
+            client["server.updateSettings"]({ patch: { storageCleanup: { worktreeOnDelete } } }),
+          ),
+        ),
+      );
+    await setCleanupOnDelete(false);
+    try {
+      await supaterm.open({ threadId });
+      await screen.getByRole("button", "Thread actions for Work to delete").tap();
+      await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
+      const dialog = screen.getByRole("alertdialog");
+      await dialog.getByText('Delete thread "Work to delete"?', { exact: false }).waitFor();
+      await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+      await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
 
-    const newOwner = await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
-        const projection = yield* client["orchestration.getThreadProjection"]({
-          threadId: ThreadId.make(threadId),
-        });
-        return yield* client["orchestration.launchThread"]({
-          commandId: CommandId.make(yield* (yield* SecureRandom.SecureRandom).uuidV4()),
-          projectId: projection.thread.projectId,
-          title: "Continuing work",
-          modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model: "multi-turn" },
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          workspaceStrategy: { type: "existing_worktree", worktreePath: worktree },
-        });
-      }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layer)),
-    );
-    const notes = `${worktree}/uncommitted-notes.txt`;
-    await runPromise(
-      Effect.flatMap(FileSystem.FileSystem, (fs) => fs.writeFileString(notes, "keep me\n")),
-    );
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
-    await screen
-      .getByRole("button", "Thread actions for Work to delete")
-      .waitFor({ state: "hidden" });
+      const newOwner = await runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
+          const projection = yield* client["orchestration.getThreadProjection"]({
+            threadId: ThreadId.make(threadId),
+          });
+          return yield* client["orchestration.launchThread"]({
+            commandId: CommandId.make(yield* (yield* SecureRandom.SecureRandom).uuidV4()),
+            projectId: projection.thread.projectId,
+            title: "Continuing work",
+            modelSelection: {
+              instanceId: ProviderInstanceId.make("devReplay"),
+              model: "multi-turn",
+            },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            workspaceStrategy: { type: "existing_worktree", worktreePath: worktree },
+          });
+        }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layer)),
+      );
+      const notes = `${worktree}/uncommitted-notes.txt`;
+      await runPromise(
+        Effect.flatMap(FileSystem.FileSystem, (fs) => fs.writeFileString(notes, "keep me\n")),
+      );
+      await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+      await screen
+        .getByRole("button", "Thread actions for Work to delete")
+        .waitFor({ state: "hidden" });
 
-    await supaterm.open({ threadId: newOwner.threadId });
-    await screen.getByRole("button", "Thread actions for Continuing work").waitFor();
-    await app.screenshot("continuing-thread-after-other-thread-deleted");
-    expect(await runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(notes)))).toBe(
-      true,
-    );
+      await supaterm.open({ threadId: newOwner.threadId });
+      await screen.getByRole("button", "Thread actions for Continuing work").waitFor();
+      await app.screenshot("continuing-thread-after-other-thread-deleted");
+      expect(
+        await runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(notes))),
+      ).toBe(true);
+    } finally {
+      await setCleanupOnDelete(true);
+    }
   },
 );
