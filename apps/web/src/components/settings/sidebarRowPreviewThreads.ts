@@ -74,6 +74,19 @@ const BRANCHES = [
   "fix/sidebar-jumps-when-the-window-is-resized-in-split-view",
 ] as const;
 
+/** Finished, with a branch, a pull request, and an issue, and nothing pulsing. */
+const SETTLED_EXAMPLE: PreviewSpec = {
+  title: 2,
+  status: "done",
+  project: 0,
+  branch: BRANCHES[1],
+  pullRequest: { number: 18630, state: "merged", draft: false },
+  issues: 1,
+  minutesAgo: 35,
+  remote: false,
+  subagents: 0,
+};
+
 /** A fixed set covering every status, so the first look at the preview shows each one. */
 const EXAMPLES: ReadonlyArray<PreviewSpec> = [
   {
@@ -99,17 +112,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     remote: true,
     subagents: 0,
   },
-  {
-    title: 2,
-    status: "done",
-    project: 0,
-    branch: BRANCHES[1],
-    pullRequest: { number: 18630, state: "merged", draft: false },
-    issues: 1,
-    minutesAgo: 35,
-    remote: false,
-    subagents: 0,
-  },
+  SETTLED_EXAMPLE,
   {
     title: 6,
     status: "approval",
@@ -351,15 +354,26 @@ function previewThread(
   };
 }
 
-/** Sample threads for the layout editor: the fixed examples, or a random mix when given a seed. */
-export function previewThreads(input: {
+interface PreviewInput {
   readonly environmentId: EnvironmentId;
   readonly providerInstanceId: ProviderInstanceId;
   readonly resolve: MessageResolver;
   readonly now: number;
-  readonly random: (() => number) | null;
-}): ReadonlyArray<PreviewThread> {
+}
+
+/** Sample threads for the layout editor: the fixed examples, or a random mix when given a seed. */
+export function previewThreads(
+  input: PreviewInput & { readonly random: (() => number) | null },
+): ReadonlyArray<PreviewThread> {
   const context = { ...input, projects: previewProjects(input.environmentId) };
   const specs = input.random === null ? EXAMPLES : randomSpecs(input.random);
   return specs.map((spec, index) => previewThread(spec, index, context));
+}
+
+/** One sample for a preview that stays on screen, so it must not animate. */
+export function settledPreviewThread(input: PreviewInput): PreviewThread {
+  return previewThread(SETTLED_EXAMPLE, 0, {
+    ...input,
+    projects: previewProjects(input.environmentId),
+  });
 }

@@ -52,7 +52,11 @@ import { projectGroupsSpanEnvironments } from "../../sidebarProjectGrouping";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { SidebarThreadRow } from "../sidebar/SidebarThreadRow";
-import { previewThreads } from "./sidebarRowPreviewThreads";
+import {
+  type PreviewThread,
+  previewThreads,
+  settledPreviewThread,
+} from "./sidebarRowPreviewThreads";
 
 import { cn } from "~/lib/utils";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
@@ -116,9 +120,10 @@ function useItemLabel() {
 export function SidebarRowLayoutRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const isDefault = isDefaultSidebarRowLayout(
-    resolveSidebarRowLayout(useClientSettings((settings) => settings.sidebarRowLayout)),
+  const layout = resolveSidebarRowLayout(
+    useClientSettings((settings) => settings.sidebarRowLayout),
   );
+  const isDefault = isDefaultSidebarRowLayout(layout);
   const reset = () => saveLayout(DEFAULT_SIDEBAR_ROW_LAYOUT);
   const doneRef = useRef<HTMLButtonElement>(null);
   const sensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -173,7 +178,9 @@ export function SidebarRowLayoutRow() {
           </DialogPopup>
         </Dialog>
       }
-    />
+    >
+      <SidebarRowPreview layout={layout} />
+    </SettingsRow>
   );
 }
 
@@ -678,14 +685,117 @@ function PreviewWidthHandle(props: {
   );
 }
 
-/** Sample threads drawn by the sidebar's own row, so the preview cannot drift from the sidebar. */
-function PreviewSidebar(props: { layout: SidebarRowLayout }) {
-  const gt = useGT();
-  const m = useMessages();
+function usePreviewEnvironment() {
   const environmentId = usePrimaryEnvironmentId();
   const environments = useEnvironmentIdentities();
   const machines = useEnvironmentMachines();
   const providerEntries = useAtomValue(sidebarProviderEntriesAtom);
+  if (environmentId === null) return null;
+  const entries = providerEntries.get(environmentId) ?? EMPTY_PROVIDER_ENTRIES;
+  return {
+    environmentId,
+    entries,
+    providerInstanceId: ProviderInstanceId.make(entries.keys().next().value ?? "codex"),
+    label:
+      environments.find((environment) => environment.environmentId === environmentId)?.label ??
+      null,
+    machine: machines.get(environmentId) ?? "server",
+  };
+}
+
+type PreviewEnvironment = NonNullable<ReturnType<typeof usePreviewEnvironment>>;
+
+function PreviewThreadRow(props: {
+  sample: PreviewThread;
+  layout: SidebarRowLayout;
+  environment: PreviewEnvironment;
+  remote: boolean;
+  isActive: boolean;
+}) {
+  const gt = useGT();
+  const { sample, environment } = props;
+  return (
+    <SidebarThreadRow
+      preview
+      thread={sample.thread}
+      layout={props.layout}
+      variantAction="mark-done"
+      markDoneSupported
+      snoozeSupported
+      pinningSupported
+      isPinned={sample.pinned}
+      dropVerb={null}
+      dragOverPinned={false}
+      sweepAction={null}
+      snoozeWakeLabelText={null}
+      wokeAt={sample.wokeAt}
+      isActive={props.isActive}
+      isRouteThread={false}
+      readOpensPullRequestsInRightPanel={() => false}
+      jumpLabel={null}
+      environmentLabel={
+        props.remote ? gt({ context: "sample computer name" })`Studio Mac` : environment.label
+      }
+      environmentMachine={props.remote ? "laptop" : environment.machine}
+      project={sample.project}
+      projectDisplayName={sample.project.title}
+      providerEntryByInstanceId={environment.entries}
+      currentEnvironmentId={environment.environmentId}
+      scratchMachineLabel={null}
+      inOtherPane={false}
+      doneShortcut={null}
+      pinShortcut={null}
+      showProjectIcon
+      onPin={noop}
+      onThreadClick={noop}
+      onThreadActivate={noop}
+      onStartRename={noop}
+      onRenameTitleChange={noop}
+      onCommitRename={noop}
+      onCancelRename={noop}
+      isRenaming={false}
+      renamingTitle=""
+      onContextMenu={noop}
+      onMarkDone={noop}
+      onActionSweepStart={noop}
+      onReopen={noop}
+      onSnooze={noop}
+      onUnsnooze={noop}
+      onUnpin={noop}
+      onAcknowledgeWoke={noop}
+    />
+  );
+}
+
+function SidebarRowPreview(props: { layout: SidebarRowLayout }) {
+  const m = useMessages();
+  const environment = usePreviewEnvironment();
+  const [width] = useState(readSidebarWidth);
+  const [now] = useState(() => Date.now());
+  if (environment === null) return null;
+  const sample = settledPreviewThread({ ...environment, resolve: m, now });
+  return (
+    <ul
+      inert
+      className="mt-1 mb-2 max-w-full rounded-lg border border-border bg-sidebar p-1 text-sidebar-foreground"
+      style={{ width }}
+    >
+      <PreviewThreadRow
+        sample={sample}
+        layout={props.layout}
+        environment={environment}
+        remote={false}
+        isActive={false}
+      />
+    </ul>
+  );
+}
+
+/** Sample threads drawn by the sidebar's own row, so the preview cannot drift from the sidebar. */
+function PreviewSidebar(props: { layout: SidebarRowLayout }) {
+  const gt = useGT();
+  const m = useMessages();
+  const environment = usePreviewEnvironment();
   const spansEnvironments = projectGroupsSpanEnvironments(useSidebarProjectGroups());
   const [several, setSeveral] = useState<boolean | null>(null);
   const [seed, setSeed] = useState<number | null>(null);
@@ -693,20 +803,15 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   // Starts at the sidebar's own width, so the preview wraps and truncates where the sidebar does.
   const [width, setWidth] = useState(readSidebarWidth);
   const [now] = useState(() => Date.now());
-  if (environmentId === null) return null;
-  const entries = providerEntries.get(environmentId) ?? EMPTY_PROVIDER_ENTRIES;
+  if (environment === null) return null;
   const threads = previewThreads({
-    environmentId,
-    providerInstanceId: ProviderInstanceId.make(entries.keys().next().value ?? "codex"),
+    ...environment,
     resolve: m,
     now,
     random: seed === null ? null : seededRandom(seed),
   });
   // With several machines, some sample threads run on a second one.
   const showsEnvironments = several ?? spansEnvironments;
-  const { layout } = props;
-  const localLabel =
-    environments.find((environment) => environment.environmentId === environmentId)?.label ?? null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -765,61 +870,13 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
             }}
           >
             {threads.map((sample) => (
-              <SidebarThreadRow
+              <PreviewThreadRow
                 key={sample.thread.id}
-                preview
-                thread={sample.thread}
-                layout={layout}
-                variantAction="mark-done"
-                markDoneSupported
-                snoozeSupported
-                pinningSupported
-                isPinned={sample.pinned}
-                dropVerb={null}
-                dragOverPinned={false}
-                sweepAction={null}
-                snoozeWakeLabelText={null}
-                wokeAt={sample.wokeAt}
+                sample={sample}
+                layout={props.layout}
+                environment={environment}
+                remote={showsEnvironments && sample.remote}
                 isActive={sample.thread.id === selectedId}
-                isRouteThread={false}
-                readOpensPullRequestsInRightPanel={() => false}
-                jumpLabel={null}
-                environmentLabel={
-                  showsEnvironments && sample.remote
-                    ? gt({ context: "sample computer name" })`Studio Mac`
-                    : localLabel
-                }
-                environmentMachine={
-                  showsEnvironments && sample.remote
-                    ? "laptop"
-                    : (machines.get(environmentId) ?? "server")
-                }
-                project={sample.project}
-                projectDisplayName={sample.project.title}
-                providerEntryByInstanceId={entries}
-                currentEnvironmentId={environmentId}
-                scratchMachineLabel={null}
-                inOtherPane={false}
-                doneShortcut={null}
-                pinShortcut={null}
-                showProjectIcon
-                onPin={noop}
-                onThreadClick={noop}
-                onThreadActivate={noop}
-                onStartRename={noop}
-                onRenameTitleChange={noop}
-                onCommitRename={noop}
-                onCancelRename={noop}
-                isRenaming={false}
-                renamingTitle=""
-                onContextMenu={noop}
-                onMarkDone={noop}
-                onActionSweepStart={noop}
-                onReopen={noop}
-                onSnooze={noop}
-                onUnsnooze={noop}
-                onUnpin={noop}
-                onAcknowledgeWoke={noop}
               />
             ))}
           </ul>
