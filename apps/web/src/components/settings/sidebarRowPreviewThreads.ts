@@ -43,6 +43,7 @@ interface PreviewSpec {
   /** Running subagents; a thread waiting on them reads as Waiting, as in the sidebar. */
   readonly subagents: number;
   readonly pinned?: boolean;
+  readonly worktree?: boolean;
 }
 
 export interface PreviewThread {
@@ -87,6 +88,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     remote: false,
     subagents: 0,
     pinned: true,
+    worktree: true,
   },
   {
     title: 3,
@@ -109,6 +111,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 35,
     remote: false,
     subagents: 0,
+    worktree: true,
   },
   {
     title: 6,
@@ -142,6 +145,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 9,
     remote: true,
     subagents: 2,
+    worktree: true,
   },
   {
     title: 7,
@@ -153,6 +157,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 300,
     remote: false,
     subagents: 0,
+    worktree: true,
   },
   {
     title: 1,
@@ -207,6 +212,7 @@ function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
       remote: random() < 0.4,
       subagents: status === "waiting" ? 1 + Math.floor(random() * 3) : 0,
       pinned: random() < 0.15,
+      worktree: random() < 0.6,
     };
   });
 }
@@ -269,9 +275,7 @@ function previewThread(
     interactionMode: "default",
     branch: spec.branch,
     worktreePath:
-      spec.branch && spec.project === 0
-        ? `${project.workspaceRoot}/worktrees/${spec.branch}`
-        : null,
+      spec.branch && spec.worktree ? `${project.workspaceRoot}/worktrees/${spec.branch}` : null,
     activeProviderThreadId: null,
     lineage: { rootThreadId: id, parentThreadId: null, relationshipToParent: null },
     forkedFrom: null,
