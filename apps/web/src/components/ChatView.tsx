@@ -72,6 +72,7 @@ import {
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
+import { DraftHeroExit } from "./chat/DraftHeroExit";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
@@ -4119,6 +4120,11 @@ export default function ChatView(props: ChatViewProps) {
                   />
                 </div>
 
+                <DraftHeroExit
+                  hero={isDraftHeroState}
+                  host={composerOverlayElement}
+                  composerDurationMs={panelAnimationDurationMs}
+                />
                 <div
                   {...workspaceAreaProps(
                     "composer",
@@ -4141,7 +4147,10 @@ export default function ChatView(props: ChatViewProps) {
                     // A size container, so the title shows only when it fits above the composer.
                     <div className="flex basis-[max(0px,calc(50%-5rem))] flex-col justify-end [container-type:size] [@media(max-height:34rem)]:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:group-has-[[data-home-widgets=grid]]/draft-hero:shrink-0">
                       {showDraftProjectPicker ? (
-                        <h1 className="hidden px-4 pb-6 text-center text-2xl font-semibold tracking-tight text-balance sm:text-3xl [@container_(min-height:6rem)]:block">
+                        <h1
+                          data-draft-hero-exit="up"
+                          className="hidden px-4 pb-6 text-center text-2xl font-semibold tracking-tight text-balance sm:text-3xl [@container_(min-height:6rem)]:block"
+                        >
                           {gt`What should we work on today?`}
                         </h1>
                       ) : null}

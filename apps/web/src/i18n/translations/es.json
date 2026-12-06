@@ -11992,21 +11992,22 @@
   "f52f5689b5cb21ef": ["Se quitó ", ["name"]],
   "5a04a155a7ba3484": ["Se añadió ", ["name"]],
   "d0938167d5133655": "Personalizar widgets",
-  "3da2f6c4a7a96538": [
-    "Arrastra un encabezado para mover un widget, o enfócalo y usa las teclas de flecha.",
-    " ",
+  "203743e8bd09148f": "Arrastra un encabezado para mover un widget, o su esquina para cambiar su tamaño.",
+  "f27b83a203c0b072": [
+    "Las flechas mueven, ",
     {
       "t": "kbd",
       "i": 1,
       "c": "["
     },
-    " y ",
+    " y",
+    " ",
     {
       "t": "kbd",
       "i": 2,
       "c": "]"
     },
-    " cambian el tamaño, Supr lo quita. Se guarda al momento."
+    " cambian el tamaño, Supr lo quita."
   ],
   "d04d3a3f4d98f969": "Restablecer",
   "b23c1e2a5a13c38b": "Añadir widget",

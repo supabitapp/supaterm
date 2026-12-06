@@ -49,6 +49,7 @@ export function HomeWidgets() {
     return (
       <div
         data-home-widgets="add"
+        data-draft-hero-exit="down"
         className="pointer-events-auto flex shrink-0 justify-center [@media(max-height:34rem)]:hidden"
       >
         <Button
@@ -66,6 +67,7 @@ export function HomeWidgets() {
   return (
     <section
       data-home-widgets="grid"
+      data-draft-hero-exit="down"
       aria-label={gt`Widgets`}
       className="pointer-events-auto mx-auto w-full max-w-5xl shrink-0 px-4 pb-10 sm:px-6 [@media(max-height:34rem)]:hidden"
     >

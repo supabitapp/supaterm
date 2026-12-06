@@ -12059,21 +12059,22 @@
   "f52f5689b5cb21ef": [["name"], " retiré"],
   "5a04a155a7ba3484": [["name"], " ajouté"],
   "d0938167d5133655": "Personnaliser les widgets",
-  "3da2f6c4a7a96538": [
-    "Faites glisser un en-tête pour déplacer un widget, ou sélectionnez-le et utilisez les touches fléchées.",
-    " ",
+  "203743e8bd09148f": "Faites glisser un en-tête pour déplacer un widget, ou son coin pour le redimensionner.",
+  "f27b83a203c0b072": [
+    "Les flèches déplacent, ",
     {
       "t": "kbd",
       "i": 1,
       "c": "["
     },
-    " et ",
+    " et",
+    " ",
     {
       "t": "kbd",
       "i": 2,
       "c": "]"
     },
-    " redimensionnent, Suppr retire. Enregistré au fur et à mesure."
+    " redimensionnent, Suppr retire."
   ],
   "d04d3a3f4d98f969": "Réinitialiser",
   "b23c1e2a5a13c38b": "Ajouter un widget",

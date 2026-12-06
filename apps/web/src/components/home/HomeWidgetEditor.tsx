@@ -54,6 +54,7 @@ import { HomeWidgetBody } from "./HomeWidgetBody";
 import { HomeWidgetCard } from "./HomeWidgetCard";
 import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./homeGrid";
 import { HOME_WIDGET_ICONS } from "./homeWidgetIcons";
+import { useHomeGridMotion } from "./useHomeGridMotion";
 
 const HINT_ID = "home-widgets-customize-hint";
 
@@ -74,7 +75,7 @@ function SizeChips({
 }: {
   readonly name: string;
   readonly size: HomeWidgetSize;
-  readonly onResize: (size: HomeWidgetSize) => void;
+  readonly onResize: (size: HomeWidgetSize, animate: boolean) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -82,7 +83,7 @@ function SizeChips({
     <div
       role="group"
       aria-label={gt`${{ name }} size`}
-      className="absolute start-1.5 bottom-1.5 flex items-center rounded-md border bg-popover p-0.5 shadow-xs/5"
+      className="absolute start-1.5 bottom-1.5 flex items-center rounded-md border bg-popover p-0.5 shadow-xs/5 transition-opacity duration-150 ease-out motion-reduce:transition-none starting:opacity-0"
     >
       {HOME_WIDGET_SIZE_IDS.map((candidate) => {
         const { columns, rows, label, short } = HOME_WIDGET_SIZES[candidate];
@@ -95,9 +96,9 @@ function SizeChips({
                   type="button"
                   aria-pressed={candidate === size}
                   aria-label={description}
-                  onClick={() => onResize(candidate)}
+                  onClick={(event) => onResize(candidate, event.detail > 0)}
                   className={cn(
-                    "h-5 min-w-6 rounded-sm px-1 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    "h-5 min-w-6 rounded-sm px-1 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-8 pointer-coarse:min-w-8",
                     candidate === size
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -133,9 +134,9 @@ function EditableHomeWidget({
 }: {
   readonly placement: HomeWidgetPlacement;
   readonly attachHandle: (id: HomeWidgetId, handle: HTMLButtonElement | null) => void;
-  readonly onResize: (size: HomeWidgetSize) => void;
+  readonly onResize: (size: HomeWidgetSize, animate: boolean) => void;
   readonly onMove: (direction: HomeWidgetDirection) => void;
-  readonly onRemove: () => void;
+  readonly onRemove: (animate: boolean) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -150,7 +151,7 @@ function EditableHomeWidget({
     if (event.metaKey || (event.ctrlKey && !event.getModifierState("AltGraph"))) return;
     if (event.key === "[" || event.key === "]") {
       event.preventDefault();
-      onResize(stepHomeWidgetSize(placement.size, event.key === "]" ? 1 : -1));
+      onResize(stepHomeWidgetSize(placement.size, event.key === "]" ? 1 : -1), false);
       return;
     }
     if (event.altKey) return;
@@ -160,7 +161,7 @@ function EditableHomeWidget({
       onMove(direction);
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      onRemove();
+      onRemove(false);
     }
   };
 
@@ -189,7 +190,7 @@ function EditableHomeWidget({
     if (origin === null) return;
     const columns = origin.columns + Math.round((event.clientX - origin.x) / origin.cellWidth);
     const rows = origin.rows + Math.round((event.clientY - origin.y) / origin.cellHeight);
-    onResize(snapHomeWidgetSize(Math.max(1, columns), Math.max(1, rows), placement.size));
+    onResize(snapHomeWidgetSize(Math.max(1, columns), Math.max(1, rows), placement.size), true);
   };
   const endResize = () => {
     resizeOrigin.current = null;
@@ -198,17 +199,20 @@ function EditableHomeWidget({
   return (
     <li
       ref={setNodeRef}
+      data-home-grid-item={placement.id}
       className={cn(
-        "relative",
+        // Opaque under the see-through card, so a card gliding over another hides it.
+        "relative rounded-xl bg-background transition-opacity duration-150 ease-out motion-reduce:transition-none",
         homeWidgetSpanClassName(placement.size),
         isDragging && "opacity-40",
       )}
     >
       <HomeWidgetCard.Root
         aria-label={name}
-        className={
-          isOver && !isDragging ? "border-ring ring-2 ring-ring/40 ring-inset" : "border-dashed"
-        }
+        className={cn(
+          "transition-[box-shadow,border-color] duration-150 ease-out motion-reduce:transition-none",
+          isOver && !isDragging ? "border-ring ring-2 ring-ring/40 ring-inset" : "border-dashed",
+        )}
       >
         <HomeWidgetCard.Header className="flex-nowrap gap-x-1 px-1">
           <button
@@ -219,9 +223,10 @@ function EditableHomeWidget({
             type="button"
             aria-label={gt`Move ${{ name }}`}
             aria-describedby={HINT_ID}
+            data-home-widget-handle=""
             {...listeners}
             onKeyDown={onHandleKeyDown}
-            className="flex h-7 min-w-0 flex-1 cursor-grab touch-none items-center gap-1.5 rounded-md px-1.5 text-start outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
+            className="flex h-7 min-w-0 flex-1 cursor-grab touch-none items-center gap-2 rounded-md px-2 text-start outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate text-sm font-medium">{name}</span>
@@ -230,12 +235,15 @@ function EditableHomeWidget({
             size="icon-xs"
             variant="ghost-muted"
             aria-label={gt`Remove ${{ name }}`}
-            onClick={onRemove}
+            onClick={(event) => onRemove(event.detail > 0)}
           >
             <XIcon />
           </Button>
         </HomeWidgetCard.Header>
-        <HomeWidgetCard.Body inert className="pb-9 opacity-60">
+        <HomeWidgetCard.Body
+          inert
+          className="pb-9 opacity-60 transition-opacity duration-150 ease-out motion-reduce:transition-none starting:opacity-100"
+        >
           <HomeWidgetBody id={placement.id} />
         </HomeWidgetCard.Body>
       </HomeWidgetCard.Root>
@@ -246,7 +254,7 @@ function EditableHomeWidget({
         onPointerMove={resizeToPointer}
         onPointerUp={endResize}
         onPointerCancel={endResize}
-        className="absolute end-1.5 bottom-1.5 flex size-6 cursor-se-resize touch-none items-center justify-center rounded-md border bg-popover text-muted-foreground shadow-xs/5 hover:text-foreground"
+        className="absolute end-1.5 bottom-1.5 flex size-6 cursor-se-resize touch-none items-center justify-center rounded-md border bg-popover text-muted-foreground shadow-xs/5 transition-opacity duration-150 ease-out hover:text-foreground motion-reduce:transition-none pointer-coarse:size-8 starting:opacity-0"
       >
         <ExpandIcon className="size-3 rotate-90" />
       </span>
@@ -260,7 +268,7 @@ function AddWidgetMenu({
   trigger,
 }: {
   readonly available: ReadonlyArray<HomeWidgetId>;
-  readonly onAdd: (id: HomeWidgetId) => void;
+  readonly onAdd: (id: HomeWidgetId, animate: boolean) => void;
   readonly trigger: ReactElement;
 }) {
   const m = useMessages();
@@ -271,7 +279,7 @@ function AddWidgetMenu({
         {available.map((id) => {
           const Icon = HOME_WIDGET_ICONS[id];
           return (
-            <MenuItem key={id} onClick={() => onAdd(id)}>
+            <MenuItem key={id} onClick={(event) => onAdd(id, event.detail > 0)}>
               <Icon />
               <span className="flex min-w-0 flex-col py-0.5">
                 <span>{m(HOME_WIDGETS[id].label)}</span>
@@ -307,7 +315,7 @@ export function HomeWidgetEditor({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [dragging, setDragging] = useState<HomeWidgetId | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const grid = useRef<HTMLUListElement>(null);
+  const { grid, glide } = useHomeGridMotion(layout);
   const handles = useRef(new Map<HomeWidgetId, HTMLButtonElement>());
   const addButton = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<HomeWidgetId | "add" | null>(layout[0]?.id ?? "add");
@@ -331,6 +339,7 @@ export function HomeWidgetEditor({
     setDragging(null);
     const index = layout.findIndex((placement) => placement.id === over?.id);
     if (dragging !== null && index !== -1 && over?.id !== dragging) {
+      glide(true);
       onLayoutChange(moveHomeWidget(layout, dragging, index));
     }
   };
@@ -345,31 +354,35 @@ export function HomeWidgetEditor({
     const index = layout.findIndex((placement) => placement.id === target);
     if (index === -1) return;
     pendingFocus.current = id;
+    glide(false);
     onLayoutChange(moveHomeWidget(layout, id, index));
     setAnnouncement(
       gt`${{ name: nameOf(id) }}, ${{ position: index + 1 }} of ${{ count: layout.length }}`,
     );
   };
-  const resize = (id: HomeWidgetId, size: HomeWidgetSize) => {
+  const resize = (id: HomeWidgetId, size: HomeWidgetSize, animate: boolean) => {
     if (layout.some((placement) => placement.id === id && placement.size === size)) return;
+    glide(animate);
     onLayoutChange(resizeHomeWidget(layout, id, size));
     setAnnouncement(gt`${{ name: nameOf(id) }}, ${{ size: m(HOME_WIDGET_SIZES[size].label) }}`);
   };
-  const remove = (id: HomeWidgetId) => {
+  const remove = (id: HomeWidgetId, animate: boolean) => {
     const index = layout.findIndex((placement) => placement.id === id);
     pendingFocus.current = (layout[index + 1] ?? layout[index - 1])?.id ?? "add";
+    glide(animate);
     onLayoutChange(removeHomeWidget(layout, id));
     setAnnouncement(gt`${{ name: nameOf(id) }} removed`);
   };
-  const add = (id: HomeWidgetId) => {
+  const add = (id: HomeWidgetId, animate: boolean) => {
     pendingFocus.current = id;
+    glide(animate);
     onLayoutChange(addHomeWidget(layout, id));
     setAnnouncement(gt`${{ name: nameOf(id) }} added`);
   };
 
   return (
     <div
-      className="flex flex-col gap-2.5"
+      className="group/customize flex flex-col gap-1.5"
       onKeyDown={(event) => {
         // A menu's own Escape arrives here through React from outside this element.
         if (
@@ -383,16 +396,21 @@ export function HomeWidgetEditor({
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <div className="flex min-w-0 flex-1 basis-64 flex-col">
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 basis-96 flex-wrap items-baseline gap-x-2">
           <h2 className="text-sm font-medium">
             <T>Customize widgets</T>
           </h2>
-          <p id={HINT_ID} className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground group-has-[[data-home-widget-handle]:focus-visible]/customize:hidden">
+            <T>Drag a heading to move a widget, or its corner to resize it.</T>
+          </p>
+          <p
+            id={HINT_ID}
+            className="hidden text-xs text-muted-foreground group-has-[[data-home-widget-handle]:focus-visible]/customize:block"
+          >
             <T>
-              Drag a heading to move a widget, or focus it and use the arrow keys.{" "}
-              <kbd className="font-mono">[</kbd> and <kbd className="font-mono">]</kbd> resize,
-              Delete removes. Saved as you go.
+              Arrow keys move, <kbd className="font-mono">[</kbd> and{" "}
+              <kbd className="font-mono">]</kbd> resize, Delete removes.
             </T>
           </p>
         </div>
@@ -400,7 +418,10 @@ export function HomeWidgetEditor({
           variant="ghost-muted"
           size="xs"
           disabled={isDefaultHomeLayout(layout)}
-          onClick={onReset}
+          onClick={(event) => {
+            glide(event.detail > 0);
+            onReset();
+          }}
         >
           <RotateCcwIcon />
           <T context="verb, restores the default widgets">Reset</T>
@@ -438,13 +459,13 @@ export function HomeWidgetEditor({
                   if (handle) handles.current.set(id, handle);
                   else handles.current.delete(id);
                 }}
-                onResize={(size) => resize(placement.id, size)}
+                onResize={(size, animate) => resize(placement.id, size, animate)}
                 onMove={(direction) => moveToward(placement.id, direction)}
-                onRemove={() => remove(placement.id)}
+                onRemove={(animate) => remove(placement.id, animate)}
               />
             ))}
             {available.length > 0 ? (
-              <li className="min-w-0">
+              <li data-home-grid-item="add" className="min-w-0">
                 <AddWidgetMenu
                   available={available}
                   onAdd={add}
@@ -464,7 +485,7 @@ export function HomeWidgetEditor({
         </SortableContext>
         <DragOverlay dropAnimation={null}>
           {dragging && DragIcon ? (
-            <div className="flex h-9 w-fit items-center gap-2 rounded-lg border bg-popover px-3 text-sm font-medium shadow-lg">
+            <div className="flex h-9 w-fit items-center gap-2 rounded-lg border bg-popover px-3 text-sm font-medium shadow-lg transition-[opacity,scale] duration-150 ease-drawer motion-reduce:transition-none starting:scale-95 starting:opacity-0">
               <DragIcon className="size-3.5 text-muted-foreground" />
               {nameOf(dragging)}
             </div>

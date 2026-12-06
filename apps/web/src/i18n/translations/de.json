@@ -12105,21 +12105,22 @@
   "f52f5689b5cb21ef": [["name"], " entfernt"],
   "5a04a155a7ba3484": [["name"], " hinzugefügt"],
   "d0938167d5133655": "Widgets anpassen",
-  "3da2f6c4a7a96538": [
-    "Ziehe eine Überschrift, um ein Widget zu verschieben, oder fokussiere sie und nutze die Pfeiltasten.",
-    " ",
+  "203743e8bd09148f": "Ziehe eine Überschrift, um ein Widget zu verschieben, oder seine Ecke, um die Größe zu ändern.",
+  "f27b83a203c0b072": [
+    "Pfeiltasten verschieben, ",
     {
       "t": "kbd",
       "i": 1,
       "c": "["
     },
-    " und ",
+    " und",
+    " ",
     {
       "t": "kbd",
       "i": 2,
       "c": "]"
     },
-    " ändern die Größe, Entf entfernt. Wird sofort gespeichert."
+    " ändern die Größe, Entf entfernt."
   ],
   "d04d3a3f4d98f969": "Zurücksetzen",
   "b23c1e2a5a13c38b": "Widget hinzufügen",

@@ -39,8 +39,12 @@ export function useDraftHeroLayoutTransition(
       typeof document !== "undefined" &&
       document.documentElement.dataset.mobileComposerRouteTransition === "true";
 
-    animationRef.current?.cancel();
-    animationRef.current = null;
+    // Only a new state ends a glide. Sending also changes the route, which holds panel motion
+    // off for a frame and runs this effect again while the composer is still on its way.
+    if (stateChanged) {
+      animationRef.current?.cancel();
+      animationRef.current = null;
+    }
     const previousComposerRect = previousComposerRectRef.current;
     if (
       stateChanged &&

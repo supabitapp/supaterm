@@ -12031,21 +12031,22 @@
   "f52f5689b5cb21ef": [["name"], " removido"],
   "5a04a155a7ba3484": [["name"], " adicionado"],
   "d0938167d5133655": "Personalizar widgets",
-  "3da2f6c4a7a96538": [
-    "Arraste um título para mover um widget, ou foque nele e use as setas.",
-    " ",
+  "203743e8bd09148f": "Arraste um título para mover um widget, ou o canto dele para redimensionar.",
+  "f27b83a203c0b072": [
+    "As setas movem, ",
     {
       "t": "kbd",
       "i": 1,
       "c": "["
     },
-    " e ",
+    " e",
+    " ",
     {
       "t": "kbd",
       "i": 2,
       "c": "]"
     },
-    " redimensionam, Delete remove. Salvo na hora."
+    " redimensionam, Delete remove."
   ],
   "d04d3a3f4d98f969": "Redefinir",
   "b23c1e2a5a13c38b": "Adicionar widget",
