@@ -386,6 +386,19 @@ describe("thread reorder connection availability", () => {
       expect.objectContaining({ action: "reorderPin", environmentId: primaryEnvironmentId }),
     ]);
   });
+
+  it("re-snoozes a thread whose queued snooze an offline markDone replaced", async () => {
+    const snoozedUntil = "2099-01-01T09:00:00.000Z";
+    const thread = makeThread({ pinnedAt: "2026-01-01T00:00:00.000Z", snoozedUntil });
+    state.shells = [thread];
+    await useThreadListActions().markThreadDone(thread);
+    // Cancelling the queued markDone also drops the snooze it replaced on the device.
+    state.shells = [{ ...thread, snoozedUntil: null }];
+    state.reopenValue = { sequence: 0, cancelledOnDevice: true };
+    await readThreadUndoNotice()!.undo();
+    expect(state.requests.map(({ action }) => action)).toEqual(["markDone", "reopen", "snooze"]);
+    expect(state.requests[2]?.input.snoozedUntil).toBe(snoozedUntil);
+  });
 });
 
 describe("thread action undo", () => {

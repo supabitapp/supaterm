@@ -2508,6 +2508,55 @@ describe("EnvironmentSupervisor HTTP origin checks", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect(
+    "keeps the live session if the HTTP origin recovers while the alternate preflight is pending",
+    () =>
+      Effect.gen(function* () {
+        const entry = entryOf(
+          tailnetRoute("bearer:tailnet-dns", "https://host.tail1234.ts.net:4001/"),
+          [tailnetRoute("bearer:tailnet-ip", "http://100.100.1.2:3773/")],
+        );
+        const originAlive = yield* Ref.make(true);
+        const preflightStarted = yield* Deferred.make<void>();
+        const finishPreflight = yield* Deferred.make<void>();
+        const harness = yield* makeHarness({
+          checkRoute: () => Effect.succeed("answered"),
+          checkHost: () =>
+            Ref.get(originAlive).pipe(Effect.map((alive) => (alive ? "answered" : "silent"))),
+          preflight: (route) =>
+            Deferred.succeed(preflightStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(finishPreflight)),
+              Effect.andThen(Clock.monotonicTimeNanos),
+              Effect.map((now): ConnectionDriver.RoutePreflight => ({
+                route,
+                prepared: preparedFor(route.target),
+                expiresAtNanos: now + 10_000_000_000n,
+              })),
+            ),
+          prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 1,
+        );
+        yield* Ref.set(originAlive, false);
+        yield* checkHttpOrigin(supervisor);
+        yield* Deferred.await(preflightStarted);
+
+        // DNS recovers before the preflight finishes: keep the working session.
+        yield* Ref.set(originAlive, true);
+        yield* Deferred.succeed(finishPreflight, undefined);
+        yield* TestClock.adjust("1 second");
+
+        expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+        expect(yield* activeRouteId(supervisor)).toBe("bearer:tailnet-dns");
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("checks the HTTP origin again once routes it learned are saved on a retry", () =>
     Effect.gen(function* () {
       const entry = entryOf(
