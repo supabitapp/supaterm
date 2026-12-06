@@ -2,7 +2,10 @@ import { useRef } from "react";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
-import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
+import {
+  dispatchHardwareKeyboardCommand,
+  useHardwareKeyboardCommand,
+} from "../../keyboard/hardwareKeyboardCommands";
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { WorkspaceHeaderActions } from "./WorkspaceHeaderActions";
@@ -15,12 +18,37 @@ import {
 import { useGT, useMessages } from "gt-react-native";
 
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
-  const messages = useMessages();
   return props.sidebar ? (
     <SidebarColumnHeader {...props} sidebar={props.sidebar} />
   ) : (
-    <WorkspaceHeaderActions filterMenu={workspaceListFilterMenu(props.filter, messages)} />
+    <PhoneListHeader {...props} />
   );
+}
+
+function PhoneListHeader(props: WorkspaceListHeaderProps) {
+  const messages = useMessages();
+  const { search } = props;
+  const searchHistory = useThreadSearchHistory(
+    (query) => {
+      search.onChangeText(query);
+      dispatchHardwareKeyboardCommand("focusSearch");
+    },
+    () => search.onChangeText(""),
+  );
+  const filter = searchHistory.menu
+    ? {
+        ...props.filter,
+        items: [
+          ...props.filter.items,
+          {
+            id: "search-history",
+            title: searchHistory.menu.title,
+            items: searchHistory.menu.items,
+          },
+        ],
+      }
+    : props.filter;
+  return <WorkspaceHeaderActions filterMenu={workspaceListFilterMenu(filter, messages)} />;
 }
 
 function SidebarColumnHeader(

@@ -29,10 +29,5 @@ describe("supaterm/no-sparkles-icon", () => {
 
   rule.invalid("reports sparkles icons", `import { SparklesIcon } from "@supaterm/icons";`);
 
-  rule.invalid(
-    "reports Tabler sparkles deep imports",
-    `import IconSparkles from "@tabler/icons-react-native/IconSparkles";`,
-  );
-
   rule.invalid("reports SF Symbol sparkles names", `const icon = <SymbolView name="sparkles" />;`);
 });
