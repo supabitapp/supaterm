@@ -1743,15 +1743,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             </span>
           ) : null;
         }
+        const compact = token.form === "compact";
         const icon = checkoutThread.worktreePath?.trim() ? (
           <ThreadWorktreeIndicator thread={checkoutThread} />
         ) : (
-          <GitBranchIcon aria-label={branch} className="size-3.5 shrink-0" />
+          <GitBranchIcon aria-label={compact ? branch : undefined} className="size-3.5 shrink-0" />
         );
-        return token.form === "compact" ? (
+        return compact ? (
           icon
         ) : (
-          <span className="flex min-w-0 items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1 overflow-hidden">
             {icon}
             <MiddleTruncate value={branch} showTitle={false} />
           </span>
