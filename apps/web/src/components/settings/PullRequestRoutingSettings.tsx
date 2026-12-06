@@ -90,58 +90,53 @@ export function PullRequestRoutingSettings({
           them. This applies only to this device.
         </T>
       </p>
-      {environments.map((environment) => {
-        const note = thisMachineLabel(environment, m);
-        return (
-          <EnvironmentRow
-            key={environment.environmentId}
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            label={environment.label}
-            status={
-              note === null ? null : <span className="text-xs text-muted-foreground">{note}</span>
+      {environments.map((environment) => (
+        <EnvironmentRow
+          key={environment.environmentId}
+          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+          label={environment.label}
+          note={thisMachineLabel(environment, m)}
+        >
+          <Select
+            items={items}
+            value={pullRequestRoutingPermissionFor(environment.entry, permissions)}
+            disabled={
+              !catalog.isReady ||
+              saving ||
+              pullRequestRoutingConnectionKey(environment.entry) === null
             }
+            onValueChange={(permission) => {
+              if (permission === null) return;
+              setSaving(true);
+              void update({ environmentId: environment.environmentId, permission }).then(
+                (result) => {
+                  setSaving(false);
+                  if (result._tag === "Failure")
+                    toastManager.add({
+                      type: "error",
+                      title: gt`Could not save pull request routing permission`,
+                    });
+                },
+              );
+            }}
           >
-            <Select
-              items={items}
-              value={pullRequestRoutingPermissionFor(environment.entry, permissions)}
-              disabled={
-                !catalog.isReady ||
-                saving ||
-                pullRequestRoutingConnectionKey(environment.entry) === null
-              }
-              onValueChange={(permission) => {
-                if (permission === null) return;
-                setSaving(true);
-                void update({ environmentId: environment.environmentId, permission }).then(
-                  (result) => {
-                    setSaving(false);
-                    if (result._tag === "Failure")
-                      toastManager.add({
-                        type: "error",
-                        title: gt`Could not save pull request routing permission`,
-                      });
-                  },
-                );
-              }}
+            <SelectTrigger
+              size="xs"
+              className="w-32"
+              aria-label={gt`${{ environment: environment.label }} pull request routing`}
             >
-              <SelectTrigger
-                size="xs"
-                className="w-32"
-                aria-label={gt`${{ environment: environment.label }} pull request routing`}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {items.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </EnvironmentRow>
-        );
-      })}
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {items.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </EnvironmentRow>
+      ))}
     </FoldedSettingsSection>
   );
 }

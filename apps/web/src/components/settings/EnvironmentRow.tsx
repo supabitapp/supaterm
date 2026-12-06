@@ -85,6 +85,7 @@ export function EnvironmentRow({
   kind,
   label,
   status,
+  note,
   subtitle,
   below,
   detail,
@@ -95,6 +96,7 @@ export function EnvironmentRow({
   readonly kind: EnvironmentMachineKind;
   readonly label: string;
   readonly status?: ReactNode;
+  readonly note?: string | null;
   readonly subtitle?: ReactNode;
   readonly below?: ReactNode;
   /** Optional full-width detail content rendered below the row. */
@@ -119,6 +121,7 @@ export function EnvironmentRow({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p className="min-w-0 truncate text-sm font-medium text-foreground">{label}</p>
           {status}
+          {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
         </div>
         {subtitle === undefined ? null : (
           <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>

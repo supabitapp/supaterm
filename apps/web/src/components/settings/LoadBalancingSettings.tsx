@@ -103,9 +103,7 @@ export function LoadBalancingSettings({
             kind={resolveEnvironmentMachineKind(environment.serverConfig)}
             label={environment.label}
             dimmed={skipped}
-            status={
-              note === null ? null : <span className="text-xs text-muted-foreground">{note}</span>
-            }
+            note={note}
           >
             <Select
               items={items}
