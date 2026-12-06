@@ -75,6 +75,16 @@ const projectKey = (project: { readonly id: ProjectId; readonly environmentId: E
 export const issueProjectKeys = (pairs: IssuesSearch["hideProjects"]): ReadonlySet<string> =>
   new Set((pairs ?? []).map((pair) => JSON.stringify(pair)));
 
+/** A server older than `excludeProjectIds` still answers for hidden projects, so answers drop them too. */
+export const withoutHiddenIssueProjects = <Row extends { readonly projectId: ProjectId }>(
+  rows: ReadonlyArray<Row>,
+  environmentId: EnvironmentId,
+  hidden: ReadonlySet<string>,
+): ReadonlyArray<Row> =>
+  hidden.size === 0
+    ? rows
+    : rows.filter((row) => !hidden.has(projectKey({ environmentId, id: row.projectId })));
+
 /**
  * Each environment leaves out its hidden projects, named from the saved pairs so a listing sent
  * before the project list loads still leaves them out. One with every project hidden is not read.

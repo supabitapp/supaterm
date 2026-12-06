@@ -15,6 +15,7 @@ import {
   type LimitPool,
   type LimitPoolMember,
   type LimitPoolWindow,
+  nextLimitRefill,
   paceRemainingPercent,
   remainingPercent,
   type ResetCreditChoice,
@@ -44,7 +45,8 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditButton, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { PaceIcon, ResetCreditButton, usePaceMark, useResetCredit } from "./UsageLimits";
+import { barColor } from "./usageProviders";
 import { T, Var, useMessages, useGT, plural, part } from "gt-react";
 
 function accountInitials(email: string): string {
@@ -566,7 +568,7 @@ function PoolWindowCard({
   readonly description?: string | undefined;
 }) {
   const m = useMessages();
-  const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+  const nextRefill = nextLimitRefill(pool, now);
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">

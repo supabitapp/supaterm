@@ -31,7 +31,7 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { InlineConfirmLabel } from "../InlineConfirm";
 import { Button } from "../ui/button";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
-import { PROVIDER_PRESENTATION } from "./usageProviders";
+import { barColor, PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { msg, T, useGT, useMessages } from "gt-react";
 
@@ -46,13 +46,6 @@ const PACE: Record<LimitPace, { readonly label: string; readonly icon: typeof Ga
     icon: TrendingDownIcon,
   },
 };
-
-export function barColor(driver: ServerProvider["driver"]): string {
-  const presentation = Object.values(PROVIDER_PRESENTATION).find(
-    (entry) => entry.driverKind === driver,
-  );
-  return presentation?.color ?? "var(--foreground)";
-}
 
 export function PaceIcon({ pace }: { readonly pace: LimitPace }) {
   const m = useMessages();

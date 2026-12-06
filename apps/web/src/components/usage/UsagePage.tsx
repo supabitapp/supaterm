@@ -16,7 +16,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { environmentIdsKey, refreshUsageLimits } from "@supaterm/client-runtime/state/usage";
+import { environmentIdsKey } from "@supaterm/client-runtime/state/usage";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -36,12 +36,16 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { resolveHour12 } from "../../timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
-import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
-import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  usageLimitsEnvironmentIds,
+  useRefreshUsageLimits,
+  useUsage,
+  type EnvironmentUsageStatus,
+} from "../../state/usage";
 import {
   enumerateDays,
   enumerateHourStarts,
@@ -258,9 +262,8 @@ export function UsagePage() {
   const presentationsWithProviders = useAtomValue(
     environmentPresentations.presentationsWithProvidersAtom,
   );
-  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
-    reportFailure: false,
-  });
+  const refreshUsageLimits = useRefreshUsageLimits();
+  const limitsEnvironmentIds = usageLimitsEnvironmentIds(presentations, selectedEnvironmentIds);
 
   const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
     environment.accessRequests.map((request) => ({
@@ -294,20 +297,7 @@ export function UsagePage() {
   };
   const refreshLimits = (automatic = false) =>
     // Settled so the timestamp still advances when a refresh throws.
-    settlePromise(() =>
-      Promise.all(
-        Array.from(presentations, ([environmentId, presentation]) => {
-          if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(environmentId)) return;
-          if (presentation.connection.phase === "connected" && presentation.serverConfig !== null) {
-            return refreshUsageLimits(
-              environmentId,
-              () => refreshProviders({ environmentId, input: { limitsOnly: true } }),
-              automatic,
-            );
-          }
-        }),
-      ),
-    ).then((result) => {
+    settlePromise(() => refreshUsageLimits(limitsEnvironmentIds, automatic)).then((result) => {
       setLimitsNow(Date.now());
       if (!AsyncResult.isSuccess(result)) throw Cause.squash(result.cause);
     });
@@ -372,15 +362,7 @@ export function UsagePage() {
       setIsRefreshing(false);
     });
   };
-  const connectedLimitsEnvironments = environmentIdsKey(
-    [...presentations].flatMap(([environmentId, presentation]) =>
-      presentation.connection.phase === "connected" &&
-      presentation.serverConfig !== null &&
-      (selectedEnvironmentIds === null || selectedEnvironmentIds.has(environmentId))
-        ? [environmentId]
-        : [],
-    ),
-  );
+  const connectedLimitsEnvironments = environmentIdsKey(limitsEnvironmentIds);
   const autoRefreshLimits = useEffectEvent(() => {
     void refreshLimits(true);
   });

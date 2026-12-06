@@ -19,6 +19,30 @@ export const HOME_WIDGETS = {
     label: msg("Pull requests"),
     description: msg("Open pull requests from your threads, with their checks."),
   },
+  reviewRequests: {
+    label: msg("Review requests"),
+    description: msg("Open pull requests waiting on your review."),
+  },
+  myPullRequests: {
+    label: msg("My pull requests"),
+    description: msg("Open pull requests you opened, with their checks."),
+  },
+  assignedIssues: {
+    label: msg("Assigned issues"),
+    description: msg("Open issues assigned to you."),
+  },
+  environments: {
+    label: msg("Environments"),
+    description: msg("Each environment's connection, load, and agents at work."),
+  },
+  usageLimits: {
+    label: msg("Usage limits"),
+    description: msg("How much of each provider's limit is left, and when it resets."),
+  },
+  spend: {
+    label: msg({ context: "money spent on agents" })`Spend`,
+    description: msg("Estimated cost and tokens today and over the last seven days."),
+  },
 } as const;
 
 export type HomeWidgetId = keyof typeof HOME_WIDGETS;

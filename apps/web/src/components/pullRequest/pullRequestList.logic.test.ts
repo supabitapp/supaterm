@@ -12,6 +12,7 @@ import {
   pullRequestQuickActions,
   filterPullRequestsByInvolvement,
   findProjectForRepository,
+  findLinkedProject,
   matchesPullRequestFilters,
   matchesPullRequestQuery,
   mergePullRequestLists,
@@ -364,6 +365,19 @@ describe('who "I" am, per server', () => {
         (row) => row.number,
       ),
     ).toEqual([1]);
+  });
+});
+
+describe("the project a link names", () => {
+  it("is found on a server the list is not scoped to", () => {
+    const projects = [
+      { id: "project-1", environmentId: ENV_1 },
+      { id: "project-1", environmentId: ENV_2 },
+      { id: "project-2", environmentId: ENV_2 },
+    ];
+    const listed = projects.filter((project) => project.environmentId === ENV_1);
+    expect(findLinkedProject(listed, projects, ENV_2, "project-2")?.environmentId).toBe(ENV_2);
+    expect(findLinkedProject(listed, projects, null, "project-1")?.environmentId).toBe(ENV_1);
   });
 });
 

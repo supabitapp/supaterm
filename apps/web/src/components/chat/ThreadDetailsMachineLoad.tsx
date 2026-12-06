@@ -1,13 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentId,
-  type HostPressureLevel,
-  worstHostPressureLevel,
-} from "@supaterm/contracts";
+import type { EnvironmentId, HostPressureLevel } from "@supaterm/contracts";
 import { useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
+import { loadPercent, processorPressureLevel } from "../../lib/hostLoad";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -18,8 +15,6 @@ type UsageTone = "error" | "warning" | null;
 
 const toneOf = (level: HostPressureLevel | undefined): UsageTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
-
-const percent = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
 export function ThreadDetailsMachineLoad({
   environmentId,
@@ -43,10 +38,7 @@ export function ThreadDetailsMachineLoad({
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const diskFree = snapshot.diskFreeBytes ?? null;
   const diskTotal = snapshot.diskTotalBytes ?? null;
-  const cpuTone =
-    pressure === undefined
-      ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+  const cpuTone = pressure === undefined ? null : toneOf(processorPressureLevel(pressure));
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -57,12 +49,12 @@ export function ThreadDetailsMachineLoad({
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         <UsageRow
           label={gt({ context: "machine load row label" })`CPU`}
-          fill={snapshot.cpuUtilization === null ? null : percent(snapshot.cpuUtilization)}
+          fill={snapshot.cpuUtilization === null ? null : loadPercent(snapshot.cpuUtilization)}
           tone={cpuTone}
           value={
             snapshot.cpuUtilization === null
               ? gt`Unavailable`
-              : `${percent(snapshot.cpuUtilization)}%`
+              : `${loadPercent(snapshot.cpuUtilization)}%`
           }
           tooltip={
             <span className="text-foreground">
@@ -75,7 +67,9 @@ export function ThreadDetailsMachineLoad({
         <UsageRow
           label={gt({ context: "machine load row label" })`Memory`}
           fill={
-            snapshot.totalMemoryBytes > 0 ? percent(usedMemory / snapshot.totalMemoryBytes) : null
+            snapshot.totalMemoryBytes > 0
+              ? loadPercent(usedMemory / snapshot.totalMemoryBytes)
+              : null
           }
           tone={toneOf(pressure?.memory)}
           value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
@@ -90,7 +84,7 @@ export function ThreadDetailsMachineLoad({
         {diskFree !== null && diskTotal !== null && diskTotal > 0 ? (
           <UsageRow
             label={gt({ context: "machine load row label" })`Disk`}
-            fill={percent((diskTotal - diskFree) / diskTotal)}
+            fill={loadPercent((diskTotal - diskFree) / diskTotal)}
             tone={toneOf(pressure?.disk)}
             value={gt`${{ free: formatBytes(diskFree) }} free`}
             tooltip={

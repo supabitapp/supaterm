@@ -712,6 +712,9 @@ export function samePullRequestListCursors(
   );
 }
 
+/** One page of a listing. Readers that ask for the same page share one answer. */
+export const PULL_REQUEST_LIST_PAGE_SIZE = 99;
+
 /** Project errors do not count: the priority reads cover the same projects and are skipped here. */
 export function pullRequestListAnsweredEmpty(view: {
   readonly data: MergedPullRequestList | null;
@@ -752,6 +755,24 @@ export function findScopedProject<
     return matches.length === 1 ? matches[0] : undefined;
   }
   return matches.find((project) => project.environmentId === environmentId);
+}
+
+/**
+ * The project a link names. A link carries its own server, so a list scoped to another one must
+ * not hide it. The list's own projects answer first, which keeps a bare id unambiguous.
+ */
+export function findLinkedProject<
+  Project extends { readonly id: string; readonly environmentId: string },
+>(
+  listed: ReadonlyArray<Project>,
+  known: ReadonlyArray<Project>,
+  environmentId: string | null | undefined,
+  projectId: string | undefined,
+): Project | undefined {
+  return (
+    findScopedProject(listed, environmentId, projectId) ??
+    findScopedProject(known, environmentId, projectId)
+  );
 }
 
 export function resolveQueryEnvironmentIds<Id extends string>(

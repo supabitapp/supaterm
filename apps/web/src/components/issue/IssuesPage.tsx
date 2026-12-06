@@ -70,7 +70,12 @@ import {
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
-import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
+import {
+  issueFilterProjects,
+  issueListTargets,
+  issueProjectKeys,
+  withoutHiddenIssueProjects,
+} from "./issuesSearch.logic";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
@@ -323,7 +328,6 @@ export function IssuesPage() {
   // would be, and each tracker's rows carry on from their own cursors.
   // The server names every tracker so the menu can switch hosts, but reads only the chosen one.
   const chosenHost = search.host?.toLowerCase();
-  // A server older than `excludeProjectIds` still answers for hidden projects.
   const shown =
     chosenHost || hiddenProjects.size > 0
       ? new Map(
@@ -331,26 +335,13 @@ export function IssuesPage() {
             environmentId,
             {
               ...page,
-              entries: page.entries.filter(
-                (entry) =>
-                  !hiddenProjects.has(
-                    pullRequestProjectKey({ environmentId, id: entry.projectId }),
-                  ),
-              ),
-              errors: page.errors.filter(
-                (error) =>
-                  !hiddenProjects.has(
-                    pullRequestProjectKey({ environmentId, id: error.projectId }),
-                  ),
-              ),
+              entries: withoutHiddenIssueProjects(page.entries, environmentId, hiddenProjects),
+              errors: withoutHiddenIssueProjects(page.errors, environmentId, hiddenProjects),
               answer: {
                 ...page.answer,
-                scopes: page.answer.scopes?.filter(
-                  (scope) =>
-                    !hiddenProjects.has(
-                      pullRequestProjectKey({ environmentId, id: scope.projectId }),
-                    ),
-                ),
+                scopes:
+                  page.answer.scopes &&
+                  withoutHiddenIssueProjects(page.answer.scopes, environmentId, hiddenProjects),
                 trackers: chosenHost
                   ? page.answer.trackers.filter(
                       (tracker) => tracker.host.toLowerCase() === chosenHost,

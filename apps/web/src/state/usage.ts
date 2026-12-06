@@ -10,7 +10,11 @@ import {
   type UsageProviderKind,
   type UsageSummaryInput,
 } from "@supaterm/contracts";
-import { refreshUsage, usageSummaryInput } from "@supaterm/client-runtime/state/usage";
+import {
+  refreshUsage,
+  refreshUsageLimits,
+  usageSummaryInput,
+} from "@supaterm/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
@@ -23,6 +27,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
+import { useAtomCommand } from "./use-atom-command";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 
@@ -280,4 +285,38 @@ export function useUsage(
     isPartial: answeredCount > 0 && stillReporting > 0,
     refresh,
   };
+}
+
+/** The environments that can report provider limits now: connected, with their settings loaded. */
+export function usageLimitsEnvironmentIds(
+  presentations: ReadonlyMap<
+    EnvironmentId,
+    { readonly connection: { readonly phase: string }; readonly serverConfig: unknown }
+  >,
+  only: ReadonlySet<EnvironmentId> | null = null,
+): ReadonlyArray<EnvironmentId> {
+  return [...presentations].flatMap(([environmentId, presentation]) =>
+    presentation.connection.phase === "connected" &&
+    presentation.serverConfig !== null &&
+    (only === null || only.has(environmentId))
+      ? [environmentId]
+      : [],
+  );
+}
+
+/** Asks environments for fresh provider limits. An automatic ask is throttled per environment. */
+export function useRefreshUsageLimits() {
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  return (environmentIds: ReadonlyArray<EnvironmentId>, automatic = false) =>
+    Promise.all(
+      environmentIds.map((environmentId) =>
+        refreshUsageLimits(
+          environmentId,
+          () => refreshProviders({ environmentId, input: { limitsOnly: true } }),
+          automatic,
+        ),
+      ),
+    );
 }

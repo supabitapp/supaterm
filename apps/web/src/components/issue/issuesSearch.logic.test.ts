@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts";
 
-import { issueListTargets } from "./issuesSearch.logic";
+import {
+  issueListTargets,
+  issueProjectKeys,
+  withoutHiddenIssueProjects,
+} from "./issuesSearch.logic";
 
 describe("issueListTargets", () => {
   it("leaves hidden projects out and skips an environment with every project hidden", () => {
@@ -30,5 +34,15 @@ describe("issueListTargets", () => {
       { environmentId: laptop, input },
       { environmentId: vps, input },
     ]);
+  });
+});
+
+describe("withoutHiddenIssueProjects", () => {
+  it("drops the rows an older server still returns for a hidden project", () => {
+    const laptop = EnvironmentId.make("laptop");
+    const hidden = issueProjectKeys([[laptop, ProjectId.make("api")]]);
+    const rows = [{ projectId: ProjectId.make("api") }, { projectId: ProjectId.make("web") }];
+    expect(withoutHiddenIssueProjects(rows, laptop, hidden)).toEqual([{ projectId: "web" }]);
+    expect(withoutHiddenIssueProjects(rows, EnvironmentId.make("vps"), hidden)).toEqual(rows);
   });
 });

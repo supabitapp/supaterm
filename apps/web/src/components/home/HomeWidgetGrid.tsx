@@ -7,10 +7,9 @@ import {
 import { useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
-import { useHomeThreadGroups } from "./HomeThreadGroups";
 import { HomeWidgetBody } from "./HomeWidgetBody";
-import { HomeWidgetCard, HomeWidgetCount } from "./HomeWidgetCard";
-import { HOME_WIDGET_VIEWS } from "./homeWidgetViews";
+import { HomeWidgetCard } from "./HomeWidgetCard";
+import { HOME_WIDGET_ICONS } from "./homeWidgetIcons";
 
 // Rows fill in order, never densely: a widget that jumped ahead to fill a gap would sit
 // somewhere its place in the layout, and so its move buttons and tab order, does not say.
@@ -34,20 +33,18 @@ export function homeWidgetSpanClassName(size: HomeWidgetSize) {
 
 export function HomeWidgetGrid({ layout }: { readonly layout: HomeLayout }) {
   const m = useMessages();
-  const groups = useHomeThreadGroups();
   return (
     <ul className={HOME_GRID_CLASS}>
       {layout.map(({ id, size }) => {
-        const { Icon, countTone } = HOME_WIDGET_VIEWS[id];
         const titleId = `home-widget-${id}`;
         return (
           <li key={id} className={homeWidgetSpanClassName(size)}>
             <HomeWidgetCard.Root aria-labelledby={titleId}>
               <HomeWidgetCard.Header>
-                <HomeWidgetCard.Title id={titleId} icon={Icon}>
+                <HomeWidgetCard.Title id={titleId} icon={HOME_WIDGET_ICONS[id]}>
                   {m(HOME_WIDGETS[id].label)}
                 </HomeWidgetCard.Title>
-                <HomeWidgetCount value={groups[id].length} tone={countTone} />
+                <HomeWidgetCard.CountSlot />
               </HomeWidgetCard.Header>
               <HomeWidgetCard.Body>
                 <HomeWidgetBody id={id} />

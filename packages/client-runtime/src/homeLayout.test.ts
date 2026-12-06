@@ -42,8 +42,8 @@ describe("home layout", () => {
   it("removes a widget and offers it again", () => {
     const removed = removeHomeWidget(DEFAULT_HOME_LAYOUT, "working");
     expect(ids(removed)).not.toContain("working");
-    expect(availableHomeWidgets(DEFAULT_HOME_LAYOUT)).toEqual([]);
-    expect(availableHomeWidgets(removed)).toEqual(["working"]);
+    expect(availableHomeWidgets(DEFAULT_HOME_LAYOUT)).not.toContain("working");
+    expect(availableHomeWidgets(removed)[0]).toBe("working");
 
     const added = addHomeWidget(removed, "working");
     expect(ids(added).at(-1)).toBe("working");

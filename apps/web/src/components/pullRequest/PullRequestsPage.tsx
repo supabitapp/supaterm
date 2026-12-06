@@ -34,6 +34,7 @@ import {
   mergePullRequestDiffStats,
   pullRequestDiffStatKey,
   pullRequestEntryKey,
+  PULL_REQUEST_LIST_PAGE_SIZE,
   pullRequestListAnsweredEmpty,
   rankPullRequestMatches,
   pullRequestStatsRefreshBatches,
@@ -161,7 +162,7 @@ function getShortcutContext() {
  * its "is there more" probe, and GitHub serves a hundred per request — so asking for ninety-nine
  * costs one round trip where a hundred costs two.
  */
-const PAGE_SIZE = 99;
+const PAGE_SIZE = PULL_REQUEST_LIST_PAGE_SIZE;
 const MAX_PAGE_SIZE = 500;
 const EMPTY_VIEWERS: PullRequestListResult["viewers"] = {};
 const EMPTY_PARTITIONS: PullRequestPartitionsSnapshot = { authored: [], reviewing: [] };

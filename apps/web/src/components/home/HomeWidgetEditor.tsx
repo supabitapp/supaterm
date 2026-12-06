@@ -47,7 +47,7 @@ import {
 import { HomeWidgetBody } from "./HomeWidgetBody";
 import { HomeWidgetCard } from "./HomeWidgetCard";
 import { HOME_GRID_CLASS, homeWidgetSpanClassName } from "./HomeWidgetGrid";
-import { HOME_WIDGET_VIEWS } from "./homeWidgetViews";
+import { HOME_WIDGET_ICONS } from "./homeWidgetIcons";
 
 /** The pressed button's item is about to leave its list; its neighbor's button takes focus. */
 function focusNeighbor(button: HTMLElement) {
@@ -180,7 +180,7 @@ export function HomeWidgetEditor({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [dragging, setDragging] = useState<HomeWidgetId | null>(null);
   const available = availableHomeWidgets(layout);
-  const DragIcon = dragging ? HOME_WIDGET_VIEWS[dragging].Icon : null;
+  const DragIcon = dragging ? HOME_WIDGET_ICONS[dragging] : null;
 
   const handleDragStart = ({ active }: DragStartEvent) => {
     setDragging(layout.find((placement) => placement.id === active.id)?.id ?? null);
@@ -240,7 +240,7 @@ export function HomeWidgetEditor({
         ) : (
           <ul className="grid gap-2 @xl/home:grid-cols-2">
             {available.map((id) => {
-              const { Icon } = HOME_WIDGET_VIEWS[id];
+              const Icon = HOME_WIDGET_ICONS[id];
               const name = m(HOME_WIDGETS[id].label);
               return (
                 <li

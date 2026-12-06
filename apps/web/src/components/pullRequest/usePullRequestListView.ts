@@ -27,6 +27,7 @@ import {
   pullRequestEntryViewer,
   pullRequestEnvironmentSetKey,
   pullRequestHostActions,
+  findLinkedProject,
   pullRequestProjectRefKey,
   resolveProjectScope,
   resolveQueryEnvironmentIds,
@@ -121,11 +122,24 @@ export function usePullRequestScope(
           scopedProjectId,
           scopedEnvironmentId,
         });
-  const linkedProjectId = resolveProjectScope(search.selectedProjectId, projects, projectsKnown);
+  const linkableProjects = allProjects.filter(
+    (project) =>
+      !project.isScratch &&
+      capableEnvironments.some(
+        (environment) => environment.environmentId === project.environmentId,
+      ),
+  );
+  const linkedProjectId = resolveProjectScope(
+    search.selectedProjectId,
+    linkableProjects,
+    projectsKnown,
+  );
   const selectedProject =
-    linkedProjectId === undefined && search.repository !== undefined
-      ? projectForRepository
-      : findScopedProject(projects, selectedEnvironmentId, linkedProjectId ?? scopedProjectId);
+    linkedProjectId !== undefined
+      ? findLinkedProject(projects, linkableProjects, selectedEnvironmentId, linkedProjectId)
+      : search.repository !== undefined
+        ? projectForRepository
+        : findScopedProject(projects, selectedEnvironmentId, scopedProjectId);
   const queryEnvironmentIds = resolveQueryEnvironmentIds(
     environmentIds,
     projects,

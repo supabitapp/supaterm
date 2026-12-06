@@ -386,6 +386,11 @@ function hasDuplicateCursorTotal(pool: LimitPool): boolean {
   );
 }
 
+/** The next reset that gives the pool something back. */
+export function nextLimitRefill(window: Pick<LimitPoolWindow, "resets">, now: number) {
+  return window.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+}
+
 export function displayLimitWindows(pool: LimitPool) {
   if (pool.driver === "antigravity") {
     return [...pool.windows].sort(

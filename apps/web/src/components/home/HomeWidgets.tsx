@@ -68,7 +68,7 @@ export function HomeWidgets() {
           </Button>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+      <div data-home-scroller="" className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
         <div className="@container/home">
           <Suspense fallback={null}>
             <HomeWidgetsContent layout={layout} editing={editing} onLayoutChange={setLayout} />

@@ -1,8 +1,25 @@
-import type { ComponentProps, ComponentType } from "react";
+import {
+  type ComponentProps,
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  use,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 
+import { observeIntersection } from "../../lib/observeIntersection";
 import { cn } from "../../lib/utils";
 
-function Root({ className, ...props }: ComponentProps<"section">) {
+// A body owns its data, so it also owns the number in its card's heading. The card hands it the
+// heading's slot to render that number into.
+const CountSlotContext = createContext<{
+  readonly slot: HTMLElement | null;
+  readonly setSlot: (slot: HTMLElement | null) => void;
+}>({ slot: null, setSlot: () => {} });
+
+function Root({ className, children, ...props }: ComponentProps<"section">) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <section
       className={cn(
@@ -10,7 +27,9 @@ function Root({ className, ...props }: ComponentProps<"section">) {
         className,
       )}
       {...props}
-    />
+    >
+      <CountSlotContext value={{ slot, setSlot }}>{children}</CountSlotContext>
+    </section>
   );
 }
 
@@ -36,26 +55,71 @@ function Title({
   );
 }
 
-function Body({ className, ...props }: ComponentProps<"div">) {
+function CountSlot() {
+  const { setSlot } = use(CountSlotContext);
+  return <span ref={setSlot} className="contents" />;
+}
+
+const OVERSCAN_PX = 200;
+
+function isNear(element: Element, scroller: Element | null) {
+  const { top, bottom } = scroller?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+  const rect = element.getBoundingClientRect();
+  return rect.top < bottom + OVERSCAN_PX && rect.bottom > top - OVERSCAN_PX;
+}
+
+/** Mounts its children only while the card is on screen, so a widget out of view reads nothing. */
+function Body({ className, children, ...props }: ComponentProps<"div">) {
+  const [onScreen, setOnScreen] = useState(false);
+  const watch = (element: HTMLDivElement | null) => {
+    if (element === null) return undefined;
+    // A margin on the viewport is clipped by the page's own scroller, so it is the root.
+    const root = element.closest("[data-home-scroller]");
+    // The observer's first answer comes a frame late, which would paint every card empty once.
+    setOnScreen(isNear(element, root));
+    // Leaving would drop the reader's focus and their place in a list they scrolled, so it stays.
+    const held = () => element.contains(document.activeElement) || element.scrollTop > 0;
+    return observeIntersection(element, (entry) => setOnScreen(entry.isIntersecting || held()), {
+      root,
+      rootMargin: `${OVERSCAN_PX}px 0px`,
+    });
+  };
   return (
+    // A tab stop, so the keyboard reaches a card whose rows are not mounted yet and can scroll one.
     <div
-      className={cn("@container/home-widget min-h-0 flex-1 overflow-y-auto px-1 pb-1", className)}
+      ref={watch}
+      tabIndex={0}
+      className={cn(
+        "@container/home-widget min-h-0 flex-1 overflow-y-auto rounded-b-xl px-1 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        className,
+      )}
       {...props}
-    />
+    >
+      {onScreen ? children : null}
+    </div>
   );
 }
 
-export const HomeWidgetCard = { Root, Header, Title, Body };
+export const HomeWidgetCard = { Root, Header, Title, CountSlot, Body };
 
-export function HomeWidgetCount({
+export const HOME_WIDGET_ROW_CLASS =
+  "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/** A row's second fact, shown once the card is wide enough to keep the first readable. */
+export const HOME_WIDGET_ROW_DETAIL_CLASS =
+  "hidden max-w-40 shrink truncate text-xs text-muted-foreground @sm/home-widget:inline";
+
+/** The number in the card's heading. Renders nothing where the card shows no count. */
+function HomeWidgetCount({
   value,
-  tone,
+  tone = "default",
 }: {
   readonly value: number;
-  readonly tone: "default" | "attention";
+  readonly tone: "default" | "attention" | undefined;
 }) {
-  if (value === 0) return null;
-  return (
+  const { slot } = use(CountSlotContext);
+  if (slot === null || value === 0) return null;
+  return createPortal(
     <span
       className={cn(
         "shrink-0 rounded-sm px-1 text-xs tabular-nums",
@@ -65,6 +129,47 @@ export function HomeWidgetCount({
       )}
     >
       {value}
-    </span>
+    </span>,
+    slot,
+  );
+}
+
+/** A widget's rows and how many there are. `notice` says what the rows leave out. */
+export function HomeWidgetList({
+  count,
+  tone,
+  notice,
+  children,
+}: {
+  readonly count: number;
+  readonly tone?: "default" | "attention";
+  readonly notice?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      <HomeWidgetCount value={count} tone={tone} />
+      <ul className="flex flex-col">{children}</ul>
+      {notice ? <p className="px-2 py-1 text-xs text-muted-foreground">{notice}</p> : null}
+    </>
+  );
+}
+
+/** `action` is the way out of a body with nothing to list, or one that cannot be read. */
+export function HomeWidgetEmpty({
+  title,
+  hint,
+  action,
+}: {
+  readonly title: ReactNode;
+  readonly hint?: ReactNode;
+  readonly action?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-0.5 px-4 pb-2 text-center">
+      <p className="text-sm font-medium">{title}</p>
+      {hint ? <p className="text-xs text-balance text-muted-foreground">{hint}</p> : null}
+      {action ? <div className="mt-1.5">{action}</div> : null}
+    </div>
   );
 }
