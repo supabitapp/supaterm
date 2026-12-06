@@ -157,9 +157,7 @@ const make = Effect.gen(function* () {
     const completedAt = yield* Clock.currentTimeMillis;
     yield* fs.writeFileString(compactedAtPath, String(completedAt)).pipe(Effect.ignore);
   }).pipe(
-    Effect.catch((cause) =>
-      Effect.logWarning("Orchestration history compaction failed", { cause }),
-    ),
+    Effect.catch((cause) => Effect.logWarning("Orchestration history pruning failed", { cause })),
   );
   const lastCompactedAt = yield* fs.readFileString(compactedAtPath).pipe(
     Effect.map(Number),

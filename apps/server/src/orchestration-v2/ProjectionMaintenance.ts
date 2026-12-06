@@ -174,6 +174,9 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
               WHEN event.application_event_version = 1 THEN 0
               -- The replay oracle derives the thread set from thread.created; thread resume reads it.
               WHEN event.event_type = 'thread.created' THEN 0
+              -- A retried launch replays its claim and reads run.created to tell whether the claim
+              -- started the run; without it the retry would dispatch the first message again.
+              WHEN event.event_type = 'run.created' THEN 0
               -- Codex usage history reads the selection a run attempt started with.
               WHEN event.event_type = 'run.updated'
                 AND json_extract(event.payload_json, '$.status') = 'running' THEN 0

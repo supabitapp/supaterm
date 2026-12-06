@@ -228,7 +228,12 @@ function subagentEvents(
   ] satisfies ReadonlyArray<OrchestrationV2DomainEvent>;
 }
 
-const insertRunningRunUpdate = (threadId: ThreadId) =>
+const insertRunEvent = (
+  threadId: ThreadId,
+  eventId: string,
+  eventType: "run.created" | "run.updated",
+  payload: string,
+) =>
   Effect.flatMap(
     SqlClient.SqlClient,
     (sql) => sql<{ readonly sequence: number }>`
@@ -236,9 +241,9 @@ const insertRunningRunUpdate = (threadId: ThreadId) =>
         event_id, aggregate_kind, stream_id, stream_version, event_type,
         occurred_at, actor_kind, payload_json, metadata_json, application_event_version
       ) VALUES (
-        'event:prune:run-running', 'thread', ${threadId},
+        ${eventId}, 'thread', ${threadId},
         (SELECT MAX(stream_version) + 1 FROM orchestration_events WHERE stream_id = ${threadId}),
-        'run.updated', '2026-11-01T00:00:00.000Z', 'server', '{"status":"running"}', '{}', 2
+        ${eventType}, '2026-11-01T00:00:00.000Z', 'server', ${payload}, '{}', 2
       ) RETURNING sequence
     `,
   );
@@ -265,7 +270,13 @@ it.effect("prunes events the projections cover once the retained day has passed"
       yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[0], revision)] });
     }
     yield* sink.write({ events: subagentEvents(threadId, now, 0) });
-    yield* insertRunningRunUpdate(threadId);
+    yield* insertRunEvent(threadId, "event:prune:run-created", "run.created", "{}");
+    yield* insertRunEvent(
+      threadId,
+      "event:prune:run-running",
+      "run.updated",
+      '{"status":"running"}',
+    );
     yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[1], 0)] });
 
     // The first pass only marks the head; nothing is a day old yet.
@@ -287,6 +298,7 @@ it.effect("prunes events the projections cover once the retained day has passed"
       "event:turn-item-compaction:thread",
       "event:turn-item-compaction:subagent:0",
       "event:turn-item-compaction:subagent-item:0",
+      "event:prune:run-created",
       "event:prune:run-running",
       "event:turn-item-compaction:subagent:repeat",
       "event:turn-item-compaction:subagent-item:repeat",

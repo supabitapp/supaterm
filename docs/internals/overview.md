@@ -73,7 +73,8 @@ maintenance pass and `supaterm doctor` repair runs
 [ProjectionMaintenance](../../apps/server/src/orchestration-v2/ProjectionMaintenance.ts), which
 deletes events the projections cover once they are more than a day old, so projections cannot be
 rebuilt from the log. It keeps each stream's newest event (high-water marks, stream versions,
-snapshot sequences), `thread.created`, every `running` run update (Codex usage history reads the
+snapshot sequences), `thread.created`, `run.created` (a retried launch reads it to tell whether
+its claim started the run), every `running` run update (Codex usage history reads the
 first of each attempt), prompt anchors that retained subagent rows reference, and v1 rows, which
 no projection covers. A thread
 client whose cursor is below both its thread's newest event and the recorded pruned-through

@@ -174,8 +174,8 @@ Downloads, it may need Full Disk Access for the `supaterm` executable listed in
 ## Internal history
 
 Supaterm records every change to a thread in an internal history. While it
-runs, it removes history older than a day, so the database stops growing. Your
-conversations, diffs and checkpoints are kept.
+runs, it removes history older than a day, so that history no longer grows
+without limit. Your conversations, diffs and checkpoints are kept.
 
 - Removal starts about a day after you update, and at least the last day of
   history always stays.
@@ -183,9 +183,8 @@ conversations, diffs and checkpoints are kept.
   It would show incomplete threads to clients that reconnect. Do not downgrade
   after that point.
 - If you turned on **Delete history older than a day** in an earlier version,
-  Supaterm left a copy of the database named `statev2-before-pruning.sqlite`
-  in the `userdata` folder of the data directory. Delete it once you no longer
-  need it.
+  the `userdata` folder of the data directory may hold a copy of the database
+  named `statev2-before-pruning.sqlite`. Delete it once you no longer need it.
 - The freed space stays inside the database file until it shrinks, on its own
   or after the repair below.
 
