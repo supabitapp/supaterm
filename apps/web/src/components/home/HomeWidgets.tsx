@@ -15,8 +15,8 @@ const HomeWidgetsContent = lazy(() => import("./HomeWidgetsContent"));
 
 /**
  * The widgets under the composer of a new thread. `data-home-widgets` tells the hero what sits
- * under the composer: `grid` moves the composer up to make room, and either value keeps a notice
- * in flow so it cannot cover what is here.
+ * under the composer: `grid` lets the hero scroll, since the composer stays in the middle and the
+ * grid runs past the fold, and either value keeps a notice in flow so it cannot cover what is here.
  */
 export function HomeWidgets() {
   const gt = useGT();
@@ -29,7 +29,7 @@ export function HomeWidgets() {
     return (
       <div
         data-home-widgets="add"
-        className="pointer-events-auto flex justify-center [@media(max-height:34rem)]:hidden"
+        className="pointer-events-auto flex shrink-0 justify-center [@media(max-height:34rem)]:hidden"
       >
         <Button variant="ghost-muted" size="xs" onClick={() => setEditing(true)}>
           <PlusIcon />
@@ -42,9 +42,9 @@ export function HomeWidgets() {
     <section
       data-home-widgets="grid"
       aria-label={gt`Widgets`}
-      className="pointer-events-auto mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col [@media(max-height:34rem)]:hidden"
+      className="pointer-events-auto mx-auto w-full max-w-5xl shrink-0 px-4 pb-10 sm:px-6 [@media(max-height:34rem)]:hidden"
     >
-      <div className="flex shrink-0 items-center justify-end gap-1 px-4 pb-1.5 sm:px-6">
+      <div className="flex items-center justify-end gap-1 pb-1.5">
         {editing ? (
           <>
             <Button
@@ -68,12 +68,10 @@ export function HomeWidgets() {
           </Button>
         )}
       </div>
-      <div data-home-scroller="" className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
-        <div className="@container/home">
-          <Suspense fallback={null}>
-            <HomeWidgetsContent layout={layout} editing={editing} onLayoutChange={setLayout} />
-          </Suspense>
-        </div>
+      <div className="@container/home">
+        <Suspense fallback={null}>
+          <HomeWidgetsContent layout={layout} editing={editing} onLayoutChange={setLayout} />
+        </Suspense>
       </div>
     </section>
   );

@@ -4128,11 +4128,14 @@ export default function ChatView(props: ChatViewProps) {
                   ref={attachComposerOverlayElement}
                   inert={isRevertingCheckpoint}
                   data-chat-composer-overlay="true"
-                  className={
+                  data-home-scroller=""
+                  className={cn(
+                    // The hero scrolls once widgets sit under the composer, which stays centered.
+                    "scrollbar-gutter-both",
                     isDraftHeroState
-                      ? "group/draft-hero pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:before:basis-[max(1rem,calc(12%-2rem))]"
-                      : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
-                  }
+                      ? "group/draft-hero pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))] [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:pointer-events-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:overflow-y-auto [@media(min-height:34.01rem)]:has-[[data-home-widgets=grid]]:before:shrink-0"
+                      : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
+                  )}
                 >
                   <div
                     ref={draftHeroTransitionGroupRef}
