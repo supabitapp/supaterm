@@ -33,7 +33,6 @@ export function useDraftHeroLayoutTransition(
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the committed composer rect and starts a FLIP Web Animation before paint
   useLayoutEffect(() => {
     const transitionGroup = transitionGroupRef.current;
-    const nextComposerRect = measureComposerSurface(composerAnchorRef.current);
     const stateChanged = previousStateRef.current !== isDraftHeroState;
     const mobileComposerTransitionActive =
       typeof document !== "undefined" &&
@@ -45,6 +44,9 @@ export function useDraftHeroLayoutTransition(
       animationRef.current?.cancel();
       animationRef.current = null;
     }
+    // A rect read during a glide carries the glide's offset, so it is not where the composer rests.
+    const gliding = animationRef.current !== null;
+    const nextComposerRect = measureComposerSurface(composerAnchorRef.current);
     const previousComposerRect = previousComposerRectRef.current;
     if (
       stateChanged &&
@@ -78,7 +80,7 @@ export function useDraftHeroLayoutTransition(
       }
     }
     previousStateRef.current = isDraftHeroState;
-    previousComposerRectRef.current = nextComposerRect;
+    if (!gliding) previousComposerRectRef.current = nextComposerRect;
   }, [animationDurationMs, animationsActive, isDraftHeroState]);
 
   return {
