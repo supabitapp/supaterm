@@ -784,7 +784,7 @@ it.effect("a purge already under way leaves a re-imported deleted thread its his
     // The sweep has selected the thread and removed its first batch when the import runs.
     const importer = yield* makeImporter([session]);
     let results: ReadonlyArray<{ readonly importedCount: number }> = [];
-    yield* maintenance.compactEventStore(
+    yield* maintenance.pruneEventStore(
       Effect.suspend(() =>
         results.length > 0
           ? Effect.void

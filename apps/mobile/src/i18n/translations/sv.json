@@ -9345,13 +9345,6 @@
   "cc219dda86f357ab": "Återuppta avbrutna trådar efter en uppdatering eller omstart.",
   "ed2b58aa84b4ca1c": "Håll vaken medan agenter arbetar",
   "6422aaf10e826a7a": "Hindra datorn från att gå i viloläge medan agenter arbetar. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
-  "2fce325185fadff8": "Historik",
-  "e48ccf669024b0f7": "Ta bort historik som är äldre än en dag",
-  "8bf92614aa83145a": [
-    "Behåller alla konversationer. Säkerhetskopierar databasen en gång och tar sedan bort intern historik som är äldre än en dag. Äldre versioner av ",
-    ["product"],
-    " kan inte använda databasen efteråt."
-  ],
   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
   "2e07ac73a545eb58": "Valda miljöer använder olika värden",
   "3c65f5fcf5915911": "Blandat",
@@ -11601,20 +11594,6 @@
   "fd75e79dc12ef8db": "Avinstallerar…",
   "f8e1716121f62896": "Avinstallera",
   "b58b115c32c04e00": "Försök igen med de valda miljöerna.",
-  "533a460e5f9b9767": [
-    "Inget raderades på ",
-    ["environment"],
-    ": den engångsvisa säkerhetskopian behöver ",
-    ["needed"],
-    " ledigt diskutrymme, och ",
-    ["free"],
-    " är ledigt."
-  ],
-  "54f1819e0850e965": [
-    "Inget raderades på ",
-    ["environment"],
-    ": den engångsvisa säkerhetskopian misslyckades. Serverloggen har detaljerna."
-  ],
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Vad ska agenten göra varje gång?",
   "3c6e7b02cb4c62de": "Prompt",

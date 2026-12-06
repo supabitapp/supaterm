@@ -17,7 +17,6 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
@@ -270,10 +269,7 @@ it.effect("prunes events the projections cover once the retained day has passed"
     yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[1], 0)] });
 
     // The first pass only marks the head; nothing is a day old yet.
-    assert.equal(
-      (yield* maintenance.pruneEventStore({ backUp: Effect.void })).deletedEventCount,
-      0,
-    );
+    assert.equal((yield* maintenance.pruneEventStore()).deletedEventCount, 0);
     const markedThrough = yield* eventStore.latestSequence();
 
     // Repeating prompt A borrows it from the anchors written before the mark.
@@ -283,15 +279,9 @@ it.effect("prunes events the projections cover once the retained day has passed"
     const projection = yield* projections.getThreadProjection(threadId);
 
     yield* TestClock.adjust("23 hours");
-    assert.equal(
-      (yield* maintenance.pruneEventStore({ backUp: Effect.void })).deletedEventCount,
-      0,
-    );
+    assert.equal((yield* maintenance.pruneEventStore()).deletedEventCount, 0);
     yield* TestClock.adjust("1 hour");
-    assert.equal(
-      (yield* maintenance.pruneEventStore({ backUp: Effect.void })).deletedEventCount,
-      4,
-    );
+    assert.equal((yield* maintenance.pruneEventStore()).deletedEventCount, 4);
 
     assert.deepEqual(yield* remainingEventIds(threadId), [
       "event:turn-item-compaction:thread",
@@ -329,12 +319,9 @@ it.effect("keeps the anchor a retained stream head borrows from", () =>
     yield* sink.write({ events: subagentEvents(threadId, now, 0) });
     // The stream's newest row borrows prompt A, so it is kept below the boundary.
     yield* sink.write({ events: subagentEvents(threadId, now, 0, "repeat") });
-    yield* maintenance.pruneEventStore({ backUp: Effect.void });
+    yield* maintenance.pruneEventStore();
     yield* TestClock.adjust("1 day");
-    assert.isAbove(
-      (yield* maintenance.pruneEventStore({ backUp: Effect.void })).deletedEventCount,
-      0,
-    );
+    assert.isAbove((yield* maintenance.pruneEventStore()).deletedEventCount, 0);
 
     assert.include(
       yield* remainingEventIds(threadId),
@@ -361,7 +348,7 @@ it.effect("keeps an anchor that a row appended during the pass borrows from", ()
       const threadId = ThreadId.make("thread:prune-race");
       yield* sink.write({ events: [threadCreated(makeThread(threadId, now), now)] });
       yield* sink.write({ events: subagentEvents(threadId, now, 0) });
-      yield* maintenance.pruneEventStore({ backUp: Effect.void });
+      yield* maintenance.pruneEventStore();
       yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[0], 0)] });
       yield* TestClock.adjust("1 day");
 
@@ -380,7 +367,7 @@ it.effect("keeps an anchor that a row appended during the pass borrows from", ()
         return Effect.succeed(statement);
       };
       const pass = yield* maintenance
-        .pruneEventStore({ backUp: Effect.void })
+        .pruneEventStore()
         .pipe(
           Effect.provideService(Statement.CurrentTransformer, blockFirstScanPage),
           Effect.forkScoped,
@@ -401,88 +388,6 @@ it.effect("keeps an anchor that a row appended during the pass borrows from", ()
       );
     }),
   ).pipe(Effect.provide(layerTest)),
-);
-
-it.effect("backs up before the first prune only, and a failed backup prunes nothing", () =>
-  Effect.gen(function* () {
-    const sink = yield* EventSink.EventSinkV2;
-    const events = yield* OrchestrationEventStore.OrchestrationEventStore;
-    const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
-    const now = yield* DateTime.now;
-    const threadId = ThreadId.make("thread:prune-backup");
-    yield* sink.write({ events: [threadCreated(makeThread(threadId, now), now)] });
-    for (const revision of [0, 1, 2]) {
-      yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[0], revision)] });
-    }
-    let backups = 0;
-    const backUp = Effect.sync(() => {
-      backups += 1;
-    });
-    assert.equal((yield* maintenance.pruneEventStore({ backUp })).schedule._tag, "Unmarked");
-    yield* TestClock.adjust("1 day");
-    const before = yield* remainingEventIds(threadId);
-
-    const failed = yield* Effect.exit(
-      maintenance.pruneEventStore({ backUp: Effect.fail("no space for the backup") }),
-    );
-    assert.isTrue(Exit.isFailure(failed));
-    assert.equal(yield* events.prunedThroughSequence, 0);
-    assert.deepEqual(yield* remainingEventIds(threadId), before);
-
-    const pruned = yield* maintenance.pruneEventStore({ backUp });
-    assert.equal(pruned.schedule._tag, "Due");
-    assert.equal(pruned.deletedEventCount, 2);
-    assert.equal(backups, 1);
-
-    yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[0], 3)] });
-    yield* TestClock.adjust("1 day");
-    assert.equal((yield* maintenance.pruneEventStore({ backUp })).deletedEventCount, 1);
-    assert.equal(backups, 1);
-  }).pipe(Effect.provide(layerTest)),
-);
-
-it.effect("previews what a pass would delete without writing anything", () =>
-  Effect.gen(function* () {
-    const sink = yield* EventSink.EventSinkV2;
-    const events = yield* OrchestrationEventStore.OrchestrationEventStore;
-    const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
-    const now = yield* DateTime.now;
-    const threadId = ThreadId.make("thread:prune-preview");
-    yield* sink.write({ events: [threadCreated(makeThread(threadId, now), now)] });
-    for (const revision of [0, 1, 2]) {
-      yield* sink.write({ events: [itemEvent(threadId, now, itemSpecs[0], revision)] });
-    }
-    yield* sink.write({ events: subagentEvents(threadId, now, 0) });
-    yield* sink.write({ events: subagentEvents(threadId, now, 0, "repeat") });
-
-    const unmarked = yield* maintenance.previewEventStorePrune;
-    assert.deepEqual(unmarked.schedule, { _tag: "Unmarked" });
-    assert.equal(unmarked.prunableEventCount, 0);
-    assert.equal(unmarked.eventCount, 8);
-    assert.equal((yield* maintenance.previewEventStorePrune).schedule._tag, "Unmarked");
-
-    yield* maintenance.pruneEventStore({ backUp: Effect.void });
-    const waiting = yield* maintenance.previewEventStorePrune;
-    assert.deepEqual(waiting.schedule, {
-      _tag: "Waiting",
-      dueAt: DateTime.add(now, { days: 1 }),
-    });
-
-    yield* TestClock.adjust("1 day");
-    const due = yield* maintenance.previewEventStorePrune;
-    assert.equal(due.schedule._tag, "Due");
-    assert.isTrue(due.backupNeeded);
-    assert.equal(yield* events.prunedThroughSequence, 0);
-    // Everything but thread.created, the stream head, and the anchor the head borrows.
-    assert.equal(due.prunableEventCount, 5);
-    const ids = yield* remainingEventIds(threadId);
-    assert.equal(ids.length, 8);
-    assert.equal(
-      (yield* maintenance.pruneEventStore({ backUp: Effect.void })).deletedEventCount,
-      due.prunableEventCount,
-    );
-    assert.isFalse((yield* maintenance.previewEventStorePrune).backupNeeded);
-  }).pipe(Effect.provide(layerTest)),
 );
 
 function messageUpdated(threadId: ThreadId, now: DateTime.Utc, text: string) {
@@ -673,11 +578,11 @@ it.effect("the maintenance pass purges threads deleted before purging existed", 
     `;
 
     // An earlier effect still reads the thread, so the pass waits for it.
-    yield* maintenance.compactEventStore();
+    yield* maintenance.pruneEventStore();
     assert.isAbove(yield* contentRowCount(deleted.id), 0);
     yield* sql`UPDATE orchestration_v2_effect_outbox SET status = 'succeeded'`;
 
-    assert.isAbove((yield* maintenance.compactEventStore()).purgedRowCount, 0);
+    assert.isAbove((yield* maintenance.pruneEventStore()).purgedRowCount, 0);
     assert.equal(yield* contentRowCount(deleted.id), 0);
     assert.deepEqual(yield* sql`SELECT effect_id FROM orchestration_v2_effect_outbox`, []);
     const stream = yield* EventStore.EventStoreV2.pipe(
@@ -698,7 +603,7 @@ it.effect("the maintenance pass purges threads deleted before purging existed", 
       WHERE stream_id = ${renamed.id} AND payload_json LIKE ${`%${renamed.title}%`}
     `;
     assert.equal(renamedLeaks[0]?.count, 0);
-    assert.equal((yield* maintenance.compactEventStore()).purgedRowCount, 0);
+    assert.equal((yield* maintenance.pruneEventStore()).purgedRowCount, 0);
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -731,7 +636,7 @@ it.effect("a deleted thread's leftover settled request is purged", () =>
     yield* deleteThread(thread, now);
 
     // The sweep alone finds the leftover request too.
-    yield* maintenance.pruneEventStore({ backUp: Effect.void });
+    yield* maintenance.pruneEventStore();
     assert.deepEqual(yield* sql`SELECT effect_id FROM orchestration_v2_effect_outbox`, []);
 
     // A pass interrupted after the content rows went still leaves a content event.
@@ -740,7 +645,7 @@ it.effect("a deleted thread's leftover settled request is purged", () =>
     );
     yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE thread_id = ${thread.id}`;
     yield* sql`DELETE FROM orchestration_v2_turn_item_positions WHERE thread_id = ${thread.id}`;
-    yield* maintenance.pruneEventStore({ backUp: Effect.void });
+    yield* maintenance.pruneEventStore();
     // It is the stream head, so its row stays as the tombstone.
     assert.deepEqual(
       yield* sql`SELECT event_type FROM orchestration_events WHERE event_id = 'event:purge:stray'`,

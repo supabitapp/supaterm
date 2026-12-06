@@ -70,7 +70,6 @@ import {
 } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
-import { formatBytes } from "../../lib/formatBytes";
 import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import {
   isDefaultThreadDetailsOrder,
@@ -86,7 +85,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
-import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -576,9 +575,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
       : []),
-    ...(settings.pruneEventHistory !== DEFAULT_UNIFIED_SETTINGS.pruneEventHistory
-      ? [gt`Delete history older than a day`]
-      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -705,7 +701,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
-      pruneEventHistory: DEFAULT_UNIFIED_SETTINGS.pruneEventHistory,
       defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
@@ -2114,21 +2109,6 @@ export function MaintenanceSettingsPanel() {
   const { environment, connectedEnvironments } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const hasServerTargets = connectedEnvironments.length > 0;
-  const pruneBackupFailures = useAtomValue(
-    serverEnvironment.databasePruneBackupFailures(
-      JSON.stringify(connectedEnvironments.map((target) => target.environmentId)),
-    ),
-  ).map(({ environmentId: failedId, failure }) => {
-    const label =
-      connectedEnvironments.find((target) => target.environmentId === failedId)?.label ?? failedId;
-    return {
-      environmentId: failedId,
-      text:
-        failure._tag === "InsufficientSpace"
-          ? gt`Nothing deleted on ${{ environment: label }}: the one-time backup needs ${{ needed: formatBytes(failure.neededBytes) }} of free disk space, and ${{ free: formatBytes(failure.freeBytes) }} is free.`
-          : gt`Nothing deleted on ${{ environment: label }}: the one-time backup failed. The server log has the details.`,
-    };
-  });
 
   return (
     <SettingsPageContainer>
@@ -2234,49 +2214,6 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
               aria-label={gt`Keep awake while agents work`}
-            />
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection
-        id="history"
-        title={gt({ context: "settings section, stored event history" })`History`}
-      >
-        <SettingsRow
-          serverScoped
-          settingKeys={["pruneEventHistory"]}
-          {...searchableSetting("prune-event-history")}
-          description={gt`Keeps every conversation. Backs up the database once, then removes internal history older than a day so the database stops growing. Older Supaterm versions can't use the database afterwards.`}
-          status={
-            pruneBackupFailures.length === 0 ? null : (
-              <span className="block text-destructive">
-                {pruneBackupFailures.map((failure) => (
-                  <span key={failure.environmentId} className="block">
-                    {failure.text}
-                  </span>
-                ))}
-              </span>
-            )
-          }
-          resetAction={
-            settings.pruneEventHistory !== DEFAULT_UNIFIED_SETTINGS.pruneEventHistory ? (
-              <SettingResetButton
-                label={gt({
-                  context: "setting name in a reset button label",
-                })`delete history older than a day`}
-                onClick={() =>
-                  updateSettings({ pruneEventHistory: DEFAULT_UNIFIED_SETTINGS.pruneEventHistory })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ScopedSwitch
-              settingKeys={["pruneEventHistory"]}
-              checked={settings.pruneEventHistory}
-              onCheckedChange={(checked) => updateSettings({ pruneEventHistory: Boolean(checked) })}
-              aria-label={gt`Delete history older than a day`}
             />
           }
         />

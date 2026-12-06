@@ -17874,7 +17874,6 @@
   "57f49234792f5ab8": "Continuar los hilos tras los reinicios",
   "786cf46a0c226dc5": "Actividad en segundo plano",
   "ed2b58aa84b4ca1c": "Mantener activo mientras trabajan los agentes",
-  "e48ccf669024b0f7": "Eliminar el historial de más de un día",
   "cdc4bd4153a3c440": "Modo de los hilos nuevos",
   "7977c8bfe083b169": "Los worktrees nuevos parten del remoto",
   "31024bdb03ce8c2e": "Directorio base para añadir proyectos",
@@ -17979,20 +17978,6 @@
   "bb425b66e1b438f2": "sugerencias del siguiente prompt",
   "8782b3642e2d3d52": "Sugerencias del siguiente prompt",
   "d3cb8c2e53aa7680": "streaming de respuestas",
-  "533a460e5f9b9767": [
-    "No se eliminó nada en ",
-    ["environment"],
-    ": la copia de seguridad única necesita ",
-    ["needed"],
-    " de espacio libre y hay ",
-    ["free"],
-    " libres."
-  ],
-  "54f1819e0850e965": [
-    "No se eliminó nada en ",
-    ["environment"],
-    ": falló la copia de seguridad única. El registro del servidor tiene los detalles."
-  ],
   "474db3fce8eb73f9": "Actualizaciones",
   "d26b3b9f8b540a62": "comprobaciones de actualizaciones de proveedores",
   "be59e72e2dd9153b": "Comprobar versiones de proveedores",
@@ -18001,9 +17986,6 @@
   "6d06e678f2b01f87": "continuar hilos tras reinicios",
   "648e1a87627b7bf8": "Evita que el equipo entre en reposo mientras los agentes trabajan y deja que lo haga cuando terminen. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "a8a2f9a5347d366b": "mantener activo mientras trabajan los agentes",
-  "2fce325185fadff8": "Historial",
-  "d3d17a13b394f0a6": "Conserva todas las conversaciones. Hace una copia de seguridad de la base de datos una vez y luego quita el historial interno de más de un día para que la base de datos deje de crecer. Las versiones anteriores de Supaterm ya no podrán usar la base de datos.",
-  "90bd445c97a97e62": "eliminar el historial de más de un día",
   "f9fc4e986733133f": "Inspecciona procesos, uso de recursos y registros.",
   "479399190a553894": "Organización",
   "515276a96c03e6f4": [
@@ -19288,7 +19270,6 @@
   "638e14382e89a758": "subagente chat lateral hilo vinculado clic panel derecho panel lateral vista principal comando ctrl clic central",
   "dc537c6650e2c7b3": "instalado cli versiones más recientes disponibles codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
-  "36cf77f8742fc49a": "depurar registro de eventos tamaño de la base de datos reducir crecimiento almacenamiento copia de seguridad",
   "97da9f198299a802": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
   "fac80dfea8e8b072": "Comando supaterm",
   "53950e7deed2d40e": "cli terminal shell ruta instalar línea de comandos",
