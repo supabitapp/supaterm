@@ -34,8 +34,8 @@ export function thisMachineLabel(
 }
 
 /**
- * How this client reaches a machine, printed first in every environment row so
- * SSH, WSL, and plain remote links are told apart without a legend.
+ * How this client reaches a machine, printed first in connection rows so SSH,
+ * WSL, and plain remote links are told apart without a legend.
  */
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
@@ -85,7 +85,6 @@ export function EnvironmentRow({
   kind,
   label,
   status,
-  note,
   subtitle,
   below,
   detail,
@@ -95,8 +94,8 @@ export function EnvironmentRow({
 }: {
   readonly kind: EnvironmentMachineKind;
   readonly label: string;
+  /** Beside the name; plain text renders as a muted note. */
   readonly status?: ReactNode;
-  readonly note?: string | null;
   readonly subtitle?: ReactNode;
   readonly below?: ReactNode;
   /** Optional full-width detail content rendered below the row. */
@@ -120,8 +119,11 @@ export function EnvironmentRow({
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p className="min-w-0 truncate text-sm font-medium text-foreground">{label}</p>
-          {status}
-          {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
+          {typeof status === "string" ? (
+            <span className="text-xs text-muted-foreground">{status}</span>
+          ) : (
+            status
+          )}
         </div>
         {subtitle === undefined ? null : (
           <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>

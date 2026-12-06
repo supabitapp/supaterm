@@ -1,4 +1,4 @@
-import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
+import { connectionStatusTitle, isEnvironmentConnected } from "@supaterm/client-runtime/connection";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
 
 import {
@@ -93,17 +93,18 @@ export function LoadBalancingSettings({
         </T>
       </p>
       {environments.map((environment) => {
-        const skipped = environment.connection.phase !== "connected";
-        const note = skipped
-          ? connectionStatusTitle(environment.connection, m)
-          : thisMachineLabel(environment, m);
+        const connected = isEnvironmentConnected(environment);
         return (
           <EnvironmentRow
             key={environment.environmentId}
             kind={resolveEnvironmentMachineKind(environment.serverConfig)}
             label={environment.label}
-            dimmed={skipped}
-            note={note}
+            dimmed={!connected}
+            status={
+              connected
+                ? thisMachineLabel(environment, m)
+                : connectionStatusTitle(environment.connection, m)
+            }
           >
             <Select
               items={items}

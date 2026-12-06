@@ -95,7 +95,7 @@ export function PullRequestRoutingSettings({
           key={environment.environmentId}
           kind={resolveEnvironmentMachineKind(environment.serverConfig)}
           label={environment.label}
-          note={thisMachineLabel(environment, m)}
+          status={thisMachineLabel(environment, m)}
         >
           <Select
             items={items}
