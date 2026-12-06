@@ -32,6 +32,7 @@ import {
   preflightLinuxDesktopBuild,
   resolveMergedStageDependencies,
   resolveBuildOptions,
+  resolveLinuxFileExclusions,
   resolveWindowsFileExclusions,
   stageWslRuntimeArchive,
   copyDirectoryPreservingSymlinks,
@@ -499,7 +500,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.notProperty(mac, "toolsets");
       assert.notProperty(win, "toolsets");
       assert.deepStrictEqual(mac.files, [...DESKTOP_FILE_EXCLUSIONS, ...MAC_FILE_EXCLUSIONS]);
-      assert.deepStrictEqual(linux.files, [...DESKTOP_FILE_EXCLUSIONS, ...LINUX_FILE_EXCLUSIONS]);
+      assert.deepStrictEqual(linux.files, [
+        ...DESKTOP_FILE_EXCLUSIONS,
+        ...resolveLinuxFileExclusions(),
+      ]);
       assert.deepStrictEqual(win.files, [
         ...DESKTOP_FILE_EXCLUSIONS,
         ...resolveWindowsFileExclusions(),
@@ -540,6 +544,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "!**/node_modules/node-hid/binding.gyp",
       "!**/node_modules/node-hid/prebuilds/HID-*/**/*",
       "!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-*-musl/**/*",
+      "!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-arm/**/*",
     ]);
   });
 

@@ -1028,7 +1028,17 @@ export const LINUX_FILE_EXCLUSIONS = [
   ...NODE_HID_SOURCE_EXCLUSIONS,
   "!**/node_modules/node-hid/prebuilds/HID-*/**/*",
   "!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-*-musl/**/*",
+  "!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-arm/**/*",
 ] as const;
+
+// The Linux payload check rejects another arch's natives outside node-gyp-build's prebuilds/linux-<arch>/.
+export function resolveLinuxFileExclusions(arch?: typeof BuildArch.Type) {
+  const unusedArch = arch === "arm64" ? "x64" : "arm64";
+  return [
+    ...LINUX_FILE_EXCLUSIONS,
+    `!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-${unusedArch}/**/*`,
+  ];
+}
 
 // node-pty and node-hid publish both Darwin prebuilds in one package.
 // Single-architecture apps only need the native target; universal apps need both.
@@ -2566,7 +2576,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...(platform === "mac"
         ? resolveMacFileExclusions(arch)
         : platform === "linux"
-          ? LINUX_FILE_EXCLUSIONS
+          ? resolveLinuxFileExclusions(arch)
           : resolveWindowsFileExclusions(arch)),
     ],
     directories: {
