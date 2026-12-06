@@ -611,10 +611,7 @@ function SpeedToggleControl({
           <MenuTrigger
             render={button}
             onMouseDown={(event) => {
-              if (event.altKey) event.preventBaseUIHandler();
-            }}
-            onClick={(event) => {
-              if (!event.altKey) return;
+              if (!event.altKey || event.button !== 0) return;
               event.preventBaseUIHandler();
               onSelect(getSpeedToggleNextValue(speedToggle, true));
             }}

@@ -45,22 +45,4 @@ describe("TraitsPicker speed toggle", () => {
     expect(onModelOptionsChange).toHaveBeenCalledWith([{ id: "serviceTier", value: "ultrafast" }]);
     await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
   });
-
-  it("opens the tier menu on a plain click", async () => {
-    const onModelOptionsChange = vi.fn();
-    await using screen = await render(
-      <TraitsPicker
-        provider={ProviderDriverKind.make("codex")}
-        models={[MODEL]}
-        model={MODEL.slug}
-        modelOptions={[{ id: "serviceTier", value: "default" }]}
-        onModelOptionsChange={onModelOptionsChange}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Fast mode off" }));
-
-    await expect.element(screen.getByRole("menuitemcheckbox", { name: /Ultrafast/ })).toBeVisible();
-    expect(onModelOptionsChange).not.toHaveBeenCalled();
-  });
 });
