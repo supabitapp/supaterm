@@ -37,6 +37,7 @@ import { startOfflineEnvironmentMemory } from "./state/presentation";
 import { getClientSettings, subscribeClientSettings } from "./hooks/useSettings";
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
+import { observeResize } from "./lib/observeResize";
 import { startI18n } from "./i18n/runtime";
 import {
   syncDocumentElectronPlatformClasses,
@@ -201,15 +202,18 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
-function markOverlayScrollbars(): void {
-  const root = document.documentElement;
-  // The probe must be unstyled, because any ::-webkit-scrollbar style forces a classic scrollbar.
-  root.classList.add("overlay-scrollbars");
+function syncOverlayScrollbarsClass(): void {
   const probe = document.createElement("div");
+  probe.toggleAttribute("data-scrollbar-probe");
   probe.style.cssText = "position:fixed;visibility:hidden;width:50px;height:50px;overflow:scroll";
   document.body.append(probe);
-  root.classList.toggle("overlay-scrollbars", probe.offsetWidth === probe.clientWidth);
-  probe.remove();
+  // macOS switches between overlay and classic scrollbars when a mouse connects or disconnects.
+  observeResize(probe, () => {
+    document.documentElement.classList.toggle(
+      "overlay-scrollbars",
+      probe.offsetWidth === probe.clientWidth,
+    );
+  });
 }
 
 /**
@@ -227,7 +231,7 @@ export function startAppServices(): AppRouter {
     syncDocumentElectronPlatformClasses(navigator.platform);
     syncDocumentWindowControlsOverlayClass();
   }
-  markOverlayScrollbars();
+  syncOverlayScrollbarsClass();
 
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();
