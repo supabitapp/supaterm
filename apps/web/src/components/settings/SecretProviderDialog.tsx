@@ -38,7 +38,6 @@ import {
 } from "./SecretProviderDialog.logic";
 import { T, useGT, Var } from "gt-react";
 
-const ACCOUNT_FIELD = "account";
 const NO_CHOICES: ReadonlyArray<SecretProviderConfigChoice> = [];
 
 /** Mounted per open, so each open starts from a fresh draft. */
@@ -77,7 +76,7 @@ export function SecretProviderDialog({
     canListChoices
       ? serverEnvironment.secretProviderConfigChoices({
           environmentId,
-          input: { kind: DRAFT_SECRET_PROVIDER_KIND, field: ACCOUNT_FIELD },
+          input: { kind: DRAFT_SECRET_PROVIDER_KIND, field: "account" },
         })
       : null,
   );

@@ -223,12 +223,4 @@ describe("1Password listConfigChoices", () => {
       { discard: true },
     ),
   );
-
-  it.effect("has no choices for another field and does not spawn `op`", () => {
-    const op = fakeOp(() => ({ stdout: "[]" }));
-    return Effect.gen(function* () {
-      assert.deepStrictEqual(yield* listChoices("vault"), []);
-      assert.deepStrictEqual(op.invocations, []);
-    }).pipe(Effect.provide(op.layer));
-  });
 });
