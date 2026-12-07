@@ -12,6 +12,8 @@ import { createThreadListEnvironmentsAtom } from "../../state/thread-list-enviro
 import { olderDoneThreads } from "../../state/threads";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
+import { buildThreadListV2ListItems } from "./threadListV2";
+import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { useThreadListV2, useThreadListV2SnoozePresets } from "./useThreadListV2";
 
 vi.mock("../../state/threads", () => ({
@@ -400,4 +402,44 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
   expect(afterConfigChange.providerResolver).not.toBe(initial.providerResolver);
   expect(afterConfigChange.firstProvider?.displayName).toBe("Renamed");
   expect(afterConfigChange.snoozePresets).not.toBe(initial.snoozePresets);
+});
+
+it("anchors a scrolled thread list only when new active chats are inserted", () => {
+  const env = EnvironmentId.make("environment-1");
+  const row = (id: string, variant: "card" | "slim" = "card", pinned = false) => ({
+    thread: presentThreadShell(env, makeRawThreadShell({ id: ThreadId.make(id), title: id })),
+    variant,
+    snoozed: false,
+    pinned,
+    wokeAt: null,
+    isLast: false,
+  });
+  const list = (ids: ReadonlyArray<ReturnType<typeof row>>) =>
+    buildThreadListV2ListItems({
+      kind: "shelves",
+      items: ids,
+      pendingTasks: [],
+      hiddenDoneCount: 0,
+      pinnedCount: ids.filter((item) => item.pinned).length,
+      activeCount: ids.filter((item) => !item.pinned && item.variant === "card").length,
+      workingCount: 0,
+      workingShelfHeaderIndex: null,
+      inboxGroups: null,
+      snoozedCount: 0,
+      snoozedShelfHeaderIndex: null,
+      doneCount: 1,
+      doneShelfHeaderIndex: ids.length - 1,
+    });
+  const [pinned, a1, a2, done] = [row("p1", "card", true), row("a1"), row("a2"), row("d1", "slim")];
+  const base = list([pinned, a1, a2, done]);
+
+  expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), row("n2"), a1, a2, done]))).toBe(
+    true,
+  );
+  // A removal, a new pin or a moved row changes rows the reader sees, so the list does not anchor.
+  expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), a2, done]))).toBe(false);
+  expect(isSimpleActiveInsertion(base, list([pinned, row("p2", "card", true), a1, a2, done]))).toBe(
+    false,
+  );
+  expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), a2, a1, done]))).toBe(false);
 });

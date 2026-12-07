@@ -124,7 +124,12 @@ export function IssueCommentComposer({
               onChange={(event) => setBody(event.target.value)}
               onKeyDown={(event) => {
                 if (isImeComposing(event)) return;
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  (event.metaKey || event.ctrlKey) &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
                   event.preventDefault();
                   if (!event.repeat) submitAfterDictation();
                 }

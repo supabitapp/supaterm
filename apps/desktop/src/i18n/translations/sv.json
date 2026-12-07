@@ -4,28 +4,48 @@
   "0d4569fb5cff90e0": "Söker efter en nyare version…",
   "be924a534cb8ecc5": [
     "Version ",
-    ["version"],
+    [
+      "version"
+    ],
     " är tillgänglig. Den kan innehålla en korrigering."
   ],
-  "72dea87608e4858d": ["Uppdatera till ", ["version"]],
+  "72dea87608e4858d": [
+    "Uppdatera till ",
+    [
+      "version"
+    ]
+  ],
   "7925e1fe265cf5aa": [
     "Laddar ner ",
-    ["version"],
+    [
+      "version"
+    ],
     ". Supaterm startar om när nedladdningen är klar."
   ],
   "836d4c4ec2dbeaaa": [
     "Laddar ner ",
-    ["version"],
+    [
+      "version"
+    ],
     " (",
-    ["percent"],
+    [
+      "percent"
+    ],
     " %). Supaterm startar om när nedladdningen är klar."
   ],
   "bf2b26aeee1552f1": [
     "Version ",
-    ["version"],
+    [
+      "version"
+    ],
     " startade korrekt på den här datorn. Ladda ner och installera den för att gå tillbaka."
   ],
-  "518893f91e445430": ["Ladda ner ", ["version"]],
+  "518893f91e445430": [
+    "Ladda ner ",
+    [
+      "version"
+    ]
+  ],
   "60372d4553a730fd": "Hämta en annan version från versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
   "3a33d313a15ab1ed": "Din organisations hanterade policy hindrade Supaterm från att starta. Skicka informationen nedan till din IT-administratör.",
@@ -35,9 +55,13 @@
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
   "13dfcdf0f3f2ebe3": [
     "Version ",
-    ["version"],
+    [
+      "version"
+    ],
     ". Supaterm försöker igen i bakgrunden. Loggar: ",
-    ["logDir"]
+    [
+      "logDir"
+    ]
   ],
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",
   "fe3d15a71fec9929": "Konfigurera tangentbordsövervakning",
@@ -48,49 +72,154 @@
   "8930286b4c6e67d8": "Ingen betrodd utfärdare utfärdade det här certifikatet.",
   "fafa28a9a0c86ad8": "Det här certifikatet gäller inte den här adressen.",
   "534feb3050ddeb82": "Det här certifikatet har gått ut eller är inte giltigt än.",
-  "b5c3a0e2519a5be0": [["origin"], " vill använda din kamera och mikrofon"],
-  "b1ae3d5ae4066f18": [["origin"], " vill använda din mikrofon"],
-  "fae6dfa023d0a4a4": [["origin"], " vill använda din kamera"],
+  "b5c3a0e2519a5be0": [
+    [
+      "origin"
+    ],
+    " vill använda din kamera och mikrofon"
+  ],
+  "b1ae3d5ae4066f18": [
+    [
+      "origin"
+    ],
+    " vill använda din mikrofon"
+  ],
+  "fae6dfa023d0a4a4": [
+    [
+      "origin"
+    ],
+    " vill använda din kamera"
+  ],
   "64da47a0c339e46e": "macOS har blockerat Supaterm från att använda din kamera och mikrofon",
   "0e488ef98053b611": "macOS har blockerat Supaterm från att använda din mikrofon",
   "ec34b574def96ed2": "macOS har blockerat Supaterm från att använda din kamera",
   "c345d00924a92be1": "Öppna",
   "744985ab3a0d1e4e": "Avbryt",
-  "7fbe6d61df6b59b8": ["Öppna den här ", ["protocol"], "-länken?"],
-  "e2bde7802b0fb8b2": ["En sida i webbläsaren vill öppna ett annat program:\n\n", ["url"]],
+  "7fbe6d61df6b59b8": [
+    "Öppna den här ",
+    [
+      "protocol"
+    ],
+    "-länken?"
+  ],
+  "e2bde7802b0fb8b2": [
+    "En sida i webbläsaren vill öppna ett annat program:\n\n",
+    [
+      "url"
+    ]
+  ],
   "c4e4ae0b8fe1b147": "Lita på och kom ihåg",
-  "1c99bdb4ea717497": [["host"], " har ett certifikat som inte är betrott"],
-  "cf80c5ce72c27154": ["Utfärdat till: ", ["name"]],
-  "b6276c40af82225c": ["Utfärdat av: ", ["name"]],
-  "d6aea91e5a2a33c0": ["Giltigt: ", ["start"], " – ", ["end"]],
-  "b6885e2f5a4dda1a": ["Fingeravtryck: ", ["fingerprint"]],
+  "1c99bdb4ea717497": [
+    [
+      "host"
+    ],
+    " har ett certifikat som inte är betrott"
+  ],
+  "cf80c5ce72c27154": [
+    "Utfärdat till: ",
+    [
+      "name"
+    ]
+  ],
+  "b6276c40af82225c": [
+    "Utfärdat av: ",
+    [
+      "name"
+    ]
+  ],
+  "d6aea91e5a2a33c0": [
+    "Giltigt: ",
+    [
+      "start"
+    ],
+    " – ",
+    [
+      "end"
+    ]
+  ],
+  "b6885e2f5a4dda1a": [
+    "Fingeravtryck: ",
+    [
+      "fingerprint"
+    ]
+  ],
   "adb80c5e0028772a": "Lita bara på det om du vet att certifikatet tillhör webbplatsen. Om du rensar cookies i den här webbläsarprofilen glöms det.",
-  "08b5d738539b7463": ["Kunde inte lita på certifikatet för ", ["host"]],
+  "08b5d738539b7463": [
+    "Kunde inte lita på certifikatet för ",
+    [
+      "host"
+    ]
+  ],
   "8f5cdf41df9736f3": "Supaterm kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
   "68efd8afc5acda41": "Tillåt",
   "b99b41c2bbd45a69": "Blockera",
-  "50f30c68d9047924": [["origin"], " vill veta var du befinner dig"],
-  "d2531b5fc19c58b3": [["origin"], " vill se text och bilder som kopierats till urklipp"],
+  "50f30c68d9047924": [
+    [
+      "origin"
+    ],
+    " vill veta var du befinner dig"
+  ],
+  "d2531b5fc19c58b3": [
+    [
+      "origin"
+    ],
+    " vill se text och bilder som kopierats till urklipp"
+  ],
   "e65bbe9fcd576a10": "OK",
   "fa2181ac1847e1ff": "Tillåt Supaterm i Systeminställningar › Integritet och säkerhet och starta sedan om Supaterm.",
-  "2605288cfd106cc8": ["Förhandsvisning · ", ["title"]],
+  "2605288cfd106cc8": [
+    "Förhandsvisning · ",
+    [
+      "title"
+    ]
+  ],
   "5fc83e63e028cfed": "Förhandsvisning i webbläsaren",
   "9a977b37cce7d9ea": "Namnlös lösenordsnyckel",
   "8cfcc2b2943aae3e": "Välj en lösenordsnyckel",
   "401d077e95c45668": "Du har den senaste versionen!",
-  "eb7e2ddc4352981f": ["Supaterm ", ["version"], " är den senaste tillgängliga versionen."],
+  "eb7e2ddc4352981f": [
+    "Supaterm ",
+    [
+      "version"
+    ],
+    " är den senaste tillgängliga versionen."
+  ],
   "bc180ba81f137d59": "Uppdatering tillgänglig",
   "f0fa953e62f0c855": "En ny version av Supaterm är tillgänglig.",
-  "36b44ac78e36a39e": ["Supaterm ", ["version"], " är tillgänglig."],
-  "79c22b0bb0b6d09c": ["Du kör Supaterm ", ["version"], "."],
+  "36b44ac78e36a39e": [
+    "Supaterm ",
+    [
+      "version"
+    ],
+    " är tillgänglig."
+  ],
+  "79c22b0bb0b6d09c": [
+    "Du kör Supaterm ",
+    [
+      "version"
+    ],
+    "."
+  ],
   "716c7a6c7bba40ad": "Ladda ned",
   "e821adbeb7085e2f": "Senare",
   "6b1b0f96f8c91702": "Uppdateringen laddas ner",
   "3be5489e85c0b78d": "En ny version av Supaterm laddas redan ner.",
-  "ff9ad10c23a2c907": ["Supaterm ", ["version"], " laddas redan ner."],
+  "ff9ad10c23a2c907": [
+    "Supaterm ",
+    [
+      "version"
+    ],
+    " laddas redan ner."
+  ],
   "e53efea34895f488": "Uppdatering klar",
   "a8f9f03cf3cdb712": "En ny version av Supaterm är redo att installeras.",
-  "7300436de4f38de0": ["Supaterm ", ["version"], " är redo att installeras."],
+  "7300436de4f38de0": [
+    "Supaterm ",
+    [
+      "version"
+    ],
+    " är redo att installeras."
+  ],
   "d7ba66e3cc8fcd67": "Supaterm startar om för att installera den. Uppgifter som körs avbryts.",
   "2a756fa33474e953": "Starta om",
   "ff98238d55935e08": "Sökningen efter uppdateringar misslyckades",
@@ -98,14 +227,29 @@
   "1f5f812f6dfbddce": "Ett okänt fel inträffade. Försök igen senare.",
   "21f3082feec7a4a3": "Uppdateringar är inte tillgängliga",
   "f50c240922fc42a6": "Automatiska uppdateringar är inte tillgängliga just nu.",
-  "461d2709ee66419a": ["Om ", ["appName"]],
+  "461d2709ee66419a": [
+    "Om ",
+    [
+      "appName"
+    ]
+  ],
   "7899be6b2ab267c9": "Sök efter uppdateringar...",
   "87111169e6f002e4": "Inställningar...",
   "4a68edd86ac8138e": "Tjänster",
-  "ea5807311cde5ccb": ["Dölj ", ["appName"]],
+  "ea5807311cde5ccb": [
+    "Dölj ",
+    [
+      "appName"
+    ]
+  ],
   "ed6261c81e85b1be": "Göm andra",
   "683ee862a8f20cb3": "Visa alla",
-  "3b81d07d6c446645": ["Avsluta ", ["appName"]],
+  "3b81d07d6c446645": [
+    "Avsluta ",
+    [
+      "appName"
+    ]
+  ],
   "0d91c5bf1f88e860": "Arkiv",
   "3d4f5cfdfbc1ee83": "Stäng utvecklarverktyg",
   "2fc9e196cf9b50a6": "Stäng fönster",

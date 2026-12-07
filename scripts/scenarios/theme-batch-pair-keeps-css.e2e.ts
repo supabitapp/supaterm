@@ -17,7 +17,7 @@ test(
       for (const appearance of ["light", "dark"] as const) {
         const theme = {
           version: 1,
-          name: `Aurora ${appearance === "light" ? "Light" : "Dark"}`,
+          name: `Rosewood ${appearance === "light" ? "Light" : "Dark"}`,
           appearance,
           colors: {
             canvas: appearance === "light" ? "#fafafa" : "#101014",
@@ -26,7 +26,7 @@ test(
           css: "[data-settings-page-scroll] { outline: 8px solid #ff2d95; outline-offset: -8px; }",
         };
         files.items.add(
-          new File([JSON.stringify(theme)], `aurora-${appearance}.json`, {
+          new File([JSON.stringify(theme)], `rosewood-${appearance}.json`, {
             type: "application/json",
           }),
         );
@@ -37,7 +37,7 @@ test(
     });
     await expect(dialog).toBeHidden();
     await screen.getByRole("combobox", "Light theme", { exact: true }).tap();
-    await screen.getByRole("option", "Aurora", { exact: true }).tap();
+    await screen.getByRole("option", "Rosewood", { exact: true }).tap();
     await app.screenshot("paired-theme-custom-css");
     await expect
       .poll(() =>

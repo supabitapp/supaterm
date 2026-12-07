@@ -185,7 +185,7 @@ describe("chat route commands", () => {
     expect(actions).toEqual(["find", "refresh", "focus-url"]);
   });
 
-  it("leaves zoom keys to the app unless the focused right panel shows a browser", () => {
+  it("leaves browser shortcuts to the app unless the focused right panel shows a browser", () => {
     const { router } = routerAt(CHAT);
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
@@ -197,12 +197,14 @@ describe("chat route commands", () => {
     stack.defer(() => panel.remove());
     pullRequestTab.focus();
 
-    for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(false);
+    for (const key of ["r", "l", "=", "+", "-", "0"])
+      expect(pressMod(key).defaultPrevented).toBe(false);
 
     const browser = document.createElement("div");
     browser.setAttribute("data-preview-view", "");
     panel.append(browser);
-    for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(true);
+    for (const key of ["r", "l", "=", "+", "-", "0"])
+      expect(pressMod(key).defaultPrevented).toBe(true);
   });
 
   it("leaves find to the browser on a chat route without a thread", () => {

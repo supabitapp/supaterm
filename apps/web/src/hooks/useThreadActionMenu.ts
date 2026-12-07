@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
+import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,

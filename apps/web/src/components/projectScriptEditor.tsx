@@ -521,7 +521,7 @@ function ProjectScriptEditorForm({
       <DialogFooter variant="bare">
         {isEditing && (
           <DeleteActionButton
-            name={name}
+            name={request.initial.name}
             disabled={isSaving || !canEditActions}
             onDelete={() => {
               if (!request.scriptId) return;

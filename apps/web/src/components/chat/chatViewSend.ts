@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { findRevertCheckpoint } from "../../session-logic";
+import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { toastManager } from "../ui/toast";
 import { type ChatMessage } from "../../types";
 import { randomUUID } from "~/lib/utils";

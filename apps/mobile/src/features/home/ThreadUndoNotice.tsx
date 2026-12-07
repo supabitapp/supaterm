@@ -1,5 +1,6 @@
 import { SwipeableNotice, useNoticeBottom } from "./SwipeableNotice";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { View } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Toast } from "../../components/ui/Toast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
@@ -8,7 +9,7 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
-import { msg, useGT, useMessages, type Msg } from "gt-react-native";
+import { msg, part, plural, useGT, useMessages, type Msg } from "gt-react-native";
 
 type Notice = NonNullable<ReturnType<typeof useThreadUndoNotice>>;
 
@@ -33,21 +34,39 @@ export function ThreadUndoNotice(props: {
   readonly visible: boolean;
   readonly onOpenThread: OpenThread;
   readonly onClearanceChange: (clearance: number) => void;
+  /** Shown in place of the load pill and undo toast while selecting threads. */
+  readonly selectionBar?: ReactNode;
 }) {
   const notice = useThreadUndoNotice();
   const bottom = useNoticeBottom();
   const pillHeight = useRef<number | null>(null);
+  const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
   const reportClearance = (slotBottom: number) =>
     props.onClearanceChange(pillHeight.current === null ? 0 : slotBottom + pillHeight.current + 8);
   const slotMoved = useEffectEvent(reportClearance);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the slot moves with the keyboard and bars without the pill relaying out, so the list's clearance follows it here
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the slot moves with the keyboard and bars without the pill relaying out, and leaving selection hands the slot back to the pill, so the list's clearance follows it here
   useEffect(() => {
-    if (pillHeight.current !== null) slotMoved(bottom);
-  }, [bottom]);
+    if (!hasSelectionBar) slotMoved(bottom);
+  }, [bottom, hasSelectionBar]);
   // Replacing a notice must also cancel the native gesture tracking the old one.
   const [instance, setInstance] = useState({ notice, key: 0 });
   if (instance.notice !== notice) setInstance({ notice, key: instance.key + 1 });
   if (!props.visible) return null;
+  if (hasSelectionBar) {
+    return (
+      <View
+        className="absolute inset-x-3 z-[100]"
+        style={{ bottom }}
+        pointerEvents="box-none"
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          props.onClearanceChange(height > 0 ? bottom + height + 8 : 0);
+        }}
+      >
+        {props.selectionBar}
+      </View>
+    );
+  }
   if (notice === null) {
     return (
       <HostPressurePill
@@ -67,15 +86,42 @@ function SwipeableUndoNotice(props: { readonly notice: Notice }) {
   const m = useMessages();
   const { notice } = props;
   const content = NOTICE_CONTENT[notice.action];
+  const count = notice.count ?? 1;
+  const message =
+    count <= 1
+      ? m(content.message)
+      : notice.action === "Done"
+        ? gt`${plural(
+            { count },
+            {
+              one: part`Marked ${{ count }} thread as Done`,
+              other: part`Marked ${{ count }} threads as Done`,
+            },
+          )}`
+        : notice.action === "Snoozed"
+          ? gt`${plural(
+              { count },
+              {
+                one: part`Snoozed ${{ count }} thread`,
+                other: part`Snoozed ${{ count }} threads`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: part`Unpinned ${{ count }} thread`,
+                other: part`Unpinned ${{ count }} threads`,
+              },
+            )}`;
   const dismiss = () => {
     // A newer action can replace the notice while the swipe is animating out.
     if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
   };
   return (
-    <SwipeableNotice label={m(content.message)} onDismiss={dismiss}>
+    <SwipeableNotice label={message} onDismiss={dismiss}>
       <Toast
         variant="capsule"
-        message={m(content.message)}
+        message={message}
         icon={content.icon}
         action={{ label: gt`Undo`, onPress: () => void notice.undo() }}
       />

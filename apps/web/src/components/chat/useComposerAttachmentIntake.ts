@@ -27,6 +27,7 @@ import {
 import type { PendingUserInputProgress } from "../../pendingUserInput";
 import {
   inheritComposerImageThumbnail,
+  MAX_COMPRESSIBLE_SOURCE_BYTES,
   prepareImageForAttachment,
 } from "../../lib/imageCompression";
 import {
@@ -64,6 +65,11 @@ import {
 } from "./preparingComposerImages";
 import { msg, useGT } from "gt-react";
 import { m } from "~/i18n/messages";
+
+export interface LocalFilePathFallbackEntry {
+  readonly path: string;
+  readonly fallbackError: string;
+}
 
 /**
  * Takes files into the draft: validates and reserves slots, compresses images, inserts
@@ -103,6 +109,18 @@ export function useComposerAttachmentIntake(input: {
     pendingInsertion?: ComposerAttachmentInsertion,
     focus?: boolean,
   ) => boolean;
+  readonly createLocalFileFallbackPathResolver?: () => ((file: File) => string | null) | null;
+  readonly insertLocalFileFallbackPaths?: (
+    entries: ReadonlyArray<LocalFilePathFallbackEntry>,
+    options: {
+      readonly originTargetKey: string;
+      readonly selection?: { start: number; end: number };
+      readonly focus?: boolean;
+    },
+  ) => Promise<{
+    readonly insertedCount: number;
+    readonly failedEntries: ReadonlyArray<LocalFilePathFallbackEntry>;
+  }>;
 }) {
   const gt = useGT();
   const {
@@ -129,6 +147,8 @@ export function useComposerAttachmentIntake(input: {
     removeComposerImageFromDraft,
     exitImage,
     insertAttachmentReferences,
+    createLocalFileFallbackPathResolver,
+    insertLocalFileFallbackPaths,
   } = input;
   const pastedTextFileNamesRef = useRef<{ targetKey: string; names: Set<string> }>({
     targetKey: "",
@@ -179,6 +199,8 @@ export function useComposerAttachmentIntake(input: {
     // the capacity error before the replacement path could run.
     const reattachMarkers = composerFilesRef.current.filter(composerFileNeedsReattach);
     const replacedReattachMarkerIds = new Set<string>();
+    const localPathFallbacks: LocalFilePathFallbackEntry[] = [];
+    let resolveFallbackPath: ((file: File) => string | null) | null | undefined;
     const acceptedImages: File[] = [];
     const acceptedFiles: ComposerFileAttachment[] = [];
     let error: string | null = null;
@@ -186,6 +208,34 @@ export function useComposerAttachmentIntake(input: {
       const attachmentKind = classifyComposerAttachmentFile(file);
       const fileMimeType =
         attachmentKind === "file" ? composerFileAttachmentMimeType(file) : file.type;
+      // Rejected before it reserves a slot that a readable image later in the batch needs.
+      if (attachmentKind === "image" && file.size === 0) {
+        error = gt`'${{ name: file.name }}' could not be read as an image.`;
+        continue;
+      }
+      const normalizedImage =
+        attachmentKind === "image" ? normalizeComposerImageFileMimeType(file) : null;
+      const unstageableError =
+        attachmentKind === "file" && fileStagingLimit === null
+          ? m(msg("This server does not support file attachments."))
+          : attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
+            ? fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m)
+            : attachmentKind === "unsupported-image"
+              ? gt`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`
+              : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES
+                ? gt`'${{ name: file.name }}' is too large to attach, even after compression.`
+                : null;
+      let localFallbackPath: string | null = null;
+      if (unstageableError !== null && insertLocalFileFallbackPaths && file.size > 0) {
+        if (resolveFallbackPath === undefined) {
+          resolveFallbackPath = createLocalFileFallbackPathResolver?.() ?? null;
+        }
+        localFallbackPath = resolveFallbackPath?.(file) ?? null;
+      }
+      if (localFallbackPath !== null && unstageableError !== null) {
+        localPathFallbacks.push({ path: localFallbackPath, fallbackError: unstageableError });
+        continue;
+      }
       const matchingReattachMarker =
         attachmentKind === "file"
           ? reattachMarkers.find(
@@ -201,24 +251,19 @@ export function useComposerAttachmentIntake(input: {
       if (matchingReattachMarker) {
         replacedReattachMarkerIds.add(matchingReattachMarker.id);
       }
-      // Rejected before it reserves a slot that a readable image later in the batch needs.
-      if (attachmentKind === "image" && file.size === 0) {
-        error = gt`'${{ name: file.name }}' could not be read as an image.`;
-        continue;
-      }
       if (!matchingReattachMarker && reservedCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
         error = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`;
         continue;
       }
       if (attachmentKind === "unsupported-image") {
-        error = gt`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`;
+        error = unstageableError;
         continue;
       }
-      if (attachmentKind === "image") {
-        acceptedImages.push(normalizeComposerImageFileMimeType(file));
+      if (normalizedImage !== null) {
+        acceptedImages.push(normalizedImage);
       } else {
         if (fileStagingLimit === null) {
-          error = m(msg("This server does not support file attachments."));
+          error = unstageableError;
           continue;
         }
         if (file.size <= 0) {
@@ -226,7 +271,7 @@ export function useComposerAttachmentIntake(input: {
           continue;
         }
         if (file.size > fileStagingLimit) {
-          error = fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m);
+          error = unstageableError;
           continue;
         }
         const attachmentFile =
@@ -275,7 +320,29 @@ export function useComposerAttachmentIntake(input: {
         });
       }
     }
-    if (acceptedImages.length === 0) return { inserted: insertedAny, staged: stagedCount };
+
+    const applyLocalPathFallbacks = async () => {
+      if (localPathFallbacks.length === 0 || !insertLocalFileFallbackPaths) return;
+      const fallbackResult = await insertLocalFileFallbackPaths(localPathFallbacks, {
+        originTargetKey: attachmentTargetKey,
+        ...(insertedAny || options?.selection === undefined
+          ? {}
+          : { selection: options.selection }),
+        ...(options?.focus === undefined ? {} : { focus: options.focus }),
+      }).catch(() => ({ insertedCount: 0, failedEntries: localPathFallbacks }));
+      if (fallbackResult.insertedCount > 0) {
+        insertedAny = true;
+        stagedCount += fallbackResult.insertedCount;
+      }
+      const lastFailed = fallbackResult.failedEntries[fallbackResult.failedEntries.length - 1];
+      if (lastFailed) {
+        setThreadError(threadId, lastFailed.fallbackError);
+      }
+    };
+    if (acceptedImages.length === 0) {
+      await applyLocalPathFallbacks();
+      return { inserted: insertedAny, staged: stagedCount };
+    }
 
     // The store drops a repeated image only after compressing it, so a likely repeat prepares
     // without a tile instead of flashing one. Only the store decides it is a duplicate.
@@ -295,12 +362,21 @@ export function useComposerAttachmentIntake(input: {
     addPreparingComposerImages(attachmentTargetKey, preparingImages);
     if (questionAttachmentTarget)
       changeQuestionAttachmentPreparation(questionAttachmentTarget, acceptedImages.length);
+    // Capture before awaiting WSL path conversion so a failed conversion keeps the paste-time range,
+    // and drop it if a fallback insert mutates promptRef before the editor flushes.
+    let pendingInsertion =
+      imageAttachmentsGetChips && !insertedAny
+        ? composerEditorRef.current?.captureAttachmentInsertion()
+        : undefined;
+    await applyLocalPathFallbacks();
+    if (insertedAny) {
+      pendingInsertion?.dispose();
+      pendingInsertion = undefined;
+    }
+
     const compressed: { id: string; file: File }[] = [];
     // Keyed by image so a failure whose tile was removed (even mid-compression) is not reported.
     const compressionErrors = new Map<string, string>();
-    const pendingInsertion = imageAttachmentsGetChips
-      ? composerEditorRef.current?.captureAttachmentInsertion()
-      : undefined;
     for (const image of preparingImages) {
       const { id, file } = image;
       const movedThread = movedPreparingImageThread(image);

@@ -9,6 +9,7 @@ import Svg, { Line } from "react-native-svg";
 import type { UsageChartDay, UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors } from "./usageProviders";
 import { useGT } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 export const AVERAGE_LINE_COLOR = "rgba(142, 142, 147, 0.9)";
 const HOLD_DELAY_MS = 100;
@@ -36,6 +37,7 @@ export function UsageDailyChart({
   formatPeriod,
 }: UsageDailyChartProps) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const colors = useProviderColors();
   const [width, setWidth] = useState(0);
   const activeIndex = useSharedValue(-1);
@@ -71,7 +73,8 @@ export function UsageDailyChart({
   const max = peak?.total ?? 0;
   const selected = chartDays.findIndex((day) => day.day === selectedDay);
   const partialIndex = lastInProgress ? chartDays.length - 1 : -1;
-  const format = metric === "cost" ? formatUsd : formatTokens;
+  const format = (value: number) =>
+    metric === "cost" ? formatUsd(value, locale) : formatTokens(value, locale);
   const scale = (value: number) => (max === 0 ? 0 : (value / max) * height);
   const opacityFor = (index: number) => {
     if (selected >= 0) return selected === index ? 1 : 0.35;

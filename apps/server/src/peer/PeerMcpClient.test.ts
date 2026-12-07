@@ -16,6 +16,7 @@ import { Tool, Toolkit } from "effect/ai";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
@@ -76,6 +77,10 @@ const layerFixtureLinks = (
     ...record,
   });
 };
+/** The calling environment, as the mocked links see it. */
+const layerHere = Layer.mock(ServerEnvironment.ServerEnvironment)({
+  getDescriptor: Effect.succeed(descriptorOf("environment-a", "A")),
+});
 
 /** One `probe` call to a linked peer at a remote address, answered by `http`. */
 const probeThrough = Effect.fn(function* (
@@ -85,7 +90,11 @@ const probeThrough = Effect.fn(function* (
   const context = yield* Layer.build(
     PeerMcpClient.layer.pipe(
       Layer.provide(
-        Layer.merge(Layer.succeed(HttpClient.HttpClient, http), layerFixtureLinks(links)),
+        Layer.mergeAll(
+          Layer.succeed(HttpClient.HttpClient, http),
+          layerHere,
+          layerFixtureLinks(links),
+        ),
       ),
     ),
   );
@@ -261,8 +270,9 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
     const context = yield* Layer.build(
       PeerMcpClient.layer.pipe(
         Layer.provide(
-          Layer.merge(
+          Layer.mergeAll(
             Layer.succeed(HttpClient.HttpClient, http),
+            layerHere,
             layerFixtureLinks({
               recordOutcome: (_, outcome) => Effect.sync(() => outcomes.push(outcome.error)),
               recordExpiry: (_, expiresAt) =>

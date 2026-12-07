@@ -15,7 +15,11 @@ import {
   applyProviderOptionSelection,
   resolveProviderOptionDescriptors,
 } from "../../lib/providerOptions";
-import { canCommitPendingModel, pendingModelAfterPress } from "./thread-settings-sheet-state";
+import {
+  canSelectModelOption,
+  modelSelectionForPress,
+  visibleCatalogModels,
+} from "./thread-settings-sheet-state";
 
 function modelOption(
   model: string,
@@ -23,6 +27,7 @@ function modelOption(
 ): ModelOption {
   return {
     key: `codex:${model}`,
+    slug: model,
     label: model,
     subtitle: "",
     providerKey: "codex",
@@ -73,30 +78,46 @@ afterEach(() => {
 });
 
 describe("thread settings sheet state", () => {
-  it("previews remembered options before Save when switching models", () => {
+  it("finds a model whose name and query encode the same accent differently", () => {
+    const model = { ...modelOption("cafe-pro"), label: "Caf\u00e9 Pro" };
+    expect(
+      visibleCatalogModels({
+        models: [model],
+        providerLabel: "Pi",
+        query: "Cafe\u0301 Pro",
+        favoriteKeys: new Set(),
+        favoritesOnly: false,
+        showLegacy: false,
+        isDisplayed: () => false,
+      }),
+    ).toEqual([model]);
+  });
+
+  it("restores remembered options immediately when pressing another model", () => {
     const remembered = [
       { id: "effort", value: "high" },
       { id: "serviceTier", value: "priority" },
     ];
     rememberModelOptions("codex", "gpt-other", remembered);
     const pressed = modelOption("gpt-other");
+    const group = { providerKey: "codex", providerLabel: "Codex", models: [pressed] };
 
-    const pending = pendingModelAfterPress({
-      current: modelOption("gpt-next"),
+    const next = modelSelectionForPress({
       pressed,
       pressedIsApplied: false,
+      providerGroups: [group],
       restoreSelection: withRememberedModelOptions,
     });
 
-    expect(pending?.selection).toEqual({ ...pressed.selection, options: remembered });
+    expect(next?.selection).toEqual({ ...pressed.selection, options: remembered });
     const preview = getProviderOptionDescriptors({
       caps: pressed.capabilities!,
-      selections: pending?.selection.options,
+      selections: next?.selection.options,
     });
     expect(preview.map(({ id, currentValue }) => ({ id, value: currentValue }))).toEqual(
       remembered,
     );
-    expect(pending?.selection).toEqual(withRememberedModelOptions(pressed.selection));
+    expect(next?.selection).toEqual(withRememberedModelOptions(pressed.selection));
   });
 
   it("restores a model's saved reasoning before another option is changed", () => {
@@ -119,15 +140,15 @@ describe("thread settings sheet state", () => {
       },
     };
     const rememberedOptions = [{ id: "reasoningEffort", value: "high" }];
-    const pending = pendingModelAfterPress({
-      current: modelOption("gpt-other"),
+    const next = modelSelectionForPress({
       pressed,
       pressedIsApplied: false,
+      providerGroups: [{ providerKey: "codex", providerLabel: "Codex", models: [pressed] }],
       restoreSelection: (selection) => ({ ...selection, options: rememberedOptions }),
     });
     const descriptors = resolveProviderOptionDescriptors({
-      capabilities: pending?.capabilities,
-      selections: pending?.selection.options,
+      capabilities: next?.capabilities,
+      selections: next?.selection.options,
     });
 
     expect(descriptors[0]?.currentValue).toBe("high");
@@ -138,19 +159,48 @@ describe("thread settings sheet state", () => {
     expect(pressed.selection.options).toEqual([]);
   });
 
-  it("cannot save a staged model after sign-out removes it from the catalog", () => {
-    const pending = modelOption("gemini-native");
-    const group = { providerKey: "codex", providerLabel: "Codex", models: [pending] };
+  it("ignores presses on the already applied model", () => {
+    const pressed = modelOption("gpt-current");
+    const group = { providerKey: "codex", providerLabel: "Codex", models: [pressed] };
 
-    expect(canCommitPendingModel(pending, [group])).toBe(true);
-    expect(canCommitPendingModel(pending, [])).toBe(false);
     expect(
-      canCommitPendingModel(pending, [
+      modelSelectionForPress({
+        pressed,
+        pressedIsApplied: true,
+        providerGroups: [group],
+        restoreSelection: withRememberedModelOptions,
+      }),
+    ).toBeNull();
+  });
+
+  it("cannot select a model that is unavailable, hidden, or removed from the catalog", () => {
+    const option = modelOption("gemini-native");
+    const group = { providerKey: "codex", providerLabel: "Codex", models: [option] };
+
+    expect(canSelectModelOption(option, [group])).toBe(true);
+    expect(canSelectModelOption(option, [])).toBe(false);
+    expect(
+      canSelectModelOption(option, [
         {
           ...group,
-          models: [{ ...pending, isUnavailable: true }],
+          models: [{ ...option, isUnavailable: true }],
         },
       ]),
     ).toBe(false);
+    expect(
+      canSelectModelOption(option, [
+        {
+          ...group,
+          models: [{ ...option, isHidden: true }],
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      modelSelectionForPress({
+        pressed: option,
+        pressedIsApplied: false,
+        providerGroups: [],
+      }),
+    ).toBeNull();
   });
 });

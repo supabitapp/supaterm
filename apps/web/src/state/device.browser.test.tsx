@@ -21,6 +21,22 @@ vi.mock(import("./presentation"), async (original) => ({
     connectedEnvironmentIdsAtom: Atom.make([EnvironmentId.make("device-loading")]),
   },
 }));
+vi.mock(import("./server"), async (original) => ({
+  ...(await original()),
+  environmentServerConfigsAtom: Atom.make(
+    new Map([
+      [
+        EnvironmentId.make("device-loading"),
+        {
+          settings: {
+            enableDeviceSupport: true,
+            enableAgentDeviceAccess: true,
+          },
+        } as never,
+      ],
+    ]),
+  ),
+}));
 vi.mock(import("../hooks/useSettings"), () => ({
   getClientSettings: (() => ({ browserAgentOpenTarget: "panel" })) as never,
   useClientSettings: ((select: (settings: { browserAgentOpenTarget: "panel" }) => unknown) =>

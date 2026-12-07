@@ -172,6 +172,15 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.setEnabled(input.environmentId, input.enabled)),
       ),
   });
+  const setPinned = createRuntimeCommand(runtime, {
+    label: "environment-catalog:set-pinned",
+    scheduler: commandScheduler,
+    concurrency: serial,
+    execute: (input: { readonly environmentId: EnvironmentIdType; readonly pinned: boolean }) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) => registry.setPinned(input.environmentId, input.pinned)),
+      ),
+  });
   const removeRoute = createRuntimeCommand(runtime, {
     label: "environment-catalog:remove-route",
     scheduler: commandScheduler,
@@ -193,20 +202,6 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.reorderRoutes(input.environmentId, input.routeIds)),
       ),
   });
-
-  const rename = createRuntimeCommand(runtime, {
-    label: "environment-catalog:rename",
-    scheduler: commandScheduler,
-    concurrency: serial,
-    execute: (input: {
-      readonly environmentId: EnvironmentIdType;
-      readonly label: string | null;
-    }) =>
-      EnvironmentRegistry.EnvironmentRegistry.pipe(
-        Effect.flatMap((registry) => registry.rename(input.environmentId, input.label)),
-      ),
-  });
-
   const retryNow = createRuntimeCommand(runtime, {
     label: "environment-catalog:retry-now",
     scheduler: commandScheduler,
@@ -231,9 +226,9 @@ export function createEnvironmentCatalogAtoms<R, E>(
     remove,
     removeRoute,
     reorderRoutes,
-    rename,
     retryNow,
     checkHttpOrigin,
     setEnabled,
+    setPinned,
   };
 }

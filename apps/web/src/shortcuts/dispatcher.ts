@@ -83,7 +83,10 @@ function resolveKeyCommand(scope: CommandScope, event: KeyboardEvent): Keybindin
   if (event.isComposing || event.keyCode === 229) return null;
   const { options } = scope;
   const keybindings = options.keybindings?.() ?? appAtomRegistry.get(primaryServerKeybindingsAtom);
-  const match = { context: { ...readFocusContext(event), ...options.context?.(event) } };
+  const match = {
+    matchCommand: scope.owns,
+    readContext: () => ({ ...readFocusContext(event), ...options.context?.(event) }),
+  };
   return options.scriptKeybindings
     ? resolveChatShortcutCommand(event, keybindings, options.scriptKeybindings(), match)
     : resolveShortcutCommand(event, keybindings, match);

@@ -150,3 +150,12 @@ it("drops Codex browser-complete markers from replies but keeps them in user tex
     marker,
   );
 });
+
+it("searches skill chip labels inside table cells as the chat renders them", () => {
+  const text = "| $design |\n| --- |\n| Use $design |";
+  expect(
+    searchableMessageSegments({ role: "assistant", text, streaming: false }, undefined, [
+      { name: "design", displayName: "Design" },
+    ]),
+  ).toEqual(["Design", "Use Design"]);
+});

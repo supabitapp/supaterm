@@ -60,11 +60,11 @@ export interface ConnectionRoute {
 
 export interface ConnectionCatalogEntry {
   readonly target: ConnectionTarget;
-  readonly defaultLabel?: string;
   readonly profile: Option.Option<ConnectionProfile>;
   /** Additional direct or SSH routes, in fallback order. */
   readonly alternateRoutes?: ReadonlyArray<ConnectionRoute>;
   readonly enabled: boolean;
+  readonly pinned?: boolean;
   /** Protocol rejection stays visible while the saved connection is switched off. */
   readonly unsupportedReason?: string;
   readonly serverUpdateRequired?: boolean;

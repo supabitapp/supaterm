@@ -13,7 +13,7 @@ import {
   type RunId,
 } from "@supaterm/contracts";
 import { readLocalApi } from "../../localApi";
-import { findRevertCheckpoint } from "../../session-logic";
+import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { threadEnvironment } from "../../state/threads";

@@ -80,14 +80,10 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   displayLabel?: string | undefined;
 }) {
   const gt = useGT();
-  const { workspaceRoot, routeThreadKey, pendingApprovals } = use(TimelineRowCtx);
-  const nonEmptyEntries = groupedEntries.filter((entry) => {
-    const item = entry.projectedItem?.item;
-    return (
-      (item?.type === "approval_request" && pendingApprovals.has(item.requestId)) ||
-      workEntryIsVisibleInGroup(entry, isExpandedToolGroup)
-    );
-  });
+  const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
+  const nonEmptyEntries = groupedEntries.filter(
+    (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
+  );
 
   if (nonEmptyEntries.length === 0) return null;
   if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
@@ -645,7 +641,13 @@ export function LiveWorkEntryTimelineRow({
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
-  const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, messages);
+  const label = liveWorkEntryLabel(
+    row.entry,
+    ctx.workspaceRoot,
+    row.active,
+    messages,
+    ctx.windowsHost,
+  );
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, messages);
 
   const item = row.entry.projectedItem?.item;

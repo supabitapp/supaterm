@@ -32,6 +32,7 @@ export function PullRequestMarkdownEditor({
   className,
   onSave,
   onCancel,
+  onDraftChange,
 }: {
   readonly value: string;
   readonly cwd: string;
@@ -45,6 +46,7 @@ export function PullRequestMarkdownEditor({
   readonly className?: string | undefined;
   readonly onSave: (next: string) => void;
   readonly onCancel: () => void;
+  readonly onDraftChange?: (next: string) => void;
 }) {
   const gt = useGT();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
@@ -59,7 +61,10 @@ export function PullRequestMarkdownEditor({
     ownerKey: JSON.stringify(["pr-markdown", environmentId, editorId]),
     text: draft,
     textareaRef,
-    onTextChange: setDraft,
+    onTextChange: (next) => {
+      setDraft(next);
+      onDraftChange?.(next);
+    },
     disabled: saving || preview,
   });
   if (seed !== value) {
@@ -143,7 +148,10 @@ export function PullRequestMarkdownEditor({
           rows={6}
           placeholder={placeholder}
           aria-label={label}
-          onValueChange={setDraft}
+          onValueChange={(next) => {
+            setDraft(next);
+            onDraftChange?.(next);
+          }}
         />
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">

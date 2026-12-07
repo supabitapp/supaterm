@@ -2,7 +2,7 @@ import {
   registerConnectionInCatalog,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
-  setPlatformLabelInCatalog,
+  setConnectionPinnedInCatalog,
   setRoutesInCatalog,
   removeCatalogValue,
   replaceCatalogValue,
@@ -28,12 +28,12 @@ function targetPersistenceError(
   operation:
     | "list-targets"
     | "list-disabled-targets"
-    | "list-platform-labels"
+    | "list-pinned-targets"
     | "register-connection"
     | "set-connection-routes"
     | "remove-connection"
     | "set-connection-enabled"
-    | "set-platform-label",
+    | "set-connection-pinned",
   error: ConnectionTransientError,
 ) {
   return new Persistence.ConnectionPersistenceError({
@@ -60,18 +60,12 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.disabledEnvironmentIds),
         Effect.mapError((error) => targetPersistenceError("list-disabled-targets", error)),
       ),
-      listPlatformLabels: catalog.read.pipe(
-        Effect.map((document) => document.platformLabels),
-        Effect.mapError((error) => targetPersistenceError("list-platform-labels", error)),
+      listPinned: catalog.read.pipe(
+        Effect.map((document) => document.pinnedEnvironmentIds),
+        Effect.mapError((error) => targetPersistenceError("list-pinned-targets", error)),
       ),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
-      setPlatformLabel: Effect.fn("Persistence.ConnectionRegistrationStore.setPlatformLabel")(
-        (environmentId, label) =>
-          catalog
-            .update((document) => setPlatformLabelInCatalog(document, environmentId, label))
-            .pipe(Effect.mapError((error) => targetPersistenceError("set-platform-label", error))),
-      ),
       register: Effect.fn("Persistence.ConnectionRegistrationStore.register")(
         (registration, routes) =>
           catalog
@@ -86,9 +80,9 @@ export const layer = Layer.effectContext(
               Effect.mapError((error) => targetPersistenceError("set-connection-routes", error)),
             ),
       ),
-      remove: Effect.fn("Persistence.ConnectionRegistrationStore.remove")((target) =>
+      remove: Effect.fn("Persistence.ConnectionRegistrationStore.remove")((target, options) =>
         catalog
-          .update((document) => removeConnectionFromCatalog(document, target))
+          .update((document) => removeConnectionFromCatalog(document, target, options))
           .pipe(Effect.mapError((error) => targetPersistenceError("remove-connection", error))),
       ),
       setEnabled: Effect.fn("Persistence.ConnectionRegistrationStore.setEnabled")(
@@ -97,6 +91,14 @@ export const layer = Layer.effectContext(
             .update((document) => setConnectionEnabledInCatalog(document, environmentId, enabled))
             .pipe(
               Effect.mapError((error) => targetPersistenceError("set-connection-enabled", error)),
+            ),
+      ),
+      setPinned: Effect.fn("Persistence.ConnectionRegistrationStore.setPinned")(
+        (environmentId, pinned) =>
+          catalog
+            .update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned))
+            .pipe(
+              Effect.mapError((error) => targetPersistenceError("set-connection-pinned", error)),
             ),
       ),
     });

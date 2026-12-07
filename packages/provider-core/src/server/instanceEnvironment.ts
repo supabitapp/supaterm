@@ -1,9 +1,43 @@
 import type { ProviderInstanceEnvironment } from "@supaterm/contracts";
 import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { vendorCliInstallDirectories } from "@supaterm/shared/vendorCliInstall";
 import * as Effect from "effect/Effect";
 
 import { expandHomeVariable } from "./pathExpansion.ts";
+
+/**
+ * Appends the vendor CLI install folders after PATH's own entries, so a CLI Supaterm just installed
+ * resolves by name without a restart and never shadows the user's copy. A PATH-less env stays so.
+ * Only for envs that run those CLIs. `installEnv` locates the folders when `env` is an overlay.
+ */
+export const withVendorCliInstallPath = Effect.fnUntraced(function* (
+  env: NodeJS.ProcessEnv,
+  installEnv: NodeJS.ProcessEnv = env,
+) {
+  const platform = yield* HostProcess.Platform;
+  const windows = platform === "win32";
+  const key = windows
+    ? Object.keys(env).findLast((name) => name.toUpperCase() === "PATH")
+    : "PATH" in env
+      ? "PATH"
+      : undefined;
+  const current = key === undefined ? undefined : env[key];
+  if (key === undefined || current === undefined) return env;
+  const delimiter = windows ? ";" : ":";
+  const normalize = (entry: string) => {
+    const trimmed = entry.replace(/[\\/]+$/u, "");
+    return windows ? trimmed.toLowerCase() : trimmed;
+  };
+  const present = new Set(current.split(delimiter).map(normalize));
+  const missing = vendorCliInstallDirectories({
+    platform,
+    home: yield* HostProcess.HomeDirectory,
+    env: installEnv,
+  }).filter((directory) => !present.has(normalize(directory)));
+  if (missing.length === 0) return env;
+  return { ...env, [key]: [current, ...missing].join(delimiter) };
+});
 
 export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   environment: ProviderInstanceEnvironment | undefined,

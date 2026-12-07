@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId, ProviderInstanceId } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
@@ -12,6 +12,7 @@ import { resolveWelcomeTarget } from "../onboarding/welcomePage.logic";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
 const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
+const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
 
 export const Route = createFileRoute("/welcome")({
   beforeLoad: ({ context }) => {
@@ -20,16 +21,22 @@ export const Route = createFileRoute("/welcome")({
       throw redirect({ to: "/pair", replace: true });
     }
   },
+  // `setup` names an agent to start setting up, as a chat banner's Set up button asks.
+  validateSearch: (raw: Record<string, unknown>): { setup?: ProviderInstanceId | undefined } => ({
+    setup: Option.getOrUndefined(decodeProviderInstanceId(raw.setup)),
+  }),
   component: WelcomeRouteView,
 });
 
 function WelcomeRouteView() {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
+  const { setup: setupInstanceId } = Route.useSearch();
   const reviewProjects = hash.startsWith("projects:");
+  const resumeAgents = hash.startsWith("agents:");
   // Sign-in, pairing and project import shortcuts carry the computer they were opened for.
   const resumeEnvironmentId =
-    hash.startsWith("agents:") || reviewProjects
+    resumeAgents || reviewProjects
       ? Option.getOrUndefined(decodeEnvironmentId(hash.slice(hash.indexOf(":") + 1)))
       : undefined;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -41,6 +48,11 @@ function WelcomeRouteView() {
     knownEnvironmentIds: environments.map((environment) => environment.environmentId),
     catalogReady: isReady,
   });
+  // A Set up asked for one computer never starts on another.
+  const setupForEnvironment =
+    resumeAgents && !(target._tag === "setup" && target.environmentId === resumeEnvironmentId)
+      ? undefined
+      : setupInstanceId;
   // The root can remount this pending outlet after navigation; do not reopen setup.
   const isWelcomeRoute = useLocation({ select: (location) => location.pathname === "/welcome" });
   const [dismissed, setDismissed] = useState(false);
@@ -63,6 +75,7 @@ function WelcomeRouteView() {
       key={target.environmentId}
       environmentId={target.environmentId}
       reviewProjects={reviewProjects}
+      setupInstanceId={setupForEnvironment}
       onDone={async (projectRef) => {
         setDismissed(true);
         if (projectRef !== undefined) {

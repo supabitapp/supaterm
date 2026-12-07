@@ -401,7 +401,7 @@ type ThreadListV2ShelfHeaderProps = {
   readonly pane?: "screen" | "sidebar";
 };
 
-const TRIAGE_MENU_ACTION_IDS = new Set(["mark-done", "snooze", "reopen", "unsnooze"]);
+const TRIAGE_MENU_ACTION_IDS = new Set(["select", "mark-done", "snooze", "reopen", "unsnooze"]);
 
 const SHELF_COPY = {
   active: {
@@ -928,6 +928,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
+  readonly selectionMode?: boolean;
+  readonly multiSelected?: boolean;
+  readonly onStartMultiSelect?: (thread: EnvironmentThreadShell) => void;
+  readonly onToggleMultiSelect?: (thread: EnvironmentThreadShell) => void;
   readonly fullSwipeWidth?: number;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
   readonly onOpenThreadPullRequests: (
@@ -989,6 +993,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     onPinThread,
     onUnpinThread,
     onSetThreadAutoMarkDone,
+    onStartMultiSelect,
+    onToggleMultiSelect,
   } = props;
   const snoozedRow = props.snoozed === true;
   const pinnedRow = props.pinned === true;
@@ -997,6 +1003,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     environmentPresentations.presentationAtom(thread.environmentId),
     isEnvironmentConnected,
   );
+  const selectionMode = props.selectionMode === true;
+  const multiSelected = selectionMode && props.multiSelected === true;
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const selectThread = () => onSelectThread(thread);
@@ -1106,12 +1114,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
   const handleAcknowledgeWoke = useCallback(() => {
+    if (selectionMode) {
+      onToggleMultiSelect?.(thread);
+      return;
+    }
     if (props.wokeAt === null) return;
     void visitThread({
       environmentId: thread.environmentId,
       input: { threadId: thread.id, visitedAt: props.wokeAt },
     });
-  }, [props.wokeAt, thread.environmentId, thread.id, visitThread]);
+  }, [onToggleMultiSelect, props.wokeAt, selectionMode, thread, visitThread]);
   // VoiceOver cannot focus buttons inside the accessible row.
   const rowAccessibilityActions = useMemo(
     () => [
@@ -1313,6 +1325,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       title: m(action.title),
     });
     const direct: MenuAction[] = [
+      ...(onStartMultiSelect
+        ? [
+            {
+              id: "select",
+              title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
+              image: "checkmark.circle",
+            },
+          ]
+        : []),
       ...(thread.branch
         ? [
             {
@@ -1428,6 +1449,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     canReopen,
     canContinueElsewhere,
     canMoveWorkspace,
+    onStartMultiSelect,
     thread.runtime,
     pinMenuItems,
     props.markDoneSupported,
@@ -1442,6 +1464,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   ]);
   const handleMenuAction = useCallback(
     ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
+      if (nativeEvent.event === "select") {
+        onStartMultiSelect?.(thread);
+        return;
+      }
       if (nativeEvent.event === "new-thread-on-branch") onNewThreadOnBranch(thread);
       if (nativeEvent.event === "mark-done") handleMarkDone();
       if (nativeEvent.event === "reopen") handleReopen();
@@ -1510,6 +1536,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     [
       navigation,
       onNewThreadOnBranch,
+      onStartMultiSelect,
       thread,
       handleArchive,
       handleDelete,
@@ -1634,9 +1661,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     branch: thread.branch,
     issues: thread.issues,
     pr,
-    pullRequestAction: prBadgeLabel
-      ? { label: prBadgeLabel, onPress: handleOpenPullRequests }
-      : null,
+    pullRequestAction:
+      !selectionMode && prBadgeLabel
+        ? { label: prBadgeLabel, onPress: handleOpenPullRequests }
+        : null,
     environmentLabel: props.environmentLabel,
     environmentMachine: props.environmentMachine,
     agents: providerInstance
@@ -1738,6 +1766,57 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     cardContent
   );
 
+  const selectionCheckbox = selectionMode ? (
+    <View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      className="justify-center"
+      style={variant === "card" ? { height: metrics.titleLineHeight } : undefined}
+    >
+      <View
+        className={cn(
+          "items-center justify-center",
+          multiSelected ? "border-primary bg-primary" : "border-secondary-border bg-transparent",
+        )}
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          borderWidth: 1.75,
+        }}
+      >
+        {multiSelected ? (
+          <SymbolView
+            name="checkmark"
+            size={12}
+            tintColorClassName="accent-primary-foreground"
+            type="monochrome"
+            weight="bold"
+          />
+        ) : null}
+      </View>
+    </View>
+  ) : null;
+
+  const selectableCardContent = selectionMode ? (
+    <View className="flex-row items-start gap-3">
+      {selectionCheckbox}
+      <View className="min-w-0 flex-1">{fadedCardContent}</View>
+    </View>
+  ) : (
+    fadedCardContent
+  );
+
+  const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
+  const cardStyle =
+    multiSelected && !selected
+      ? { ...rowAppearance.cardStyle, backgroundColor: theme["--color-thread-hover"] }
+      : rowAppearance.cardStyle;
+  const slimStyle =
+    multiSelected && !selected
+      ? { ...rowAppearance.style, backgroundColor: theme["--color-thread-hover"] }
+      : rowAppearance.style;
+
   const rowContent = (close: () => void) =>
     variant === "card" ? (
       <RowPressable
@@ -1745,26 +1824,31 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
         className={rowAppearance.className}
-        accessibilityHint={swipeAccessibilityHint}
+        accessibilityHint={selectionMode ? selectionHint : swipeAccessibilityHint}
         accessibilityLabel={rowAccessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        accessibilityActions={rowAccessibilityActions}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
-          if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
-          if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
-            showThreadHostPressureNote(hostPressure);
-          }
-        }}
+        accessibilityRole={selectionMode ? "checkbox" : "button"}
+        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
+        accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
+        onAccessibilityAction={
+          selectionMode
+            ? undefined
+            : (event) => {
+                if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+                if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
+                if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
+                  showThreadHostPressureNote(hostPressure);
+                }
+              }
+        }
         onPress={() => {
           close();
-          selectThread();
+          if (selectionMode) onToggleMultiSelect?.(thread);
+          else selectThread();
         }}
-        style={rowAppearance.cardStyle}
+        style={cardStyle}
       >
         {sidebarPane ? (
-          <View className={cn(!environmentConnected && "opacity-50")}>{fadedCardContent}</View>
+          <View className={cn(!environmentConnected && "opacity-50")}>{selectableCardContent}</View>
         ) : (
           <View>
             <View
@@ -1773,7 +1857,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                 !environmentConnected && "opacity-50",
               )}
             >
-              {fadedCardContent}
+              {selectableCardContent}
             </View>
             {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
               <View className={THREAD_LIST_V2_ROW_DIVIDER_CLASS_NAME} />
@@ -1786,16 +1870,17 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         key={threadKey}
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
-        accessibilityHint={swipeAccessibilityHint}
+        accessibilityHint={selectionMode ? selectionHint : swipeAccessibilityHint}
         accessibilityLabel={rowAccessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
+        accessibilityRole={selectionMode ? "checkbox" : "button"}
+        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
         className={rowAppearance.className}
         onPress={() => {
           close();
-          selectThread();
+          if (selectionMode) onToggleMultiSelect?.(thread);
+          else selectThread();
         }}
-        style={rowAppearance.style}
+        style={slimStyle}
       >
         {/* Done history recedes: dimmed favicon + muted title. */}
         <View
@@ -1806,6 +1891,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             !environmentConnected && "opacity-50",
           )}
         >
+          {selectionCheckbox}
           {iconProject ? (
             <View className="opacity-40">
               <ProjectFavicon
@@ -1877,7 +1963,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       </RowPressable>
     );
 
-  if (!canSwipe)
+  if (selectionMode || !canSwipe)
     return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
 
   return (

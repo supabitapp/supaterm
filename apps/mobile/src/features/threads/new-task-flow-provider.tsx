@@ -1,5 +1,7 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
+import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
+import { trimMessageText } from "@supaterm/shared/model";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import * as Dialog from "../../components/ui/Dialog";
@@ -217,6 +219,7 @@ type NewTaskFlowContextValue = {
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly environmentLabel: string;
+    readonly isPinned: boolean;
   }>;
   readonly selectedProject: EnvironmentProject | null;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
@@ -982,7 +985,7 @@ function useNewTaskFlowValue(
       return null;
     }
     const draft = getComposerDraftSnapshot(selectedProjectDraftKey);
-    const text = draft.text.trim();
+    const text = trimMessageText(draft.text);
     const draftModelSelection =
       resolveSelectableModelSelection(
         selectedEnvironmentServerConfig,
@@ -1180,12 +1183,17 @@ function useNewTaskFlowValue(
       return scratchEnvironments.map((environment) => ({
         environmentId: environment.environmentId,
         environmentLabel: environment.environmentLabel,
+        isPinned: environment.isPinned,
       }));
     }
+    const pinnedById = new Map(
+      connectedEnvironments.map((environment) => [environment.environmentId, environment.isPinned]),
+    );
     const seen = new Set<EnvironmentId>();
     const result: Array<{
       readonly environmentId: EnvironmentId;
       readonly environmentLabel: string;
+      readonly isPinned: boolean;
     }> = [];
     const hostsSelectedRepository = (project: EnvironmentProject) => {
       if (selectedRepositoryKey === null && selectedWorkspaceBasename === null) {
@@ -1218,9 +1226,10 @@ function useNewTaskFlowValue(
       result.push({
         environmentId: project.environmentId,
         environmentLabel: environment.environmentLabel,
+        isPinned: pinnedById.get(project.environmentId) === true,
       });
     }
-    return result;
+    return orderPinnedEnvironmentsFirst(result, (environment) => environment.isPinned);
   })();
 
   // Also while the first read is in flight: its answer may predate the repository.

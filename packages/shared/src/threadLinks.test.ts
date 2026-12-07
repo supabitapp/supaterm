@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@supaterm/contracts";
 import { mFallback } from "gt-i18n";
+import type { Nodes } from "mdast";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import type { M } from "gt-i18n";
 
 import {
@@ -10,6 +13,7 @@ import {
   relabelThreadLinks,
   replaceThreadLinks,
   threadLinkCandidates,
+  threadLinkLabelText,
   threadLinkRefs,
 } from "./threadLinks.ts";
 import { relabelThreadLinks as relabelTranslatedThreadLinks } from "./threadLinksCopy.ts";
@@ -100,6 +104,23 @@ describe("thread links", () => {
     ).toBe("See スレッドは利用できなくなりました");
   });
 
+  it("shows a title with square brackets as written", () => {
+    const relabeled = relabelThreadLinks(
+      "See <supaterm-thread://v2/local/t1>",
+      local,
+      () => "[Project] Set up API key",
+    );
+    const text = (node: Nodes): string =>
+      "value" in node ? node.value : "children" in node ? node.children.map(text).join("") : "";
+    const links: string[] = [];
+    const visit = (node: Nodes) => {
+      if (node.type === "link") links.push(text(node));
+      else if ("children" in node) node.children.forEach(visit);
+    };
+    visit(unified().use(remarkParse).parse(relabeled));
+    expect(links).toEqual(["[Project] Set up API key"]);
+  });
+
   it("leaves links inside code spans and fences as written", () => {
     const markdown = [
       "Live [old](supaterm-thread://v1/t1), literal `[old](supaterm-thread://v1/t1)`.",
@@ -155,6 +176,20 @@ describe("thread links", () => {
     expect(
       relabelThreadLinks("Intro\n    <supaterm-thread://v2/local/prose>", local, () => "New"),
     ).toBe("Intro\n    [New](supaterm-thread://v2/local/prose)");
+    // Code spans and autolinks bind tighter than link brackets.
+    for (const literal of [
+      "See [label `](supaterm-thread://v2/local/t1)`",
+      "[see <https://example.com/a](supaterm-thread://v2/local/t1)>",
+    ]) {
+      expect(relabelThreadLinks(literal, local, () => "New")).toBe(literal);
+    }
+    expect(
+      relabelThreadLinks(
+        "Note [x `a](b)` see <supaterm-thread://v2/local/t1> in `src/app.ts`",
+        local,
+        () => "New",
+      ),
+    ).toBe("Note [x `a](b)` see [New](supaterm-thread://v2/local/t1) in `src/app.ts`");
   });
 
   it("lists the threads a message's links can name, outside code", () => {
@@ -180,6 +215,39 @@ describe("thread links", () => {
     expect(
       threadLinkRefs("<supaterm-thread://v2/local/t1> [a](supaterm-thread://v2/there/t2)", local),
     ).toEqual([ref("local", "t1"), ref("there", "t2")]);
+  });
+
+  it("keeps a title's backslashes and markup characters as written", () => {
+    const title = String.raw`C:\*draft [x] snake\_case *em* C:\draft*notes*&copy;[x]`;
+    const link = String.raw`[C:&#92;&#42;draft \[x\] snake\\\_case \*em\* C:&#92;draft&#42;notes&#42;&#38;copy;&#91;x&#93;](supaterm-thread://v2/there/t1)`;
+    expect(formatThreadLink(ref("there", "t1"), title)).toBe(link);
+    expect(threadLinkLabelText(link.slice(1, link.indexOf("](")))).toBe(title);
+    expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
+    expect(relabelThreadLinks("<supaterm-thread://v2/there/t1>", local, () => title)).toBe(link);
+    expect(relabelThreadLinks(link, local, () => title)).toBe(link);
+  });
+
+  it("keeps a link whose title ends a drive path with a backslash", () => {
+    for (const title of ["C:\\draft\\", "C:\\", "C:\\*draft\\"]) {
+      const link = relabelThreadLinks("<supaterm-thread://v2/there/t1>", local, () => title);
+      expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
+      expect(threadLinkLabelText(link.slice(1, link.lastIndexOf("](")))).toBe(title);
+    }
+  });
+
+  it("escapes a written label once when it stands in for the title", () => {
+    const written = String.raw`[\*draft\* \[Data\] back\\slash](supaterm-thread://v2/there/t1)`;
+    expect(relabelThreadLinks(written, local, () => "")).toBe(written);
+  });
+
+  it("reads a written label as the text it shows when it stands in for the title", () => {
+    const title = () => "";
+    expect(
+      relabelThreadLinks("[R&amp;D *notes*](supaterm-thread://v2/there/t1)", local, title),
+    ).toBe("[R\\&D notes](supaterm-thread://v2/there/t1)");
+    expect(relabelThreadLinks("[# Plan](supaterm-thread://v2/there/t1)", local, title)).toBe(
+      "[# Plan](supaterm-thread://v2/there/t1)",
+    );
   });
 
   it("writes a titleless autolink that opens that exact thread", () => {

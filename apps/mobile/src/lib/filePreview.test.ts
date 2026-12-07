@@ -734,6 +734,7 @@ describe("ThreadFeed history", () => {
               onLoadEarlier,
               gaps: [],
               onLoadGap: async () => undefined,
+              hasDeferredTurnWork: false,
             },
           }),
         ),

@@ -17,6 +17,7 @@ function environment(
     environmentLabel,
     displayUrl,
     isEnabled: true,
+    isPinned: false,
     connectionState: "connected",
     connectionError: null,
     connectionErrorTraceId: null,

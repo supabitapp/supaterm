@@ -625,6 +625,16 @@ it("does not send a saved draft to another project after its project is removed"
   expect(flow.buildPendingTaskMessage(metadata)).toBeNull();
 });
 
+it("keeps the first line's indentation in a multiline first message", async () => {
+  const draftId = createDraft({
+    environmentId: firstProject.environmentId,
+    projectId: firstProject.id,
+  });
+  updateDraft(draftId, { text: '\n    if ready:\n        print("go")\n' });
+  await act(() => pushDraftRoute({ draftId }));
+  expect(flow.buildPendingTaskMessage(metadata)?.text).toBe('    if ready:\n        print("go")');
+});
+
 it("keeps a covered draft route on its own draft, project, and submission", async () => {
   await act(() => flow.setProject(repositoryProject));
   const coveredDraft = flow.draftKey;

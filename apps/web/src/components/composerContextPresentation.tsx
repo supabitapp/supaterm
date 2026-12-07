@@ -1,5 +1,7 @@
 import ChatMarkdown from "./ChatMarkdown";
 import { isSvgAttachment } from "@supaterm/shared/image";
+import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
+import { isUserAuthoredReviewComment } from "@supaterm/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
@@ -402,6 +404,7 @@ function previewAnnotationTooltip(
 }
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
+  const userAuthored = isUserAuthoredReviewComment(comment);
   return (
     <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
       <div className="space-y-1">
@@ -413,11 +416,21 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
         </div>
       </div>
       {comment.text.trim() ? (
-        <ChatMarkdown text={comment.text.trim()} cwd={undefined} parseRawHtml={false} lineBreaks />
+        <ChatMarkdown
+          text={comment.text.trim()}
+          cwd={undefined}
+          parseRawHtml={false}
+          lineBreaks
+          math={!userAuthored}
+          {...(userAuthored ? { extraRemarkPlugins: CHAT_USER_MARKDOWN_REMARK_PLUGINS } : {})}
+        />
       ) : null}
       {comment.diff.trim() ? (
         <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
-          <ReadOnlySourcePreview name="review.diff" text={comment.diff} />
+          <ReadOnlySourcePreview
+            name={`review.${comment.fenceLanguage ?? "diff"}`}
+            text={comment.diff}
+          />
         </div>
       ) : null}
     </div>

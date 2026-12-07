@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import type * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import { OrchestratorProjectionError } from "./orchestration-v2/Orchestrator.ts";
@@ -56,14 +57,23 @@ const collectShellResume = Effect.fnUntraced(function* (input: {
   readonly take?: number;
   readonly shellReads?: Array<string>;
   readonly batchFails?: boolean;
+  readonly acceptShellDeltas?: boolean;
+  readonly afterSynchronized?: Effect.Effect<void, never, SqlClient.SqlClient>;
 }) {
   const updates = yield* PubSub.unbounded<never>();
+  const afterSynchronized = input.afterSynchronized;
   const items = yield* subscribeOrchestrationV2Shell({
     ...(input.afterSequence === undefined ? {} : { afterSequence: input.afterSequence }),
     ...(input.requestCompletionMarker === false ? {} : { requestCompletionMarker: true }),
+    ...(input.acceptShellDeltas === true ? { acceptShellDeltas: true } : {}),
   }).pipe(
     Effect.flatMap((stream) =>
-      stream.pipe(
+      (afterSynchronized === undefined
+        ? stream
+        : stream.pipe(
+            Stream.tap((item) => (item.kind === "synchronized" ? afterSynchronized : Effect.void)),
+          )
+      ).pipe(
         input.take === undefined
           ? Stream.takeUntil((item) => item.kind === "synchronized")
           : Stream.take(input.take),
@@ -133,6 +143,7 @@ const describeResumeItem = (item: OrchestrationV2ShellStreamItem) => {
     case "thread.updated":
       return `${item.kind} ${item.thread.id} @${item.sequence}`;
     case "thread.removed":
+    case "thread.patched":
       return `${item.kind} ${item.threadId} @${item.sequence}`;
     case "project.updated":
       return `${item.kind} ${item.project.id} @${item.sequence}`;
@@ -332,4 +343,49 @@ it.live("shell resume without a completion marker sends the same changes to olde
       ["thread.updated", "thread.updated"],
     );
   }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer))),
+);
+
+it.live.each(["replayed rows", "a resume snapshot"] as const)(
+  "shell resume with shell deltas sends %s in full, then patches",
+  (resume) =>
+    Effect.gen(function* () {
+      const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const threadId = ThreadId.make("thread:delta");
+      const cursor = yield* insertResumeEvent("thread", threadId);
+      const head = yield* insertResumeEvent("thread", threadId);
+      const before = resumeShellFixture(threadId, { title: "Before" });
+      const shells = new Map([[String(threadId), before]]);
+      let live = 0;
+      const items = yield* collectShellResume({
+        afterSequence: resume === "replayed rows" ? cursor : head + 10,
+        acceptShellDeltas: true,
+        shells,
+        snapshotThreads: [before],
+        take: 3,
+        afterSynchronized: Effect.gen(function* () {
+          shells.set(threadId, resumeShellFixture(threadId, { title: "After" }));
+          live = yield* insertResumeEvent("thread", threadId);
+          yield* store.publishCommitted(
+            yield* store
+              .readApplicationEvents({ afterSequence: head, throughSequence: live })
+              .pipe(Stream.runCollect),
+          );
+        }).pipe(Effect.orDie),
+      });
+
+      assert.deepEqual(items.map(describeResumeItem), [
+        resume === "replayed rows"
+          ? `thread.updated ${threadId} @${head}`
+          : `snapshot 1 threads @${head}`,
+        "synchronized",
+        `thread.patched ${threadId} @${live}`,
+      ]);
+      assert.deepEqual(items[2], {
+        kind: "thread.patched",
+        sequence: live,
+        location: "active",
+        threadId,
+        patch: { title: "After" },
+      });
+    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer))),
 );

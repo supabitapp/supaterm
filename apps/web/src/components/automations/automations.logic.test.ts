@@ -23,6 +23,7 @@ import {
   defaultAutomationProjectId,
   lastRunLabel,
   matchesAutomationScope,
+  matchesDestinationQuery,
   nextRunLabel,
   relativeLabel,
   scheduleFromDraft,
@@ -269,6 +270,12 @@ describe("scheduled task destination", () => {
       workspaceMode: "worktree",
       startFromOrigin: true,
     });
+  });
+
+  it("finds a destination title whose accent is a separate mark", () => {
+    expect(matchesDestinationQuery("Cafe\u0301 menu", "café")).toBe(true);
+    expect(matchesDestinationQuery("Cafe\u0301 menu", "cafe")).toBe(true);
+    expect(matchesDestinationQuery("Café menu", "tea")).toBe(false);
   });
 });
 

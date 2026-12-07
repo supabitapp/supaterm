@@ -6,6 +6,7 @@ import {
   repositoryGroupingKeyOf,
   type ServerProvider,
 } from "@supaterm/contracts";
+import { trimMessageText } from "@supaterm/shared/model";
 import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
@@ -37,7 +38,7 @@ export function promptLinkFor(
 ): string | null {
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt)
     ? ""
-    : replaceComposerContextReferences(prompt, (reference) => reference.label).trim();
+    : trimMessageText(replaceComposerContextReferences(prompt, (reference) => reference.label));
   if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });

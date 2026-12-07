@@ -86,7 +86,7 @@ const withStore = <A, E, R>(
 
 describe("DesktopConnectionCatalogStore", () => {
   const emptyCatalog =
-    '{"schemaVersion":1,"targets":[],"profiles":[],"credentials":[],"platformLabels":[],"disabledEnvironmentIds":[]}';
+    '{"schemaVersion":1,"targets":[],"profiles":[],"credentials":[],"disabledEnvironmentIds":[],"pinnedEnvironmentIds":[]}';
 
   it.effect("persists and reads an encrypted connection catalog", () =>
     withStore(
@@ -174,7 +174,7 @@ describe("DesktopConnectionCatalogStore", () => {
         const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
         assert.isTrue(
           yield* store.set(
-            '{"schemaVersion":2,"targets":[],"profiles":[],"credentials":[],"platformLabels":[],"disabledEnvironmentIds":[]}',
+            '{"schemaVersion":2,"targets":[],"profiles":[],"credentials":[],"disabledEnvironmentIds":[],"pinnedEnvironmentIds":[]}',
           ),
         );
         const original = yield* fileSystem.readFileString(catalogPath);

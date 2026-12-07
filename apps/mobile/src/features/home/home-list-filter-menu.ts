@@ -1,4 +1,5 @@
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
+import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import type { EnvironmentId } from "@supaterm/contracts";
 import * as Arr from "effect/Array";
@@ -15,19 +16,23 @@ export interface HomeListFilterMenuEnvironment {
 }
 
 export function homeListFilterEnvironments(environments: ReadonlyArray<WorkspaceEnvironment>) {
-  return Arr.sort(
-    environments.flatMap((environment) =>
-      environment.isEnabled
-        ? [
-            {
-              environmentId: environment.environmentId,
-              label: environment.environmentLabel,
-              connectionState: environment.connectionState,
-            },
-          ]
-        : [],
+  return orderPinnedEnvironmentsFirst(
+    Arr.sort(
+      environments.flatMap((environment) =>
+        environment.isEnabled
+          ? [
+              {
+                environmentId: environment.environmentId,
+                label: environment.environmentLabel,
+                connectionState: environment.connectionState,
+                isPinned: environment.isPinned,
+              },
+            ]
+          : [],
+      ),
+      Order.mapInput(Order.String, (environment: { readonly label: string }) => environment.label),
     ),
-    Order.mapInput(Order.String, (environment: { readonly label: string }) => environment.label),
+    (environment) => environment.isPinned,
   );
 }
 
@@ -41,6 +46,7 @@ type HomeListFilterMenuAction = {
   readonly id: string;
   readonly title: string;
   readonly subtitle?: string;
+  readonly icon?: string;
   readonly state?: "on" | "off";
   readonly onPress: () => void;
 };
@@ -68,6 +74,7 @@ export interface HomeListFilterMenuInput {
   readonly onResetScope: () => void;
   readonly hideOfflineEnvironments: boolean;
   readonly onHideOfflineEnvironmentsChange: (hide: boolean) => void;
+  readonly onSelectThreads?: () => void;
 }
 
 export function buildHomeListFilterMenu(
@@ -75,6 +82,16 @@ export function buildHomeListFilterMenu(
   resolve: MessageResolver = m,
 ): HomeListFilterMenu {
   const items: Array<HomeListFilterMenuAction | HomeListFilterMenuSubmenu> = [];
+
+  if (props.onSelectThreads) {
+    items.push({
+      type: "action",
+      id: "select-threads",
+      title: resolve(msg("Select threads")),
+      icon: "checkmark.circle",
+      onPress: props.onSelectThreads,
+    });
+  }
 
   items.push({
     type: "submenu",
@@ -181,6 +198,7 @@ export function buildHomeListFilterMenuItems(
           id: item.id,
           title: item.title,
           subtitle: item.subtitle,
+          icon: item.icon,
           selected: item.state === "on",
           onPress: item.onPress,
         },

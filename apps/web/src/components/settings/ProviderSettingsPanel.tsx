@@ -6,7 +6,7 @@ import {
   AuthOrchestrationReadScope,
 } from "@supaterm/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   connectionAddressLabel,
   connectionErrorText,
@@ -48,7 +48,7 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 import { PlusIcon } from "@supaterm/icons";
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
@@ -69,6 +69,9 @@ import {
 } from "../../state/environments";
 import {
   EMPTY_SERVER_PROVIDERS,
+  latestProviderCheckedAt,
+  providerLastCheckedAtAtom,
+  providerManualRefreshStampAtom,
   providersIgnoringCheckedAtAtom,
   serverEnvironment,
 } from "../../state/server";
@@ -132,6 +135,7 @@ import {
   buildProviderEnvironmentOptions,
   buildProviderInstanceOverridePatch,
   classifyProviderEnvironmentAccess,
+  compareProviderEnvironmentBaseOrder,
   isProviderSettingsEnvironmentAvailable,
   providerInstanceFieldsDropped,
   type ProviderEnvironmentAccess,
@@ -173,19 +177,10 @@ function configuredBinaryPath(config: unknown): string {
   return typeof config.binaryPath === "string" ? config.binaryPath.trim() : "";
 }
 
-// Subscribes on its own: a status push restamps `checkedAt` on every provider,
-// and this label is the only part of the panel that shows it.
+// Subscribe only in the label so checkedAt updates and manual refreshes do not rerender the panel.
 function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }) {
   const gt = useGT();
-  const serverProviders =
-    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
-  const lastCheckedAt =
-    serverProviders.length > 0
-      ? serverProviders.reduce(
-          (latest, provider) => (provider.checkedAt > latest ? provider.checkedAt : latest),
-          serverProviders[0]!.checkedAt,
-        )
-      : null;
+  const lastCheckedAt = useAtomValue(providerLastCheckedAtAtom(environmentId));
   const lastCheckedRelative = useRelativeTimeState(lastCheckedAt);
 
   if (lastCheckedRelative.status === "missing") {
@@ -367,12 +362,16 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
       connectionPhase: selectedEnvironment.connection.phase,
       hasServerConfig: selectedEnvironment.serverConfig !== null,
     });
-  const searchableEnvironmentId = options.find((environment) =>
-    isProviderSettingsEnvironmentAvailable({
-      connectionPhase: environment.connection.phase,
-      hasServerConfig: environment.serverConfig !== null,
-    }),
-  )?.environmentId;
+  const searchableEnvironmentId = options
+    .filter((environment) =>
+      isProviderSettingsEnvironmentAvailable({
+        connectionPhase: environment.connection.phase,
+        hasServerConfig: environment.serverConfig !== null,
+      }),
+    )
+    .toSorted((left, right) =>
+      compareProviderEnvironmentBaseOrder(left, right, primaryEnvironmentId),
+    )[0]?.environmentId;
   const searchEnvironmentId =
     !target.scoped &&
     (searchTargetId === searchableSetting("provider-health-check-interval").id ||
@@ -563,6 +562,7 @@ export function EnvironmentProviderSettings({
 }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const registry = useContext(RegistryContext);
   const settings = useEnvironmentSettings(environmentId);
   const idleCompactionDenial = managedSettingDenial(
     [useManagedPolicy(environmentId)],
@@ -662,17 +662,27 @@ export function EnvironmentProviderSettings({
       return;
     refreshingRef.current = true;
     setIsRefreshingProviders(true);
+    const refreshedEnvironmentId = environmentId;
     void (async () => {
       const result = await refreshServerProviders({
-        environmentId,
+        environmentId: refreshedEnvironmentId,
         input: { refreshModels: true, reloadSecrets: true },
       });
       refreshingRef.current = false;
       setIsRefreshingProviders(false);
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      if (result._tag === "Success") {
+        const serverCheckedAt = latestProviderCheckedAt(
+          registry.get(serverEnvironment.providersValueAtom(refreshedEnvironmentId)) ??
+            EMPTY_SERVER_PROVIDERS,
+        );
+        registry.set(providerManualRefreshStampAtom(refreshedEnvironmentId), {
+          refreshedAt: new Date().toISOString(),
+          serverCheckedAt,
+        });
+      } else if (!isAtomCommandInterrupted(result)) {
         console.warn("Failed to refresh providers", {
           operation: "refresh-providers",
-          environmentId,
+          environmentId: refreshedEnvironmentId,
           ...safeErrorLogAttributes(squashAtomCommandFailure(result)),
         });
       }
@@ -1433,6 +1443,8 @@ function ProviderInstanceRow({
             enabled={resolveProviderInstanceEnabled(instance)}
             readOnly={readOnly}
             onEnable={() => actions.enableInstance(instanceId, { ...instance, enabled: true })}
+            displayName={driverOption?.label ?? "Antigravity"}
+            managedRuntime
           />
         ) : mode === "editor" && codexSetupMode === "managed" ? (
           <CodexSetupSection
@@ -1455,6 +1467,18 @@ function ProviderInstanceRow({
                 },
               })
             }
+          />
+        ) : mode === "editor" && !readOnly && liveProvider?.setup?.canInstall ? (
+          // The server offers install only for the default command, so no binary path is custom here.
+          <ProviderSetupSection
+            environmentId={environmentId}
+            environmentLabel={environmentLabel}
+            instanceId={instanceId}
+            provider={liveProvider}
+            enabled={resolveProviderInstanceEnabled(instance)}
+            readOnly={readOnly}
+            onEnable={() => actions.enableInstance(instanceId, { ...instance, enabled: true })}
+            displayName={driverOption?.label ?? liveProvider.displayName ?? String(driver)}
           />
         ) : mode === "editor" &&
           !readOnly &&

@@ -1,5 +1,5 @@
 import { collectComposerContextReferences } from "./composerContextReferences.ts";
-import { collectComposerMentionTokens } from "./composerMentionTokens.ts";
+import { collectComposerMentionTokens, FILE_LINK_TRAILING_CHARS } from "./composerMentionTokens.ts";
 import { markdownMathRanges } from "./markdownMath.ts";
 
 export type ComposerInlineToken =
@@ -27,6 +27,7 @@ const SKILL_MENTION_SOURCE =
     .source;
 const SKILL_TOKEN_REGEX = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s)`, "gu");
 export const SKILL_MENTION_PATTERN = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s|$)`, "gu");
+const TRAILING_TOKEN_DELIMITER_REGEX = new RegExp(`^[${FILE_LINK_TRAILING_CHARS}]*$`);
 
 /**
  * Formulas in composer text, ignoring `$` and `\[` inside file links such as `posts.$postId.tsx`
@@ -119,6 +120,7 @@ export function restoreTrailingTokenSpace(
   text: string,
   collect: (text: string) => ReadonlyArray<{ readonly end: number }>,
 ): string {
-  const endsInToken = (value: string) => collect(value).some((token) => token.end === text.length);
+  const endsInToken = (value: string) =>
+    collect(value).some((token) => TRAILING_TOKEN_DELIMITER_REGEX.test(text.slice(token.end)));
   return !endsInToken(text) && endsInToken(`${text} `) ? `${text} ` : text;
 }

@@ -42,6 +42,8 @@ class SupatermNativeControlsModule : Module() {
       DateFormat.is24HourFormat(context)
     }
 
+    AsyncFunction("consumeLaunchIntent", ::consumeLaunchIntent).runOnQueue(Queues.MAIN)
+
     AsyncFunction("openFile") { uri: String, mimeType: String, promise: Promise ->
       check(filePreviewPromise == null) { "A document viewer is already open." }
       val activity = appContext.currentActivity ?: error("The app is not active.")
@@ -114,6 +116,34 @@ class SupatermNativeControlsModule : Module() {
         ?.writeText(scene)
     }
   }
+
+  // Clears a consumed cold-start navigation intent so an in-process JS reload
+  // (such as an expo-updates background restart) or activity recreation cannot reopen the same thread.
+  private fun consumeLaunchIntent(kind: String): Boolean {
+    val activity = appContext.currentActivity
+    val currentIntent = activity?.intent ?: return false
+    val consumable = isConsumableLaunchIntent(currentIntent.action, currentIntent.dataString, kind)
+    if (consumable) {
+      activity.intent = Intent(Intent.ACTION_MAIN)
+        .addCategory(Intent.CATEGORY_LAUNCHER)
+        .putExtra(EXTRA_LAUNCH_INTENT_CONSUMED, true)
+    }
+    return consumable
+  }
+}
+
+private const val EXTRA_LAUNCH_INTENT_CONSUMED = "com.supaterm.mobile.LAUNCH_INTENT_CONSUMED"
+
+internal fun isConsumableLaunchIntent(action: String?, dataString: String?, kind: String): Boolean = when (kind) {
+  "url" -> {
+    val host = dataString?.let { Uri.parse(it).host }
+    dataString != null &&
+      host != "expo-development-client" &&
+      host != "expo-sharing" &&
+      (action == Intent.ACTION_VIEW || action == "android.nfc.action.NDEF_DISCOVERED")
+  }
+  "shortcut" -> action == "expo.modules.quickactions.SHORTCUT"
+  else -> false
 }
 
 // Android 10+ lets apps add their own media without a storage permission.

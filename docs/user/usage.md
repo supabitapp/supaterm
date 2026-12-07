@@ -17,9 +17,9 @@ Select a model under **Breakdown** to see its trend, cache hit rate, and cost pe
 
 Supaterm reads an agent's local history only for agents you have turned on and allowed. The first
 time you open Usage, it asks which agents to include. Change your answer for each agent with
-**Usage access** in **Settings → Providers** on web and desktop. Grok and OpenCode Go limits, Claude
-reset credits, and matching Claude limits to your account read the agent's sign-in, so they also
-wait for this permission.
+**Usage access** in **Settings → Providers** on web and desktop. Grok, OpenCode Go, and Antigravity
+limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in,
+so they also wait for this permission.
 
 Totals depend on the history available on each server. Grok turns without a saved completed-turn
 record are missing from the totals.

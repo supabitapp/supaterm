@@ -33,6 +33,7 @@ import {
 } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
+import { preloadThreadPreviewMiniPlayer } from "../preview/ThreadPreviewMiniPlayerHost";
 import type { DeviceStreamHandle, DeviceViewControls } from "./DeviceStreamView";
 import type { DeviceControls } from "./useDeviceControls";
 import { T, msg, useGT, useMessages } from "gt-react";
@@ -227,7 +228,11 @@ export function DeviceControlsRail(props: {
             <EllipsisIcon />
           </MenuTrigger>
           <MenuPopup side={popupSide} align="end">
-            <MenuItem onClick={props.onFloat}>
+            <MenuItem
+              onPointerEnter={preloadThreadPreviewMiniPlayer}
+              onFocus={preloadThreadPreviewMiniPlayer}
+              onClick={props.onFloat}
+            >
               <PictureInPictureIcon />
               <T>Float device over chat</T>
             </MenuItem>

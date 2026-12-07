@@ -92,21 +92,15 @@ If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut us
 your default follow-up behavior; add **Shift** to use the opposite action. This
 applies only to multiline messages when you choose the multiline send option.
 
-Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to send
-the oldest queued message. This leaves the current draft intact. While a turn that supports
-steering runs, the message steers it; once the agent is stopped, it starts a new turn. If that
-shortcut sends the opposite action for your draft, move focus outside the composer to send the
-queued message. Change `thread.steerQueuedMessage` in **Settings → Keybindings** to use another
-shortcut. To make `Cmd+Enter` or `Ctrl+Enter` steer the oldest queued message when the composer
-is empty, add this rule to your [keybindings file](keybindings.md#edit-the-configuration-file):
-
-```json
-{
-  "key": "mod+enter",
-  "command": "thread.steerQueuedMessage",
-  "when": "composerFocus && turnRunning && composerEmpty"
-}
-```
+Press `Ctrl+Enter` to send the oldest queued message now from anywhere outside the
+terminal and other text inputs. In the composer, it works while you type on macOS and when
+the composer is empty on Windows and Linux. `Cmd+Shift+Enter` on macOS or
+`Ctrl+Shift+Enter` on Windows and Linux also sends it, including while you type in the
+composer. Both leave the current draft intact. While a turn that supports steering runs,
+the message steers it; once the agent is stopped, it starts a new turn. If that shortcut
+sends the opposite action for your draft, move focus outside the composer to send the
+queued message. Change `thread.steerQueuedMessage` in **Settings → Keybindings** to use
+another shortcut.
 
 Press `ArrowUp` in an empty composer to edit the most recently queued message,
 including one still waiting to send. When the composer has text, press `Option+Up`

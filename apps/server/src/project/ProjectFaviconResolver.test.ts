@@ -2,10 +2,12 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, describe, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as Tracer from "effect/Tracer";
 
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
@@ -47,8 +49,51 @@ const makeResolverWithFileSystem = (fileSystem: FileSystem.FileSystem) =>
     Effect.provide([Layer.fresh(WorkspacePaths.layer), SupatermProjectFileLoader.layer]),
     Effect.provideService(FileSystem.FileSystem, fileSystem),
   );
+const makeRecordingTracer = () => {
+  const ended: Array<Tracer.NativeSpan> = [];
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options);
+      const end = span.end.bind(span);
+      span.end = (endTime, exit) => {
+        end(endTime, exit);
+        ended.push(span);
+      };
+      return span;
+    },
+  });
+  return { ended, tracer };
+};
 
 it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
+  describe("tracing", () => {
+    it.effect("records favicon candidate probes as routine spans that never end interrupted", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "public/favicon.svg", "<svg>favicon</svg>");
+        const { ended, tracer } = makeRecordingTracer();
+
+        yield* resolver.resolvePath(cwd).pipe(Effect.withTracer(tracer));
+
+        const probes = ended.filter(
+          (span) =>
+            span.name === "ProjectFaviconResolver.findExistingFile" ||
+            span.name === "WorkspacePaths.resolveRelativePathWithinRoot",
+        );
+        expect(probes.length).toBeGreaterThan(0);
+        expect(
+          probes.filter(
+            (span) => span.status._tag === "Ended" && Exit.hasInterrupts(span.status.exit),
+          ).length,
+        ).toBe(0);
+        expect(probes.every((span) => span.attributes.get("supaterm.trace.routine") === true)).toBe(
+          true,
+        );
+      }),
+    );
+  });
+
   describe("resolvePath", () => {
     it.effect("prefers a supaterm.json iconPath over well-known files", () =>
       Effect.gen(function* () {

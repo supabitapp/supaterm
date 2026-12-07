@@ -1,3 +1,4 @@
+import type { KeybindingCommand } from "@supaterm/contracts";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { closeOpenPopups } from "../ui/open-popups";
@@ -9,6 +10,22 @@ export interface ComposerShortcutAvailability {
   readonly draftProjectControls: boolean;
   readonly branchPicker: boolean;
 }
+
+const COMPOSER_SHORTCUT_KEYS = [
+  "modelPicker.toggle",
+  "composer.increaseEffort",
+  "composer.decreaseEffort",
+  "composer.host",
+  "composer.effort",
+  "composer.mode",
+  "composer.workspace",
+  "composer.branch",
+  "composer.previousWorktree",
+] as const satisfies readonly KeybindingCommand[];
+
+export const COMPOSER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set(
+  COMPOSER_SHORTCUT_KEYS,
+);
 
 const openControl =
   (
@@ -54,5 +71,5 @@ export function composerShortcutCommands(
     "composer.previousWorktree": ({ repeat }) => {
       if (!repeat) branchToolbarRef.current?.usePreviousWorktree();
     },
-  } satisfies ChatShortcutCommands;
+  } satisfies Record<(typeof COMPOSER_SHORTCUT_KEYS)[number], ChatShortcutHandler>;
 }

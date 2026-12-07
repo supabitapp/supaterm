@@ -10,6 +10,7 @@ import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import {
+  threadErrorText,
   threadRouteTagVisibility,
   visibilityParentKey,
 } from "@supaterm/client-runtime/state/threads";
@@ -28,11 +29,7 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
-import {
-  useEnvironmentThreadRefs,
-  useAnyEnvironmentHiding,
-  useQuietThreadShell,
-} from "../state/entities";
+import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
@@ -43,9 +40,10 @@ import {
   buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
   resolveThreadRouteRenderState,
+  type ThreadRouteRenderState,
   type ThreadRouteTarget,
 } from "../threadRoutes";
-import { T } from "gt-react";
+import { T, useMessages } from "gt-react";
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
@@ -63,6 +61,29 @@ function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean
     if (ref === null) return;
     return threadFamilies.mount(appAtomRegistry, ref.environmentId, ref.threadId);
   }, [mountedKey]);
+}
+
+/**
+ * The load error of an unloaded thread, or null. Each retry clears the error while it runs, so
+ * the failure stays until a retry succeeds or the thread changes.
+ */
+function useThreadLoadFailure(
+  threadRef: ScopedThreadRef | null,
+  renderState: ThreadRouteRenderState,
+  error: Option.Option<string>,
+): string | null {
+  const key = threadRef === null ? null : scopedThreadKey(threadRef);
+  const [last, setLast] = useState<{ key: string; error: string } | null>(null);
+  const next =
+    renderState === "failed" && key !== null && Option.isSome(error)
+      ? last?.key === key && last.error === error.value
+        ? last
+        : { key, error: error.value }
+      : renderState === "loading" && last?.key === key
+        ? last
+        : null;
+  if (next !== last) setLast(next);
+  return next?.error ?? null;
 }
 
 /**
@@ -114,7 +135,6 @@ export function ThreadRouteView({
     target.kind !== "draft" ? null : draftSession ? pendingRedirect : draftRedirect;
 
   const shellStatus = useEnvironmentShellStatus(serverThreadRef?.environmentId ?? null);
-  const environmentThreadRefs = useEnvironmentThreadRefs(serverThreadRef?.environmentId ?? null);
   const environmentUnreachable = useAtomValue(
     environmentUnreachableAtom(serverThreadRef?.environmentId ?? null),
   );
@@ -142,9 +162,6 @@ export function ThreadRouteView({
   if (nextHandoffKey !== handoffKey) {
     setHandoffKey(nextHandoffKey);
   }
-  const environmentHasDraftThreads = useComposerDraftStore((store) =>
-    serverThreadRef ? store.hasDraftThreadsInEnvironment(serverThreadRef.environmentId) : false,
-  );
   // Until the shell lists the thread, its own load (HTTP, then the socket)
   // decides whether it exists. Read only then: once listed, ChatView keeps
   // this stream open and its updates need not re-render the route.
@@ -187,7 +204,11 @@ export function ThreadRouteView({
     outboxLoaded,
     environmentUnreachable,
   });
-  const environmentHasAnyThreads = environmentThreadRefs.length > 0 || environmentHasDraftThreads;
+  const loadFailure = useThreadLoadFailure(
+    unlistedThreadRef,
+    renderState,
+    unlistedThreadDetail.error,
+  );
   const hiddenDraft = draftThreadRef !== null && hiddenKeys.has(threadKey(draftThreadRef));
   const hiddenRedirect = draftRedirect != null && hiddenKeys.has(threadKey(draftRedirect));
   const hidden = hiddenDraft || hiddenRedirect || visibility === "hidden";
@@ -266,20 +287,11 @@ export function ThreadRouteView({
       clearPendingFileDropsForThread(target.threadRef);
       if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
       // A navigation under way, such as archive opening the project's draft, is not replaced.
-      if (environmentHasAnyThreads && !background && !navigating) {
+      if (!background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [
-    background,
-    bootstrapComplete,
-    environmentHasAnyThreads,
-    navigate,
-    navigating,
-    paneId,
-    renderState,
-    target,
-  ]);
+  }, [background, bootstrapComplete, navigate, navigating, paneId, renderState, target]);
 
   if (
     hidden ||
@@ -322,11 +334,27 @@ export function ThreadRouteView({
     );
   } else if (renderState === "unreachable") {
     view = <UnreachableEnvironmentState />;
+  } else if (loadFailure !== null) {
+    view = <ThreadLoadFailedState error={loadFailure} />;
   } else if (renderState === "loading") {
     view = <ThreadTimelineLoading />;
   }
 
   return view;
+}
+
+function ThreadLoadFailedState({ error }: { error: string }) {
+  const messages = useMessages();
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Could not load this thread</T>
+        </EmptyTitle>
+        <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
 }
 
 function UnreachableEnvironmentState() {

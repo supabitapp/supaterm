@@ -230,7 +230,11 @@ function markdownThreadFindText(
     const renderSkills =
       node.tagName === "code" || node.tagName === "a"
         ? false
-        : inlineSkills || node.tagName === "p" || node.tagName === "li";
+        : inlineSkills ||
+          node.tagName === "p" ||
+          node.tagName === "li" ||
+          node.tagName === "th" ||
+          node.tagName === "td";
     for (const child of node.children ?? [])
       visit(child, inPre || node.tagName === "pre", renderSkills, inAnchor || node.tagName === "a");
     if (block) flush();

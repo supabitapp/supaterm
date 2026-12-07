@@ -48,6 +48,13 @@ describe("matchComposerModelItems", () => {
     ]);
   });
 
+  it("matches accents by meaning, not encoding", () => {
+    const accented = [candidate("pi", "pi", "Pi", "cafe-pro", "Caf\u00e9 Pro")];
+    expect(matchComposerModelItems(accented, "cafe\u0301").map((item) => item.id)).toEqual([
+      "model:pi:cafe-pro",
+    ]);
+  });
+
   it("splits words a mention joins with :, / or -", () => {
     expect(match("opencode:opus")).toEqual(["model:opencode:anthropic/claude-opus-4-5"]);
     expect(match("claude/opus")).toEqual(["model:claudeAgent:claude-opus-4-5"]);

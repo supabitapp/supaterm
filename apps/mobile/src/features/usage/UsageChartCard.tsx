@@ -39,6 +39,7 @@ export function UsageChartCard(props: {
   const gt = useGT();
   const { merged, metric, isPast24Hours } = props;
   const colors = useProviderColors();
+  const locale = useFormattingLocale();
   const [fillHeight, setFillHeight] = useState(0);
   const [picked, setPicked] = useState<{ readonly day: string; readonly window: string } | null>(
     null,
@@ -58,7 +59,8 @@ export function UsageChartCard(props: {
     chartDays.map((period) => period.total),
     !isPast24Hours,
   );
-  const format = metric === "cost" ? formatUsd : formatTokens;
+  const format = (value: number) =>
+    metric === "cost" ? formatUsd(value, locale) : formatTokens(value, locale);
   const formatPeriod = (period: string) =>
     isPast24Hours ? formatHourShort(period, props.timeZone) : formatDayShort(period);
   const selection = chartDays.find((period) => period.day === selectedDay);
@@ -220,7 +222,7 @@ export function UsageSummary(props: {
       <Text className="text-4xl font-supaterm-bold tabular-nums text-foreground">
         {metric === "cost"
           ? `${formatUsd(merged.costUsd, locale)}*`
-          : formatTokens(merged.totalTokens)}
+          : formatTokens(merged.totalTokens, locale)}
       </Text>
       <Text className="text-sm text-foreground-muted">
         {metric === "cost"

@@ -4,6 +4,18 @@ Supaterm uses Claude Code's login and configuration. Start with the default prov
 for one account; [provider setup](./install.md#providers) covers installation and
 shared provider settings.
 
+## Set up Claude Code
+
+Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
+**Settings → Providers**. Supaterm installs Claude Code with Anthropic's installer if
+it is missing, then starts Claude Code's own sign-in.
+
+Sign-in happens at claude.ai in your browser; Supaterm never asks for your Claude
+password. Choose **Claude subscription** or **Anthropic Console** as the sign-in
+method. When you sign in on another device, claude.ai shows a code afterward; paste
+it into Supaterm. You can still run `claude auth login` yourself, or choose **Do it
+in a terminal instead**.
+
 ## Separate accounts or configurations
 
 Use a separate Claude config directory for each account. This also works for named

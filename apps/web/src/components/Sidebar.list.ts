@@ -140,17 +140,24 @@ export function previewDraggedInbox(
   const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
   const returningIsWorking = isThreadWorking(returning);
   return {
-    active: buildSidebarInboxItems({
-      ...input,
-      active: returningIsWorking
-        ? active
-        : sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
-      working: returningIsWorking ? sortWorkingThreadsBySend([...working, returning]) : working,
-      visibleWorking:
-        returningIsWorking && (input.workingShelfExpanded || input.routeThreadKey === activeKey)
-          ? sortWorkingThreadsBySend([...visibleWorking, returning])
-          : visibleWorking,
-    }),
+    // Ungrouped, an idle thread lands among the Active rows where it is dropped.
+    active:
+      input.mode === "status" && !returningIsWorking
+        ? null
+        : buildSidebarInboxItems({
+            ...input,
+            active: returningIsWorking
+              ? active
+              : sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
+            working: returningIsWorking
+              ? sortWorkingThreadsBySend([...working, returning])
+              : working,
+            visibleWorking:
+              returningIsWorking &&
+              (input.workingShelfExpanded || input.routeThreadKey === activeKey)
+                ? sortWorkingThreadsBySend([...visibleWorking, returning])
+                : visibleWorking,
+          }),
     other: buildSidebarInboxItems({ ...input, active, working, visibleWorking }),
   };
 }

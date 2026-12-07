@@ -112,6 +112,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   mic: IconNodes.Mic,
   paintbrush: IconNodes.Palette,
   pencil: IconNodes.Pencil,
+  "pencil.circle": IconNodes.Pencil,
   "person.crop.circle": IconNodes.UserCircle,
   "person.2": IconNodes.Users,
   "person.fill.checkmark": IconNodes.UserCheck,
@@ -168,6 +169,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "wifi.slash": IconNodes.CloudOff,
   "wrench.and.screwdriver": IconNodes.Wrench,
   xmark: IconNodes.X,
+  "xmark.circle": IconNodes.CircleX,
   "xmark.circle.fill": IconNodes.CircleXFilled,
 } satisfies Partial<
   Record<
