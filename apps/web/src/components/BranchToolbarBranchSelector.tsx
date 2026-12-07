@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ThreadDetailsComboboxControl } from "./chat/ThreadDetailsControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
@@ -36,6 +37,7 @@ import { useShortcutLabel } from "../hooks/useShortcutLabel";
 import { readLocalApi } from "../localApi";
 import { useOpenPrLink } from "../lib/openPullRequestLink";
 import { usePaginatedBranches } from "../state/queries";
+import { environmentPresentations } from "../state/presentation";
 import { useProjectClone } from "../state/projectClones";
 import { readThreadShell, useProject, useQuietThreadShell } from "../state/entities";
 import { useEnvironmentQuery } from "../state/query";
@@ -271,8 +273,6 @@ export function BranchToolbarBranchSelector({
 
   const [isBranchMenuOpen, setIsBranchMenuOpen] = useState(false);
   const [branchQuery, setBranchQuery] = useState("");
-  // The send-owning view loads the default worktree base itself, so refs load here only for the menu.
-  const shouldLoadBranches = isBranchMenuOpen;
 
   const branchStatusQuery = useEnvironmentQuery(
     branchCwd === null
@@ -282,6 +282,15 @@ export function BranchToolbarBranchSelector({
           input: { cwd: branchCwd },
         }),
   );
+  const connectionPhase = useAtomValue(environmentPresentations.connectionPhaseAtom(environmentId));
+  // The send-owning view loads the default worktree base itself, so refs load here for the menu,
+  // and for the cached current branch when an unreachable environment cannot report status.
+  const shouldLoadBranches =
+    isBranchMenuOpen ||
+    (branchStatusQuery.data === null &&
+      connectionPhase !== undefined &&
+      connectionPhase !== "connected" &&
+      connectionPhase !== "connecting");
   const projectStatusQuery = useEnvironmentQuery(
     activeProjectCwd !== null && (isBranchMenuOpen || activeProjectCwd === branchCwd)
       ? vcsEnvironment.status({ environmentId, input: { cwd: activeProjectCwd } })

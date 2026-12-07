@@ -56,7 +56,7 @@ test(
     await browser.keyboard.type("Please review both changes.");
     await screen.getByRole("button", "Comment", { exact: true }).tap();
     await screen.getByRole("button", "Submit message").tap();
-    await screen.getByRole("button", "Review comment, notes.txt 2 to 22. Show details").tap();
+    await screen.getByRole("button", "Review comment, notes.txt L2 to L22. Show details").tap();
 
     const displayedLine = () =>
       browser.evaluate(() => {

@@ -44,13 +44,13 @@ test(
         return send.call(this, data);
       };
     });
-    // The app loads the renderer once at startup; hold only the fetch the panel terminal makes.
+    // Hold the renderer's wasm fetch, not the `?import&url` module the lazy drawer imports.
     let holdRenderer = false;
     let releaseRenderer = () => {};
     const rendererHeld = new Promise<void>((resolve) => {
       releaseRenderer = resolve;
     });
-    await browser.route(/ghostty-vt[^/?]*\.wasm(?!\?url)/, async (route) => {
+    await browser.route(/ghostty-vt[^/?]*\.wasm$/, async (route) => {
       if (holdRenderer) await rendererHeld;
       await route.continue();
     });
