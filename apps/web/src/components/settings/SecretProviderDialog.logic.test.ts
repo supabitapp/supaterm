@@ -6,9 +6,11 @@ import { secretProviderFromDraft } from "./SecretProviderDialog.logic";
 describe("secretProviderFromDraft", () => {
   it("adds a provider keyed by its name and reports every field that blocks it", () => {
     expect(
-      secretProviderFromDraft({ name: "  1Password!  ", account: "my.1password.com" }, new Set(), {
-        mode: "add",
-      }),
+      secretProviderFromDraft(
+        { name: "  1Password!  ", account: "https://my.1password.com" },
+        new Set(),
+        { mode: "add" },
+      ),
     ).toEqual(
       Result.succeed({
         id: "1password",

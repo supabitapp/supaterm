@@ -24,6 +24,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.tailnetLogin]: AuthAccessWriteScope,
   [WS_METHODS.tailnetLogout]: AuthAccessWriteScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
+  // Drivers may spawn their CLI on the host, as saving a secret provider does.
+  [WS_METHODS.serverListSecretProviderConfigChoices]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,

@@ -17864,7 +17864,7 @@
     " peuvent y lire des valeurs par nom. Les valeurs sont lues avec la CLI op sur ce serveur au démarrage d’un fournisseur."
   ],
   "daf8daec701f0863": "Compte",
-  "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
+  "059ee0e963163d6a": "Les comptes connectés à la CLI op sur ce serveur sont suggérés. Vous pouvez aussi saisir un raccourci, une adresse de connexion ou un ID issu de op account list.",
   "455cb08bf8dff9c6": "Valeur",
   "d80eb0fbe8db13df": ["Source de ", ["label"]],
   "d9f3b43b0caae8f3": "Impossible de joindre le serveur",
