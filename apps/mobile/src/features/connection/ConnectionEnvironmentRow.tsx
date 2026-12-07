@@ -84,10 +84,12 @@ export function ConnectionEnvironmentRow(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
-  const url = props.draftUrl ?? localUrl;
+  // Follows the live address until edited, so a route reorder is not saved back over here.
+  const [urlDraft, setUrlDraft] = useState<string | null>(null);
+  const editedUrl = props.draftUrl ?? urlDraft;
+  const url = editedUrl ?? props.environment.displayUrl;
   const setUrl = (nextUrl: string) => {
-    setLocalUrl(nextUrl);
+    setUrlDraft(nextUrl);
     props.onDraftUrlChange?.(props.environment.environmentId, nextUrl);
   };
   const isRelayAddress = relayName(props.environment.displayUrl) !== null;
@@ -165,7 +167,8 @@ export function ConnectionEnvironmentRow(props: {
       setNameDraft(null);
     }
     const trimmedUrl = url.trim();
-    if (trimmedUrl === props.environment.displayUrl) {
+    if (editedUrl === null || trimmedUrl === props.environment.displayUrl) {
+      setUrlDraft(null);
       props.onDraftUrlChange?.(props.environment.environmentId, undefined);
       props.onToggle();
       return;
@@ -174,7 +177,7 @@ export function ConnectionEnvironmentRow(props: {
       displayUrl: trimmedUrl,
     });
     if (AsyncResult.isSuccess(result)) {
-      setLocalUrl(trimmedUrl);
+      setUrlDraft(null);
       props.onDraftUrlChange?.(props.environment.environmentId, undefined);
       props.onToggle();
       return;
