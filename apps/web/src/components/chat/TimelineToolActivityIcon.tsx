@@ -3,7 +3,7 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import type { ToolActivityIcon } from "@supaterm/contracts";
 import { toolActivityFaviconUrl } from "@supaterm/shared/favicon";
 import { getProjectFaviconCacheKey } from "@supaterm/shared/projectFavicon";
-import { use, useState } from "react";
+import { use, useState, type ReactElement } from "react";
 import { SupatermIcon } from "../SupatermIcon";
 import {
   BotIcon,
@@ -85,10 +85,13 @@ export function ToolActivityIconView(props: {
   className: string;
   muted: boolean;
 }) {
-  const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
-  if (!props.icon) {
-    return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
-  }
+  const fallback = (
+    <WorkEntryIcon
+      name={props.fallbackName}
+      className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
+    />
+  );
+  if (!props.icon) return fallback;
   if (props.icon._tag === "website") {
     const { resolvedTheme } = use(TimelineRowCtx);
     const src = toolActivityFaviconUrl(props.icon, resolvedTheme, 32);
@@ -97,12 +100,12 @@ export function ToolActivityIconView(props: {
         key={src}
         cacheKey={src}
         src={src}
-        fallbackName={props.fallbackName}
+        fallback={fallback}
         className={props.className}
         muted={props.muted}
       />
     ) : (
-      <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />
+      fallback
     );
   }
   if (props.icon._tag === "themed-logo") {
@@ -116,7 +119,7 @@ export function ToolActivityIconView(props: {
         key={src}
         cacheKey={src}
         src={src}
-        fallbackName={props.fallbackName}
+        fallback={fallback}
         className={props.className}
         muted={props.muted}
       />
@@ -125,7 +128,7 @@ export function ToolActivityIconView(props: {
   return (
     <NativeAppToolActivityIcon
       app={props.icon.app}
-      fallbackName={props.fallbackName}
+      fallback={fallback}
       className={props.className}
       muted={props.muted}
     />
@@ -134,7 +137,7 @@ export function ToolActivityIconView(props: {
 
 function NativeAppToolActivityIcon(props: {
   app: Extract<ToolActivityIcon, { readonly _tag: "native-app" }>["app"];
-  fallbackName: WorkEntryIconName;
+  fallback: ReactElement;
   className: string;
   muted: boolean;
 }) {
@@ -143,14 +146,7 @@ function NativeAppToolActivityIcon(props: {
     _tag: "native-app-icon",
     app: props.app,
   });
-  if (asset._tag !== "Success") {
-    return (
-      <WorkEntryIcon
-        name={props.fallbackName}
-        className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
-      />
-    );
-  }
+  if (asset._tag !== "Success") return props.fallback;
   const cacheKey = getProjectFaviconCacheKey(
     activeThreadEnvironmentId,
     JSON.stringify(props.app),
@@ -161,9 +157,8 @@ function NativeAppToolActivityIcon(props: {
       key={cacheKey}
       cacheKey={cacheKey}
       src={asset.url}
-      fallbackName={props.fallbackName}
-      className={props.className}
-      imageClassName="size-5"
+      fallback={props.fallback}
+      className={cn(props.className, "size-5")}
       muted={props.muted}
     />
   );
@@ -174,9 +169,8 @@ const loadedToolActivityIconSrcs = new Map<string, string>();
 function ToolActivityImageIcon(props: {
   cacheKey: string;
   src: string;
-  fallbackName: WorkEntryIconName;
+  fallback: ReactElement;
   className: string;
-  imageClassName?: string;
   muted: boolean;
 }) {
   const [displayedSrc, setDisplayedSrc] = useState<string | null>(
@@ -191,17 +185,11 @@ function ToolActivityImageIcon(props: {
   };
   return (
     <>
-      {displayedSrc === null ? (
-        <WorkEntryIcon
-          name={props.fallbackName}
-          className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
-        />
-      ) : null}
+      {displayedSrc === null ? props.fallback : null}
       {displayedSrc ? (
         <span
           className={cn(
             props.className,
-            props.imageClassName,
             "inline-block overflow-hidden rounded-xs bg-background",
             props.muted && "dark:opacity-70",
           )}
