@@ -5,7 +5,7 @@ use std::time::Duration;
 use iroh::endpoint::{BindError, Connection, Incoming, RecvStream, SendStream};
 use iroh::{Endpoint, SecretKey, TransportAddr};
 use serde::Serialize;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
@@ -16,9 +16,10 @@ use crate::protocol::PROTOCOL_VERSION;
 use crate::splice::{abort, splice};
 
 const MAX_SESSIONS: usize = 64;
-// A loopback listener queues as few as 128 unaccepted connections, and a reconnecting client can
-// open every stream it is allowed in one burst.
+// A loopback listener queues as few as 128 unaccepted connections, and a client can open every
+// stream it is allowed in one burst. Connections count as pending until the server answers.
 const MAX_PENDING_INGRESS: usize = 32;
+const INGRESS_ACK: u8 = 0x06;
 const INGRESS_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
@@ -135,6 +136,9 @@ async fn open_ingress(ingress: &Ingress, preamble: &Preamble<'_>) -> Option<TcpS
         let mut tcp = TcpStream::connect(ingress.address).await?;
         tcp.set_nodelay(true)?;
         tcp.write_all(&line).await?;
+        if tcp.read_u8().await? != INGRESS_ACK {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
         Ok::<_, std::io::Error>(tcp)
     };
     timeout(INGRESS_TIMEOUT, opening).await.ok()?.ok()

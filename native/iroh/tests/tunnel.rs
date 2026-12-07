@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{
-    GATE, INGRESS_SECRET, PATIENCE, connect, exchange, fetch, get, ingress, network, relay,
+    GATE, INGRESS_SECRET, PATIENCE, connect, exchange, fetch, get, ingress, ingress_accepting,
+    network, relay,
 };
 use iroh::{RelayUrl, SecretKey};
 use supaterm_iroh::gateway::{Dialer, Failure, Gateway, Link, Target, Via};
@@ -184,6 +185,39 @@ async fn holds_as_many_requests_open_at_once_as_the_old_tunnel_did() {
 }
 
 #[tokio::test]
+async fn never_queues_more_connections_than_a_slow_server_can_hold() {
+    let (_relay, url) = relay().await;
+    let server = ingress_accepting(64, Duration::from_millis(2)).await;
+    let key = secret_key(8);
+    let _host = host(&url, true, key.clone(), server.address).await;
+    let dialer = Dialer::bind(&network(&url, true)).await.unwrap();
+    let (gateway, _links) = gateway(&dialer, &key, &url).await;
+    let origin = gateway.origin().to_owned();
+
+    let connecting = Arc::new(Semaphore::new(32));
+    let mut requests = JoinSet::new();
+    for _ in 0..200 {
+        let (origin, connecting) = (origin.clone(), connecting.clone());
+        requests.spawn(async move {
+            let turn = connecting.acquire().await.unwrap();
+            let mut tcp = connect(&origin).await;
+            drop(turn);
+            exchange(&mut tcp, &get(&origin, "/hello", ""))
+                .await
+                .map(|answer| answer.status())
+        });
+    }
+    let answers = timeout(PATIENCE, requests.join_all()).await.unwrap();
+    assert_eq!(
+        answers
+            .iter()
+            .filter(|status| **status == Some(200))
+            .count(),
+        200
+    );
+}
+
+#[tokio::test]
 async fn says_which_side_is_missing_when_a_dial_goes_unanswered() {
     let (_relay, url) = relay().await;
     let dialer = Dialer::bind(&network(&url, false)).await.unwrap();
@@ -209,6 +243,21 @@ async fn says_which_side_is_missing_when_a_dial_goes_unanswered() {
         (answer.status(), answer.header("x-supaterm-relay-error")),
         (502, Some("relay-unreachable"))
     );
+}
+
+#[tokio::test]
+async fn reaches_a_host_that_comes_online_while_a_request_waits() {
+    let (_relay, url) = relay().await;
+    let server = ingress().await;
+    let key = secret_key(7);
+    let dialer = Dialer::bind(&network(&url, false)).await.unwrap();
+    timeout(PATIENCE, dialer.endpoint().online()).await.unwrap();
+    let (gateway, _links) = gateway(&dialer, &key, &url).await;
+    let origin = gateway.origin().to_owned();
+    let waiting = tokio::spawn(async move { fetch(&origin, "/hello").await.status() });
+    tokio::time::sleep(Duration::from_millis(3200)).await;
+    let _host = host(&url, false, key.clone(), server.address).await;
+    assert_eq!(waiting.await.unwrap(), 200);
 }
 
 #[tokio::test]

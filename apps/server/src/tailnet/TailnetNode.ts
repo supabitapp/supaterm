@@ -31,6 +31,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { helperEnvironment } from "../process/helperEnvironment.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import {
   SidecarCommand,
@@ -45,41 +46,6 @@ import type { TailnetPeer } from "./tailnetPeer.ts";
 const LOGIN_TIMEOUT = Duration.seconds(30);
 const LOGOUT_TIMEOUT = Duration.seconds(20);
 const MAX_RESTART_DELAY_MS = 60_000;
-
-const ENVIRONMENT_ALLOWLIST = [
-  "HOME",
-  "USERPROFILE",
-  "LOCALAPPDATA",
-  "APPDATA",
-  "TMPDIR",
-  "TEMP",
-  "TMP",
-  "SystemRoot",
-  "SYSTEMROOT",
-  "windir",
-  "WINDIR",
-  "HTTP_PROXY",
-  "HTTPS_PROXY",
-  "NO_PROXY",
-  "ALL_PROXY",
-  "http_proxy",
-  "https_proxy",
-  "no_proxy",
-  "all_proxy",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
-] as const;
-
-function sidecarEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-): Record<string, string> {
-  return Object.fromEntries(
-    ENVIRONMENT_ALLOWLIST.flatMap((name) => {
-      const value = environment[name];
-      return value === undefined ? [] : [[name, value]];
-    }),
-  );
-}
 
 interface RunConfig {
   readonly hostname: string;
@@ -207,7 +173,7 @@ export const make = Effect.gen(function* () {
       spawner.spawn(
         ChildProcess.make(executable, [], {
           cwd: stateDir,
-          env: { ...sidecarEnvironment(environment), XDG_DATA_HOME: stateDir },
+          env: { ...helperEnvironment(environment), XDG_DATA_HOME: stateDir },
           stdin: { stream: "pipe", endOnDone: false },
           stdout: "pipe",
           stderr: "pipe",

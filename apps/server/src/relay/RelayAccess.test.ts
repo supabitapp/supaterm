@@ -17,6 +17,8 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as IrohIngress from "../iroh/IrohIngress.ts";
+import * as IrohNode from "../iroh/IrohNode.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import * as RelayAccess from "./RelayAccess.ts";
@@ -33,6 +35,7 @@ beforeEach(() => {
 
 const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
   policy?: ManagedPolicyDocument,
+  iroh: Layer.Layer<IrohNode.IrohNode> = IrohNode.layerOff,
 ) {
   const settings = yield* SubscriptionRef.make(DEFAULT_SERVER_SETTINGS);
   const changes = yield* PubSub.unbounded<ServerSettings>();
@@ -67,6 +70,12 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
       }),
     ),
     Layer.provide(Layer.succeed(RelayIngress, { accept: () => {} })),
+    Layer.provide(iroh),
+    Layer.provide(
+      Layer.succeed(IrohIngress.IrohIngress, {
+        open: Effect.succeed({ address: "127.0.0.1:4100", secret: "iroh-ingress-secret" }),
+      }),
+    ),
     Layer.provide(ManagedPolicy.layerTest(policy)),
   );
   const setEnabled = (enabled: boolean) =>
@@ -139,8 +148,23 @@ it.effect("shares activation and waits for registration before returning a relay
 
 it.effect("reconnects an activated host after restart and disable/re-enable", () =>
   Effect.gen(function* () {
-    const test = yield* fixture;
-    test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+    const iroh: Array<IrohNode.IrohHostConfig | "unserved"> = [];
+    const test = yield* makeFixture(
+      undefined,
+      Layer.succeed(IrohNode.IrohNode, {
+        configured: true,
+        serve: (host) => Effect.sync(() => void iroh.push(host)),
+        unserve: Effect.sync(() => void iroh.push("unserved")),
+        open: () => Effect.never,
+      }),
+    );
+    const identity = new Uint8Array(32).fill(2);
+    test.secrets.set("relay-identity", identity);
+    const served = {
+      secret: identity,
+      ingressAddress: "127.0.0.1:4100",
+      ingressSecret: "iroh-ingress-secret",
+    };
     const stopped = vi.fn();
     startRelayTransport.mockReturnValue(stopped);
     const run = Effect.scoped(
@@ -149,11 +173,14 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
         yield* service.start;
         yield* awaitState(service, "connecting");
         expect(yield* service.advertisement).toHaveProperty("relayEndpoint");
+        expect(iroh.at(-1)).toEqual(served);
         yield* test.setEnabled(false);
         yield* awaitState(service, "off");
         expect(yield* service.advertisement).toEqual({});
+        expect(iroh.at(-1)).toBe("unserved");
         yield* test.setEnabled(true);
         yield* awaitState(service, "connecting");
+        expect(iroh.at(-1)).toEqual(served);
       }).pipe(Effect.provide(test.layer)),
     );
     yield* run;

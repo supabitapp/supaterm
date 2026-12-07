@@ -13,7 +13,7 @@ use tokio::net::tcp::{ReadHalf, WriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::{JoinHandle, JoinSet};
-use tokio::time::{Instant, timeout};
+use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::guard::{GuardError, HostGuard};
 use crate::network::{ALPN, Network};
@@ -21,6 +21,7 @@ use crate::splice::abort;
 
 const BUFFER_BYTES: usize = 64 * 1024;
 const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
+const DIAL_ATTEMPT: Duration = Duration::from_millis(1500);
 const FAILURE_MEMO: Duration = Duration::from_secs(2);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
 const DIAL_ATTEMPTS: usize = 2;
@@ -183,14 +184,13 @@ impl Tunnel {
             State::Failed { failure, until } if Instant::now() < *until => return Err(*failure),
             _ => {}
         }
-        let dialing = self.endpoint.connect(self.address.clone(), ALPN);
-        match timeout(DIAL_TIMEOUT, dialing).await {
-            Ok(Ok(connection)) => {
+        match self.dial().await {
+            Some(connection) => {
                 *state = State::Connected(connection.clone());
                 tokio::spawn(self.clone().watch(connection.clone()));
                 Ok(connection)
             }
-            _ => {
+            None => {
                 let failure = self.failure();
                 *state = State::Failed {
                     failure,
@@ -198,6 +198,22 @@ impl Tunnel {
                 };
                 self.report(Link::Disconnected(Some(failure)));
                 Err(failure)
+            }
+        }
+    }
+
+    // A handshake that starts while the host is away retries with growing gaps, so a host that
+    // returns mid-dial is found sooner by starting over than by waiting for the next retry.
+    async fn dial(&self) -> Option<Connection> {
+        let deadline = Instant::now() + DIAL_TIMEOUT;
+        loop {
+            let attempt = (Instant::now() + DIAL_ATTEMPT).min(deadline);
+            let dialing = self.endpoint.connect(self.address.clone(), ALPN);
+            if let Ok(Ok(connection)) = timeout_at(attempt, dialing).await {
+                return Some(connection);
+            }
+            if Instant::now() >= deadline {
+                return None;
             }
         }
     }

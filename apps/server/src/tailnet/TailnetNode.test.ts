@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
-import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
@@ -22,25 +21,20 @@ import { expect } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import {
+  emit as emitEvent,
+  type FakeHelper,
+  makeFakeHelperSpawner,
+} from "../process/fakeHelper.testkit.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import type { SidecarCommand, SidecarEvent } from "./protocol.ts";
 import * as TailnetBinary from "./TailnetBinary.ts";
 import { TailnetIngress } from "./TailnetIngress.ts";
 import * as TailnetNode from "./TailnetNode.ts";
 
-interface FakeProcess {
-  readonly env: Record<string, unknown> | undefined;
-  readonly stdout: Queue.Queue<Uint8Array>;
-  readonly commands: Queue.Queue<SidecarCommand>;
-  readonly exit: Deferred.Deferred<number>;
-  readonly killed: Deferred.Deferred<void>;
-}
+type FakeProcess = FakeHelper<SidecarCommand>;
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-const emit = (process: FakeProcess, event: SidecarEvent) =>
-  Queue.offer(process.stdout, encoder.encode(`${JSON.stringify(event)}\n`));
+const emit = (process: FakeProcess, event: SidecarEvent) => emitEvent(process, event);
 
 const running: Extract<TailnetStatus, { state: "running" }> = {
   state: "running",
@@ -63,39 +57,7 @@ const setup = Effect.fn(function* (options: {
   readonly policy?: ManagedPolicyDocument;
 }) {
   const settings = yield* SubscriptionRef.make(settingsWith(options.tailnet));
-  const spawned = yield* Queue.unbounded<FakeProcess>();
-  const spawner = ChildProcessSpawner.make((command) =>
-    Effect.gen(function* () {
-      const process: FakeProcess = {
-        env: (
-          command as unknown as { readonly options: { readonly env?: Record<string, unknown> } }
-        ).options.env,
-        stdout: yield* Queue.unbounded<Uint8Array>(),
-        commands: yield* Queue.unbounded<SidecarCommand>(),
-        exit: yield* Deferred.make<number>(),
-        killed: yield* Deferred.make<void>(),
-      };
-      yield* Queue.offer(spawned, process);
-      return ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(1),
-        stdout: Stream.fromQueue(process.stdout),
-        stderr: Stream.empty,
-        all: Stream.empty,
-        exitCode: Deferred.await(process.exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
-        exitStatus: Deferred.await(process.exit).pipe(
-          Effect.map((code) => ({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) })),
-        ),
-        isRunning: Effect.succeed(true),
-        kill: () => Deferred.succeed(process.killed, undefined).pipe(Effect.asVoid),
-        stdin: Sink.forEach((chunk: Uint8Array) =>
-          Queue.offer(process.commands, JSON.parse(decoder.decode(chunk)) as SidecarCommand),
-        ),
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-        unref: Effect.succeed(Effect.void),
-      });
-    }),
-  );
+  const { spawned, spawner } = yield* makeFakeHelperSpawner<SidecarCommand>();
   const node = yield* TailnetNode.make.pipe(
     Effect.provide(
       Layer.mergeAll(

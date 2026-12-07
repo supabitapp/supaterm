@@ -5,9 +5,14 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import { createLoopbackRelayPool } from "@supaterm/shared/relay/loopbackPool";
+import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { openLoopbackRelay } from "@supaterm/shared/relay/tunnelNode";
+import * as IrohNode from "../iroh/IrohNode.ts";
 
 export class RelayCompanionError extends Schema.TaggedError<RelayCompanionError>()(
   "RelayCompanionError",
@@ -44,15 +49,42 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
   return Layer.effect(
     RelayCompanion,
     Effect.gen(function* () {
+      const iroh = Option.filter(
+        yield* Effect.serviceOption(IrohNode.IrohNode),
+        (node) => node.configured,
+      );
+      const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+      const openIroh = Effect.fn("RelayCompanion.openIroh")(function* (
+        node: IrohNode.IrohNode["Service"],
+        address: string,
+        report: (via: TunnelVia | undefined) => void,
+      ) {
+        const publicKey = parseRelayAddress(address);
+        if (publicKey === null) {
+          return yield* new RelayCompanionError({
+            operation: "open",
+            cause: "Not a relay address",
+          });
+        }
+        const scope = yield* Scope.make();
+        const close = () => runPromise(Scope.close(scope, Exit.void));
+        const origin = yield* node.open(Buffer.from(publicKey).toString("hex"), report).pipe(
+          Scope.provide(scope),
+          Effect.onError(() => Scope.close(scope, Exit.void)),
+        );
+        return { origin, close };
+      });
       const pool = createLoopbackRelayPool({
         limit: 64,
-        open: (address, relayUrl, directUrls) =>
-          openLoopbackRelay(address, {
-            relayUrl,
-            directUrls,
-            randomBytes: NodeCrypto.randomBytes,
-            createSocket: (url) => new WebSocket(url),
-          }),
+        open: (address, relayUrl, directUrls, report) =>
+          Option.isSome(iroh)
+            ? runPromise(openIroh(iroh.value, address, report))
+            : openLoopbackRelay(address, {
+                relayUrl,
+                directUrls,
+                randomBytes: NodeCrypto.randomBytes,
+                createSocket: (url) => new WebSocket(url),
+              }),
       });
       yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));
       const open = Effect.fn("RelayCompanion.open")(

@@ -10,11 +10,12 @@ use iroh_relay::server::{RelayConfig as RelayServerConfig, Server, ServerConfig}
 use serde::Deserialize;
 use supaterm_iroh::network::Network;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpSocket, TcpStream};
 use tokio::sync::{Notify, mpsc};
 
 pub const INGRESS_SECRET: &str = "ingress-secret-for-tests";
 pub const GATE: usize = 256;
+const INGRESS_ACK: u8 = 0x06;
 pub const PATIENCE: Duration = Duration::from_secs(30);
 
 pub async fn relay() -> (Server, RelayUrl) {
@@ -52,13 +53,21 @@ pub struct Ingress {
 /// Stands in for the Supaterm server: reads the ingress preamble, then speaks enough HTTP/1.1
 /// to answer the requests these tests send.
 pub async fn ingress() -> Ingress {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    ingress_accepting(1024, Duration::ZERO).await
+}
+
+/// An ingress whose accept queue holds `backlog` connections and that takes one every `pace`.
+pub async fn ingress_accepting(backlog: u32, pace: Duration) -> Ingress {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.bind((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
+    let listener = socket.listen(backlog).unwrap();
     let address = listener.local_addr().unwrap();
     let (seen, preambles) = mpsc::unbounded_channel();
     let gate = Arc::new(Gate::default());
     tokio::spawn(async move {
         while let Ok((tcp, _)) = listener.accept().await {
             tokio::spawn(answer(tcp, seen.clone(), gate.clone()));
+            tokio::time::sleep(pace).await;
         }
     });
     Ingress { address, preambles }
@@ -79,6 +88,9 @@ async fn answer(tcp: TcpStream, seen: mpsc::UnboundedSender<Preamble>, gate: Arc
     let Ok(preamble) = serde_json::from_str(&line) else {
         return;
     };
+    if tcp.write_all(&[INGRESS_ACK]).await.is_err() {
+        return;
+    }
     let _ = seen.send(preamble);
     while let Some((head, body)) = read_request(&mut tcp).await {
         let target = head.split(' ').nth(1).unwrap_or_default().to_owned();

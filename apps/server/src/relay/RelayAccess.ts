@@ -16,6 +16,8 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as IrohIngress from "../iroh/IrohIngress.ts";
+import * as IrohNode from "../iroh/IrohNode.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
@@ -39,6 +41,8 @@ export class RelayAccess extends Context.Service<
 const make = Effect.gen(function* () {
   const identity = yield* RelayIdentity.RelayIdentity;
   const ingress = yield* RelayIngress;
+  const iroh = yield* IrohNode.IrohNode;
+  const irohIngress = yield* IrohIngress.IrohIngress;
   const settings = yield* ServerSettingsService.ServerSettingsService;
   const policy = yield* ManagedPolicy.ManagedPolicy;
   // The policy is fixed for the server's life; without the relay, publicRelayEnabled has no effect.
@@ -50,6 +54,7 @@ const make = Effect.gen(function* () {
   let running:
     | { readonly relayUrl: string; readonly generation: object; readonly stop: () => void }
     | undefined;
+  let irohEndpoint: IrohIngress.IrohIngressEndpoint | undefined;
   let started = false;
   let disposed = false;
 
@@ -73,6 +78,8 @@ const make = Effect.gen(function* () {
       }).pipe(lock.withPermit),
     );
   };
+  const quiet = (state: "off" | "invalid-url" | "idle") =>
+    iroh.unserve.pipe(Effect.andThen(SubscriptionRef.set(status, { state })));
   const reconcile = Effect.fn("RelayAccess.reconcile")(
     function* (activate: boolean) {
       if (disposed) return yield* new RelayPreparationError({ reason: "unavailable" });
@@ -80,11 +87,10 @@ const make = Effect.gen(function* () {
       const relayUrl = isEnabled(value) ? normalizeRelayServerUrl(value.publicRelayUrl) : null;
       if (running !== undefined && running.relayUrl === relayUrl) return;
       stop();
-      if (!isEnabled(value)) return yield* SubscriptionRef.set(status, { state: "off" });
-      if (relayUrl === null) return yield* SubscriptionRef.set(status, { state: "invalid-url" });
+      if (!isEnabled(value)) return yield* quiet("off");
+      if (relayUrl === null) return yield* quiet("invalid-url");
       const existing = yield* identity.existing;
-      if (!activate && Option.isNone(existing))
-        return yield* SubscriptionRef.set(status, { state: "idle" });
+      if (!activate && Option.isNone(existing)) return yield* quiet("idle");
       const { secret, address } = Option.isSome(existing) ? existing.value : yield* identity.get;
       const generation = {};
       running = {
@@ -97,6 +103,13 @@ const make = Effect.gen(function* () {
           onStatus: (state) => report(state, address, relayUrl, generation),
         }),
       };
+      if (irohEndpoint !== undefined) {
+        yield* iroh.serve({
+          secret,
+          ingressAddress: irohEndpoint.address,
+          ingressSecret: irohEndpoint.secret,
+        });
+      }
       yield* SubscriptionRef.set(status, { state: "connecting", relayEndpoint: address, relayUrl });
     },
     lock.withPermit,
@@ -152,9 +165,15 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         disposed = true;
         stop();
-        yield* SubscriptionRef.set(status, { state: "off" });
+        yield* quiet("off");
       }).pipe(lock.withPermit),
     );
+    if (iroh.configured) {
+      irohEndpoint = yield* irohIngress.open.pipe(
+        Effect.tapError((error) => Effect.logWarning("The iroh ingress could not open", { error })),
+        Effect.orElseSucceed(() => undefined),
+      );
+    }
     const changes = yield* settings.subscribeChanges;
     const recover = Effect.catch((error: RelayPreparationError) =>
       Effect.logWarning("Encrypted Relay could not start", { error }).pipe(
@@ -165,7 +184,7 @@ const make = Effect.gen(function* () {
       if (!isEnabled(value))
         yield* Effect.gen(function* () {
           stop();
-          yield* SubscriptionRef.set(status, { state: "off" });
+          yield* quiet("off");
         }).pipe(lock.withPermit);
       yield* reconcile(false);
     }, recover);
