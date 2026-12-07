@@ -5,7 +5,7 @@ import { MessagesSquareIcon } from "@supaterm/icons";
 
 import { openSideThread } from "~/lib/sideThreadNavigation";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
-import { sideThreadKindOf } from "@supaterm/client-runtime/side-thread";
+import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
   useProject,
   useShellOmitsThreads,
@@ -63,19 +63,11 @@ export function ThreadContextChip(props: {
                   type="button"
                   {...trigger((intent) => {
                     const threadRef = scopeThreadRef(environmentId, threadId);
-                    const parentId = shell?.lineage.sideChat ? shell.lineage.parentThreadId : null;
                     openSideThread({
                       threadRef,
                       navigate,
                       intent,
-                      ...(parentId
-                        ? {
-                            pair: {
-                              parentRef: scopeThreadRef(environmentId, parentId),
-                              sideChatRef: threadRef,
-                            },
-                          }
-                        : {}),
+                      pair: sideThreadPairOf(threadRef, shell),
                     });
                   })}
                 />

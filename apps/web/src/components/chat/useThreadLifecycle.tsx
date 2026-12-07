@@ -57,7 +57,12 @@ import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session"
 import { threadEnvironment } from "../../state/threads";
 import { enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import { vcsEnvironment } from "../../state/vcs";
-import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
+import {
+  useChildThreadInputs,
+  readThreadShell,
+  useSubagentChildTitles,
+  waitForThreadShell,
+} from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { ThreadStatusLine } from "./ThreadStatusLine";
@@ -83,7 +88,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
 import { openSideThread } from "../../lib/sideThreadNavigation";
-import { sideThreadKindOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
+import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { msg, useGT, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -453,6 +458,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   };
   const handleStopBackgroundWorkStable = useStableCallback(handleStopBackgroundWork);
   const openRelatedThreadGenerationRef = useRef(0);
+  const subagentChildren = useSubagentChildTitles(threadDetailRef);
   // A task delegated to a linked environment opens there; the default is this thread's own.
   const onOpenRelatedThread = async (
     threadId: ThreadId,
@@ -488,25 +494,25 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       return;
     }
     // A side chat and its parent sit side by side; where there is no room, one replaces the other.
-    const opensSideChat =
-      shell?.lineage.sideChat === true && shell.lineage.parentThreadId === activeThread?.id;
-    const opensParent =
-      activeThread?.lineage.sideChat === true && activeThread.lineage.parentThreadId === threadId;
-    if (activeThread && (opensSideChat || opensParent)) {
-      const activeRef = scopeThreadRef(environmentId, activeThread.id);
-      const [parentRef, sideChatRef] = opensSideChat
-        ? [activeRef, threadRef]
-        : [threadRef, activeRef];
+    if (
+      activeThread?.lineage.sideChat === true &&
+      activeThread.lineage.parentThreadId === threadId
+    ) {
       openSideThread({
         threadRef,
-        pair: { parentRef, sideChatRef },
+        pair: { parentRef: threadRef, childRef: scopeThreadRef(environmentId, activeThread.id) },
         intent: intent ?? "primary",
         navigate,
       });
       return;
     }
-    if (intent || sideThreadKindOf(shell)) {
-      openSideThread({ threadRef, intent: intent ?? "primary", navigate });
+    const pair =
+      sideThreadPairOf(threadRef, shell) ??
+      (threadDetailRef?.environmentId === threadEnvironmentId && subagentChildren.has(threadId)
+        ? { parentRef: threadDetailRef, childRef: threadRef }
+        : null);
+    if (intent || pair) {
+      openSideThread({ threadRef, pair, intent: intent ?? "primary", navigate });
       return;
     }
     void navigate({
