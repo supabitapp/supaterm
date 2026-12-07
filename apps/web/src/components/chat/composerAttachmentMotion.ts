@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { EASE_DRAWER, animationsSettled, prefersReducedMotion } from "~/lib/motion";
+import {
+  EASE_DRAWER,
+  animationsSettled,
+  placeRetained,
+  prefersReducedMotion,
+  type RetainedItem,
+} from "~/lib/motion";
 import { observeResize } from "~/lib/observeResize";
 
 export const COMPOSER_ATTACHMENT_PRESENCE_CLASS =
@@ -85,33 +91,7 @@ export function useAttachmentTrayMotion(
   return { trayRef, tray: { draftKey, arrived: tray.arrived, findAttachment, exitSettled } };
 }
 
-interface RetainedAttachment<T> {
-  readonly id: string;
-  readonly item: T;
-  /** Everything shown before it when it left, so it keeps its place as others come and go. */
-  readonly after: ReadonlyArray<string>;
-}
-
 const NO_RETAINED: ReadonlyArray<never> = [];
-
-function placeRetained<T>(
-  items: ReadonlyArray<T>,
-  getId: (item: T) => string,
-  retained: ReadonlyArray<RetainedAttachment<T>>,
-) {
-  const shown = [...items];
-  const shownIds = items.map(getId);
-  const exiting = new Set<string>();
-  for (const entry of retained) {
-    if (shownIds.includes(entry.id)) continue;
-    const anchor = entry.after.findLast((id) => shownIds.includes(id));
-    const index = anchor === undefined ? 0 : shownIds.indexOf(anchor) + 1;
-    shown.splice(index, 0, entry.item);
-    shownIds.splice(index, 0, entry.id);
-    exiting.add(entry.id);
-  }
-  return { shown, exiting };
-}
 
 /**
  * One list in the tray. `exit` takes an attachment out of the draft at once
@@ -125,7 +105,7 @@ export function useAttachmentExits<T>(
 ) {
   const [retained, setRetained] = useState<{
     readonly draftKey: string;
-    readonly entries: ReadonlyArray<RetainedAttachment<T>>;
+    readonly entries: ReadonlyArray<RetainedItem<T>>;
   }>({ draftKey: tray.draftKey, entries: NO_RETAINED });
   const entries = retained.draftKey === tray.draftKey ? retained.entries : NO_RETAINED;
   const { shown, exiting } =

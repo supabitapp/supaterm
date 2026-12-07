@@ -3519,6 +3519,11 @@ export default function ChatView(props: ChatViewProps) {
       : undefined) ??
     steerShortcuts[0] ??
     null;
+  const [queueExits, setQueueExits] = useState(0);
+  const trackQueueExit = (exit: Promise<boolean>) => {
+    setQueueExits((count) => count + 1);
+    void exit.finally(() => setQueueExits((count) => count - 1));
+  };
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <QueuedRunsControl
@@ -3539,6 +3544,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         onEditQueuedRun={queuedRunEdit.beginEdit}
         onCancelEdit={queuedRunEdit.cancelEdit}
+        onDiscard={trackQueueExit}
         timestampFormat={timestampFormat}
         onOpenThread={onOpenRelatedThreadStable}
         onImageExpand={onExpandDraftImage}
@@ -3569,6 +3575,7 @@ export default function ChatView(props: ChatViewProps) {
     !hasThreadNow &&
     threadStatusLine === null &&
     queuedRunCount === 0 &&
+    queueExits === 0 &&
     missingWorkspace === null ? null : (
       <>
         {pendingHandoff === null ? null : (
@@ -3583,7 +3590,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
-        {queuedRunCount > 0 ? queuedRunsControl : null}
+        {queuedRunsControl}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
