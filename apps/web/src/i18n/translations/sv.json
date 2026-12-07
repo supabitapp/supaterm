@@ -17707,7 +17707,7 @@
     " kan läsa värden från den via namn. Värden läses med op-CLI:t på den servern när en leverantör startar."
   ],
   "daf8daec701f0863": "Konto",
-  "c3d6c8494c7d4b8f": "Kontots kortnamn, inloggningsadressen utan https:// eller id:t som op account list visar.",
+  "5806cecac2623f44": "Konton som är konfigurerade i op CLI på den servern föreslås. Du kan också ange valfritt kortnamn, inloggningsadress eller id från op account list.",
   "455cb08bf8dff9c6": "Värde",
   "d80eb0fbe8db13df": ["Källa för ", ["label"]],
   "d9f3b43b0caae8f3": "Kunde inte nå servern",

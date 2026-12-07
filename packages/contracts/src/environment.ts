@@ -132,6 +132,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   npmReleaseLookup: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */
   secretSourceCheck: Schema.optionalKey(Schema.Boolean),
+  /** Serves `server.listSecretProviderConfigChoices`; the account is typed by hand where it is absent. */
+  secretProviderConfigChoices: Schema.optionalKey(Schema.Boolean),
   /** Manual commands must update this install, not the host's default global prefix. */
   serverInstallation: ForwardCompatibleOptional(ServerInstallation),
   serverSelfUpdateProgress: Schema.optionalKey(Schema.Boolean),

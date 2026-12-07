@@ -16705,7 +16705,7 @@
     " 上的提供方变量可以按名称从中读取值。提供方启动时，会在该服务器上使用 op CLI 读取值。"
   ],
   "daf8daec701f0863": "账户",
-  "c3d6c8494c7d4b8f": "填写 op account list 显示的账户简称、登录地址（不含 https://）或 ID。",
+  "5806cecac2623f44": "会推荐该服务器上 op CLI 中已设置的账户。你也可以填写 op account list 中的任意账户简称、登录地址或 ID。",
   "455cb08bf8dff9c6": "值",
   "d80eb0fbe8db13df": [["label"], " 来源"],
   "d9f3b43b0caae8f3": "无法连接服务器",

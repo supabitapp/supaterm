@@ -79,6 +79,7 @@ import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
+import * as SecretProviderConfigChoices from "./secrets/SecretProviderConfigChoices.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -707,7 +708,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, PendingDoneScripts.layer),
   ),
   Layer.provideMerge(SecretCheck.layer),
-  Layer.provideMerge(SecretResolver.layer),
+  Layer.provideMerge(Layer.merge(SecretResolver.layer, SecretProviderConfigChoices.layer)),
   // Above the settings it writes when a theme is applied.
   Layer.provideMerge(EnvironmentTheme.layer),
   Layer.provideMerge(layerServerSettings),

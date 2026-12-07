@@ -27,8 +27,10 @@ interface PendingRpcAckRequest {
 
 const pendingRpcAckRequests = new Map<string, PendingRpcAckRequest>();
 // Background requests nobody waits on. A generic warning about them does not say what is wrong.
+// Secret provider config suggestions only fill a field the user can type into, and may wait on 1Password.
 const untrackedRpcAckMethods = new Set<string>([
   WS_METHODS.serverGetUsageSummary,
+  WS_METHODS.serverListSecretProviderConfigChoices,
   WS_METHODS.serverReportClientActivity,
 ]);
 const longRunningRpcAckMethods = new Set<string>([

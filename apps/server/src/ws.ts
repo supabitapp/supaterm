@@ -158,6 +158,7 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
+import * as SecretProviderConfigChoices from "@supaterm/secret-provider-core/server/SecretProviderConfigChoices";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import {
@@ -1878,6 +1879,8 @@ export const layerWsRpc = (
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const secretRequests = yield* SecretRequests.SecretRequests;
       const secretResolver = yield* SecretResolver.SecretResolver;
+      const secretProviderConfigChoices =
+        yield* SecretProviderConfigChoices.SecretProviderConfigChoices;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const pullRequests = yield* PullRequestService.PullRequestService;
       const issues = yield* IssueService.IssueService;
@@ -3354,6 +3357,8 @@ export const layerWsRpc = (
               : redacted;
           }),
         [WS_METHODS.serverDiscoverSourceControl]: () => sourceControlDiscovery.discover,
+        [WS_METHODS.serverListSecretProviderConfigChoices]: (input) =>
+          secretProviderConfigChoices.list(input.kind, input.field),
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           TraceDiagnostics.readTraceDiagnostics({
