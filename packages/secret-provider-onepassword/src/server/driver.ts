@@ -101,15 +101,12 @@ const listAccounts = Effect.fn("OnePasswordDriver.listAccounts")(function* () {
     yield* Effect.logWarning("Could not list 1Password accounts");
     return [];
   }
-  // Every personal account signs in at my.1password.com; a shared address is ambiguous, so those go by user ID.
-  const addresses = accounts.value.map(({ url }) => accountFromSignInAddress(url));
-  const users = new Map<string, number>();
-  for (const address of addresses) users.set(address, (users.get(address) ?? 0) + 1);
-  return accounts.value.flatMap(({ email, user_uuid }, index): SecretProviderConfigChoice[] => {
-    const address = addresses[index] ?? "";
-    const account = users.get(address) === 1 && isAccount(address) ? address : user_uuid;
-    return isAccount(account) ? [{ value: account, label: address, description: email }] : [];
-  });
+  // A sign-in address can later match a second account, so a picked account goes by its user ID.
+  return accounts.value.flatMap(({ url, email, user_uuid }): SecretProviderConfigChoice[] =>
+    isAccount(user_uuid)
+      ? [{ value: user_uuid, label: accountFromSignInAddress(url), description: email }]
+      : [],
+  );
 });
 
 export const driver = defineSecretProviderDriver({

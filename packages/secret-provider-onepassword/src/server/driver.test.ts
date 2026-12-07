@@ -179,7 +179,7 @@ describe("1Password driver", () => {
 const listChoices = (field: string) => driver.listConfigChoices?.(field) ?? Effect.succeed([]);
 
 describe("1Password listConfigChoices", () => {
-  it.effect("lists each account by a value `op --account` accepts unambiguously", () => {
+  it.effect("lists each account by its user ID, labelled with its sign-in address", () => {
     const op = fakeOp(() => ({
       stdout: JSON.stringify([
         { url: "https://acme.1password.com", email: "me@acme.example", user_uuid: "U1" },
@@ -189,11 +189,7 @@ describe("1Password listConfigChoices", () => {
     }));
     return Effect.gen(function* () {
       assert.deepStrictEqual(yield* listChoices("account"), [
-        {
-          value: "acme.1password.com",
-          label: "acme.1password.com",
-          description: "me@acme.example",
-        },
+        { value: "U1", label: "acme.1password.com", description: "me@acme.example" },
         { value: "U2", label: "my.1password.com", description: "me@example.com" },
         { value: "U3", label: "my.1password.com", description: "family@example.com" },
       ]);

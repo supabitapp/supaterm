@@ -256,6 +256,7 @@ export const make = Effect.gen(function* () {
       cloudVoiceTranscription: true,
       npmReleaseLookup: true,
       secretSourceCheck: true,
+      secretProviderConfigChoices: true,
       tailnet: true,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),

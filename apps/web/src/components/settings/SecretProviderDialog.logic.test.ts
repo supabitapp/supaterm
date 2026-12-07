@@ -31,5 +31,14 @@ describe("secretProviderFromDraft", () => {
       "account",
       "name",
     ]);
+
+    const hostless = secretProviderFromDraft(
+      { name: "Work", account: "https://work/" },
+      new Set(),
+      {
+        mode: "add",
+      },
+    );
+    expect(Result.isFailure(hostless) && Object.keys(hostless.failure)).toEqual(["account"]);
   });
 });

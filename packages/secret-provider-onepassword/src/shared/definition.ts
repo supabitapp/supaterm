@@ -20,7 +20,7 @@ export type OnePasswordAccount = typeof OnePasswordAccount.Type;
 
 /** `op account list` prints sign-in addresses with a scheme, which an account cannot contain. */
 export const accountFromSignInAddress = (value: string) =>
-  value.replace(/^https:\/\//i, "").replace(/\/$/, "");
+  value.replace(/^https:\/\/([^/]+\.[^/]+)\/?$/i, "$1");
 
 export const OnePasswordSecretProviderConfig = Schema.Struct({
   account: OnePasswordAccount,
