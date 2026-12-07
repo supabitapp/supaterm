@@ -130,6 +130,67 @@ async fn a_host_and_a_client_sidecar_carry_a_request_and_stop_when_their_parent_
 }
 
 #[tokio::test]
+async fn a_code_one_sidecar_offers_is_claimed_by_another_exactly_once() {
+    let (_relay, url) = relay().await;
+    let start = json!({
+        "version": 1,
+        "type": "start",
+        "relays": [{ "url": url.to_string() }],
+        "direct": false,
+        "host": null,
+    });
+    let payload = "https://example.test/pair#token=one-time";
+
+    let mut offering = Sidecar::spawn();
+    offering.send(start.clone()).await;
+    offering
+        .send(json!({ "version": 1, "type": "offer", "id": "o", "payload": payload }))
+        .await;
+    let waiting = offering.until(|event| event["type"] == "offer").await;
+    assert_eq!(waiting["offer"]["state"], "waiting");
+    assert_eq!(waiting["offer"]["expiresInMs"], 300_000);
+    let code = waiting["offer"]["code"].as_str().unwrap().to_owned();
+    assert_eq!(code.split('-').count(), 5);
+
+    let mut claiming = Sidecar::spawn();
+    claiming.send(start).await;
+    claiming
+        .send(json!({ "version": 1, "type": "claim", "id": "typo", "code": "not a code" }))
+        .await;
+    assert_eq!(
+        claiming.until(|event| event["type"] == "claim").await,
+        json!({ "version": 1, "type": "claim", "id": "typo", "claim": { "state": "failed", "reason": "invalid-code" } })
+    );
+    claiming
+        .send(json!({ "version": 1, "type": "claim", "id": "c", "code": code.to_uppercase().replace('-', " ") }))
+        .await;
+    assert_eq!(
+        claiming.until(|event| event["type"] == "claim").await,
+        json!({ "version": 1, "type": "claim", "id": "c", "claim": { "state": "received", "payload": payload } })
+    );
+    let claimed = offering.until(|event| event["type"] == "offer").await;
+    assert_eq!(claimed["offer"]["state"], "claimed");
+
+    claiming
+        .send(json!({ "version": 1, "type": "claim", "id": "again", "code": code }))
+        .await;
+    assert_eq!(
+        claiming.until(|event| event["type"] == "claim").await["claim"],
+        json!({ "state": "failed", "reason": "used" })
+    );
+
+    offering
+        .send(json!({ "version": 1, "type": "close", "id": "o" }))
+        .await;
+    offering
+        .send(json!({ "version": 1, "type": "offer", "id": "o", "payload": payload }))
+        .await;
+    let reoffered = offering.until(|event| event["type"] == "offer").await;
+    assert_eq!(reoffered["offer"]["state"], "waiting");
+    assert_ne!(reoffered["offer"]["code"], code);
+}
+
+#[tokio::test]
 async fn refuses_to_run_without_a_start_command() {
     let mut sidecar = Sidecar::spawn();
     sidecar.event().await;

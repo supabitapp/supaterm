@@ -3,12 +3,14 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use iroh::{Endpoint, Watcher};
+use supaterm_iroh::code::PairingCode;
 use supaterm_iroh::gateway::{Dialer, Gateway, Link};
 use supaterm_iroh::host::Host;
 use supaterm_iroh::network::Network;
+use supaterm_iroh::pair::{self, ClaimFailure, ClaimStatus, FIND_TIMEOUT};
 use supaterm_iroh::protocol::{
-    Command, ErrorCode, Event, GatewayStatus, NodeStatus, Open, RelayStatus, Start, decode_command,
-    encode_event,
+    Claim, Command, ErrorCode, Event, GatewayStatus, NodeStatus, Offer, Open, RelayStatus, Start,
+    decode_command, encode_event,
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
@@ -17,6 +19,9 @@ use tokio::time::timeout;
 
 const MAX_COMMAND_BYTES: u64 = 64 * 1024;
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
+// Each code on offer holds a relay connection, and each claim derives keys in 64 MiB of memory.
+const MAX_OFFERS: usize = 4;
+const MAX_CLAIMS: usize = 4;
 
 type Events = mpsc::UnboundedSender<Event>;
 
@@ -167,6 +172,8 @@ struct Node {
     host: Option<(Host, JoinHandle<()>)>,
     dialer: Option<Dialer>,
     gateways: HashMap<String, Gateway>,
+    offers: HashMap<String, pair::Offer>,
+    claims: HashMap<String, JoinHandle<()>>,
 }
 
 impl Node {
@@ -208,6 +215,8 @@ impl Node {
             host,
             dialer: None,
             gateways: HashMap::new(),
+            offers: HashMap::new(),
+            claims: HashMap::new(),
         })
     }
 
@@ -215,13 +224,20 @@ impl Node {
         match command {
             Command::Start(_) => reject(&self.events, "node already started"),
             Command::Open(open) => self.open(open).await,
-            Command::Close { id } => match self.gateways.remove(&id) {
-                Some(gateway) => {
+            Command::Offer(offer) => self.offer(offer),
+            Command::Claim(claim) => self.claim(claim).await,
+            Command::Close { id } => {
+                if let Some(gateway) = self.gateways.remove(&id) {
                     gateway.close().await;
                     self.gateway(id, GatewayStatus::Closed);
+                } else if let Some(offer) = self.offers.remove(&id) {
+                    tokio::spawn(offer.close());
+                } else if let Some(claim) = self.claims.remove(&id) {
+                    claim.abort();
+                } else {
+                    reject(&self.events, "unknown id");
                 }
-                None => reject(&self.events, "unknown gateway id"),
-            },
+            }
             Command::NetworkChange => {
                 if let Some((host, _)) = &self.host {
                     host.endpoint().network_change().await;
@@ -237,20 +253,107 @@ impl Node {
         let _ = self.events.send(Event::Gateway { id, gateway });
     }
 
-    async fn open(&mut self, open: Open) {
-        if self.gateways.contains_key(&open.id) {
-            return reject(&self.events, "gateway id already open");
+    fn in_use(&self, id: &str) -> bool {
+        self.gateways.contains_key(id)
+            || self.offers.contains_key(id)
+            || self.claims.contains_key(id)
+    }
+
+    async fn dialer(&mut self) -> Result<&Dialer, String> {
+        match &mut self.dialer {
+            Some(dialer) => Ok(dialer),
+            dialer => Ok(dialer.insert(
+                Dialer::bind(&self.network)
+                    .await
+                    .map_err(|error| error.to_string())?,
+            )),
         }
-        let opened = async {
-            let dialer = match &self.dialer {
-                Some(dialer) => dialer,
-                None => self.dialer.insert(
-                    Dialer::bind(&self.network)
-                        .await
-                        .map_err(|error| error.to_string())?,
-                ),
+    }
+
+    fn offer(&mut self, offer: Offer) {
+        if self.in_use(&offer.id) {
+            return reject(&self.events, "id already in use");
+        }
+        if self
+            .offers
+            .values()
+            .filter(|offer| !offer.is_finished())
+            .count()
+            >= MAX_OFFERS
+        {
+            return reject(&self.events, "too many codes on offer");
+        }
+        let (events, id) = (self.events.clone(), offer.id.clone());
+        let started = pair::Offer::start(
+            self.network.clone(),
+            offer.payload,
+            offer.lifetime,
+            move |offer| {
+                let _ = events.send(Event::Offer {
+                    id: id.clone(),
+                    offer,
+                });
+            },
+        );
+        self.offers.insert(offer.id, started);
+    }
+
+    async fn claim(&mut self, claim: Claim) {
+        if self.in_use(&claim.id) {
+            return reject(&self.events, "id already in use");
+        }
+        if self
+            .claims
+            .values()
+            .filter(|claim| !claim.is_finished())
+            .count()
+            >= MAX_CLAIMS
+        {
+            return reject(&self.events, "too many claims at once");
+        }
+        let (events, id) = (self.events.clone(), claim.id.clone());
+        let report = move |claim| {
+            let _ = events.send(Event::Claim { id, claim });
+        };
+        let relays = self
+            .network
+            .relays
+            .iter()
+            .map(|relay| relay.url.clone())
+            .collect::<Vec<_>>();
+        let found = match claim.code.parse::<PairingCode>() {
+            Ok(code) => match self.dialer().await {
+                Ok(dialer) => Ok((code, dialer.endpoint().clone())),
+                Err(message) => {
+                    let _ = self.events.send(Event::Error {
+                        code: ErrorCode::OpenFailed,
+                        message,
+                    });
+                    Err(ClaimFailure::RelayUnreachable)
+                }
+            },
+            Err(_) => Err(ClaimFailure::InvalidCode),
+        };
+        let task = tokio::spawn(async move {
+            let claimed = match found {
+                Ok((code, endpoint)) => pair::claim(&endpoint, &relays, &code, FIND_TIMEOUT).await,
+                Err(reason) => Err(reason),
             };
-            let (events, id) = (self.events.clone(), open.id.clone());
+            report(match claimed {
+                Ok(payload) => ClaimStatus::Received { payload },
+                Err(reason) => ClaimStatus::Failed { reason },
+            });
+        });
+        self.claims.insert(claim.id, task);
+    }
+
+    async fn open(&mut self, open: Open) {
+        if self.in_use(&open.id) {
+            return reject(&self.events, "id already in use");
+        }
+        let (events, id) = (self.events.clone(), open.id.clone());
+        let opened = async {
+            let dialer = self.dialer().await?;
             dialer
                 .open(open.target, open.port, move |link| {
                     let gateway = match link {
@@ -283,6 +386,12 @@ impl Node {
     }
 
     async fn close(self) {
+        for claim in self.claims.into_values() {
+            claim.abort();
+        }
+        for offer in self.offers.into_values() {
+            offer.close().await;
+        }
         for gateway in self.gateways.into_values() {
             gateway.close().await;
         }
