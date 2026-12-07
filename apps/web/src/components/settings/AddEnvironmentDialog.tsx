@@ -44,7 +44,6 @@ import { Button } from "../ui/button";
 import { AnimatedHeight } from "../AnimatedHeight";
 import {
   emptyRemotePairingForm,
-  pairingWordsOf,
   updateRemotePairingHost,
   updateRemotePairingCode,
   resolveRemotePairingForm,
@@ -73,6 +72,8 @@ import { T, useGT, Var } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
+// The words of a code are always English, whatever language the app is in.
+const EXAMPLE_WORDS = "violin garden tiger lamp zoo";
 // known_hosts can list one host on several ports. Its own bracketed form keeps an IPv6
 // host's port separate from the address; no portless known_hosts entry has that form.
 const sshHostSuggestionValue = (target: DesktopDiscoveredSshHost) =>
@@ -124,6 +125,7 @@ export function AddEnvironmentDialog({
     return keys;
   })();
   const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh">("remote");
+  const [secretWords, setSecretWords] = useState("");
   const [savedBackendForm, setSavedBackendForm] = useState({
     ...emptyRemotePairingForm,
     host: prefill?.host ?? "",
@@ -168,6 +170,7 @@ export function AddEnvironmentDialog({
       savedBackendSessionRef.current += 1;
       setSavedBackendMode("remote");
       setSavedBackendForm(emptyRemotePairingForm);
+      setSecretWords("");
       setSavedBackendSshHost("");
       setSavedBackendSshUsername("");
       setSavedBackendSshPort("");
@@ -243,8 +246,8 @@ export function AddEnvironmentDialog({
       );
     };
     let form = savedBackendForm;
-    const words = canClaimPairingWords ? pairingWordsOf(form) : null;
-    if (words !== null) {
+    const words = canClaimPairingWords ? secretWords.trim() : "";
+    if (words) {
       const claimed = await claimPairingCode(words);
       if (claimed._tag === "Failure") {
         if (!isAtomCommandInterrupted(claimed)) failAdding(squashAtomCommandFailure(claimed));
@@ -426,6 +429,35 @@ export function AddEnvironmentDialog({
 
   const renderRemoteFields = () => (
     <div className="space-y-3">
+      {canClaimPairingWords ? (
+        <>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-foreground">
+              <T>Secret words</T>
+            </span>
+            <Input
+              value={secretWords}
+              onChange={(event) => setSecretWords(event.target.value)}
+              onKeyDown={(event) => {
+                if (isImeComposing(event) || event.key !== "Enter" || !secretWords.trim()) return;
+                event.preventDefault();
+                void handleAddSavedBackend();
+              }}
+              placeholder={EXAMPLE_WORDS}
+              disabled={isAddingSavedBackend}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+            <span className="mt-1.5 block text-2xs text-muted-foreground">
+              <T>Type the five words shown under the QR code on the other computer.</T>
+            </span>
+          </label>
+          <p className="text-xs font-medium text-muted-foreground">
+            <T>Or enter a host and pairing code</T>
+          </p>
+        </>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-foreground">
@@ -458,12 +490,6 @@ export function AddEnvironmentDialog({
       <div>
         <span className="mt-1 block text-2xs text-muted-foreground">
           <T>Paste a full pairing URL here to fill both fields automatically.</T>
-          {canClaimPairingWords ? (
-            <>
-              {" "}
-              <T>Or type the five-word code shown on the other computer.</T>
-            </>
-          ) : null}
         </span>
       </div>
     </div>
@@ -660,7 +686,9 @@ export function AddEnvironmentDialog({
               {renderConnectionModeCard({
                 mode: "remote",
                 title: gt`Remote link`,
-                description: gt`Enter a backend host and pairing code.`,
+                description: canClaimPairingWords
+                  ? gt`Type the secret words, or enter a host and pairing code.`
+                  : gt`Enter a backend host and pairing code.`,
                 icon: <ChevronsLeftRightIcon aria-hidden className="size-4" />,
               })}
               {desktopBridge

@@ -44,17 +44,17 @@ export class RelayGateway extends Context.Service<
 >()("@supaterm/client-runtime/relay/gateway/RelayGateway") {}
 
 const CLAIM_FAILURES = {
-  "invalid-code": msg("That is not a pairing code. Check the five words."),
-  "not-found": msg(
-    "No computer is waiting with that code. Check the words, or make a new code there.",
-  ),
-  used: msg("That code was already used. Make a new one on the other computer."),
-  expired: msg("That code expired. Make a new one on the other computer."),
-  "wrong-code": msg("Pairing was interrupted. Make a new code on the other computer."),
-  interrupted: msg("Pairing was interrupted. Make a new code on the other computer."),
+  "invalid-code": msg("Those are not the five secret words. Check the spelling."),
+  "not-found": msg("No computer is waiting with those words. Check them, or get new words there."),
+  used: msg("Those words were already used. Get new ones on the other computer."),
+  expired: msg("Those words expired. Get new ones on the other computer."),
+  "wrong-code": msg("Pairing was interrupted. Get new words on the other computer."),
+  interrupted: msg("Pairing was interrupted. Get new words on the other computer."),
   "relay-unreachable": msg("Could not reach the relay. Check your internet connection."),
-  busy: msg("Too many codes are being looked up. Try again in a moment."),
-  unavailable: msg("Pairing by code is not available here. Paste the pairing link instead."),
+  busy: msg("Too many lookups are running. Try again in a moment."),
+  unavailable: msg(
+    "Pairing with secret words is not available here. Paste the pairing link instead.",
+  ),
 } satisfies Record<PairingCodeClaimFailure, string>;
 
 export class PairingCodeClaimError extends Schema.TaggedError<PairingCodeClaimError>()(

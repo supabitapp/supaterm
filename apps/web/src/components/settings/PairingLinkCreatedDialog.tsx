@@ -35,12 +35,12 @@ function PairingCode({ status }: { readonly status: PairingCodeStatus | null }) 
   return (
     <div className="space-y-2 text-center" aria-live="polite">
       <p className="text-xs font-medium">
-        <T>Or type this code on your other device</T>
+        <T>Or type these secret words on your other device</T>
       </p>
       <div className="flex min-h-9 flex-wrap items-center justify-center gap-1.5">
         {status === null ? (
           <p className="text-xs text-muted-foreground">
-            <T>Getting a code…</T>
+            <T>Getting your secret words…</T>
           </p>
         ) : status.state === "waiting" ? (
           codeWords(status.code).map(({ word, key }) => (
@@ -54,12 +54,12 @@ function PairingCode({ status }: { readonly status: PairingCodeStatus | null }) 
         ) : (
           <p className="text-xs text-muted-foreground">
             {status.state === "claimed" ? (
-              <T>Code accepted. Connecting your device…</T>
+              <T>Words accepted. Connecting your device…</T>
             ) : status.reason === "expired" ? (
-              <T>This code expired. Create a new link to get another.</T>
+              <T>These words expired. Create a new link to get new ones.</T>
             ) : status.reason === "wrong-code" ? (
               <T>
-                Someone entered this code incorrectly, so it stopped working. Create a new link.
+                Someone entered these words incorrectly, so they stopped working. Create a new link.
               </T>
             ) : (
               <T>The connection dropped while pairing. Create a new link to try again.</T>
