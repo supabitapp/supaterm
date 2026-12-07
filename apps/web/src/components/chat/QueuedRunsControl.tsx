@@ -81,7 +81,8 @@ export interface QueuedRunsControlHandle {
 type ThreadQueueProjection = Parameters<typeof deriveThreadQueueWorkflowState>[0];
 
 interface DiscardedRun<T> extends RetainedItem<T> {
-  readonly settled: boolean;
+  readonly exited: boolean;
+  readonly failed: boolean;
 }
 
 /**
@@ -95,8 +96,8 @@ function useDiscardExits<T extends { readonly runId: RunId }>(
   const listRef = useRef<HTMLOListElement>(null);
   const [discarded, setDiscarded] = useState<ReadonlyArray<DiscardedRun<T>>>([]);
   const queuedIds = new Set<string>(queued.map((item) => item.runId));
-  const gone = (entry: DiscardedRun<T>) => entry.settled && !queuedIds.has(entry.id);
-  if (discarded.some(gone)) setDiscarded((current) => current.filter((entry) => !gone(entry)));
+  const done = (entry: DiscardedRun<T>) => (queuedIds.has(entry.id) ? entry.failed : entry.exited);
+  if (discarded.some(done)) setDiscarded((current) => current.filter((entry) => !done(entry)));
   const exiting = new Set(discarded.map((entry) => entry.id));
   const retained = discarded.filter((entry) => !queuedIds.has(entry.id));
   const items = placeRetained(visible, (item) => item.runId, retained).shown;
@@ -104,18 +105,16 @@ function useDiscardExits<T extends { readonly runId: RunId }>(
   const discard = async (item: T, cancel: (runId: RunId) => Promise<boolean>) => {
     const { runId } = item;
     const after = items.slice(0, items.indexOf(item)).map((shown) => shown.runId);
-    const entry = { id: runId, item, after, settled: false };
+    const entry = { id: runId, item, after, exited: false, failed: false };
     flushSync(() => setDiscarded((current) => [...current, entry]));
+    const mark = (flag: "exited" | "failed") =>
+      setDiscarded((current) =>
+        current.map((other) => (other.id === runId ? { ...other, [flag]: true } : other)),
+      );
     const row = listRef.current?.querySelector(`[data-queued-run="${CSS.escape(runId)}"]`);
-    const exited = row ? animationsSettled(row) : Promise.resolve();
-    if (!(await cancel(runId))) {
-      setDiscarded((current) => current.filter((other) => other.id !== runId));
-      return;
-    }
+    const exited = (row ? animationsSettled(row) : Promise.resolve()).then(() => mark("exited"));
+    if (!(await cancel(runId))) mark("failed");
     await exited;
-    setDiscarded((current) =>
-      current.map((other) => (other.id === runId ? { ...other, settled: true } : other)),
-    );
   };
 
   const presence = (runId: RunId) => ({
@@ -127,7 +126,7 @@ function useDiscardExits<T extends { readonly runId: RunId }>(
   return {
     listRef,
     items,
-    ending: queued.every((item) => exiting.has(item.runId)),
+    actionable: queued.filter((item) => !exiting.has(item.runId)),
     discard,
     presence,
   };
@@ -161,6 +160,7 @@ export function QueuedRunsControl({
   readonly editBlockedReason: string | null;
   readonly onEditQueuedRun: (request: EditQueuedRunRequest) => void;
   readonly onCancelEdit: () => void;
+  readonly onDiscard: (exit: Promise<void>) => void;
   readonly timestampFormat: TimestampFormat;
   readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
@@ -259,23 +259,30 @@ export function QueuedRunsControl({
     }
   };
 
+  const collapsible = items.length > QUEUE_VISIBLE_ROWS;
+  const { listRef: queueListRef, ...exits } = useDiscardExits(
+    items,
+    collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items,
+  );
+  const { actionable } = exits;
+
   useImperativeHandle(ref, () => ({
     steerNext(repeat) {
-      const next = queued[0];
+      const next = actionable[0];
       if (!next) return false;
       // Keep the chord whenever a queued head exists, even if blocked or being edited,
       // so it cannot fall through to submit the composer draft or insert a line break.
       if (
-        next.run.id === props.editingRunId ||
-        !canSendRun(next.run.freshContext === true, next.stopBlocksPromotion)
+        next.runId === props.editingRunId ||
+        !canSendRun(next.freshContext, next.stopBlocksPromotion)
       ) {
         return true;
       }
-      if (!repeat && busyRunId === null) void sendQueuedMessage(next.run.id);
+      if (!repeat && busyRunId === null) void sendQueuedMessage(next.runId);
       return true;
     },
     editLatest(repeat) {
-      const latest = items.at(-1);
+      const latest = actionable.at(-1);
       if (!latest || props.editBlockedReason !== null) return false;
       if (!repeat && busyRunId === null) {
         setShowAll(true);
@@ -289,12 +296,6 @@ export function QueuedRunsControl({
       return true;
     },
   }));
-
-  const collapsible = items.length > QUEUE_VISIBLE_ROWS;
-  const { listRef: queueListRef, ...exits } = useDiscardExits(
-    items,
-    collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items,
-  );
 
   if (exits.items.length === 0) return null;
 
@@ -311,29 +312,30 @@ export function QueuedRunsControl({
   return (
     <section
       aria-label={gt`${plural(
-        { count: items.length },
+        { count: actionable.length },
         {
-          one: part`${{ count: items.length }} queued message`,
-          other: part`${{ count: items.length }} queued messages`,
+          one: part`${{ count: actionable.length }} queued message`,
+          other: part`${{ count: actionable.length }} queued messages`,
         },
       )}`}
       data-thread-queue="true"
-      data-ending-style={exits.ending ? "" : undefined}
-      inert={exits.ending || undefined}
+      data-ending-style={actionable.length === 0 ? "" : undefined}
+      inert={actionable.length === 0 || undefined}
       // Anchors the sr-only live region; unanchored, it escapes the timeline scroller and makes the chat column scroll.
       className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4 transition-[padding-bottom] duration-200 ease-drawer motion-reduce:transition-none data-ending-style:pb-0"
     >
       <span className="sr-only" aria-live="polite">
         {gt`${plural(
-          { count: items.length },
+          { count: actionable.length },
           {
-            one: part`${{ count: items.length }} queued`,
-            other: part`${{ count: items.length }} queued`,
+            one: part`${{ count: actionable.length }} queued`,
+            other: part`${{ count: actionable.length }} queued`,
           },
         )}`}
       </span>
       <ol ref={queueListRef} className="flex flex-col items-end gap-3" id={queueListId}>
-        {exits.items.map((item, position) => {
+        {exits.items.map((item) => {
+          const position = actionable.indexOf(item);
           const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
             ? ""
             : trimMessageText(
@@ -348,12 +350,12 @@ export function QueuedRunsControl({
           return (
             <li
               key={item.runId}
-              aria-label={gt`Queued message ${{ position: position + 1 }} of ${{ total: items.length }}, not sent`}
+              aria-label={gt`Queued message ${{ position: position + 1 }} of ${{ total: actionable.length }}, not sent`}
               aria-posinset={position + 1}
-              aria-setsize={items.length}
+              aria-setsize={actionable.length}
               aria-current={isEditing ? "true" : undefined}
               {...exits.presence(item.runId)}
-              className="group/queued grid w-full origin-top-right grid-rows-[1fr] transition-[grid-template-rows,margin-bottom,opacity,scale] duration-200 ease-drawer motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:-mb-3 data-ending-style:grid-rows-[0fr] data-ending-style:overflow-clip data-ending-style:scale-[0.97] data-ending-style:opacity-0"
+              className="group/queued grid w-full origin-top-right grid-cols-1 grid-rows-[1fr] transition-[grid-template-rows,margin-bottom,opacity,scale] duration-200 ease-drawer motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:-mb-3 data-ending-style:grid-rows-[0fr] data-ending-style:overflow-clip data-ending-style:scale-[0.97] data-ending-style:opacity-0"
             >
               <QueuedMessage
                 environmentId={props.environmentId}
@@ -428,7 +430,7 @@ export function QueuedRunsControl({
                       label={
                         <TooltipShortcutLabel
                           shortcut={
-                            props.editBlockedReason === null && item === items.at(-1)
+                            props.editBlockedReason === null && item === actionable.at(-1)
                               ? (props.editShortcutLabel ?? null)
                               : null
                           }
@@ -463,7 +465,7 @@ export function QueuedRunsControl({
                       confirmLabel={gt`Confirm remove`}
                       tooltip={gt`Remove from queue`}
                       confirmTooltip={gt`Click again to remove from the queue and discard the message`}
-                      onConfirm={() => void exits.discard(item, cancelRun)}
+                      onConfirm={() => props.onDiscard(exits.discard(item, cancelRun))}
                     />
                   </>
                 )}

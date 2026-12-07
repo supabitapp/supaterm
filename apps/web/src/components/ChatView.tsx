@@ -3519,6 +3519,11 @@ export default function ChatView(props: ChatViewProps) {
       : undefined) ??
     steerShortcuts[0] ??
     null;
+  const [queueExits, setQueueExits] = useState(0);
+  const trackQueueExit = (exit: Promise<void>) => {
+    setQueueExits((count) => count + 1);
+    void exit.finally(() => setQueueExits((count) => count - 1));
+  };
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <QueuedRunsControl
@@ -3539,6 +3544,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         onEditQueuedRun={queuedRunEdit.beginEdit}
         onCancelEdit={queuedRunEdit.cancelEdit}
+        onDiscard={trackQueueExit}
         timestampFormat={timestampFormat}
         onOpenThread={onOpenRelatedThreadStable}
         onImageExpand={onExpandDraftImage}
@@ -3547,10 +3553,6 @@ export default function ChatView(props: ChatViewProps) {
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
-  const [queueShownOnRoute, setQueueShownOnRoute] = useState<string | null>(null);
-  if (queuedRunCount > 0 && queueShownOnRoute !== routeThreadKey) {
-    setQueueShownOnRoute(routeThreadKey);
-  }
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
@@ -3572,7 +3574,8 @@ export default function ChatView(props: ChatViewProps) {
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
-    queueShownOnRoute !== routeThreadKey &&
+    queuedRunCount === 0 &&
+    queueExits === 0 &&
     missingWorkspace === null ? null : (
       <>
         {pendingHandoff === null ? null : (

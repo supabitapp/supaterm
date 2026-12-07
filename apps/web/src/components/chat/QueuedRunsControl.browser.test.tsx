@@ -97,6 +97,7 @@ const baseProps = {
   editBlockedReason: null,
   onEditQueuedRun: () => undefined,
   onCancelEdit: () => undefined,
+  onDiscard: () => undefined,
   timestampFormat: "24-hour",
   onOpenThread: () => undefined,
   onImageExpand: () => undefined,
@@ -245,7 +246,9 @@ describe("QueuedRunsControl discard", () => {
     state.workflow = queue("first", "second");
     const cancelled = Promise.withResolvers<unknown>();
     state.commandResult = cancelled.promise;
-    await using screen = await renderQueue();
+    const ref = createRef<QueuedRunsControlHandle>();
+    const onDiscard = vi.fn<(exit: Promise<void>) => void>();
+    await using screen = await renderQueue({ ref, onDiscard });
     using exit = holdExit("first");
 
     await discard(screen.container, "first");
@@ -263,19 +266,34 @@ describe("QueuedRunsControl discard", () => {
       ["second", "shown"],
     ]);
 
-    state.workflow = queue("second");
     await act(async () => cancelled.resolve({ _tag: "Success" }));
-    await screen.rerender(<QueuedRunsControl {...baseProps} />);
+    await act(async () => {
+      ref.current?.steerNext(false);
+    });
+    expect(state.commands.at(-1)).toEqual({
+      command: threadEnvironment.promoteQueuedRun,
+      input: {
+        environmentId: "environment:test",
+        input: { threadId: "thread:test", queuedRunId: "run:second", targetRunId: "run:active" },
+      },
+    });
+
+    state.workflow = queue("second");
+    await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} onDiscard={onDiscard} />);
     expect(rows(screen.container)).toEqual([
       ["first", "exiting"],
       ["second", "shown"],
     ]);
+    expect(screen.container.querySelector("li:not([inert])")?.getAttribute("aria-label")).toBe(
+      "Queued message 1 of 1, not sent",
+    );
 
     await exit.finish();
     expect(rows(screen.container)).toEqual([["second", "shown"]]);
+    await expect(onDiscard.mock.calls[0]?.[0]).resolves.toBeUndefined();
   });
 
-  it("collapses the queue with its last message and restores it when the cancel fails", async () => {
+  it("collapses the queue with its last message and restores it only while it is still queued", async () => {
     setup();
     state.workflow = queue("only");
     state.commandResult = { _tag: "Failure" };
@@ -295,8 +313,8 @@ describe("QueuedRunsControl discard", () => {
     expect(rows(screen.container)).toEqual([["only", "exiting"]]);
 
     state.workflow = queue();
-    await act(async () => cancelled.resolve({ _tag: "Success" }));
     await screen.rerender(<QueuedRunsControl {...baseProps} />);
+    await act(async () => cancelled.resolve({ _tag: "Failure" }));
     expect(rows(screen.container)).toEqual([["only", "exiting"]]);
 
     await exit.finish();
