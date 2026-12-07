@@ -30,8 +30,10 @@ import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { Menu } from "../../components/ui/Menu";
+import { Toolbar } from "../../components/ui/Toolbar";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { useHardwareBack } from "../../lib/backHandler";
+import { useDeviceType } from "../../native/native-layout-metrics";
 import { cn } from "../../lib/cn";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { MOBILE_SHAPE } from "../../lib/designTokens";
@@ -40,6 +42,7 @@ import {
   type ThreadRowPermissions,
 } from "../../state/thread-row-permissions";
 import { useSuppressAndroidHomeFab } from "../home/FabScrollContext";
+import { useSuppressWorkspaceTabBar } from "../layout/workspace/tabBarSuppression";
 import {
   useHardwareKeyboardCommand,
   type HardwareKeyboardCommand,
@@ -157,7 +160,7 @@ export function useThreadListSelection(input: {
   });
   const toggleSelection = useStableCallback((thread: EnvironmentThreadShell) => {
     if (!selectionMode || deleting) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.selectionAsync();
     input.onSelectionChange((current) =>
       toggleThreadSelection(
         pruneThreadSelection(current, visibleKeySet),
@@ -167,7 +170,7 @@ export function useThreadListSelection(input: {
   });
   const toggleSelectAll = useStableCallback(() => {
     if (!selectionMode || deleting) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.selectionAsync();
     input.onSelectionChange((current) => toggleSelectAllThreads(current, visibleKeys));
   });
   const finishDelete = useStableCallback((deletedKeys: ReadonlySet<string>) => {
@@ -176,7 +179,11 @@ export function useThreadListSelection(input: {
     );
   });
 
+  const deviceType = useDeviceType();
+  // iPhone selects the way Mail and Photos do: bar buttons, and a toolbar in place of the tab bar.
+  const nativeToolbar = Platform.OS === "ios" && deviceType === "phone";
   useSuppressAndroidHomeFab(selectionMode);
+  useSuppressWorkspaceTabBar(selectionMode && input.active && nativeToolbar);
   useHardwareBack(selectionMode && input.active && !deleting, () => {
     cancelSelection();
     return true;
@@ -258,6 +265,7 @@ export function useThreadListSelection(input: {
 
   const selectionBar = selectionMode ? (
     <ThreadListSelectionBar
+      presentation={nativeToolbar ? "toolbar" : "floating"}
       plan={plan}
       selectedCount={selectedThreads.length}
       visibleCount={input.visibleThreads.length}
@@ -300,6 +308,7 @@ const SELECTION_DISMISS_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
 const NO_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [];
 
 function ThreadListSelectionBar(props: {
+  readonly presentation: "floating" | "toolbar";
   readonly plan: BulkThreadActionsPlan;
   readonly selectedCount: number;
   readonly visibleCount: number;
@@ -321,7 +330,8 @@ function ThreadListSelectionBar(props: {
   readonly onDelete: () => void;
 }) {
   const gt = useGT();
-  const { colorScheme } = useControlTheme();
+  const { colorScheme, colors } = useControlTheme();
+  const ripple = { color: colors["--color-subtle-strong"], foreground: true };
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const { plan, selectedCount, busy } = props;
   const borderRadius = Platform.OS === "ios" ? 24 : MOBILE_SHAPE.toast;
@@ -338,7 +348,7 @@ function ThreadListSelectionBar(props: {
     { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…` },
   ];
 
-  const handleSnoozeEvent = (event: string) => {
+  const handleSnoozeEvent = useStableCallback((event: string) => {
     if (event === "snooze:custom") {
       setCustomSnoozeOpen(true);
       return;
@@ -357,7 +367,7 @@ function ThreadListSelectionBar(props: {
         gt`That snooze time has passed. Choose another time.`,
       );
     }
-  };
+  });
 
   const markDoneLabel = isSubset(plan.markDone.length)
     ? gt`Mark as Done (${{ count: plan.markDone.length }})`
@@ -489,6 +499,81 @@ function ThreadListSelectionBar(props: {
           },
         )}`;
 
+  const customSnoozeSheet = customSnoozeOpen ? (
+    <CustomSnoozeSheet
+      onClose={() => setCustomSnoozeOpen(false)}
+      onSnooze={(snoozedUntil) => {
+        setCustomSnoozeOpen(false);
+        props.onSnooze(snoozedUntil);
+      }}
+    />
+  ) : null;
+
+  if (props.presentation === "toolbar") {
+    return (
+      <>
+        {customSnoozeSheet}
+        <Toolbar placement="right">
+          <Toolbar.Button
+            label={gt`Done`}
+            accessibilityLabel={gt`Cancel selection`}
+            variant="done"
+            disabled={busy}
+            onPress={props.onCancel}
+          />
+        </Toolbar>
+        <Toolbar placement="bottom">
+          <Toolbar.Button
+            label={props.allVisibleSelected ? gt`Deselect all` : gt`Select all`}
+            disabled={busy || props.visibleCount === 0}
+            onPress={props.onToggleSelectAll}
+          />
+          <Toolbar.Spacer flexible />
+          <Toolbar.Button
+            icon={
+              plan.primaryAction === "reopen"
+                ? "arrow.uturn.backward.circle"
+                : plan.primaryAction === "archive"
+                  ? "archivebox"
+                  : "checkmark.circle"
+            }
+            accessibilityLabel={primaryMeta.label}
+            disabled={primaryMeta.disabled}
+            onPress={primaryMeta.onPress}
+          />
+          {secondaryIsWake ? (
+            <Toolbar.Button
+              icon="alarm"
+              accessibilityLabel={secondaryLabel}
+              disabled={busy || plan.unsnooze.length === 0}
+              onPress={props.onUnsnooze}
+            />
+          ) : (
+            <Toolbar.Menu
+              icon="clock"
+              title={gt`Snooze until`}
+              accessibilityLabel={secondaryLabel}
+              disabled={!snoozeEnabled}
+            >
+              {toolbarMenuItems(snoozePresetActions, handleSnoozeEvent)}
+            </Toolbar.Menu>
+          )}
+          <Toolbar.Menu
+            icon="ellipsis.circle"
+            accessibilityLabel={gt`More actions`}
+            disabled={busy || moreMenuActions.length === 0}
+          >
+            <Toolbar.Menu inline title={countLabel}>
+              {toolbarMenuItems(moreMenuActions, (event) =>
+                handleMoreAction({ nativeEvent: { event } }),
+              )}
+            </Toolbar.Menu>
+          </Toolbar.Menu>
+        </Toolbar>
+      </>
+    );
+  }
+
   const secondaryButtonFace = (enabled: boolean) => (
     <View
       className={cn(
@@ -549,7 +634,11 @@ function ThreadListSelectionBar(props: {
             disabled={busy}
             hitSlop={4}
             onPress={props.onCancel}
-            className="h-10 w-10 items-center justify-center rounded-full active:bg-subtle"
+            android_ripple={ripple}
+            className={cn(
+              "h-10 w-10 items-center justify-center overflow-hidden rounded-full",
+              Platform.OS === "ios" && "active:bg-subtle",
+            )}
             style={{ opacity: busy ? 0.45 : 1 }}
           >
             <SymbolView
@@ -576,7 +665,11 @@ function ThreadListSelectionBar(props: {
             disabled={busy || props.visibleCount === 0}
             hitSlop={4}
             onPress={props.onToggleSelectAll}
-            className="min-h-10 items-center justify-center rounded-full px-2.5 active:bg-subtle"
+            android_ripple={ripple}
+            className={cn(
+              "min-h-10 items-center justify-center overflow-hidden rounded-full px-2.5",
+              Platform.OS === "ios" && "active:bg-subtle",
+            )}
             style={{ opacity: busy || props.visibleCount === 0 ? 0.45 : 1 }}
           >
             <AppText
@@ -596,8 +689,10 @@ function ThreadListSelectionBar(props: {
             accessibilityState={{ disabled: primaryMeta.disabled }}
             disabled={primaryMeta.disabled}
             onPress={primaryMeta.onPress}
+            android_ripple={ripple}
             className={cn(
-              "min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-3.5 active:opacity-75",
+              "min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5",
+              Platform.OS === "ios" && "active:opacity-75",
               primaryMeta.disabled ? "bg-subtle-strong" : "bg-primary",
             )}
           >
@@ -680,15 +775,7 @@ function ThreadListSelectionBar(props: {
 
   return (
     <>
-      {customSnoozeOpen ? (
-        <CustomSnoozeSheet
-          onClose={() => setCustomSnoozeOpen(false)}
-          onSnooze={(snoozedUntil) => {
-            setCustomSnoozeOpen(false);
-            props.onSnooze(snoozedUntil);
-          }}
-        />
-      ) : null}
+      {customSnoozeSheet}
       {Platform.OS === "ios" ? (
         <View
           style={{
@@ -709,5 +796,26 @@ function ThreadListSelectionBar(props: {
         surface
       )}
     </>
+  );
+}
+
+function toolbarMenuItems(actions: ReadonlyArray<MenuAction>, onEvent: (event: string) => void) {
+  return actions.map((action) =>
+    action.subactions ? (
+      <Toolbar.Menu key={action.id ?? action.title} title={action.title} icon={action.image}>
+        {toolbarMenuItems(action.subactions, onEvent)}
+      </Toolbar.Menu>
+    ) : (
+      <Toolbar.MenuAction
+        key={action.id ?? action.title}
+        icon={action.image}
+        subtitle={action.subtitle}
+        destructive={action.attributes?.destructive}
+        disabled={action.attributes?.disabled}
+        onPress={() => onEvent(action.id ?? "")}
+      >
+        {action.title}
+      </Toolbar.MenuAction>
+    ),
   );
 }

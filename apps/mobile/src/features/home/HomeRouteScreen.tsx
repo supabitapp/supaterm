@@ -147,6 +147,7 @@ export function HomeRouteScreen() {
           accessibilityLabel: gt`Search threads`,
         }}
         filter={filter}
+        selecting={effectiveSelection.active}
       />
 
       <HomeScreen

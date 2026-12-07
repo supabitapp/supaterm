@@ -37,6 +37,7 @@ import {
 } from "../../../native/v5-workspace-context";
 import type { NativeLayoutMetrics } from "../../../lib/reserved-regions";
 import { useSystemWorkspaceTabBar } from "./useSystemWorkspaceTabBar";
+import { WorkspaceTabBarSuppressionContext } from "./tabBarSuppression";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "../../../native/native-layout-metrics";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
@@ -56,6 +57,7 @@ function RetainedWorkspaceTab(props: {
   readonly prewarm: boolean;
   readonly setMountedSlots: Dispatch<SetStateAction<ReadonlySet<string>>>;
   readonly setPrewarmRequests: Dispatch<SetStateAction<ReadonlyMap<string, number>>>;
+  readonly suppressTabBar: () => () => void;
   readonly children: (workspace: SlotWorkspace, headerOnly: boolean) => ReactNode;
 }) {
   const workspace = useWorkspaceTabs()!;
@@ -150,7 +152,11 @@ function RetainedWorkspaceTab(props: {
   return content ? (
     <NativeWorkspaceTabActivityContext value={activity}>
       <WorkspaceSlotOptionsContext value={slotOptions}>
-        <WorkspaceTabsContext value={content.workspace}>{body}</WorkspaceTabsContext>
+        <WorkspaceTabsContext value={content.workspace}>
+          <WorkspaceTabBarSuppressionContext value={props.suppressTabBar}>
+            {body}
+          </WorkspaceTabBarSuppressionContext>
+        </WorkspaceTabsContext>
       </WorkspaceSlotOptionsContext>
     </NativeWorkspaceTabActivityContext>
   ) : null;
@@ -219,13 +225,18 @@ export function WorkspaceNativeTabs(props: {
     return () => cancelIdleCallback(handle);
   }, [prewarmReady, prewarm]);
   const request = { selectedScreenKey, baseProvenance: provenance };
+  const [tabBarSuppressions, setTabBarSuppressions] = useState(0);
+  const suppressTabBar = () => {
+    setTabBarSuppressions((count) => count + 1);
+    return () => setTabBarSuppressions((count) => count - 1);
+  };
   return (
     <View style={{ flex: 1 }}>
       <WorkspaceColumnMetricsContext value={sharedColumnMetrics}>
         <Tabs.Host
           navStateRequest={request}
           rejectStaleNavStateUpdates
-          tabBarHidden={props.hidden || !systemTabBar}
+          tabBarHidden={props.hidden || !systemTabBar || tabBarSuppressions > 0}
           ios={{
             tabBarControllerMode: "tabBar",
             tabBarMinimizeBehavior: "never",
@@ -297,6 +308,7 @@ export function WorkspaceNativeTabs(props: {
                   prewarm={prewarm}
                   setMountedSlots={setMountedSlots}
                   setPrewarmRequests={setPrewarmRequests}
+                  suppressTabBar={suppressTabBar}
                   active={settings ? selectedSlot === -1 : selectedSlot === index}
                 >
                   {props.children}
