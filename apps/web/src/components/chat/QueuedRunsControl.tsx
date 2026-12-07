@@ -99,19 +99,16 @@ function useDiscardExits<T extends { readonly runId: RunId }>(
   if (discarded.some(gone)) setDiscarded((current) => current.filter((entry) => !gone(entry)));
   const exiting = new Set(discarded.map((entry) => entry.id));
   const retained = discarded.filter((entry) => !queuedIds.has(entry.id));
-  const items =
-    retained.length === 0 ? visible : placeRetained(visible, (item) => item.runId, retained).shown;
+  const items = placeRetained(visible, (item) => item.runId, retained).shown;
 
-  const discard = async (runId: RunId, cancel: () => Promise<boolean>) => {
-    const shownIds = items.map((item) => item.runId);
-    const index = shownIds.indexOf(runId);
-    const item = items[index];
-    if (item === undefined) return;
-    const entry = { id: runId, item, after: shownIds.slice(0, index), settled: false };
+  const discard = async (item: T, cancel: (runId: RunId) => Promise<boolean>) => {
+    const { runId } = item;
+    const after = items.slice(0, items.indexOf(item)).map((shown) => shown.runId);
+    const entry = { id: runId, item, after, settled: false };
     flushSync(() => setDiscarded((current) => [...current, entry]));
     const row = listRef.current?.querySelector(`[data-queued-run="${CSS.escape(runId)}"]`);
     const exited = row ? animationsSettled(row) : Promise.resolve();
-    if (!(await cancel())) {
+    if (!(await cancel(runId))) {
       setDiscarded((current) => current.filter((other) => other.id !== runId));
       return;
     }
@@ -301,16 +298,15 @@ export function QueuedRunsControl({
 
   if (exits.items.length === 0) return null;
 
-  const remove = (runId: RunId) =>
-    exits.discard(runId, async () => {
-      setBusyRunId(runId);
-      const result = await cancel({
-        environmentId: props.environmentId,
-        input: { threadId: props.threadId, runId },
-      });
-      setBusyRunId(null);
-      return result._tag !== "Failure";
+  const cancelRun = async (runId: RunId) => {
+    setBusyRunId(runId);
+    const result = await cancel({
+      environmentId: props.environmentId,
+      input: { threadId: props.threadId, runId },
     });
+    setBusyRunId(null);
+    return result._tag !== "Failure";
+  };
 
   return (
     <section
@@ -467,7 +463,7 @@ export function QueuedRunsControl({
                       confirmLabel={gt`Confirm remove`}
                       tooltip={gt`Remove from queue`}
                       confirmTooltip={gt`Click again to remove from the queue and discard the message`}
-                      onConfirm={() => void remove(item.runId)}
+                      onConfirm={() => void exits.discard(item, cancelRun)}
                     />
                   </>
                 )}
