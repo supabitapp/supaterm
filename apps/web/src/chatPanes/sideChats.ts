@@ -215,7 +215,8 @@ function dropParked(
 
 /**
  * With no room beside its parent, a side chat takes the pane of the parent's last side chat,
- * which is parked. Null when the parent has no side chat on screen.
+ * which is parked. Null when the parent has no side chat on screen, or when that one is an unsent
+ * draft, which nothing lists once it is parked.
  */
 export function swapInSideChat(
   state: PaneArrangement,
@@ -224,13 +225,15 @@ export function swapInSideChat(
 ): PaneArrangement | null {
   const parent = findPane(state.layout, parentPaneId);
   const last = sideChatPanes(state.layout, parentPaneId).at(-1);
-  if (!parent || !last || findPaneByTarget(state.layout, sideChat)) return null;
+  if (!parent || !last || last.target.kind === "draft" || findPaneByTarget(state.layout, sideChat))
+    return null;
   const cells = state.layout.cells.map((cell) =>
     cell.id === last.id ? { ...cell, target: sideChat } : cell,
   );
+  const parked = dropParked(state.parkedSideChats, paneTargetKey(sideChat));
   return {
     layout: focusPane({ ...state.layout, cells }, last.id),
-    parkedSideChats: parkUnder(state.parkedSideChats, parent.target, [last.target]),
+    parkedSideChats: parkUnder(parked, parent.target, [last.target]),
   };
 }
 

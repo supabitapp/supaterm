@@ -1,10 +1,12 @@
-import { ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { scopeThreadRef } from "./environment/scoped.ts";
 import {
   resolveSideThreadOpenTarget,
   sideThreadKindOf,
   sideThreadOpenIntentOf,
+  sideThreadPairOf,
 } from "./sideThread.ts";
 
 const parentThreadId = ThreadId.make("parent");
@@ -24,18 +26,42 @@ const lineage = (
   },
 });
 
-describe("sideThreadKindOf", () => {
+describe("sideThreadKindOf and sideThreadPairOf", () => {
+  const environmentId = EnvironmentId.make("environment");
+  const childRef = scopeThreadRef(environmentId, ThreadId.make("child"));
+
   it.each([
-    ["a side chat", lineage({ relationshipToParent: "fork", sideChat: true }), "side-chat"],
-    ["an app subagent", { ...lineage({ relationshipToParent: "subagent" }) }, "subagent"],
+    ["a side chat", lineage({ relationshipToParent: "fork", sideChat: true }), "side-chat", true],
+    ["an app subagent", { ...lineage({ relationshipToParent: "subagent" }) }, "subagent", true],
     [
       "a provider's own subagent",
       { ...lineage({ relationshipToParent: "subagent" }), creationSource: "provider" as const },
       "provider-subagent",
+      true,
     ],
-    ["a fork", lineage({ relationshipToParent: "fork" }), null],
-  ])("classifies %s", (_name, thread, kind) => {
-    expect(sideThreadKindOf(thread as Parameters<typeof sideThreadKindOf>[0])).toBe(kind);
+    ["a fork", lineage({ relationshipToParent: "fork" }), null, false],
+  ])(
+    "classifies %s and pairs only side threads with their parent",
+    (_name, thread, kind, paired) => {
+      const typed = thread as Parameters<typeof sideThreadKindOf>[0];
+      expect(sideThreadKindOf(typed)).toBe(kind);
+      expect(sideThreadPairOf(childRef, typed)).toEqual(
+        paired ? { parentRef: scopeThreadRef(environmentId, parentThreadId), childRef } : null,
+      );
+      // A loaded shell decides over the parent that recorded the thread.
+      expect(sideThreadPairOf(childRef, typed, ThreadId.make("recorder"))).toEqual(
+        paired ? { parentRef: scopeThreadRef(environmentId, parentThreadId), childRef } : null,
+      );
+    },
+  );
+
+  it("pairs a subagent the shell left out with the parent that recorded it", () => {
+    const recorder = ThreadId.make("recorder");
+    expect(sideThreadPairOf(childRef, null, recorder)).toEqual({
+      parentRef: scopeThreadRef(environmentId, recorder),
+      childRef,
+    });
+    expect(sideThreadPairOf(childRef, null)).toBeNull();
   });
 });
 

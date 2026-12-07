@@ -1,6 +1,7 @@
 import {
   resolveSideThreadOpenTarget,
   type SideThreadOpenIntent,
+  type SideThreadPair,
 } from "@supaterm/client-runtime/side-thread";
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
 import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@supaterm/contracts";
@@ -16,7 +17,7 @@ export function openSideThread(input: {
   readonly threadRef: ScopedThreadRef;
   readonly intent: SideThreadOpenIntent;
   readonly navigate: ReturnType<typeof useNavigate>;
-  readonly pair?: { readonly parentRef: ScopedThreadRef; readonly sideChatRef: ScopedThreadRef };
+  readonly pair: SideThreadPair | null;
 }) {
   const { threadRef, pair } = input;
   const place = resolveSideThreadOpenTarget({
@@ -29,7 +30,7 @@ export function openSideThread(input: {
     const opened = pair
       ? openSideChatBeside(target, {
           parentRef: pair.parentRef,
-          sideChat: { kind: "server", threadRef: pair.sideChatRef },
+          sideChat: { kind: "server", threadRef: pair.childRef },
         })
       : openThreadBeside(target, "right");
     if (opened) return;

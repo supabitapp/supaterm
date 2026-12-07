@@ -1,4 +1,11 @@
-import type { OrchestrationV2AppThread, SideThreadOpenTarget } from "@supaterm/contracts";
+import type {
+  OrchestrationV2AppThread,
+  ScopedThreadRef,
+  SideThreadOpenTarget,
+  ThreadId,
+} from "@supaterm/contracts";
+
+import { scopeThreadRef } from "./environment/scoped.ts";
 
 /**
  * A thread that opens beside the one you are in. `linked` lives on a linked environment this client
@@ -23,6 +30,28 @@ export function sideThreadKindOf(
   }
   if (thread.lineage.relationshipToParent !== "subagent") return null;
   return thread.creationSource === "provider" ? "provider-subagent" : "subagent";
+}
+
+/** A side thread and its parent, which stay together when one opens beside the other. */
+export interface SideThreadPair {
+  readonly parentRef: ScopedThreadRef;
+  readonly childRef: ScopedThreadRef;
+}
+
+/**
+ * Every side thread pairs with its parent; null for a thread that opens on its own. The shell can
+ * leave an idle subagent out; without one, it pairs with the parent that recorded it, if known.
+ */
+export function sideThreadPairOf(
+  threadRef: ScopedThreadRef,
+  thread: Parameters<typeof sideThreadKindOf>[0],
+  recordedParentId: ThreadId | null = null,
+): SideThreadPair | null {
+  let parentId = recordedParentId;
+  if (thread) parentId = sideThreadKindOf(thread) === null ? null : thread.lineage.parentThreadId;
+  return parentId
+    ? { parentRef: scopeThreadRef(threadRef.environmentId, parentId), childRef: threadRef }
+    : null;
 }
 
 /**

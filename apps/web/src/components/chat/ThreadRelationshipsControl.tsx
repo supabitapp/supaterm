@@ -57,7 +57,7 @@ import { useId, useRef, useState, type ComponentProps, type ReactNode } from "re
 
 import { openSideThread } from "../../lib/sideThreadNavigation";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
+import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
@@ -784,20 +784,16 @@ export function ThreadRelationshipsPanel(props: {
   // Idle children can be omitted from the shell; opening one loads its own detail.
   const openThread = (threadId: ThreadId, intent: SideThreadOpenIntent = "primary") => {
     const threadRef = scopeThreadRef(props.environmentId, threadId);
-    const lineage = graph.nodes.get(threadId)?.thread?.lineage;
-    const parentId = lineage?.sideChat === true ? lineage.parentThreadId : null;
     openSideThread({
       threadRef,
       intent,
       navigate,
-      ...(parentId
-        ? {
-            pair: {
-              parentRef: scopeThreadRef(props.environmentId, parentId),
-              sideChatRef: threadRef,
-            },
-          }
-        : {}),
+      pair: sideThreadPairOf(
+        threadRef,
+        graph.nodes.get(threadId)?.thread,
+        graph.edges.find((edge) => edge.kind === "subagent" && edge.targetThreadId === threadId)
+          ?.sourceThreadId,
+      ),
     });
   };
 

@@ -138,12 +138,13 @@ export function linkSideChatPane(
   parentPaneId: string,
 ): PaneLayout {
   const parent = findPane(layout, parentPaneId);
-  if (sideChatPaneId === parentPaneId || !parent || parent.sideChatOf !== undefined) return layout;
+  const anchorId = parent?.sideChatOf ?? parentPaneId;
+  if (!parent || sideChatPaneId === parentPaneId || sideChatPaneId === anchorId) return layout;
   if (sideChatPanes(layout, sideChatPaneId).length > 0) return layout;
   return {
     ...layout,
     cells: layout.cells.map((cell) =>
-      cell.id === sideChatPaneId ? withSideChatOf(cell, parentPaneId) : cell,
+      cell.id === sideChatPaneId ? withSideChatOf(cell, anchorId) : cell,
     ),
   };
 }

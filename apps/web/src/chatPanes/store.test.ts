@@ -164,6 +164,21 @@ describe("side chats", () => {
     store().reconcileRoute(thread("x"), snug);
     store().reconcileRoute(thread("a"), snug);
     expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
+    // Swapped back in and then closed, it stays closed when there is room again.
+    store().swapInSideChat({ parent: thread("a"), sideChat: thread("s") });
+    store().close(paneOf("s"));
+    store().reconcileRoute(thread("x"), roomy);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
+  });
+
+  it("do not take the place of an unsent side chat, which nothing lists once put away", () => {
+    const snug = { width: 1200, height: 900 };
+    const draft = { kind: "draft" as const, draftId: DraftId.make("draft-s") };
+    store().reconcileRoute(thread("a"), snug);
+    openSideChat("a", draft);
+    expect(store().swapInSideChat({ parent: thread("a"), sideChat: thread("u") })).toBe(false);
+    expect(targets()).toEqual([thread("a"), draft]);
   });
 
   it("come back beside their parent when the route names one put away while it is on screen", () => {
