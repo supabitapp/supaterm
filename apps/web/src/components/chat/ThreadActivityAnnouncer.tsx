@@ -174,6 +174,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({
     level,
     entries,
     workspaceRoot,
+    windowsHost,
     announce,
     clear,
     announceDetail,

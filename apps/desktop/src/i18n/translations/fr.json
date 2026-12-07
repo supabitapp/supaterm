@@ -4,48 +4,28 @@
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
   "be924a534cb8ecc5": [
     "La version ",
-    [
-      "version"
-    ],
+    ["version"],
     " est disponible. Elle peut contenir un correctif."
   ],
-  "72dea87608e4858d": [
-    "Mettre à jour vers ",
-    [
-      "version"
-    ]
-  ],
+  "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
   "7925e1fe265cf5aa": [
     "Téléchargement de ",
-    [
-      "version"
-    ],
+    ["version"],
     ". Supaterm redémarrera une fois le téléchargement terminé."
   ],
   "836d4c4ec2dbeaaa": [
     "Téléchargement de ",
-    [
-      "version"
-    ],
+    ["version"],
     " (",
-    [
-      "percent"
-    ],
+    ["percent"],
     " %). Supaterm redémarrera une fois le téléchargement terminé."
   ],
   "bf2b26aeee1552f1": [
     "La version ",
-    [
-      "version"
-    ],
+    ["version"],
     " a démarré correctement sur cet ordinateur. Téléchargez-la et installez-la pour y revenir."
   ],
-  "518893f91e445430": [
-    "Télécharger ",
-    [
-      "version"
-    ]
-  ],
+  "518893f91e445430": ["Télécharger ", ["version"]],
   "60372d4553a730fd": "Obtenez une autre version depuis la page des versions.",
   "c53bda742e62e95f": "Ouvrir les versions",
   "3a33d313a15ab1ed": "La politique gérée de votre organisation a empêché Supaterm de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
@@ -55,13 +35,9 @@
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
   "13dfcdf0f3f2ebe3": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     ". Supaterm réessaie en arrière-plan. Journaux : ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "b4083a48aa3b4572": "Configurer l’accès complet au disque",
   "fe3d15a71fec9929": "Configurer la surveillance de l’entrée",
@@ -72,154 +48,52 @@
   "8930286b4c6e67d8": "Aucune autorité de confiance n’a émis ce certificat.",
   "fafa28a9a0c86ad8": "Ce certificat ne correspond pas à cette adresse.",
   "534feb3050ddeb82": "Ce certificat a expiré ou n’est pas encore valide.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " veut utiliser votre caméra et votre micro"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " veut utiliser votre micro"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " veut utiliser votre caméra"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " veut utiliser votre caméra et votre micro"],
+  "b1ae3d5ae4066f18": [["origin"], " veut utiliser votre micro"],
+  "fae6dfa023d0a4a4": [["origin"], " veut utiliser votre caméra"],
   "64da47a0c339e46e": "macOS a empêché Supaterm d’utiliser votre caméra et votre micro",
   "0e488ef98053b611": "macOS a empêché Supaterm d’utiliser votre micro",
   "ec34b574def96ed2": "macOS a empêché Supaterm d’utiliser votre caméra",
   "c345d00924a92be1": "Ouvrir",
   "744985ab3a0d1e4e": "Annuler",
-  "7fbe6d61df6b59b8": [
-    "Ouvrir ce lien ",
-    [
-      "protocol"
-    ],
-    " ?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "Une page du navigateur veut ouvrir une autre application :\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["Ouvrir ce lien ", ["protocol"], " ?"],
+  "e2bde7802b0fb8b2": ["Une page du navigateur veut ouvrir une autre application :\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Faire confiance et mémoriser",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " a un certificat non fiable"
-  ],
-  "cf80c5ce72c27154": [
-    "Délivré à : ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Délivré par : ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Valide : ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Empreinte : ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": [["host"], " a un certificat non fiable"],
+  "cf80c5ce72c27154": ["Délivré à : ", ["name"]],
+  "b6276c40af82225c": ["Délivré par : ", ["name"]],
+  "d6aea91e5a2a33c0": ["Valide : ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Empreinte : ", ["fingerprint"]],
   "adb80c5e0028772a": "Faites-lui confiance uniquement si vous savez que ce certificat appartient au site. Effacer les cookies de ce profil de navigateur l’oublie.",
-  "08b5d738539b7463": [
-    "Impossible de faire confiance au certificat de ",
-    [
-      "host"
-    ]
-  ],
+  "08b5d738539b7463": ["Impossible de faire confiance au certificat de ", ["host"]],
   "8f5cdf41df9736f3": "Supaterm n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
   "68efd8afc5acda41": "Autoriser",
   "b99b41c2bbd45a69": "Bloquer",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " souhaite connaître votre position"
-  ],
+  "50f30c68d9047924": [["origin"], " souhaite connaître votre position"],
   "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
+    ["origin"],
     " veut voir le texte et les images copiés dans le presse-papiers"
   ],
   "e65bbe9fcd576a10": "OK",
   "fa2181ac1847e1ff": "Autorisez Supaterm dans Réglages Système › Confidentialité et sécurité, puis redémarrez Supaterm.",
-  "2605288cfd106cc8": [
-    "Aperçu · ",
-    [
-      "title"
-    ]
-  ],
+  "2605288cfd106cc8": ["Aperçu · ", ["title"]],
   "5fc83e63e028cfed": "Aperçu du navigateur",
   "9a977b37cce7d9ea": "Clé d’accès sans nom",
   "8cfcc2b2943aae3e": "Choisir une clé d’accès",
   "401d077e95c45668": "Vous êtes à jour !",
-  "eb7e2ddc4352981f": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " est actuellement la version la plus récente."
-  ],
+  "eb7e2ddc4352981f": ["Supaterm ", ["version"], " est actuellement la version la plus récente."],
   "bc180ba81f137d59": "Mise à jour disponible",
   "f0fa953e62f0c855": "Une nouvelle version de Supaterm est disponible.",
-  "36b44ac78e36a39e": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " est disponible."
-  ],
-  "79c22b0bb0b6d09c": [
-    "Vous utilisez Supaterm ",
-    [
-      "version"
-    ],
-    "."
-  ],
+  "36b44ac78e36a39e": ["Supaterm ", ["version"], " est disponible."],
+  "79c22b0bb0b6d09c": ["Vous utilisez Supaterm ", ["version"], "."],
   "716c7a6c7bba40ad": "Télécharger",
   "e821adbeb7085e2f": "Plus tard",
   "6b1b0f96f8c91702": "Téléchargement de la mise à jour",
   "3be5489e85c0b78d": "Une nouvelle version de Supaterm est déjà en cours de téléchargement.",
-  "ff9ad10c23a2c907": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " est déjà en cours de téléchargement."
-  ],
+  "ff9ad10c23a2c907": ["Supaterm ", ["version"], " est déjà en cours de téléchargement."],
   "e53efea34895f488": "Mise à jour prête",
   "a8f9f03cf3cdb712": "Une nouvelle version de Supaterm est prête à être installée.",
-  "7300436de4f38de0": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " est prêt à être installé."
-  ],
+  "7300436de4f38de0": ["Supaterm ", ["version"], " est prêt à être installé."],
   "d7ba66e3cc8fcd67": "Supaterm va redémarrer pour l’installer. Les tâches en cours seront interrompues.",
   "2a756fa33474e953": "Redémarrer",
   "ff98238d55935e08": "Échec de la recherche de mises à jour",
@@ -227,29 +101,14 @@
   "1f5f812f6dfbddce": "Une erreur inconnue s’est produite. Veuillez réessayer plus tard.",
   "21f3082feec7a4a3": "Mises à jour indisponibles",
   "f50c240922fc42a6": "Les mises à jour automatiques ne sont pas disponibles pour le moment.",
-  "461d2709ee66419a": [
-    "À propos de ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["À propos de ", ["appName"]],
   "7899be6b2ab267c9": "Rechercher des mises à jour...",
   "87111169e6f002e4": "Paramètres...",
   "4a68edd86ac8138e": "Services",
-  "ea5807311cde5ccb": [
-    "Masquer ",
-    [
-      "appName"
-    ]
-  ],
+  "ea5807311cde5ccb": ["Masquer ", ["appName"]],
   "ed6261c81e85b1be": "Masquer les autres",
   "683ee862a8f20cb3": "Tout afficher",
-  "3b81d07d6c446645": [
-    "Quitter ",
-    [
-      "appName"
-    ]
-  ],
+  "3b81d07d6c446645": ["Quitter ", ["appName"]],
   "0d91c5bf1f88e860": "Fichier",
   "3d4f5cfdfbc1ee83": "Fermer les outils de développement",
   "2fc9e196cf9b50a6": "Fermer la fenêtre",

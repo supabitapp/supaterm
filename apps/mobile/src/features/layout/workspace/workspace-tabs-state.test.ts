@@ -274,11 +274,12 @@ it("aligns split-view floating compose FAB with listPaneWidth and avoids doublin
   const expectedMetrics = floatingTabsMetrics(4, 1, 56, expectedBarWidth);
   const expectedPosition = floatingTabsComposePosition(24, expectedMetrics.height, paneWidth);
 
-  let observedClearance: number | undefined;
-  let observedBottomInset: number | undefined;
+  const observe = vi.fn<(clearance: number | undefined, bottomInset: number | undefined) => void>();
   function Probe() {
-    observedClearance = useContext(WorkspaceTabsContext)?.bottomClearance;
-    observedBottomInset = useContext(SafeAreaInsetsContext)?.bottom;
+    observe(
+      useContext(WorkspaceTabsContext)?.bottomClearance,
+      useContext(SafeAreaInsetsContext)?.bottom,
+    );
     return null;
   }
 
@@ -329,8 +330,7 @@ it("aligns split-view floating compose FAB with listPaneWidth and avoids doublin
     width: 56,
     bottom: 24 + FLOATING_TABS.bottom,
   });
-  expect(observedClearance).toBe(expectedClearance);
-  expect(observedBottomInset).toBe(expectedClearance);
+  expect(observe).toHaveBeenLastCalledWith(expectedClearance, expectedClearance);
 });
 
 it("hides the Android compose FAB while the soft keyboard is visible without dropping bottom clearance", async () => {
@@ -342,11 +342,12 @@ it("hides the Android compose FAB while the soft keyboard is visible without dro
   const expectedMetrics = floatingTabsMetrics(4, 1, 56, expectedBarWidth);
   const expectedClearance = 24 + FLOATING_TABS.bottom + FLOATING_TABS.edge + expectedMetrics.height;
 
-  let observedClearance: number | undefined;
-  let observedBottomInset: number | undefined;
+  const observe = vi.fn<(clearance: number | undefined, bottomInset: number | undefined) => void>();
   function Probe() {
-    observedClearance = useContext(WorkspaceTabsContext)?.bottomClearance;
-    observedBottomInset = useContext(SafeAreaInsetsContext)?.bottom;
+    observe(
+      useContext(WorkspaceTabsContext)?.bottomClearance,
+      useContext(SafeAreaInsetsContext)?.bottom,
+    );
     return null;
   }
 
@@ -369,6 +370,5 @@ it("hides the Android compose FAB while the soft keyboard is visible without dro
 
   expect(mocks.renderedViews.find((view) => view.className === "absolute")).toBeUndefined();
   expect(mocks.renderedPressables).toHaveLength(0);
-  expect(observedClearance).toBe(expectedClearance);
-  expect(observedBottomInset).toBe(expectedClearance);
+  expect(observe).toHaveBeenLastCalledWith(expectedClearance, expectedClearance);
 });

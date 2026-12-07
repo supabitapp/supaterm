@@ -9,11 +9,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import {
-  type EnvironmentPresentation,
-  useEnvironments,
-  usePrimaryEnvironmentId,
-} from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
@@ -79,9 +75,10 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
     orderedEnvironments.map((environment) => [environment.environmentId, environment]),
   );
   // Keep implicit target resolution in catalog order so pinning only changes picker order.
-  const catalogOrderedEnvironments = [...catalogEntries.keys()]
-    .map((id) => environmentById.get(id))
-    .filter((environment): environment is EnvironmentPresentation => environment !== undefined);
+  const catalogOrderedEnvironments = [...catalogEntries.keys()].flatMap((id) => {
+    const environment = environmentById.get(id);
+    return environment === undefined ? [] : [environment];
+  });
   const availableEnvironments =
     catalogOrderedEnvironments.length === orderedEnvironments.length
       ? catalogOrderedEnvironments

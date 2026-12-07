@@ -4,47 +4,26 @@
   "0d4569fb5cff90e0": "Nach einer neueren Version wird gesucht…",
   "be924a534cb8ecc5": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     " ist verfügbar. Sie enthält möglicherweise eine Korrektur."
   ],
-  "72dea87608e4858d": [
-    "Auf ",
-    [
-      "version"
-    ],
-    " aktualisieren"
-  ],
+  "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
   "7925e1fe265cf5aa": [
-    [
-      "version"
-    ],
+    ["version"],
     " wird heruntergeladen. Supaterm startet neu, wenn der Download fertig ist."
   ],
   "836d4c4ec2dbeaaa": [
-    [
-      "version"
-    ],
+    ["version"],
     " wird heruntergeladen (",
-    [
-      "percent"
-    ],
+    ["percent"],
     " %). Supaterm startet neu, wenn der Download fertig ist."
   ],
   "bf2b26aeee1552f1": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     " lief auf diesem Computer korrekt. Lade sie herunter und installiere sie, um zurückzuwechseln."
   ],
-  "518893f91e445430": [
-    [
-      "version"
-    ],
-    " herunterladen"
-  ],
+  "518893f91e445430": [["version"], " herunterladen"],
   "60372d4553a730fd": "Hol dir eine andere Version von der Release-Seite.",
   "c53bda742e62e95f": "Releases öffnen",
   "3a33d313a15ab1ed": "Die verwaltete Richtlinie deiner Organisation hat den Start von Supaterm verhindert. Sende die folgenden Details an deinen IT-Administrator.",
@@ -54,13 +33,9 @@
   "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
   "13dfcdf0f3f2ebe3": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     ". Supaterm versucht es im Hintergrund erneut. Logs: ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "b4083a48aa3b4572": "Festplattenvollzugriff einrichten",
   "fe3d15a71fec9929": "Eingabeüberwachung einrichten",
@@ -71,155 +46,49 @@
   "8930286b4c6e67d8": "Keine vertrauenswürdige Stelle hat dieses Zertifikat ausgestellt.",
   "fafa28a9a0c86ad8": "Dieses Zertifikat gilt nicht für diese Adresse.",
   "534feb3050ddeb82": "Dieses Zertifikat ist abgelaufen oder noch nicht gültig.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " möchte deine Kamera und dein Mikrofon verwenden"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " möchte dein Mikrofon verwenden"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " möchte deine Kamera verwenden"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " möchte deine Kamera und dein Mikrofon verwenden"],
+  "b1ae3d5ae4066f18": [["origin"], " möchte dein Mikrofon verwenden"],
+  "fae6dfa023d0a4a4": [["origin"], " möchte deine Kamera verwenden"],
   "64da47a0c339e46e": "macOS hat Supaterm den Zugriff auf deine Kamera und dein Mikrofon verweigert",
   "0e488ef98053b611": "macOS hat Supaterm den Zugriff auf dein Mikrofon verweigert",
   "ec34b574def96ed2": "macOS hat Supaterm den Zugriff auf deine Kamera verweigert",
   "c345d00924a92be1": "Öffnen",
   "744985ab3a0d1e4e": "Abbrechen",
-  "7fbe6d61df6b59b8": [
-    "Diesen ",
-    [
-      "protocol"
-    ],
-    "-Link öffnen?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["Diesen ", ["protocol"], "-Link öffnen?"],
+  "e2bde7802b0fb8b2": ["Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Vertrauen und merken",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " hat ein nicht vertrauenswürdiges Zertifikat"
-  ],
-  "cf80c5ce72c27154": [
-    "Ausgestellt für: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Ausgestellt von: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Gültig: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Fingerabdruck: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": [["host"], " hat ein nicht vertrauenswürdiges Zertifikat"],
+  "cf80c5ce72c27154": ["Ausgestellt für: ", ["name"]],
+  "b6276c40af82225c": ["Ausgestellt von: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Gültig: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Fingerabdruck: ", ["fingerprint"]],
   "adb80c5e0028772a": "Vertraue ihm nur, wenn du weißt, dass dieses Zertifikat zur Website gehört. Beim Löschen der Cookies dieses Browserprofils wird es vergessen.",
-  "08b5d738539b7463": [
-    "Dem Zertifikat für ",
-    [
-      "host"
-    ],
-    " konnte nicht vertraut werden"
-  ],
+  "08b5d738539b7463": ["Dem Zertifikat für ", ["host"], " konnte nicht vertraut werden"],
   "8f5cdf41df9736f3": "Supaterm konnte diese Genehmigung nicht speichern, daher bleibt die Seite blockiert. Prüfe, ob die Festplatte voll ist und ob ihr Datenordner beschreibbar ist, und versuche es dann erneut.",
   "68efd8afc5acda41": "Erlauben",
   "b99b41c2bbd45a69": "Blockieren",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " möchte deinen Standort erfahren"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " möchte in die Zwischenablage kopierte Texte und Bilder sehen"
-  ],
+  "50f30c68d9047924": [["origin"], " möchte deinen Standort erfahren"],
+  "d2531b5fc19c58b3": [["origin"], " möchte in die Zwischenablage kopierte Texte und Bilder sehen"],
   "e65bbe9fcd576a10": "OK",
   "fa2181ac1847e1ff": "Erlaube Supaterm unter Systemeinstellungen › Datenschutz & Sicherheit und starte Supaterm dann neu.",
-  "2605288cfd106cc8": [
-    "Vorschau · ",
-    [
-      "title"
-    ]
-  ],
+  "2605288cfd106cc8": ["Vorschau · ", ["title"]],
   "5fc83e63e028cfed": "Browservorschau",
   "9a977b37cce7d9ea": "Unbenannter Passkey",
   "8cfcc2b2943aae3e": "Passkey auswählen",
   "401d077e95c45668": "Du bist auf dem neuesten Stand!",
-  "eb7e2ddc4352981f": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " ist derzeit die neueste verfügbare Version."
-  ],
+  "eb7e2ddc4352981f": ["Supaterm ", ["version"], " ist derzeit die neueste verfügbare Version."],
   "bc180ba81f137d59": "Update verfügbar",
   "f0fa953e62f0c855": "Eine neue Version von Supaterm ist verfügbar.",
-  "36b44ac78e36a39e": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " ist verfügbar."
-  ],
-  "79c22b0bb0b6d09c": [
-    "Du verwendest Supaterm ",
-    [
-      "version"
-    ],
-    "."
-  ],
+  "36b44ac78e36a39e": ["Supaterm ", ["version"], " ist verfügbar."],
+  "79c22b0bb0b6d09c": ["Du verwendest Supaterm ", ["version"], "."],
   "716c7a6c7bba40ad": "Herunterladen",
   "e821adbeb7085e2f": "Später",
   "6b1b0f96f8c91702": "Update wird heruntergeladen",
   "3be5489e85c0b78d": "Eine neue Version von Supaterm wird bereits heruntergeladen.",
-  "ff9ad10c23a2c907": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " wird bereits heruntergeladen."
-  ],
+  "ff9ad10c23a2c907": ["Supaterm ", ["version"], " wird bereits heruntergeladen."],
   "e53efea34895f488": "Update bereit",
   "a8f9f03cf3cdb712": "Eine neue Version von Supaterm ist bereit zur Installation.",
-  "7300436de4f38de0": [
-    "Supaterm ",
-    [
-      "version"
-    ],
-    " ist bereit zur Installation."
-  ],
+  "7300436de4f38de0": ["Supaterm ", ["version"], " ist bereit zur Installation."],
   "d7ba66e3cc8fcd67": "Supaterm startet zur Installation neu. Laufende Aufgaben werden unterbrochen.",
   "2a756fa33474e953": "Neu starten",
   "ff98238d55935e08": "Suche nach Updates fehlgeschlagen",
@@ -227,29 +96,14 @@
   "1f5f812f6dfbddce": "Ein unbekannter Fehler ist aufgetreten. Bitte versuche es später erneut.",
   "21f3082feec7a4a3": "Updates nicht verfügbar",
   "f50c240922fc42a6": "Automatische Updates sind derzeit nicht verfügbar.",
-  "461d2709ee66419a": [
-    "Über ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Über ", ["appName"]],
   "7899be6b2ab267c9": "Nach Updates suchen...",
   "87111169e6f002e4": "Einstellungen...",
   "4a68edd86ac8138e": "Dienste",
-  "ea5807311cde5ccb": [
-    [
-      "appName"
-    ],
-    " ausblenden"
-  ],
+  "ea5807311cde5ccb": [["appName"], " ausblenden"],
   "ed6261c81e85b1be": "Andere ausblenden",
   "683ee862a8f20cb3": "Alle einblenden",
-  "3b81d07d6c446645": [
-    [
-      "appName"
-    ],
-    " beenden"
-  ],
+  "3b81d07d6c446645": [["appName"], " beenden"],
   "0d91c5bf1f88e860": "Datei",
   "3d4f5cfdfbc1ee83": "Entwicklertools schließen",
   "2fc9e196cf9b50a6": "Fenster schließen",
