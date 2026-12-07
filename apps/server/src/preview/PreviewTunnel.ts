@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type * as Socket from "effect/socket/Socket";
 
 import { authenticateMediaRequest } from "../auth/http.ts";
@@ -60,7 +60,7 @@ export class PreviewTunnelConnectError extends Schema.TaggedError<PreviewTunnelC
 export class PreviewTunnel extends Context.Service<
   PreviewTunnel,
   {
-    /** Connects to a loopback port. `servedPort` is the port the request arrived on. */
+    /** Connects to a loopback port. `servedPort` is the port this server listens on. */
     readonly connect: (input: {
       readonly port: number;
       readonly servedPort: number | undefined;
@@ -170,7 +170,10 @@ const handler = Effect.gen(function* () {
   const sessions = yield* SessionStore.SessionStore;
   const tunnel = yield* PreviewTunnel;
   const connection = NodeHttpServerRequest.toIncomingMessage(request).socket;
-  const servedPort = connection.localPort;
+  // A tunnel or a helper hands over connections from a listener of its own, so the socket's
+  // local port is not this server's.
+  const { address } = yield* HttpServer.HttpServer;
+  const servedPort = "port" in address ? address.port : undefined;
   return yield* Effect.gen(function* () {
     const turnedOff = yield* tunnel.watchTurnedOff;
     // Dialled before the upgrade so a dead port fails the handshake instead of an open socket.

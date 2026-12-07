@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - hands the server a connection from a second listener, as a tunnel does.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
@@ -9,6 +10,7 @@ import {
   type ManagedPolicySummary,
   type ServerSettings,
 } from "@supaterm/contracts";
+import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -88,9 +90,16 @@ const serveTunnel = (
 ) =>
   Effect.gen(function* () {
     const settingsLayer = settings ?? (yield* makeSettings()).layer;
+    const server = NodeHttp.createServer();
     const services = yield* Layer.build(
       HttpRouter.serve(PreviewTunnel.routeLayer, { disableListenLog: true }).pipe(
-        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(
+          NodeHttpServer.layer(() => server, {
+            host: "127.0.0.1",
+            port: 0,
+            gracefulShutdownTimeout: 0,
+          }),
+        ),
         Layer.provide(PreviewTunnel.layer.pipe(Layer.provide(settingsLayer))),
         Layer.provide(
           Layer.mock(SessionStore.SessionStore, {
@@ -116,7 +125,13 @@ const serveTunnel = (
     const origin = new URL(
       HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address),
     );
-    return { origin: `ws://${origin.host}`, port: Number(origin.port) };
+    // A tunnel or a helper hands the server its connections from a listener of its own.
+    const handed = yield* listen((socket) => server.emit("connection", socket));
+    return {
+      origin: `ws://${origin.host}`,
+      handedOrigin: `ws://127.0.0.1:${handed.port}`,
+      port: Number(origin.port),
+    };
   });
 
 const openTunnel = (url: string) =>
@@ -169,14 +184,28 @@ it.effect("pipes bytes both ways between the WebSocket and the loopback port", (
 );
 
 it.effect.each([
-  { case: "the server's own port", target: "self", ticket: "operator", portRefused: true },
+  {
+    case: "the server's own port",
+    target: "self",
+    through: "origin",
+    ticket: "operator",
+    portRefused: true,
+  },
+  {
+    case: "the server's own port, asked over a handed connection",
+    target: "self",
+    through: "handedOrigin",
+    ticket: "operator",
+    portRefused: true,
+  },
   {
     case: "a session without terminal:operate",
     target: "listed",
+    through: "origin",
     ticket: "reader",
     portRefused: false,
   },
-] as const)("refuses $case with 403 before dialling", ({ target, ticket, portRefused }) =>
+] as const)("refuses $case with 403 before dialling", ({ target, through, ticket, portRefused }) =>
   Effect.gen(function* () {
     let dialled = 0;
     const countDial = (socket: NodeNet.Socket) => {
@@ -187,7 +216,7 @@ it.effect.each([
     const tunnel = yield* serveTunnel();
     const port = { listed: listed.port, self: tunnel.port }[target];
     const client = yield* openTunnel(
-      `${tunnel.origin}/api/preview/tunnel?port=${port}&wsTicket=${ticket}`,
+      `${tunnel[through]}/api/preview/tunnel?port=${port}&wsTicket=${ticket}`,
     );
     const response = yield* refusal(client);
     expect(response).toEqual({ status: 403, portRefused });
