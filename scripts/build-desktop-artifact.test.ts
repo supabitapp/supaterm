@@ -471,16 +471,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         differentialPackage: true,
         include: "apps/desktop/resources/installer.nsh",
       });
-      assert.deepStrictEqual(WINDOWS_SERVER_ASAR_IGNORE_GLOBS, [
-        "**/node_modules/@cursor/sdk/dist/{esm,bundled}/**/*",
-        "**/node_modules/@cursor/sdk-*",
-        "**/node_modules/@cursor/sdk-*/**",
-        "**/node_modules/@anthropic-ai/claude-agent-sdk-*",
-        "**/node_modules/@anthropic-ai/claude-agent-sdk-*/**",
-        "**/node_modules/.bin",
-        "**/node_modules/.bin/**",
-        "**/*.map",
-      ]);
       assert.deepStrictEqual(mac.dmg, {
         title: "Supaterm 1.2.3 Installer",
         background: "dmg/dmg-background-latest.png",
@@ -509,6 +499,13 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ...resolveWindowsFileExclusions(),
       ]);
       assert.deepStrictEqual(winWithoutWslRuntime.files, win.files);
+      const windowsFfiPackage =
+        "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node";
+      assert.isTrue(
+        resolveWindowsFileExclusions("x64").some((glob) =>
+          NodePath.matchesGlob(windowsFfiPackage, glob.slice(1)),
+        ),
+      );
       assert.notProperty(mac.mac as Record<string, unknown>, "sign");
       assert.propertyVal(
         (mac.mac as Record<string, unknown>).extendInfo as Record<string, unknown>,
@@ -559,10 +556,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           "@opencode/client": "2.0.28",
           "@pierre/diffs": "1.3.0",
           "node-pty": "1.1.0",
+          "playwright-core": "1.60.0",
         },
         desktopDependencies: {
           "@napi-rs/keyring": "1.3.0",
-          "playwright-core": "1.60.0",
         },
         arch: "arm64",
         fffNodeVersion: "0.9.4",
@@ -656,10 +653,16 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         });
         const sourceDir = path.join(tempDir, "server");
         const files = [
+          "patches/runtime.patch",
+          "pnpm-workspace.yaml",
           "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
           "node_modules/node-pty/prebuilds/win32-arm64/conpty/OpenConsole.exe",
+          "node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.pdb",
+          "node_modules/node-pty/build/Release/conpty/conpty.dll",
           "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
           "node_modules/node-pty/third_party/conpty/1.0.0/win10-arm64/OpenConsole.exe",
+          "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
+          "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
           "node_modules/@cursor/sdk/dist/cjs/index.js",
           "node_modules/@cursor/sdk/dist/esm/index.js",
           "node_modules/@cursor/sdk/dist/bundled/index.js",
@@ -682,6 +685,13 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           7,
         );
         for (const omitted of [
+          "patches/runtime.patch",
+          "pnpm-workspace.yaml",
+          "node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.pdb",
+          "node_modules/node-pty/build/Release/conpty/conpty.dll",
+          "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
+          "node_modules/node-pty/third_party/conpty/1.0.0/win10-arm64/OpenConsole.exe",
+          "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
           "node_modules/@cursor/sdk/dist/esm/index.js",
           "node_modules/@cursor/sdk/dist/bundled/index.js",
         ]) {
@@ -715,9 +725,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.isFalse(
           yield* fs.exists(path.join(unpackedRoot, "node_modules/node-pty/prebuilds/win32-arm64")),
         );
-        assert.isFalse(
+        assert.isTrue(
           yield* fs.exists(
-            path.join(unpackedRoot, "node_modules/node-pty/third_party/conpty/1.0.0/win10-arm64"),
+            path.join(
+              unpackedRoot,
+              "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
+            ),
           ),
         );
       }),

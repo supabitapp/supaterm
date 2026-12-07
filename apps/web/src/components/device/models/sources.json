@@ -4,11 +4,13 @@
   "conversion": {
     "blender": "4.5.9",
     "gltfTransform": "4.2.1",
+    "gltfpack": "1.3.0",
     "changes": [
       "Extracted device bodies and a separate Magic Keyboard accessory; excluded unrelated parts and presentation duplicates.",
       "Normalized conventional device portrait axes, centered their screen and uniformly scaled its height to 2.2 scene units. The Duo retains its upstream centimeter hinge rig.",
       "Replaced the baked marketing screen with a named placeholder for the live framebuffer.",
-      "Resized textures to at most 1024 pixels and encoded them as WebP; retained body geometry."
+      "Resized textures to at most 1024 pixels and encoded them as WebP; retained body geometry.",
+      "Compressed geometry with gltfpack -cc -ce ext -noq -kn -km -ke -kv and restored asset.copyright from the pre-gltfpack inputs."
     ]
   },
   "models": [

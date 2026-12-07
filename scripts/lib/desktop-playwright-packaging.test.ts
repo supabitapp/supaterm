@@ -9,11 +9,9 @@ import * as NodeURL from "node:url";
 import { assert, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
-import desktopPackage from "../../apps/desktop/package.json" with { type: "json" };
-import {
-  DESKTOP_RUNTIME_FILE_EXCLUSIONS,
-  selectDesktopRuntimeExternalDependencies,
-} from "./desktop-external-packages.ts";
+import serverPackage from "../../apps/server/package.json" with { type: "json" };
+import { selectCliRuntimeExternalDependencies } from "./cli-external-packages.ts";
+import { DESKTOP_RUNTIME_FILE_EXCLUSIONS } from "./desktop-external-packages.ts";
 
 const decodeManifest = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -26,7 +24,7 @@ const decodeManifest = Schema.decodeUnknownSync(
 );
 
 const repoRoot = NodeURL.fileURLToPath(new URL("../..", import.meta.url));
-const desktopPackagePath = NodePath.join(repoRoot, "apps/desktop/package.json");
+const serverPackagePath = NodePath.join(repoRoot, "apps/server/package.json");
 
 // Stage the same external package closure the desktop artifact installs, applying
 // the production runtime file exclusions without retaining pnpm links to this checkout.
@@ -91,14 +89,12 @@ it("loads the packaged Playwright runtime through the server browser loader path
     }
 
     const output = NodePath.join(scratch, "package");
-    const runtimeDependencies = selectDesktopRuntimeExternalDependencies(
-      desktopPackage.dependencies,
-    );
+    const runtimeDependencies = selectCliRuntimeExternalDependencies(serverPackage.dependencies);
     assert.equal(
       runtimeDependencies["playwright-core"],
-      desktopPackage.dependencies["playwright-core"],
+      serverPackage.dependencies["playwright-core"],
     );
-    await stagePackage("playwright-core", desktopPackagePath, output);
+    await stagePackage("playwright-core", serverPackagePath, output);
 
     const probe = NodePath.join(output, "probe.mjs");
     await NodeFSP.writeFile(

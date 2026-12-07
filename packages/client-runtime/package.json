@@ -587,6 +587,10 @@
       "types": "./src/device/phoneViewer.ts",
       "default": "./src/device/phoneViewer.ts"
     },
+    "./device/model-scene": {
+      "types": "./src/device/modelScene.ts",
+      "default": "./src/device/modelScene.ts"
+    },
     "./device/phone-interaction": {
       "types": "./src/device/phoneInteraction.ts",
       "default": "./src/device/phoneInteraction.ts"
