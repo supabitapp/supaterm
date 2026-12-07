@@ -1059,10 +1059,14 @@ export function resolveMacFileExclusions(arch?: typeof BuildArch.Type) {
   ];
 }
 
+const WINDOWS_X86_FFI_PACKAGE = "**/node_modules/@yuuang/ffi-rs-win32-ia32-msvc";
+
 export function resolveWindowsFileExclusions(arch?: typeof BuildArch.Type) {
   const unusedArchitectures = arch === "arm64" ? ["x64", "ia32"] : ["arm64", "ia32"];
   return [
     ...NODE_HID_SOURCE_EXCLUSIONS,
+    `!${WINDOWS_X86_FFI_PACKAGE}`,
+    `!${WINDOWS_X86_FFI_PACKAGE}/**/*`,
     "!**/node_modules/node-hid/prebuilds/HID-darwin-*/**/*",
     "!**/node_modules/node-hid/prebuilds/HID-linux-*/**/*",
     "!**/node_modules/node-hid/prebuilds/HID_hidraw-*/**/*",
@@ -1088,10 +1092,7 @@ export const WINDOWS_SERVER_ASAR_UNPACK_GLOBS = [
   "**/*.so.*",
   "**/*.dylib",
 ] as const;
-// Mirrors DESKTOP_FILE_EXCLUSIONS for the hand-packed sidecar: the Claude SDK
-// platform packages are dead weight (see above), and node_modules/.bin shims
-// are never spawned at runtime (and are symlinks on POSIX build hosts, which
-// the asar extraction path deliberately does not support).
+// node_modules/.bin shims are symlinks on POSIX build hosts, which ASAR extraction does not support.
 export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   ...DESKTOP_INSTALL_INPUTS,
   "**/node_modules/@cursor/sdk/dist/{esm,bundled}/**/*",
@@ -1101,21 +1102,19 @@ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   "**/node_modules/@anthropic-ai/claude-agent-sdk-*/**",
   "**/node_modules/.bin",
   "**/node_modules/.bin/**",
+  WINDOWS_X86_FFI_PACKAGE,
+  `${WINDOWS_X86_FFI_PACKAGE}/**`,
+  "**/node_modules/node-pty/{build/Release,third_party}/conpty",
+  "**/node_modules/node-pty/{build/Release,third_party}/conpty/**",
+  "**/node_modules/node-pty/**/*.pdb",
   "**/*.map",
 ] as const;
 
 export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type) {
   const unusedArch = arch === "arm64" ? "x64" : "arm64";
   const unusedPrebuild = `**/node_modules/node-pty/prebuilds/win32-${unusedArch}`;
-  const unusedConpty = `**/node_modules/node-pty/third_party/conpty/*/win10-${unusedArch}`;
 
-  return [
-    ...WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
-    unusedPrebuild,
-    `${unusedPrebuild}/**`,
-    unusedConpty,
-    `${unusedConpty}/**`,
-  ];
+  return [...WINDOWS_SERVER_ASAR_IGNORE_GLOBS, unusedPrebuild, `${unusedPrebuild}/**`];
 }
 
 export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
