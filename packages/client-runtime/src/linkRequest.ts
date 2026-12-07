@@ -439,6 +439,7 @@ export function linkRequestAnswerInput(
 
 /** Failures whose message is written for the user and never echoes the request payload. */
 const USER_FACING_FAILURE_TAGS = new Set([
+  "PeerLinkError",
   "PeerLinkRequestError",
   "EnvironmentAuthorizationError",
   "PeerPairingCodeError",

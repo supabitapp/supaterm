@@ -254,6 +254,13 @@ describe("linkRequestFailureMessage", () => {
     expect(
       linkRequestFailureMessage({ _tag: "PeerLinkRequestError", message: "Already answered." }),
     ).toBe("Already answered.");
+    expect(
+      linkRequestFailureMessage({
+        _tag: "PeerLinkError",
+        reason: "unreachable",
+        message: "This environment could not reach Box: https://box.ts.net did not answer.",
+      }),
+    ).toBe("This environment could not reach Box: https://box.ts.net did not answer.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );
