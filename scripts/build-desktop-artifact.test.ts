@@ -472,6 +472,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         include: "apps/desktop/resources/installer.nsh",
       });
       assert.deepStrictEqual(WINDOWS_SERVER_ASAR_IGNORE_GLOBS, [
+        "patches",
+        "patches/**",
+        "pnpm-workspace.yaml",
         "**/node_modules/@cursor/sdk/dist/{esm,bundled}/**/*",
         "**/node_modules/@cursor/sdk-*",
         "**/node_modules/@cursor/sdk-*/**",
@@ -656,6 +659,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         });
         const sourceDir = path.join(tempDir, "server");
         const files = [
+          "patches/runtime.patch",
+          "pnpm-workspace.yaml",
           "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
           "node_modules/node-pty/prebuilds/win32-arm64/conpty/OpenConsole.exe",
           "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
@@ -682,6 +687,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           7,
         );
         for (const omitted of [
+          "patches/runtime.patch",
+          "pnpm-workspace.yaml",
           "node_modules/@cursor/sdk/dist/esm/index.js",
           "node_modules/@cursor/sdk/dist/bundled/index.js",
         ]) {

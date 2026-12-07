@@ -967,13 +967,17 @@ interface StagePackageJson {
 
 export const STAGE_INSTALL_ARGS = ["install", "--prod"] as const;
 export const DESKTOP_ELECTRON_LANGUAGES = ["en-US"] as const;
+const DESKTOP_INSTALL_INPUTS = ["patches", "patches/**", "pnpm-workspace.yaml"] as const;
 export const DESKTOP_FILE_EXCLUSIONS = [
   ...DESKTOP_RUNTIME_FILE_EXCLUSIONS,
+  ...DESKTOP_INSTALL_INPUTS.map((file) => `!${file}`),
   // Cursor finds platform assets by walking up from argv[1]. Keep them outside
   // asar so spawning helpers and loading native addons both use real paths.
   "!**/node_modules/@cursor/sdk-*/**/*",
   "!apps/desktop/prod-resources/cursor-sdk",
   "!apps/desktop/prod-resources/cursor-sdk/**/*",
+  "!apps/desktop/prod-resources/dmg/**",
+  "!apps/desktop/prod-resources/resource-monitor/**",
   // Supaterm always passes the user's installed Claude executable to the SDK,
   // so the SDK's optional platform packages (each a ~200MB bundled executable)
   // are dead weight. The trailing dash keeps the SDK's own JS package.
@@ -1089,6 +1093,7 @@ export const WINDOWS_SERVER_ASAR_UNPACK_GLOBS = [
 // are never spawned at runtime (and are symlinks on POSIX build hosts, which
 // the asar extraction path deliberately does not support).
 export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
+  ...DESKTOP_INSTALL_INPUTS,
   "**/node_modules/@cursor/sdk/dist/{esm,bundled}/**/*",
   "**/node_modules/@cursor/sdk-*",
   "**/node_modules/@cursor/sdk-*/**",
