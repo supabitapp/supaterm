@@ -36,6 +36,7 @@ import {
 } from "@supaterm/icons";
 import * as DateTime from "effect/DateTime";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
@@ -43,6 +44,7 @@ import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entit
 import { useEnvironment } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment } from "../../types";
+import { animationsSettled, placeRetained, type RetainedItem } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { InlineConfirmButton } from "../InlineConfirm";
@@ -77,6 +79,62 @@ export interface QueuedRunsControlHandle {
 }
 
 type ThreadQueueProjection = Parameters<typeof deriveThreadQueueWorkflowState>[0];
+
+interface DiscardedRun<T> extends RetainedItem<T> {
+  readonly settled: boolean;
+}
+
+/**
+ * A discarded run plays its exit while its cancel is in flight, and a copy keeps its place until
+ * the exit settles and the run leaves the queue. A failed cancel brings it back.
+ */
+function useDiscardExits<T extends { readonly runId: RunId }>(
+  queued: ReadonlyArray<T>,
+  visible: ReadonlyArray<T>,
+) {
+  const listRef = useRef<HTMLOListElement>(null);
+  const [discarded, setDiscarded] = useState<ReadonlyArray<DiscardedRun<T>>>([]);
+  const queuedIds = new Set<string>(queued.map((item) => item.runId));
+  const gone = (entry: DiscardedRun<T>) => entry.settled && !queuedIds.has(entry.id);
+  if (discarded.some(gone)) setDiscarded((current) => current.filter((entry) => !gone(entry)));
+  const exiting = new Set(discarded.map((entry) => entry.id));
+  const retained = discarded.filter((entry) => !queuedIds.has(entry.id));
+  const items =
+    retained.length === 0 ? visible : placeRetained(visible, (item) => item.runId, retained).shown;
+
+  const discard = async (runId: RunId, cancel: () => Promise<boolean>) => {
+    const shownIds = items.map((item) => item.runId);
+    const index = shownIds.indexOf(runId);
+    const item = items[index];
+    if (item === undefined) return;
+    const entry = { id: runId, item, after: shownIds.slice(0, index), settled: false };
+    flushSync(() => setDiscarded((current) => [...current, entry]));
+    const row = listRef.current?.querySelector(`[data-queued-run="${CSS.escape(runId)}"]`);
+    const exited = row ? animationsSettled(row) : Promise.resolve();
+    if (!(await cancel())) {
+      setDiscarded((current) => current.filter((other) => other.id !== runId));
+      return;
+    }
+    await exited;
+    setDiscarded((current) =>
+      current.map((other) => (other.id === runId ? { ...other, settled: true } : other)),
+    );
+  };
+
+  const presence = (runId: RunId) => ({
+    "data-queued-run": runId,
+    "data-ending-style": exiting.has(runId) ? "" : undefined,
+    inert: exiting.has(runId) || undefined,
+  });
+
+  return {
+    listRef,
+    items,
+    ending: queued.every((item) => exiting.has(item.runId)),
+    discard,
+    presence,
+  };
+}
 
 function queuedImageResources(projection: ThreadQueueProjection | undefined) {
   if (!projection) return [];
@@ -235,19 +293,24 @@ export function QueuedRunsControl({
     },
   }));
 
-  if (items.length === 0) return null;
-
-  const remove = async (runId: RunId) => {
-    setBusyRunId(runId);
-    await cancel({
-      environmentId: props.environmentId,
-      input: { threadId: props.threadId, runId },
-    });
-    setBusyRunId(null);
-  };
-
   const collapsible = items.length > QUEUE_VISIBLE_ROWS;
-  const visibleItems = collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items;
+  const { listRef: queueListRef, ...exits } = useDiscardExits(
+    items,
+    collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items,
+  );
+
+  if (exits.items.length === 0) return null;
+
+  const remove = (runId: RunId) =>
+    exits.discard(runId, async () => {
+      setBusyRunId(runId);
+      const result = await cancel({
+        environmentId: props.environmentId,
+        input: { threadId: props.threadId, runId },
+      });
+      setBusyRunId(null);
+      return result._tag !== "Failure";
+    });
 
   return (
     <section
@@ -259,8 +322,10 @@ export function QueuedRunsControl({
         },
       )}`}
       data-thread-queue="true"
+      data-ending-style={exits.ending ? "" : undefined}
+      inert={exits.ending || undefined}
       // Anchors the sr-only live region; unanchored, it escapes the timeline scroller and makes the chat column scroll.
-      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4"
+      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4 transition-[padding-bottom] duration-200 ease-drawer motion-reduce:transition-none data-ending-style:pb-0"
     >
       <span className="sr-only" aria-live="polite">
         {gt`${plural(
@@ -271,8 +336,8 @@ export function QueuedRunsControl({
           },
         )}`}
       </span>
-      <ol className="flex flex-col items-end gap-3" id={queueListId}>
-        {visibleItems.map((item, position) => {
+      <ol ref={queueListRef} className="flex flex-col items-end gap-3" id={queueListId}>
+        {exits.items.map((item, position) => {
           const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
             ? ""
             : trimMessageText(
@@ -291,7 +356,8 @@ export function QueuedRunsControl({
               aria-posinset={position + 1}
               aria-setsize={items.length}
               aria-current={isEditing ? "true" : undefined}
-              className="group/queued flex w-full flex-col items-end gap-1"
+              {...exits.presence(item.runId)}
+              className="group/queued grid w-full origin-top-right grid-rows-[1fr] transition-[grid-template-rows,margin-bottom,opacity,scale] duration-200 ease-drawer motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:-mb-3 data-ending-style:grid-rows-[0fr] data-ending-style:overflow-clip data-ending-style:scale-[0.97] data-ending-style:opacity-0"
             >
               <QueuedMessage
                 environmentId={props.environmentId}
@@ -517,7 +583,7 @@ function QueuedMessage(props: {
   const bodyVisible = fold === null || expanded;
 
   return (
-    <>
+    <div className="flex min-h-0 flex-col items-end gap-1">
       {attribution === "supaterm" ? (
         <p className="me-1 text-2xs text-muted-foreground/70">
           <T>Sent by Supaterm</T>
@@ -620,6 +686,6 @@ function QueuedMessage(props: {
         ) : null}
         {props.children}
       </div>
-    </>
+    </div>
   );
 }

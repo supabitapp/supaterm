@@ -3547,6 +3547,10 @@ export default function ChatView(props: ChatViewProps) {
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
+  const [queueShownOnRoute, setQueueShownOnRoute] = useState<string | null>(null);
+  if (queuedRunCount > 0 && queueShownOnRoute !== routeThreadKey) {
+    setQueueShownOnRoute(routeThreadKey);
+  }
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
@@ -3568,7 +3572,7 @@ export default function ChatView(props: ChatViewProps) {
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
-    queuedRunCount === 0 &&
+    queueShownOnRoute !== routeThreadKey &&
     missingWorkspace === null ? null : (
       <>
         {pendingHandoff === null ? null : (
@@ -3583,7 +3587,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
-        {queuedRunCount > 0 ? queuedRunsControl : null}
+        {queuedRunsControl}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}

@@ -80,6 +80,7 @@ import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { threadEnvironment } from "../../state/threads";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
+import { pressTwice } from "~/test/inlineConfirm";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
 function setup() {
@@ -199,6 +200,107 @@ describe("QueuedRunsControl send", () => {
         },
       },
     ]);
+  });
+});
+
+describe("QueuedRunsControl discard", () => {
+  const queue = (...ids: string[]) => ({
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: true,
+    queuedRuns: ids.map((id) => ({
+      run: { id: `run:${id}`, userMessageId: `message:${id}` },
+      text: id,
+      attachments: [],
+    })),
+  });
+  const text = (row: Element) => row.querySelector("p")?.textContent;
+  const rows = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLLIElement>("li")].map((row) => [
+      text(row),
+      row.hasAttribute("data-ending-style") && row.inert ? "exiting" : "shown",
+    ]);
+  const discard = (container: HTMLElement, id: string) =>
+    pressTwice(
+      [...container.querySelectorAll("li")]
+        .find((row) => text(row) === id)!
+        .querySelector<HTMLElement>("[aria-label='Remove queued message']")!,
+    );
+  const holdExit = (id: string) => {
+    const exit = Promise.withResolvers<void>();
+    const spy = vi.spyOn(Element.prototype, "getAnimations").mockImplementation(function (
+      this: Element,
+    ) {
+      return this instanceof HTMLLIElement && text(this) === id
+        ? [{ finished: exit.promise, effect: null } as never]
+        : [];
+    });
+    return {
+      finish: () => act(async () => exit.resolve()),
+      [Symbol.dispose]: () => spy.mockRestore(),
+    };
+  };
+
+  it("plays the exit in place until it ends and the run leaves the queue", async () => {
+    setup();
+    state.workflow = queue("first", "second");
+    const cancelled = Promise.withResolvers<unknown>();
+    state.commandResult = cancelled.promise;
+    await using screen = await renderQueue();
+    using exit = holdExit("first");
+
+    await discard(screen.container, "first");
+    expect(state.commands).toEqual([
+      {
+        command: threadEnvironment.cancelQueuedRun,
+        input: {
+          environmentId: "environment:test",
+          input: { threadId: "thread:test", runId: "run:first" },
+        },
+      },
+    ]);
+    expect(rows(screen.container)).toEqual([
+      ["first", "exiting"],
+      ["second", "shown"],
+    ]);
+
+    state.workflow = queue("second");
+    await act(async () => cancelled.resolve({ _tag: "Success" }));
+    await screen.rerender(<QueuedRunsControl {...baseProps} />);
+    expect(rows(screen.container)).toEqual([
+      ["first", "exiting"],
+      ["second", "shown"],
+    ]);
+
+    await exit.finish();
+    expect(rows(screen.container)).toEqual([["second", "shown"]]);
+  });
+
+  it("collapses the queue with its last message and restores it when the cancel fails", async () => {
+    setup();
+    state.workflow = queue("only");
+    state.commandResult = { _tag: "Failure" };
+    await using screen = await renderQueue();
+    const collapsing = () =>
+      screen.container.querySelector("section")?.hasAttribute("data-ending-style");
+
+    await discard(screen.container, "only");
+    expect(collapsing()).toBe(false);
+    expect(rows(screen.container)).toEqual([["only", "shown"]]);
+
+    const cancelled = Promise.withResolvers<unknown>();
+    state.commandResult = cancelled.promise;
+    using exit = holdExit("only");
+    await discard(screen.container, "only");
+    expect(collapsing()).toBe(true);
+    expect(rows(screen.container)).toEqual([["only", "exiting"]]);
+
+    state.workflow = queue();
+    await act(async () => cancelled.resolve({ _tag: "Success" }));
+    await screen.rerender(<QueuedRunsControl {...baseProps} />);
+    expect(rows(screen.container)).toEqual([["only", "exiting"]]);
+
+    await exit.finish();
+    expect(screen.container.childElementCount).toBe(0);
   });
 });
 
