@@ -1,6 +1,6 @@
 import { ProviderDriverKind, type ServerProviderModel } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { TraitsPicker } from "./TraitsPicker";
@@ -25,24 +25,42 @@ const MODEL: ServerProviderModel = {
   },
 };
 
+function picker(serviceTier: string, onModelOptionsChange: () => void) {
+  return (
+    <TraitsPicker
+      provider={ProviderDriverKind.make("codex")}
+      models={[MODEL]}
+      model={MODEL.slug}
+      modelOptions={[{ id: "serviceTier", value: serviceTier }]}
+      onModelOptionsChange={onModelOptionsChange}
+    />
+  );
+}
+
 describe("TraitsPicker speed toggle", () => {
-  it("switches to Ultrafast on alt-click without opening the menu", async () => {
+  it("toggles Ultrafast on alt-click without opening the tier menu", async () => {
     const onModelOptionsChange = vi.fn();
-    await using screen = await render(
-      <TraitsPicker
-        provider={ProviderDriverKind.make("codex")}
-        models={[MODEL]}
-        model={MODEL.slug}
-        modelOptions={[{ id: "serviceTier", value: "default" }]}
-        onModelOptionsChange={onModelOptionsChange}
-      />,
-    );
+    await using screen = await render(picker("default", onModelOptionsChange));
 
     await userEvent.click(screen.getByRole("button", { name: "Fast mode off" }), {
       modifiers: ["Alt"],
     });
+    expect(onModelOptionsChange).toHaveBeenLastCalledWith([
+      { id: "serviceTier", value: "ultrafast" },
+    ]);
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
 
-    expect(onModelOptionsChange).toHaveBeenCalledWith([{ id: "serviceTier", value: "ultrafast" }]);
-    await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
+    await screen.rerender(picker("ultrafast", onModelOptionsChange));
+    await userEvent.click(screen.getByRole("button", { name: "Ultrafast mode on" }), {
+      modifiers: ["Alt"],
+    });
+    expect(onModelOptionsChange).toHaveBeenLastCalledWith([
+      { id: "serviceTier", value: "default" },
+    ]);
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Ultrafast mode on" }));
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    expect(onModelOptionsChange).toHaveBeenCalledTimes(2);
   });
 });

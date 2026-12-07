@@ -28,6 +28,7 @@ import {
   getSpeedToggleNextValue,
   SPEED_TOGGLE_LABELS,
   type SpeedToggle,
+  type SpeedToggleChoice,
   type SpeedToggleLevel,
 } from "@supaterm/client-runtime/provider-speed-toggle";
 import { memo } from "react";
@@ -581,6 +582,9 @@ function SpeedToggleControl({
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
   const choices = getSpeedToggleChoices(speedToggle, descriptors);
+  const ultrafastChoice = choices?.find(({ level }) => level === "ultrafast");
+  const toggleChoice = (choice: SpeedToggleChoice) =>
+    onSelect(speedToggle.level === choice.level ? speedToggle.offValue : choice.value);
   const [isMenuOpen, setIsMenuOpen] = useComposerMenuState(hidden || disabled || !choices);
   const speedOn = speedToggle.level !== "off";
   const speedIcon = speedOn ? ZapFilledIcon : ZapIcon;
@@ -611,9 +615,12 @@ function SpeedToggleControl({
           <MenuTrigger
             render={button}
             onMouseDown={(event) => {
-              if (!event.altKey || event.button !== 0) return;
+              if (event.altKey) event.preventBaseUIHandler();
+            }}
+            onClick={(event) => {
+              if (!event.altKey || !ultrafastChoice) return;
               event.preventBaseUIHandler();
-              onSelect(getSpeedToggleNextValue(speedToggle, true));
+              toggleChoice(ultrafastChoice);
             }}
           />
         ) : (
@@ -655,7 +662,7 @@ function SpeedToggleControl({
             variant="plain"
             checked={speedToggle.level === choice.level}
             closeOnClick
-            onCheckedChange={(checked) => onSelect(checked ? choice.value : speedToggle.offValue)}
+            onCheckedChange={() => toggleChoice(choice)}
           >
             <span className="flex w-full min-w-0 items-start gap-2">
               <ComposerControlIcon

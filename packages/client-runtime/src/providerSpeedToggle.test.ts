@@ -96,15 +96,6 @@ describe("getSpeedToggle", () => {
     expect(off && getSpeedToggleNextValue(off)).toBe("priority");
   });
 
-  it.each([
-    ["default", "ultrafast"],
-    ["priority", "ultrafast"],
-    ["ultrafast", "default"],
-  ] as const)("toggles Ultrafast from %s to %s when preferred", (currentValue, next) => {
-    const toggle = getSpeedToggle([serviceTierDescriptor(currentValue)]);
-    expect(toggle && getSpeedToggleNextValue(toggle, true)).toBe(next);
-  });
-
   it("offers Fast and Ultrafast as separate choices", () => {
     const descriptors = [serviceTierDescriptor("default")];
     const toggle = getSpeedToggle(descriptors);
