@@ -4,18 +4,26 @@ import { TooltipShortcutLabel } from "./ui/tooltip";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { PlusIcon, ScaleIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
-import { memo, useState } from "react";
+import { Fragment, memo, useState } from "react";
 
 import { type EnvironmentOption } from "./BranchToolbar.logic";
 import { cn } from "../lib/utils";
+import {
+  handleHighlightedPinKeyDown,
+  isPinnedSectionBoundary,
+  useSetEnvironmentPinned,
+} from "../hooks/useEnvironmentPin";
+import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useShortcutLabel } from "../hooks/useShortcutLabel";
 import { usePickerShortcuts } from "../hooks/usePickerShortcuts";
+import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
 } from "./chat/threadDetailsPanelStyles";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
   Combobox,
@@ -60,9 +68,16 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   const composerFloatingLayerProps = useComposerMenuProps();
   const hostShortcut = useShortcutLabel(displayMode === "toolbar" ? "composer.host" : null);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
+  const setEnvironmentPinned = useSetEnvironmentPinned();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const hostFilter = useComboboxFilter();
+  const orderedEnvironments = useOrderWhileOpen(
+    availableEnvironments,
+    (env) => env.environmentId,
+    open,
+  );
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
   const interactive =
@@ -72,7 +87,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     ...(onAutoEnvironment
       ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt`Auto balance` }]
       : []),
-    ...availableEnvironments.map((env) => ({
+    ...orderedEnvironments.map((env) => ({
       value: environmentValue(env.environmentId),
       label: env.label,
     })),
@@ -188,6 +203,15 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         </ComposerContextLabel>
       </SharedTooltipTrigger>
       <ComboboxPopup
+        onKeyDown={(event) =>
+          handleHighlightedPinKeyDown(
+            event,
+            keybindings,
+            orderedEnvironments,
+            (env) => env.environmentId,
+            (env) => setEnvironmentPinned(env.environmentId, !env.pinned),
+          )
+        }
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
         {...(displayMode === "panel"
           ? {
@@ -206,30 +230,49 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           <T>No matches found.</T>
         </ComboboxEmpty>
         <ComboboxList>
-          {(item: (typeof environmentItems)[number]) => (
-            <ComboboxItem key={item.value} value={item}>
-              {item.value === ADD_MACHINE_VALUE ? (
-                <PlusIcon className="size-3" />
-              ) : item.value === AUTO_VALUE ? (
-                <ScaleIcon className="size-3" />
-              ) : (
-                <EnvironmentMachineIcon
-                  kind={
-                    availableEnvironments.find(
-                      (env) => environmentValue(env.environmentId) === item.value,
-                    )?.machine ?? "server"
-                  }
-                  className="size-3"
-                />
-              )}
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {hostJumpLabels.has(item) ? (
-                <Kbd variant="plain" aria-hidden>
-                  {hostJumpLabels.get(item)}
-                </Kbd>
-              ) : null}
-            </ComboboxItem>
-          )}
+          {(item: (typeof environmentItems)[number]) => {
+            const envIndex = orderedEnvironments.findIndex(
+              (env) => environmentValue(env.environmentId) === item.value,
+            );
+            const env = orderedEnvironments[envIndex];
+            const showPinnedBreak =
+              query.length === 0 &&
+              isPinnedSectionBoundary(
+                orderedEnvironments,
+                envIndex,
+                (candidate) => candidate.pinned === true,
+              );
+            return (
+              <Fragment key={item.value}>
+                {showPinnedBreak ? (
+                  <div aria-hidden="true" className="mx-2 my-1 h-px bg-border" />
+                ) : null}
+                <ComboboxItem value={item} data-pin-item-id={env?.environmentId}>
+                  {item.value === ADD_MACHINE_VALUE ? (
+                    <PlusIcon className="size-3" />
+                  ) : item.value === AUTO_VALUE ? (
+                    <ScaleIcon className="size-3" />
+                  ) : (
+                    <EnvironmentMachineIcon kind={env?.machine ?? "server"} className="size-3" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {env ? (
+                    <ProjectPinButton
+                      name={env.label}
+                      pinned={env.pinned === true}
+                      shortcutLabel={pinShortcutLabel}
+                      onToggle={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
+                    />
+                  ) : null}
+                  {hostJumpLabels.has(item) ? (
+                    <Kbd variant="plain" aria-hidden>
+                      {hostJumpLabels.get(item)}
+                    </Kbd>
+                  ) : null}
+                </ComboboxItem>
+              </Fragment>
+            );
+          }}
         </ComboboxList>
       </ComboboxPopup>
     </Combobox>

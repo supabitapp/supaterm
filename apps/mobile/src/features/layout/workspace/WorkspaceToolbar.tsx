@@ -46,12 +46,8 @@ export function WorkspaceToolbar(props: {
   const floatingTabs = useFloatingWorkspaceTabs();
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
-  // On the Duo, compose belongs to the threads tab, in the detail column's bar when unfolded.
-  const nativeToolbarCompose =
-    deviceType === "duo-folded" &&
-    !workspace.settingsOpen &&
-    workspace.state.selectedTab === "threads" &&
-    activeNewTask === null;
+  // On the Duo, compose sits in the list's bar when folded and the detail column's when unfolded.
+  const nativeToolbarCompose = deviceType === "duo-folded" && activeNewTask === null;
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const focused = useIsFocused();
   const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
@@ -161,6 +157,18 @@ export function WorkspaceToolbar(props: {
       separateBackground
     />
   ) : null;
+  const headerComposeButton =
+    deviceType !== "phone" &&
+    !isDuoDevice(deviceType) &&
+    !(deviceType === "pad" && layout.usesSplitView) &&
+    sidebarTabs !== "picker" &&
+    !floatingTabs ? (
+      <Toolbar.Button
+        accessibilityLabel={gt`New chat`}
+        icon="square.and.pencil"
+        onPress={props.onNewTask}
+      />
+    ) : null;
   const searchButton = foldedSearch ? (
     <Toolbar.Button
       identifier="workspace-search"
@@ -223,7 +231,10 @@ export function WorkspaceToolbar(props: {
       {workspace.settingsOpen ? (
         <Toolbar placement="right">
           {searchButton}
+          {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
           {createNativeHeaderMenu(settingsMenu)}
+          {composeButton}
+          {headerComposeButton}
         </Toolbar>
       ) : deviceType === "phone" ? null : (
         <Toolbar placement="right">
@@ -233,17 +244,7 @@ export function WorkspaceToolbar(props: {
             ? createNativeHeaderMenu(searchHistory.menu)
             : null}
           {composeButton}
-          {selectedTab !== "threads" ||
-          isDuoDevice(deviceType) ||
-          (deviceType === "pad" && layout.usesSplitView) ||
-          sidebarTabs === "picker" ||
-          floatingTabs ? null : (
-            <Toolbar.Button
-              accessibilityLabel={gt`New chat`}
-              icon="square.and.pencil"
-              onPress={props.onNewTask}
-            />
-          )}
+          {headerComposeButton}
           {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
             <Toolbar.Button
               accessibilityLabel={searchLabel}
@@ -256,10 +257,12 @@ export function WorkspaceToolbar(props: {
             : null}
         </Toolbar>
       )}
-      <Toolbar placement="bottom">
-        {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
-        {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
-      </Toolbar>
+      {sidebarTabs === "toolbar" || (bottomSearch && searchVisible) ? (
+        <Toolbar placement="bottom">
+          {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
+          {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
+        </Toolbar>
+      ) : null}
     </>
   );
 }

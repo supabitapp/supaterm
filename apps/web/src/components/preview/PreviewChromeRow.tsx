@@ -23,6 +23,7 @@ import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { PREVIEW_FOCUS_SHORTCUT_OPTIONS } from "~/lib/previewFocus";
 import { cn } from "~/lib/utils";
 import { T, useGT } from "gt-react";
+import { preloadThreadPreviewMiniPlayer } from "./ThreadPreviewMiniPlayerHost";
 
 interface Props {
   url: string;
@@ -284,6 +285,8 @@ export function PreviewChromeRow({
               <Button
                 variant="ghost"
                 size="icon-xs"
+                onPointerEnter={floatingDisabled ? undefined : preloadThreadPreviewMiniPlayer}
+                onFocus={floatingDisabled ? undefined : preloadThreadPreviewMiniPlayer}
                 onClick={onToggleFloating}
                 aria-label={gt`Float preview over chat`}
                 aria-pressed="false"

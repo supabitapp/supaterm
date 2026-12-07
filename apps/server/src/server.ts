@@ -74,7 +74,7 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
-import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "./sourceControl/sourceControlDefinitions.ts";
+import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
@@ -120,6 +120,7 @@ import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as AntigravityInstallation from "./provider/AntigravityInstallation.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
+import * as VendorCliInstallation from "./provider/VendorCliInstallation.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -378,7 +379,10 @@ const layerRepositoryIdentityResolver = Layer.effect(
     const registry = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
     return yield* RepositoryIdentityResolver.make({
       refine: Effect.fn(function* (identity: RepositoryIdentity) {
-        for (const { kind } of BUILT_IN_SOURCE_CONTROL_DRIVER_LIST) {
+        const claimed = identity.provider !== undefined && identity.provider !== "unknown";
+        for (const { kind } of sourceControlDefinitions.definitions) {
+          // A host refines only identities it claimed or no host did, so others stay unloaded.
+          if (claimed && kind !== identity.provider) continue;
           const provider = yield* registry.get(kind);
           if (provider.refineRepositoryIdentity === undefined) continue;
           const refined = yield* provider.refineRepositoryIdentity({
@@ -545,7 +549,10 @@ const layerServerEnvironment = Layer.effect(
       ),
     });
   }),
-).pipe(Layer.provideMerge(ServerEnvironment.layer), Layer.provideMerge(layerRelayAccess));
+).pipe(
+  Layer.provideMerge(ServerEnvironment.layer.pipe(Layer.provide(layerServerSettings))),
+  Layer.provideMerge(layerRelayAccess),
+);
 
 const layerAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ManagedPolicy.layer),
@@ -730,6 +737,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(layerServerSettings),
       ),
       CodexInstallation.CodexInstallation.layer,
+      VendorCliInstallation.layer,
     ),
   ),
 );
@@ -996,7 +1004,12 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(ShellSyncGeneration.layer),
       Layer.provideMerge(
         McpSessionRegistry.layer.pipe(
-          Layer.provide(ServerEnvironment.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+          Layer.provide(
+            ServerEnvironment.layer.pipe(
+              Layer.provide(ServerSecretStore.layer),
+              Layer.provide(layerServerSettings),
+            ),
+          ),
         ),
       ),
       Layer.provide(layerActivation),

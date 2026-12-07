@@ -95,6 +95,14 @@
       "types": "./src/releaseResource.ts",
       "import": "./src/releaseResource.ts"
     },
+    "./reviewCommentFormat": {
+      "types": "./src/reviewCommentFormat.ts",
+      "import": "./src/reviewCommentFormat.ts"
+    },
+    "./routineSpan": {
+      "types": "./src/routineSpan.ts",
+      "import": "./src/routineSpan.ts"
+    },
     "./observability": {
       "types": "./src/observability.ts",
       "import": "./src/observability.ts"
@@ -495,6 +503,10 @@
       "types": "./src/providerAuthReturnUrl.ts",
       "import": "./src/providerAuthReturnUrl.ts"
     },
+    "./vendorCliInstall": {
+      "types": "./src/vendorCliInstall.ts",
+      "import": "./src/vendorCliInstall.ts"
+    },
     "./codexAuthCallback": {
       "types": "./src/codexAuthCallback.ts",
       "import": "./src/codexAuthCallback.ts"
@@ -690,6 +702,10 @@
     "./paletteSearchCopy": {
       "types": "./src/paletteSearchCopy.ts",
       "import": "./src/paletteSearchCopy.ts"
+    },
+    "./turnFoldReplies": {
+      "types": "./src/turnFoldReplies.ts",
+      "import": "./src/turnFoldReplies.ts"
     }
   },
   "scripts": {

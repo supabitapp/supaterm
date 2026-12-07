@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
+import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import {
   type ComposerFileAttachment,
@@ -81,7 +82,6 @@ import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/compos
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ChatComposerProps } from "./ChatComposer";
-import { useInputsChanged, useInputsChangedWhileActive } from "./useInputsChanged";
 import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -214,7 +214,20 @@ export function useComposerStash(input: {
   const setComposerDraftReferenceContexts = useComposerDraftStore(
     (store) => store.setReferenceContexts,
   );
-  const [isStashMenuOpen, setIsStashMenuOpen] = useState(false);
+  const [openMenuAnchor, setOpenMenuAnchor] = useState<{
+    readonly prompt: string;
+    readonly composerMenuOpen: boolean;
+  } | null>(null);
+  const closeStashMenu = () => setOpenMenuAnchor(null);
+  const toggleOpen = () =>
+    setOpenMenuAnchor((current) => (current === null ? { prompt, composerMenuOpen } : null));
+  if (openMenuAnchor !== null) {
+    if (openMenuAnchor.prompt !== prompt) {
+      setOpenMenuAnchor(null);
+    } else if (openMenuAnchor.composerMenuOpen !== composerMenuOpen) {
+      setOpenMenuAnchor(composerMenuOpen ? null : { prompt, composerMenuOpen });
+    }
+  }
   const [isSendingAllStash, setIsSendingAllStash] = useState(false);
   // Each stash bumps the key; the badge replays its one-shot pulse animation per key.
   const [stashPulseKey, setStashPulseKey] = useState(0);
@@ -284,7 +297,7 @@ export function useComposerStash(input: {
       });
       return null;
     }
-    setIsStashMenuOpen(false);
+    closeStashMenu();
 
     // An expired upload restores as a needs-reattach row instead of a reference
     // the next send would fail to verify. Verify BEFORE taking: the take
@@ -616,7 +629,7 @@ export function useComposerStash(input: {
   const deleteStashEntry = (entry: PromptStashEntry) => {
     const { entry: removed, durable } = takeStashEntry(entry.id);
     if (!stashQueue.some((candidate) => candidate.id !== entry.id)) {
-      setIsStashMenuOpen(false);
+      closeStashMenu();
     }
     if (durable && removed) {
       for (const file of removed.files ?? []) {
@@ -686,7 +699,7 @@ export function useComposerStash(input: {
   // queue instead of steering, so the first starts a turn and the rest wait behind it. The
   // run stops at the first prompt that cannot go out as stashed, leaving it in the composer.
   const sendAllStashEntries = async () => {
-    setIsStashMenuOpen(false);
+    closeStashMenu();
     setIsSendingAllStash(true);
     const targetKey = composerTargetKey(composerDraftTarget);
     const entries = usePromptStashStore.getState().entries.toReversed();
@@ -747,10 +760,7 @@ export function useComposerStash(input: {
     // Leading whitespace can be code indentation, so only trailing whitespace is dropped.
     const trimmedPrompt = promptRef.current.trimEnd();
     // A trailing chip only parses with whitespace after it, so keep one space to restore it.
-    const endsWithChip =
-      collectComposerPromptInlineTokens(promptRef.current).at(-1)?.end ===
-      promptRef.current.trimEnd().length;
-    const prompt = endsWithChip ? `${trimmedPrompt} ` : trimmedPrompt;
+    const prompt = restoreTrailingTokenSpace(trimmedPrompt, collectComposerPromptInlineTokens);
     const replyTo = getComposerDraft(composerDraftTarget)?.replyTo;
     const images = [...composerImagesRef.current];
     const files = [...composerFilesRef.current];
@@ -783,7 +793,7 @@ export function useComposerStash(input: {
       if (entry && !entry.pendingImageCount) {
         await restoreStashEntry(entry);
       } else {
-        setIsStashMenuOpen((open) => !open);
+        toggleOpen();
       }
       return;
     }
@@ -1000,21 +1010,12 @@ export function useComposerStash(input: {
   const toggleStashMenu = () => {
     if (isComposerCollapsedMobile) {
       expandMobileComposer();
-      setIsStashMenuOpen(true);
+      setOpenMenuAnchor({ prompt, composerMenuOpen });
       return;
     }
-    setIsStashMenuOpen((open) => !open);
+    toggleOpen();
   };
   const toggleStashMenuStable = useStableCallback(toggleStashMenu);
-
-  const composerMenuOpenChanged = useInputsChanged([composerMenuOpen]);
-  const promptChangedWhileStashOpen = useInputsChangedWhileActive(isStashMenuOpen, [prompt]);
-  if (
-    isStashMenuOpen &&
-    ((composerMenuOpenChanged && composerMenuOpen) || promptChangedWhileStashOpen)
-  ) {
-    setIsStashMenuOpen(false);
-  }
 
   const handleStashShortcut = useStableCallback(({ event, repeat }: CommandInvocation) => {
     // Always claim the shortcut so the browser save dialog never opens,
@@ -1030,7 +1031,7 @@ export function useComposerStash(input: {
       return;
     }
     if (pendingUserInputs.length > 0) {
-      setIsStashMenuOpen((open) => !open);
+      toggleOpen();
       return;
     }
     if (projectSelectionRequired || activePendingProgress !== null) return;
@@ -1062,8 +1063,8 @@ export function useComposerStash(input: {
 
   return {
     stashQueue,
-    isStashMenuOpen,
-    setIsStashMenuOpen,
+    isStashMenuOpen: openMenuAnchor !== null,
+    closeStashMenu,
     stashPulseKey,
     stashSendAllBlockedReason,
     restoreStashEntryStable,

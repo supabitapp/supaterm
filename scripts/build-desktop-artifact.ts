@@ -1856,6 +1856,10 @@ const NativeMarkerManifest = Schema.Struct({
   dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   optionalDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
+const decodeServerSourceMap = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ sources: Schema.Array(Schema.String) })),
+);
+
 const decodeNativeMarkerManifest = Schema.decodeUnknownOption(
   Schema.fromJsonString(NativeMarkerManifest),
 );
@@ -3684,16 +3688,19 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   // quietly falls back to a slower pure-JS path, so this fails the build rather
   // than shipping a silent regression.
   {
-    const chunkNames = (yield* fs.readDirectory(distDirs.serverDist)).filter((entry) =>
-      entry.endsWith(".mjs"),
+    // The bundle is minified, so its module paths survive only in the source maps.
+    const sourceMapNames = (yield* fs.readDirectory(distDirs.serverDist)).filter((entry) =>
+      entry.endsWith(".mjs.map"),
     );
-    let totalRegions = 0;
+    let totalModules = 0;
     const inlined = new Set<string>();
     const inlinedPackages = new Set<string>();
-    for (const chunkName of chunkNames) {
-      const source = yield* fs.readFileString(path.join(distDirs.serverDist, chunkName));
-      const scan = findInlinedExternalPackages(source);
-      totalRegions += scan.regionCount;
+    for (const sourceMapName of sourceMapNames) {
+      const sourceMap = yield* decodeServerSourceMap(
+        yield* fs.readFileString(path.join(distDirs.serverDist, sourceMapName)),
+      );
+      const scan = findInlinedExternalPackages(sourceMap.sources);
+      totalModules += scan.moduleCount;
       for (const name of scan.inlined) inlined.add(name);
       for (const name of scan.inlinedPackages) inlinedPackages.add(name);
     }
@@ -3702,11 +3709,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         packages: [...inlined].sort(),
       });
     }
-    // No regions at all means the scan went blind (marker format changed), not
-    // that the bundle is clean.
-    if (totalRegions === 0) {
+    // Zero modules means the scan failed (no source maps), not that the bundle is clean.
+    if (totalModules === 0) {
       return yield* new InlinedExternalPackageError({
-        packages: ["<no module regions found; the bundle scan needs updating>"],
+        packages: ["<no source-mapped modules found; the bundle scan needs updating>"],
       });
     }
     // The list-based check only sees packages someone thought to list, so inspect the installed

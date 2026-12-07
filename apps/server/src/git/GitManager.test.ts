@@ -706,7 +706,7 @@ function makeManager(input?: {
     }).pipe(
       Effect.map((provider) =>
         SourceControlProviderRegistry.SourceControlProviderRegistry.of({
-          resolveLink: (input) => provider.resolveLink?.(input),
+          resolveLink: (input) => Effect.succeed(provider.resolveLink?.(input)),
           get: () => Effect.succeed(provider),
           resolveHandle: () => Effect.succeed({ provider, context: null }),
           resolve: () => Effect.succeed(provider),

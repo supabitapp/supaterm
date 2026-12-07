@@ -831,6 +831,8 @@ describe("Working shelf", () => {
           pinnedOrder: sortPinnedThreadsByOrderKey(input.rows).map(keyOf),
           pinnedKeysById: new Map(input.rows.map((entry) => [keyOf(entry), entry.pinOrderKey])),
           reorderableKeys: writableKeys(input.rows, input.connectedEnvironmentIds),
+          activeOrder: [],
+          activeKeysById: new Map(),
         });
         const assignments =
           plan.kind === "reorder-pinned"
@@ -862,12 +864,32 @@ describe("Working shelf", () => {
         expect(result.assignments.map(({ id }) => id)).toEqual([keyOf(moved)]);
         expect(result.actualOrder).toEqual(result.targetOrder);
       });
+
+      it("splits matching pin keys without writing to the offline environment", () => {
+        const offline = thread("a", offlineEnvironmentId, "m");
+        const online = thread("b", onlineEnvironmentId, "m");
+        const moved = thread("c", onlineEnvironmentId, "z");
+        const result = planDrop({
+          rows: [offline, online, moved],
+          moved,
+          order: [offline, moved, online],
+        });
+        expect(result.assignments.map(({ id }) => id)).toEqual([keyOf(moved), keyOf(online)]);
+        expect(result.actualOrder).toEqual(result.targetOrder);
+      });
     });
 
-    it("only changes lifecycle when dropping into the time-ordered inbox", () => {
+    it("only changes lifecycle when dropping into the inbox grouped by project", () => {
       const base = {
         pinnedOrder: ["p1"],
         pinnedKeysById: new Map([["p1", "m"]]),
+        reorderableKeys: new Set(["a1", "a2", "p1", "s1", "z1"]),
+        activeOrder: ["a1", "a2"],
+        activeKeysById: new Map([
+          ["a1", "f"],
+          ["a2", "t"],
+        ]),
+        activeTimeOrdered: true,
       };
       expect(
         planSidebarThreadDrop({
@@ -886,6 +908,8 @@ describe("Working shelf", () => {
         }),
       ).toEqual({
         kind: "move-active",
+        order: null,
+        assignments: [],
         unpin: true,
         reopen: false,
         unsnooze: false,
@@ -898,7 +922,14 @@ describe("Working shelf", () => {
           activeSection: "done",
           target: intoActive,
         }),
-      ).toEqual({ kind: "move-active", unpin: false, reopen: true, unsnooze: false });
+      ).toEqual({
+        kind: "move-active",
+        order: null,
+        assignments: [],
+        unpin: false,
+        reopen: true,
+        unsnooze: false,
+      });
       // A snoozed thread keeps its pin beneath the shelf; Active clears both.
       expect(
         planSidebarThreadDrop({
@@ -908,7 +939,14 @@ describe("Working shelf", () => {
           activePinned: true,
           target: intoActive,
         }),
-      ).toEqual({ kind: "move-active", unpin: true, reopen: false, unsnooze: true });
+      ).toEqual({
+        kind: "move-active",
+        order: null,
+        assignments: [],
+        unpin: true,
+        reopen: false,
+        unsnooze: true,
+      });
     });
   });
 });

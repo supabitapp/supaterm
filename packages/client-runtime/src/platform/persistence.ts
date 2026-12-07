@@ -14,7 +14,6 @@ import * as Schema from "effect/Schema";
 import type { ConnectionProfile, ConnectionRegistration } from "../connection/catalog.ts";
 import type { DeferredShellSnapshot } from "../state/shellPullRequests.ts";
 import type { ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
-import type { StoredPlatformLabel } from "./storageDocument.ts";
 import type { ShellCacheOrigin } from "./orchestrationCache.ts";
 
 export type { ShellCacheOrigin };
@@ -29,12 +28,12 @@ export class ConnectionPersistenceError extends Schema.TaggedError<ConnectionPer
     operation: Schema.Literals([
       "list-targets",
       "list-disabled-targets",
-      "list-platform-labels",
+      "list-pinned-targets",
       "register-connection",
       "set-connection-routes",
       "remove-connection",
       "set-connection-enabled",
-      "set-platform-label",
+      "set-connection-pinned",
       "load-shell",
       "save-shell",
       "load-thread",
@@ -57,10 +56,7 @@ export class ConnectionTargetStore extends Context.Service<
   {
     readonly list: Effect.Effect<ReadonlyArray<ConnectionTarget>, ConnectionPersistenceError>;
     readonly listDisabled: Effect.Effect<ReadonlyArray<EnvironmentId>, ConnectionPersistenceError>;
-    readonly listPlatformLabels: Effect.Effect<
-      ReadonlyArray<StoredPlatformLabel>,
-      ConnectionPersistenceError
-    >;
+    readonly listPinned: Effect.Effect<ReadonlyArray<EnvironmentId>, ConnectionPersistenceError>;
   }
 >()("@supaterm/client-runtime/platform/persistence/ConnectionTargetStore") {}
 
@@ -77,14 +73,22 @@ export class ConnectionRegistrationStore extends Context.Service<
       routes: ReadonlyArray<PersistedConnectionTarget>,
       profiles?: ReadonlyArray<ConnectionProfile>,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
-    readonly remove: (target: ConnectionTarget) => Effect.Effect<void, ConnectionPersistenceError>;
+    readonly remove: (
+      target: ConnectionTarget,
+      options?: { readonly preservePin?: boolean },
+    ) => Effect.Effect<void, ConnectionPersistenceError>;
     readonly setEnabled: (
       environmentId: EnvironmentId,
       enabled: boolean,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
-    readonly setPlatformLabel: (
+    readonly setPinned: (
       environmentId: EnvironmentId,
-      label: string | null,
+      pinned: boolean,
+    ) => Effect.Effect<void, ConnectionPersistenceError>;
+    /** Relabels the stored routes in place, leaving routes saved elsewhere untouched. */
+    readonly setLabel: (
+      environmentId: EnvironmentId,
+      label: string,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
   }
 >()("@supaterm/client-runtime/platform/persistence/ConnectionRegistrationStore") {}

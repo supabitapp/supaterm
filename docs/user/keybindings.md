@@ -24,9 +24,11 @@ shortcut already requires `mod+Enter`. Change these shortcuts in
 **Composer: Send and Go to Next Thread**. These bindings take priority over the
 send shortcut. Click the send button to use the configured follow-up behavior.
 
-When a thread has queued messages, `mod+Shift+Enter` sends the first: as a steer while a
-turn runs, or as a new turn once the agent is stopped. Change it under **Queue: Send First
-Queued Message** in Keybindings.
+When a thread has queued messages, `Ctrl+Enter` sends the first: as a steer while a turn
+runs, or as a new turn once the agent is stopped. It works outside the terminal and other
+text inputs; in the composer, it works while you type on macOS and when the composer is
+empty on Windows and Linux. `mod+Shift+Enter` does the same, including while you type in
+the composer. Change both under **Queue: Send First Queued Message** in Keybindings.
 
 Use `mod+shift+m` to choose a model, `mod+shift+e` for effort, and `mod+shift+a` for
 access mode. While you create a thread, use `mod+shift+h` to choose a host, `mod+shift+x`
@@ -131,8 +133,8 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 Available context keys are `terminalFocus`, `terminalOpen`, `previewFocus`,
 `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `projectPickerOpen`, `hostPickerOpen`,
 `branchPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`,
-`turnRunning`, `composerEmpty`, `editableFocus`, `textSelected`, `paneClosable`, `isWeb`, and
-`isDesktop`.
+`turnRunning`, `composerEmpty`, `editableFocus`, `textSelected`, `paneClosable`, `isMac`,
+`isWeb`, and `isDesktop`.
 In a thread, `rightPanelOpen` is true while its right panel is open; the default
 `mod+t` uses it to open the panel's new-tab menu.
 `paneClosable` is true while [threads are side by side](./thread-sidebar.md#open-threads-side-by-side)
@@ -142,8 +144,8 @@ and the focused pane has no right panel open.
 editing a queued message or answering a question.
 `editableFocus` is true while a text field, the composer, or another editor has
 the keyboard. `textSelected` is true while text is selected in the page or a focused
-text field. `isWeb` is true in a browser tab. `isDesktop` is true in the
-desktop app. Unknown keys evaluate to `false`.
+text field. `isMac` is true on macOS. `isWeb` is true in a browser tab. `isDesktop` is
+true in the desktop app. Unknown keys evaluate to `false`.
 
 `mod+1` through `mod+9` jump to the first nine threads, or the first nine enabled
 choices in an open model, project, host, or branch picker. Thread jumps do not run

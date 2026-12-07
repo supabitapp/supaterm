@@ -463,6 +463,10 @@
       "types": "./src/state/threadGrouping.ts",
       "default": "./src/state/threadGrouping.ts"
     },
+    "./state/thread-selection": {
+      "types": "./src/state/threadSelection.ts",
+      "default": "./src/state/threadSelection.ts"
+    },
     "./state/side-chats": {
       "types": "./src/state/sideChats.ts",
       "default": "./src/state/sideChats.ts"

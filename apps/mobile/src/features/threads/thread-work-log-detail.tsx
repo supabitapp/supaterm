@@ -109,6 +109,20 @@ export function ThreadWorkLogDetail(props: {
   );
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   const fetchedItem = fetchedDetail.data?.item ?? null;
+  const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
+  const reasoningText = reasoning
+    ? fetchedReasoning !== null
+      ? fetchedReasoning.text
+      : reasoning.text
+    : null;
+  const reasoningStatus =
+    reasoning === null || !row.fetchesDetail || fetchedReasoning !== null
+      ? null
+      : fetchedDetail.error
+        ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
+        : fetchedDetail.data
+          ? gt`Output is no longer available.`
+          : gt`Loading output…`;
   // Reads keep their path list; the fetched file contents show as output.
   const isRead = toolGroupAction(row.workEntry) === "read";
   // Tool calls show the call in the foreground and the result muted below it.
@@ -138,24 +152,25 @@ export function ThreadWorkLogDetail(props: {
       : null;
   const outputImages = fetchedItem ? turnItemOutputImages(fetchedItem) : [];
   const viewedImagePath = workEntryViewedImagePath(row.workEntry);
-  const fetchedOutput = streamsOutput
-    ? null
-    : shownItem.type === "file_search" || shownItem.type === "web_search"
-      ? turnItemOutputText(shownItem)
-      : fetchedItem
-        ? (turnItemOutputText(fetchedItem) ??
-          (fetchedItem.type === "notification"
-            ? fetchedItem.summary
-            : outputImages.length > 0 || viewedImagePath
-              ? null
-              : gt`No output.`))
-        : fetchedDetail.error
-          ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
-          : row.fetchesDetail
-            ? fetchedDetail.data
-              ? gt`Output is no longer available.`
-              : gt`Loading output…`
-            : null;
+  const fetchedOutput =
+    streamsOutput || reasoning !== null
+      ? null
+      : shownItem.type === "file_search" || shownItem.type === "web_search"
+        ? turnItemOutputText(shownItem)
+        : fetchedItem
+          ? (turnItemOutputText(fetchedItem) ??
+            (fetchedItem.type === "notification"
+              ? fetchedItem.summary
+              : fullDetail || outputImages.length > 0 || viewedImagePath
+                ? null
+                : gt`No output.`))
+          : fetchedDetail.error
+            ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
+            : row.fetchesDetail
+              ? fetchedDetail.data
+                ? gt`Output is no longer available.`
+                : gt`Loading output…`
+              : null;
   const exitLine =
     failedExitCode === null ? null : (
       <Text className="mt-1.5 font-mono text-2xs leading-normal text-danger-foreground">
@@ -193,8 +208,15 @@ export function ThreadWorkLogDetail(props: {
         className="max-h-60"
         contentContainerStyle={{ paddingRight: 8 }}
       >
-        {reasoning ? (
-          props.renderReasoning(reasoning.text)
+        {reasoningText !== null ? (
+          <>
+            {reasoningText ? props.renderReasoning(reasoningText) : null}
+            {reasoningStatus ? (
+              <Text className="mt-1 font-mono text-2xs leading-normal text-foreground-muted">
+                {reasoningStatus}
+              </Text>
+            ) : null}
+          </>
         ) : call ? (
           [
             call.command ? (

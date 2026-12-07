@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   filterAvailableSettingsSearchItems,
+  getSettingsSearchTargetScope,
+  isSettingsSearchScopeAvailable,
   isSettingsSectionAvailable,
   searchSettings,
   type SettingsSearchItem,
@@ -116,6 +118,14 @@ describe("searchSettings", () => {
     expect(searchSettings("usage limits")).toContainEqual(
       expect.objectContaining({ id: "thread-details-items", to: "/settings/appearance" }),
     );
+  });
+
+  it("opens commit and pull request writing targets from project and checkout scopes", () => {
+    for (const id of ["source-control-writing-style", "follow-change-request-templates"]) {
+      const scope = getSettingsSearchTargetScope(id)!.scope;
+      expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
+      expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
+    }
   });
 });
 

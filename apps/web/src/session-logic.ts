@@ -7,7 +7,6 @@ import {
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
-  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type RunId,
   type ToolActivitySurface,
@@ -34,7 +33,6 @@ import {
 } from "@supaterm/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@supaterm/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@supaterm/client-runtime/state/threads";
-import { repositoryCheckpointScopeIds } from "@supaterm/client-runtime/state/thread-repositories";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
@@ -1066,17 +1064,55 @@ export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
   };
 }
 
+function sameOptionalArray<T>(
+  left: ReadonlyArray<T> | undefined,
+  right: ReadonlyArray<T> | undefined,
+): boolean {
+  return left === right || ((left?.length ?? 0) === 0 && (right?.length ?? 0) === 0);
+}
+
+function sameTimelineEntriesInput(left: TimelineEntriesInput, right: TimelineEntriesInput) {
+  return (
+    left.visibleTurnItems === right.visibleTurnItems &&
+    sameOptionalArray(left.anchoredMessages, right.anchoredMessages) &&
+    left.attempts === right.attempts &&
+    left.nodes === right.nodes &&
+    left.plans === right.plans &&
+    left.resolve === right.resolve
+  );
+}
+
+interface ProjectedTimeline {
+  readonly threadKey: string | null;
+  readonly projection: TimelineEntriesProjection;
+}
+
 export function createTimelineEntriesProjector() {
-  let previous: {
-    readonly threadKey: string | null;
-    readonly projection: TimelineEntriesProjection;
-  } | null = null;
-  return (input: TimelineEntriesInput, threadKey: string | null) => {
-    const projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(
-      input,
-      previous?.threadKey === threadKey ? previous.projection : null,
-    );
-    previous = { threadKey, projection };
+  let current: ProjectedTimeline | undefined;
+  // Require both the snapshot rows and the remembered timeline to stay alive so
+  // neither cache extends the lifetime of the other.
+  const byRows = new WeakMap<
+    TimelineEntriesInput["visibleTurnItems"],
+    WeakMap<ReadonlyArray<TimelineEntry>, ProjectedTimeline>
+  >();
+  return (
+    input: TimelineEntriesInput,
+    threadKey: string | null,
+    remembered?: ReadonlyArray<TimelineEntry> | null,
+  ) => {
+    if (current?.threadKey !== threadKey) {
+      if (current && remembered !== undefined) {
+        const { input: before, entries } = current.projection;
+        if (entries.length > 0 && (before.anchoredMessages?.length ?? 0) === 0) {
+          byRows.set(before.visibleTurnItems, new WeakMap([[entries, current]]));
+        }
+      }
+      current = remembered ? byRows.get(input.visibleTurnItems)?.get(remembered) : undefined;
+    }
+    const previous = current?.threadKey === threadKey ? current.projection : null;
+    if (previous && sameTimelineEntriesInput(previous.input, input)) return previous.entries;
+    const projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, previous);
+    current = { threadKey, projection };
     return projection.entries;
   };
 }
@@ -1087,15 +1123,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
   readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
   readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
-  readonly availableRevertTurnCounts?: ReadonlySet<number> | undefined;
+  readonly availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
   readonly unsettledRunId?: RunId | null;
 }): Map<ChatMessage["id"], number> {
-  const turnCountByRunId = new Map<RunId, number>();
-  for (const checkpoint of input.checkpoints) {
-    if (isRewindableCheckpoint(checkpoint)) {
-      turnCountByRunId.set(checkpoint.runId, checkpoint.checkpointTurnCount);
-    }
-  }
+  const turnCountByRunId =
+    input.availableRevertTurnCounts ??
+    new Map(
+      input.checkpoints
+        .filter(isRewindableCheckpoint)
+        .map((checkpoint) => [checkpoint.runId, checkpoint.checkpointTurnCount]),
+    );
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<ChatMessage["id"], number>();
   const historyGaps = input.historyGaps ?? [];
@@ -1128,7 +1165,9 @@ export function deriveRevertTurnCountByUserMessageId(input: {
       targetByRunId.set(
         runId,
         previousRunId === null
-          ? nextGap === 0 && input.threadStartCheckpointAvailable
+          ? nextGap === 0 &&
+            input.threadStartCheckpointAvailable &&
+            (input.availableRevertTurnCounts?.has(null) ?? true)
             ? 0
             : undefined
           : turnCountByRunId.get(previousRunId),
@@ -1140,11 +1179,7 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
     if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
     const target = targetByRunId.get(runId);
-    if (
-      target !== undefined &&
-      (input.availableRevertTurnCounts === undefined || input.availableRevertTurnCounts.has(target))
-    )
-      byUserMessageId.set(message.id, target);
+    if (target !== undefined) byUserMessageId.set(message.id, target);
   }
   return byUserMessageId;
 }
@@ -1153,26 +1188,6 @@ export function deriveRevertTurnCountByUserMessageId(input: {
 // conversation position; only restoring files needs a ready one.
 function isRewindableCheckpoint(checkpoint: Pick<OrchestrationV2Checkpoint, "status">) {
   return checkpoint.status !== "stale";
-}
-
-export function findRevertCheckpoint(
-  projection:
-    | Pick<OrchestrationV2ThreadProjection, "checkpoints" | "checkpointScopes">
-    | null
-    | undefined,
-  turnCount: number,
-): OrchestrationV2Checkpoint | undefined {
-  if (projection == null) return undefined;
-  // A tracked repository's baseline also sits at ordinal zero; it is never a rewind target.
-  const repositoryScopeIds = repositoryCheckpointScopeIds(projection.checkpointScopes);
-  return projection.checkpoints.findLast(
-    (checkpoint) =>
-      !repositoryScopeIds.has(checkpoint.scopeId) &&
-      isRewindableCheckpoint(checkpoint) &&
-      (turnCount === 0
-        ? checkpoint.ordinalWithinScope === 0 && checkpoint.appRunOrdinal === null
-        : checkpoint.appRunOrdinal === turnCount),
-  );
 }
 
 export function derivePhase(runtime: ThreadStructureRuntime | null): SessionPhase {

@@ -41,13 +41,13 @@ const isAdvertisableAddress = (address: string): boolean =>
   isPrivateNetworkHost(address);
 
 /**
- * Container and VM networks (Docker, libvirt, VMware, VirtualBox, Hyper-V, and
- * macOS's `bridge100`+) have private addresses only this machine reaches. A
- * host bridge such as `br0` or Proxmox's `vmbr0` carries the LAN address, so
- * it stays listed.
+ * Container, VM and Kubernetes networks (Docker, libvirt, Hyper-V, macOS's
+ * `bridge100`+, kube-proxy's `kube-ipvs0`, Calico's `tunl0`, ...) have private
+ * addresses only this machine reaches. A host bridge such as `br0` or
+ * Proxmox's `vmbr0` carries the LAN address, so it stays listed.
  */
 const VIRTUAL_INTERFACE =
-  /^(docker|br-|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|lxcbr|lxdbr|bridge1\d\d)/;
+  /^(docker|br-|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge1\d\d)/;
 
 /**
  * systemd-nspawn's `ve-*`/`vz-*` and NixOS containers' `vb-*` name host-side
@@ -162,7 +162,13 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const tailnet = yield* TailnetNode.TailnetNode;
 
+  let boundCaptureSeq = 0;
+  let latestBoundCapture: {
+    readonly seq: number;
+    readonly endpoints: ReadonlyArray<ServerDirectEndpoint>;
+  } | null = null;
   const resolve = Effect.fn("DirectEndpoints.resolve")(function* () {
+    const captureSeq = ++boundCaptureSeq;
     const interfaces = NodeOS.networkInterfaces();
     const isolatedBridges =
       platform === "linux" && isWildcardHost(config.host)
@@ -170,22 +176,23 @@ export const make = Effect.gen(function* () {
             Effect.provideService(FileSystem.FileSystem, fileSystem),
           )
         : undefined;
-    const endpoints = [
-      ...resolveBoundEndpoints({
-        platform,
-        host: config.host,
-        port: config.port,
-        interfaces,
-        ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
-      }),
-    ];
+    const bound = resolveBoundEndpoints({
+      platform,
+      host: config.host,
+      port: config.port,
+      interfaces,
+      ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
+    });
+    // Order by interface capture time so a slower bridge check cannot regress a newer sample.
+    const endpoints =
+      latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
+        ? latestBoundCapture.endpoints
+        : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
     const builtIn = tailnetDirectEndpoint(yield* tailnet.current);
-    if (
-      builtIn !== undefined &&
-      !endpoints.some((endpoint) => endpoint.httpBaseUrl === builtIn.httpBaseUrl)
-    )
-      endpoints.push(builtIn);
-    return endpoints;
+    return builtIn === undefined ||
+      endpoints.some((endpoint) => endpoint.httpBaseUrl === builtIn.httpBaseUrl)
+      ? endpoints
+      : [...endpoints, builtIn];
   });
 
   return DirectEndpoints.of({

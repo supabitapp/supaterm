@@ -1,16 +1,18 @@
+import { useActiveNewTask } from "../../../state/active-new-task";
 import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-order";
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
-import { useDeviceType } from "../../../native/native-layout-metrics";
 import {
   NAVIGATION_TAB_ICONS,
   WORKSPACE_TAB_LABELS,
   useNavigationTabOrder,
   useHiddenNavigationTabs,
 } from "./navigation-tabs";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-import { useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
+import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useGT, useMessages } from "gt-react-native";
 
 const PULL_REQUEST_ICON = require("../../../../modules/supaterm-native-controls/ios/Resources/Icons/pull-request.png");
@@ -59,24 +61,41 @@ export function WorkspaceTabToolbarButtons() {
   );
 }
 
+/** iPhone composes from its tab bar, so only larger screens put New chat in a page's header. */
+export function useSectionHeaderCompose() {
+  const gt = useGT();
+  const workspace = useWorkspaceTabControls();
+  const { startNewTask } = useAdaptiveWorkspaceLayout();
+  const deviceType = useDeviceType();
+  const sidebarTabs = useSidebarWorkspaceTabs();
+  const floatingTabs = useFloatingWorkspaceTabs();
+  const activeNewTask = useActiveNewTask();
+  return workspace &&
+    deviceType !== "phone" &&
+    sidebarTabs !== "picker" &&
+    !floatingTabs &&
+    activeNewTask === null
+    ? ({ label: gt`New chat`, onPress: startNewTask } as const)
+    : null;
+}
+
 export function WorkspaceSectionToolbar({
-  onNewTask,
   showCompose = true,
 }: {
-  readonly onNewTask: () => void;
   readonly showCompose?: boolean;
 }) {
-  const gt = useGT();
   const sidebarTabs = useSidebarWorkspaceTabs();
-  const deviceType = useDeviceType();
+  const compose = useSectionHeaderCompose();
   return (
     <>
-      {showCompose && sidebarTabs !== "picker" && deviceType !== "duo-unfolded" ? (
+      {showCompose && compose !== null ? (
         <Toolbar placement="right">
           <Toolbar.Button
-            accessibilityLabel={gt`New chat`}
+            identifier="workspace-compose"
+            accessibilityLabel={compose.label}
             icon="square.and.pencil"
-            onPress={onNewTask}
+            onPress={compose.onPress}
+            separateBackground
           />
         </Toolbar>
       ) : null}

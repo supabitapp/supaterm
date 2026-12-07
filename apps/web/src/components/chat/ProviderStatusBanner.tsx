@@ -1,16 +1,23 @@
 import {
+  AuthProvidersManageScope,
   type EnvironmentId,
+  isManagedDriverAllowed,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigate } from "@tanstack/react-router";
 import { memo, useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon, XIcon } from "@supaterm/icons";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
+import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { usePresence } from "~/hooks/usePresence";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { T, useGT, msg, useMessages } from "gt-react";
@@ -101,6 +108,17 @@ export function hasProviderSetup(status: ServerProvider): boolean {
   );
 }
 
+/**
+ * What the Welcome page can do for a provider the server can set up: install a CLI that was never
+ * installed, or sign in a signed-out one. Null for every other state, which keeps its usual banner.
+ */
+export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | null {
+  if (!status.installed) return status.setup?.canInstall === true ? "install" : null;
+  return status.auth.status === "unauthenticated" && status.setup?.canAuthenticate === true
+    ? "signIn"
+    : null;
+}
+
 export function getProviderStatusMessage(
   status: ServerProvider,
   resolve: MessageResolver = m,
@@ -151,7 +169,11 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     liveStatus && getProviderStatusBannerKey(liveStatus) !== null ? liveStatus : null,
   );
   const status = presence.value;
+  const navigate = useNavigate();
+  const { environments } = useEnvironments();
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
+  // Welcome refuses Set up without this, so the banner offers it only with it.
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     label: gt`Refresh provider status`,
   });
@@ -173,6 +195,69 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   if (!status) return null;
 
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  const setup = canManageProviders ? welcomeSetupFor(status) : null;
+  // Welcome sets up only its first-class rows; another instance opens its own provider settings.
+  const openSetup = () => {
+    const policy = appAtomRegistry.get(
+      serverEnvironment.configValueAtom(environmentId),
+    )?.managedPolicy;
+    const allowed = (
+      appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? []
+    ).filter((provider) => isManagedDriverAllowed(policy, provider.driver));
+    const instanceId = status.instanceId;
+    if (welcomeGuidesInstance(allowed, instanceId)) {
+      void navigate({
+        to: "/welcome",
+        search: { setup: instanceId },
+        hash: `agents:${environmentId}`,
+      });
+    } else {
+      void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
+    }
+  };
+  if (setup !== null) {
+    const computer =
+      environments.find((environment) => environment.environmentId === environmentId)?.label ??
+      gt`this computer`;
+    return (
+      <div
+        {...presence.props}
+        inert={presence.exiting}
+        className="pointer-events-auto mx-auto w-fit max-w-[calc(100%-2rem)] pt-3 transition-[translate] duration-200 ease-drawer data-enter:starting:-translate-y-1 data-ending-style:-translate-y-1 data-ending-style:duration-150 data-ending-style:ease-in motion-reduce:transition-none"
+      >
+        <Alert role="status" surface="glass" controlAlignment="first-line">
+          <InfoIcon />
+          <AlertTitle>
+            {setup === "install"
+              ? gt`${{ provider: providerName }} is not set up on ${{ computer }}`
+              : gt`${{ provider: providerName }} is not signed in on ${{ computer }}`}
+          </AlertTitle>
+          <AlertDescription>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {setup === "install"
+                  ? gt`Install it and sign in. It takes about a minute.`
+                  : gt`Sign in to use it here.`}
+              </span>
+              <Button size="xs" onClick={openSetup}>
+                {gt`Set up ${{ provider: providerName }}`}
+              </Button>
+            </div>
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              aria-label={gt`Dismiss ${{ provider: providerName }} setup`}
+              onClick={onDismiss}
+              size="icon-xs"
+              variant="ghost-muted"
+            >
+              <XIcon />
+            </Button>
+          </AlertAction>
+        </Alert>
+      </div>
+    );
+  }
   const isUnauthenticated = status.status === "error" && status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
   const title = isUnauthenticated

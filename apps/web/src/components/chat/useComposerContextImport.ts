@@ -11,10 +11,9 @@ import type { ChatComposerProps } from "./ChatComposer";
 import type { ComposerDraftContextRecords } from "../composerContextPresentation";
 import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
 import {
-  changeQuestionAttachmentPreparation,
   countQuestionAttachments,
+  holdQuestionAttachmentPreparation,
   questionAttachmentDraftId,
-  useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
 import type { ChatAttachment, EnvironmentId } from "@supaterm/contracts";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts";
@@ -172,7 +171,7 @@ export function useComposerContextImport(input: {
     record: Extract<ComposerContextRecord, { kind: "image" | "file" }>,
     localId: string,
     sourceEnvironmentId: EnvironmentId,
-    releaseQuestionPreparation: () => void,
+    questionPreparation: ReturnType<typeof holdQuestionAttachmentPreparation> | null,
   ) => {
     const fail = (reason: string) => {
       toastManager.add({
@@ -227,10 +226,8 @@ export function useComposerContextImport(input: {
           }
         : null;
     const ownsAttachment = () => {
-      // Resolving the question clears its preparation slot along with its draft.
-      if (questionAttachmentTarget) {
-        return questionAttachmentTarget in useQuestionAttachmentPreparation.getState().counts;
-      }
+      // Resolving the question or setting its attachments aside ends the slot this holds.
+      if (questionPreparation) return questionPreparation.owns();
       // An annotation can own a screenshot without a separate image chip.
       const draft = getComposerDraft(composerDraftTarget);
       const references = new Set(collectInlineContextIds(draft?.prompt ?? ""));
@@ -261,7 +258,7 @@ export function useComposerContextImport(input: {
       fail(m(msg("The attachment limit has been reached.")));
       return;
     }
-    releaseQuestionPreparation();
+    questionPreparation?.release();
     if (stagedImage) {
       const image = { ...stagedImage, previewUrl: URL.createObjectURL(file) };
       const accepted = addComposerDraftImages(attachmentDraftTarget, [image], {
@@ -303,24 +300,16 @@ export function useComposerContextImport(input: {
     const importTargetKey = attachmentTargetKey;
     pendingDraftWork.begin(importTargetKey);
     const releaseRequests = questionRequests ? appAtomRegistry.mount(questionRequests) : undefined;
-    let preparingQuestion = questionAttachmentTarget !== null;
-    if (questionAttachmentTarget) changeQuestionAttachmentPreparation(questionAttachmentTarget, 1);
-    const releaseQuestionPreparation = () => {
-      if (questionAttachmentTarget && preparingQuestion) {
-        preparingQuestion = false;
-        changeQuestionAttachmentPreparation(questionAttachmentTarget, -1);
-      }
-    };
-    await runAttachmentImport(
-      record,
-      localId,
-      sourceEnvironmentId,
-      releaseQuestionPreparation,
-    ).finally(() => {
-      releaseQuestionPreparation();
-      releaseRequests?.();
-      pendingDraftWork.end(importTargetKey);
-    });
+    const questionPreparation = questionAttachmentTarget
+      ? holdQuestionAttachmentPreparation(questionAttachmentTarget)
+      : null;
+    await runAttachmentImport(record, localId, sourceEnvironmentId, questionPreparation).finally(
+      () => {
+        questionPreparation?.release();
+        releaseRequests?.();
+        pendingDraftWork.end(importTargetKey);
+      },
+    );
   };
   const importContextRecords = (
     records: ReadonlyArray<ComposerContextRecord>,

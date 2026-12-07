@@ -2505,7 +2505,6 @@
   "9e0bfb0117e752dd": "The environment URL is invalid.",
   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
-  "91944040850cf263": "Environment label cannot be empty.",
   "aa293fc224a8e8e5": "This route's token was paired over an encrypted connection and can't move to this address. Pair again at the new address.",
   "c4f84fd62c8d2939": "The SSH target belongs to a different environment.",
   "f0d1a3ad1f6a872f": [
@@ -2533,7 +2532,6 @@
     ", which is already saved. Add it as a route from that environment's settings instead."
   ],
   "dbd54874f8c4c135": "The route order must list every saved route once.",
-  "dc4463ce3e5e33ca": "Only local environments can reset their label.",
   "35ae3cbd471897be": ["Connection profile ", ["connectionId"], " is not a bearer connection."],
   "da5aa1c1c5cb3638": ["Connection profile ", ["connectionId"], " is not an SSH connection."],
   "98221e86b713e652": "Checking…",
@@ -3311,7 +3309,6 @@
   "89e943b7b71b1bef": "This connection does not have access to diagnostics and usage.",
   "9f57a1daf0a75a15": "Session history and sign-in",
   "a8c1a1e41c6653b5": "Usage database and Go key",
-  "a3bf51268bc1a6eb": "Conversation history",
   "38d3b175ee996092": "Account usage from Cursor",
   "991b6ef93df44316": "Session history",
   "ffe2543835965fb9": ["Updating ", ["provider"], "…"],
@@ -6501,15 +6498,22 @@
   "6f84ddbca3a40eed": "Copy diagnostics",
   "30da3cd3e5597bc9": "What to try",
   "0252bf89fc49c890": "Off",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "d734ec025f671cd8": "Update Supaterm on this environment to rename it.",
+  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
+  "e5998552f8cae195": "Could not rename environment",
+  "65efd09bc8d2273f": "The environment could not be renamed.",
   "77002829b26bf5da": "Could not update environment",
   "cd6d6c0e481568bc": "The environment could not be updated.",
   "4bd35765a78a3771": ["Manage ", ["environment"]],
   "561f8e3097bf9636": ["Collapse details for ", ["environment"]],
   "e3bd74271920fc48": ["Expand details for ", ["environment"]],
   "4d740e0fd35a516f": ["Retrying · attempt ", ["attempt"]],
+  "5ad6230195833b32": ["Unpin ", ["environment"]],
+  "d386d27d93fd803a": ["Pin ", ["environment"]],
   "607d719bf7cd6933": ["Enable ", ["environment"]],
-  "4511b9ef8154582f": "Label",
-  "85ef3a0deeaf2ece": "My MacBook",
+  "9d0f5d6c8c263c00": "Name",
+  "d9b307729a2ddeaf": "Machine name",
   "ab72d114d0d156a9": "Save",
   "e5d7d7bfda837f88": "Reconnect environment",
   "c799e4f42463451c": "Remove environment",
@@ -6542,6 +6546,8 @@
   "b39cfcc77695cca9": "Or enter it",
   "5aecefdf7630f733": "Tap to scan",
   "5883004554464d02": "Close environments",
+  "3f48a92617b7e6ce": "Pinned",
+  "f505b62311ba6476": "Other environments",
   "231ebd12f91c2ba1": "Retry now",
   "710b4429b8e77959": "You are offline",
   "cb9df5ba8a245f8d": ["Connecting to ", ["environment"], "..."],
@@ -6942,8 +6948,39 @@
   "b83a9ffc0a675075": "Marked as Done",
   "0644229de0bdfe32": "Snoozed",
   "bb92c9a3a1d69bb8": "Unpinned",
+  "cfa5f01a2eed3f3e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Marked ", ["count"], " thread as Done"],
+        "other": ["Marked ", ["count"], " threads as Done"]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Snoozed ", ["count"], " thread"],
+        "other": ["Snoozed ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unpinned ", ["count"], " thread"],
+        "other": ["Unpinned ", ["count"], " threads"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Undo",
   "f046283284b14165": "Opens environment settings",
+  "eef86042b35e9374": "Select threads",
   "568f8b18dba671fd": "Grouping",
   "c690eb4cecfe1ee0": "Show threads from every environment",
   "4879127f0e80fe9e": "Hide offline environments",
@@ -6979,7 +7016,6 @@
   "aaf8d3347f250eb2": "Could not delete thread",
   "042a75e0f623e8e4": "This environment is still connecting. Try again once it is connected.",
   "1bc98082547bea7b": "This thread is working. Interrupt it first, then try again.",
-  "c81f48a1488d2e78": "Delete thread?",
   "85873c8f84382c53": [
     "“",
     ["title"],
@@ -7007,10 +7043,11 @@
       }
     ]
   ],
+  "c81f48a1488d2e78": "Delete thread?",
   "b380e2b9067dce82": "Delete",
+  "d1d4186f433d5161": "Could not restore snooze",
   "62665fcc9d0035d5": "Could not undo unpin",
   "d14d506ad4587446": "Could not undo marking as Done",
-  "d1d4186f433d5161": "Could not restore snooze",
   "94a3b12ed12fc440": "The thread could not be snoozed.",
   "094a9abda77d1989": "Could not undo thread action",
   "1afc6188772d29dd": "Could not snooze thread",
@@ -7039,6 +7076,136 @@
   "97be0bc26acbaf9b": "Could not move thread",
   "0035c2e07b3d465c": "Connect to this environment to arrange its threads.",
   "a43197fc01c3931b": "The thread could not be moved.",
+  "ff2be0a10ee97cdd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not mark ", ["count"], " thread as Done"],
+        "other": ["Could not mark ", ["count"], " threads as Done"]
+      }
+    ]
+  ],
+  "391d9bdbbf456e1c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not reopen ", ["count"], " thread"],
+        "other": ["Could not reopen ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not snooze ", ["count"], " thread"],
+        "other": ["Could not snooze ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not wake ", ["count"], " thread"],
+        "other": ["Could not wake ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not pin ", ["count"], " thread"],
+        "other": ["Could not pin ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not unpin ", ["count"], " thread"],
+        "other": ["Could not unpin ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not regenerate ", ["count"], " title"],
+        "other": ["Could not regenerate ", ["count"], " titles"]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "The thread could not be marked unread.",
+  "4c0c891c91aca1dd": "Could not mark thread unread",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not mark ", ["count"], " thread unread"],
+        "other": ["Could not mark ", ["count"], " threads unread"]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not archive ", ["count"], " thread"],
+        "other": ["Could not archive ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete ", ["count"], " thread?"],
+        "other": ["Delete ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "This ",
+          ["count"],
+          " thread will be permanently deleted, including its terminal history."
+        ],
+        "other": [
+          "These ",
+          ["count"],
+          " threads will be permanently deleted, including their terminal history."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not delete ", ["count"], " thread"],
+        "other": ["Could not delete ", ["count"], " threads"]
+      }
+    ]
+  ],
   "ec7b0cdfbad3781b": "Recent searches",
   "864ca44018ff0359": "Clear search history",
   "4b1d10bc052bf149": "Loading threads...",
@@ -8911,6 +9078,8 @@
   "5b68f2a1bcbe1ed0": ["Already up to date on ", ["version"], "."],
   "56a8ce1ec65b9995": ["Updated to ", ["version"], "."],
   "4b600395ccdec9fc": "Connection",
+  "58781dc210c29b9b": "Pin",
+  "7e5ae6b7615b70f6": "Pinned environments come first in environment pickers.",
   "3506f333d9e42368": "This connection does not have permission to manage the environment.",
   "a15257510a1a91f5": "You are up to date.",
   "cc6d88f9820517a8": "Update the desktop app on this machine.",
@@ -8947,6 +9116,9 @@
   "e36ec1053d6d6d48": "Steer",
   "4f45df35356752d3": "Your message reaches the agent right away, changing what it is working on.",
   "c6b68b5251170cac": "While the agent is running",
+  "5963543c7c6a2c47": "Feedback",
+  "b5db608b982cf547": "Streaming haptics",
+  "83b0225b2d79b155": "Vibrate while replies stream in.",
   "009cca2f3dd7fb4d": "Chat",
   "c44d11fba59128ae": [
     "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold ",
@@ -9627,6 +9799,10 @@
   "70e10e8240b25752": "steer",
   "29af836a9813fd87": "while the agent is running",
   "3a46ffd9496b2037": "slash menu",
+  "d10ff70f121a7296": "haptics",
+  "b81bb062c27f461b": "streaming haptics",
+  "a1c25237e923958d": "vibration",
+  "0a118e17be80ac33": "vibrate",
   "56dd442cf27bf0b9": "archive",
   "298e2b4f7b736140": "archived",
   "7ad97e99a67c320a": "restore",
@@ -9758,6 +9934,10 @@
   "a931b140eb11a189": "Exited",
   "3dd825618f648e2b": "Error",
   "d541200967925ba0": "Not started",
+  "9ce481a7fc9fd402": "Start another shell for this thread",
+  "36e611becc48c0fc": "No project scripts",
+  "e4cc0c9d2dab4b7a": "This project has no saved scripts yet",
+  "e656320ba55dca04": "Terminal",
   "d8253f319a36de54": "ChatGPT token sharing is active",
   "38686ba99bc82e59": "ChatGPT sharing is on",
   "7aa72bb35c3ece19": "Eligible usage uses your ChatGPT plan. Credit settings and limits are managed in ChatGPT.",
@@ -10012,6 +10192,8 @@
   "a61622d82b10ffb3": "remote",
   "547a3a91cd5fb1ea": "default",
   "63017a5a1c6eb4e8": "Offline",
+  "3b4b7b3a42fdd919": ["Unpin ", ["title"]],
+  "d026e4c5624bd14c": ["Pin ", ["title"]],
   "49c9b8a07b7e7cf2": ["Hide connection details for ", ["title"]],
   "c13537d20c3ff6a9": ["Show connection details for ", ["title"]],
   "25182e5ca205e3b4": "Reconnect now",
@@ -10410,6 +10592,8 @@
   "ded43a280aed9f20": "Open thread",
   "5097fdc4275cdf52": "Automation",
   "7635dd64bbbe10ec": "Open automation",
+  "9971ae2cae1008af": "Checking status",
+  "040125bbae5057f0": "Not a repo",
   "8731715f1dd2fde8": "Detached HEAD",
   "a788b88c997a29aa": "Git unavailable",
   "776aa8e1314f266d": "This workspace is not a git repository.",
@@ -10439,6 +10623,18 @@
   ],
   "cf20397fb465d00d": "Choose a feature branch",
   "94518658fce7d46b": "Switch branches before publishing changes from this draft.",
+  "b5140c5243da2f01": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Linked change requests",
+        "mr": "Linked merge requests",
+        "other": "Linked pull requests"
+      }
+    ]
+  ],
+  "62f99ca5873199c0": [["open"], " open · ", ["linked"], " linked"],
   "71c90c732af1b506": "Git controls",
   "84d24bf68d37e3e5": "Repository worktrees",
   "724655f2f371ad8d": "Turn diffs",
@@ -10448,12 +10644,8 @@
   "40676cb9dd979252": "More",
   "2a91e070e09c10f2": "Commit, branches, repositories",
   "0bd50ddaa62021e1": "Commit, files, branches",
-  "9971ae2cae1008af": "Checking status",
-  "040125bbae5057f0": "Not a repo",
-  "e656320ba55dca04": "Terminal",
-  "36e611becc48c0fc": "No project scripts",
-  "e4cc0c9d2dab4b7a": "This project has no saved scripts yet",
-  "9ce481a7fc9fd402": "Start another shell for this thread",
+  "2a2fa55f8a6965af": "Goal objective",
+  "a49ef781dc54ea85": "Copy goal",
   "f98692d4248cd7c5": "Could not make it a normal thread",
   "54636ba8f7b5d514": "This thread was moved here over a limited link",
   "e12d120334726a46": [
@@ -10495,6 +10687,39 @@
   "8f9d7e25b9257659": "Retry audio",
   "7304ce075cc49112": "Play audio",
   "470e06009bb38fb8": "Unavailable · tap play to retry",
+  "9b51a3499fc09585": "Custom…",
+  "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
+  "99cbf753ce538d91": ["Mark as Done (", ["count"], ")"],
+  "bb5967a8aebdb519": "Mark as Done",
+  "a76c1ee30b2b2dc7": ["Reopen (", ["count"], ")"],
+  "9880288bddc83b5a": ["Archive (", ["count"], ")"],
+  "d49a2e7210b8429e": "Archive",
+  "09c559484f1464e3": ["Snooze (", ["count"], ")"],
+  "ac0e7f48d9a9bd7e": "Snooze",
+  "28fac855eaafbc19": ["Wake (", ["count"], ")"],
+  "9a51a5f0242574c1": "Wake",
+  "cf2eb95127c7b368": ["Pin (", ["count"], ")"],
+  "a0e3354bdf2fe7d5": "Pin",
+  "b94750dcbef2bb4d": ["Unpin (", ["count"], ")"],
+  "08a29ac62ed7b44d": "Unpin",
+  "d5c00487eb087c4c": ["Regenerate titles (", ["count"], ")"],
+  "d16419640330f989": "Regenerate titles",
+  "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
+  "9d28d58651b90271": "Mark unread",
+  "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
+  "52bae2226f9ab016": "Delete",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected"],
+        "other": [["count"], " selected"]
+      }
+    ]
+  ],
+  "80573729671bc914": "Cancel selection",
+  "6f083128b9828423": "Deselect all",
   "b3aaece85b792759": "Markdown image",
   "9fe86c1eda93d28b": ["Image unavailable. ", ["detail"]],
   "280c97ea2a4db41e": "Loading image…",
@@ -10502,18 +10727,6 @@
   "5576fbfe6ee82d77": "Loading threads…",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "de4527462589ccca": ["No threads in ", ["project"]],
-  "b5140c5243da2f01": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Linked change requests",
-        "mr": "Linked merge requests",
-        "other": "Linked pull requests"
-      }
-    ]
-  ],
-  "62f99ca5873199c0": [["open"], " open · ", ["linked"], " linked"],
   "62c7726581979402": [
     [
       "term",
@@ -10604,8 +10817,6 @@
       }
     ]
   ],
-  "de533f3b7a625f7b": "Model unavailable",
-  "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
   "3affeaee1763fbcb": "Favorites",
   "54bdc16bbea3485e": "All choices",
   "9102cb0042528fe0": "Runtime",
@@ -10620,12 +10831,10 @@
   "c5d0d5f1f2266b17": "Find a model",
   "cd31d4062208981f": "All providers",
   "fd0e3dabf28f6c06": "Thread settings",
-  "92482884b20a2264": "Cancel thread settings",
+  "172840d0f1bef435": "Close thread settings",
   "686ff5c5493e3e5b": "Model filters",
   "056a7d2d40da10d3": "Favorites only",
   "3810eda57e4cf9bb": "Show legacy models",
-  "6981a79a41fb2188": "Save",
-  "58ca2fa0558f5710": "Done",
   "44e006e05711cd76": "Option",
   "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "Delete side chat",
@@ -10735,6 +10944,7 @@
     ]
   ],
   "17b875b68b15c9d7": "Scroll to end",
+  "8a4854e7c82b6069": "Shows the goal objective and usage",
   "54749e4dbf685fcb": "Reconnecting…",
   "20973d6691a119af": "Retrying connection…",
   "fc316c5cb7f4a88f": ["Failed to connect to ", ["environmentLabel"], ": ", ["connectionError"]],
@@ -10787,10 +10997,7 @@
   "9842880493c5d4b3": "Waiting",
   "ceaaa8a697aee9fd": "Goal",
   "4ba1f8fb7f891cc3": "Ready",
-  "bb5967a8aebdb519": "Mark as Done",
-  "52bae2226f9ab016": "Delete",
   "b4ed06cfd051c3f4": "Wake thread",
-  "d49a2e7210b8429e": "Archive",
   "ea787f86d6102a07": "Active",
   "9a31e58c08c70b10": [
     [
@@ -10889,26 +11096,20 @@
   "70989c70aca57392": "Unsent",
   "2901319785f41e37": ["Discard ", ["title"]],
   "9391c14f43d2300f": "Waiting to sync",
-  "9b51a3499fc09585": "Custom…",
   "44cce1ae2a0c6181": "Arrange threads…",
-  "08a29ac62ed7b44d": "Unpin",
-  "a0e3354bdf2fe7d5": "Pin",
   "b7d0e73a3e333844": "Automatic completion",
   "b342eb56e62beedd": "Follow settings",
   "6713ce77e80095b8": "Never",
   "675a7f43fe2f3eea": "Rename",
-  "9d28d58651b90271": "Mark unread",
   "be9c6f9e4e9bd781": "Turn into project",
+  "48be2e3b88eaa9d1": "Select",
   "646a8bc95b317f8c": "Copy thread",
   "90b4f7b247511d54": "Copy thread ID",
-  "ac0e7f48d9a9bd7e": "Snooze",
   "76381aba1fa60acd": "Try copying this thread again.",
-  "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "b824dc7196e552ef": ["Archive ", ["title"]],
   "7be1251d1dca9a19": "Opens the thread. Swipe left for the archive action.",
   "efa198520bc8e843": "Opens the thread. Swipe left for archive and snooze actions.",
   "15261d0bfcaedaa1": ["Wake ", ["title"], " now"],
-  "9a51a5f0242574c1": "Wake",
   "6f2f003211550e13": "Opens the thread. Swipe left for the wake action.",
   "430dd2792df00940": "Opens the thread. Swipe left for wake and done actions.",
   "27d2e730321e3af4": ["Reopen ", ["title"]],
@@ -10920,6 +11121,8 @@
   "a1bba3394c6ac0ad": "Opens the thread. Swipe left for done and snooze actions.",
   "b457763e63509c34": ["Choose when to snooze ", ["title"]],
   "898d04352debc06e": "Opens the thread",
+  "aee6ee218f9a6d73": "Deselects this thread.",
+  "7e2ae05570ad9a39": "Selects this thread.",
   "a94f4f487f873c7c": "Draft",
   "79e1c2414afe8ab5": "Sends on reconnect",
   "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],
@@ -11601,7 +11804,6 @@
   "cc6d02876c26af67": "Cancel commit",
   "ee97d9388a5da031": "Commit message",
   "dd905a924a0fe461": "Describe your changes…",
-  "6f083128b9828423": "Deselect all",
   "cfcc3d020c77e1bb": "Select all",
   "17ba2250d62892e7": "Commit on a new branch",
   "7842a9e016fbdf50": "You’re on the default branch. You can create a new branch when committing.",

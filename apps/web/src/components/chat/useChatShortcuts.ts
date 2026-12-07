@@ -73,11 +73,11 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     return false;
   });
   const typeToFocusComposer = useEffectEvent((event: KeyboardEvent) => {
+    if (!shouldTypeToFocusComposer(event)) return false;
     const context = input.getShortcutContext(event.target);
     if (
       context.terminalFocus ||
       context.modelPickerOpen ||
-      !shouldTypeToFocusComposer(event) ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true
     ) {
       return false;

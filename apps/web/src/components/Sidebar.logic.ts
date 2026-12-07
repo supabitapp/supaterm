@@ -26,6 +26,7 @@ import {
   type ThreadSnoozeShell,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import {
+  activeOrderKeyAt,
   getThreadSortTimestamp,
   planPinnedReorder,
   sortThreads,
@@ -326,9 +327,11 @@ type SidebarThreadDropPlan =
       readonly orderKey: string | undefined;
       readonly extraAssignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>;
     }
-  /** Into the time-ordered inbox: the drop has no placement to write. */
+  /** Into the inbox. A null order is the time-ordered inbox, with no placement to write. */
   | {
       readonly kind: "move-active";
+      readonly order: readonly string[] | null;
+      readonly assignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>;
       readonly unpin: boolean;
       readonly reopen: boolean;
       readonly unsnooze: boolean;
@@ -407,7 +410,10 @@ export function planSidebarThreadDrop(input: {
   readonly target: SidebarDropTarget;
   readonly pinnedOrder: readonly string[];
   readonly pinnedKeysById: ReadonlyMap<string, string | null | undefined>;
-  readonly reorderableKeys?: ReadonlySet<string>;
+  readonly reorderableKeys: ReadonlySet<string>;
+  readonly activeOrder: readonly string[];
+  readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
+  readonly activeTimeOrdered?: boolean;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -417,7 +423,9 @@ export function planSidebarThreadDrop(input: {
     target,
     pinnedOrder,
     pinnedKeysById,
-    reorderableKeys,
+    reorderableKeys: writable,
+    activeOrder,
+    activeKeysById,
   } = input;
   if (activeSection === "working") return { kind: "none" };
   if (input.supportsMarkDone === false && (target.section === "done" || activeDone)) {
@@ -426,14 +434,15 @@ export function planSidebarThreadDrop(input: {
   const arrange = (
     order: readonly string[],
     keysById: ReadonlyMap<string, string | null | undefined>,
-    writable: ReadonlySet<string> | undefined,
   ) => {
-    if (!writable) return planPinnedReorder({ orderedIds: order, keysById, movedId: activeKey });
     if (!writable.has(activeKey)) return null;
     const assignments = planPinnedReorder({
       orderedIds: order.filter((key) => writable.has(key) || keysById.get(key) != null),
       keysById,
       movedId: activeKey,
+      writableIds: writable,
+      // Leave space above the first Active row for future returns.
+      topKey: target.section === "active" ? activeOrderKeyAt(Date.now()) : null,
     });
     if (assignments.some(({ id }) => !writable.has(id))) return null;
     // Keyless pinned rows sort after keyed rows, so a row materialized after a frozen keyless row
@@ -447,17 +456,40 @@ export function planSidebarThreadDrop(input: {
     return assignments;
   };
   switch (target.section) {
-    case "active":
-      // Like the done tail: threads can enter the time-ordered inbox, but
-      // not be arranged inside it.
-      return activeSection === "active"
-        ? { kind: "none" }
-        : {
-            kind: "move-active",
-            unpin: activePinned,
-            reopen: activeDone,
-            unsnooze: activeSection === "snoozed",
-          };
+    case "active": {
+      if (input.activeTimeOrdered) {
+        // Grouped by project, the inbox stays time-ordered: threads can enter it, not be
+        // arranged inside it.
+        return activeSection === "active"
+          ? { kind: "none" }
+          : {
+              kind: "move-active",
+              order: null,
+              assignments: [],
+              unpin: activePinned,
+              reopen: activeDone,
+              unsnooze: activeSection === "snoozed",
+            };
+      }
+      const order = target.activeOrder;
+      if (
+        activeSection === "active" &&
+        order.length === activeOrder.length &&
+        order.every((key, index) => key === activeOrder[index])
+      ) {
+        return { kind: "none" };
+      }
+      const assignments = arrange(order, activeKeysById);
+      if (assignments === null) return { kind: "none" };
+      return {
+        kind: "move-active",
+        order,
+        assignments,
+        unpin: activePinned,
+        reopen: activeDone,
+        unsnooze: activeSection === "snoozed",
+      };
+    }
     case "done":
       return activeSection === "done" ? { kind: "none" } : { kind: "mark-done" };
     case "pinned": {
@@ -469,7 +501,7 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(order, pinnedKeysById, reorderableKeys);
+      const assignments = arrange(order, pinnedKeysById);
       if (assignments === null) return { kind: "none" };
       if (activeSection === "pinned") {
         return assignments.length === 0
@@ -521,6 +553,7 @@ export function applySidebarThreadDrop<
     ...resumed,
     pinnedAt: section === "pinned" ? (thread.pinnedAt ?? now) : null,
     pinOrderKey: section === "pinned" ? (orderKey ?? thread.pinOrderKey) : null,
+    ...(section === "active" && orderKey !== undefined ? { activeOrderKey: orderKey } : {}),
   };
 }
 

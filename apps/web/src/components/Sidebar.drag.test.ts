@@ -228,7 +228,10 @@ describe("sidebar collision detection", () => {
       boundaryTop = 300;
       expect(at(400)).toBe("active");
       expect(at(317)).toBe("active");
-      expect(at(316)).toBe("pinned");
+      // Autoscroll carries the divider past a stationary pointer.
+      for (const rect of rects) rect.top += 10;
+      boundaryTop += 10;
+      expect(at(317)).toBe("pinned");
     },
   );
 });

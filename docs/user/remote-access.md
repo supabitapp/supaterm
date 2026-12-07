@@ -86,6 +86,10 @@ The command pairs and saves the connection in your local desktop app. Run it
 on the receiving machine, outside an SSH session. Manage or remove the saved
 connection in **Settings → Environments**.
 
+## Name your environments
+
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments** (for the machine you are on, its menu in **Settings → Sharing & access**), run `supaterm environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. On mobile, edit **Name** in the environment's details. Connected devices show the new name right away. Run `supaterm environment name --reset` to use the machine's name again.
+
 ## Pair over a LAN or private network
 
 Use direct pairing when the other device can reach the host's network address.

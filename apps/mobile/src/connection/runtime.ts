@@ -38,6 +38,7 @@ const layerProvidedClientConnection = layerSnapshotLoader.pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
       omitKeybindings: true,
+      sparseSettings: true,
       hostPressure: true,
       providerCatalogsOnDemand: true,
       providerCatalogDigests: true,

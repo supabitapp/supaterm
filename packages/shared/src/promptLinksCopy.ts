@@ -11,12 +11,24 @@ import {
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
+export interface PromptLinkFormatOptions {
+  readonly locale?: string | undefined;
+}
+
+function promptLinkErrorMessage(
+  error: PromptLinkError,
+  resolve: M,
+  options?: PromptLinkFormatOptions,
+): string {
   switch (error) {
-    case "prompt-too-long":
+    case "prompt-too-long": {
+      const maxLength = options
+        ? PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString(options.locale)
+        : PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US");
       return resolve(
-        msg`This prompt is longer than ${{ maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US") }} characters, so Supaterm did not open it.`,
+        msg`This prompt is longer than ${{ maxLength }} characters, so Supaterm did not open it.`,
       );
+    }
     case "prompt-only-hidden":
       return resolve(
         msg(
@@ -37,9 +49,10 @@ export function parseNewThreadLink(
   search: string,
   sourceControl: PromptLinkSourceControl,
   resolve: M = mFallback,
+  options?: PromptLinkFormatOptions,
 ): PromptLinkResult<NewThreadLink> {
   return parseNewThreadLinkWith(search, sourceControl, (error) =>
-    promptLinkErrorMessage(error, resolve),
+    promptLinkErrorMessage(error, resolve, options),
   );
 }
 
@@ -47,6 +60,9 @@ export function parseNewThreadLink(
 export function parseThreadLinkPrompt(
   search: string,
   resolve: M = mFallback,
+  options?: PromptLinkFormatOptions,
 ): PromptLinkResult<LinkedPrompt | null> {
-  return parseThreadLinkPromptWith(search, (error) => promptLinkErrorMessage(error, resolve));
+  return parseThreadLinkPromptWith(search, (error) =>
+    promptLinkErrorMessage(error, resolve, options),
+  );
 }

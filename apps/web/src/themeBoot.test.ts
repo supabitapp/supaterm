@@ -126,9 +126,9 @@ function runtimeResolvedAppearance(
   }
 }
 
-const AURORA_DUAL = {
-  id: "aurora",
-  label: "Aurora",
+const ROSEWOOD_DUAL = {
+  id: "rosewood",
+  label: "Rosewood",
   appearance: "light",
   colors: { canvas: "#f8fbff", text: "#10243d", accent: "#5b6cff" },
   variants: { dark: { canvas: "#101827", text: "#eef5ff", accent: "#7c93ff" } },
@@ -176,9 +176,9 @@ describe("index.html boot script", () => {
     {
       name: "a dual-mode custom theme follows the OS",
       storage: {
-        [THEME_STORAGE_KEY]: "aurora",
+        [THEME_STORAGE_KEY]: "rosewood",
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "system",
-        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([AURORA_DUAL]),
+        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([ROSEWOOD_DUAL]),
       },
       prefersDark: true,
     },
@@ -228,19 +228,19 @@ describe("index.html boot script", () => {
     expect(dracula.themeSelected).toBe("true");
     expect(dracula.isDark).toBe(true);
 
-    const aurora = runBootScript({
+    const rosewood = runBootScript({
       storage: {
-        [THEME_STORAGE_KEY]: "aurora",
+        [THEME_STORAGE_KEY]: "rosewood",
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "system",
-        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([AURORA_DUAL]),
+        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([ROSEWOOD_DUAL]),
       },
       prefersDark: true,
     });
-    expect(aurora.themeId).toBe("aurora");
-    expect(aurora.isDark).toBe(true);
-    expect(aurora.backgroundColor).toBe(DEFAULT_DARK_CHROME);
-    expect(aurora.bootVariables["--boot-background"]).toBe(AURORA_DUAL.variants.dark.canvas);
-    expect(aurora.metaContent).toBe(DEFAULT_DARK_CHROME);
+    expect(rosewood.themeId).toBe("rosewood");
+    expect(rosewood.isDark).toBe(true);
+    expect(rosewood.backgroundColor).toBe(DEFAULT_DARK_CHROME);
+    expect(rosewood.bootVariables["--boot-background"]).toBe(ROSEWOOD_DUAL.variants.dark.canvas);
+    expect(rosewood.metaContent).toBe(DEFAULT_DARK_CHROME);
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {

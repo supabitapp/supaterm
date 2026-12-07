@@ -79,6 +79,7 @@ export interface MarkdownSelectionMenuItem {
 
 export interface SelectableMarkdownTextProps {
   readonly markdown: string;
+  readonly userMessage?: boolean;
   readonly textStyle: NativeMarkdownTextStyle;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly preserveSoftBreaks?: boolean;

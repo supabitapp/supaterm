@@ -835,10 +835,15 @@ export function useComposerSend(input: ComposerSendInput) {
         draftReady,
         sameRoute,
       } = await waitBeforeSend(
-        refreshLocalStatus({ environmentId, input: { cwd: activeProject.workspaceRoot } }),
+        refreshLocalStatus({
+          environmentId,
+          input: { cwd: activeProject.workspaceRoot, omitResult: false },
+        }),
       );
       if (!sameRoute || !draftReady) return;
-      if (status._tag === "Success" && !status.value.isRepo) projectIsGitRepo = false;
+      if (status._tag === "Success" && !("omitted" in status.value) && !status.value.isRepo) {
+        projectIsGitRepo = false;
+      }
     }
     const {
       shouldCreateWorktree,

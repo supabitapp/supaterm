@@ -6,6 +6,8 @@ import {
   ChevronsLeftRightIcon,
   EllipsisIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
   RouteIcon,
 } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
@@ -64,6 +66,7 @@ type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
+  onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
   onRemove: (environment: EnvironmentPresentation) => void;
   onAddRoute: (environment: EnvironmentPresentation) => void;
 };
@@ -125,6 +128,7 @@ export function SavedBackendListRow({
   environment,
   removingEnvironmentId,
   onSetEnabled,
+  onSetPinned,
   onRemove,
   onAddRoute,
 }: SavedBackendListRowProps) {
@@ -282,8 +286,13 @@ export function SavedBackendListRow({
         <>
           {renameOpen && (
             <RenameEnvironmentDialog
-              environment={environment}
-              onClose={() => setRenameOpen(false)}
+              open
+              onOpenChange={setRenameOpen}
+              target={{
+                environmentId,
+                label: environment.label,
+                serverConfig: isConnected ? environment.serverConfig : null,
+              }}
             />
           )}
           {diagnosis && diagnosisOpen ? (
@@ -371,6 +380,39 @@ export function SavedBackendListRow({
               className={cn("size-3", permissionsOpen && "rotate-90")}
             />
           </Button>
+          <span className="group/pin inline-flex">
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  disabled={isRemoving}
+                  aria-pressed={environment.pinned}
+                  aria-label={
+                    environment.pinned
+                      ? gt`Unpin ${{ label: environment.label }}`
+                      : gt`Pin ${{ label: environment.label }}`
+                  }
+                  onClick={() => onSetPinned(environmentId, !environment.pinned)}
+                />
+              }
+              label={
+                environment.pinned
+                  ? gt({ context: "verb, unpin an environment" })`Unpin`
+                  : gt({ context: "verb, pin an environment" })`Pin`
+              }
+            >
+              {environment.pinned ? (
+                <>
+                  <PinIcon className="size-3.5 fill-current text-foreground group-hover/pin:hidden" />
+                  <PinOffIcon className="hidden size-3.5 group-hover/pin:block" />
+                </>
+              ) : (
+                <PinIcon className="size-3.5 text-muted-foreground/55 group-hover/env-row:text-muted-foreground group-hover/pin:text-foreground" />
+              )}
+            </SharedTooltipTrigger>
+          </span>
           <SharedTooltipTrigger
             render={
               <Switch
@@ -405,6 +447,12 @@ export function SavedBackendListRow({
               <MenuItem onClick={() => setRenameOpen(true)}>
                 <PencilIcon />
                 <T>Rename…</T>
+              </MenuItem>
+              <MenuItem onClick={() => onSetPinned(environmentId, !environment.pinned)}>
+                {environment.pinned ? <PinOffIcon /> : <PinIcon />}
+                {environment.pinned
+                  ? gt({ context: "verb, unpin an environment" })`Unpin`
+                  : gt({ context: "verb, pin an environment" })`Pin`}
               </MenuItem>
               <EnvironmentIconMenu
                 environmentId={environmentId}
