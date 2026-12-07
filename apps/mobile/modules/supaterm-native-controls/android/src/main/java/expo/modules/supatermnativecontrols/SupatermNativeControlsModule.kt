@@ -134,7 +134,11 @@ class SupatermNativeControlsModule : Module() {
 
 private const val EXTRA_LAUNCH_INTENT_CONSUMED = "com.supaterm.mobile.LAUNCH_INTENT_CONSUMED"
 
-internal fun isConsumableLaunchIntent(action: String?, dataString: String?, kind: String): Boolean = when (kind) {
+internal fun isConsumableLaunchIntent(
+  action: String?,
+  dataString: String?,
+  kind: String
+): Boolean = when (kind) {
   "url" -> {
     val host = dataString?.let { Uri.parse(it).host }
     dataString != null &&

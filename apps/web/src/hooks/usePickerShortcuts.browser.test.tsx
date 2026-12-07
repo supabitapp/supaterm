@@ -6,14 +6,25 @@ import {
   DEFAULT_RESOLVED_KEYBINDINGS,
 } from "@supaterm/shared/keybindings";
 
+import { useCommandPalettePopupMount } from "~/commandPaletteStore";
+
 import { usePickerShortcuts } from "./usePickerShortcuts";
 
 vi.mock("~/env", () => ({ isElectron: true }));
 
-function Picker(props: Parameters<typeof usePickerShortcuts<string>>[0]) {
+function CommandPalettePopup() {
+  useCommandPalettePopupMount();
+  return null;
+}
+
+function Picker({
+  paletteOpen,
+  ...props
+}: Parameters<typeof usePickerShortcuts<string>>[0] & { paletteOpen?: boolean }) {
   const labels = usePickerShortcuts(props);
   return (
     <div>
+      {paletteOpen ? <CommandPalettePopup /> : null}
       <input aria-label="Search projects" />
       {props.fixedChoice ? (
         <div>
@@ -108,9 +119,7 @@ describe.each(["project", "host", "branch"] as const)("%s picker shortcuts", (pi
     press("1", { metaKey: false });
     press("1", { repeat: true });
     press("1", { isComposing: true });
-    const palette = document.createElement("div");
-    palette.setAttribute("data-command-palette", "");
-    screen.container.append(palette);
+    await renderPicker({ picker, paletteOpen: true });
     expect(press("1").defaultPrevented).toBe(false);
     expect(select).not.toHaveBeenCalled();
   });
