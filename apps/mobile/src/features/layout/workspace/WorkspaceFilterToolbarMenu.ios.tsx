@@ -24,6 +24,7 @@ export function workspaceFilterToolbarMenu(filterMenu: WorkspaceFilterMenu) {
             {action.subactions.map((subaction) => (
               <Toolbar.MenuAction
                 key={subaction.id ?? subaction.title}
+                icon={subaction.image}
                 disabled={subaction.attributes?.disabled}
                 destructive={subaction.attributes?.destructive}
                 isOn={subaction.state === "on"}
@@ -37,6 +38,7 @@ export function workspaceFilterToolbarMenu(filterMenu: WorkspaceFilterMenu) {
         ) : (
           <Toolbar.MenuAction
             key={action.id ?? action.title}
+            icon={action.image}
             disabled={action.attributes?.disabled}
             destructive={action.attributes?.destructive}
             isOn={action.state === "on"}
