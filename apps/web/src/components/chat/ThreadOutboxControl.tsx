@@ -8,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
-import { newThreadId } from "../../lib/utils";
+import { cn, newThreadId } from "../../lib/utils";
 import {
   DraftId,
   restoreFailedBackgroundDraftThread,
@@ -28,6 +28,8 @@ import { ComposerBanner, type ComposerBannerVariant } from "./ComposerBanner";
 import { resolveThreadOutboxStatus, type ThreadOutboxStatus } from "./ThreadOutboxControl.logic";
 import { useThreadOutboxVisibility } from "./useThreadOutboxVisibility";
 import { formatVoiceDuration } from "../../speech/formatVoiceDuration";
+import { AnimatedHeight } from "../AnimatedHeight";
+import { useDiscardExits } from "./useDiscardExits";
 
 const STATUS_HEADERS = {
   failed: {
@@ -69,8 +71,13 @@ export function ThreadOutboxControl({
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const deliverable = useAtomValue(threadOutboxDeliverableAtom(props.environmentId));
+  const {
+    listRef: outboxListRef,
+    actionable,
+    ...exits
+  } = useDiscardExits(pending, pending, (entry) => entry.id);
   const status = resolveThreadOutboxStatus({
-    head: pending[0],
+    head: actionable[0],
     editingMessageId: props.editingMessageId,
     deliverable,
     isSending: webThreadOutbox.isSending,
@@ -92,13 +99,14 @@ export function ThreadOutboxControl({
       setError(cause instanceof Error ? cause.message : gt`Could not update the pending message.`);
     }
     setBusy(false);
+    return result._tag !== "Failure";
   }
 
   // Takes the key while the last message is mid-send rather than editing an
   // older one.
   useImperativeHandle(ref, () => ({
     editLatest(repeat) {
-      const latest = pending.at(-1);
+      const latest = actionable.at(-1);
       if (!latest) return false;
       if (!repeat && !busy && canEditEntry(latest)) void act(() => props.onEditMessage(latest));
       return true;
@@ -109,7 +117,7 @@ export function ThreadOutboxControl({
     <ComposerBanner.Drawer open={open}>
       <ComposerBanner.Root
         role="region"
-        aria-label={gt`${plural({ count: pending.length }, { one: part`${{ count: pending.length }} pending message`, other: part`${{ count: pending.length }} pending messages` })}`}
+        aria-label={gt`${plural({ count: actionable.length }, { one: part`${{ count: actionable.length }} pending message`, other: part`${{ count: actionable.length }} pending messages` })}`}
         variant={header.variant}
       >
         <ComposerBanner.Row>
@@ -117,133 +125,141 @@ export function ThreadOutboxControl({
           <ComposerBanner.Content role="status" className="text-muted-foreground">
             {m(header.label)}
           </ComposerBanner.Content>
-          {pending.length > 1 ? (
+          {actionable.length > 1 ? (
             <ComposerBanner.Actions>
-              <ComposerBanner.Count>{pending.length}</ComposerBanner.Count>
+              <ComposerBanner.Count>{actionable.length}</ComposerBanner.Count>
             </ComposerBanner.Actions>
           ) : null}
         </ComposerBanner.Row>
         <ComposerBanner.Scroll className="max-h-56">
-          <ComposerBanner.Children render={<ol />}>
-            {pending.map((entry) => {
-              const isEditing = props.editingMessageId === entry.id;
-              const deliveryError = webThreadOutbox.isSending(entry.id) ? null : entry.error;
-              return (
-                <ComposerBanner.Row
-                  render={<li />}
-                  key={entry.id}
-                  aria-current={isEditing ? "true" : undefined}
-                  className={isEditing ? "rounded-sm bg-accent text-accent-foreground" : undefined}
-                >
-                  <ComposerBanner.Icon />
-                  <ComposerBanner.Content className="text-foreground/80">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">
-                        {isEditing ? (
-                          <span className="sr-only">
-                            <T>Editing:</T>{" "}
+          <AnimatedHeight animateKey={exits.items.map((entry) => entry.id).join(" ")}>
+            <ComposerBanner.Children render={<ol ref={outboxListRef} />}>
+              {exits.items.map((entry) => {
+                const isEditing = props.editingMessageId === entry.id;
+                const deliveryError = webThreadOutbox.isSending(entry.id) ? null : entry.error;
+                return (
+                  <ComposerBanner.Row
+                    render={<li />}
+                    key={entry.id}
+                    aria-current={isEditing ? "true" : undefined}
+                    {...exits.presence(entry.id)}
+                    className={cn(
+                      "transition-[opacity,scale] duration-150 ease-in motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:scale-[0.98] data-ending-style:opacity-0",
+                      isEditing && "rounded-sm bg-accent text-accent-foreground",
+                    )}
+                  >
+                    <ComposerBanner.Icon />
+                    <ComposerBanner.Content className="text-foreground/80">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          {isEditing ? (
+                            <span className="sr-only">
+                              <T>Editing:</T>{" "}
+                            </span>
+                          ) : null}
+                          {entry.payload.voice
+                            ? gt`Voice message · ${{
+                                duration: formatVoiceDuration(entry.payload.voice.durationMs),
+                              }}`
+                            : replaceComposerContextReferences(
+                                entry.payload.input.message.text,
+                                (reference) => reference.label,
+                              ) || gt`Attachment`}
+                        </span>
+                        {deliveryError ? (
+                          <span className="block text-muted-foreground">{deliveryError}</span>
+                        ) : null}
+                        {entry.payload.localAttachments.length > 0 ? (
+                          <span className="block truncate text-muted-foreground">
+                            {entry.payload.localAttachments
+                              .map((attachment) => attachment.name)
+                              .join(", ")}
                           </span>
                         ) : null}
-                        {entry.payload.voice
-                          ? gt`Voice message · ${{
-                              duration: formatVoiceDuration(entry.payload.voice.durationMs),
-                            }}`
-                          : replaceComposerContextReferences(
-                              entry.payload.input.message.text,
-                              (reference) => reference.label,
-                            ) || gt`Attachment`}
                       </span>
-                      {deliveryError ? (
-                        <span className="block text-muted-foreground">{deliveryError}</span>
+                    </ComposerBanner.Content>
+                    <ComposerBanner.Actions>
+                      {entry.status === "failed" && !isEditing ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => {
+                            void act(async () => {
+                              const threadRef = await replaceThreadOutboxTurn(entry, entry.payload);
+                              if (threadRef)
+                                void navigate({
+                                  to: "/$environmentId/$threadId",
+                                  params: threadRef,
+                                  replace: true,
+                                });
+                            });
+                          }}
+                        >
+                          <T context="verb, sends the message again">Retry</T>
+                        </Button>
                       ) : null}
-                      {entry.payload.localAttachments.length > 0 ? (
-                        <span className="block truncate text-muted-foreground">
-                          {entry.payload.localAttachments
-                            .map((attachment) => attachment.name)
-                            .join(", ")}
-                        </span>
+                      {isEditing ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={gt`Cancel editing pending message`}
+                          disabled={busy}
+                          onClick={() => props.onCancelEdit()}
+                        >
+                          <T>Cancel</T>
+                        </Button>
+                      ) : (
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          aria-label={gt`Edit pending message`}
+                          disabled={busy || !canEditEntry(entry) || props.editingMessageId !== null}
+                          onClick={() => {
+                            void act(() => props.onEditMessage(entry));
+                          }}
+                        >
+                          <PencilIcon />
+                        </Button>
+                      )}
+                      {!isEditing ? (
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          aria-label={gt`Cancel pending message`}
+                          disabled={busy || !canCancelEntry(entry)}
+                          onClick={() => {
+                            void exits.discard(entry, () =>
+                              act(async () => {
+                                await cancelThreadOutboxTurn(entry);
+                                if (entry.payload.draftId) {
+                                  const draftId = DraftId.make(entry.payload.draftId);
+                                  const draft = useComposerDraftStore
+                                    .getState()
+                                    .getDraftSession(draftId);
+                                  if (draft)
+                                    restoreFailedBackgroundDraftThread(
+                                      draftId,
+                                      draft,
+                                      entry.status === "failed" ? newThreadId() : draft.threadId,
+                                    );
+                                  void navigate({ to: "/draft/$draftId", params: { draftId } });
+                                } else if (entry.payload.input.bootstrap?.createThread) {
+                                  void navigate({ to: "/" });
+                                }
+                              }),
+                            );
+                          }}
+                        >
+                          <XIcon />
+                        </Button>
                       ) : null}
-                    </span>
-                  </ComposerBanner.Content>
-                  <ComposerBanner.Actions>
-                    {entry.status === "failed" && !isEditing ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => {
-                          void act(async () => {
-                            const threadRef = await replaceThreadOutboxTurn(entry, entry.payload);
-                            if (threadRef)
-                              void navigate({
-                                to: "/$environmentId/$threadId",
-                                params: threadRef,
-                                replace: true,
-                              });
-                          });
-                        }}
-                      >
-                        <T context="verb, sends the message again">Retry</T>
-                      </Button>
-                    ) : null}
-                    {isEditing ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-label={gt`Cancel editing pending message`}
-                        disabled={busy}
-                        onClick={() => props.onCancelEdit()}
-                      >
-                        <T>Cancel</T>
-                      </Button>
-                    ) : (
-                      <Button
-                        size="icon-xs"
-                        variant="ghost-muted"
-                        aria-label={gt`Edit pending message`}
-                        disabled={busy || !canEditEntry(entry) || props.editingMessageId !== null}
-                        onClick={() => {
-                          void act(() => props.onEditMessage(entry));
-                        }}
-                      >
-                        <PencilIcon />
-                      </Button>
-                    )}
-                    {!isEditing ? (
-                      <Button
-                        size="icon-xs"
-                        variant="ghost-muted"
-                        aria-label={gt`Cancel pending message`}
-                        disabled={busy || !canCancelEntry(entry)}
-                        onClick={() => {
-                          void act(async () => {
-                            await cancelThreadOutboxTurn(entry);
-                            if (entry.payload.draftId) {
-                              const draftId = DraftId.make(entry.payload.draftId);
-                              const draft = useComposerDraftStore
-                                .getState()
-                                .getDraftSession(draftId);
-                              if (draft)
-                                restoreFailedBackgroundDraftThread(
-                                  draftId,
-                                  draft,
-                                  entry.status === "failed" ? newThreadId() : draft.threadId,
-                                );
-                              void navigate({ to: "/draft/$draftId", params: { draftId } });
-                            } else if (entry.payload.input.bootstrap?.createThread) {
-                              void navigate({ to: "/" });
-                            }
-                          });
-                        }}
-                      >
-                        <XIcon />
-                      </Button>
-                    ) : null}
-                  </ComposerBanner.Actions>
-                </ComposerBanner.Row>
-              );
-            })}
-          </ComposerBanner.Children>
+                    </ComposerBanner.Actions>
+                  </ComposerBanner.Row>
+                );
+              })}
+            </ComposerBanner.Children>
+          </AnimatedHeight>
         </ComposerBanner.Scroll>
         {error ? (
           <p role="alert" className="px-2 text-destructive">

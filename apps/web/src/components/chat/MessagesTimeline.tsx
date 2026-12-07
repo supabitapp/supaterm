@@ -159,6 +159,7 @@ import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { FADE_IN_ON_MOUNT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
@@ -1623,7 +1624,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
             <div className="chat-content-lane overflow-x-clip" data-timeline-root="true">
               <WorkLogBlock>
                 {unmatchedPendingApprovals.map((approval) => (
-                  <TimelinePendingApprovalRow key={approval.requestId} approval={approval} />
+                  <div key={approval.requestId} className={FADE_IN_ON_MOUNT}>
+                    <TimelinePendingApprovalRow approval={approval} />
+                  </div>
                 ))}
               </WorkLogBlock>
             </div>
