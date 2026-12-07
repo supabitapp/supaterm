@@ -36,11 +36,13 @@ describe("stored thread row layouts", () => {
     expect(resolveSidebarRowLayout(storedSidebarRowLayout(layout))).toEqual(layout);
   });
 
-  it("keeps name only for the branch and falls back to the default form elsewhere", () => {
-    const layout = resolveSidebarRowLayout({ bottom: ["branch:name", "environment:name"] });
-    expect(storedSidebarRowLayout(layout).bottom).toEqual(
-      expect.arrayContaining(["branch:name", "environment:wide"]),
-    );
+  it("lets only the branch show as name only, and saves the choice", () => {
+    let layout = resolveSidebarRowLayout({});
+    layout = setSidebarRowTokenForm(layout, "branch", "name");
+    layout = setSidebarRowTokenForm(layout, "environment", "name");
+    const stored = storedSidebarRowLayout(layout);
+    expect(stored.bottom).toEqual(expect.arrayContaining(["branch:name", "environment:compact"]));
+    expect(resolveSidebarRowLayout(stored)).toEqual(layout);
   });
 });
 
