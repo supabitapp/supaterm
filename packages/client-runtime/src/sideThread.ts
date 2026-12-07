@@ -2,6 +2,7 @@ import type {
   OrchestrationV2AppThread,
   ScopedThreadRef,
   SideThreadOpenTarget,
+  ThreadId,
 } from "@supaterm/contracts";
 
 import { scopeThreadRef } from "./environment/scoped.ts";
@@ -37,12 +38,17 @@ export interface SideThreadPair {
   readonly childRef: ScopedThreadRef;
 }
 
-/** Every side thread pairs with its parent; null for a thread that opens on its own. */
+/**
+ * Every side thread pairs with its parent; null for a thread that opens on its own. The shell can
+ * leave an idle subagent out; without one, it pairs with the parent that recorded it, if known.
+ */
 export function sideThreadPairOf(
   threadRef: ScopedThreadRef,
   thread: Parameters<typeof sideThreadKindOf>[0],
+  recordedParentId: ThreadId | null = null,
 ): SideThreadPair | null {
-  const parentId = sideThreadKindOf(thread) === null ? null : thread?.lineage.parentThreadId;
+  let parentId = recordedParentId;
+  if (thread) parentId = sideThreadKindOf(thread) === null ? null : thread.lineage.parentThreadId;
   return parentId
     ? { parentRef: scopeThreadRef(threadRef.environmentId, parentId), childRef: threadRef }
     : null;

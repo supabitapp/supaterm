@@ -251,6 +251,8 @@ describe("side chat ties", () => {
       next.cells.find((cell) => cell.id === id)?.sideChatOf;
     expect(tie(layout)).toBe(a);
     expect(isValidPaneLayout(layout)).toBe(true);
+    // A pane opened from a side chat joins its parent's group, since ties do not nest.
+    expect(tie(linkSideChatPane(layout, "x", "s"), "x")).toBe(a);
     expect(tie(movePane(layout, "s", "x", "bottom", createId)!)).toBe(a);
     expect(tie(movePane(layout, a, "x", "bottom", createId)!)).toBe(a);
     expect(tie(swapPanes(layout, a, "x"))).toBe(a);

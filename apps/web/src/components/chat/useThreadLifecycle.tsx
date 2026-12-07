@@ -506,11 +506,13 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       });
       return;
     }
-    const pair =
-      sideThreadPairOf(threadRef, shell) ??
-      (threadDetailRef?.environmentId === threadEnvironmentId && subagentChildren.has(threadId)
-        ? { parentRef: threadDetailRef, childRef: threadRef }
-        : null);
+    const pair = sideThreadPairOf(
+      threadRef,
+      shell,
+      threadDetailRef?.environmentId === threadEnvironmentId && subagentChildren.has(threadId)
+        ? threadDetailRef.threadId
+        : null,
+    );
     if (intent || pair) {
       openSideThread({ threadRef, pair, intent: intent ?? "primary", navigate });
       return;

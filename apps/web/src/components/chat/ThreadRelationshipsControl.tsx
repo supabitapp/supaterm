@@ -788,7 +788,12 @@ export function ThreadRelationshipsPanel(props: {
       threadRef,
       intent,
       navigate,
-      pair: sideThreadPairOf(threadRef, graph.nodes.get(threadId)?.thread),
+      pair: sideThreadPairOf(
+        threadRef,
+        graph.nodes.get(threadId)?.thread,
+        graph.edges.find((edge) => edge.kind === "subagent" && edge.targetThreadId === threadId)
+          ?.sourceThreadId,
+      ),
     });
   };
 

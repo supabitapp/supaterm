@@ -48,8 +48,21 @@ describe("sideThreadKindOf and sideThreadPairOf", () => {
       expect(sideThreadPairOf(childRef, typed)).toEqual(
         paired ? { parentRef: scopeThreadRef(environmentId, parentThreadId), childRef } : null,
       );
+      // A loaded shell decides over the parent that recorded the thread.
+      expect(sideThreadPairOf(childRef, typed, ThreadId.make("recorder"))).toEqual(
+        paired ? { parentRef: scopeThreadRef(environmentId, parentThreadId), childRef } : null,
+      );
     },
   );
+
+  it("pairs a subagent the shell left out with the parent that recorded it", () => {
+    const recorder = ThreadId.make("recorder");
+    expect(sideThreadPairOf(childRef, null, recorder)).toEqual({
+      parentRef: scopeThreadRef(environmentId, recorder),
+      childRef,
+    });
+    expect(sideThreadPairOf(childRef, null)).toBeNull();
+  });
 });
 
 describe("resolveSideThreadOpenTarget", () => {
