@@ -16,7 +16,7 @@ or headless server, sign `op` in with a [service account](./secrets-1password-se
 [Connect server](./secrets-1password-connect.md) instead.
 
 To add one, open **Settings → Secrets** on web or desktop, select **Add provider**, enter a name,
-and pick the 1Password account from the accounts `op` is signed in to on that machine. You can also
+and pick the 1Password account from the accounts set up in `op` on that machine. You can also
 enter the shorthand, sign-in address, or ID that `op account list` shows. Secret providers belong to the environment you are connected to. Each
 environment keeps its own list. The mobile app has no Secrets page; from your phone you can still
 answer an agent's secret request, as described below.

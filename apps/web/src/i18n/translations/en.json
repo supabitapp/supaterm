@@ -17603,7 +17603,7 @@
     " can read values from it by name. Values are read with the op CLI on that server when a provider starts."
   ],
   "daf8daec701f0863": "Account",
-  "059ee0e963163d6a": "Accounts signed in to the op CLI on that server are suggested. You can also enter any shorthand, sign-in address, or ID from op account list.",
+  "5806cecac2623f44": "Accounts set up in the op CLI on that server are suggested. You can also enter any shorthand, sign-in address, or ID from op account list.",
   "455cb08bf8dff9c6": "Value",
   "d80eb0fbe8db13df": [["label"], " source"],
   "d9f3b43b0caae8f3": "Could not reach the server",

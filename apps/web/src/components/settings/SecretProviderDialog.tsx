@@ -200,8 +200,8 @@ export function SecretProviderDialog({
               ) : null}
               <p className="text-xs text-muted-foreground">
                 <T>
-                  Accounts signed in to the op CLI on that server are suggested. You can also enter
-                  any shorthand, sign-in address, or ID from op account list.
+                  Accounts set up in the op CLI on that server are suggested. You can also enter any
+                  shorthand, sign-in address, or ID from op account list.
                 </T>
               </p>
             </div>

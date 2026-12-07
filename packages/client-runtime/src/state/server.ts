@@ -1859,10 +1859,7 @@ export function createServerEnvironmentAtoms<R, E>(
     ];
     return Atom.make((get) =>
       listSecretProviderConfigChoices.run(get.registry, { environmentId, input: { kind, field } }),
-    ).pipe(
-      Atom.setIdleTTL(5 * 60_000),
-      Atom.withLabel(`environment-data:server:secret-provider-config-choices:${key}`),
-    );
+    ).pipe(Atom.withLabel(`environment-data:server:secret-provider-config-choices:${key}`));
   });
 
   return {

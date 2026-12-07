@@ -17818,7 +17818,7 @@
     " können Werte daraus per Name lesen. Die Werte werden beim Start eines Anbieters mit der op-CLI auf diesem Server gelesen."
   ],
   "daf8daec701f0863": "Konto",
-  "059ee0e963163d6a": "Konten, bei denen die op CLI auf diesem Server angemeldet ist, werden vorgeschlagen. Du kannst auch ein Kürzel, eine Anmeldeadresse oder eine ID aus op account list eingeben.",
+  "5806cecac2623f44": "Konten, die in der op CLI auf diesem Server eingerichtet sind, werden vorgeschlagen. Du kannst auch ein Kürzel, eine Anmeldeadresse oder eine ID aus op account list eingeben.",
   "455cb08bf8dff9c6": "Wert",
   "d80eb0fbe8db13df": ["Quelle für ", ["label"]],
   "d9f3b43b0caae8f3": "Server nicht erreichbar",
