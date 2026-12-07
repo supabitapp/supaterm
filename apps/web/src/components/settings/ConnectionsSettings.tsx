@@ -1342,6 +1342,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             key={createdPairingLinkId}
             finalFocus={pairingLinkTriggerRef}
             result={createdPairingLinkShare}
+            codeEnvironmentId={
+              relayActive && accessServerConfig?.environment.capabilities.pairingWords === true
+                ? accessEnvironmentId
+                : null
+            }
             connected={createdPairingClientConnected}
             onClose={() => setCreatedPairingLinkId(null)}
           />

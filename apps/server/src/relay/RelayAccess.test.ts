@@ -156,6 +156,8 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
         serve: (host) => Effect.sync(() => void iroh.push(host)),
         unserve: Effect.sync(() => void iroh.push("unserved")),
         open: () => Effect.never,
+        offer: (link) => Stream.make({ state: "waiting", code: `words for ${link}` }),
+        claim: () => Effect.never,
       }),
     );
     const identity = new Uint8Array(32).fill(2);
@@ -174,10 +176,16 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
         yield* awaitState(service, "connecting");
         expect(yield* service.advertisement).toHaveProperty("relayEndpoint");
         expect(iroh.at(-1)).toEqual(served);
+        expect(yield* Stream.runCollect(service.pairingCode("link"))).toEqual([
+          { state: "waiting", code: "words for link" },
+        ]);
         yield* test.setEnabled(false);
         yield* awaitState(service, "off");
         expect(yield* service.advertisement).toEqual({});
         expect(iroh.at(-1)).toBe("unserved");
+        expect(yield* Stream.runCollect(service.pairingCode("link"))).toEqual([
+          { state: "ended", reason: "unavailable" },
+        ]);
         yield* test.setEnabled(true);
         yield* awaitState(service, "connecting");
         expect(iroh.at(-1)).toEqual(served);

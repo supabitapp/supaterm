@@ -104,6 +104,8 @@ pub enum ClaimFailure {
     WrongCode,
     Interrupted,
     RelayUnreachable,
+    /// This device is already looking up as many codes as it can at once.
+    Busy,
 }
 
 /// A code on offer. It ends when a device claims it, when someone spends it on a wrong guess,

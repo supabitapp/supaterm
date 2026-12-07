@@ -7,7 +7,7 @@ use supaterm_iroh::code::PairingCode;
 use supaterm_iroh::gateway::{Dialer, Gateway, Link};
 use supaterm_iroh::host::Host;
 use supaterm_iroh::network::Network;
-use supaterm_iroh::pair::{self, ClaimFailure, ClaimStatus, FIND_TIMEOUT};
+use supaterm_iroh::pair::{self, ClaimFailure, ClaimStatus, FIND_TIMEOUT, OfferEnd, OfferStatus};
 use supaterm_iroh::protocol::{
     Claim, Command, ErrorCode, Event, GatewayStatus, NodeStatus, Offer, Open, RelayStatus, Start,
     decode_command, encode_event,
@@ -274,27 +274,21 @@ impl Node {
         if self.in_use(&offer.id) {
             return reject(&self.events, "id already in use");
         }
-        if self
-            .offers
-            .values()
-            .filter(|offer| !offer.is_finished())
-            .count()
-            >= MAX_OFFERS
-        {
-            return reject(&self.events, "too many codes on offer");
-        }
         let (events, id) = (self.events.clone(), offer.id.clone());
-        let started = pair::Offer::start(
-            self.network.clone(),
-            offer.payload,
-            offer.lifetime,
-            move |offer| {
-                let _ = events.send(Event::Offer {
-                    id: id.clone(),
-                    offer,
-                });
-            },
-        );
+        let report = move |offer| {
+            let _ = events.send(Event::Offer {
+                id: id.clone(),
+                offer,
+            });
+        };
+        let open = self.offers.values().filter(|offer| !offer.is_finished());
+        if open.count() >= MAX_OFFERS {
+            return report(OfferStatus::Ended {
+                reason: OfferEnd::Unavailable,
+            });
+        }
+        let started =
+            pair::Offer::start(self.network.clone(), offer.payload, offer.lifetime, report);
         self.offers.insert(offer.id, started);
     }
 
@@ -302,19 +296,16 @@ impl Node {
         if self.in_use(&claim.id) {
             return reject(&self.events, "id already in use");
         }
-        if self
-            .claims
-            .values()
-            .filter(|claim| !claim.is_finished())
-            .count()
-            >= MAX_CLAIMS
-        {
-            return reject(&self.events, "too many claims at once");
-        }
         let (events, id) = (self.events.clone(), claim.id.clone());
         let report = move |claim| {
             let _ = events.send(Event::Claim { id, claim });
         };
+        let running = self.claims.values().filter(|claim| !claim.is_finished());
+        if running.count() >= MAX_CLAIMS {
+            return report(ClaimStatus::Failed {
+                reason: ClaimFailure::Busy,
+            });
+        }
         let relays = self
             .network
             .relays

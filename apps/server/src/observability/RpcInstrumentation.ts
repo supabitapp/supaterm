@@ -260,6 +260,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeAuthAccess]: "auth",
   [WS_METHODS.subscribeRelayStatus]: "server",
   [WS_METHODS.prepareRelay]: "server",
+  [WS_METHODS.subscribePairingCode]: "server",
   [WS_METHODS.subscribeTailnetStatus]: "server",
   [WS_METHODS.tailnetLogin]: "server",
   [WS_METHODS.tailnetLogout]: "server",

@@ -1,4 +1,5 @@
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import type { EnvironmentId, PairingCodeStatus } from "@supaterm/contracts";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import {
@@ -17,14 +18,69 @@ import type { resolvePairingShareValue } from "./pairingUrls";
 import { type RefObject, useEffect, useRef } from "react";
 import { msg, T, useGT } from "gt-react";
 import { m } from "~/i18n/messages";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
+
+/** A code's words, each keyed by the word and how many times it came before, since a word may repeat. */
+function codeWords(code: string) {
+  const seen = new Map<string, number>();
+  return code.split("-").map((word) => {
+    const earlier = seen.get(word) ?? 0;
+    seen.set(word, earlier + 1);
+    return { word, key: `${word}:${earlier}` };
+  });
+}
+
+function PairingCode({ status }: { readonly status: PairingCodeStatus | null }) {
+  return (
+    <div className="space-y-2 text-center" aria-live="polite">
+      <p className="text-xs font-medium">
+        <T>Or type this code on your other device</T>
+      </p>
+      <div className="flex min-h-9 flex-wrap items-center justify-center gap-1.5">
+        {status === null ? (
+          <p className="text-xs text-muted-foreground">
+            <T>Getting a code…</T>
+          </p>
+        ) : status.state === "waiting" ? (
+          codeWords(status.code).map(({ word, key }) => (
+            <span
+              key={key}
+              className="rounded-md border bg-muted/40 px-2 py-1 font-mono text-sm font-medium"
+            >
+              {word}
+            </span>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {status.state === "claimed" ? (
+              <T>Code accepted. Connecting your device…</T>
+            ) : status.reason === "expired" ? (
+              <T>This code expired. Create a new link to get another.</T>
+            ) : status.reason === "wrong-code" ? (
+              <T>
+                Someone entered this code incorrectly, so it stopped working. Create a new link.
+              </T>
+            ) : (
+              <T>The connection dropped while pairing. Create a new link to try again.</T>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function PairingLinkCreatedDialog({
   result,
+  codeEnvironmentId,
   connected,
   onClose,
   finalFocus,
 }: {
   readonly result: ReturnType<typeof resolvePairingShareValue> | null;
+  /** The environment that can put this link behind a typed code, or null when it cannot. */
+  readonly codeEnvironmentId: EnvironmentId | null;
   readonly connected: boolean;
   readonly onClose: () => void;
   readonly finalFocus: RefObject<HTMLButtonElement | null>;
@@ -53,6 +109,20 @@ export function PairingLinkCreatedDialog({
       }),
   });
   const isLink = result?.kind === "link";
+  const codeQuery = useEnvironmentQuery(
+    codeEnvironmentId === null || !result?.qrShareable
+      ? null
+      : serverEnvironment.pairingCode({
+          environmentId: codeEnvironmentId,
+          input: { link: result.value },
+        }),
+  );
+  const codeStatus = codeQuery.data ?? null;
+  const offersCode =
+    codeEnvironmentId !== null &&
+    result?.qrShareable === true &&
+    codeQuery.error === null &&
+    !(codeStatus?.state === "ended" && codeStatus.reason === "unavailable");
   const copyLabel = isLink ? gt`Copy link` : gt`Copy code`;
   const valueLabel = isLink ? gt`Pairing link` : gt`Pairing code`;
 
@@ -91,22 +161,26 @@ export function PairingLinkCreatedDialog({
               </figcaption>
             </figure>
           ) : null}
-          <label className="block space-y-2">
-            <span className="block text-xs font-medium">
-              {result?.qrShareable ? gt`Or copy the pairing link` : valueLabel}
-            </span>
-            <Textarea
-              aria-label={valueLabel}
-              readOnly
-              value={result?.value ?? ""}
-              rows={3}
-              font="mono"
-              autoGrow={false}
-              spellCheck={false}
-              onFocus={(event) => event.currentTarget.select()}
-              onClick={(event) => event.currentTarget.select()}
-            />
-          </label>
+          {offersCode ? (
+            <PairingCode status={codeStatus} />
+          ) : (
+            <label className="block space-y-2">
+              <span className="block text-xs font-medium">
+                {result?.qrShareable ? gt`Or copy the pairing link` : valueLabel}
+              </span>
+              <Textarea
+                aria-label={valueLabel}
+                readOnly
+                value={result?.value ?? ""}
+                rows={3}
+                font="mono"
+                autoGrow={false}
+                spellCheck={false}
+                onFocus={(event) => event.currentTarget.select()}
+                onClick={(event) => event.currentTarget.select()}
+              />
+            </label>
+          )}
           <p className="text-xs leading-5 text-muted-foreground">
             <T>This link or code works once. Create a new one for each device.</T>
           </p>

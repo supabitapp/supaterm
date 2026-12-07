@@ -102,16 +102,56 @@ export const DirectTunnelUrls = Schema.Array(RelayServerUrl).check(
   Schema.isMaxLength(MAX_DIRECT_TUNNEL_URLS),
 );
 
-export const RelayCompanionRequest = Schema.Struct({
-  id: Schema.String.check(Schema.isMaxLength(64)),
-  action: Schema.Literals(["open", "close"]),
-  address: Schema.String.check(Schema.isMaxLength(256)),
-  relayUrl: Schema.optionalKey(RelayServerUrl),
-  directUrls: Schema.optionalKey(DirectTunnelUrls),
-});
+export const MAX_PAIRING_LINK_LENGTH = 4096;
+
+/**
+ * A one-time code that stands in for a pairing link: a second device types it and receives the
+ * link. `waiting` carries the words to show, and the other states say how the code ended.
+ */
+export const PairingCodeStatus = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("waiting"), code: Schema.String }),
+  Schema.Struct({ state: Schema.Literal("claimed") }),
+  Schema.Struct({
+    state: Schema.Literal("ended"),
+    reason: Schema.Literals(["expired", "wrong-code", "interrupted", "unavailable"]),
+  }),
+]);
+export type PairingCodeStatus = typeof PairingCodeStatus.Type;
+
+export const PairingCodeClaimFailure = Schema.Literals([
+  "invalid-code",
+  "not-found",
+  "used",
+  "expired",
+  "wrong-code",
+  "interrupted",
+  "relay-unreachable",
+  "busy",
+  "unavailable",
+]);
+export type PairingCodeClaimFailure = typeof PairingCodeClaimFailure.Type;
+
+const CompanionRequestId = Schema.String.check(Schema.isMaxLength(64));
+
+export const RelayCompanionRequest = Schema.Union([
+  Schema.Struct({
+    id: CompanionRequestId,
+    action: Schema.Literals(["open", "close"]),
+    address: Schema.String.check(Schema.isMaxLength(256)),
+    relayUrl: Schema.optionalKey(RelayServerUrl),
+    directUrls: Schema.optionalKey(DirectTunnelUrls),
+  }),
+  Schema.Struct({
+    id: CompanionRequestId,
+    action: Schema.Literal("claim"),
+    code: Schema.String.check(Schema.isMaxLength(256)),
+  }),
+]);
 
 export const RelayCompanionReply = Schema.Struct({
   id: Schema.String,
   origin: Schema.optionalKey(Schema.String),
+  link: Schema.optionalKey(Schema.String),
+  failure: Schema.optionalKey(PairingCodeClaimFailure),
   error: Schema.optionalKey(Schema.String),
 });

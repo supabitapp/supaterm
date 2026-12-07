@@ -54,6 +54,28 @@ export function updateRemotePairingCode(
   return { ...form, pairingCode, pairingUrl: "" };
 }
 
+const PAIRING_WORDS = 5;
+
+function pairingWords(input: string): string | null {
+  const words = input
+    .trim()
+    .toLowerCase()
+    .split(/[\s-]+/u);
+  return words.length === PAIRING_WORDS && words.every((word) => /^[a-z]+$/u.test(word))
+    ? words.join("-")
+    : null;
+}
+
+/**
+ * The five-word code the form holds in place of a host and a token. The host field counts only
+ * while the code field is empty, since five hyphenated words could also name a machine.
+ */
+export function pairingWordsOf(form: RemotePairingForm): string | null {
+  return (
+    pairingWords(form.pairingCode) ?? (form.pairingCode.trim() ? null : pairingWords(form.host))
+  );
+}
+
 export function resolveRemotePairingForm(form: RemotePairingForm, relayUrl?: string) {
   const host = form.host.trim();
   const pairingCode = form.pairingCode.trim();

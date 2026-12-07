@@ -1,4 +1,5 @@
 import { ConnectionOnboarding } from "@supaterm/client-runtime/connection";
+import { claimPairingCode as claimPairingCodeEffect } from "@supaterm/client-runtime/relay";
 import {
   createAtomCommandScheduler,
   createRuntimeCommand,
@@ -27,6 +28,14 @@ export const connectPairing = createRuntimeCommand(connectionAtomRuntime, {
     ConnectionOnboarding.ConnectionOnboarding.pipe(
       Effect.flatMap((onboarding) => onboarding.registerPairing(input)),
     ),
+});
+
+/** Fetches the pairing link another computer shows a five-word code for. */
+export const claimPairingCode = createRuntimeCommand(connectionAtomRuntime, {
+  label: "web:connection:claim-pairing-code",
+  scheduler: onboardingScheduler,
+  concurrency: { mode: "singleFlight", key: (code: string) => code },
+  execute: claimPairingCodeEffect,
 });
 
 export const connectSshEnvironment = createRuntimeCommand(connectionAtomRuntime, {

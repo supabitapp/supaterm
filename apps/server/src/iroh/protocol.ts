@@ -34,6 +34,18 @@ export const HelperCommand = Schema.Union([
     relayUrl: Schema.NullOr(Schema.String),
     port: Schema.Number,
   }),
+  Schema.Struct({
+    version: Version,
+    type: Schema.Literal("offer"),
+    id: Schema.String,
+    payload: Schema.String,
+  }),
+  Schema.Struct({
+    version: Version,
+    type: Schema.Literal("claim"),
+    id: Schema.String,
+    code: Schema.String,
+  }),
   Schema.Struct({ version: Version, type: Schema.Literal("close"), id: Schema.String }),
 ]);
 export type HelperCommand = typeof HelperCommand.Type;
@@ -58,6 +70,38 @@ const GatewayStatus = Schema.Union([
   Schema.Struct({ state: Schema.Literal("closed") }),
 ]);
 
+export const HelperOfferStatus = Schema.Union([
+  Schema.Struct({
+    state: Schema.Literal("waiting"),
+    code: Schema.String,
+    expiresInMs: Schema.Number,
+  }),
+  Schema.Struct({ state: Schema.Literal("claimed"), endpointId: Schema.String }),
+  Schema.Struct({
+    state: Schema.Literal("ended"),
+    reason: Schema.Literals(["expired", "wrong-code", "interrupted", "unavailable"]),
+  }),
+]);
+export type HelperOfferStatus = typeof HelperOfferStatus.Type;
+
+export const HelperClaimFailure = Schema.Literals([
+  "invalid-code",
+  "not-found",
+  "used",
+  "expired",
+  "wrong-code",
+  "interrupted",
+  "relay-unreachable",
+  "busy",
+]);
+export type HelperClaimFailure = typeof HelperClaimFailure.Type;
+
+const HelperClaimStatus = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("received"), payload: Schema.String }),
+  Schema.Struct({ state: Schema.Literal("failed"), reason: HelperClaimFailure }),
+]);
+export type HelperClaimStatus = typeof HelperClaimStatus.Type;
+
 export const HelperEvent = Schema.Union([
   Schema.Struct({ version: Version, type: Schema.Literal("hello") }),
   Schema.Struct({ version: Version, type: Schema.Literal("status"), status: NodeStatus }),
@@ -66,6 +110,18 @@ export const HelperEvent = Schema.Union([
     type: Schema.Literal("gateway"),
     id: Schema.String,
     gateway: GatewayStatus,
+  }),
+  Schema.Struct({
+    version: Version,
+    type: Schema.Literal("offer"),
+    id: Schema.String,
+    offer: HelperOfferStatus,
+  }),
+  Schema.Struct({
+    version: Version,
+    type: Schema.Literal("claim"),
+    id: Schema.String,
+    claim: HelperClaimStatus,
   }),
   Schema.Struct({
     version: Version,

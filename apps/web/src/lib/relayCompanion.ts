@@ -3,6 +3,7 @@ import {
   RELAY_COMPANION_REQUEST_LIMIT,
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
+import { PairingCodeClaimError } from "@supaterm/client-runtime/relay";
 import { RelayCompanionReply } from "@supaterm/contracts";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";
@@ -18,10 +19,13 @@ export function isRelayCompanion(): boolean {
 }
 
 interface Pending {
-  readonly action: "open" | "close";
+  readonly action: "open" | "close" | "claim";
   readonly address: string;
-  settle?: ((error: Error | undefined, origin?: string) => void) | undefined;
+  settle?: ((error: Error | undefined, value?: string) => void) | undefined;
 }
+
+// A lookup may spend ten seconds finding the device and longer proving the code.
+const CLAIM_TIMEOUT_MS = 60_000;
 
 export function createRelayCompanionControl() {
   let socket: WebSocket | undefined;
@@ -74,6 +78,14 @@ export function createRelayCompanionControl() {
           if (!request) return;
           pending.delete(reply.id);
           if (reply.error) return request.settle?.(new Error(reply.error));
+          if (request.action === "claim") {
+            return request.settle?.(
+              reply.link === undefined
+                ? new PairingCodeClaimError({ reason: reply.failure ?? "unavailable" })
+                : undefined,
+              reply.link,
+            );
+          }
           if (request.action === "close") {
             origins.delete(request.address);
             candidates.delete(request.address);
@@ -131,6 +143,32 @@ export function createRelayCompanionControl() {
             if (pending.get(id) !== request) return;
             if (action === "open" && directUrls !== undefined) candidates.set(address, direct);
             opened.send(JSON.stringify({ id, action, address, relayUrl, directUrls }));
+          },
+          () => {},
+        );
+      });
+    },
+    claim(code: string) {
+      if (disposed || pending.size >= RELAY_COMPANION_REQUEST_LIMIT)
+        return Promise.reject(new PairingCodeClaimError({ reason: "busy" }));
+      const id = String(++sequence);
+      const request: Pending = { action: "claim", address: "" };
+      pending.set(id, request);
+      return new Promise<string>((resolve, reject) => {
+        const cancel = after(CLAIM_TIMEOUT_MS, () => {
+          pending.delete(id);
+          reject(new PairingCodeClaimError({ reason: "unavailable" }));
+        });
+        request.settle = (error, link) => {
+          cancel();
+          if (error) reject(error);
+          else if (link === undefined) reject(new PairingCodeClaimError({ reason: "unavailable" }));
+          else resolve(link);
+        };
+        connect().then(
+          (opened) => {
+            if (pending.get(id) === request)
+              opened.send(JSON.stringify({ id, action: "claim", code }));
           },
           () => {},
         );

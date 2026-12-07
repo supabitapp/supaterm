@@ -20,6 +20,7 @@ class ControlSocket extends EventTarget {
     address: string;
     relayUrl?: string;
     directUrls?: string[];
+    code?: string;
   }> = [];
   readonly close = vi.fn(() => {
     this.readyState = 3;
@@ -44,7 +45,10 @@ class ControlSocket extends EventTarget {
     );
   }
   reply(id: string, origin?: string) {
-    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ id, origin }) }));
+    this.answer({ id, origin });
+  }
+  answer(reply: { id: string; origin?: string | undefined; link?: string; failure?: string }) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(reply) }));
   }
 }
 
@@ -231,4 +235,25 @@ it("forwards direct candidates and reopens a prepared environment only when they
   expect(update).toMatchObject({ action: "open", directUrls: ["ws://100.64.0.7:3773"] });
   socket.reply(update.id, "http://127.0.0.1:40000");
   expect(await refreshed).toBe("http://127.0.0.1:40000");
+});
+
+it("fetches a pairing link by code and says why a lookup failed", async () => {
+  const { control, socket } = await connectedControl();
+  const asked = socket.nextRequest();
+  const claimed = control.claim("violin garden tiger lamp zoo");
+  const request = await asked;
+  expect(request).toMatchObject({ action: "claim", code: "violin garden tiger lamp zoo" });
+  socket.answer({ id: request.id, link: "https://example.test/pair#token=one-time" });
+  await expect(claimed).resolves.toBe("https://example.test/pair#token=one-time");
+
+  const askedAgain = socket.nextRequest();
+  const refused = control.claim("violin garden tiger lamp zoo");
+  socket.answer({ id: (await askedAgain).id, failure: "used" });
+  await expect(refused).rejects.toMatchObject({ reason: "used" });
+
+  const unanswered = control.claim("violin garden tiger lamp zoo");
+  const gaveUp = expect(unanswered).rejects.toMatchObject({ reason: "unavailable" });
+  await vi.advanceTimersByTimeAsync(60_000);
+  await gaveUp;
+  await expect(control.request("open", identity(1))).resolves.toBe("http://127.0.0.1:40000");
 });

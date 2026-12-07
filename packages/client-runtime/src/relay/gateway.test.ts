@@ -1,7 +1,14 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
-import { layer, RelayGateway, type RelayTransport } from "./gateway.ts";
+import { errorI18nMessage } from "../errors/translatable.ts";
+import {
+  claimPairingCode,
+  layer,
+  PairingCodeClaimError,
+  RelayGateway,
+  type RelayTransport,
+} from "./gateway.ts";
 
 const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(19)));
 it.effect("reuses one endpoint, refreshes preparation and closes on runtime disposal", () =>
@@ -344,5 +351,38 @@ it.effect("publishes each endpoint's reported transport and clears it on release
       ),
       Effect.scoped,
     );
+  }),
+);
+
+it.effect("fetches a pairing link by code only where the client can look codes up", () =>
+  Effect.gen(function* () {
+    const gateway = (claimCode?: (code: string) => Promise<string>) =>
+      layer({
+        fetch: globalThis.fetch,
+        open: () => Promise.reject(new Error("unused")),
+        ...(claimCode === undefined ? {} : { claimCode }),
+      });
+    const claim = (claimCode?: (code: string) => Promise<string>) =>
+      claimPairingCode("violin garden tiger lamp zoo").pipe(
+        Effect.provide(gateway(claimCode)),
+        Effect.result,
+      );
+    const failure = (reason: PairingCodeClaimError["reason"]) =>
+      expect.objectContaining({ _tag: "Failure", failure: expect.objectContaining({ reason }) });
+
+    expect(yield* claim(async (code) => `link for ${code}`)).toMatchObject({
+      _tag: "Success",
+      success: "link for violin garden tiger lamp zoo",
+    });
+    expect(
+      yield* claim(() => Promise.reject(new PairingCodeClaimError({ reason: "used" }))),
+    ).toEqual(failure("used"));
+    expect(yield* claim(() => Promise.reject(new Error("socket closed")))).toEqual(
+      failure("unavailable"),
+    );
+    expect(yield* claim()).toEqual(failure("unavailable"));
+    expect(yield* claimPairingCode("violin").pipe(Effect.result)).toEqual(failure("unavailable"));
+    const refusal = new PairingCodeClaimError({ reason: "used" });
+    expect(errorI18nMessage(refusal)).toHaveLength(1);
   }),
 );

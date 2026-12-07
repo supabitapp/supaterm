@@ -58,22 +58,38 @@ export function layer(staticDir: string) {
               }
             }),
           );
+          const reply = (response: typeof RelayCompanionReply.Type) =>
+            encodeReply(response).pipe(Effect.flatMap(writer.write));
           const process = Effect.forever(
             Effect.gen(function* () {
               const input = yield* decodeInput(yield* Queue.take(commands));
-              const response = yield* (
-                input.action === "open"
-                  ? session
-                      .open(input.address, input.relayUrl, input.directUrls)
-                      .pipe(Effect.map((origin) => ({ id: input.id, origin })))
-                  : session.close(input.address).pipe(Effect.as({ id: input.id }))
-              ).pipe(
-                Effect.orElseSucceed(() => ({
-                  id: input.id,
-                  error: "The relay endpoint could not be prepared.",
-                })),
+              if (input.action === "claim") {
+                // Looking a code up can take seconds, and this tab's other requests must not wait.
+                yield* session.claim(input.code).pipe(
+                  Effect.match({
+                    onSuccess: (link) => ({ id: input.id, link }),
+                    onFailure: (error) => ({ id: input.id, failure: error.reason }),
+                  }),
+                  Effect.flatMap(reply),
+                  Effect.ignore,
+                  Effect.forkChild,
+                );
+                return;
+              }
+              yield* reply(
+                yield* (
+                  input.action === "open"
+                    ? session
+                        .open(input.address, input.relayUrl, input.directUrls)
+                        .pipe(Effect.map((origin) => ({ id: input.id, origin })))
+                    : session.close(input.address).pipe(Effect.as({ id: input.id }))
+                ).pipe(
+                  Effect.orElseSucceed(() => ({
+                    id: input.id,
+                    error: "The relay endpoint could not be prepared.",
+                  })),
+                ),
               );
-              yield* writer.write(yield* encodeReply(response));
             }),
           );
           yield* Effect.raceFirst(read, process).pipe(Effect.ignore);

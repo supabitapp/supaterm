@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - names each gateway it asks the helper to open.
 import * as NodeCrypto from "node:crypto";
+import type { PairingCodeStatus } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import * as Cause from "effect/Cause";
@@ -10,6 +11,7 @@ import * as Effect from "effect/Effect";
 import { constant } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -20,10 +22,18 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { helperEnvironment } from "../process/helperEnvironment.ts";
 import * as IrohBinary from "./IrohBinary.ts";
-import { HelperCommand, HelperEvent, IROH_PROTOCOL_VERSION } from "./protocol.ts";
+import {
+  HelperClaimFailure,
+  type HelperClaimStatus,
+  HelperCommand,
+  HelperEvent,
+  IROH_PROTOCOL_VERSION,
+} from "./protocol.ts";
 
 const RELAY_QUIC_PORT = 7842;
 const OPEN_TIMEOUT = Duration.seconds(15);
+// The helper gives up on its own first: ten seconds to find the device, thirty to prove the code.
+const CLAIM_TIMEOUT = Duration.seconds(60);
 const MAX_RESTART_DELAY_MS = 60_000;
 
 export interface IrohHostConfig {
@@ -40,6 +50,14 @@ export class IrohGatewayError extends Schema.TaggedError<IrohGatewayError>()("Ir
   }
 }
 
+export class IrohClaimError extends Schema.TaggedError<IrohClaimError>()("IrohClaimError", {
+  reason: Schema.Literals([...HelperClaimFailure.literals, "unavailable"]),
+}) {
+  override get message(): string {
+    return "The pairing code could not be claimed.";
+  }
+}
+
 class HelperExited extends Schema.TaggedError<HelperExited>()("HelperExited", {
   message: Schema.String,
 }) {}
@@ -50,6 +68,24 @@ interface Gateway {
   readonly report: (via: TunnelVia | undefined) => void;
   port: number;
 }
+
+interface Offer {
+  readonly payload: string;
+  readonly statuses: Queue.Queue<PairingCodeStatus>;
+  ended: boolean;
+}
+
+interface Claim {
+  readonly code: string;
+  readonly outcome: Deferred.Deferred<HelperClaimStatus>;
+}
+
+const UNAVAILABLE: PairingCodeStatus = { state: "ended", reason: "unavailable" };
+
+/** Whether this process is set up to reach other machines over iroh. */
+export const isConfigured = (environment: {
+  readonly SUPATERM_IROH_RELAY_URL?: string | undefined;
+}) => Boolean(environment.SUPATERM_IROH_RELAY_URL);
 
 export class IrohNode extends Context.Service<
   IrohNode,
@@ -63,6 +99,13 @@ export class IrohNode extends Context.Service<
       endpointId: string,
       report: (via: TunnelVia | undefined) => void,
     ) => Effect.Effect<string, IrohGatewayError, Scope.Scope>;
+    /**
+     * Puts `payload` behind a one-time code for as long as the stream is read. It reports the
+     * code once another device can find it, then how the code ended.
+     */
+    readonly offer: (payload: string) => Stream.Stream<PairingCodeStatus>;
+    /** Fetches what the device showing `code` put on offer. */
+    readonly claim: (code: string) => Effect.Effect<string, IrohClaimError>;
   }
 >()("supaterm/iroh/IrohNode") {}
 
@@ -71,6 +114,8 @@ const off = IrohNode.of({
   serve: constant(Effect.void),
   unserve: Effect.void,
   open: constant(Effect.fail(new IrohGatewayError({ reason: "not-configured" }))),
+  offer: constant(Stream.make(UNAVAILABLE)),
+  claim: constant(Effect.fail(new IrohClaimError({ reason: "unavailable" }))),
 });
 
 function restartDelayMs(attempt: number): number {
@@ -96,6 +141,8 @@ export const make = Effect.gen(function* () {
 
   const host = yield* SubscriptionRef.make(Option.none<IrohHostConfig>());
   const gateways = new Map<string, Gateway>();
+  const offers = new Map<string, Offer>();
+  const claims = new Map<string, Claim>();
   const lock = yield* Semaphore.make(1);
   let write: ((command: HelperCommand) => Effect.Effect<void>) | undefined;
   let started = false;
@@ -111,6 +158,39 @@ export const make = Effect.gen(function* () {
     relayUrl,
     port: gateway.port,
   });
+  const offerCommand = (id: string, offer: Offer): HelperCommand => ({
+    version: IROH_PROTOCOL_VERSION,
+    type: "offer",
+    id,
+    payload: offer.payload,
+  });
+  const claimCommand = (id: string, claim: Claim): HelperCommand => ({
+    version: IROH_PROTOCOL_VERSION,
+    type: "claim",
+    id,
+    code: claim.code,
+  });
+
+  /** Keeps `entry` alive in the helper until the scope closes, across helper restarts. */
+  const hold = <Entry>(
+    held: Map<string, Entry>,
+    id: string,
+    entry: Entry,
+    command: (id: string, entry: Entry) => HelperCommand,
+  ) =>
+    Effect.acquireRelease(
+      Effect.gen(function* () {
+        held.set(id, entry);
+        if (write !== undefined) yield* write(command(id, entry));
+      }).pipe(lock.withPermit),
+      () =>
+        Effect.gen(function* () {
+          held.delete(id);
+          if (write !== undefined) {
+            yield* write({ version: IROH_PROTOCOL_VERSION, type: "close", id });
+          }
+        }).pipe(lock.withPermit),
+    );
 
   const runOnce = Effect.fn("IrohNode.runOnce")(function* (
     executable: string,
@@ -178,6 +258,10 @@ export const make = Effect.gen(function* () {
               verbose,
             });
             for (const [id, gateway] of gateways) yield* send(openCommand(id, gateway));
+            for (const [id, offer] of offers) {
+              if (!offer.ended) yield* send(offerCommand(id, offer));
+            }
+            for (const [id, claim] of claims) yield* send(claimCommand(id, claim));
             write = send;
           }).pipe(lock.withPermit);
         case "status": {
@@ -215,6 +299,24 @@ export const make = Effect.gen(function* () {
             case "closed":
               return Effect.logWarning("iroh gateway closed while it was still in use");
           }
+        }
+        case "offer": {
+          const offer = offers.get(event.id);
+          if (offer === undefined) return Effect.void;
+          offer.ended = event.offer.state !== "waiting";
+          const status: PairingCodeStatus =
+            event.offer.state === "waiting"
+              ? { state: "waiting", code: event.offer.code }
+              : event.offer.state === "claimed"
+                ? { state: "claimed" }
+                : event.offer;
+          return Queue.offer(offer.statuses, status).pipe(Effect.asVoid);
+        }
+        case "claim": {
+          const claim = claims.get(event.id);
+          return claim === undefined
+            ? Effect.void
+            : Deferred.succeed(claim.outcome, event.claim).pipe(Effect.asVoid);
         }
         case "error":
           return Effect.logWarning("iroh helper reported a problem", {
@@ -312,19 +414,7 @@ export const make = Effect.gen(function* () {
       report,
       port: 0,
     };
-    yield* Effect.acquireRelease(
-      Effect.gen(function* () {
-        gateways.set(id, gateway);
-        if (write !== undefined) yield* write(openCommand(id, gateway));
-      }).pipe(lock.withPermit),
-      () =>
-        Effect.gen(function* () {
-          gateways.delete(id);
-          if (write !== undefined) {
-            yield* write({ version: IROH_PROTOCOL_VERSION, type: "close", id });
-          }
-        }).pipe(lock.withPermit),
-    );
+    yield* hold(gateways, id, gateway, openCommand);
     yield* ensureStarted;
     return yield* Deferred.await(gateway.listening).pipe(
       Effect.timeoutOrElse({
@@ -334,11 +424,46 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const offer = (payload: string) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        if (Option.isNone(yield* binary.resolve)) return Stream.make(UNAVAILABLE);
+        const entry: Offer = {
+          payload,
+          statuses: yield* Queue.unbounded<PairingCodeStatus>(),
+          ended: false,
+        };
+        yield* hold(offers, NodeCrypto.randomUUID(), entry, offerCommand);
+        yield* ensureStarted;
+        return Stream.fromQueue(entry.statuses);
+      }),
+    );
+
+  const claim = Effect.fn("IrohNode.claim")(function* (code: string) {
+    if (Option.isNone(yield* binary.resolve)) {
+      return yield* new IrohClaimError({ reason: "unavailable" });
+    }
+    const entry: Claim = { code, outcome: yield* Deferred.make<HelperClaimStatus>() };
+    yield* hold(claims, NodeCrypto.randomUUID(), entry, claimCommand);
+    yield* ensureStarted;
+    const status = yield* Deferred.await(entry.outcome).pipe(
+      Effect.timeoutOrElse({
+        duration: CLAIM_TIMEOUT,
+        orElse: () => Effect.fail(new IrohClaimError({ reason: "unavailable" })),
+      }),
+    );
+    return status.state === "received"
+      ? status.payload
+      : yield* new IrohClaimError({ reason: status.reason });
+  }, Effect.scoped);
+
   return IrohNode.of({
     configured: true,
     serve,
     unserve: SubscriptionRef.set(host, Option.none()),
     open,
+    offer,
+    claim,
   });
 });
 

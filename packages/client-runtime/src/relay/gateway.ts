@@ -1,10 +1,13 @@
-import { DEFAULT_PUBLIC_RELAY_URL } from "@supaterm/contracts";
+import { DEFAULT_PUBLIC_RELAY_URL, PairingCodeClaimFailure } from "@supaterm/contracts";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
 import { ConnectionTransientError } from "../connection/model.ts";
+import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 
 export type RelayTransport = "relay" | "direct";
 
@@ -35,8 +38,36 @@ export class RelayGateway extends Context.Service<
     readonly via: (address: string) => RelayTransport | undefined;
     readonly subscribe: (listener: () => void) => () => void;
     readonly fetch: typeof globalThis.fetch;
+    /** Fetches the pairing link behind a typed code. Absent where this client cannot look codes up. */
+    readonly claimCode?: (code: string) => Promise<string>;
   }
 >()("@supaterm/client-runtime/relay/gateway/RelayGateway") {}
+
+const CLAIM_FAILURES = {
+  "invalid-code": msg("That is not a pairing code. Check the five words."),
+  "not-found": msg(
+    "No computer is waiting with that code. Check the words, or make a new code there.",
+  ),
+  used: msg("That code was already used. Make a new one on the other computer."),
+  expired: msg("That code expired. Make a new one on the other computer."),
+  "wrong-code": msg("Pairing was interrupted. Make a new code on the other computer."),
+  interrupted: msg("Pairing was interrupted. Make a new code on the other computer."),
+  "relay-unreachable": msg("Could not reach the relay. Check your internet connection."),
+  busy: msg("Too many codes are being looked up. Try again in a moment."),
+  unavailable: msg("Pairing by code is not available here. Paste the pairing link instead."),
+} satisfies Record<PairingCodeClaimFailure, string>;
+
+export class PairingCodeClaimError extends Schema.TaggedError<PairingCodeClaimError>()(
+  "PairingCodeClaimError",
+  { reason: PairingCodeClaimFailure },
+) {
+  get i18nMessage(): MarkedText {
+    return [CLAIM_FAILURES[this.reason]];
+  }
+  override get message(): string {
+    return markedTextEnglish(this.i18nMessage);
+  }
+}
 
 interface OwnedEndpoint {
   readonly relayUrl: string;
@@ -54,6 +85,7 @@ export function layer(input: {
     report: (via: RelayTransport | undefined) => void,
   ) => Promise<RelayClientEndpoint>;
   readonly fetch: typeof globalThis.fetch;
+  readonly claimCode?: (code: string) => Promise<string>;
 }) {
   return Layer.effect(
     RelayGateway,
@@ -181,6 +213,7 @@ export function layer(input: {
       );
       return RelayGateway.of({
         available: input.available ?? true,
+        ...(input.claimCode === undefined ? {} : { claimCode: input.claimCode }),
         lease,
         resolve: async (address, relayUrl, direct) => {
           const identity = key(address);
@@ -258,6 +291,21 @@ export const resolveRelayOrigin = Effect.fn("RelayGateway.resolveOrigin")(functi
   return yield* Effect.tryPromise({
     try: () => gateway.value.resolve(address, relayUrl, directUrls),
     catch: relayConnectionError,
+  });
+});
+
+const isPairingCodeClaimError = Schema.is(PairingCodeClaimError);
+
+export const claimPairingCode = Effect.fn("RelayGateway.claimPairingCode")(function* (
+  code: string,
+) {
+  const gateway = yield* Effect.serviceOption(RelayGateway);
+  const claim = Option.getOrUndefined(gateway)?.claimCode;
+  if (claim === undefined) return yield* new PairingCodeClaimError({ reason: "unavailable" });
+  return yield* Effect.tryPromise({
+    try: () => claim(code),
+    catch: (cause) =>
+      isPairingCodeClaimError(cause) ? cause : new PairingCodeClaimError({ reason: "unavailable" }),
   });
 });
 

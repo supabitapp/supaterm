@@ -3,6 +3,7 @@ import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/re
 import { describe, expect, it } from "vite-plus/test";
 import {
   emptyRemotePairingForm,
+  pairingWordsOf,
   updateRemotePairingHost,
   updateRemotePairingCode,
   resolveRemotePairingForm,
@@ -21,6 +22,19 @@ describe("remote pairing form", () => {
       routes: ["https://machine.ts.net/"],
       credential: "code",
     });
+  });
+
+  it.each([
+    ["Violin garden-TIGER  lamp zoo", "", "violin-garden-tiger-lamp-zoo"],
+    ["", " violin garden tiger lamp zoo ", "violin-garden-tiger-lamp-zoo"],
+    ["192.168.1.10:3773", "violin-garden-tiger-lamp-zoo", "violin-garden-tiger-lamp-zoo"],
+    ["my-build-box-in-lab", "PAIRCODE", null],
+    ["violin garden tiger lamp", "", null],
+    ["violin garden tiger lamp zoo zoo", "", null],
+    ["violin garden tiger lamp z00", "", null],
+    ["http://192.168.1.10:3773", "new-code", null],
+  ])("reads a five-word code from host %j and code %j", (host, pairingCode, words) => {
+    expect(pairingWordsOf({ ...emptyRemotePairingForm, host, pairingCode })).toBe(words);
   });
 
   it("discards link metadata after editing either field", () => {

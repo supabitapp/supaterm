@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { HttpClient, HttpRouter, HttpServer } from "effect/http";
 import WebSocket from "ws";
+import { IrohClaimError } from "../iroh/IrohNode.ts";
 import { RelayCompanion, RelayCompanionError } from "./RelayCompanion.ts";
 import { layer } from "./RelayCompanionHttp.ts";
 
@@ -114,6 +115,7 @@ it.effect.each(["ready", "preparing-close", "preparing-terminate", "preparing-ov
                 return "http://127.0.0.1:4321";
               }),
             close: () => Effect.void,
+            claim: () => Effect.never,
           };
         }),
       });
@@ -162,6 +164,12 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
                   `http://127.0.0.1:4321/${relayUrl ?? "default"}${directUrls ? `#${directUrls}` : ""}`,
                 ),
           close: () => Effect.void,
+          claim: (code: string) =>
+            code === "slow code"
+              ? Effect.never
+              : code === "right words"
+                ? Effect.succeed("https://example.test/pair#token=one-time")
+                : Effect.fail(new IrohClaimError({ reason: "not-found" })),
         };
       }),
     });
@@ -191,6 +199,15 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     ).toEqual({
       id: "3",
       origin: "http://127.0.0.1:4321/default#ws://192.168.1.20:3773,ws://100.64.0.7:3773",
+    });
+    socket.send(JSON.stringify({ id: "4", action: "claim", code: "slow code" }));
+    expect(yield* exchange({ id: "5", action: "claim", code: "right words" })).toEqual({
+      id: "5",
+      link: "https://example.test/pair#token=one-time",
+    });
+    expect(yield* exchange({ id: "6", action: "claim", code: "wrong words" })).toEqual({
+      id: "6",
+      failure: "not-found",
     });
     const closed = NodeEvents.EventEmitter.once(socket, "close");
     socket.send("x".repeat(5000));

@@ -3746,6 +3746,7 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.subscribeRelayStatus]: (_input) => relayAccess.status,
         [WS_METHODS.prepareRelay]: (_input) => relayAccess.prepare,
+        [WS_METHODS.subscribePairingCode]: (input) => relayAccess.pairingCode(input.link),
         [WS_METHODS.subscribeTailnetStatus]: (_input) => tailnetNode.changes,
         [WS_METHODS.tailnetLogin]: (_input) => tailnetNode.login,
         [WS_METHODS.tailnetLogout]: (_input) => tailnetNode.logout,

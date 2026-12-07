@@ -44,14 +44,17 @@ import { Button } from "../ui/button";
 import { AnimatedHeight } from "../AnimatedHeight";
 import {
   emptyRemotePairingForm,
+  pairingWordsOf,
   updateRemotePairingHost,
   updateRemotePairingCode,
   resolveRemotePairingForm,
 } from "./remotePairingForm";
 import {
+  claimPairingCode as claimPairingCodeAtom,
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
+import { isRelayCompanion } from "~/lib/relayCompanion";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
@@ -98,6 +101,8 @@ export function AddEnvironmentDialog({
   const linkHosts = usePeerLinkHosts();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+  const claimPairingCode = useAtomCommand(claimPairingCodeAtom, { reportFailure: false });
+  const canClaimPairingWords = isRelayCompanion();
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
   });
@@ -223,13 +228,7 @@ export function AddEnvironmentDialog({
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
-    let remotePairingInput: ReturnType<typeof resolveRemotePairingForm>;
-    try {
-      remotePairingInput = resolveRemotePairingForm(
-        savedBackendForm,
-        prefill?.host === savedBackendForm.host.trim() ? prefill.relayUrl : undefined,
-      );
-    } catch (error) {
+    const failAdding = (error: unknown) => {
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
@@ -242,6 +241,30 @@ export function AddEnvironmentDialog({
           description: message,
         }),
       );
+    };
+    let form = savedBackendForm;
+    const words = canClaimPairingWords ? pairingWordsOf(form) : null;
+    if (words !== null) {
+      const claimed = await claimPairingCode(words);
+      if (claimed._tag === "Failure") {
+        if (!isAtomCommandInterrupted(claimed)) failAdding(squashAtomCommandFailure(claimed));
+        setIsAddingSavedBackend(false);
+        return;
+      }
+      if (session !== savedBackendSessionRef.current) {
+        setIsAddingSavedBackend(false);
+        return;
+      }
+      form = updateRemotePairingHost(emptyRemotePairingForm, claimed.value, window.location.origin);
+    }
+    let remotePairingInput: ReturnType<typeof resolveRemotePairingForm>;
+    try {
+      remotePairingInput = resolveRemotePairingForm(
+        form,
+        prefill?.host === form.host.trim() ? prefill.relayUrl : undefined,
+      );
+    } catch (error) {
+      failAdding(error);
       setIsAddingSavedBackend(false);
       return;
     }
@@ -252,21 +275,7 @@ export function AddEnvironmentDialog({
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        const message =
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`;
-        onErrorChange(message);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add backend`,
-            description: message,
-          }),
-        );
-      }
+      if (!isAtomCommandInterrupted(result)) failAdding(squashAtomCommandFailure(result));
       setIsAddingSavedBackend(false);
       return;
     }
@@ -449,6 +458,12 @@ export function AddEnvironmentDialog({
       <div>
         <span className="mt-1 block text-2xs text-muted-foreground">
           <T>Paste a full pairing URL here to fill both fields automatically.</T>
+          {canClaimPairingWords ? (
+            <>
+              {" "}
+              <T>Or type the five-word code shown on the other computer.</T>
+            </>
+          ) : null}
         </span>
       </div>
     </div>

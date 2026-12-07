@@ -13,6 +13,9 @@ export const layer = Layer.unwrap(
     return RelayGateway.layer({
       available: desktop !== undefined || isRelayCompanion(),
       fetch: (input, init) => globalThis.fetch(input, init),
+      ...(desktop === undefined && isRelayCompanion()
+        ? { claimCode: (code: string) => companion.claim(code) }
+        : {}),
       open: async (address, relayUrl, directUrls, report) => {
         if (desktop) {
           const { startRelay, stopRelay } = desktop;

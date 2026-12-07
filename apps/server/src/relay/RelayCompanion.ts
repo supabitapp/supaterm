@@ -29,6 +29,8 @@ export interface RelayCompanionSession {
     directUrls?: ReadonlyArray<string>,
   ) => Effect.Effect<string, RelayCompanionError>;
   readonly close: (address: string) => Effect.Effect<void, RelayCompanionError>;
+  /** Fetches the pairing link another device offers behind the code typed here. */
+  readonly claim: (code: string) => Effect.Effect<string, IrohNode.IrohClaimError>;
 }
 
 export class RelayCompanion extends Context.Service<
@@ -110,6 +112,10 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
           open: (address: string, relayUrl?: string, directUrls?: ReadonlyArray<string>) =>
             open(address, owner, relayUrl, directUrls),
           close: (address: string) => close(address, owner),
+          claim: Option.match(iroh, {
+            onNone: () => () => Effect.fail(new IrohNode.IrohClaimError({ reason: "unavailable" })),
+            onSome: (node) => node.claim,
+          }),
         } satisfies RelayCompanionSession;
       });
       return RelayCompanion.of({ open, close, session });

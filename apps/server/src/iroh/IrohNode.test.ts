@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcessSpawner } from "effect/process";
 import { expect } from "vite-plus/test";
@@ -13,10 +14,12 @@ import { expect } from "vite-plus/test";
 import { emit, makeFakeHelperSpawner } from "../process/fakeHelper.testkit.ts";
 import * as IrohBinary from "./IrohBinary.ts";
 import * as IrohNode from "./IrohNode.ts";
+import type { PairingCodeStatus } from "@supaterm/contracts";
 import type { HelperCommand } from "./protocol.ts";
 
 const RELAY = "https://iroh.example.test/";
 const ENDPOINT = "ab".repeat(32);
+const LINK = "https://example.test/pair#token=one-time";
 const host: IrohNode.IrohHostConfig = {
   secret: new Uint8Array(32).fill(7),
   ingressAddress: "127.0.0.1:4100",
@@ -141,6 +144,88 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
     }),
   );
 
+  it.effect(
+    "offers a link behind a code until its reader leaves, and re-offers after a crash",
+    () =>
+      Effect.gen(function* () {
+        const { node, spawned } = yield* setup({ SUPATERM_IROH_RELAY_URL: RELAY });
+        const statuses = yield* Queue.unbounded<PairingCodeStatus>();
+        const reading = yield* node.offer(LINK).pipe(
+          Stream.runForEach((status) => Queue.offer(statuses, status)),
+          Effect.forkScoped,
+        );
+        const first = yield* Queue.take(spawned);
+        yield* emit(first, { version: 1, type: "hello" });
+        yield* Queue.take(first.commands);
+        const offered = yield* Queue.take(first.commands);
+        expect(offered).toMatchObject({ type: "offer", payload: LINK });
+        const id = offered.type === "offer" ? offered.id : "";
+        const waiting = (code: string) => ({
+          version: 1,
+          type: "offer",
+          id,
+          offer: { state: "waiting", code, expiresInMs: 300_000 },
+        });
+        yield* emit(first, waiting("one-two-three"));
+        expect(yield* Queue.take(statuses)).toEqual({ state: "waiting", code: "one-two-three" });
+
+        yield* Deferred.succeed(first.exit, 1);
+        yield* TestClock.adjust("1 second");
+        const second = yield* Queue.take(spawned);
+        yield* emit(second, { version: 1, type: "hello" });
+        yield* Queue.take(second.commands);
+        expect(yield* Queue.take(second.commands)).toEqual(offered);
+        yield* emit(second, waiting("four-five-six"));
+        expect(yield* Queue.take(statuses)).toEqual({ state: "waiting", code: "four-five-six" });
+        yield* emit(second, {
+          version: 1,
+          type: "offer",
+          id,
+          offer: { state: "claimed", endpointId: ENDPOINT },
+        });
+        expect(yield* Queue.take(statuses)).toEqual({ state: "claimed" });
+
+        yield* Deferred.succeed(second.exit, 1);
+        yield* TestClock.adjust("2 seconds");
+        const third = yield* Queue.take(spawned);
+        yield* emit(third, { version: 1, type: "hello" });
+        yield* Queue.take(third.commands);
+        yield* Fiber.interrupt(reading);
+        expect(yield* Queue.take(third.commands)).toEqual({ version: 1, type: "close", id });
+      }),
+  );
+
+  it.effect("claims a typed code and says why when the helper cannot", () =>
+    Effect.gen(function* () {
+      const { node, spawned } = yield* setup({ SUPATERM_IROH_RELAY_URL: RELAY });
+      const claiming = yield* node.claim("one two three").pipe(Effect.forkScoped);
+      const helper = yield* Queue.take(spawned);
+      yield* emit(helper, { version: 1, type: "hello" });
+      yield* Queue.take(helper.commands);
+      const claimed = yield* Queue.take(helper.commands);
+      expect(claimed).toMatchObject({ type: "claim", code: "one two three" });
+      const id = claimed.type === "claim" ? claimed.id : "";
+      yield* emit(helper, {
+        version: 1,
+        type: "claim",
+        id,
+        claim: { state: "received", payload: LINK },
+      });
+      expect(yield* Fiber.join(claiming)).toBe(LINK);
+      expect(yield* Queue.take(helper.commands)).toEqual({ version: 1, type: "close", id });
+
+      const failing = yield* node.claim("seven eight nine").pipe(Effect.flip, Effect.forkScoped);
+      const retried = yield* Queue.take(helper.commands);
+      yield* emit(helper, {
+        version: 1,
+        type: "claim",
+        id: retried.type === "claim" ? retried.id : "",
+        claim: { state: "failed", reason: "used" },
+      });
+      expect(yield* Fiber.join(failing)).toMatchObject({ reason: "used" });
+    }),
+  );
+
   it.effect("stays off, starting nothing, until a relay is configured", () =>
     Effect.gen(function* () {
       const { node, spawned } = yield* setup({});
@@ -148,6 +233,12 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
       yield* node.serve(host);
       expect(yield* node.open(ENDPOINT, () => undefined).pipe(Effect.flip)).toMatchObject({
         reason: "not-configured",
+      });
+      expect(yield* Stream.runCollect(node.offer(LINK))).toEqual([
+        { state: "ended", reason: "unavailable" },
+      ]);
+      expect(yield* node.claim("one two three").pipe(Effect.flip)).toMatchObject({
+        reason: "unavailable",
       });
       expect(yield* Queue.size(spawned)).toBe(0);
     }),

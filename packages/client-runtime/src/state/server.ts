@@ -1605,6 +1605,11 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:relay-status",
       tag: WS_METHODS.subscribeRelayStatus,
     }),
+    pairingCode: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:pairing-code",
+      tag: WS_METHODS.subscribePairingCode,
+      idleTtlMs: 0,
+    }),
     toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:tools-list",
       tag: WS_METHODS.toolsList,

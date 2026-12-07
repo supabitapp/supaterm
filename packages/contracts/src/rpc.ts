@@ -459,7 +459,13 @@ import {
   ServerSettings,
   ClientServerSettingsPatch,
 } from "./settings.ts";
-import { RelayConnectionInfo, RelayHostStatus, RelayPreparationError } from "./relay.ts";
+import {
+  MAX_PAIRING_LINK_LENGTH,
+  PairingCodeStatus,
+  RelayConnectionInfo,
+  RelayHostStatus,
+  RelayPreparationError,
+} from "./relay.ts";
 import { TailnetActionError, TailnetLoginResult, TailnetStatus } from "./tailnet.ts";
 import {
   ScheduledTaskDeleteInput,
@@ -736,6 +742,7 @@ export const WS_METHODS = {
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeRelayStatus: "subscribeRelayStatus",
   prepareRelay: "relay.prepare",
+  subscribePairingCode: "subscribePairingCode",
   subscribeTailnetStatus: "subscribeTailnetStatus",
   tailnetLogin: "tailnet.login",
   tailnetLogout: "tailnet.logout",
@@ -2446,6 +2453,15 @@ const WsPrepareRelayRpc = Rpc.make(WS_METHODS.prepareRelay, {
   error: RelayPreparationError,
 });
 
+const WsSubscribePairingCodeRpc = Rpc.make(WS_METHODS.subscribePairingCode, {
+  payload: Schema.Struct({
+    link: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_PAIRING_LINK_LENGTH)),
+  }),
+  success: PairingCodeStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeTailnetStatusRpc = Rpc.make(WS_METHODS.subscribeTailnetStatus, {
   payload: Schema.Struct({}),
   success: TailnetStatus,
@@ -2700,6 +2716,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeAuthAccessRpc,
   WsSubscribeRelayStatusRpc,
   WsPrepareRelayRpc,
+  WsSubscribePairingCodeRpc,
   WsSubscribeTailnetStatusRpc,
   WsTailnetLoginRpc,
   WsTailnetLogoutRpc,
