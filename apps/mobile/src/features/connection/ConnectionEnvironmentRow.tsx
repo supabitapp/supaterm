@@ -165,6 +165,11 @@ export function ConnectionEnvironmentRow(props: {
       setNameDraft(null);
     }
     const trimmedUrl = url.trim();
+    if (trimmedUrl === props.environment.displayUrl) {
+      props.onDraftUrlChange?.(props.environment.environmentId, undefined);
+      props.onToggle();
+      return;
+    }
     const result = await props.onUpdate(props.environment.environmentId, {
       displayUrl: trimmedUrl,
     });
