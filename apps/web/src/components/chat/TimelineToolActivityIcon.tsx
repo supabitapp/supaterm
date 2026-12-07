@@ -126,7 +126,7 @@ export function ToolActivityIconView(props: {
     <NativeAppToolActivityIcon
       app={props.icon.app}
       fallbackName={props.fallbackName}
-      className={cn(props.className, "size-5")}
+      className={props.className}
       muted={props.muted}
     />
   );
@@ -163,6 +163,7 @@ function NativeAppToolActivityIcon(props: {
       src={asset.url}
       fallbackName={props.fallbackName}
       className={props.className}
+      imageClassName="size-5"
       muted={props.muted}
     />
   );
@@ -175,6 +176,7 @@ function ToolActivityImageIcon(props: {
   src: string;
   fallbackName: WorkEntryIconName;
   className: string;
+  imageClassName?: string;
   muted: boolean;
 }) {
   const [displayedSrc, setDisplayedSrc] = useState<string | null>(
@@ -199,6 +201,7 @@ function ToolActivityImageIcon(props: {
         <span
           className={cn(
             props.className,
+            props.imageClassName,
             "inline-block overflow-hidden rounded-xs bg-background",
             props.muted && "dark:opacity-70",
           )}
