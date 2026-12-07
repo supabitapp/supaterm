@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { animationsSettled, placeRetained, type RetainedItem } from "~/lib/motion";
 
 interface Discarded<T> extends RetainedItem<T> {
+  readonly attempt: symbol;
   readonly exited: boolean;
   readonly failed: boolean;
 }
@@ -29,16 +30,19 @@ export function useDiscardExits<T>(
   const discard = async (item: T, remove: () => Promise<boolean>) => {
     const id = getId(item);
     const after = items.slice(0, items.indexOf(item)).map(getId);
-    const entry = { id, item, after, exited: false, failed: false };
+    const attempt = Symbol(id);
+    const entry = { id, item, after, attempt, exited: false, failed: false };
     flushSync(() => setDiscarded((current) => [...current, entry]));
     const mark = (flag: "exited" | "failed") =>
       setDiscarded((current) =>
-        current.map((other) => (other.id === id ? { ...other, [flag]: true } : other)),
+        current.map((other) => (other.attempt === attempt ? { ...other, [flag]: true } : other)),
       );
     const row = listRef.current?.querySelector(`[data-exit-id="${CSS.escape(id)}"]`);
     const exited = (row ? animationsSettled(row) : Promise.resolve()).then(() => mark("exited"));
-    if (!(await remove())) mark("failed");
+    const removed = await remove();
+    if (!removed) mark("failed");
     await exited;
+    return removed;
   };
 
   const presence = (id: string) => ({

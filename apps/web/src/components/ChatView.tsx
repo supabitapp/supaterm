@@ -3520,7 +3520,7 @@ export default function ChatView(props: ChatViewProps) {
     steerShortcuts[0] ??
     null;
   const [queueExits, setQueueExits] = useState(0);
-  const trackQueueExit = (exit: Promise<void>) => {
+  const trackQueueExit = (exit: Promise<boolean>) => {
     setQueueExits((count) => count + 1);
     void exit.finally(() => setQueueExits((count) => count - 1));
   };

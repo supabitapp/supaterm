@@ -85,7 +85,7 @@ export function ThreadOutboxControl({
   const header = STATUS_HEADERS[status];
   const open = useThreadOutboxVisibility(
     scope,
-    pending.length > 0,
+    exits.items.length > 0,
     props.editingMessageId !== null ||
       pending.some((entry) => entry.status === "failed" || entry.error !== null),
   );
@@ -229,9 +229,10 @@ export function ThreadOutboxControl({
                           aria-label={gt`Cancel pending message`}
                           disabled={busy || !canCancelEntry(entry)}
                           onClick={() => {
-                            void exits.discard(entry, () =>
-                              act(async () => {
-                                await cancelThreadOutboxTurn(entry);
+                            void exits
+                              .discard(entry, () => act(() => cancelThreadOutboxTurn(entry)))
+                              .then((cancelled) => {
+                                if (!cancelled) return;
                                 if (entry.payload.draftId) {
                                   const draftId = DraftId.make(entry.payload.draftId);
                                   const draft = useComposerDraftStore
@@ -247,8 +248,7 @@ export function ThreadOutboxControl({
                                 } else if (entry.payload.input.bootstrap?.createThread) {
                                   void navigate({ to: "/" });
                                 }
-                              }),
-                            );
+                              });
                           }}
                         >
                           <XIcon />

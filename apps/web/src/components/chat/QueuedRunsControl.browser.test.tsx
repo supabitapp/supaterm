@@ -226,17 +226,18 @@ describe("QueuedRunsControl discard", () => {
         .find((row) => text(row) === id)!
         .querySelector<HTMLElement>("[aria-label='Remove queued message']")!,
     );
-  const holdExit = (id: string) => {
-    const exit = Promise.withResolvers<void>();
+  const holdExits = (id: string) => {
+    const exits: Array<PromiseWithResolvers<void>> = [];
     const spy = vi.spyOn(Element.prototype, "getAnimations").mockImplementation(function (
       this: Element,
     ) {
-      return this instanceof HTMLLIElement && text(this) === id
-        ? [{ finished: exit.promise, effect: null } as never]
-        : [];
+      if (!(this instanceof HTMLLIElement) || text(this) !== id) return [];
+      const exit = Promise.withResolvers<void>();
+      exits.push(exit);
+      return [{ finished: exit.promise, effect: null } as never];
     });
     return {
-      finish: () => act(async () => exit.resolve()),
+      finish: (attempt: number) => act(async () => exits[attempt]?.resolve()),
       [Symbol.dispose]: () => spy.mockRestore(),
     };
   };
@@ -247,9 +248,9 @@ describe("QueuedRunsControl discard", () => {
     const cancelled = Promise.withResolvers<unknown>();
     state.commandResult = cancelled.promise;
     const ref = createRef<QueuedRunsControlHandle>();
-    const onDiscard = vi.fn<(exit: Promise<void>) => void>();
+    const onDiscard = vi.fn<(exit: Promise<boolean>) => void>();
     await using screen = await renderQueue({ ref, onDiscard });
-    using exit = holdExit("first");
+    using exits = holdExits("first");
 
     await discard(screen.container, "first");
     expect(state.commands).toEqual([
@@ -288,9 +289,9 @@ describe("QueuedRunsControl discard", () => {
       "Queued message 1 of 1, not sent",
     );
 
-    await exit.finish();
+    await exits.finish(0);
     expect(rows(screen.container)).toEqual([["second", "shown"]]);
-    await expect(onDiscard.mock.calls[0]?.[0]).resolves.toBeUndefined();
+    await expect(onDiscard.mock.calls[0]?.[0]).resolves.toBe(true);
   });
 
   it("collapses the queue with its last message and restores it only while it is still queued", async () => {
@@ -298,6 +299,7 @@ describe("QueuedRunsControl discard", () => {
     state.workflow = queue("only");
     state.commandResult = { _tag: "Failure" };
     await using screen = await renderQueue();
+    using exits = holdExits("only");
     const collapsing = () =>
       screen.container.querySelector("section")?.hasAttribute("data-ending-style");
 
@@ -307,17 +309,17 @@ describe("QueuedRunsControl discard", () => {
 
     const cancelled = Promise.withResolvers<unknown>();
     state.commandResult = cancelled.promise;
-    using exit = holdExit("only");
     await discard(screen.container, "only");
     expect(collapsing()).toBe(true);
     expect(rows(screen.container)).toEqual([["only", "exiting"]]);
+    await exits.finish(0);
 
     state.workflow = queue();
     await screen.rerender(<QueuedRunsControl {...baseProps} />);
     await act(async () => cancelled.resolve({ _tag: "Failure" }));
     expect(rows(screen.container)).toEqual([["only", "exiting"]]);
 
-    await exit.finish();
+    await exits.finish(1);
     expect(screen.container.childElementCount).toBe(0);
   });
 });
