@@ -372,6 +372,36 @@ jobs:
       - name: Test Rust crate
         run: cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
 
+  # Apart from Rust: compiling iroh takes minutes, and that job is on every PR's critical path.
+  rust_iroh:
+    name: Rust (iroh)
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path native/iroh/Cargo.toml -- --check
+
+      - name: Cache iroh build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            native/iroh/target
+          key: iroh-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/iroh/Cargo.lock') }}
+
+      - name: Test iroh helper
+        run: cargo test --locked --manifest-path native/iroh/Cargo.toml
+
   # The tailnet helper ships for every desktop target, so vet it for each OS.
   go:
     name: Go
@@ -567,6 +597,7 @@ jobs:
         test_mobile,
         test_server,
         rust,
+        rust_iroh,
         go,
         mobile_native_changes,
         mobile_native_static_analysis,

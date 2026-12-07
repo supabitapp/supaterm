@@ -1,0 +1,42 @@
+[package]
+name = "supaterm-iroh"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+data-encoding = "2.9"
+iroh = { version = "=1.6.0", default-features = false, features = [
+  "fast-apple-datapath",
+  "tls-ring",
+] }
+iroh-relay = { version = "=1.6.0", default-features = false }
+n0-future = "0.3"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+tokio = { version = "1.48", features = [
+  "io-std",
+  "io-util",
+  "macros",
+  "net",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+  "time",
+] }
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+  "ansi",
+  "env-filter",
+  "fmt",
+] }
+
+[dev-dependencies]
+iroh-relay = { version = "=1.6.0", default-features = false, features = ["server"] }
+tokio = { version = "1.48", features = ["process"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = true
