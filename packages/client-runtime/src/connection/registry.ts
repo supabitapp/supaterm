@@ -1125,7 +1125,7 @@ export const make = Effect.gen(function* () {
         if (routes === null) return Option.none<ConnectionCatalogEntry>();
         const next = entryWithRoutes(entry, routes);
         if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
-          yield* registrations.setRoutes(environmentId, persistedRoutes(next));
+          yield* registrations.setLabel(environmentId, reported);
         }
         // The live service keeps running: only the labels changed.
         const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);

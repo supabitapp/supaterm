@@ -85,6 +85,11 @@ export class ConnectionRegistrationStore extends Context.Service<
       environmentId: EnvironmentId,
       pinned: boolean,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
+    /** Relabels the stored routes in place, leaving routes saved elsewhere untouched. */
+    readonly setLabel: (
+      environmentId: EnvironmentId,
+      label: string,
+    ) => Effect.Effect<void, ConnectionPersistenceError>;
   }
 >()("@supaterm/client-runtime/platform/persistence/ConnectionRegistrationStore") {}
 

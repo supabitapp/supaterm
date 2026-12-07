@@ -7,7 +7,12 @@ import {
   ConnectionCredential,
   ConnectionProfile,
 } from "../connection/catalog.ts";
-import { type ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
+import {
+  BearerConnectionTarget,
+  type ConnectionTarget,
+  PersistedConnectionTarget,
+  SshConnectionTarget,
+} from "../connection/model.ts";
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
@@ -203,6 +208,30 @@ export function setConnectionEnabledInCatalog(
   return {
     ...document,
     disabledEnvironmentIds: registered && !enabled ? [...without, environmentId] : without,
+  };
+}
+
+export function setConnectionLabelInCatalog(
+  document: ConnectionCatalogDocument,
+  environmentId: EnvironmentId,
+  label: string,
+): ConnectionCatalogDocument {
+  if (
+    !document.targets.some(
+      (target) => target.environmentId === environmentId && target.label !== label,
+    )
+  ) {
+    return document;
+  }
+  return {
+    ...document,
+    targets: document.targets.map((target) =>
+      target.environmentId !== environmentId || target.label === label
+        ? target
+        : target._tag === "SshConnectionTarget"
+          ? new SshConnectionTarget({ ...target, label })
+          : new BearerConnectionTarget({ ...target, label }),
+    ),
   };
 }
 

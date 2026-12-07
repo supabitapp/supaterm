@@ -52,6 +52,7 @@ import * as Persistence from "../platform/persistence.ts";
 import {
   ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
+  setConnectionLabelInCatalog,
   setRoutesInCatalog,
 } from "../platform/storageDocument.ts";
 import * as ConnectionProfileStore from "./profileStore.ts";
@@ -167,6 +168,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
     readonly prepareError?: ConnectionBlockedError;
     readonly configChanges?: Stream.Stream<ServerConfig>;
     readonly setRoutes?: Persistence.ConnectionRegistrationStore["Service"]["setRoutes"];
+    readonly setLabel?: Persistence.ConnectionRegistrationStore["Service"]["setLabel"];
     readonly checkRoute?: (route: ConnectionRoute) => RouteCheck;
     readonly prepareRoute?: (target: ConnectionTarget) => ConnectionBlockedError | undefined;
     /** Runs before preparing a connection; may suspend to hold an attempt in flight. */
@@ -217,6 +219,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
   });
   const registrationStore = Persistence.ConnectionRegistrationStore.of({
     setRoutes: options?.setRoutes ?? (() => Effect.void),
+    setLabel: options?.setLabel ?? (() => Effect.void),
     register: (registration) =>
       Effect.gen(function* () {
         yield* options?.beforeRegistrationRegister?.(registration) ?? Effect.void;
@@ -512,9 +515,15 @@ describe("EnvironmentRegistry", () => {
       Effect.gen(function* () {
         const environmentId = targets[0].environmentId;
         const disabledEnvironmentIds = enabled ? [] : [environmentId];
+        // Another tab saved this route after this one loaded the catalog.
+        const otherTabRoute = new BearerConnectionTarget({
+          ...BEARER_TARGET,
+          environmentId,
+          connectionId: "other-tab",
+        });
         const document = yield* Ref.make<ConnectionCatalogDocument>({
           ...EMPTY_CONNECTION_CATALOG_DOCUMENT,
-          targets,
+          targets: [...targets, otherTabRoute],
           profiles,
           disabledEnvironmentIds,
         });
@@ -528,6 +537,8 @@ describe("EnvironmentRegistry", () => {
               Ref.update(document, (current) =>
                 setRoutesInCatalog(current, id, nextTargets, nextProfiles),
               ),
+            setLabel: (id, label) =>
+              Ref.update(document, (current) => setConnectionLabelInCatalog(current, id, label)),
           },
         );
         yield* Effect.gen(function* () {
@@ -565,6 +576,9 @@ describe("EnvironmentRegistry", () => {
         const encoded = yield* Schema.encodeEffect(jsonSchema)(yield* Ref.get(document));
         const persisted = yield* Schema.decodeEffect(jsonSchema)(encoded);
         expect(persisted.profiles).toEqual(profiles);
+        expect(persisted.targets.map((target) => [target.connectionId, target.label])).toEqual(
+          [...targets, otherTabRoute].map((target) => [target.connectionId, "Build Mac"]),
+        );
         const reloaded = yield* makeHarness(persisted.targets, persisted.profiles, [], {
           initialDisabled: persisted.disabledEnvironmentIds,
         });
@@ -1682,14 +1696,14 @@ describe("EnvironmentRegistry", () => {
       });
       const named = (label: string) => ({ environment: { label } }) as unknown as ServerConfig;
       const config = yield* SubscriptionRef.make(named(BEARER_TARGET.label));
-      const savedRoutes = yield* Ref.make<ReadonlyArray<ConnectionTarget>>([]);
+      const savedLabel = yield* Ref.make<string | null>(null);
       const harness = yield* makeHarness(
         [BEARER_TARGET],
         [LAN_BEARER_PROFILE],
         [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
         {
           configChanges: SubscriptionRef.changes(config),
-          setRoutes: (_environmentId, routes) => Ref.set(savedRoutes, routes),
+          setLabel: (_environmentId, label) => Ref.set(savedLabel, label),
         },
       );
       yield* Effect.gen(function* () {
@@ -1723,10 +1737,7 @@ describe("EnvironmentRegistry", () => {
         expect(
           connectionRoutes(renamed.get(environmentId)!).map((route) => route.target.label),
         ).toEqual(["Big Box", "Big Box"]);
-        expect((yield* Ref.get(savedRoutes)).map((target) => target.label)).toEqual([
-          "Big Box",
-          "Big Box",
-        ]);
+        expect(yield* Ref.get(savedLabel)).toBe("Big Box");
         expect(yield* Ref.get(harness.sessions)).toHaveLength(sessions);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),

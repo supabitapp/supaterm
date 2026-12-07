@@ -10,6 +10,7 @@ import {
   removeCatalogValue,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
+  setConnectionLabelInCatalog,
   setConnectionPinnedInCatalog,
   setRoutesInCatalog,
   replaceCatalogValue,
@@ -836,6 +837,13 @@ export const layer = Layer.effectContext(
           return catalog
             .update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned))
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-pinned", cause)));
+        },
+      ),
+      setLabel: Effect.fn("Persistence.ConnectionRegistrationStore.setLabel")(
+        function (environmentId, label) {
+          return catalog
+            .update((document) => setConnectionLabelInCatalog(document, environmentId, label))
+            .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
         },
       ),
     });

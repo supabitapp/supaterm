@@ -315,6 +315,7 @@ function layerPairingOnboarding(
       register: () => Effect.void,
       setEnabled: () => Effect.void,
       setPinned: () => Effect.void,
+      setLabel: () => Effect.void,
     }),
     Layer.mock(Persistence.EnvironmentCacheStore)({}),
     Layer.mock(ConnectionProfileStore.ConnectionProfileStore)({}),
