@@ -31,6 +31,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { Menu } from "../../components/ui/Menu";
 import { Toolbar } from "../../components/ui/Toolbar";
+import { toolbarMenuItems } from "../../components/ui/toolbarMenuItems";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { useHardwareBack } from "../../lib/backHandler";
 import { useDeviceType } from "../../native/native-layout-metrics";
@@ -796,26 +797,5 @@ function ThreadListSelectionBar(props: {
         surface
       )}
     </>
-  );
-}
-
-function toolbarMenuItems(actions: ReadonlyArray<MenuAction>, onEvent: (event: string) => void) {
-  return actions.map((action) =>
-    action.subactions ? (
-      <Toolbar.Menu key={action.id ?? action.title} title={action.title} icon={action.image}>
-        {toolbarMenuItems(action.subactions, onEvent)}
-      </Toolbar.Menu>
-    ) : (
-      <Toolbar.MenuAction
-        key={action.id ?? action.title}
-        icon={action.image}
-        subtitle={action.subtitle}
-        destructive={action.attributes?.destructive}
-        disabled={action.attributes?.disabled}
-        onPress={() => onEvent(action.id ?? "")}
-      >
-        {action.title}
-      </Toolbar.MenuAction>
-    ),
   );
 }

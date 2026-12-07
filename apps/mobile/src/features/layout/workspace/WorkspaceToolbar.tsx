@@ -257,10 +257,12 @@ export function WorkspaceToolbar(props: {
             : null}
         </Toolbar>
       )}
-      <Toolbar placement="bottom">
-        {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
-        {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
-      </Toolbar>
+      {sidebarTabs === "toolbar" || (bottomSearch && searchVisible) ? (
+        <Toolbar placement="bottom">
+          {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
+          {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
+        </Toolbar>
+      ) : null}
     </>
   );
 }
