@@ -1851,7 +1851,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon
         ) : (
           <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-            {icon}
+            {token.form === "name" ? null : icon}
             <MiddleTruncate value={branch} showTitle={false} />
           </span>
         );
