@@ -183,7 +183,7 @@ export function useThreadListSelection(input: {
   // iPhone selects the way Mail and Photos do: bar buttons, and a toolbar in place of the tab bar.
   const nativeToolbar = Platform.OS === "ios" && deviceType === "phone";
   useSuppressAndroidHomeFab(selectionMode);
-  useSuppressWorkspaceTabBar(selectionMode && input.active && nativeToolbar);
+  useSuppressWorkspaceTabBar(selectionMode && nativeToolbar);
   useHardwareBack(selectionMode && input.active && !deleting, () => {
     cancelSelection();
     return true;
