@@ -173,7 +173,8 @@ On mobile, long-press the bolt in the composer to choose from the selected model
 service tiers. Tap it to toggle fast mode.
 
 On web and desktop, when a model offers both Fast and Ultrafast, clicking the bolt
-lets you pick one. Pick the checked tier again to turn it off.
+lets you pick one. Pick the checked tier again to turn it off. Option-click
+(Alt-click on Windows and Linux) the bolt to turn Ultrafast on or off directly.
 
 ## Quote an assistant response
 
