@@ -117,6 +117,7 @@ const browserTestProject = {
       "@betteroffice/pptx",
       "@betteroffice/xlsx",
       "@betteroffice/xlsx/headless",
+      "@supaterm/client-runtime > three/addons/libs/meshopt_decoder.module.js",
       "@supaterm/mermaid > pele",
       "fast-xml-parser",
       "parse5",
