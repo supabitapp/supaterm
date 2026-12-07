@@ -83,7 +83,10 @@ const screenshot = await getImage({
           </a>
         </div>
         <CommandLine class="hero-brew" command="brew install supaterm" data-rise style="--d:400ms" />
-        <StoreBadges class="hero-stores" />
+        <div class="hero-mobile">
+          <p class="eyebrow">Available on mobile</p>
+          <StoreBadges class="hero-stores" />
+        </div>
         <div class="hero-source-links" data-rise style="--d:400ms">
           <a class="hero-source-link" href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
             <svg class="hero-source-mark" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -350,6 +353,17 @@ const screenshot = await getImage({
 
   .hero-actions .hero-brew {
     align-self: center;
+  }
+
+  .hero-mobile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hero-mobile .eyebrow {
+    color: var(--fg-muted);
   }
 
   .hero-stores {
