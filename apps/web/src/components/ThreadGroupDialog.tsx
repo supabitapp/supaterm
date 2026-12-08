@@ -13,9 +13,10 @@ import { ALL_SIDEBAR_SCOPE } from "../sidebarProjectGrouping";
 import {
   readDelegatedUnderParent,
   readEnvironmentThreadGroupsEnabled,
-  readThreadShells,
+  readVisibleThreadShells,
   useThreadShells,
   useDelegatedUnderParent,
+  useVisibleThreadShells,
 } from "../state/entities";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -67,7 +68,7 @@ export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null
   if (!threads.every((thread) => readEnvironmentThreadGroupsEnabled(thread.environmentId)))
     return null;
   const listed = filterSidebarV2VisibleThreads(
-    readThreadShells(),
+    readVisibleThreadShells(),
     ALL_SIDEBAR_SCOPE,
     readDelegatedUnderParent(),
   );
@@ -112,8 +113,12 @@ export function useSetThreadGroups() {
 function ThreadGroupDialog({ request }: { request: Request }) {
   const gt = useGT();
   const shells = useThreadShells();
-  const all = filterSidebarV2VisibleThreads(shells, ALL_SIDEBAR_SCOPE, useDelegatedUnderParent());
-  const groups = [...threadGroups(all).values()].map((members) => members[0]!.group!);
+  const listed = filterSidebarV2VisibleThreads(
+    useVisibleThreadShells(),
+    ALL_SIDEBAR_SCOPE,
+    useDelegatedUnderParent(),
+  );
+  const groups = [...threadGroups(listed).values()].map((members) => members[0]!.group!);
   const [name, setName] = useState(request.kind === "rename" ? request.group.name : "");
   const [busy, setBusy] = useState(false);
   const setGroups = useSetThreadGroups();
