@@ -517,8 +517,8 @@ const screenshot = await getImage({
     .hf-muse     { display: none; }
   }
 
-  /* Phones have no room beside the store badges, so these would cover them. */
-  @media (max-width: 479px) {
+  /* Below this width they can overlap the store row, counting pointer parallax travel. */
+  @media (max-width: 559px) {
     .hf-grok, .hf-cursor { display: none; }
   }
 
