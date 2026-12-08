@@ -9,6 +9,8 @@ describe("summarizeUserDoc", () => {
       "",
       "Connect a **phone** to `SUPATERM_HOME` running\non a [different machine](./devices.md).",
       "",
+      "A second paragraph that is not the summary.",
+      "",
       "## Pair",
     ].join("\n");
     expect(summarizeUserDoc(body)).toEqual({

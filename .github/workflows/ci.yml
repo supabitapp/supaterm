@@ -349,8 +349,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # Split out of Check and Test: both paid ~7-9s to install a Rust toolchain
-  # for checks that take under 3s, on the critical path of every PR.
   docs:
     name: Docs
     runs-on: depot-ubuntu-24.04-8
@@ -363,6 +361,11 @@ jobs:
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Test docs sources
+        run: vp test run apps/docs
 
       # The docs app keeps its own lockfile outside the workspace.
       - name: Build docs
@@ -377,6 +380,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           node apps/docs/scripts/stage.ts "$RUNNER_TEMP/site"
 
+  # Split out of Check and Test: both paid ~7-9s to install a Rust toolchain
+  # for checks that take under 3s, on the critical path of every PR.
   rust:
     name: Rust
     runs-on: depot-ubuntu-24.04-8

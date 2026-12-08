@@ -1,0 +1,2 @@
+/* .blume/ is gitignored, which makes Tailwind scan through its node_modules link and add unused utilities. */
+@source not "./.blume/node_modules";

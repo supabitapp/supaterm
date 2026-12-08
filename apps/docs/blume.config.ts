@@ -8,7 +8,7 @@ export default defineConfig({
   logo: { text: "Supaterm", href: "https://supaterm.com/" },
   content: { sources: contentSources },
   deployment: { site: "https://supaterm.com", base: "/docs" },
-  github: { owner: "supabitapp", repo: "supaterm", branch: "main", dir: "docs/user" },
+  github: { owner: "supabitapp", repo: "supaterm", branch: "main", dir: "apps/docs" },
   navigation: {
     actions: [{ label: "Download", href: "https://supaterm.com/download/" }],
     sidebar: {
@@ -28,10 +28,12 @@ export default defineConfig({
   agents: { webmcp: false },
   integrations: [
     {
-      name: "supaterm-no-prefetch",
+      name: "supaterm-astro-overrides",
       hooks: {
+        // `x.html` pages let the marketing Worker's auto-trailing-slash handling serve Blume's
+        // slashless URLs directly.
         "astro:config:setup": ({ updateConfig }) => {
-          updateConfig({ prefetch: false });
+          updateConfig({ prefetch: false, build: { format: "file" } });
         },
       },
     },

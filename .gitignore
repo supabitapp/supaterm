@@ -49,3 +49,4 @@ native/**/target/
 
 /packages/ssh/.ssh-launcher-test-*/
 .wrangler/
+apps/docs/.blume/

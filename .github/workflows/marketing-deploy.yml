@@ -59,6 +59,7 @@ jobs:
           name: marketing-site
           path: apps/marketing/dist
           if-no-files-found: error
+          include-hidden-files: true
 
   # Hosting credentials never share a runner with workspace dependency code.
   deploy:
