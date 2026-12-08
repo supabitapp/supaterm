@@ -12465,29 +12465,24 @@
   "840e06ffdd3fa9cf": "Parkopplingslänk",
   "2967736a89b0b62a": "Behöver du en parkopplingslänk?",
   "e4e356c9ab4b3206": "På datorn med din kod:",
-  "abbed8291dc2fbdd": [
+  "de00cded2ce9e3bd": [
     "Starta Supaterm eller kör ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " där, slå sedan på inbyggt Tailscale med ",
+    " där först. En sida på HTTPS, till exempel den webbaserade appen, behöver HTTPS-adressen som",
+    " ",
     {
       "t": "code",
       "i": 2,
-      "c": "supaterm tailscale on"
+      "c": "--tailscale"
     },
-    " och logga in med ",
+    " konfigurerar. Kör ",
     {
       "t": "code",
       "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    ". En sida på HTTPS, till exempel den webbaserade appen, behöver HTTPS-adressen som inbyggt Tailscale ger. Kör ",
-    {
-      "t": "code",
-      "i": 4,
       "c": "supaterm pair --help"
     },
     " för andra sätt att parkoppla."
@@ -15063,6 +15058,7 @@
   "4fd3808309a9d2a3": "Inga andra klienter att återkalla",
   "5fd692a22b4f0eca": "Klicka igen för att återkalla alla andra klienter. Var och en behöver en ny parkopplingslänk för att återansluta.",
   "d15bc134303f23f2": "Standard",
+  "814f90c6276141ed": "Konfiguration",
   "568aae4a722512f5": "Beviljade omfång",
   "95e792b0c8b0121a": "Skapa en ny länk att dela från den här klienten.",
   "c70997735272aa6c": "Kopiera token och parkoppla från en annan klient med den här backendens nåbara värd.",
@@ -15520,6 +15516,8 @@
   "6d8afa770f773281": "Lägg till direkt rutt",
   "50551f3fb177e730": "Inbyggt Tailscale",
   "697954b34261c8b4": "Nåbar från enheter i samma tailnet.",
+  "ff3137377a6bfa93": "Äldre alternativ. Använder Tailscale-appen på den här datorn för att servera den här backenden på en MagicDNS-HTTPS-URL.",
+  "38cc679082d85ede": "Tailscale HTTPS är inte tillgängligt. Kontrollera att Tailscale körs och att dess kommando fungerar och starta sedan om Supaterm.",
   "7435b85fbb6eabfe": ["Laddar ned uppdateringen ", ["version"]],
   "ebe3d7c09c1fc470": ["Uppdateringen ", ["version"], " har laddats ned"],
   "44493efcb69fb407": ["Uppdateringen ", ["version"], " är tillgänglig"],
@@ -15552,6 +15550,10 @@
   "318e47cb88f2b022": "Klienter på den här datorn",
   "b09a0f4fc8e2dfd5": "Det gick inte att uppdatera nätverksexponeringen.",
   "423906ca882e2e7a": "Kunde inte uppdatera nätverksåtkomsten",
+  "b676c03278242d7b": "Det gick inte att konfigurera Tailscale HTTPS.",
+  "4a429c57c9be8024": "Kunde inte konfigurera Tailscale HTTPS",
+  "40c0719e5564bdfa": "Det gick inte att inaktivera Tailscale HTTPS.",
+  "79cca4d998390db3": "Kunde inte inaktivera Tailscale HTTPS",
   "013949ad896e32ac": "Det gick inte att återkalla parkopplingslänken.",
   "dff23614ef9faa84": "Kunde inte återkalla parkopplingslänken",
   "c0141018210d6de2": "Det gick inte att återkalla klientåtkomsten.",
@@ -15594,6 +15596,7 @@
   "d239ed7c6e542da6": "Endast WSL",
   "e580aad426ae58f9": "Kör bara WSL-backenden. Supaterm startar om när detta ändras.",
   "ba3bf51fa2a6ae22": "Kör endast WSL",
+  "98d6a6eacdf5ff2b": "Aktivera Tailscale HTTPS",
   "8eb707d9834e4ba3": ["Nås på ", ["url"]],
   "ceb45e2895196b36": ["Exponerad på alla gränssnitt. Parkopplingslänkar använder ", ["host"], "."],
   "366db3049be070cc": "Exponerad på alla gränssnitt.",
@@ -15635,6 +15638,8 @@
   "81c78109f4ae0e38": "Byt till Windows",
   "4e69251212dcfc96": "Inaktivera WSL",
   "1669b1e51692bd59": "Byt distribution",
+  "1164eadb66b5d232": "Väntande MagicDNS-slutpunkt",
+  "4a28b56ab348075e": "Aktivera",
   "20c4328b8a2ecc7e": "Ingen miljö vald",
   "732f68fd72e6c3ad": "Anslut en miljö för att visa dess inställningar och åtkomst.",
   "e07af20313f28479": "Den här appen",
@@ -15675,6 +15680,14 @@
     "Supaterm startas om."
   ],
   "40335d08877bc746": "Tillämpar…",
+  "84fc63fcbcce915e": "Inaktivera Tailscale HTTPS?",
+  "07fe13aa21efc914": "Supaterm startar om den lokala backenden utan Tailscale Serve.",
+  "336b538d6e55ed78": "Startar om…",
+  "cd7ad8d91a063d09": "Konfigurera Tailscale HTTPS?",
+  "b2e35e80e89c7a12": "Supaterm startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
+  "2a0148ea9068a814": "HTTPS-port",
+  "7f4f2ba57d3d1c76": "Ange en port mellan 1 och 65535.",
+  "82af9c66caf2f40c": "HTTPS-slutpunkt",
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",
   "21f49b92132f8898": "Kör agenter, arbeta med filer, använd terminaler och hantera enhetsåtkomst med de behörigheter du kan dela.",
@@ -16798,7 +16811,6 @@
   "2dc087283e9e861d": "Supaterm startar om och börjar köra en server på den här datorn igen.",
   "ad4c0dc7cb149010": "Starta om och stäng av",
   "6cf55bab5d92fa90": "Starta om och aktivera",
-  "336b538d6e55ed78": "Startar om…",
   "cf6dd5eb5d624b4b": "Mikrofoner, föredragen först",
   "77ed3a8ee4c895f3": ["Flytta upp ", ["name"]],
   "efea9381e4240de0": ["Flytta ned ", ["name"]],
@@ -19381,6 +19393,8 @@
   "58a065da212cdd50": "Nätverksåtkomst",
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https certifikat fjärr vpn serve servera via tailscale logga in logga ut begränsa åtkomst datornamn nyckelns utgång godkänn inbyggt",
+  "67bc7e205557a0f3": "HTTPS via Tailscale-appen",
+  "23ff53285542f0ef": "tailscale serve magicdns slutpunkt fjärr säker nätverk äldre",
   "da569a02e37e8e7a": "windows subsystem linux distro andra server projekt stoppa windows backend starta om bara wsl",
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externa agenter chatgpt claude codex molnbaserad bot oauth server adress kopiera",

@@ -12619,29 +12619,24 @@
   "840e06ffdd3fa9cf": "Kopplungslink",
   "2967736a89b0b62a": "Brauchst du einen Kopplungslink?",
   "e4e356c9ab4b3206": "Auf dem Computer mit deinem Code:",
-  "abbed8291dc2fbdd": [
-    "Starte dort Supaterm oder führe ",
+  "de00cded2ce9e3bd": [
+    "Starte dort zuerst Supaterm oder führe ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " aus, schalte dann integriertes Tailscale mit ",
+    " aus. Eine HTTPS-Seite, etwa die gehostete Web-App, braucht die HTTPS-Adresse, die",
+    " ",
     {
       "t": "code",
       "i": 2,
-      "c": "supaterm tailscale on"
+      "c": "--tailscale"
     },
-    " ein und melde dich mit ",
+    " einrichtet. Weitere Kopplungswege zeigt ",
     {
       "t": "code",
       "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    " an. Eine HTTPS-Seite, etwa die gehostete Web-App, braucht die HTTPS-Adresse von integriertem Tailscale. Weitere Kopplungswege zeigt ",
-    {
-      "t": "code",
-      "i": 4,
       "c": "supaterm pair --help"
     },
     "."
@@ -15143,6 +15138,7 @@
   "4fd3808309a9d2a3": "Keine anderen Clients zum Widerrufen",
   "5fd692a22b4f0eca": "Klicke erneut, um alle anderen Clients zu widerrufen. Jeder braucht dann einen neuen Kopplungslink zum erneuten Verbinden.",
   "d15bc134303f23f2": "Standard",
+  "814f90c6276141ed": "Setup",
   "568aae4a722512f5": "Erteilte Berechtigungen",
   "95e792b0c8b0121a": "Erstelle einen neuen Link, den du von diesem Client aus teilen kannst.",
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
@@ -15609,6 +15605,8 @@
   "6d8afa770f773281": "Direkte Route hinzufügen",
   "50551f3fb177e730": "Integriertes Tailscale",
   "697954b34261c8b4": "Erreichbar von Geräten im selben Tailnet.",
+  "ff3137377a6bfa93": "Ältere Option. Nutzt die Tailscale-App auf diesem Rechner, um dieses Backend unter einer MagicDNS-HTTPS-URL bereitzustellen.",
+  "38cc679082d85ede": "Tailscale HTTPS ist nicht verfügbar. Prüfe, ob Tailscale läuft und sein Befehl funktioniert, und starte dann Supaterm neu.",
   "7435b85fbb6eabfe": ["Update ", ["version"], " wird heruntergeladen"],
   "ebe3d7c09c1fc470": ["Update ", ["version"], " heruntergeladen"],
   "44493efcb69fb407": ["Update ", ["version"], " verfügbar"],
@@ -15641,6 +15639,10 @@
   "318e47cb88f2b022": "Clients auf diesem Rechner",
   "b09a0f4fc8e2dfd5": "Die Netzwerkfreigabe konnte nicht aktualisiert werden.",
   "423906ca882e2e7a": "Netzwerkzugriff konnte nicht aktualisiert werden",
+  "b676c03278242d7b": "Tailscale HTTPS konnte nicht konfiguriert werden.",
+  "4a429c57c9be8024": "Tailscale HTTPS konnte nicht eingerichtet werden",
+  "40c0719e5564bdfa": "Tailscale HTTPS konnte nicht deaktiviert werden.",
+  "79cca4d998390db3": "Tailscale HTTPS konnte nicht deaktiviert werden",
   "013949ad896e32ac": "Der Kopplungslink konnte nicht widerrufen werden.",
   "dff23614ef9faa84": "Kopplungslink konnte nicht widerrufen werden",
   "c0141018210d6de2": "Der Client-Zugriff konnte nicht widerrufen werden.",
@@ -15682,6 +15684,7 @@
   "d239ed7c6e542da6": "Nur WSL",
   "e580aad426ae58f9": "Nur das WSL-Backend ausführen. Supaterm startet neu, wenn sich dies ändert.",
   "ba3bf51fa2a6ae22": "Nur WSL ausführen",
+  "98d6a6eacdf5ff2b": "Tailscale HTTPS aktivieren",
   "8eb707d9834e4ba3": ["Erreichbar unter ", ["url"]],
   "ceb45e2895196b36": [
     "Auf allen Schnittstellen freigegeben. Kopplungslinks verwenden ",
@@ -15727,6 +15730,8 @@
   "81c78109f4ae0e38": "Zu Windows wechseln",
   "4e69251212dcfc96": "WSL deaktivieren",
   "1669b1e51692bd59": "Distribution wechseln",
+  "1164eadb66b5d232": "MagicDNS-Endpunkt ausstehend",
+  "4a28b56ab348075e": "Aktivieren",
   "20c4328b8a2ecc7e": "Keine Umgebung ausgewählt",
   "732f68fd72e6c3ad": "Verbinde eine Umgebung, um ihre Einstellungen und Zugriffe zu sehen.",
   "e07af20313f28479": "Diese App",
@@ -15767,6 +15772,14 @@
     "Supaterm wird neu gestartet."
   ],
   "40335d08877bc746": "Wird angewendet…",
+  "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
+  "07fe13aa21efc914": "Supaterm startet das lokale Backend ohne Tailscale Serve neu.",
+  "336b538d6e55ed78": "Wird neu gestartet…",
+  "cd7ad8d91a063d09": "Tailscale HTTPS einrichten?",
+  "b2e35e80e89c7a12": "Supaterm startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
+  "2a0148ea9068a814": "HTTPS-Port",
+  "7f4f2ba57d3d1c76": "Gib einen Port von 1 bis 65535 ein.",
+  "82af9c66caf2f40c": "HTTPS-Endpunkt",
   "3f48a92617b7e6ce": "Angeheftet",
   "f505b62311ba6476": "Andere Umgebungen",
   "21f49b92132f8898": "Agenten ausführen, mit Dateien arbeiten, Terminals verwenden und Gerätezugriff verwalten – mit den Berechtigungen, die du teilen kannst.",
@@ -16917,7 +16930,6 @@
   "2dc087283e9e861d": "Supaterm startet neu und führt wieder einen Server auf diesem Computer aus.",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
-  "336b538d6e55ed78": "Wird neu gestartet…",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "77ed3a8ee4c895f3": [["name"], " nach oben verschieben"],
   "efea9381e4240de0": [["name"], " nach unten verschieben"],
@@ -19510,6 +19522,8 @@
   "58a065da212cdd50": "Netzwerkzugriff",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https zertifikat remote vpn serve über tailscale bereitstellen anmelden abmelden zugriff beschränken rechnername schlüsselablauf genehmigen integriert",
+  "67bc7e205557a0f3": "HTTPS über die Tailscale-App",
+  "23ff53285542f0ef": "tailscale serve magicdns endpunkt remote sicher netzwerk älter",
   "da569a02e37e8e7a": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externe Agenten chatgpt claude codex gehostet Bot oauth Server Adresse kopieren",

@@ -14,11 +14,11 @@ export class EnvironmentAuthPolicy extends Context.Service<
   }
 >()("supaterm/auth/EnvironmentAuthPolicy") {}
 
-/** The auth policy a server started with `config` runs under. */
+/** The auth policy a server started with `config` runs under; Tailscale Serve counts as remote. */
 export function resolveServerAuthPolicy(
-  config: Pick<ServerConfig.ServerConfig["Service"], "mode" | "host">,
+  config: Pick<ServerConfig.ServerConfig["Service"], "mode" | "host" | "tailscaleServeEnabled">,
 ): ServerAuthPolicy {
-  if (isRemoteReachableHost(config.host)) return "remote-reachable";
+  if (config.tailscaleServeEnabled || isRemoteReachableHost(config.host)) return "remote-reachable";
   return config.mode === "desktop" ? "desktop-managed-local" : "loopback-browser";
 }
 
