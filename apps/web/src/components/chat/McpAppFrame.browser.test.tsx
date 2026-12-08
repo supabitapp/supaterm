@@ -234,7 +234,7 @@ parent.postMessage({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params
     });
     try {
       frame.contentWindow!.postMessage("tap", "*");
-      await answered;
+      expect(await answered).toMatchObject({ id: "link", result: {} });
       expect(open).not.toHaveBeenCalledWith(target, expect.anything(), expect.anything());
     } finally {
       Reflect.deleteProperty(navigator, "userActivation");
