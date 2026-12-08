@@ -613,12 +613,15 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           tasks: activeBackgroundTasks,
           turnItems,
           outputHandle: backgroundTaskOutputHandle,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
+          // Interrupt targets the live run first, so the composer owns Stop until it ends.
           stop: runIsLive
             ? null
             : {
-                disabled: !canOperateThread || isStoppingBackgroundWork,
-                stopping: isStoppingBackgroundWork,
+                status: isStoppingBackgroundWork
+                  ? "stopping"
+                  : canOperateThread
+                    ? "ready"
+                    : "unavailable",
                 onStop: handleStopBackgroundWorkStable,
               },
           onOpenThread: onOpenRelatedThreadStable,

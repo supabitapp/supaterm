@@ -216,8 +216,7 @@ export function backgroundWorkNowItem(
     readonly turnItems: ThreadStructure["turnItems"];
     readonly outputHandle: BackgroundTaskOutputHandle;
     readonly stop: {
-      readonly disabled: boolean;
-      readonly stopping: boolean;
+      readonly status: "ready" | "unavailable" | "stopping";
       readonly onStop: () => Promise<void>;
     } | null;
     readonly onOpenThread: (threadId: ThreadId) => void;
@@ -379,8 +378,12 @@ export function backgroundWorkNowItem(
           />
         ) : null}
         {stop === null ? null : (
-          <InlineButton disabled={stop.disabled} onClick={() => void stop.onStop()}>
-            {stop.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
+          <InlineButton disabled={stop.status !== "ready"} onClick={() => void stop.onStop()}>
+            {stop.status === "stopping" ? (
+              <T>Stopping...</T>
+            ) : (
+              <T context="verb, stops background work">Stop</T>
+            )}
           </InlineButton>
         )}
       </>
