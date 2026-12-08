@@ -55,6 +55,7 @@ export function optimisticThreadCreationShell(
     doneOverride: null,
     doneAt: null,
     deletedAt: null,
+    ...(creation.group ? { group: creation.group } : {}),
   };
 }
 

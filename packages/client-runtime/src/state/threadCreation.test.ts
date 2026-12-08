@@ -88,10 +88,15 @@ function makeHarness() {
 describe("optimistic thread creation", () => {
   it("shows a new worktree thread immediately without claiming a persisted message", async () => {
     const h = makeHarness();
-    const result = h.start();
+    const group = { id: "group-1", name: "Release" };
+    const result = h.start({
+      ...input,
+      bootstrap: { ...input.bootstrap, createThread: { ...input.bootstrap!.createThread!, group } },
+    });
     expect(h.command.run).toHaveBeenCalledOnce();
     expect(h.registry.get(h.sidebar)?.threads.at(-1)).toMatchObject({
       id: newThreadId,
+      group,
       title: "Build a dashboard",
       projectId: v2ThreadShell.projectId,
       modelSelection: v2ThreadShell.modelSelection,
