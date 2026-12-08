@@ -2248,8 +2248,9 @@ function ComposerPromptEditorTiptapInner(
             />
             {isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
+                dir="auto"
                 className={cn(
-                  "pointer-events-none relative col-start-1 row-start-1 leading-relaxed text-placeholder",
+                  "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed text-placeholder",
                   placeholderClassName,
                 )}
               >
@@ -2263,7 +2264,7 @@ function ComposerPromptEditorTiptapInner(
                     onClick={placeholderAction.onSelect}
                   >
                     <span className="pointer-coarse:hidden">
-                      <Kbd>{placeholderAction.shortcut}</Kbd>
+                      <Kbd dir="ltr">{placeholderAction.shortcut}</Kbd>
                     </span>
                     <span
                       aria-hidden="true"

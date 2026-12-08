@@ -3,6 +3,13 @@ import {
   groupInboxThreadsByProject,
   type ThreadGroupingProject,
 } from "@supaterm/client-runtime/state/thread-grouping";
+import {
+  adjacentGroupMembers,
+  groupRowsEqual,
+  placeInboxGroups,
+  threadGroupRows,
+  type ThreadGroupRow,
+} from "@supaterm/client-runtime/state/thread-groups";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import {
   canSnooze,
@@ -367,6 +374,7 @@ export function getThreadListV2OrderedSection(input: {
 }
 
 export interface ThreadListV2Item {
+  readonly outline?: ThreadGroupRow | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
   readonly snoozed: boolean;
@@ -550,6 +558,7 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-thread" &&
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
+        groupRowsEqual(previous.item.outline, item.item.outline) &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -897,7 +906,8 @@ function threadListV2Item(
     thread,
     variant: slim ? "slim" : "card",
     snoozed: shelf === "snoozed",
-    pinned: shelf === "pinned",
+    // A pinned group brings its unpinned members into Pinned.
+    pinned: shelf === "pinned" && thread.pinnedAt != null,
     wokeAt: slim ? null : resolveThreadListV2WokeAt(thread, { now }),
     isLast: false,
   };
@@ -1009,6 +1019,7 @@ function buildThreadListV2ShelfLayout(
     done: [],
   };
   for (const thread of listedThreads) shelves[resolveThreadListV2Shelf(thread, input)].push(thread);
+  placeInboxGroups(shelves.pinned, shelves.active, shelves.working);
   const { pinned, active, working, snoozed, done } = shelves;
   const pending =
     input.pendingOrder == null
@@ -1046,13 +1057,16 @@ function buildThreadListV2ShelfLayout(
         );
   const orderedInbox =
     groups === null
-      ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
+      ? adjacentGroupMembers(sortInboxThreadsByReturn(active, input.inboxReturnAt))
       : groups.flatMap((group) => group.threads);
   const inboxCount = groups === null ? active.length : active.length + working.length;
-  const orderedWorking = groups === null ? sortWorkingThreadsBySend(working) : [];
-  const orderedSnoozed = [...snoozed].sort(
-    (left, right) =>
-      parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
+  const orderedWorking =
+    groups === null ? adjacentGroupMembers(sortWorkingThreadsBySend(working)) : [];
+  const orderedSnoozed = adjacentGroupMembers(
+    [...snoozed].sort(
+      (left, right) =>
+        parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
+    ),
   );
   const orderedDone = sortDoneThreadsReusingLast(done);
   const listedDone =
@@ -1064,25 +1078,36 @@ function buildThreadListV2ShelfLayout(
     selectedThreadKey === null || limitedDone.some(isSelected)
       ? undefined
       : orderedDone.find(isSelected);
-  const pagedDone = selectedDone === undefined ? limitedDone : [...limitedDone, selectedDone];
-  const orderedPinned = applyPendingThreadOrder(
-    sortPinnedThreadsByOrderKey(pinned),
-    "pinned",
-    pending,
+  // The limit counts threads in done order; a group's shown members then list together.
+  const pagedDone = adjacentGroupMembers(
+    selectedDone === undefined ? limitedDone : [...limitedDone, selectedDone],
+  );
+  // A pending reorder can split a group, so its members are put back together.
+  const orderedPinned = adjacentGroupMembers(
+    applyPendingThreadOrder(sortPinnedThreadsByOrderKey(pinned), "pinned", pending),
   );
 
   const items: ThreadListV2Item[] = [];
-  const addRows = (threads: ReadonlyArray<EnvironmentThreadShell>, shelf: ThreadListV2Shelf) => {
-    for (const thread of threads) items.push(threadListV2Item(thread, shelf, now));
+  const addRows = (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    shelf: ThreadListV2Shelf,
+    outlines: ReadonlyMap<EnvironmentThreadShell, ThreadGroupRow> = threadGroupRows(threads),
+  ) => {
+    for (const thread of threads) {
+      items.push({ ...threadListV2Item(thread, shelf, now), outline: outlines.get(thread) });
+    }
   };
   addRows(visibleWhen(input.pinnedShelfExpanded !== false, orderedPinned), "pinned");
-  addRows(visibleWhen(input.activeShelfExpanded !== false, orderedInbox), "active");
+  const visibleInbox = visibleWhen(input.activeShelfExpanded !== false, orderedInbox);
+  // Project groups order their own rows, so thread groups draw no outline inside them.
+  addRows(visibleInbox, "active", groups === null ? threadGroupRows(visibleInbox) : new Map());
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
   addRows(visibleWhen(input.workingShelfExpanded === true, orderedWorking), "working");
   const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
   addRows(visibleWhen(input.snoozedShelfExpanded === true, orderedSnoozed), "snoozed");
   const doneShelfHeaderIndex = doneTotal > 0 ? items.length : null;
-  addRows(visibleWhen(input.doneShelfExpanded !== false, pagedDone), "done");
+  const visibleDone = visibleWhen(input.doneShelfExpanded !== false, pagedDone);
+  addRows(visibleDone, "done", threadGroupRows(visibleDone, orderedDone));
   return {
     kind: "shelves",
     items: withLastItem(items),

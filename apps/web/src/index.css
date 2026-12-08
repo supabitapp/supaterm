@@ -252,6 +252,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --color-update: var(--update);
   --color-success-foreground: var(--success-foreground);
   --color-success: var(--success);
+  --color-thread-group: var(--thread-group);
   --color-diff-addition: var(--diff-addition);
   --color-diff-deletion: var(--diff-deletion);
   --color-diff-addition-foreground: var(--diff-addition-foreground);
@@ -415,8 +416,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 }
 
-/* Paint find results without changing rendered markdown or copied text. */
-::highlight(supaterm-thread-find) {
+/* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
+   such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
+   feature sets only while it paints. */
+
+/* Paint find results without changing rendered markdown or copied text. File find has its own
+   names and marker, so it and thread find can be open at the same time. */
+[data-thread-find-highlights]::highlight(supaterm-thread-find),
+[data-thread-find-highlights] ::highlight(supaterm-thread-find),
+[data-file-find-highlights]::highlight(supaterm-file-find),
+[data-file-find-highlights] ::highlight(supaterm-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -426,7 +435,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 }
 
-::highlight(supaterm-thread-find-active) {
+[data-thread-find-highlights]::highlight(supaterm-thread-find-active),
+[data-thread-find-highlights] ::highlight(supaterm-thread-find-active),
+[data-file-find-highlights]::highlight(supaterm-file-find-active),
+[data-file-find-highlights] ::highlight(supaterm-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -666,14 +678,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 }
 
 @layer base {
-  ::highlight(supaterm-assistant-citation) {
+  /* The cited reply carries the marker and the animated opacity. */
+  [data-citation-highlighted]::highlight(supaterm-assistant-citation),
+  [data-citation-highlighted] ::highlight(supaterm-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
-  ::highlight(supaterm-assistant-citation-comment) {
+  :root[data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   * {
@@ -960,6 +974,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
   --success: var(--color-emerald-500);
+  --thread-group: var(--color-teal-700);
   --success-foreground: var(--color-emerald-700);
   --warning: var(--color-amber-500);
   --warning-foreground: var(--color-amber-700);
@@ -1009,6 +1024,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     --input: --alpha(var(--color-white) / 8%);
     --info-foreground: var(--color-blue-400);
     --success-foreground: var(--color-emerald-400);
+    --thread-group: var(--color-teal-300);
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);

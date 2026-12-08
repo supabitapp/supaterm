@@ -4,6 +4,7 @@ import {
   BotIcon,
   ControlPadIcon,
   DiffIcon,
+  FlaskIcon,
   FolderTreeIcon,
   GitBranchIcon,
   GlobeIcon,
@@ -85,6 +86,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/access": ShieldIcon,
   "/settings/secrets": KeyIcon,
   "/settings/maintenance": WrenchIcon,
+  "/settings/labs": FlaskIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
 };

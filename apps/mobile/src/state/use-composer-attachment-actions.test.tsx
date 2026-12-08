@@ -69,7 +69,7 @@ afterEach(() => {
 describe("useComposerAttachmentActions", () => {
   it("appends a picked file to the draft that is still open", async () => {
     render("draft-a");
-    const pick = latest!.onPickDraftMedia();
+    const pick = latest!.onPickDraftMedia("library");
     harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);
     expect(harness.appended).toEqual(["draft-a"]);
@@ -78,7 +78,7 @@ describe("useComposerAttachmentActions", () => {
 
   it("keeps a picker result for its own draft after the composer moves to another one", async () => {
     render("draft-a");
-    const pick = latest!.onPickDraftMedia();
+    const pick = latest!.onPickDraftMedia("library");
     render("draft-b");
     harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);
@@ -88,7 +88,7 @@ describe("useComposerAttachmentActions", () => {
 
   it("discards a picker result whose draft was discarded while it ran", async () => {
     render("draft-a");
-    const pick = latest!.onPickDraftMedia();
+    const pick = latest!.onPickDraftMedia("library");
     abortComposerDraftOperations("draft-a");
     harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);

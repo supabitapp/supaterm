@@ -309,10 +309,18 @@ const FORGE_LOOKUP_WAIT = Duration.seconds(1);
 const makeMcpAuthMiddleware = Effect.gen(function* () {
   const registry = yield* McpSessionRegistry.McpSessionRegistry;
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
-  // The orchestrator enforces the ceiling either way; this only narrows what a client asks for.
-  const runtimeModeCeiling = Option.getOrUndefined(
+  const serverSettings = Option.getOrUndefined(
     yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
-  )?.managedPolicy?.limits?.maxRuntimeMode;
+  );
+  // The orchestrator enforces the ceiling either way; this only narrows what a client asks for.
+  const runtimeModeCeiling = serverSettings?.managedPolicy?.limits?.maxRuntimeMode;
+  const threadGroupsEnabled =
+    serverSettings === undefined
+      ? Effect.succeed(false)
+      : serverSettings.getSettings.pipe(
+          Effect.map((settings) => settings.threadGroupsEnabled),
+          Effect.orElseSucceed(() => false),
+        );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
@@ -386,6 +394,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
+    const threadGroups = yield* threadGroupsEnabled;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     // A hung forge CLI must not hold the request past the client's connect timeout, and an
     // abandoned wait must not interrupt the lookup, or every retry starts it over.
@@ -401,6 +410,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
+      threadGroups,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),

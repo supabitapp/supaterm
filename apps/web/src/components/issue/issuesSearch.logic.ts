@@ -6,17 +6,16 @@ import {
   type IssueListInput,
   type ProjectId,
 } from "@supaterm/contracts";
-import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
-
 import type { IssueListTarget } from "@supaterm/client-runtime/state/issues";
 
+import { boundPullRequestFilterText } from "../pullRequest/pullRequestListPreferences";
 import type { IssuesSearch } from "./IssuesPage";
 
 // The router reads a bare `key=42` as a number.
 const bounded = (value: unknown): string | undefined => {
   const text = typeof value === "number" ? String(value) : value;
   const trimmed = typeof text === "string" ? text.trim() : "";
-  return trimmed ? trimmed.slice(0, splitsSurrogatePair(trimmed, 200) ? 199 : 200) : undefined;
+  return trimmed ? boundPullRequestFilterText(trimmed) || undefined : undefined;
 };
 
 const labels = (raw: unknown): ReadonlyArray<string> | undefined => {

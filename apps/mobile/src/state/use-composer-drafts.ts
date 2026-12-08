@@ -266,6 +266,29 @@ export function getComposerDraftAfterSelection(
   return draftWithoutInsertionSelection(draftKey, getComposerDraftSnapshot(draftKey), target);
 }
 
+/**
+ * Cutting a photo chip keeps the photo in the draft, so a paste that names it reuses it instead of
+ * copying it. Maps each id a copied chip can carry for such a photo to its draft attachment id.
+ */
+export function cutComposerDraftImageIds(
+  draft: ComposerDraft,
+  environmentId: EnvironmentId | undefined,
+): ReadonlyMap<string, string> {
+  const referencedIds = new Set(
+    draft.context?.records.flatMap((record) =>
+      "attachmentId" in record ? [record.attachmentId] : [],
+    ),
+  );
+  const ids = new Map<string, string>();
+  for (const attachment of draft.attachments) {
+    if (attachment.type !== "image" || referencedIds.has(attachment.id)) continue;
+    ids.set(attachment.id, attachment.id);
+    if (attachment.uploadedAttachmentId && attachment.uploadEnvironmentId === environmentId)
+      ids.set(attachment.uploadedAttachmentId, attachment.id);
+  }
+  return ids;
+}
+
 function withReferencedContextFiles(
   draft: ComposerDraft,
   text: string,
@@ -720,7 +743,7 @@ function withComposerDraft(
   return { ...current, [draftKey]: draft };
 }
 
-export { isNewTaskDraftKey, newTaskDraftKey } from "./new-task-draft-key";
+export { isNewTaskDraftKey } from "./new-task-draft-key";
 
 function newDraftId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -1189,19 +1212,6 @@ export function insertComposerDraftText(
   rememberComposerDraftSelection(draftKey, text, caret);
 }
 
-export function appendComposerDraftText(draftKey: string, value: string): void {
-  updateComposerDrafts((current) => {
-    const existing = normalizeDraft(current[draftKey]);
-    return {
-      ...current,
-      [draftKey]: {
-        ...existing,
-        text: `${existing.text}${value}`,
-      },
-    };
-  });
-}
-
 // Pasted images all share one name, so an image's bytes decide whether it is a repeat.
 function isSameAttachment(a: DraftComposerAttachment, b: DraftComposerAttachment): boolean {
   if (a.mimeType !== b.mimeType || a.sizeBytes !== b.sizeBytes || a.name !== b.name) return false;
@@ -1556,7 +1566,7 @@ export function clearComposerDraftContentState(
   };
 }
 
-export function restoreComposerDraftSnapshotState(
+function restoreComposerDraftSnapshotState(
   current: Record<string, ComposerDraft>,
   draftKey: string,
   snapshot: ComposerDraft,

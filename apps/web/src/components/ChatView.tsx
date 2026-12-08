@@ -198,7 +198,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { composerRequiresModifier } from "../composer-logic";
+import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
 import {
   derivePhase,
   createTimelineEntriesProjector,
@@ -312,6 +312,7 @@ import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery"
 import { usePaginatedBranches } from "../state/queries";
 import { useEnvironmentScope } from "~/state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
+import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
@@ -748,6 +749,15 @@ export default function ChatView(props: ChatViewProps) {
     status: threadStatus,
     hasError: threadSyncError !== null,
   });
+  const syncingPrimaryThread =
+    environmentId === primaryEnvironment?.environmentId &&
+    threadSyncError === null &&
+    (threadSyncPhase === "loading" || threadSyncPhase === "syncing");
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Keep telemetry off the link while this view catches up.
+  useEffect(
+    () => (syncingPrimaryThread ? holdBrowserTraceUploads() : undefined),
+    [syncingPrimaryThread],
+  );
   const threadDetailLoading = threadSyncPhase === "loading";
   // Held back briefly, so a quick sync does not flash a status line at the end of the timeline.
   const delayedThreadSyncPhase = useDelayedStatus(routeThreadKey, threadSyncPhase);
@@ -1658,6 +1668,10 @@ export default function ChatView(props: ChatViewProps) {
       if (activeThread) setThreadError(activeThread.id, message);
     },
   });
+  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
+  const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
+    sideChat.openDraft(formatAssistantCitationForComposer(citation)),
+  );
   const {
     pendingApprovals,
     pendingUserInputs,
@@ -4055,6 +4069,9 @@ export default function ChatView(props: ChatViewProps) {
                       citationRequest={citationRequest}
                       citationHistory={citationHistory}
                       onCiteAssistantText={citeAssistantTextStable}
+                      {...(sideChat.available
+                        ? { onAskAssistantTextInSideChat: askInSideChatStable }
+                        : {})}
                       onReplyToResponse={replyToResponseStable}
                       {...(activeProject ? { onRunShellCommand: runShellCommandStable } : {})}
                       isWorking={isWorking}

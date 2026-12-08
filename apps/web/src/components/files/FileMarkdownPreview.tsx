@@ -1,9 +1,17 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import type { Root } from "hast";
+import type { Nodes, Root } from "hast";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
+import {
+  CHAT_MARKDOWN_REHYPE_PLUGINS,
+  CHAT_MARKDOWN_REMARK_PLUGINS,
+} from "@supaterm/shared/markdownPipeline";
+import { THREAD_FIND_BLOCK_TAGS } from "@supaterm/shared/threadFindText";
 
 type FootnotesMode = "omit" | "omit-seeded" | "only";
 
@@ -72,6 +80,51 @@ const FOOTNOTE_REHYPE_PLUGINS = {
   "omit-seeded": [rehypeFootnoteMode("omit-seeded")],
   only: [rehypeFootnoteMode("only")],
 };
+
+const findTextProcessor = (footnotes: FootnotesMode | undefined) =>
+  unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
+    .use(footnotes ? FOOTNOTE_REHYPE_PLUGINS[footnotes] : []);
+const FIND_TEXT_PROCESSORS = {
+  all: findTextProcessor(undefined),
+  omit: findTextProcessor("omit"),
+  "omit-seeded": findTextProcessor("omit-seeded"),
+  only: findTextProcessor("only"),
+};
+
+/**
+ * The text a preview shows for `text`, one line per block, as find reads it from the DOM. Math
+ * and the chips and labels that components add are missing; a mounted preview's count corrects that.
+ */
+export function fileMarkdownFindText(text: string, footnotes?: FootnotesMode): string {
+  const markdown = maskMarkdownFrontmatter(text);
+  const processor = FIND_TEXT_PROCESSORS[footnotes ?? "all"];
+  const blocks: string[] = [];
+  let line = "";
+  const flush = () => {
+    if (line.trim()) blocks.push(line);
+    line = "";
+  };
+  const visit = (node: Nodes, inPre: boolean) => {
+    if (node.type === "text") {
+      line += inPre ? node.value : node.value.replace(/\r?\n/g, " ");
+      return;
+    }
+    if (node.type !== "element" && node.type !== "root") return;
+    const tag = node.type === "element" ? node.tagName : "";
+    if (tag === "svg") return;
+    const block = THREAD_FIND_BLOCK_TAGS.has(tag);
+    if (block) flush();
+    for (const child of node.children) visit(child, inPre || tag === "pre");
+    if (block) flush();
+  };
+  visit(processor.runSync(processor.parse(markdown), markdown), false);
+  flush();
+  return blocks.join("\n");
+}
 
 export function FileMarkdownPreview(props: {
   readonly cwd: string;

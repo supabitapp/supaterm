@@ -657,6 +657,7 @@ export const layerWithOptions = (
         Math.max(
           1,
           options.idleTimeoutMs ??
+            runtime.idleTimeoutMs ??
             ((runtime.canResumeAfterRestart ?? NATIVE_RESUME_DRIVERS.has(runtime.driver))
               ? DEFAULT_IDLE_TIMEOUT_MS
               : NO_RESUME_IDLE_TIMEOUT_MS),

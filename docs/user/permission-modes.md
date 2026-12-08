@@ -42,16 +42,16 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 ## Provider differences
 
 Providers enforce permissions differently. Some read-only actions can proceed in **Supervised**.
-**Auto** uses automatic review on Codex, Claude, Cursor, Grok, Antigravity, and fx; providers without
-an equivalent, including OpenCode, fall back to asking. On Grok and Antigravity, actions their review
-does not approve come to you for approval. On fx, prompts it still sends also come to you.
+**Auto** uses automatic review on Codex, Claude, Cursor, Grok, Antigravity, Muse Code, and fx;
+providers without an equivalent, including OpenCode, fall back to asking. On Grok and Antigravity,
+actions their review does not approve come to you for approval. On fx, prompts it still sends also
+come to you.
 
 Antigravity offers **Auto** only when your Antigravity sign-in provides its Auto mode; some accounts,
 including some personal Google accounts, do not. Without it, an Antigravity thread already set to
 **Auto** runs in **Supervised**.
 
-Muse Code offers only **Supervised** and **Full access**. A Muse thread already set to another mode
-runs in **Supervised**.
+Muse Code offers no **Auto-accept edits**. A Muse thread already set to it runs in **Supervised**.
 
 Supaterm offers no **Auto-accept edits** for fx, and **Full access** only with fx 0.0.14 or later. An fx
 thread set to a mode its fx lacks runs in **Supervised**.

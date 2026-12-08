@@ -29,6 +29,8 @@ import {
   latestProviderTurnForAttempt,
 } from "@supaterm/contracts";
 
+const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 function trimmed(value: string | null | undefined): string | undefined {
   const result = value?.trim();
   return result && result.length > 0 ? result : undefined;
@@ -45,13 +47,12 @@ export function subagentThreadTitle(input: {
     return `${input.parentTitle} subagent ${input.ordinal}`;
   }
   if (detail.length <= 72) return detail;
-  let end = 69;
-  const previous = detail.charCodeAt(end - 1);
-  const next = detail.charCodeAt(end);
-  if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-    end -= 1;
+  let prefix = "";
+  for (const { segment } of titleGraphemes.segment(detail)) {
+    if (prefix.length + segment.length > 69) break;
+    prefix += segment;
   }
-  return `${detail.slice(0, end)}...`;
+  return `${prefix}...`;
 }
 
 export function makeSubagentChildThread(input: {

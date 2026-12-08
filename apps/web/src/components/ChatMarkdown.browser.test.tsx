@@ -10,9 +10,12 @@ import "../index.css";
 import { filesystemEnvironment } from "../state/filesystem";
 import { useRightPanelStore } from "../rightPanelStore";
 import {
+  CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
   CHAT_USER_MARKDOWN_REMARK_PLUGINS,
   remarkEnableOrderedListNumbers,
 } from "@supaterm/shared/markdownPipeline";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import { setMarkdownTaskChecked } from "@supaterm/shared/markdownTaskList";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
 import { MarkdownFindContext } from "./chat/markdownFindContext";
@@ -1082,6 +1085,37 @@ describe("ChatMarkdown thread find", () => {
     await screen.rerender(probe("Alpha"));
     await vi.waitFor(() => expect(diagrams()).toBe(1));
     await vi.waitFor(() => expect(activeHighlights()).toEqual(["Alpha"]));
+  });
+});
+
+describe("ChatMarkdown copy of file link labels", () => {
+  const userMarkdown = unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS)
+    .use(CHAT_USER_MARKDOWN_REMARK_PLUGINS);
+  const label = (node: unknown): string => {
+    const n = node as { value?: string; children?: unknown[] };
+    return n.value ?? (n.children ?? []).map(label).join("");
+  };
+
+  it.each([
+    "file:///C:/work/[id]/page.tsx",
+    String.raw`file:///C:\work\app\page.tsx`,
+    "file:///home/me/[id]/page.tsx",
+  ])("copies the label as shown: %s", async (url) => {
+    setup();
+    await using screen = await renderText(`See <${url}> here`, {
+      className: "user-message-markdown",
+      lineBreaks: true,
+      parseRawHtml: false,
+      extraRemarkPlugins: CHAT_USER_MARKDOWN_REMARK_PLUGINS,
+    });
+    const copy = screen.container
+      .querySelector("[data-markdown-copy]")
+      ?.getAttribute("data-markdown-copy");
+    const paragraph = userMarkdown.parse(copy ?? "").children[0];
+    if (paragraph?.type !== "paragraph") throw new Error("Expected a paragraph");
+    expect(label(paragraph.children[0])).toBe(url);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   GitBranchIcon,
   HashIcon,
   type IconComponent,
+  ListTreeIcon,
   MailUnreadIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -18,6 +19,7 @@ import {
   RefreshCwIcon,
   TimerIcon,
   TrashIcon,
+  UnlinkIcon,
 } from "@supaterm/icons";
 import { msg } from "gt-react";
 
@@ -39,16 +41,19 @@ interface ThreadPaletteCommand {
 }
 
 type SnoozePresetAction = Extract<ThreadActionMenuId, `snooze:${string}`>;
+type GroupJoinAction = Extract<ThreadActionMenuId, `group:${string}`>;
 
 const isSnoozePresetAction = (id: ThreadActionMenuId): id is SnoozePresetAction =>
   id.startsWith("snooze:");
+const isGroupJoinAction = (id: ThreadActionMenuId): id is GroupJoinAction =>
+  id.startsWith("group:");
 
 // Keyed by every thread menu action so a new one cannot skip the palette by
 // accident. null leaves an action out: the palette already offers it in its own
 // form, it has no meaning for the thread being viewed, or it only groups
 // choices that are listed on their own.
 const THREAD_PALETTE_COMMANDS: Record<
-  Exclude<ThreadActionMenuId, SnoozePresetAction>,
+  Exclude<ThreadActionMenuId, SnoozePresetAction | GroupJoinAction>,
   ThreadPaletteCommand | null
 > = {
   find: null,
@@ -107,6 +112,12 @@ const THREAD_PALETTE_COMMANDS: Record<
     searchTerms: ["snooze", "later", "remind", "defer"],
   },
   unsnooze: { icon: ClockIcon, searchTerms: ["wake", "unsnooze", "snooze"] },
+  groups: { icon: ListTreeIcon, searchTerms: ["group", "thread group", "add to group", "move"] },
+  group: {
+    icon: ListTreeIcon,
+    searchTerms: ["group", "thread group", "new group", "add to group"],
+  },
+  ungroup: { icon: UnlinkIcon, searchTerms: ["ungroup", "remove from group", "thread group"] },
   rename: { icon: PencilIcon, searchTerms: ["rename", "title", "name", "thread"] },
   "regenerate-title": {
     icon: RefreshCwIcon,
@@ -154,7 +165,10 @@ export function buildThreadPaletteItems(
   return items.flatMap((item): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> => {
     // A checked choice is the current setting; only the way to change it is a command.
     if (item.checked) return [];
-    const command = isSnoozePresetAction(item.id) ? null : THREAD_PALETTE_COMMANDS[item.id];
+    const command =
+      isSnoozePresetAction(item.id) || isGroupJoinAction(item.id)
+        ? null
+        : THREAD_PALETTE_COMMANDS[item.id];
     if (command === null)
       return item.children ? buildThreadPaletteItems(item.children, run, resolve) : [];
     const Icon = command.icon;

@@ -10,6 +10,7 @@ import {
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
+  ThreadGroup,
   ThreadId,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
@@ -51,6 +52,8 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
+    /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
+    readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;
     readonly creationSource: OrchestrationV2CreationSource;
     readonly createdAt: DateTime.Utc;
@@ -96,10 +99,13 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
       const {
         delegatedFrom: _delegatedFrom,
         handoff: _handoff,
+        // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
+        group: _group,
         ...inherited
       } = input.sourceProjection.thread;
       const targetThread: OrchestrationV2AppThread = {
         ...withoutInheritedWatches(inherited),
+        ...(input.group === undefined ? {} : { group: input.group }),
         createdBy: input.createdBy,
         creationSource: input.creationSource,
         id: input.targetThreadId,

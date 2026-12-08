@@ -106,7 +106,11 @@ export function followPreviewSessions(
     sessions.map((session) => session.tabId),
     new Set(
       sessions
-        .filter((session) => session.runtime === "server" && session.reveal === false)
+        .filter(
+          (session) =>
+            (session.runtime === "server" && session.reveal === false) ||
+            state.closingTabIds.has(session.tabId),
+        )
         .map((session) => session.tabId),
     ),
     openerTabIds,
@@ -155,7 +159,11 @@ function followThread(threadKey: string, threadRef: ScopedThreadRef): () => void
     // Reveals run first so a revealed tab floats before it gains a panel tab.
     const revealed = freshlyRevealedServerTabs(before, next);
     if (revealed.length > 0) revealServerTabs(threadRef, revealed, currentRevealOptions());
-    if (before.sessions !== next.sessions || before.listLoaded !== next.listLoaded) {
+    if (
+      before.sessions !== next.sessions ||
+      before.listLoaded !== next.listLoaded ||
+      before.closingTabIds !== next.closingTabIds
+    ) {
       followPreviewSessions(threadRef, next, before);
     }
   });

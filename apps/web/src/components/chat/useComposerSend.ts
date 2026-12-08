@@ -110,6 +110,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chatViewSend";
+import { draftSendGroup } from "../../lib/draftThreadGroup";
 import type { makeThreadErrorSetter } from "../ChatView.logic";
 import type { usePendingThreadRequests } from "./usePendingThreadRequests";
 import type { useQueuedRunEditWithOutbox } from "./useQueuedRunEditWithOutbox";
@@ -1100,6 +1101,13 @@ export function useComposerSend(input: ComposerSendInput) {
               draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId),
             )
           : null;
+      const sendGroup =
+        isLocalDraftThread && draftId !== null
+          ? draftSendGroup(
+              useComposerDraftStore.getState().getDraftSession(draftId)?.group,
+              environmentId,
+            )
+          : undefined;
       const targets =
         multipleModelSelections === null
           ? [
@@ -1144,6 +1152,7 @@ export function useComposerSend(input: ComposerSendInput) {
                     worktreePath:
                       multipleModelSelections === null ? activeThread.worktreePath : null,
                     createdAt: activeThread.createdAt,
+                    ...(sendGroup ? { group: sendGroup } : {}),
                   },
                   ...(worktree && worktreeBaseBranch
                     ? {

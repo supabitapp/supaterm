@@ -54,8 +54,8 @@ catalog:
   react-dom: 19.3.0
   tailwindcss: 4.3.3
   undici: 8.12.4
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -145,16 +145,17 @@ minimumReleaseAgeExclude:
   - "@cursor/sdk-linux-x64@1.5.5"
   - "@cursor/sdk-win32-x64@1.5.5"
   - "@cursor/sdk@1.5.5"
-  - "@voidzero-dev/vite-plus-core@8.3.8001"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0"
-  - vite-plus@1.8.0
+  - "@voidzero-dev/vite-plus-core@8.4.0"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
+  - vite-plus@1.9.0
+  - knip@6.53.0
 
 overrides:
   # Pin every patched package, including transitive dependencies, so lockfile-free
@@ -179,7 +180,7 @@ overrides:
   "@react-native-menu/menu": 2.0.0
   "@react-navigation/native-stack": 7.21.0
   node-pty: 1.2.0-beta.15
-  "@vitest/browser": 5.1.1
+  "@vitest/browser": 5.1.2
   react-native-gesture-handler: 3.5.0
   react-native-reanimated: 4.8.0
   react-native-worklets: 0.14.0
@@ -245,7 +246,7 @@ overrides:
   vite-plus: "catalog:"
   # vp test runs the Vitest that Vite+ depends on, and @effect/vitest imports vitest
   # directly. One version keeps one runner, expect and mock state. Move this with vite-plus.
-  vitest: 5.1.1
+  vitest: 5.1.2
   yaml: "catalog:"
 
 packageExtensions:
@@ -339,17 +340,15 @@ patchedDependencies:
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
-  "@vitest/browser@5.1.1": patches/@vitest__browser@5.1.1.patch
+  "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
   # Hermes cannot parse the computed import for optional external codecs. Built-in ZIP codecs still work.
   "@zip.js/zip.js@2.25.0": patches/@zip.js__zip.js@2.25.0.patch
   # Android: a color cache hit no longer deletes and re-adds its entry, which stalled renders of
   # SVG icons on Hermes.
   "@react-native/normalize-colors@0.88.1": patches/@react-native__normalize-colors@0.88.1.patch
-  # knip --cache: plugins reading one config file overwrote each other's cached result, so warm
-  # runs reported setup files and their packages unused, and a cached config ignored edits to
-  # the files it imports. Config files are now loaded on every run. The cache also re-added each
-  # package import on every warm run and grew without bound.
-  knip@6.34.0: patches/knip@6.34.0.patch
+  # knip --cache reuses a config file's result while the config is unchanged, even after a file it
+  # imports changes, so warm runs report stale setup files. Config files are loaded on every run.
+  knip@6.53.0: patches/knip@6.53.0.patch
 
 peerDependencyRules:
   allowAny:
@@ -357,6 +356,8 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
+    # Vite+ 1.9 ships oxc-transform-react 0.156; plugin-react 6.1.2 still asks for ^0.152.
+    "@vitejs/plugin-react>oxc-transform-react": "0.156"
 
 # pnpm 12 links agent skills that dependencies ship into .claude/skills once
 # approved. We curate our own skills, so deny these to keep installs quiet.

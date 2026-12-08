@@ -120,10 +120,10 @@ export interface SideChatComposerContent {
 }
 
 /**
- * Side chats of `parent`, or none when it is null. Each one opens as a draft beside its parent
- * that holds its thread id and first message, so a start that fails is retried from the draft.
- * The draft starts with the parent composer's settings. `send` with a prompt or composer content
- * also starts sending that first message; it resolves false when nothing opened.
+ * Side chats of `parent`, or none when it is null. Each opens as a draft beside its parent with
+ * the parent composer's settings, holding its thread id and first message so a failed start is
+ * retried from the draft. `openDraft` leaves a prompt unsent there; `send` also starts sending a
+ * prompt or composer content, and resolves false when nothing opened.
  */
 export function useSideChat(input: {
   readonly parent: Pick<
@@ -240,7 +240,7 @@ export function useSideChat(input: {
 
   return {
     available: input.parent !== null,
-    openDraft: useStableCallback(() => void openDraft()),
+    openDraft: useStableCallback((prompt?: string) => void openDraft(prompt)),
     send: useStableCallback(send),
   };
 }

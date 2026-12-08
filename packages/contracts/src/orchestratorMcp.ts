@@ -33,6 +33,7 @@ import { secretRequestPageUrl } from "./secretRequest.ts";
 import { hasOnlyPairedSurrogates } from "./threadMetadataMcp.ts";
 import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTitle.ts";
 import {
+  ThreadGroup,
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
@@ -422,6 +423,7 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   snoozedUntil: Schema.NullOr(IsoDateTime),
   /** Absent from servers that predate it. */
   pinned: Schema.optional(Schema.Boolean),
+  group: Schema.optional(ThreadGroup),
   /** Absent from servers that predate it. */
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
   /** Absent from servers that predate it. */
@@ -501,6 +503,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   /** Absent from servers that predate it. */
   pinned: Schema.optional(Schema.Boolean),
   pinnedMessages: Schema.Array(ThreadPinnedMessage),
+  group: Schema.optional(ThreadGroup),
   /** Absent from servers that predate it. */
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
   /** Absent from servers that predate it. */
@@ -741,6 +744,7 @@ const importedModelSelection = Schema.Struct({
 );
 
 export const OrchestratorMcpThreadImportInput = Schema.Struct({
+  group: Schema.optional(ThreadGroup),
   source: Schema.Struct({
     environmentId: EnvironmentId,
     threadId: ThreadId,

@@ -240,12 +240,14 @@ describe("optimistic thread creation", () => {
       catalogValueAtom,
       connectionPhaseAtom,
       snapshotAtom: h.source,
+      threadGroupsEnabledAtom: () => Atom.make(true),
     });
     const sidebar = createEnvironmentThreadShellAtoms({
       catalogValueAtom,
       connectionPhaseAtom,
       snapshotAtom: h.creation.snapshotAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
+      threadGroupsEnabledAtom: () => Atom.make(true),
     });
     const projectList = sidebar.threadShellsForProjectRefsAtom([
       { environmentId, projectId: v2ThreadShell.projectId },
