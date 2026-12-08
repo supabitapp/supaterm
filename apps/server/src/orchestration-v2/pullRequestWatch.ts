@@ -151,7 +151,7 @@ export function evaluatePullRequestWatch(
     // Without this the agent keeps waiting for checks that already ran.
     if (reportsNewFailures) {
       changes.push(
-        pending.length === 0 && awaitingApproval.length === 0
+        !unread && pending.length === 0 && awaitingApproval.length === 0
           ? { kind: "checks-finished", failing: failed }
           : { kind: "checks-failed", failed: newlyFailed },
       );
@@ -329,8 +329,10 @@ export function evaluatePullRequestWatch(
       rebaseRequired,
       mergeQueueRemovalId,
       wakes,
-      // Only a read that cannot be trusted to show the checks leaves the baseline to the next one.
+      // Only a read that cannot be trusted to show the checks leaves the baseline to the next one,
+      // and a not-started notice told the agent what the checks are.
       ...(checksBaseline &&
+        !changes.some((change) => change.kind === "checks-not-started") &&
         (unread || (detail.headSha === undefined && checks.length === 0)) && {
           awaitingBaseline: "checks" as const,
         }),
@@ -482,7 +484,7 @@ function changeLines(
       ];
     case "checks-not-started":
       return [
-        `- These workflow runs are still queued without a started job${context.commit} after ${change.minutes} minutes, so GitHub may have dropped them. A new push or reopening the pull request starts new runs:`,
+        `- Nothing has run${context.commit} for ${change.minutes} minutes while these workflow runs stay queued without a started job, so GitHub may have dropped them. A new push or reopening the pull request starts new runs:`,
         ...listed(change.checks, (check) => `  - ${check.name}${check.url ? ` ${check.url}` : ""}`),
       ];
     case "needs-rebase":

@@ -564,8 +564,10 @@ describe("pull request detail decoding", () => {
       event: string,
       status: string,
       conclusion: string | null = null,
+      pullRequests: ReadonlyArray<number> = [],
     ) => ({
       id,
+      pull_requests: pullRequests.map((number) => ({ number })),
       name: `Workflow ${workflow}`,
       html_url: `https://github.com/acme/web/actions/runs/${id}`,
       workflow_id: workflow,
@@ -584,6 +586,8 @@ describe("pull request detail decoding", () => {
           run(14, 4, "pull_request", "in_progress"),
           run(15, 5, "push", "queued"),
           run(16, 5, "push", "completed", "success"),
+          run(17, 6, "pull_request", "queued", null, [7]),
+          run(18, 6, "pull_request", "completed", "success", [8]),
         ],
       }),
     );
@@ -594,6 +598,7 @@ describe("pull request detail decoding", () => {
         [13, "startup-failure"],
         [14, "running"],
         [15, "queued"],
+        [17, "queued"],
       ]),
     );
   });

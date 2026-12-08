@@ -1285,8 +1285,8 @@ const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["st
 
 /**
  * Head runs that have not finished or failed to start, either of which can leave the head without
- * check runs. A newer pull request run of a workflow replaces older ones, even one stuck queued;
- * like `toCheckEntries`, runs of other events replace nothing.
+ * check runs. A newer run of a workflow for the same pull requests replaces older ones, even one
+ * stuck queued; like `toCheckEntries`, runs of other events replace nothing.
  */
 export function decodeHeadWorkflowRunsJson(
   raw: string,
@@ -1294,7 +1294,9 @@ export function decodeHeadWorkflowRunsJson(
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
   const lineageOf = (run: (typeof decoded.success.workflow_runs)[number]) =>
-    PULL_REQUEST_EVENTS.has(run.event ?? "") ? `${run.workflow_id} ${run.event}` : null;
+    PULL_REQUEST_EVENTS.has(run.event ?? "")
+      ? `${run.workflow_id} ${run.event} ${(run.pull_requests ?? []).map((pr) => pr.number).join(",")}`
+      : null;
   const newestRunNumber = new Map<string, number>();
   for (const run of decoded.success.workflow_runs) {
     const lineage = lineageOf(run);
