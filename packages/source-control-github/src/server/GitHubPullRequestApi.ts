@@ -626,7 +626,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly isCrossRepository: boolean;
     }) => Effect.Effect<ReadonlyArray<GitHubWorkflowRunApproval>, GitHubPullRequestApiError>;
 
-    /** The head's newest run per workflow that has not finished or failed to start. */
+    /** Of the head's latest 100 workflow runs, the current ones not finished or failed to start. */
     readonly listHeadWorkflowRuns: (input: {
       readonly cwd: string;
       readonly repository: string;

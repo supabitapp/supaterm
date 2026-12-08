@@ -224,11 +224,23 @@ function withWorkflowApprovals(
 }
 
 // GitHub adds a run's check runs only as its jobs start, so a queued run can have none yet, and a
-// run that fails to start never gets any.
-function withHeadWorkflowRuns(
+// run that fails to start never gets any. Null runs mean the read failed.
+function withMissingWorkflowChecks(
   checks: ReadonlyArray<PullRequestCheck>,
-  runs: ReadonlyArray<GitHubHeadWorkflowRun>,
+  runs: ReadonlyArray<GitHubHeadWorkflowRun> | null,
 ): ReadonlyArray<PullRequestCheck> {
+  if (runs === null) {
+    return [
+      ...checks,
+      {
+        name: "Workflow run status",
+        status: "neutral",
+        description: "GitHub could not list the workflow runs on this commit.",
+        url: null,
+        placeholder: true,
+      },
+    ];
+  }
   const startedRunIds = new Set<number>();
   const runningRunIds = new Set<number>();
   for (const check of checks) {
@@ -489,13 +501,13 @@ export const make = Effect.gen(function* () {
         ).pipe(
           Effect.zip(
             pullRequest.state !== "open" || pullRequest.headSha == null
-              ? Effect.succeed([] as ReadonlyArray<GitHubHeadWorkflowRun>)
+              ? Effect.succeed<ReadonlyArray<GitHubHeadWorkflowRun> | null>([])
               : cli.listHeadWorkflowRuns({ ...input, headSha: pullRequest.headSha }).pipe(
                   Effect.catchIf(
                     (error) =>
                       error._tag !== "GitHubApiRateLimitError" &&
                       error._tag !== "SourceControlRateLimitPausedError",
-                    () => Effect.succeed([] as ReadonlyArray<GitHubHeadWorkflowRun>),
+                    () => Effect.succeed(null),
                   ),
                 ),
             { concurrent: true },
@@ -504,7 +516,7 @@ export const make = Effect.gen(function* () {
             ...pullRequest,
             author: withAvatar(pullRequest.author, new Map(), input.host),
             checks: withWorkflowApprovals(
-              withHeadWorkflowRuns(pullRequest.checks, headRuns),
+              withMissingWorkflowChecks(pullRequest.checks, headRuns),
               workflowApprovals.runs,
               workflowApprovals.unavailable,
             ),

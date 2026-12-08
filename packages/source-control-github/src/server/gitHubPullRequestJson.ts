@@ -254,6 +254,7 @@ const RawWorkflowRunsSchema = Schema.Struct({
       conclusion: Schema.optional(Schema.NullOr(Schema.String)),
       workflow_id: Schema.optional(Schema.NullOr(Schema.Int)),
       event: Schema.optional(Schema.NullOr(Schema.String)),
+      run_number: Schema.optional(Schema.NullOr(Schema.Int)),
     }),
   ),
 });
@@ -1283,22 +1284,30 @@ const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["st
 ]);
 
 /**
- * The newest run of each workflow and event on the head, when it has not finished or failed to
- * start. Either can leave the head without check runs; an older run stuck in a queue is moot.
+ * Head runs that have not finished or failed to start, either of which can leave the head without
+ * check runs. A newer pull request run of a workflow replaces older ones, even one stuck queued;
+ * like `toCheckEntries`, runs of other events replace nothing.
  */
 export function decodeHeadWorkflowRunsJson(
   raw: string,
 ): Result.Result<ReadonlyArray<GitHubHeadWorkflowRun>, DecodeFailure> {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
-  const newest = new Map<string, (typeof decoded.success.workflow_runs)[number]>();
+  const lineageOf = (run: (typeof decoded.success.workflow_runs)[number]) =>
+    PULL_REQUEST_EVENTS.has(run.event ?? "") ? `${run.workflow_id} ${run.event}` : null;
+  const newestRunNumber = new Map<string, number>();
   for (const run of decoded.success.workflow_runs) {
-    const lineage = run.workflow_id == null ? `run:${run.id}` : `${run.workflow_id}:${run.event}`;
-    const known = newest.get(lineage);
-    if (known === undefined || run.id > known.id) newest.set(lineage, run);
+    const lineage = lineageOf(run);
+    if (lineage !== null && (run.run_number ?? 0) > (newestRunNumber.get(lineage) ?? 0)) {
+      newestRunNumber.set(lineage, run.run_number ?? 0);
+    }
   }
   return Result.succeed(
-    [...newest.values()].flatMap((run) => {
+    decoded.success.workflow_runs.flatMap((run) => {
+      const lineage = lineageOf(run);
+      if (lineage !== null && (run.run_number ?? 0) < (newestRunNumber.get(lineage) ?? 0)) {
+        return [];
+      }
       const state =
         UNFINISHED_WORKFLOW_RUN_STATES.get(run.status ?? "") ??
         (run.conclusion === "startup_failure" ? "startup-failure" : undefined);

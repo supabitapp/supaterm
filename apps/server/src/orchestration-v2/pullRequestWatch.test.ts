@@ -918,16 +918,61 @@ describe("evaluatePullRequestWatch", () => {
     );
   });
 
-  it("tells once when work that never started is all that holds the head", () => {
-    const ci = { ...check("CI", "pending"), url: run(202), notStarted: true };
-    const watching = watch({ headSha: "aaaaaaaaaa" });
-    assert.deepEqual(
-      anHourLater(watching, detail({ checks: [check("Bugbot", "success"), ci] })).flat(),
-      ["checks-not-started"],
+  it("tells once per run that never starts, at the deadline, and wakes when CI recovers", () => {
+    const queued = (id: number) => ({ ...check("CI", "pending"), url: run(id), notStarted: true });
+    const reads: ReadonlyArray<[number, ReadonlyArray<PullRequestCheck>]> = [
+      [0, [check("Bugbot", "success"), queued(202)]],
+      [14, [check("Bugbot", "success"), queued(202)]],
+      [16, [check("Bugbot", "success"), queued(202)]],
+      [18, [check("Bugbot", "success"), check("review", "pending"), queued(202)]],
+      [20, [check("Bugbot", "success"), check("review", "success"), queued(202)]],
+      [22, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
+      [38, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
+      [40, [check("Bugbot", "success"), check("review", "success"), check("Check", "success")]],
+    ];
+    let current = watch({ headSha: "aaaaaaaaaa" });
+    const seen: Array<[number, ReadonlyArray<string>, boolean | undefined]> = [];
+    for (const [minute, checks] of reads) {
+      const { changes, next } = evaluate(current, detail({ checks }), noRemarks, minute * 60_000);
+      seen.push([minute, changes.map((change) => change.kind), next.checksPending]);
+      current = next;
+    }
+    assert.deepEqual(seen, [
+      [0, [], true],
+      [14, [], true],
+      [16, ["checks-not-started"], false],
+      [18, [], true],
+      [20, [], false],
+      [22, [], true],
+      [38, ["checks-not-started"], false],
+      [40, ["checks-passed"], false],
+    ]);
+
+    const busy = detail({ checks: [check("test", "pending"), queued(202)] });
+    assert.deepEqual(anHourLater(watch({ headSha: "aaaaaaaaaa" }), busy).flat(), []);
+  });
+
+  it("keeps a failure an incomplete read leaves out, so it is neither passed nor told again", () => {
+    const failedToStart = { ...check("Size", "failure"), url: run(204) };
+    const unreadRuns = { ...check("Workflow run status", "neutral"), placeholder: true };
+    const told = evaluatePullRequestWatch(
+      watch({ headSha: "aaaaaaaaaa" }),
+      detail({ checks: [check("Bugbot", "success"), failedToStart] }),
+      noRemarks,
+    );
+    const incomplete = evaluatePullRequestWatch(
+      told.next,
+      detail({ checks: [check("Bugbot", "success"), unreadRuns] }),
+      noRemarks,
+    );
+    const complete = evaluatePullRequestWatch(
+      incomplete.next,
+      detail({ checks: [check("Bugbot", "success"), failedToStart] }),
+      noRemarks,
     );
     assert.deepEqual(
-      anHourLater(watching, detail({ checks: [check("test", "pending"), ci] })).flat(),
-      [],
+      [told, incomplete, complete].map(({ changes }) => changes.map((change) => change.kind)),
+      [["checks-finished"], [], []],
     );
   });
 });

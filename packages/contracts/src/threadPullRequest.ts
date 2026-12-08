@@ -113,7 +113,7 @@ export const ThreadPullRequestWatch = Schema.Struct({
    */
   awaitingBaseline: Schema.optional(Schema.Literals(["all", "checks"])),
   /**
-   * When the head was first read without any check, until a check shows up or the agent is told
+   * When the head was first read without a started check, until one starts or the agent is told
    * none did. Null once either happened; absent on watches saved before it existed.
    */
   checksAwaitedSince: Schema.optional(Schema.NullOr(IsoDateTime)),
@@ -122,8 +122,8 @@ export const ThreadPullRequestWatch = Schema.Struct({
    * watch keep its thread waiting; absent on watches not read since it existed.
    */
   checksPending: Schema.optional(Schema.Boolean),
-  /** The agent was told checks never started on this head; cleared once a check runs. */
-  notStartedAnnounced: Schema.optional(Schema.Boolean),
+  /** Not-started checks, by URL or name, the agent was told about while they stay not started. */
+  notStartedAnnounced: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   /** How long the watch holds its thread. Absent means until every check finished. */
   until: Schema.optional(Schema.Literal("merged")),
 });

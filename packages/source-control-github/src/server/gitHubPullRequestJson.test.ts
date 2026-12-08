@@ -557,24 +557,33 @@ describe("pull request detail decoding", () => {
     }
   });
 
-  it("keeps the head's newest run per workflow while it is unfinished or failed to start", () => {
-    const run = (id: number, workflow: number, status: string, conclusion: string | null) => ({
+  it("keeps the head's current runs while they are unfinished or failed to start", () => {
+    const run = (
+      id: number,
+      workflow: number,
+      event: string,
+      status: string,
+      conclusion: string | null = null,
+    ) => ({
       id,
       name: `Workflow ${workflow}`,
       html_url: `https://github.com/acme/web/actions/runs/${id}`,
       workflow_id: workflow,
-      event: "pull_request",
+      run_number: id,
+      event,
       status,
       conclusion,
     });
     const runs = decodeHeadWorkflowRunsJson(
       JSON.stringify({
         workflow_runs: [
-          run(10, 1, "queued", null),
-          run(11, 1, "completed", "success"),
-          run(12, 2, "queued", null),
-          run(13, 3, "completed", "startup_failure"),
-          run(14, 4, "in_progress", null),
+          run(10, 1, "pull_request", "queued"),
+          run(11, 1, "pull_request", "completed", "success"),
+          run(12, 2, "pull_request", "queued"),
+          run(13, 3, "pull_request_target", "completed", "startup_failure"),
+          run(14, 4, "pull_request", "in_progress"),
+          run(15, 5, "push", "queued"),
+          run(16, 5, "push", "completed", "success"),
         ],
       }),
     );
@@ -584,6 +593,7 @@ describe("pull request detail decoding", () => {
         [12, "queued"],
         [13, "startup-failure"],
         [14, "running"],
+        [15, "queued"],
       ]),
     );
   });
