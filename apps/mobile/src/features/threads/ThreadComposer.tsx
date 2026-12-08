@@ -89,6 +89,7 @@ import { ComposerActionButton, ComposerToolbarRow } from "../../components/Compo
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
+  type ComposerMediaSource,
 } from "../../lib/composerImages";
 import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQueue";
 import {
@@ -201,7 +202,7 @@ export interface ThreadComposerProps {
   readonly hidden: boolean;
   readonly editorRef?: RefObject<ComposerEditorHandle | null>;
   readonly onChangeDraftMessage: (value: string) => void;
-  readonly onPickDraftMedia: () => Promise<void>;
+  readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
   readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;

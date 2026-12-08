@@ -19,6 +19,7 @@ import {
   mcpAppReferencesEqual,
   type McpAppReference,
 } from "@supaterm/shared/mcpApp";
+import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import * as Predicate from "effect/Predicate";
 import Constants from "expo-constants";
 import { useNavigation } from "@react-navigation/native";
@@ -34,7 +35,8 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { uuidv4 } from "../../lib/uuid";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 import { useAssetUrlState } from "../../state/assets";
-import { useThreadShell } from "../../state/entities";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { resolveThreadLink, useThreadShell } from "../../state/entities";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -42,6 +44,7 @@ import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
+import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 import { msg, T, useGT, Var } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -108,6 +111,7 @@ export function ThreadMcpApp(props: {
   }
   const fullscreen = props.displayMode === "fullscreen";
   const navigation = useNavigation();
+  const openThread = useOpenLinkedThread();
   const insets = useSafeAreaInsets();
 
   const [closed, setClosed] = useState(false);
@@ -213,6 +217,7 @@ export function ThreadMcpApp(props: {
     insets,
     toolDefinition,
     navigation,
+    openThread,
   };
   const latest = useRef(live);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed props, theme and commands to a ref read by the MCP app host callbacks
@@ -335,6 +340,18 @@ export function ThreadMcpApp(props: {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
         }
         requireCurrentDocument();
+        const { environmentId } = latest.current.props;
+        const link = parseThreadLinkHref(url);
+        if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
+          const ref =
+            resolveThreadLink((atom) => appAtomRegistry.get(atom), link, environmentId) ??
+            scopeThreadRef(environmentId, link.threadId);
+          latest.current.openThread({
+            environmentId: String(ref.environmentId),
+            threadId: String(ref.threadId),
+          });
+          return;
+        }
         if (!(await tryOpenExternalUrl(url, "mcp-app"))) {
           throw new McpAppHostRefusal({ message: "The link could not be opened." });
         }

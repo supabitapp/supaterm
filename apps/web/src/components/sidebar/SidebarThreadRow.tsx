@@ -15,7 +15,7 @@ import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { resolveThreadCurrentPullRequestLink } from "@supaterm/client-runtime/thread-pull-requests";
-import { getProviderOptionDescriptors } from "@supaterm/shared/model";
+import { formatModelSlugName, getProviderOptionDescriptors } from "@supaterm/shared/model";
 import { formatModelSelectionEffort } from "@supaterm/client-runtime/state/thread-execution";
 import {
   getSpeedToggle,
@@ -527,9 +527,15 @@ type SortableThreadRowBag = Pick<
   "listeners" | "setNodeRef" | "transform" | "transition" | "isDragging"
 >;
 
+/**
+ * The offset of the thread group heading being dragged, set on each of its member rows. The
+ * heading writes it in the commit that moves it, so the group moves in one frame. On the list,
+ * each move would restyle every row.
+ */
+export const SIDEBAR_GROUP_DRAG_OFFSET = "--sidebar-group-drag-y";
 // useSortable memoizes on its `disabled` object, so a fresh one per render
 // re-renders every row and marker on each sidebar update.
-const SIDEBAR_SORTABLE_DRAG_ENABLED = { draggable: false } as const;
+export const SIDEBAR_SORTABLE_DRAG_ENABLED = { draggable: false } as const;
 
 // Takes the row's props rather than a render function: a closure from the
 // sidebar body is new on every sidebar render, which rebuilt the bag and
@@ -559,7 +565,9 @@ export function SortableThreadRow(
   const bag = {
     listeners,
     setNodeRef,
-    transform: contextDrag ? null : transform,
+    // A drag gives every row a zero offset when it finds its first target. Null keeps the rows
+    // that stay in place from rendering again.
+    transform: contextDrag || (transform?.y === 0 && transform.scaleY === 1) ? null : transform,
     transition: contextDrag && isDragging ? "transform 150ms ease-out" : transition,
     isDragging: isDragging && !contextDrag,
   };
@@ -648,6 +656,18 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 type SidebarThreadRowProps = {
   layout: SidebarRowLayout;
+  /** The row lists under a thread group heading. Its layout holds only what differs in the group. */
+  inThreadGroup?: boolean | undefined;
+  /** Grouped rows: the group names its model when members use different ones. */
+  showsModelName?: boolean | undefined;
+  /** Grouped rows: the last row ends the group's connector line. */
+  lastInGroup?: boolean | undefined;
+  /** The heading of this row's group is being dragged, and the row moves with it. */
+  followsGroupDrag?: boolean | undefined;
+  /** While this row is dragged: whether the drop puts it in a group. Null when it is not dragged. */
+  dragInGroup?: boolean | null | undefined;
+  /** Grouped rows: the open thread is in this group. */
+  activeGroup?: boolean | undefined;
   preview?: boolean;
   thread: SidebarThreadSummary;
   navigationParent?: string | undefined;
@@ -990,7 +1010,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   const modelLabel = selectedModel
     ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
-    : thread.modelSelection.model;
+    : formatModelSlugName(thread.modelSelection.model);
 
   const isRemote = thread.environmentId !== props.currentEnvironmentId;
   const showsScratchMachine = !checkoutThread.branch && props.scratchMachineLabel !== null;
@@ -1194,12 +1214,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? {
         ref: sortable.setNodeRef,
         style: {
-          transform: CSS.Translate.toString(sortable.transform),
-          transition: sortable.transition,
+          transform: props.followsGroupDrag
+            ? `translate3d(0, var(${SIDEBAR_GROUP_DRAG_OFFSET}, 0px), 0)`
+            : CSS.Translate.toString(sortable.transform),
+          transition: props.followsGroupDrag ? "none" : sortable.transition,
           // A zero-height boundary also makes dnd-kit scale the source to
           // zero. Only projected peers use scaleY as a visibility sentinel.
           visibility:
-            !sortable.isDragging && sortable.transform?.scaleY === 0
+            !sortable.isDragging && !props.followsGroupDrag && sortable.transform?.scaleY === 0
               ? ("hidden" as const)
               : undefined,
         },
@@ -1321,6 +1343,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       control={
         <InlineButton
           tone="muted"
+          // Starts from the old capped width (icon and 4rem of key) and grows only into room the
+          // line's text (grow-[100]) leaves over, so a long key never squeezes a label.
+          className="min-w-0 max-w-max shrink basis-[4.875rem] grow"
           aria-label={issueLabel}
           onPointerEnter={preloadThreadPullRequestsPanel}
           onFocus={preloadThreadPullRequestsPanel}
@@ -1334,6 +1359,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       Icon={issueStatus?.Icon ?? IssueGlyph.issue}
       toneClassName={issueStatus?.toneClassName ?? "text-muted-foreground"}
       text={issueCount === 1 ? firstIssue.displayKey.replace(/^#/, "") : `+${issueCount}`}
+      capText={false}
       side="right"
     >
       <ThreadDetailsIssueRows
@@ -1401,17 +1427,56 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     )
   ) : null;
 
+  const grouped = props.inThreadGroup === true;
+  const shows = (id: SidebarRowToken["id"]) =>
+    !props.layout.hidden.some((token) => token.id === id);
+  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
+  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
+  const skipOffscreenClassName = isParked
+    ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]"
+    : grouped
+      ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(7)]"
+      : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(12)]";
+  const rowItemClassName = cn(
+    "list-none",
+    !grouped && skipOffscreenClassName,
+    sortable?.isDragging && "relative z-20",
+    props.followsGroupDrag && "z-20 bg-sidebar",
+    // A dragged row sits at the depth the drop gives it.
+    (props.dragInGroup ?? grouped) && "ps-5",
+    grouped && "relative",
+  );
+  const groupConnector =
+    grouped && props.dragInGroup !== false ? (
+      // One opacity group: the rail and the branch share pixels where they meet, and two
+      // translucent lines add up there. It ends at the row surface.
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
+          props.activeGroup ? "text-thread-group opacity-55" : "text-sidebar-foreground opacity-20",
+        )}
+      >
+        {props.lastInGroup ? null : <span className="absolute inset-y-0 start-0 w-px bg-current" />}
+        {/* Meets the middle of the title line at any interface font size. */}
+        <span
+          className={cn(
+            "absolute start-0 top-0 w-full rounded-es border-s border-b border-current",
+            isParked ? "h-[calc(--spacing(4.5)+1px)]" : "h-[calc(--spacing(3.5)+1px)]",
+          )}
+        />
+      </span>
+    ) : null;
+
   if (isParked) {
     return (
       <li
         data-thread-item={threadKey}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
-        className={cn(
-          "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]",
-          sortable?.isDragging && "relative z-20",
-        )}
+        className={rowItemClassName}
       >
+        {groupConnector}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
           disabled={isRenaming || sortable?.isDragging}
@@ -1426,7 +1491,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-current={accessibility.current}
               data-testid="sidebar-row-slim"
               aria-busy={isRegeneratingTitle || undefined}
-              className={cn(rowSurfaceClassName, "flex h-9 items-center gap-2.5 px-2.5")}
+              className={cn(
+                rowSurfaceClassName,
+                grouped && skipOffscreenClassName,
+                "flex h-9 items-center gap-2.5 px-2.5",
+              )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
               onPointerLeave={intentPrefetch.onPointerLeave}
@@ -1448,7 +1517,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
             )}
           >
-            {props.project ? (
+            {props.project && (!grouped || shows("projectIcon")) ? (
               <ProjectFavicon
                 project={props.project}
                 fallbackProjects={projectIconFallbacks}
@@ -1604,16 +1673,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isWokeStatus;
 
   const hasTime = !props.layout.hidden.some((token) => token.id === "time");
+  // A grouped row leaves the time out and keeps the room for its title, so it shows the icon alone.
+  const statusIconOnly = grouped && !hasTime;
   const statusSlot = (
     <span
       className={cn(
         "group/sidebar-status-slot grid h-5 shrink-0 items-center text-xs",
-        (showDragDestination || (!hasTime && !showHoverActions)) && "invisible",
+        (showDragDestination || (!hasTime && !statusIconOnly && !showHoverActions)) && "invisible",
       )}
     >
       <span
         className={cn(
-          !hasTime && "invisible",
+          !hasTime && !statusIconOnly && "invisible",
           "pointer-events-none col-start-1 row-start-1 flex items-center gap-1.5 justify-self-end transition-opacity motion-reduce:transition-none",
           showHoverActions &&
             "group-any-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0",
@@ -1623,6 +1694,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {pendingSync ? (
           <PendingSyncLabel />
+        ) : statusIconOnly ? (
+          topStatus && StatusIcon ? (
+            <span className={cn("inline-flex shrink-0", topStatus.className)}>
+              <StatusIcon aria-hidden className="size-3.5" />
+              <span className="sr-only">{topStatus.label}</span>
+            </span>
+          ) : null
         ) : (
           <>
             {topStatus && StatusIcon && !showDuration ? (
@@ -1739,7 +1817,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "issues":
         return issueBadge;
       case "agents":
-        return (
+        return props.showsModelName ? (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <SidebarProviderStack
+              thread={thread}
+              providerEntryByInstanceId={props.providerEntryByInstanceId}
+            />
+            <span className="truncate">{modelLabel}</span>
+          </span>
+        ) : (
           <SidebarProviderStack
             thread={thread}
             providerEntryByInstanceId={props.providerEntryByInstanceId}
@@ -1809,11 +1895,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-thread-item={threadKey}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      className={cn(
-        "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(12)]",
-        sortable?.isDragging && "relative z-20",
-      )}
+      className={rowItemClassName}
     >
+      {groupConnector}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
         disabled={isRenaming || props.preview || snoozeMenuOpen || sortable?.isDragging}
@@ -1828,7 +1912,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-current={accessibility.current}
             data-testid="sidebar-row"
             aria-busy={isPendingCreation || isRegeneratingTitle || undefined}
-            className={rowSurfaceClassName}
+            className={cn(rowSurfaceClassName, grouped && skipOffscreenClassName)}
             onClick={handleClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
@@ -1865,18 +1949,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         key={token.key}
                         className={cn(
                           "inline-flex min-w-0 items-center",
-                          sidebarRowItemFlexClassName(
-                            token,
-                            token.id === "title" &&
-                              !lines[line]?.some((item) => item.id === "spacer"),
-                          ),
+                          token.id === "agents" && props.showsModelName
+                            ? "min-w-0 max-w-max basis-0 grow-[100]"
+                            : sidebarRowItemFlexClassName(
+                                token,
+                                token.id === "title" &&
+                                  !lines[line]?.some((item) => item.id === "spacer"),
+                              ),
                         )}
                       >
                         {node}
                       </span>
                     );
                   })}
-                  {line === "top" && !hasTime && showHoverActions && (
+                  {line === "top" && !hasTime && (showHoverActions || statusIconOnly) && (
                     <span className="ml-auto">{statusSlot}</span>
                   )}
                   {line === titleLine && hasUnsentDraft && (

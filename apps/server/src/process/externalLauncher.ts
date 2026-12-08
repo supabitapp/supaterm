@@ -14,6 +14,7 @@ import {
   type FileManagerRevealKind,
   type LaunchEditorInput,
 } from "@supaterm/contracts";
+import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@supaterm/shared/editor";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { isCommandAvailable, resolveSpawnCommand } from "@supaterm/shared/shell";
@@ -967,7 +968,7 @@ const launchProcess = Effect.fn("externalLauncher.launchProcess")(function* (
   const { ELECTRON_RUN_AS_NODE: _runAsNode, ...env } = yield* HostProcess.Environment;
   const command = ChildProcess.make(launch.command, launch.args, {
     ...launch.options,
-    env: { ...env, ...launch.options.env },
+    env: { ...stripAppImageRuntimeEnv(env), ...launch.options.env },
     extendEnv: false,
   });
 

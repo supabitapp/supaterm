@@ -4,7 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
 import { filterSearchableThreads } from "@supaterm/client-runtime/state/thread-search";
 import { trimAsciiWhitespace } from "@supaterm/contracts";
-import { foldRefSearchText } from "@supaterm/shared/git";
+import { refSearchMatches } from "@supaterm/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
@@ -147,8 +147,7 @@ export function ScheduledTaskBranchPickerRouteScreen() {
     query: debouncedQuery,
   });
   const visibleBranches = branches.refs.filter(
-    (branch) =>
-      !branch.isRemote && foldRefSearchText(branch.name).includes(foldRefSearchText(query.trim())),
+    (branch) => !branch.isRemote && refSearchMatches(branch.name, query.trim()),
   );
 
   if (!editor) return <MissingTaskDraft />;

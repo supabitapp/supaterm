@@ -1,13 +1,20 @@
 import { isLocalEditorFileUrl, LOCAL_FILE_LINK_SCHEMES } from "@supaterm/contracts";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { remarkKeepWindowsPathDestinations } from "./markdownWindowsPaths.ts";
-import { type PluggableList, type Processor, type Transformer, unified } from "unified";
+import {
+  type Pluggable,
+  type PluggableList,
+  type Processor,
+  type Transformer,
+  unified,
+} from "unified";
 import remarkParse from "remark-parse";
 import { find, html } from "property-information";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkCjkFriendlyGfmStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
 import { remarkGithubAlerts } from "./markdownGithubAlerts.ts";
@@ -349,6 +356,11 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
 } satisfies Parameters<typeof rehypeSanitize>[0];
 
 // CJK emphasis and strikethrough close next to CJK punctuation.
+export const CHAT_MARKDOWN_MATH_REMARK_PLUGIN: Pluggable = [
+  remarkMath,
+  { singleDollarTextMath: true },
+];
+
 export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   remarkGfm,
   remarkCjkFriendly,

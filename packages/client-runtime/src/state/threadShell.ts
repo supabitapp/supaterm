@@ -11,6 +11,7 @@ import {
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
 } from "@supaterm/contracts";
+import { backgroundWorkNeedsUserAction } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { Atom } from "effect/reactivity";
 import { sameData } from "./sameData.ts";
 
@@ -132,41 +133,46 @@ export function resolveListedAncestorThreadRef(
   return ref;
 }
 
+const requestOf = (thread: OrchestrationV2ThreadShell): PendingSubagentRequest | null => {
+  const kind = thread.pendingRuntimeRequest?.kind;
+  if (kind === undefined || kind === "auth_refresh") return null;
+  return kind === "user_input" ? "user_input" : "approval";
+};
+
+// A wait only the user can end has no card and outlives the child's run; its end wakes the child.
+const waitsOnUser = (thread: OrchestrationV2ThreadShell) =>
+  backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? []);
+
 /** Provider-native
     subagents ask on their parent, so they are skipped. */
 function subagentRequest(thread: OrchestrationV2ThreadShell): PendingSubagentRequest | null {
-  const kind = thread.pendingRuntimeRequest?.kind;
   if (
-    kind === undefined ||
-    kind === "auth_refresh" ||
     (thread.lineage.relationshipToParent !== "subagent" && thread.delegatedFrom === undefined) ||
-    isProviderNativeSubagentThread(thread) ||
-    // A card only the user can answer outlives the run that asked, as the server keeps it pending.
-    (!isChildRunLive(thread) && thread.pendingRuntimeRequest?.userOnly !== true)
+    isProviderNativeSubagentThread(thread)
   ) {
     return null;
   }
-  return kind === "user_input" ? "user_input" : "approval";
+  // A card only the user can answer outlives the run that asked, as the server keeps it pending.
+  const cardIsLive = isChildRunLive(thread) || thread.pendingRuntimeRequest?.userOnly === true;
+  return (cardIsLive ? requestOf(thread) : null) ?? (waitsOnUser(thread) ? "user_input" : null);
 }
 
-/** A user-only card keeps its mark through roll-ups; clients see it as user_input. */
+/** A user-only card or wait keeps its mark through roll-ups; clients see it as user_input. */
 type RolledUpRequest = PendingSubagentRequest | "user_only_input";
 
 const rolledUpRequest = (
   thread: OrchestrationV2ThreadShell,
   request: PendingSubagentRequest | null,
 ): RolledUpRequest | null =>
-  request === "user_input" && thread.pendingRuntimeRequest?.userOnly === true
+  request === "user_input" &&
+  (thread.pendingRuntimeRequest?.userOnly === true || waitsOnUser(thread))
     ? "user_only_input"
     : request;
 
 /** A side chat asks its user directly, so questions roll up to the parent as well as approvals. */
 function sideChatRequest(thread: OrchestrationV2ThreadShell): PendingSubagentRequest | null {
-  const kind = thread.pendingRuntimeRequest?.kind;
-  if (kind === undefined || kind === "auth_refresh" || thread.lineage.sideChat !== true) {
-    return null;
-  }
-  return kind === "user_input" ? "user_input" : "approval";
+  if (thread.lineage.sideChat !== true) return null;
+  return requestOf(thread) ?? (waitsOnUser(thread) ? "user_input" : null);
 }
 
 const asksParent = (thread: OrchestrationV2ThreadShell) =>
@@ -348,6 +354,8 @@ export function createEnvironmentThreadShellAtoms(input: {
   readonly hiddenThreadTagsAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<ReadonlyArray<string> | null>;
+  /** The environment's Thread groups setting. While off, its threads read as having no group. */
+  readonly threadGroupsEnabledAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
 }) {
   // Point reads and aggregate lists share values without keeping an atom alive
   // for every listed thread. Replaced source objects can be collected.
@@ -384,11 +392,20 @@ export function createEnvironmentThreadShellAtoms(input: {
     return value;
   };
 
+  // One copy for each thread, so rows keep their identity between snapshots.
+  const ungrouped = new WeakMap<OrchestrationV2ThreadShell, OrchestrationV2ThreadShell>();
   const environmentThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make(
-      (get): ReadonlyArray<OrchestrationV2ThreadShell> =>
-        get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS,
-    ).pipe(Atom.withLabel(`environment-threads:${environmentId}`)),
+    Atom.make((get): ReadonlyArray<OrchestrationV2ThreadShell> => {
+      const threads = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
+      if (get(input.threadGroupsEnabledAtom(environmentId))) return threads;
+      if (!threads.some((thread) => thread.group)) return threads;
+      return threads.map((thread) => {
+        if (!thread.group) return thread;
+        let copy = ungrouped.get(thread);
+        if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
+        return copy;
+      });
+    }).pipe(Atom.withLabel(`environment-threads:${environmentId}`)),
   );
 
   // Parents with a task at work on another connected environment.

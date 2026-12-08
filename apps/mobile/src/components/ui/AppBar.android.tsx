@@ -289,6 +289,14 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
               />
             )}
             {searchField}
+            {inBottomSheet && props.refresh ? (
+              <ScreenHeaderButton
+                accessibilityLabel={props.refresh.accessibilityLabel}
+                disabled={props.refresh.disabled}
+                icon="arrow.clockwise"
+                onPress={props.refresh.onPress}
+              />
+            ) : null}
             {inline ? menuView : null}
             {inline ? confirmButton : null}
           </View>

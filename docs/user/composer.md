@@ -173,8 +173,8 @@ lets you pick one. Pick the checked tier again to turn it off. Option-click
 ## Quote an assistant response
 
 On web and desktop, select text within one assistant response and choose
-**Add annotation**. You can add a comment about the quote and write instructions
-around it.
+**Add annotation** in the toolbar next to the selection. You can add a comment
+about the quote and write instructions around it.
 
 Text inside a [page the agent published](html-renders.md) can be quoted the same way, from the
 thread or from the page's full-screen view. On web and desktop, annotating from full screen returns

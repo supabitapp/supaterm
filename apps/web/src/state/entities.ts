@@ -514,6 +514,14 @@ export function readEnvironmentServerConfig(environmentId: EnvironmentId) {
   return appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId);
 }
 
+/** Whether the environment's Labs → Thread groups setting is on. */
+export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings
+      .threadGroupsEnabled === true
+  );
+}
+
 export function readEnvironmentThreadRefs(
   environmentId: EnvironmentId,
 ): ReadonlyArray<ScopedThreadRef> {
@@ -522,6 +530,11 @@ export function readEnvironmentThreadRefs(
 
 export function readThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
+}
+
+/** readThreadShells minus the threads the tag filter hides, for pickers that name them. */
+export function readVisibleThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(environmentThreadShells.visibleThreadShellsAtom);
 }
 
 export function readDelegatedUnderParent(): ReadonlySet<string> {

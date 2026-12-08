@@ -254,7 +254,7 @@ const writeThreads = Effect.fn("mcp.writeThreads")(function* <A, E, R>(
       .getThreadShell(threadId)
       .pipe(Effect.mapError(unavailable));
     if (target !== null && target.deletedAt === null) {
-      yield* assertTargetWithinLimits(caller.limits, target);
+      yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
       yield* assertSameLink(caller, target);
     }
   }

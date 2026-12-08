@@ -26,6 +26,7 @@ import type { ProviderTextGeneration } from "@supaterm/provider-core/server/text
 import {
   generatedThreadTitle,
   investigationUnsupported,
+  timeoutResponse,
   TranscriptionPostProcessingOutput,
 } from "@supaterm/provider-core/server/textGenerationOperations";
 import {
@@ -370,7 +371,9 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
       operation: "generateBranchName",
       ...buildBranchNamePrompt(input),
       modelSelection: input.modelSelection,
-    });
+    }).pipe(
+      timeoutResponse({ operation: "generateBranchName", responseTimeout: input.responseTimeout }),
+    );
     return { branch: formatGeneratedBranchName(generated.branch, input.naming) };
   });
   const generateThreadTitle: ProviderTextGeneration["generateThreadTitle"] = Effect.fn(

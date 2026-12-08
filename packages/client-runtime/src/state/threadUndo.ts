@@ -98,13 +98,13 @@ export function planThreadUndo(
   if (thread?.doneOverride === "done" && thread.snoozedUntil != null) {
     return [{ action: "snooze", snoozedUntil: thread.snoozedUntil }];
   }
-  // Marking done clears a manual active position; pinned threads are placed by their pin instead.
-  const placement: ThreadUndoStep[] =
-    thread?.pinnedAt != null
-      ? [pin]
-      : thread?.activeOrderKey != null
-        ? [{ action: "reorderActive", orderKey: thread.activeOrderKey }]
-        : [];
+  // Marking done clears the pin and the manual active position; a pinned thread keeps both for unpin.
+  // The server rejects active reorders while pinned, so the active order goes first.
+  const active: ThreadUndoStep[] =
+    thread?.activeOrderKey != null
+      ? [{ action: "reorderActive", orderKey: thread.activeOrderKey }]
+      : [];
+  const placement = thread?.pinnedAt != null ? [...active, pin] : active;
   const reopen: ThreadUndoStep =
     thread == null
       ? { action: "reopen" }

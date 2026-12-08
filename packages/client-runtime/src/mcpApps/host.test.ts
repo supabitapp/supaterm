@@ -232,6 +232,26 @@ describe("makeMcpAppHost", () => {
     });
   });
 
+  it("opens http(s) and thread links", async () => {
+    const opened: string[] = [];
+    const { host, sent } = setup({
+      openLink: async (url) => {
+        opened.push(url);
+      },
+    });
+    const threadLink = "supaterm-thread://v2/environment-1/thread-1";
+    host.receive({ jsonrpc: "2.0", id: 1, method: "ui/open-link", params: { url: threadLink } });
+    host.receive({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "ui/open-link",
+      params: { url: "https://example.com" },
+    });
+    await flush();
+    expect(opened).toEqual([threadLink, "https://example.com"]);
+    expect(sent.filter((message) => "error" in message)).toEqual([]);
+  });
+
   it("rejects malformed requests and unsupported methods", () => {
     const { host, sent } = setup();
     host.receive({

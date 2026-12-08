@@ -8,7 +8,7 @@ import {
 } from "@supaterm/contracts";
 import type { ThreadStructureRuntime } from "@supaterm/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
-import { foldRefSearchText, sanitizeNewRefName } from "@supaterm/shared/git";
+import { refSearchMatches, sanitizeNewRefName } from "@supaterm/shared/git";
 import { workspaceRelativeFilePath } from "@supaterm/shared/path";
 import { toSortableTimestamp } from "@supaterm/client-runtime/state/thread-sort";
 import { deriveCanInterruptRunningThread } from "../session-logic";
@@ -394,8 +394,7 @@ export function shouldIncludeBranchPickerItem(input: {
   createBranchItemValue: string | null;
   checkoutPullRequestItemValue: string | null;
 }): boolean {
-  const { itemValue, createBranchItemValue, checkoutPullRequestItemValue } = input;
-  const normalizedQuery = foldRefSearchText(input.normalizedQuery);
+  const { itemValue, normalizedQuery, createBranchItemValue, checkoutPullRequestItemValue } = input;
 
   if (normalizedQuery.length === 0) {
     return true;
@@ -409,8 +408,7 @@ export function shouldIncludeBranchPickerItem(input: {
     return true;
   }
 
-  const lowerItemValue = foldRefSearchText(itemValue);
-  if (lowerItemValue.includes(normalizedQuery)) {
+  if (refSearchMatches(itemValue, normalizedQuery)) {
     return true;
   }
 
@@ -418,7 +416,7 @@ export function shouldIncludeBranchPickerItem(input: {
   return (
     sanitizedQuery.length > 0 &&
     sanitizedQuery !== normalizedQuery &&
-    lowerItemValue.includes(sanitizedQuery)
+    refSearchMatches(itemValue, sanitizedQuery)
   );
 }
 

@@ -7,6 +7,7 @@ import { useNativePaste } from "../../lib/useNativePaste";
 import {
   convertPastedImagesToAttachments,
   skippedDuplicateAttachmentsMessage,
+  type ComposerMediaSource,
 } from "../../lib/composerImages";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -193,7 +194,7 @@ export function QuestionAttachments(props: {
   );
   const showsDictation = presentation.statusKind === "active";
   const attachments = drafts[key]?.attachments ?? [];
-  const pick = async (kind: "media" | "files") => {
+  const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;
     const picked = await settlePromise(async () => {
       const result = await pickQuestionAttachments({
@@ -279,7 +280,7 @@ export function QuestionAttachments(props: {
             <ComposerAttachmentButton
               disabled={props.disabled}
               supportsFiles
-              onPickMedia={() => pick("media")}
+              onPickMedia={pick}
               onPickFiles={() => pick("files")}
             />
           </View>

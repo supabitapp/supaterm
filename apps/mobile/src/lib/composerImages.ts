@@ -472,8 +472,17 @@ export async function pickComposerImages(input: { readonly existingCount: number
   };
 }
 
+export type ComposerMediaSource = "library" | "camera";
+
+// A dynamic import of "react-native" evaluates every lazy export, and PushNotificationIOS throws without its native module.
+async function isCameraUnavailableIosSimulator(): Promise<boolean> {
+  const { isDevice, osName } = await import("expo-device");
+  return !isDevice && (osName === "iOS" || osName === "iPadOS");
+}
+
 export async function pickComposerMedia(input: {
   readonly existingCount: number;
+  readonly source?: ComposerMediaSource;
   readonly maxVideoBytes?: number;
   readonly acceptSelection?: () => boolean;
 }): Promise<{
@@ -503,23 +512,44 @@ export async function pickComposerMedia(input: {
     };
   }
 
-  // Android pickers report background state; guard against deferred restarts mid-pick.
+  // Expo's iOS camera picker crashes rather than rejects where there is no camera.
+  if (input.source === "camera" && (await isCameraUnavailableIosSimulator())) {
+    return { attachments: [], error: m(msg("Could not open the camera.")) };
+  }
+
+  // Android pickers and permission prompts report background state; guard against deferred restarts mid-pick.
   const endHandoff = beginForegroundHandoff();
   let result: Awaited<ReturnType<typeof imagePicker.launchImageLibraryAsync>>;
   try {
-    result = await imagePicker.launchImageLibraryAsync({
-      mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
-      allowsMultipleSelection: true,
-      selectionLimit: remainingSlots,
-      // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
-      base64: false,
-      quality: 1,
-      shouldDownloadFromNetwork: true,
-    });
+    if (input.source === "camera") {
+      const permission = await imagePicker.requestCameraPermissionsAsync().catch(() => null);
+      if (!permission?.granted) {
+        return {
+          attachments: [],
+          error: m(msg("Camera access was denied for this app. Open Settings to enable it.")),
+        };
+      }
+    }
+    result = await (input.source === "camera"
+      ? imagePicker.launchCameraAsync({ mediaTypes: ["images"], base64: false, quality: 1 })
+      : imagePicker.launchImageLibraryAsync({
+          mediaTypes: input.maxVideoBytes === undefined ? ["images"] : ["images", "videos"],
+          allowsMultipleSelection: true,
+          selectionLimit: remainingSlots,
+          // Base64 makes iOS decode all full-size photos and stalls JS with large strings; read bytes only as needed.
+          base64: false,
+          quality: 1,
+          shouldDownloadFromNetwork: true,
+        }));
   } catch (error) {
     return {
       attachments: [],
-      error: error instanceof Error ? error.message : m(msg("Could not open the photo library.")),
+      error:
+        error instanceof Error
+          ? error.message
+          : input.source === "camera"
+            ? m(msg("Could not open the camera."))
+            : m(msg("Could not open the photo library.")),
     };
   } finally {
     endHandoff();

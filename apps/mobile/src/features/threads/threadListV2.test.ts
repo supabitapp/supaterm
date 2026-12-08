@@ -895,6 +895,43 @@ describe("buildThreadListV2Items done paging", () => {
     expect(layout.hiddenDoneCount).toBe(1);
   });
 
+  it("pages a large group by thread and keeps the rows it showed when older members load", () => {
+    const group = { id: "g", name: "Group" };
+    const modelSelection = makeRawThreadShell({}).modelSelection;
+    const done = (id: string, minute: number, grouped = false) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        modelSelection,
+        doneOverride: "done",
+        doneAt: new Date(Date.UTC(2026, 4, 1, 0, minute)).toISOString(),
+        ...(grouped ? { group } : {}),
+      });
+    const shown = [done("g-new", 99, true), done("a", 98), done("b", 97)];
+    const older = Array.from({ length: 40 }, (_, index) => done(`g-${index}`, index, true));
+    const page = (doneLimit: number, selected?: string) => {
+      const layout = buildShelfLayout({
+        threads: [...shown, ...older],
+        environmentId: null,
+        searchQuery: "",
+        doneLimit,
+        now: NOW,
+        ...(selected ? { selectedThreadKey: `${environmentId}:${selected}` } : {}),
+      });
+      return { layout, ids: layout.items.map((item) => item.thread.id) };
+    };
+
+    // The group's 40 older members do not join the page or push "a" and "b" off it.
+    const first = page(3);
+    expect(first.ids).toEqual(["g-new", "a", "b"]);
+    expect(first.layout.hiddenDoneCount).toBe(40);
+    expect(first.layout.items[0]?.outline?.heading).toBe("Group  ·  1+");
+    // Show more adds threads in done order; members gather under the one heading.
+    expect(page(5).ids).toEqual(["g-new", "g-39", "g-38", "a", "b"]);
+    // The open thread stays listed with its group when it is below the page.
+    expect(page(3, "g-0").ids).toEqual(["g-new", "g-0", "a", "b"]);
+  });
+
   it("lists only loaded done rows and counts the threads the shell left out", () => {
     const settled = (index: number) =>
       makeThread({
@@ -2036,6 +2073,37 @@ describe("Working section", () => {
     });
   const ids = (layout: ReturnType<typeof buildThreadListV2Items>) =>
     layout.items.map((item) => item.thread.id);
+
+  it("keeps a cross-machine group in Working until a member needs input", () => {
+    const group = { id: "remote", name: "Remote work" };
+    const id = ThreadId.make("same-id");
+    const modelSelection = makeRawThreadShell({}).modelSelection;
+    const local = makeThread({ id, group, modelSelection, title: "Handoff", runtime: running });
+    const remote = makeThread({
+      id,
+      group,
+      modelSelection,
+      title: "Pairing",
+      environmentId: EnvironmentId.make("remote"),
+    });
+    const other = makeThread({ id: ThreadId.make("other"), title: "Unrelated", runtime: running });
+    const hidden = build({ threads: [local, other, remote] });
+    expect(hidden.workingCount).toBe(3);
+    expect(hidden.items).toHaveLength(0);
+    // A pin keeps the whole group in view while a member works.
+    const pinned = build({ threads: [{ ...local, pinnedAt: NOW }, remote] });
+    expect(pinned.workingCount).toBe(0);
+    expect(pinned.items.map((item) => item.pinned)).toEqual([true, false]);
+    const visible = build({ threads: [local, other, { ...remote, hasPendingApprovals: true }] });
+    expect(visible.workingCount).toBe(1);
+    expect(visible.items[0]?.outline?.differences).toMatchObject({
+      environment: true,
+      model: false,
+      pullRequest: false,
+      multiline: false,
+    });
+    expect(visible.items.map((item) => item.thread.title).sort()).toEqual(["Handoff", "Pairing"]);
+  });
 
   it("folds unpinned working threads into a collapsed shelf", () => {
     const layout = build();

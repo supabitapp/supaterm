@@ -4,7 +4,10 @@ import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
+import { useClientSettings } from "~/hooks/useSettings";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
+import { fileMarkdownFindText } from "./FileMarkdownPreview.logic";
+import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import {
@@ -22,6 +25,10 @@ const ESTIMATED_LINE_PX = 24;
 // The renderer names footnote ids after their labels, and numbers repeated references `-2`, `-3`.
 const FOOTNOTE_ID = /^fn(ref)?-(.+)$/;
 const REPEATED_REF_LABEL = /^(.+)-(\d+)$/;
+
+// A piece's shown text for find, parsed once. Splitting a file again makes new chunk and
+// footnote objects, so entries for old text are dropped with them.
+const findTextByPiece = new WeakMap<object, { readonly math: boolean; readonly text: string }>();
 
 const savedPositions = createPositionMemory<{
   readonly index: number;
@@ -98,6 +105,7 @@ export function ChunkedMarkdown(props: {
     items.push({ kind: "footnotes", index: items.length, section: footnotesSection });
   }
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const listRef = useRef<LegendListRef | null>(null);
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
@@ -114,6 +122,31 @@ export function ChunkedMarkdown(props: {
     </div>
   );
   if (awaitingSaved) return spinner;
+
+  // Mirrors what renderItem shows for the piece.
+  const findText = (row: number) => {
+    const item = items[row];
+    const piece = item?.kind === "footnotes" ? props.footnotes : item?.chunk;
+    if (!item || !piece) return "";
+    const cached = findTextByPiece.get(piece);
+    if (cached?.math === math) return cached.text;
+    let text: string;
+    if (item.kind === "footnotes") {
+      text = fileMarkdownFindText(item.section.text, { footnotes: "only", math });
+    } else if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
+      text = item.chunk.text;
+    } else {
+      const prepared = prepareMarkdownChunk(
+        item.chunk.text,
+        item.index,
+        props.definitions,
+        props.footnotes,
+      );
+      text = fileMarkdownFindText(prepared.text, { footnotes: prepared.footnotesMode, math });
+    }
+    findTextByPiece.set(piece, { math, text });
+    return text;
+  };
 
   const handleFragmentClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
     // Without shared footnotes each piece keeps its own section, which ChatMarkdown resolves.
@@ -174,7 +207,7 @@ export function ChunkedMarkdown(props: {
       : props.definitions
   }`;
 
-  return (
+  const list = (
     <div
       ref={containerRef}
       // Clicking the text focuses the preview, so Select All stays inside it.
@@ -233,7 +266,7 @@ export function ChunkedMarkdown(props: {
         renderItem={({ item }) => {
           if (item.kind === "footnotes") {
             return (
-              <div className="pb-5">
+              <div className="pb-5" data-markdown-find-row={item.index}>
                 <FileMarkdownPreview
                   text={item.section.text}
                   cwd={props.cwd}
@@ -257,7 +290,7 @@ export function ChunkedMarkdown(props: {
           }
           if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
             return (
-              <div className="pb-5">
+              <div className="pb-5" data-markdown-find-row={item.index}>
                 {/* One block this long (a huge fence or HTML block) is too slow to parse. */}
                 <pre className="mx-auto max-w-4xl overflow-x-auto px-6 font-mono text-xs whitespace-pre">
                   {item.chunk.text}
@@ -272,7 +305,7 @@ export function ChunkedMarkdown(props: {
             props.footnotes,
           );
           return (
-            <div className="pb-5">
+            <div className="pb-5" data-markdown-find-row={item.index}>
               <FileMarkdownPreview
                 text={prepared.text}
                 cwd={props.cwd}
@@ -295,5 +328,20 @@ export function ChunkedMarkdown(props: {
         }}
       />
     </div>
+  );
+
+  return (
+    <RenderedMarkdownFind
+      fileKey={positionKey}
+      content={chunks}
+      rowCount={items.length}
+      rowText={findText}
+      loading={props.loading === true}
+      showRow={(row) =>
+        listRef.current?.scrollToIndex({ index: row, viewPosition: 0, animated: false })
+      }
+    >
+      {list}
+    </RenderedMarkdownFind>
   );
 }

@@ -179,10 +179,10 @@ is also in the browser's **⋮** menu and the command palette. A page that handl
 such as a code editor, keeps its own find. Use the **⋮** menu to reach the browser's find there.
 Streamed browser tabs and Supaterm in a web browser do not support it.
 
-## Find in a PDF
+## Find in a PDF or Markdown preview
 
-`preview.find` (`mod+f` while a PDF preview has focus) searches the loaded document. Press
-**Escape** to close find.
+`preview.find` (`mod+f` while a PDF or rendered Markdown file preview has focus) searches the
+loaded document. Press **Escape** to close find.
 
 ## Precedence
 

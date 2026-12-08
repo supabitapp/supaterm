@@ -5,6 +5,7 @@ import {
   groupInboxThreadsByProject,
   type ThreadGroupingProject,
 } from "@supaterm/client-runtime/state/thread-grouping";
+import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -14,19 +15,61 @@ import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import {
   applySidebarThreadDrop,
   sidebarListItemId,
+  threadGroupRowId,
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
 import { m } from "~/i18n/messages";
 
 type ThreadIdentity = Pick<EnvironmentThreadShell, "environmentId" | "id">;
+type ListedThread = ThreadIdentity & Pick<EnvironmentThreadShell, "group">;
 
 export function threadShellKey(thread: ThreadIdentity) {
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
 
-function rowsOf(threads: readonly ThreadIdentity[], section: SidebarSection): SidebarListItem[] {
-  return threads.map((thread) => ({ kind: "thread", key: threadShellKey(thread), section }));
+/** Which sections list their threads under thread group headings, and which groups are folded. */
+export interface SidebarThreadGroupLayout {
+  readonly sections: ReadonlySet<SidebarSection>;
+  /** Group ids whose rows hide under their heading. */
+  readonly collapsed: ReadonlySet<string>;
+}
+
+function rowsOf(
+  threads: readonly ListedThread[],
+  section: SidebarSection,
+  layout: SidebarThreadGroupLayout,
+): SidebarListItem[] {
+  if (!layout.sections.has(section)) {
+    return threads.map((thread) => ({ kind: "thread", key: threadShellKey(thread), section }));
+  }
+  const rows: SidebarListItem[] = [];
+  let current: string | undefined;
+  for (const thread of adjacentGroupMembers(threads)) {
+    const key = threadShellKey(thread);
+    const threadGroup = thread.group?.id;
+    if (threadGroup !== undefined && threadGroup !== current) {
+      rows.push({
+        kind: "thread-group",
+        key: threadGroupRowId(section, threadGroup),
+        section,
+        threadGroup,
+      });
+    }
+    current = threadGroup;
+    rows.push(
+      threadGroup === undefined
+        ? { kind: "thread", key, section }
+        : {
+            kind: "thread",
+            key,
+            section,
+            threadGroup,
+            ...(layout.collapsed.has(threadGroup) ? { hidden: true as const } : {}),
+          },
+    );
+  }
+  return rows;
 }
 
 interface SidebarInboxInput {
@@ -37,17 +80,18 @@ interface SidebarInboxInput {
   readonly projects: readonly ThreadGroupingProject[];
   readonly collapsedGroups: ReadonlySet<string>;
   readonly routeThreadKey: string | null;
+  readonly threadGroupLayout: SidebarThreadGroupLayout;
 }
 
 export function buildSidebarInboxItems(input: SidebarInboxInput): SidebarListItem[] {
   if (input.mode === "status") {
     return [
-      ...rowsOf(input.active, "active"),
+      ...rowsOf(input.active, "active", input.threadGroupLayout),
       ...(input.working.length === 0
         ? []
         : [
             { kind: "marker", marker: "working-header" } as const,
-            ...rowsOf(input.visibleWorking, "working"),
+            ...rowsOf(input.visibleWorking, "working", input.threadGroupLayout),
           ]),
     ];
   }
@@ -81,28 +125,33 @@ export function buildSidebarInboxItems(input: SidebarInboxInput): SidebarListIte
 
 export function buildSidebarListItems(input: {
   readonly hasThreads: boolean;
-  readonly pinned: readonly ThreadIdentity[];
-  readonly snoozed: readonly ThreadIdentity[];
-  readonly done: readonly ThreadIdentity[];
+  readonly pinned: readonly ListedThread[];
+  readonly snoozed: readonly ListedThread[];
+  readonly done: readonly ListedThread[];
   readonly showSnoozed: boolean;
   readonly inboxItems: readonly SidebarListItem[];
+  readonly threadGroupLayout: SidebarThreadGroupLayout;
 }): readonly SidebarListItem[] {
   if (!input.hasThreads) return [{ kind: "marker", marker: "drafts-block" }];
+  const layout = input.threadGroupLayout;
   const items: SidebarListItem[] = [
     { kind: "marker", marker: "pinned-header" },
-    ...rowsOf(input.pinned, "pinned"),
+    ...rowsOf(input.pinned, "pinned", layout),
     { kind: "marker", marker: "drafts-block" },
     { kind: "marker", marker: "pinned-divider" },
     { kind: "marker", marker: "active-placeholder" },
   ];
   items.push(...input.inboxItems);
   if (input.showSnoozed) {
-    items.push({ kind: "marker", marker: "snoozed-header" }, ...rowsOf(input.snoozed, "snoozed"));
+    items.push(
+      { kind: "marker", marker: "snoozed-header" },
+      ...rowsOf(input.snoozed, "snoozed", layout),
+    );
   }
   items.push(
     { kind: "marker", marker: "done-header" },
     { kind: "marker", marker: "done-placeholder" },
-    ...rowsOf(input.done, "done"),
+    ...rowsOf(input.done, "done", layout),
   );
   return items;
 }
@@ -112,10 +161,12 @@ export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string 
     items.map((item) => [
       sidebarListItemId(item),
       item.kind === "thread"
-        ? item.section
-        : item.kind === "group"
-          ? [item.label, item.collapsed, item.count]
-          : "",
+        ? [item.section, item.threadGroup ?? null, item.hidden ?? false]
+        : item.kind === "thread-group"
+          ? item.section
+          : item.kind === "group"
+            ? [item.label, item.collapsed, item.count]
+            : "",
     ]),
   );
 }

@@ -11,6 +11,7 @@ import type {
 } from "@supaterm/contracts";
 import type { EnvironmentThreadShell, ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import {
+  compactBackgroundWorkLabels,
   type PendingBackgroundWorkItem,
   presentPendingBackgroundWork,
   presentProviderGoal,
@@ -255,6 +256,10 @@ export function backgroundWorkNowItem(
   const newest = rows
     .filter((row) => row.activity)
     .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
+  const described = compactBackgroundWorkLabels(
+    rows.map((row) => ({ taskId: row.task.taskId, kind: row.task.kind, label: row })),
+    resolve,
+  );
   const onlyChildThreadId = only?.task.childThreadId;
   const startedAtMs = only?.startedAtMs ?? null;
   const titleAction: BackgroundWorkTitleAction | null = only?.task.hasOutput
@@ -291,10 +296,19 @@ export function backgroundWorkNowItem(
     title: <BackgroundWorkTitle title={presentation.title} action={titleAction} />,
     description: only
       ? only.activity
-      : rows.map((row, index) => {
+      : described.map(({ taskId, label: row }, index) => {
+          const separator = index < described.length - 1 ? "," : null;
+          if (typeof row === "string") {
+            return (
+              <Fragment key={taskId}>
+                {index > 0 ? " " : null}
+                {row}
+                {separator}
+              </Fragment>
+            );
+          }
           const item = row.task;
           const childThreadId = item.childThreadId;
-          const separator = index < rows.length - 1 ? "," : null;
           const activity = row === newest ? row.activity : null;
           const labelEnd = activity === null ? separator : ":";
           const link =

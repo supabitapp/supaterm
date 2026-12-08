@@ -369,6 +369,26 @@ describe("queued PR checkout", () => {
       }),
     );
   });
+
+  it("does not start a pending PR task the user opens while checkout is running", async () => {
+    setOperateGrant("secondary", true);
+    const queued = queuedPullRequest();
+    await state.manager.enqueue(queued);
+    const started = Promise.withResolvers<void>();
+    const checkout =
+      Promise.withResolvers<AsyncResult.AsyncResult<typeof preparedCheckout, Error>>();
+    state.checkout.mockImplementationOnce(() => {
+      started.resolve();
+      return checkout.promise;
+    });
+    const drained = runDrain();
+    await started.promise;
+    appAtomRegistry.set(editingQueuedMessageIdsAtom, { [queued.messageId]: "editing" });
+    checkout.resolve(AsyncResult.success(preparedCheckout));
+    await drained;
+    expect(state.start).not.toHaveBeenCalled();
+    expect(remaining()).toEqual([queued]);
+  });
 });
 afterEach(() => {
   state.cleanups.splice(0).forEach((cleanup) => cleanup());

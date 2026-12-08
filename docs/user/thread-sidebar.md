@@ -214,6 +214,50 @@ finishes, fails, or needs an approval or answer.
 The Working section lists the thread you last sent work to first. Pinned threads stay in the
 pinned section.
 
+### Thread groups (beta)
+
+Turn on **Settings → Labs → Thread groups** for each machine. The setting belongs to the
+machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal
+together in the sidebar, even when they are in different projects or on different machines.
+
+- **Add threads** (web and desktop): Choose **Add to group** from a thread's menu and pick a
+  group, or **New group…** to name one. Select several threads first to add them together.
+  **Move to group** and **Remove from group** change a grouped thread. The command palette offers
+  the same actions for the thread you are viewing.
+- **Start a thread in a group** (web and desktop): Choose **New thread in group** from the
+  group's **⋯** menu. It opens a draft that joins the group when you send it, separate from the
+  project's usual new-thread draft. When the group's threads are in more than one project or on
+  more than one machine, pick where the thread starts.
+- **Drag** (web and desktop): In **Pinned** and **Active**, drop a thread on a group's heading or
+  between its threads to add it, or drag it out to remove it. Drag the heading to move the whole
+  group.
+- **Act on the group** (web and desktop): The group's **⋯** menu offers **Mark group as Done** or
+  **Reopen group**, **Snooze group** or **Wake group**, **Rename group**, and **Ungroup threads**.
+  Done, reopen, snooze, and wake act on the threads under that heading. A group with threads in
+  more than one section has a heading in each, and each thread keeps its own menu and hover
+  controls. **Done** lists a large group one page at a time: a count such as **10+** means more of
+  its threads are below **Show more**.
+- **What each row shows**: Only the details that differ between the group's threads: machine,
+  model, pull request, or project.
+- **Working**: While one thread in a group runs, the group's active threads wait in **Working**
+  with it. They return when every thread finishes or one needs your input. Pin any thread in the
+  group to keep the whole group in **Pinned**. In **Project** grouping, active and working threads
+  list by project instead; groups still show in **Pinned**, **Snoozed**, and **Done**.
+- **Threads an agent starts**: When a thread starts another thread, the new thread joins its
+  group. If the first thread has no group, both join a new group named after it, also across
+  linked machines when both have the setting on. A fork joins the group of the thread you forked,
+  and an ungrouped thread joins a new group with its first fork. Subagents, side chats, and
+  delegated tasks do not join groups. A thread you take out of a group stays out.
+- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this
+  machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps
+  them organized.
+
+While the setting is off for a machine, its threads list as usual on every device and its agents
+cannot see or change groups. The threads keep their groups, which show again when you turn the
+setting back on. The mobile app shows groups; create and edit them on web or desktop. Threads on
+a machine with an older server cannot join a group until you update it. Rename and ungroup do not
+reach archived threads or older Done threads this device has not loaded.
+
 ## Mark finished work as Done
 
 Choose **Mark thread as Done** from its menu to move finished work out of the active list
@@ -435,6 +479,11 @@ the thread's pane puts it away too, unless the side chat would be the only pane 
 A bare `/side` with nothing attached opens an empty side chat; nothing is created
 until you send its first message. Side chats do not show in the sidebar or in search.
 Find one again under **Side chats** in thread details.
+
+To ask about part of an answer on web and desktop, select text in an assistant message and
+choose **Ask in side chat** next to **Add annotation**. A new side chat opens with the selection
+quoted in its composer. Nothing is sent until you send it, and the thread's draft stays as it is.
+The action shows once the thread's worktree is set up, and needs a server that supports side chats.
 
 On mobile, type `/side` or `/btw` in the composer, or choose **Start side chat** in
 the command palette. A thread lists its side chats above the composer; tap one to

@@ -185,6 +185,7 @@ function worktreeTarget() {
           branch: null,
           worktreePath: null,
           createdAt: "2026-10-09T00:00:00Z",
+          group: { id: "release", name: "Release" },
         },
       },
     },
@@ -310,7 +311,7 @@ describe("web thread outbox delivery", () => {
           text: "Saved prompt",
         },
         bootstrap: {
-          createThread: { branch: expectedBranch },
+          createThread: { branch: expectedBranch, group: { id: "release", name: "Release" } },
           prepareWorktree: {
             projectCwd: "/project",
             baseBranch: expectedBranch,

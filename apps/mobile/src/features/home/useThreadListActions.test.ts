@@ -17,9 +17,9 @@ const state = vi.hoisted(() => ({
   connectedEnvironmentIds: [] as EnvironmentId[],
   pendingOrder: null as object | null,
   dropBusy: false,
-  holdingRows: false,
-  /** Rows a replay keeps held after the latest rows show. */
-  heldReplay: false,
+  holdingEnvironmentIds: [] as EnvironmentId[],
+  /** Environments a replay keeps held after the latest rows show. */
+  heldReplay: [] as EnvironmentId[],
   failedAction: null as string | null,
   failedMessage: "Server rejected action",
   titleOutcome: null as ThreadTitleRegenerationOutcome | null,
@@ -94,23 +94,25 @@ vi.mock("../../state/atom-registry", async () => {
         : atom === "thread-drop-busy"
           ? state.dropBusy
           : atom === "steady-shells-holding"
-            ? state.holdingRows
-            : atom === "thread-shells"
-              ? state.shells
-              : atom === "side-chats"
-                ? []
-                : atom === "queued-thread-keys" || atom === "pending-sync"
-                  ? new Set<string>()
-                  : new Map(
-                      [...state.scopes.keys()].map((environmentId) => [
-                        environmentId,
-                        {
-                          environment: {
-                            capabilities: {},
+            ? state.holdingEnvironmentIds.length > 0
+            : atom === "steady-shells-holding-environments"
+              ? new Set(state.holdingEnvironmentIds)
+              : atom === "thread-shells"
+                ? state.shells
+                : atom === "side-chats"
+                  ? []
+                  : atom === "queued-thread-keys" || atom === "pending-sync"
+                    ? new Set<string>()
+                    : new Map(
+                        [...state.scopes.keys()].map((environmentId) => [
+                          environmentId,
+                          {
+                            environment: {
+                              capabilities: {},
+                            },
                           },
-                        },
-                      ]),
-                    ),
+                        ]),
+                      ),
   };
   // Real atoms such as composerDraftsAtom go to a real registry; strings are stubbed state.
   return {
@@ -149,10 +151,11 @@ vi.mock("../../state/thread-order", () => ({
 vi.mock("../../state/threads", () => ({
   environmentThreadShells: { threadShellsAtom: "thread-shells", sideChatsAtom: () => "side-chats" },
   showLatestThreadRows: () => {
-    state.holdingRows = state.heldReplay;
+    state.holdingEnvironmentIds = state.heldReplay;
   },
   steadyNavigationThreadShellsAtom: "thread-shells",
   steadyShellsHoldingAtom: "steady-shells-holding",
+  steadyShellsHoldingEnvironmentIdsAtom: "steady-shells-holding-environments",
   threadEnvironment: {
     pendingSyncAtom: () => "pending-sync",
     ...Object.fromEntries(
@@ -238,8 +241,8 @@ beforeEach(() => {
   state.onArchivedRefresh = undefined;
   state.pendingOrder = null;
   state.dropBusy = false;
-  state.holdingRows = false;
-  state.heldReplay = false;
+  state.holdingEnvironmentIds = [];
+  state.heldReplay = [];
   state.scopes = new Map([
     [primaryEnvironmentId, new Set([AuthOrchestrationOperateScope])],
     [otherEnvironmentId, new Set<string>()],
@@ -332,12 +335,12 @@ describe("pinned thread operation permissions", () => {
     ];
 
     // Held rows can carry order keys the server has replaced. A move shows the latest rows
-    // first, and waits while a replay still holds some back.
-    state.holdingRows = true;
-    state.heldReplay = true;
+    // first, and waits while a replay still holds its environment's rows back.
+    state.holdingEnvironmentIds = [primaryEnvironmentId, otherEnvironmentId];
+    state.heldReplay = [primaryEnvironmentId];
     expect(await useThreadListActions().moveThread(moved, "up")).toBe(false);
     expect(state.requests).toEqual([]);
-    state.heldReplay = false;
+    state.heldReplay = [otherEnvironmentId];
 
     expect(await useThreadListActions().moveThread(moved, "up")).toBe(true);
     expect(state.requests).toEqual([
