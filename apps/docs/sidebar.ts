@@ -67,4 +67,4 @@ export const SIDEBAR = [
     label: "Administration",
     items: ["managed-policy", "telemetry", "open-source-licenses"],
   },
-] as const;
+];

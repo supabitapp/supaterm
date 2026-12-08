@@ -13,7 +13,7 @@ export default defineConfig({
     actions: [{ label: "Download", href: "https://supaterm.com/download/" }],
     sidebar: {
       display: "group",
-      items: ["index", ...SIDEBAR.map((group) => ({ ...group, items: [...group.items] }))],
+      items: ["index", ...SIDEBAR],
     },
   },
   theme: {

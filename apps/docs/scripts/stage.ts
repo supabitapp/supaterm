@@ -12,13 +12,6 @@ async function* indexPages(dir: string): AsyncGenerator<string> {
   }
 }
 
-async function exists(path: string) {
-  return NodeFSP.stat(path).then(
-    () => true,
-    () => false,
-  );
-}
-
 // The marketing Worker uses Cloudflare's auto-trailing-slash handling, which serves `x.html` at `/x`
 // and redirects `/x/` there. Blume links and canonicals are slashless, so its `x/index.html` pages
 // are flattened to `x.html`.
@@ -32,9 +25,7 @@ async function flattenIndexPages(docsDir: string) {
 
 async function stageDocs(siteDist: string) {
   const docsDir = NodePath.join(siteDist, "docs");
-  if (await exists(docsDir))
-    throw new Error(`${docsDir} already exists; the site build must not emit /docs.`);
-  await NodeFSP.cp(DOCS_DIST, docsDir, { recursive: true });
+  await NodeFSP.cp(DOCS_DIST, docsDir, { recursive: true, force: false, errorOnExist: true });
   await flattenIndexPages(docsDir);
   const headers = await NodeFSP.readFile(NodePath.join(docsDir, "_headers"), "utf8");
   await NodeFSP.appendFile(
@@ -42,7 +33,6 @@ async function stageDocs(siteDist: string) {
     `\n${headers.replace(/^\/docs\/$/m, "/docs")}`,
   );
   await NodeFSP.rm(NodePath.join(docsDir, "_headers"));
-  await NodeFSP.rm(NodePath.join(docsDir, "vercel.json"), { force: true });
 }
 
 if (import.meta.main) {
