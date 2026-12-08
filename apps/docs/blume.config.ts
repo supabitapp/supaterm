@@ -17,10 +17,8 @@ export default defineConfig({
     },
   },
   theme: {
-    mode: "dark",
-    toggle: false,
-    accent: "oklch(0.68 0.17 250)",
-    background: "#09090b",
+    accent: { light: "oklch(0.55 0.17 250)", dark: "oklch(0.68 0.17 250)" },
+    background: { dark: "#09090b" },
     fonts: { body: "dm-sans", display: "dm-sans", mono: "jetbrains-mono" },
   },
   feedback: false,
