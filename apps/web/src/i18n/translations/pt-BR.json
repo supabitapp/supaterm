@@ -7960,6 +7960,7 @@
   "b57c98da94af259e": "Desafixar thread",
   "2d8ddf92810b7fc5": "Fixar thread",
   "d35dab2fc09121a6": "Reabrir thread",
+  "f1891d2375e247bc": "Parar e marcar thread como Concluída",
   "3526c9cdd10e0dea": "Marcar thread como Concluída",
   "b4ed06cfd051c3f4": "Despertar thread",
   "05c1a270adf3cba8": "Adiar",
@@ -19555,6 +19556,10 @@
   "437cb4b5ea2420b8": "Ajuda",
   "055ee2b070db4f97": "Enviar feedback",
   "eca431b6944ea91a": "Ver o código-fonte no GitHub",
+  "8b0b990debc7e767": "Clique novamente para parar a thread e marcá-la como Concluída",
+  "e9c705f6154287aa": "Confirmar parar e marcar como Concluída",
+  "aa8cdb7b9cbc9b86": "Concluído",
+  "256f47ca1fd3957c": "Confirmar",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19719,8 +19724,6 @@
   "4fca00950ff1db87": "Regenerando título",
   "6bf3499c98fc67f2": "Despertou",
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
-  "f972e01251df070d": "Marcar thread como Concluída",
-  "aa8cdb7b9cbc9b86": "Concluído",
   "9d14318bef18c909": [
     [
       "count",

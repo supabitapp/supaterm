@@ -1,6 +1,7 @@
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import {
+  isOrchestrationV2RunInProgress,
   isOrchestrationV2RunInterruptible,
   isOrchestrationV2RunUnsettled,
   type ThreadLinkedPullRequest,
@@ -155,6 +156,18 @@ export function resolveThreadConnectionStatus(
 export function threadRuntimeCanArchive(runtime: ThreadRuntimeSummary | null | undefined): boolean {
   if (runtime?.status === "queued") return runtime.activeRunId === null;
   return !isOrchestrationV2RunInterruptible(runtime?.status);
+}
+
+/** The server refuses Mark as Done over this work until Stop ends it. */
+export function threadMustStopBeforeDone(
+  thread: Pick<EnvironmentThreadShell, "runtime" | "pendingBackgroundTasks">,
+): boolean {
+  const { runtime } = thread;
+  const runInProgress =
+    runtime?.status === "queued"
+      ? runtime.activeRunId !== null
+      : isOrchestrationV2RunInProgress(runtime?.status);
+  return runInProgress || backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks);
 }
 
 export interface EnvironmentThreadShell {

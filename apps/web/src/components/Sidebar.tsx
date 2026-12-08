@@ -60,6 +60,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-inbox";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
 import {
+  threadMustStopBeforeDone,
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
@@ -1642,7 +1643,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const attemptMarkDone = (
     threadRef: ScopedThreadRef,
-    opts: { coMarkingDoneKeys?: ReadonlySet<string> } = {},
+    opts: { coMarkingDoneKeys?: ReadonlySet<string>; stopRunning?: boolean } = {},
   ) => {
     void (async () => {
       const threadKey = scopedThreadKey(threadRef);
@@ -1650,7 +1651,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       markingDoneThreadKeysRef.current.add(threadKey);
       const navigateAfterMarkDone = planForwardNavigation(threadKey, opts.coMarkingDoneKeys);
       if (navigateAfterMarkDone) departRouteThread(threadKey);
-      const result = await markThreadDone(threadRef);
+      const result = await markThreadDone(threadRef, { stopRunning: opts.stopRunning });
       markingDoneThreadKeysRef.current.delete(threadKey);
       if (result._tag === "Failure") {
         // Never navigate away from a thread that was not marked done.
@@ -2734,6 +2735,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const isDone = doneThreadKeysRef.current.has(threadKey);
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
         const isPinned = thread.pinnedAt != null;
+        const stopsBeforeDone = threadMustStopBeforeDone(thread);
         const snoozePresets = resolveSnoozePresets(
           new Date(),
           timestampFormat,
@@ -2772,6 +2774,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
+                stopsBeforeDone,
                 hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
                 canMoveWorkspace:
                   thread.lineage.relationshipToParent !== "subagent" &&
@@ -2865,7 +2868,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           }
           case "mark-done":
-            attemptMarkDone(threadRef);
+            attemptMarkDone(threadRef, { stopRunning: stopsBeforeDone });
             return;
           case "reopen":
             attemptReopen(threadRef);

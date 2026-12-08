@@ -115,6 +115,8 @@ export interface ThreadActionMenuState {
   readonly isRegeneratingTitle: boolean;
   /** Archive rejects attached providers, so disable it while running. */
   readonly isRunning: boolean;
+  /** Marking Done stops the thread first, so the item says so. */
+  readonly stopsBeforeDone?: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
@@ -196,7 +198,9 @@ export function buildThreadActionMenuItems(
       ? { id: "reopen" as const, label: resolve(msg("Reopen thread")), icon: "circle-check" }
       : {
           id: "mark-done" as const,
-          label: resolve(msg("Mark thread as Done")),
+          label: state.stopsBeforeDone
+            ? resolve(msg("Stop and mark thread as Done"))
+            : resolve(msg("Mark thread as Done")),
           icon: "circle-check",
         },
     state.isSnoozed

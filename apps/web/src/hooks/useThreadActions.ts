@@ -11,7 +11,10 @@ import {
   threadWokeAt,
   type ThreadSnoozeShell,
 } from "@supaterm/client-runtime/state/thread-snooze";
-import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
+import {
+  threadMustStopBeforeDone,
+  threadRuntimeCanArchive,
+} from "@supaterm/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -50,6 +53,7 @@ import {
   readDelegatedUnderParent,
   readThreadShells,
   waitForThreadShell,
+  waitForThreadToStop,
 } from "../state/entities";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
@@ -184,6 +188,7 @@ export function useAcknowledgeThreadWoke() {
 
 // These Undos restore a thread's place in the list, which archiving or deleting it ends.
 const LIST_PLACEMENT_UNDO_KINDS = ["mark-done", "snooze", "pin"];
+const STOP_BEFORE_DONE_TIMEOUT_MS = 20_000;
 
 function expireThreadUndos(target: ScopedThreadRef, kinds: readonly string[]) {
   for (const kind of kinds) ThreadUndo.invalidate(kind, scopedThreadKey(target));
@@ -243,6 +248,9 @@ export function useThreadActions() {
     { reportFailure: false },
     threadTriagePermitted,
   );
+  const interruptThreadTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const pinThreadMutation = useOrchestrationCommand(threadEnvironment.pin, {
     reportFailure: false,
   });
@@ -835,7 +843,20 @@ export function useThreadActions() {
     return result;
   };
 
-  const markThreadDone = async (target: ScopedThreadRef) => {
+  const markThreadDone = async (
+    target: ScopedThreadRef,
+    opts: { readonly stopRunning?: boolean | undefined } = {},
+  ) => {
+    const shell = readThreadShell(target);
+    if (opts.stopRunning && shell !== null && threadMustStopBeforeDone(shell)) {
+      const stopped = await interruptThreadTurn({
+        environmentId: target.environmentId,
+        input: { threadId: target.threadId },
+      });
+      if (stopped._tag === "Failure") return stopped;
+      // Past the server's own interrupt timeout, mark-done reports whatever still runs.
+      await waitForThreadToStop(target, STOP_BEFORE_DONE_TIMEOUT_MS);
+    }
     const resolved = resolveThreadTarget(target);
     const now = new Date().toISOString();
     const wokeAt = resolved ? threadWokeAt(resolved.thread, { now }) : null;

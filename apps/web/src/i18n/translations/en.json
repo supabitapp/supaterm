@@ -7814,6 +7814,7 @@
   "b57c98da94af259e": "Unpin thread",
   "2d8ddf92810b7fc5": "Pin thread",
   "d35dab2fc09121a6": "Reopen thread",
+  "f1891d2375e247bc": "Stop and mark thread as Done",
   "3526c9cdd10e0dea": "Mark thread as Done",
   "b4ed06cfd051c3f4": "Wake thread",
   "05c1a270adf3cba8": "Snooze",
@@ -19320,6 +19321,10 @@
   "437cb4b5ea2420b8": "Help",
   "055ee2b070db4f97": "Send feedback",
   "eca431b6944ea91a": "View source on GitHub",
+  "8b0b990debc7e767": "Click again to stop the thread and mark it as Done",
+  "e9c705f6154287aa": "Confirm stop and mark as Done",
+  "aa8cdb7b9cbc9b86": "Done",
+  "256f47ca1fd3957c": "Confirm",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19483,8 +19488,6 @@
   "4fca00950ff1db87": "Regenerating title",
   "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Dismiss Woke notification",
-  "f972e01251df070d": "Mark thread as Done",
-  "aa8cdb7b9cbc9b86": "Done",
   "9d14318bef18c909": [
     [
       "count",

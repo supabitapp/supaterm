@@ -58,6 +58,7 @@ vi.mock("../state/entities", () => ({
     worktreePath: null,
     lineage: { relationshipToParent: null },
     runtime: null,
+    pendingBackgroundTasks: [],
     latestRun: state.latestRun,
   }),
   useProjects: () => [
