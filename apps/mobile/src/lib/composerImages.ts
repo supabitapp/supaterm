@@ -474,12 +474,10 @@ export async function pickComposerImages(input: { readonly existingCount: number
 
 export type ComposerMediaSource = "library" | "camera";
 
+// A dynamic import of "react-native" evaluates every lazy export, and PushNotificationIOS throws without its native module.
 async function isCameraUnavailableIosSimulator(): Promise<boolean> {
-  const [{ Platform }, { isDevice }] = await Promise.all([
-    import("react-native"),
-    import("expo-device"),
-  ]);
-  return Platform.OS === "ios" && !isDevice;
+  const { isDevice, osName } = await import("expo-device");
+  return !isDevice && (osName === "iOS" || osName === "iPadOS");
 }
 
 export async function pickComposerMedia(input: {
