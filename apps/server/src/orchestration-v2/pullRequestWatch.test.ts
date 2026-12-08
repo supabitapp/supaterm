@@ -917,6 +917,114 @@ describe("evaluatePullRequestWatch", () => {
       ["no-checks"],
     );
   });
+
+  it("tells once per run that never starts, at the deadline, and wakes when CI recovers", () => {
+    const queued = (id: number) => ({ ...check("CI", "pending"), url: run(id), notStarted: true });
+    const rerun = (id: number) => ({ ...queued(id), url: `${run(id)}/attempts/2` });
+    const reads: ReadonlyArray<[number, ReadonlyArray<PullRequestCheck>]> = [
+      [0, [check("Bugbot", "success"), queued(202)]],
+      [
+        14,
+        [
+          check("Bugbot", "success"),
+          { ...check("Workflow run status", "neutral"), placeholder: true },
+        ],
+      ],
+      [16, [check("Bugbot", "success"), queued(202)]],
+      [18, [check("Bugbot", "success"), check("review", "pending"), queued(202)]],
+      [20, [check("Bugbot", "success"), check("review", "success"), queued(202)]],
+      [22, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
+      [38, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
+      [40, [check("Bugbot", "success"), check("review", "success"), rerun(203)]],
+      [56, [check("Bugbot", "success"), check("review", "success"), rerun(203)]],
+      [58, [check("Bugbot", "success"), check("review", "success"), check("Check", "success")]],
+    ];
+    let current = watch({ headSha: "aaaaaaaaaa" });
+    const seen: Array<[number, ReadonlyArray<string>, boolean | undefined]> = [];
+    for (const [minute, checks] of reads) {
+      const { changes, next } = evaluate(current, detail({ checks }), noRemarks, minute * 60_000);
+      seen.push([minute, changes.map((change) => change.kind), next.checksPending]);
+      current = next;
+    }
+    assert.deepEqual(seen, [
+      [0, [], true],
+      [14, [], true],
+      [16, ["checks-not-started"], false],
+      [18, [], true],
+      [20, [], false],
+      [22, [], true],
+      [38, ["checks-not-started"], false],
+      [40, [], true],
+      [56, ["checks-not-started"], false],
+      [58, ["checks-passed"], false],
+    ]);
+
+    const busy = detail({ checks: [check("test", "pending"), queued(202)] });
+    assert.deepEqual(anHourLater(watch({ headSha: "aaaaaaaaaa" }), busy).flat(), []);
+  });
+
+  it("does not hold a new head while an approval read stays unavailable", () => {
+    const unreadApprovals = {
+      ...check("Workflow approval status", "action-required"),
+      placeholder: true,
+    };
+    const read = detail({
+      headSha: "bbbbbbbbbb",
+      checks: [check("lint", "success"), unreadApprovals],
+    });
+    const pushed = evaluate(watch({ headSha: "aaaaaaaaaa" }), read, noRemarks, 0);
+    assert.deepEqual([pushed.changes, pushed.next.checksPending], [[], false]);
+  });
+
+  it("keeps a failure an incomplete read leaves out, so it is neither passed nor told again", () => {
+    const failedToStart = { ...check("Size", "failure"), url: run(204) };
+    const unreadRuns = { ...check("Workflow run status", "neutral"), placeholder: true };
+    const told = evaluatePullRequestWatch(
+      watch({ headSha: "aaaaaaaaaa" }),
+      detail({ checks: [check("Bugbot", "success"), failedToStart] }),
+      noRemarks,
+    );
+    const incomplete = evaluatePullRequestWatch(
+      told.next,
+      detail({ checks: [check("Bugbot", "success"), check("lint", "failure"), unreadRuns] }),
+      noRemarks,
+    );
+    const complete = evaluatePullRequestWatch(
+      incomplete.next,
+      detail({ checks: [check("Bugbot", "success"), check("lint", "failure"), failedToStart] }),
+      noRemarks,
+    );
+    assert.deepEqual(
+      [told, incomplete, complete].map(({ changes }) => changes.map((change) => change.kind)),
+      [["checks-finished"], ["checks-failed"], []],
+    );
+  });
+
+  it("reports a run that fails after its not-started notice, even while baselining", () => {
+    const unreadApprovals = {
+      ...check("Workflow approval status", "action-required"),
+      placeholder: true,
+    };
+    const queued = { ...check("CI", "pending"), url: run(202), notStarted: true };
+    const fresh = watch({ awaitingBaseline: "checks", headSha: "aaaaaaaaaa" });
+    const waiting = evaluate(fresh, detail({ checks: [queued, unreadApprovals] }), noRemarks, 0);
+    const told = evaluate(
+      waiting.next,
+      detail({ checks: [queued, unreadApprovals] }),
+      noRemarks,
+      16 * 60_000,
+    );
+    const failed = evaluate(
+      told.next,
+      detail({ checks: [{ ...check("CI", "failure"), url: run(202) }] }),
+      noRemarks,
+      18 * 60_000,
+    );
+    assert.deepEqual(
+      [waiting, told, failed].map(({ changes }) => changes.map((change) => change.kind)),
+      [[], ["checks-not-started"], ["checks-finished"]],
+    );
+  });
 });
 
 describe("pullRequestWatchMessage", () => {
