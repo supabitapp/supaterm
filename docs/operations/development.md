@@ -152,6 +152,21 @@ first load does not wait for dev bundling. There is no HMR. After an edit, wait 
 reloads by itself. The license manifest is not generated in this mode. `--built` requires
 `--share` and the `dev` mode.
 
+#### iroh tunnel
+
+The iroh path is off by default and its helper is not packaged yet. To try it:
+
+```sh
+cargo build --release --manifest-path native/iroh/Cargo.toml
+SUPATERM_IROH_RELAY_URL=https://<iroh relay> vp run dev
+SUPATERM_IROH_RELAY_URL=https://<iroh relay> node apps/server/src/bin.ts relay-client
+```
+
+Both ends need the variable: the host to accept iroh connections and offer secret words, the
+companion to dial and look the words up. `SUPATERM_IROH_PATH` points at a helper built elsewhere,
+`SUPATERM_IROH_DIRECT=0` forces every connection through the relay, and `SUPATERM_IROH_VERBOSE=1`
+writes the helper's iroh logs to the server log at debug level. See [Remote architecture](../internals/remote.md#iroh-carries-the-relay-tunnel-when-configured).
+
 #### Reusable dev credential
 
 Use this only on a hostname where you trust every service. Browsers send cookies to all ports
