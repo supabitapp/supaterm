@@ -3,10 +3,7 @@ import { useMemo } from "react";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 
 import { useProjects } from "../../state/entities";
-import {
-  steadyLiveNavigationThreadShellsAtom,
-  steadyNavigationThreadShellsAtom,
-} from "../../state/threads";
+import { searchThreadShellsAtom, steadyNavigationThreadShellsAtom } from "../../state/threads";
 import { useLaunchingThreads } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
 import type { WorkspaceListHeaderProps } from "../layout/workspace/WorkspaceListHeader.types";
@@ -20,11 +17,15 @@ import {
 } from "./homeThreadList";
 import { useMessages } from "gt-react-native";
 
-export function useThreadListFilter(visible: boolean, searching = false) {
+export function useThreadListFilter(
+  visible: boolean,
+  searching = false,
+  onSelectThreads?: () => void,
+) {
   const messages = useMessages();
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(
-      searching ? steadyLiveNavigationThreadShellsAtom : steadyNavigationThreadShellsAtom,
+      searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
       visible,
     ),
   );
@@ -85,6 +86,9 @@ export function useThreadListFilter(visible: boolean, searching = false) {
         onResetScope: resetScope,
         hideOfflineEnvironments: listOptions.hideOfflineEnvironments,
         onHideOfflineEnvironmentsChange: setHideOfflineEnvironments,
+        ...(onSelectThreads && threads.some((thread) => thread.archivedAt === null)
+          ? { onSelectThreads }
+          : {}),
       },
       messages,
     ),

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { isMacPlatform } from "~/lib/utils";
 
+import "~/index.css";
+
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: () => true,
@@ -87,5 +89,27 @@ describe("project action editor keybinding capture", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(field).toHaveValue("shift+esc");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("project action editor delete", () => {
+  it("names the saved action in the delete confirmation after the name was edited", async () => {
+    setup();
+    await using screen = await render(null);
+    await open(screen, {
+      scriptId: "test",
+      initial: { ...EMPTY_PROJECT_SCRIPT_INPUT, name: "Test", command: "bun test" },
+    });
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    const nameField = page.getByLabelText("Name");
+    await expect.element(nameField).toHaveValue("Test");
+    await nameField.fill("Lint");
+    const deleteButton = page.getByRole("button", { name: "Delete", exact: true });
+    await act(async () => (deleteButton.element() as HTMLElement).click());
+    await userEvent.hover(page.getByRole("button", { name: "Confirm delete" }));
+
+    await expect
+      .element(page.getByText("Click again to delete “Test”. This can’t be undone."))
+      .toBeVisible();
   });
 });

@@ -62,7 +62,6 @@ import {
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import { RelayConnectionInfo, RelayPreparationError } from "./relay.ts";
-import { TailnetActionError, TailnetLoginResult, TailnetStatus } from "./tailnet.ts";
 import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_HEADER,
@@ -504,26 +503,39 @@ export const EnvironmentOrchestrationShellSnapshotQuery = Schema.Struct({
    * `resumable` instead of a snapshot when the socket can replay from it.
    */
   resumeFrom: Schema.optionalKey(Schema.String),
+  compactShell: Schema.optionalKey(Schema.String),
+  compactIds: Schema.optionalKey(Schema.String),
 });
 
 export const EnvironmentOrchestrationThreadBoundedSnapshotQuery = Schema.Struct({
+  /** "1" defers completed work items behind Worked-for anchors. */
   deferWork: Schema.optionalKey(Schema.String),
+  /** "1" (with deferWork="1") also defers folded completed turn replies, older settled subagent items, and checkpoints. */
+  deferTurns: Schema.optionalKey(Schema.String),
   compactTurnItems: Schema.optionalKey(Schema.String),
   dedupeBodies: Schema.optionalKey(Schema.String),
   compactIds: Schema.optionalKey(Schema.String),
+  compactItemBodies: Schema.optionalKey(Schema.String),
+  /** Omit off-window completed assistant messages from running turns. */
+  pruneOffWindowMessages: Schema.optionalKey(Schema.String),
 });
 
 export const EnvironmentOrchestrationThreadHistoryQuery = Schema.Struct({
   cursor: TrimmedNonEmptyString,
   throughEntryId: Schema.optional(TrimmedNonEmptyString),
   view: Schema.optional(Schema.Literals(["conversation", "activity", "work"])),
+  /** "1" defers completed work items behind Worked-for anchors. */
   deferWork: Schema.optionalKey(Schema.String),
+  /** "1" (with deferWork="1") also defers folded completed turn replies, older settled subagent items, and checkpoints. */
+  deferTurns: Schema.optionalKey(Schema.String),
   /**
    * With `throughEntryId`: the client can hold a page that does not reach `cursor`, so a
    * target far back comes as the page around it, marked `detached`.
    */
   detach: Schema.optionalKey(Schema.String),
+  dedupeBodies: Schema.optionalKey(Schema.String),
   compactIds: Schema.optionalKey(Schema.String),
+  compactItemBodies: Schema.optionalKey(Schema.String),
 });
 
 const EnvironmentOrchestrationThreadHistoryErrors = [
@@ -788,31 +800,8 @@ class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay").add(
   }).middleware(EnvironmentAuthenticatedAuth),
 ) {}
 
-class EnvironmentTailnetHttpApi extends HttpApiGroup.make("tailnet")
-  .add(
-    HttpApiEndpoint.get("status", "/api/tailnet/status", {
-      headers: OptionalBearerHeaders,
-      success: TailnetStatus,
-      error: [EnvironmentScopeRequiredError, EnvironmentInternalError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.post("login", "/api/tailnet/login", {
-      headers: OptionalBearerHeaders,
-      success: TailnetLoginResult,
-      error: [TailnetActionError, EnvironmentScopeRequiredError, EnvironmentInternalError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.post("logout", "/api/tailnet/logout", {
-      headers: OptionalBearerHeaders,
-      error: [TailnetActionError, EnvironmentScopeRequiredError, EnvironmentInternalError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  ) {}
-
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentRelayHttpApi)
-  .add(EnvironmentTailnetHttpApi)
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)

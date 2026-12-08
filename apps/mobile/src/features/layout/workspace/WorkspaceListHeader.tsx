@@ -35,6 +35,7 @@ function PhoneListHeader(props: WorkspaceListHeaderProps) {
     },
     () => search.onChangeText(""),
   );
+  if (props.selecting) return null;
   const filter = searchHistory.menu
     ? {
         ...props.filter,

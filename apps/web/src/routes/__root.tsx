@@ -18,7 +18,7 @@ import { createStore, useStore } from "zustand";
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
-import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
+import { CustomSnoozeDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
@@ -26,7 +26,6 @@ import { DevReplayHost } from "../components/DevReplayHost";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
 import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
-import { TailnetAttentionCoordinator } from "../components/TailnetAttentionCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { getCodexMicroBridge } from "../components/codexMicro/codexMicroBridge";
@@ -178,7 +177,6 @@ function RootRouteBranch() {
         <>
           <DesktopAppActivationCoordinator />
           <DesktopWebLinkCoordinator />
-          <TailnetAttentionCoordinator />
         </>
       ) : null}
       {isElectron ? <RunningThreadKeepAlive /> : null}

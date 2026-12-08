@@ -24,7 +24,7 @@ import {
   removeConnectionFromCatalog,
   setRoutesInCatalog,
   setConnectionEnabledInCatalog,
-  setPlatformLabelInCatalog,
+  setConnectionPinnedInCatalog,
 } from "./storageDocument.ts";
 
 const decodeConnectionCatalogDocument = Schema.decodeUnknownEffect(ConnectionCatalogDocument);
@@ -60,35 +60,6 @@ const SSH_PROFILE = new SshConnectionProfile({
 });
 
 describe("ConnectionCatalogDocument", () => {
-  it("persists local labels without saving platform connections or replacing remote labels", () => {
-    const initial = registerConnectionInCatalog(
-      EMPTY_CONNECTION_CATALOG_DOCUMENT,
-      new BearerConnectionRegistration({
-        target: BEARER_TARGET,
-        profile: BEARER_PROFILE,
-        credential: BEARER_CREDENTIAL,
-      }),
-    );
-    const localId = EnvironmentId.make("local");
-    const otherId = EnvironmentId.make("other-local");
-    const named = setPlatformLabelInCatalog(
-      setPlatformLabelInCatalog(initial, localId, "My workstation"),
-      otherId,
-      "Other workstation",
-    );
-    const restored = decodeCatalogDocument(JSON.parse(JSON.stringify(named)));
-    expect(restored.targets).toEqual(initial.targets);
-    expect(restored.profiles).toEqual(initial.profiles);
-    expect(restored.credentials).toEqual(initial.credentials);
-    expect(restored.platformLabels).toEqual([
-      { environmentId: localId, label: "My workstation" },
-      { environmentId: otherId, label: "Other workstation" },
-    ]);
-    const renamed = setPlatformLabelInCatalog(restored, localId, "Build machine");
-    const reset = setPlatformLabelInCatalog(renamed, localId, null);
-    expect(reset.platformLabels).toEqual([{ environmentId: otherId, label: "Other workstation" }]);
-  });
-
   it("persists learned relay metadata with its routes and keeps the paired credential", () => {
     const initial = registerConnectionInCatalog(
       EMPTY_CONNECTION_CATALOG_DOCUMENT,
@@ -278,6 +249,45 @@ describe("ConnectionCatalogDocument", () => {
     });
 
     expect(decoded.disabledEnvironmentIds).toEqual([]);
+    expect(decoded.pinnedEnvironmentIds).toEqual([]);
+  });
+
+  it("pins saved and platform environments without touching records, and clears pin on removal", () => {
+    const platformId = EnvironmentId.make("platform-1");
+    const registered = registerConnectionInCatalog(
+      EMPTY_CONNECTION_CATALOG_DOCUMENT,
+      new BearerConnectionRegistration({
+        target: BEARER_TARGET,
+        profile: BEARER_PROFILE,
+        credential: BEARER_CREDENTIAL,
+      }),
+    );
+
+    const pinned = setConnectionPinnedInCatalog(registered, ENVIRONMENT_ID, true);
+    expect(pinned.pinnedEnvironmentIds).toEqual([ENVIRONMENT_ID]);
+    expect(pinned.targets).toEqual(registered.targets);
+    expect(pinned.credentials).toEqual(registered.credentials);
+    expect(setConnectionPinnedInCatalog(pinned, ENVIRONMENT_ID, true)).toBe(pinned);
+
+    const withPlatform = setConnectionPinnedInCatalog(pinned, platformId, true);
+    expect(withPlatform.pinnedEnvironmentIds).toEqual([ENVIRONMENT_ID, platformId]);
+
+    expect(
+      setConnectionPinnedInCatalog(withPlatform, platformId, false).pinnedEnvironmentIds,
+    ).toEqual([ENVIRONMENT_ID]);
+    expect(
+      registerConnectionInCatalog(
+        pinned,
+        new BearerConnectionRegistration({
+          target: BEARER_TARGET,
+          profile: BEARER_PROFILE,
+          credential: BEARER_CREDENTIAL,
+        }),
+      ).pinnedEnvironmentIds,
+    ).toEqual([ENVIRONMENT_ID]);
+    expect(removeConnectionFromCatalog(withPlatform, ENVIRONMENT_ID).pinnedEnvironmentIds).toEqual([
+      platformId,
+    ]);
   });
 
   it("drops retired relay targets and DPoP tokens from a stored catalog", () => {

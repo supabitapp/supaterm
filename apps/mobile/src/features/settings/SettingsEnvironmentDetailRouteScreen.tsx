@@ -27,13 +27,13 @@ import { environmentSession, useEnvironmentScope, readEnvironmentScope } from ".
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
-import { BuiltInTailscaleSection } from "./BuiltInTailscaleSection";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   canMaintainEnvironment,
   canUpdateEnvironmentProvider,
@@ -230,7 +230,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 onReconnect={connections.onReconnectEnvironment}
                 onRemove={connections.onRemoveEnvironmentPress}
                 onSetEnabled={connections.onSetEnvironmentEnabled}
+                onSetPinned={connections.onSetEnvironmentPinned}
                 onUpdate={connections.onUpdateEnvironment}
+              />
+              <SettingsSwitchRow
+                icon="pin"
+                label={gt({ context: "verb, keep the environment at the top" })`Pin`}
+                subtitle={gt`Pinned environments come first in environment pickers.`}
+                value={environment.isPinned}
+                onValueChange={(pinned) =>
+                  void connections.onSetEnvironmentPinned(environmentId, pinned)
+                }
               />
             </SettingsSection>
             <EnvironmentRoutesSection
@@ -354,9 +364,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     />
                   ) : null}
                 </SettingsSection>
-                {capabilities?.tailnet === true ? (
-                  <BuiltInTailscaleSection environmentId={environmentId} />
-                ) : null}
                 <SettingsSection title={gt`Providers`}>
                   <SettingsActionRow
                     icon="arrow.clockwise"

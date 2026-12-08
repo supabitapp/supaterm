@@ -35,7 +35,7 @@ import {
   ThreadHandoffError,
   PeerLinkSummary,
   PeerLinkThreadHistoryInput,
-  PeerLinkThreadInput,
+  PeerLinkSubscribeThreadInput,
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
@@ -187,7 +187,7 @@ import {
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusSubscriptionInput,
-  VcsRefreshStatusResult,
+  VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
 import {
@@ -253,7 +253,9 @@ import {
   PullRequestDiffFileContentsResult,
   PullRequestFilesViewedResult,
   PullRequestInvalidateInput,
+  PullRequestRefreshSignal,
   PullRequestReportStateInput,
+  PullRequestSubscribeRefreshesInput,
   PullRequestListInput,
   PullRequestListResult,
   PullRequestListStatsInput,
@@ -297,6 +299,7 @@ import {
   OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
   OrchestrationV2ArchivedShellSnapshot,
+  OrchestrationV2GetArchivedShellSnapshotInput,
   OrchestrationV2Command,
   OrchestrationV2CommandOutputFrame,
   OrchestrationV2DispatchCommandResult,
@@ -455,8 +458,10 @@ import {
   StorageCleanupReport,
   DatabaseReclaimError,
   DatabaseStorageStatus,
+  SecretProviderConfigChoice,
+  SecretProviderConfigChoicesInput,
   ServerSettingsError,
-  ServerSettings,
+  ServerSettingsUpdateResult,
   ClientServerSettingsPatch,
 } from "./settings.ts";
 import {
@@ -466,7 +471,6 @@ import {
   RelayHostStatus,
   RelayPreparationError,
 } from "./relay.ts";
-import { TailnetActionError, TailnetLoginResult, TailnetStatus } from "./tailnet.ts";
 import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
@@ -635,6 +639,7 @@ export const WS_METHODS = {
   peerLinksPairLink: "peerLinks.pairLink",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
+  serverListSecretProviderConfigChoices: "server.listSecretProviderConfigChoices",
   serverCheckSecretSource: "server.checkSecretSource",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
@@ -743,9 +748,6 @@ export const WS_METHODS = {
   subscribeRelayStatus: "subscribeRelayStatus",
   prepareRelay: "relay.prepare",
   subscribePairingCode: "subscribePairingCode",
-  subscribeTailnetStatus: "subscribeTailnetStatus",
-  tailnetLogin: "tailnet.login",
-  tailnetLogout: "tailnet.logout",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 } as const;
 
@@ -791,6 +793,8 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
     /**
      * Usage limits view refreshed: refresh provider usage limits without full provider health
      * checks, PATH/maintenance lookups, or model discovery. The config stream carries the result.
+     * Set `fresh` only for a user's refresh, so providers that read limits at most once per
+     * interval, such as Antigravity, read again now.
      */
     limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
@@ -1072,7 +1076,7 @@ const WsPeerLinksUnlinkRpc = Rpc.make(WS_METHODS.peerLinksUnlink, {
 
 /** A linked environment's thread, as its own thread subscription streams it. */
 const WsPeerLinksSubscribeThreadRpc = Rpc.make(WS_METHODS.peerLinksSubscribeThread, {
-  payload: PeerLinkThreadInput,
+  payload: PeerLinkSubscribeThreadInput,
   success: OrchestrationV2ThreadStreamItem,
   error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
   stream: true,
@@ -1111,8 +1115,12 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   payload: Schema.Struct({
     patch: ClientServerSettingsPatch,
     providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
+    /** Opt-in: encode the reply as default-stripped sparse settings when `settingsDefaultsDigest` matches. */
+    sparseResult: Schema.optionalKey(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
-  success: ServerSettings,
+  success: ServerSettingsUpdateResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -1121,6 +1129,15 @@ const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourc
   success: SourceControlDiscoveryResult,
   error: EnvironmentAuthorizationError,
 });
+
+const WsServerListSecretProviderConfigChoicesRpc = Rpc.make(
+  WS_METHODS.serverListSecretProviderConfigChoices,
+  {
+    payload: SecretProviderConfigChoicesInput,
+    success: Schema.Array(SecretProviderConfigChoice),
+    error: EnvironmentAuthorizationError,
+  },
+);
 
 const WsServerCheckSecretSourceRpc = Rpc.make(WS_METHODS.serverCheckSecretSource, {
   payload: Schema.Struct({ source: SecretReference }),
@@ -1461,8 +1478,8 @@ const WsPullRequestsReportStateRpc = Rpc.make(WS_METHODS.pullRequestsReportState
 });
 
 const WsPullRequestsSubscribeRefreshesRpc = Rpc.make(WS_METHODS.pullRequestsSubscribeRefreshes, {
-  payload: Schema.Struct({}),
-  success: NonNegativeInt,
+  payload: PullRequestSubscribeRefreshesInput,
+  success: PullRequestRefreshSignal,
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -1902,8 +1919,10 @@ const WsVcsRefreshStatusRpc = Rpc.make(WS_METHODS.vcsRefreshStatus, {
   payload: Schema.Struct({
     ...VcsStatusInput.fields,
     localOnly: Schema.optional(Schema.Boolean),
+    /** Omit the full status body when updates already arrive over `subscribeVcsStatus`. */
+    omitResult: Schema.optional(Schema.Boolean),
   }),
-  success: VcsRefreshStatusResult,
+  success: VcsRefreshStatusResponse,
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 
@@ -2211,7 +2230,7 @@ const WsOrchestrationV2SearchThreadsRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.s
 const WsOrchestrationV2GetArchivedShellSnapshotRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot,
   {
-    payload: Schema.Struct({}),
+    payload: OrchestrationV2GetArchivedShellSnapshotInput,
     success: OrchestrationV2ArchivedShellSnapshot,
     error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
   },
@@ -2365,6 +2384,14 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
   payload: Schema.Struct({
     /** Skip keybinding rules and updates for clients without a keybinding UI. */
     omitKeybindings: Schema.optional(Schema.Boolean),
+    /** Send only keybinding rules that differ from defaults when `keybindingsDefaultsDigest` matches. */
+    keybindingsOverridesOnly: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default keybindings; mismatches fall back to full keybindings. */
+    keybindingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
+    /** Strip default `ServerSettings` fields (`compactSnapshot` / `settingsPatched`) when `settingsDefaultsDigest` matches. */
+    sparseSettings: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
     /** Whether this client renders published themes, so the server streams them. */
     environmentThemes: Schema.optional(Schema.Boolean),
     hostPressure: Schema.optional(Schema.Boolean),
@@ -2384,6 +2411,10 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
      * pointing at them by `optionProfileId`. A snapshot that uses it arrives as `compactSnapshot`.
      */
     modelCapabilityProfiles: Schema.optional(Schema.Boolean),
+    /** Send late open/endpoint discovery as `discoveryUpdated`; older clients reject the event type. */
+    discoveryDeltas: Schema.optional(Schema.Boolean),
+    /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */
+    checkStampDeltas: Schema.optional(Schema.Boolean),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
@@ -2462,24 +2493,6 @@ const WsSubscribePairingCodeRpc = Rpc.make(WS_METHODS.subscribePairingCode, {
   stream: true,
 });
 
-const WsSubscribeTailnetStatusRpc = Rpc.make(WS_METHODS.subscribeTailnetStatus, {
-  payload: Schema.Struct({}),
-  success: TailnetStatus,
-  error: EnvironmentAuthorizationError,
-  stream: true,
-});
-
-const WsTailnetLoginRpc = Rpc.make(WS_METHODS.tailnetLogin, {
-  payload: Schema.Struct({}),
-  success: TailnetLoginResult,
-  error: TailnetActionError,
-});
-
-const WsTailnetLogoutRpc = Rpc.make(WS_METHODS.tailnetLogout, {
-  payload: Schema.Struct({}),
-  error: TailnetActionError,
-});
-
 const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTelemetry, {
   payload: Schema.Struct({}),
   success: ResourceTelemetrySnapshot,
@@ -2556,6 +2569,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksPairClientRpc,
   WsPeerLinksPairLinkRpc,
   WsServerDiscoverSourceControlRpc,
+  WsServerListSecretProviderConfigChoicesRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,
   WsServerPrepareAcpRegistryAgentRpc,
@@ -2717,9 +2731,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeRelayStatusRpc,
   WsPrepareRelayRpc,
   WsSubscribePairingCodeRpc,
-  WsSubscribeTailnetStatusRpc,
-  WsTailnetLoginRpc,
-  WsTailnetLogoutRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,

@@ -37,6 +37,10 @@ interface ProviderSetupSectionProps {
   readonly enabled: boolean;
   readonly readOnly: boolean;
   readonly onEnable: () => void;
+  // The name the user sees, such as "Antigravity" or "Claude Code".
+  readonly displayName: string;
+  // Antigravity can also download a runtime Supaterm manages, next to a CLI on PATH.
+  readonly managedRuntime?: boolean;
 }
 
 export function readAntigravityAuthMethod(config: unknown): AntigravityAuthMethod {
@@ -49,11 +53,13 @@ export function readAntigravityAuthMethod(config: unknown): AntigravityAuthMetho
   );
 }
 
+/** Install and sign-in for a provider that reports it can install itself, as Antigravity does. */
 export function ProviderSetupSection(props: ProviderSetupSectionProps) {
   const gt = useGT();
+  const name = props.displayName;
   return (
     <section
-      aria-label={gt`Antigravity setup`}
+      aria-label={gt`${{ name }} setup`}
       className="@container/setup divide-y divide-border/50 text-xs [&_[data-slot=settings-row]]:rounded-none"
     >
       <SettingsRow
@@ -67,7 +73,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
             </span>
             {!props.enabled && !props.readOnly ? (
               <Button size="sm" variant="outline" onClick={props.onEnable}>
-                <T>Enable Antigravity</T>
+                {gt`Enable ${{ name }}`}
               </Button>
             ) : null}
           </div>
@@ -78,7 +84,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
       ) : props.provider?.setup === undefined ? (
         <SettingsRow
           title={gt`Update required`}
-          description={gt`Update this environment to manage Antigravity.`}
+          description={gt`Update this environment to manage ${{ name }}.`}
         />
       ) : (
         <ProviderSetupActions
@@ -90,6 +96,8 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
           binaryPath={props.binaryPath}
           authMethod={props.authMethod ?? "oauth-personal"}
           enabled={props.enabled}
+          name={name}
+          managedRuntime={props.managedRuntime ?? false}
         />
       )}
     </section>
@@ -103,12 +111,16 @@ function ProviderSetupActions({
   provider,
   enabled,
   binaryPath,
+  name,
+  managedRuntime,
 }: Pick<
   ProviderSetupSectionProps,
   "environmentId" | "environmentLabel" | "instanceId" | "enabled" | "binaryPath"
 > & {
   readonly provider: ServerProvider;
   readonly authMethod: AntigravityAuthMethod;
+  readonly name: string;
+  readonly managedRuntime: boolean;
 }) {
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
@@ -139,21 +151,21 @@ function ProviderSetupActions({
   const actionsDisabled = pendingLabel !== null || queryError !== null;
   const installationStatusMessage =
     installation === null
-      ? gt`Checking the Antigravity runtime.`
+      ? gt`Checking ${{ name }}.`
       : installation?.phase === "downloading"
         ? installation.totalBytes === null
           ? gt`Downloading ${{ downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1) }} MB.`
           : gt`Downloading ${{ downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1) }} MB of ${{ total: (installation.totalBytes / 1_000_000).toFixed(1) }} MB.`
         : installation?.phase === "extracting"
-          ? gt`Extracting Antigravity.`
+          ? gt`Extracting ${{ name }}.`
           : installation?.phase === "verifying"
-            ? gt`Checking the downloaded runtime.`
+            ? gt`Checking ${{ name }}.`
             : installed
               ? gt`Installed.`
               : usesCustomBinary
                 ? enabled
-                  ? gt`The configured Antigravity runtime is unavailable.`
-                  : gt`The configured Antigravity runtime has not been checked.`
+                  ? gt`The configured ${{ name }} binary is unavailable.`
+                  : gt`The configured ${{ name }} binary has not been checked.`
                 : installation?.totalBytes
                   ? gt`${{ size: Math.ceil(installation.totalBytes / 1_000_000) }} MB download.`
                   : gt`Not installed.`;
@@ -196,7 +208,7 @@ function ProviderSetupActions({
       <SettingsRow
         title={gt`Runtime`}
         className="@max-lg/setup:[&>div:first-child]:flex @max-lg/setup:[&>div:first-child]:items-stretch @max-lg/setup:[&>div:first-child]:gap-3"
-        description={gt`Install and manage Antigravity.`}
+        description={gt`Install and manage ${{ name }}.`}
         status={
           <div className="space-y-2">
             {usesCustomBinary ? (
@@ -204,7 +216,7 @@ function ProviderSetupActions({
                 <T>Uses the custom binary path below. Installation keeps that path.</T>
               </p>
             ) : null}
-            {!installed && !provider.setup?.canInstall ? (
+            {!installed && !provider.setup?.canInstall && !usesCustomBinary ? (
               <p className="text-muted-foreground">
                 <T>
                   Automatic installation unavailable. Set a binary path or use another environment.
@@ -223,7 +235,7 @@ function ProviderSetupActions({
               installation.totalBytes !== null &&
               installation.totalBytes > 0 ? (
                 <progress
-                  aria-label={gt`Antigravity download`}
+                  aria-label={gt`${{ name }} download`}
                   // Forced-colors mode repaints the track and fill as Canvas, and
                   // appearance:auto cannot bring the native widget back: the
                   // preflight border reset marks every <progress> as author-styled,
@@ -258,7 +270,16 @@ function ProviderSetupActions({
                   >
                     <T>Cancel installation</T>
                   </Button>
-                ) : !installActive && provider.setup?.canInstall ? (
+                ) : !installActive &&
+                  provider.setup?.canInstall &&
+                  !usesCustomBinary &&
+                  (managedRuntime ||
+                    !installed ||
+                    // The vendor scripts (Claude Code, and Codex outside ChatGPT account mode)
+                    // stop at an installed CLI, so they cannot reinstall it.
+                    (installation?.installedVersion &&
+                      provider.driver !== "claudeAgent" &&
+                      provider.driver !== "codex")) ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -270,13 +291,13 @@ function ProviderSetupActions({
                     {installation?.installedVersion
                       ? installation.version &&
                         installation.version !== installation.installedVersion
-                        ? gt`Update Antigravity`
-                        : gt`Reinstall Antigravity`
+                        ? gt`Update ${{ name }}`
+                        : gt`Reinstall ${{ name }}`
                       : installation?.phase === "failed" || installation?.phase === "cancelled"
                         ? gt`Retry installation`
                         : installed
                           ? gt`Install managed runtime`
-                          : gt`Install Antigravity`}
+                          : gt`Install ${{ name }}`}
                   </Button>
                 ) : null}
               </div>

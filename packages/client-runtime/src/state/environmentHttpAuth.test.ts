@@ -223,7 +223,9 @@ describe("authenticated environment HTTP requests", () => {
         };
         yield* fetchEnvironmentShellSnapshot({ prepared }).pipe(Effect.provide(harness.layerHttp));
         expect(harness.calls).toHaveLength(1);
-        expect(harness.calls[0]!.url).toBe(`${origin}/api/orchestration/shell`);
+        expect(harness.calls[0]!.url).toBe(
+          `${origin}/api/orchestration/shell?compactShell=1&compactIds=1`,
+        );
         expect(new Headers(harness.calls[0]!.init.headers).get("authorization")).toBe(
           "Bearer bearer-token",
         );

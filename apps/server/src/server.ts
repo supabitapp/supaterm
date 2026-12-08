@@ -74,11 +74,12 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
-import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "./sourceControl/sourceControlDefinitions.ts";
+import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
+import * as SecretProviderConfigChoices from "./secrets/SecretProviderConfigChoices.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -120,6 +121,7 @@ import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as AntigravityInstallation from "./provider/AntigravityInstallation.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
+import * as VendorCliInstallation from "./provider/VendorCliInstallation.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -159,12 +161,8 @@ import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as TailnetAdmission from "./tailnet/TailnetAdmission.ts";
-import * as TailnetHttp from "./tailnet/TailnetHttp.ts";
 import * as IrohIngress from "./iroh/IrohIngress.ts";
 import * as IrohNode from "./iroh/IrohNode.ts";
-import * as TailnetIngress from "./tailnet/TailnetIngress.ts";
-import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as DirectTunnelHttp from "./relay/DirectTunnelHttp.ts";
 import * as RelayHttp from "./relay/RelayHttp.ts";
@@ -213,6 +211,7 @@ import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance
 import * as ShellSyncGeneration from "./orchestration-v2/ShellSyncGeneration.ts";
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
+import { loopbackUrlHostForAddress } from "./startupAccess.ts";
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as SpeechModelStore from "./speech/SpeechModelStore.ts";
@@ -221,6 +220,13 @@ import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import { speechStreamRouteLayer } from "./speech/stream.ts";
 import * as NetService from "@supaterm/shared/Net";
+import {
+  disableTailscaleServe,
+  ensureTailscaleServe,
+  readTailscaleServeRootHolder,
+  readTailscaleServeRoutesTo,
+  readTailscaleStatus,
+} from "@supaterm/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 
 // MCP handoff thread IDs include escaped provenance and can exceed find-my-way's
@@ -329,6 +335,7 @@ const layerHttpServer = Layer.unwrap(
     const bindHost = yield* ManagedLimits.checkServerReachability(policy, {
       authPolicy: EnvironmentAuthPolicy.resolveServerAuthPolicy(config),
       host: config.host,
+      tailscaleServeEnabled: config.tailscaleServeEnabled,
     });
     yield* ManagedLimits.closeTailscaleServeTo(policy, { host: bindHost, port: config.port });
     const server = keepIdleConnections(guardHttpResponseWriteErrors(NodeHttp.createServer()));
@@ -346,7 +353,6 @@ const layerHttpServer = Layer.unwrap(
       },
     ).pipe(
       Layer.provideMerge(RelayIngress.layerFromServer(server)),
-      Layer.provideMerge(TailnetIngress.layerFromServer(server)),
       Layer.provideMerge(IrohIngress.layerFromServer(server)),
       Layer.merge(layerSpawner),
       Layer.merge(layerFileSystem),
@@ -381,7 +387,10 @@ const layerRepositoryIdentityResolver = Layer.effect(
     const registry = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
     return yield* RepositoryIdentityResolver.make({
       refine: Effect.fn(function* (identity: RepositoryIdentity) {
-        for (const { kind } of BUILT_IN_SOURCE_CONTROL_DRIVER_LIST) {
+        const claimed = identity.provider !== undefined && identity.provider !== "unknown";
+        for (const { kind } of sourceControlDefinitions.definitions) {
+          // A host refines only identities it claimed or no host did, so others stay unloaded.
+          if (claimed && kind !== identity.provider) continue;
           const provider = yield* registry.get(kind);
           if (provider.refineRepositoryIdentity === undefined) continue;
           const refined = yield* provider.refineRepositoryIdentity({
@@ -530,7 +539,6 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
 // Encrypted Relay creates when it is first turned on.
 const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
   Layer.provide(IrohNode.layer),
-  Layer.provideMerge(TailnetNode.layer),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
   Layer.provide(ManagedPolicy.layer),
@@ -549,7 +557,10 @@ const layerServerEnvironment = Layer.effect(
       ),
     });
   }),
-).pipe(Layer.provideMerge(ServerEnvironment.layer), Layer.provideMerge(layerRelayAccess));
+).pipe(
+  Layer.provideMerge(ServerEnvironment.layer.pipe(Layer.provide(layerServerSettings))),
+  Layer.provideMerge(layerRelayAccess),
+);
 
 const layerAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ManagedPolicy.layer),
@@ -704,7 +715,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, PendingDoneScripts.layer),
   ),
   Layer.provideMerge(SecretCheck.layer),
-  Layer.provideMerge(SecretResolver.layer),
+  Layer.provideMerge(Layer.merge(SecretResolver.layer, SecretProviderConfigChoices.layer)),
   // Above the settings it writes when a theme is applied.
   Layer.provideMerge(EnvironmentTheme.layer),
   Layer.provideMerge(layerServerSettings),
@@ -734,6 +745,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(layerServerSettings),
       ),
       CodexInstallation.CodexInstallation.layer,
+      VendorCliInstallation.layer,
     ),
   ),
 );
@@ -805,7 +817,6 @@ const layerMakeRoutes = Layer.mergeAll(
     HttpApiBuilder.layer(EnvironmentHttpApi).pipe(
       Layer.provide(AuthHttp.layer),
       Layer.provide(RelayHttp.layer),
-      Layer.provide(TailnetHttp.layer),
       Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
       Layer.provide(PeerClientPairingHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
       Layer.provide(OrchestrationHttp.layer),
@@ -893,7 +904,6 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
   Layer.provide(RelayIngress.layerPathGuard),
-  Layer.provide(TailnetAdmission.layerGuard),
 );
 
 const layerMakeServer = Layer.unwrap(
@@ -905,6 +915,8 @@ const layerMakeServer = Layer.unwrap(
     const awaitActivation = Deferred.await(activation);
     const layerActivation = Layer.succeed(ServerActivation.ServerActivation, awaitActivation);
     const runtimeStateParked = yield* Deferred.make<void>();
+    const tailscaleParked = yield* Deferred.make<void>();
+    const tailscaleSettled = yield* Deferred.make<void>();
     const routesReady = yield* Deferred.make<void>();
     const layerLauncher = ServiceLauncherClient.layer;
 
@@ -956,11 +968,162 @@ const layerMakeServer = Layer.unwrap(
           );
       }),
     );
+    const tailscaleServeRootHolder = (target: { readonly host: string; readonly port: number }) =>
+      readTailscaleServeRootHolder(config.tailscaleServePort, target);
+    const layerTailscaleServe = config.tailscaleServeEnabled
+      ? Layer.effectDiscard(
+          Effect.acquireRelease(
+            Effect.gen(function* () {
+              yield* Deferred.succeed(tailscaleParked, undefined).pipe(Effect.orDie);
+              yield* awaitActivation;
+              const server = yield* HttpServer.HttpServer;
+              const address = server.address;
+              if (typeof address === "string" || !("port" in address)) {
+                return null;
+              }
+
+              const localPort = address.port;
+              const localHost = loopbackUrlHostForAddress(address);
+              const route = {
+                localPort,
+                urlHost: localHost,
+                localHost: localHost.replace(/^\[|\]$/gu, ""),
+                servePort: config.tailscaleServePort,
+              };
+              const holder = yield* tailscaleServeRootHolder({
+                host: route.localHost,
+                port: localPort,
+              }).pipe(Effect.orElseSucceed(() => "unreadable" as const));
+              if (holder === "other" || holder === "unreadable") {
+                yield* Effect.logWarning(
+                  holder === "other"
+                    ? "Tailscale Serve left off; its port already serves another server or app"
+                    : "Tailscale Serve left off; its current routes could not be read",
+                  { localPort, servePort: config.tailscaleServePort },
+                );
+                return route;
+              }
+              return yield* ensureTailscaleServe({
+                localPort,
+                servePort: config.tailscaleServePort,
+                localHost,
+              }).pipe(
+                Effect.as(route),
+                Effect.tap(() =>
+                  Effect.logInfo("Tailscale Serve configured", {
+                    localPort,
+                    servePort: config.tailscaleServePort,
+                  }),
+                ),
+                Effect.catch((cause) =>
+                  Effect.logWarning(
+                    cause._tag === "TailscaleCommandExitError" &&
+                      cause.stderrDiagnostic === "unsupported-target"
+                      ? `Tailscale Serve left off; this Tailscale install can only proxy to localhost, not ${localHost}. Bind --host 127.0.0.1 or 0.0.0.0 instead`
+                      : "Failed to configure Tailscale Serve",
+                    { cause, localPort, servePort: config.tailscaleServePort },
+                  ).pipe(Effect.as(null)),
+                ),
+              );
+            }).pipe(Effect.ensuring(Deferred.succeed(tailscaleSettled, undefined))),
+            (configured) =>
+              configured
+                ? Effect.all(
+                    [
+                      readTailscaleServeRoutesTo({
+                        host: configured.localHost,
+                        port: configured.localPort,
+                      }),
+                      readTailscaleStatus,
+                    ],
+                    { concurrency: 2 },
+                  ).pipe(
+                    // Another service may hold the root route by now, or it may sit under a
+                    // former name, where `off` would act on the current one; only ours goes.
+                    Effect.map(([routes, status]) =>
+                      routes.some(
+                        (route) =>
+                          route.servePort === configured.servePort &&
+                          route.mount === "/" &&
+                          route.owner === undefined &&
+                          route.ambiguous === undefined &&
+                          route.host?.toLowerCase() === status.magicDnsName?.toLowerCase(),
+                      ),
+                    ),
+                    Effect.orElseSucceed(() => false),
+                    Effect.flatMap((ours) =>
+                      ours
+                        ? disableTailscaleServe({ servePort: configured.servePort }).pipe(
+                            Effect.tap(() =>
+                              Effect.logInfo("Tailscale Serve disabled", {
+                                servePort: configured.servePort,
+                              }),
+                            ),
+                          )
+                        : Effect.logInfo(
+                            "Tailscale Serve left on; its root route is not known to be ours",
+                            {
+                              servePort: configured.servePort,
+                            },
+                          ),
+                    ),
+                    Effect.catch((cause) =>
+                      Effect.logWarning("Failed to disable Tailscale Serve", {
+                        cause,
+                        servePort: configured.servePort,
+                      }),
+                    ),
+                  )
+                : Effect.void,
+          ).pipe(
+            // Startup is not the only time the route can go stale, so whoever finds it on a dead
+            // port takes it back.
+            Effect.tap((configured) =>
+              configured === null
+                ? Effect.void
+                : Effect.sleep("30 seconds").pipe(
+                    Effect.andThen(
+                      tailscaleServeRootHolder({
+                        host: configured.localHost,
+                        port: configured.localPort,
+                      }),
+                    ),
+                    Effect.flatMap((holder) =>
+                      holder === "dead"
+                        ? ensureTailscaleServe({
+                            localPort: configured.localPort,
+                            servePort: configured.servePort,
+                            localHost: configured.urlHost,
+                          }).pipe(
+                            Effect.andThen(
+                              Effect.logInfo("Tailscale Serve repaired", {
+                                localPort: configured.localPort,
+                                servePort: configured.servePort,
+                              }),
+                            ),
+                          )
+                        : Effect.void,
+                    ),
+                    Effect.ignore,
+                    Effect.forever,
+                    Effect.forkScoped,
+                  ),
+            ),
+          ),
+        ).pipe(Layer.provide(NetService.layer))
+      : Layer.empty;
     const layerRuntimeServices = ServerRuntimeStartup.layerWithOptions({
+      awaitPairingEndpoints: config.tailscaleServeEnabled
+        ? Deferred.await(tailscaleSettled)
+        : Effect.void,
       activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
       abort: (error) => Deferred.die(activation, error).pipe(Effect.asVoid),
       awaitAuxiliaryParked: Effect.all(
-        [Deferred.await(runtimeStateParked), Deferred.await(routesReady)],
+        [
+          Deferred.await(runtimeStateParked),
+          Deferred.await(routesReady),
+          ...(config.tailscaleServeEnabled ? [Deferred.await(tailscaleParked)] : []),
+        ],
         { concurrency: "unbounded" },
       ).pipe(Effect.asVoid),
     }).pipe(Layer.provideMerge(layerRuntimeDependencies), Layer.provide(layerLauncher));
@@ -978,19 +1141,13 @@ const layerMakeServer = Layer.unwrap(
       layerHttpListening,
       layerDesktopReadySignal,
       layerRuntimeState.pipe(Layer.provide(layerLauncher)),
+      layerTailscaleServe,
       HeapSnapshot.layer,
       Layer.effectDiscard(
         Effect.gen(function* () {
           yield* awaitActivation;
           const relay = yield* RelayAccess.RelayAccess;
           yield* relay.start;
-        }),
-      ),
-      Layer.effectDiscard(
-        Effect.gen(function* () {
-          yield* awaitActivation;
-          const tailnet = yield* TailnetNode.TailnetNode;
-          yield* tailnet.start;
         }),
       ),
     );
@@ -1000,7 +1157,12 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(ShellSyncGeneration.layer),
       Layer.provideMerge(
         McpSessionRegistry.layer.pipe(
-          Layer.provide(ServerEnvironment.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+          Layer.provide(
+            ServerEnvironment.layer.pipe(
+              Layer.provide(ServerSecretStore.layer),
+              Layer.provide(layerServerSettings),
+            ),
+          ),
         ),
       ),
       Layer.provide(layerActivation),

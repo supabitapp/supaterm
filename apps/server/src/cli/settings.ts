@@ -1,5 +1,6 @@
 import {
   BranchNamingMode,
+  ENVIRONMENT_NAME_MAX_LENGTH,
   PullRequestMergeMethod,
   ResponseStreamingMode,
   RuntimeMode,
@@ -31,6 +32,10 @@ import { readInstalledPolicy } from "./policy.ts";
 const BOOLEAN_SETTING = { kind: "boolean", expected: "true or false" } as const;
 const STRING_SETTING = { kind: "string", expected: "a string" } as const;
 const SETTABLE_SETTINGS = {
+  environmentName: {
+    kind: "string",
+    expected: `a name of up to ${ENVIRONMENT_NAME_MAX_LENGTH} characters, or "" for the machine name`,
+  },
   publicRelayEnabled: BOOLEAN_SETTING,
   publicRelayUrl: { kind: "string", expected: "a ws:// or wss:// URL" },
   responseStreamingMode: { kind: "string", expected: ResponseStreamingMode.literals.join(" | ") },
@@ -103,7 +108,9 @@ export class SettingsValueSyntaxError extends Schema.TaggedError<SettingsValueSy
   }
 }
 
-const resolveSettingsPath = Effect.fnUntraced(function* (explicitBaseDir: Option.Option<string>) {
+export const resolveSettingsPath = Effect.fnUntraced(function* (
+  explicitBaseDir: Option.Option<string>,
+) {
   const envHome = Option.filter(
     yield* Config.String("SUPATERM_HOME").pipe(Config.option),
     (value) => value.trim().length > 0,

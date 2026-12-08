@@ -15,11 +15,9 @@ another environment in Settings to import from it.
 The page sets up one computer. In a browser with no computer connected yet, such
 as the hosted web app, it first asks for a pairing link.
 [Install the CLI](./install.md#command-line) on the computer you want to use,
-start Supaterm or run `supaterm serve` there, and turn on
-[built-in Tailscale](./remote-access.md#built-in-tailscale) with `supaterm tailscale on`
-and `supaterm tailscale login`. Then run `supaterm pair --tailscale` and paste the
-link. A browser on HTTPS, such as the hosted web app, needs the HTTPS address
-built-in Tailscale provides; see [Hosted web app](./remote-access.md#hosted-web-app)
+start Supaterm or run `supaterm serve` there, then run `supaterm pair --tailscale`
+and paste the link. A browser on HTTPS, such as the hosted web app, needs the HTTPS
+address that `--tailscale` sets up; see [Hosted web app](./remote-access.md#hosted-web-app)
 for other ways to connect. The page then sets up that computer. To add more computers later, use
 **Settings → Environments**.
 
@@ -32,24 +30,40 @@ unreadable settings with defaults.
 
 ## Agents
 
-Supaterm lists the agents it found on the computer first, ready ones on top.
-**Add more agents** lists every other agent Supaterm supports, A to Z. When no agent
-is found, it reads **Set up an agent** and opens by itself:
+Claude Code, Codex, and Antigravity are always listed first. Other agents Supaterm found
+on the computer follow, ready ones on top. **Add more agents** lists every other agent
+Supaterm supports, A to Z. When no agent is found, it reads **Set up an agent** and opens
+by itself.
 
+**Set up** opens one agent and walks you through numbered steps. Only one agent is
+open at a time:
+
+1. **Install** installs the official CLI with the vendor's own installer, which keeps
+   **Update now** working in Settings. **Show command** shows what runs. The step is
+   skipped when the CLI is already installed.
+2. **Sign in**: press **Open** to open the vendor's sign-in page in a new tab. Nothing
+   opens until you press it.
+3. **Paste the code**: when the page shows a code, paste it and press **Finish**. On
+   the same computer the page finishes the sign-in by itself, so there is no third step.
+
+Codex on another device shows a code instead: copy it, then enter it on the page that
+**Open** shows. **Other ways to sign in** lists other methods, such as an API key, and
+a terminal. **Cancel** stops the agent's install or sign-in.
+
+- **Set up all** installs every agent that is not ready at the same time, then opens
+  them one by one. When one is ready, the next one opens.
 - **Turn on** enables an agent that is off on this computer, including one only
   some projects use. Supaterm then checks whether it is installed and signed in.
-- For Claude Code, **Install** or **Sign in** opens a terminal with the correct
-  command ready to run. Install uses the vendor's own installer, which keeps
-  **Update now** working in Settings.
-- For Codex, **Set up** offers sign-in with your ChatGPT account or your own
-  Codex CLI. **Use existing CLI** opens the terminal to install or sign in, and
-  **Continue with ChatGPT** stays available until Codex is signed in.
+- When the computer's server is too old to install or sign in for you, the step opens
+  a terminal with the command typed in.
 - When Supaterm knows an installed version does not work with it, **Update** opens
   the agent in **Settings → Providers**, which shows the version to use and updates it
   when it can.
 - Other agents, and agents that could not load, open their page in
   **Settings → Providers**.
 - **Browse** opens the ACP Registry for more agents.
+- In a chat, when an agent is not installed or not signed in, its banner offers
+  **Set up**, which opens this page with that agent's setup started.
 
 On the desktop app, when the folder of the `supaterm` command is not on your `PATH`,
 **Add to PATH** adds one line to your shell's startup file.
@@ -58,8 +72,9 @@ The setup terminal uses the home directory and environment configured for the
 provider instance. Sensitive values remain redacted in Settings and
 terminal metadata while the terminal process can use them.
 
-**Start** waits for one ready agent. Select **Start without an agent** to finish
-without one. Checked projects are still imported.
+Projects open once one agent is ready, and **Start** waits for one ready agent.
+Select **Start without an agent** to finish without one. Checked projects are still
+imported.
 
 ## Projects
 

@@ -25,3 +25,10 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''apps/server/src/orchestration-v2/testkit/fixtures/[^/]+/claude_transcript\.ndjson''']
 regexes = ['''^msg_[0-9A-Za-z]+$''']
+
+[[allowlists]]
+description = "Keybinding tests bind mod+shift+enter under a `key` field, which reads as a generic API key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''packages/shared/src/keybindings\.test\.ts''']
+regexes = ['''^mod\+shift\+enter$''']

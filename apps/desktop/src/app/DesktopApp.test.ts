@@ -21,6 +21,9 @@ vi.mock("../ipc/DesktopIpcHandlers.ts", () => ({
   installDesktopIpcHandlers: () => Effect.void,
 }));
 vi.mock("../updates/DesktopRemoteUpdates.ts", () => ({ listen: Effect.void }));
+vi.mock("../backend/DesktopBackendRecoveryProcess.ts", () => ({
+  make: () => ({ recover: async () => undefined }),
+}));
 vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 vi.mock("../codexMicro/CodexMicroDesktop.ts", () => ({ install: Effect.void }));
 vi.mock("../sidePulse/SidePulseIpc.ts", () => ({ install: Effect.void }));

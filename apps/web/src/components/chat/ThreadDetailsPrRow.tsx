@@ -2,6 +2,7 @@ import { resolvePullRequestDetailChecks } from "@supaterm/client-runtime/pull-re
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 /**
  * The trailing slot shows the one action that unblocks the merge next. While checks run it offers
@@ -676,6 +677,8 @@ export function ThreadDetailsPrRow({
                 size="sm"
                 part="link-primary"
                 aria-label={openAriaLabel}
+                onPointerEnter={preloadPullRequestDetailPanel}
+                onFocus={preloadPullRequestDetailPanel}
                 onClick={onOpen}
                 onAuxClick={onOpen}
               />
@@ -733,6 +736,8 @@ export function ThreadDetailsPrRow({
                 size="sm"
                 part="link-primary"
                 aria-label={openAriaLabel}
+                onPointerEnter={preloadPullRequestDetailPanel}
+                onFocus={preloadPullRequestDetailPanel}
                 onClick={onOpen}
                 onAuxClick={onOpen}
               />
@@ -752,6 +757,8 @@ export function ThreadDetailsPrRow({
               size="sm"
               part="row"
               aria-label={openAriaLabel}
+              onPointerEnter={preloadPullRequestDetailPanel}
+              onFocus={preloadPullRequestDetailPanel}
               onClick={onOpen}
               onAuxClick={onOpen}
             />

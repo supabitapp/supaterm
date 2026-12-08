@@ -159,6 +159,7 @@ import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { FADE_IN_ON_MOUNT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
@@ -177,6 +178,8 @@ import {
   threadErrorText,
   type ThreadHistoryGapSeam,
 } from "@supaterm/client-runtime/state/threads";
+import { useAtomValue } from "@effect/atom-react";
+import { serverEnvironment } from "../../state/server";
 
 const NOOP_USE_ARTIFACT_TEMPLATE = () => {};
 const EMPTY_PENDING_APPROVALS: ReadonlyArray<PendingApproval> = [];
@@ -262,7 +265,8 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
 
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
-export type MessagesTimelineHistoryControls = ThreadHistoryControls & {
+export type MessagesTimelineHistoryControls = Omit<ThreadHistoryControls, "onLoadEarlier"> & {
+  readonly onLoadEarlier: (throughEntryId?: string, runId?: RunId | null) => void;
   readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
   readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
 };
@@ -308,7 +312,6 @@ interface MessagesTimelineProps {
   listRef: React.RefObject<LegendListRef | null>;
   timelineEntries: ReadonlyArray<TimelineEntry>;
   latestRun: TimelineLatestRun | null;
-  usageLimitRunId?: RunId | null;
   /** The run the screen reader announcer follows; see announcedRun. */
   announcedRun?: { readonly runId: RunId; readonly status: TimelineLatestRun["status"] } | null;
   /** See isDetailBehindShell. */
@@ -344,7 +347,7 @@ interface MessagesTimelineProps {
   }) => Promise<void>;
   supportsConversationRollback: boolean;
   threadStartCheckpointAvailable?: boolean;
-  availableRevertTurnCounts?: ReadonlySet<number> | undefined;
+  availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
   onRevertToTurnCount: (targetTurnCount: number, messageId: MessageId) => void;
   onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   onSendAppMessage?: (text: string) => Promise<void>;
@@ -453,7 +456,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   activeFindMatch = null,
   findNavigationId = 0,
   latestRun,
-  usageLimitRunId = null,
   announcedRun = null,
   detailBehindShell = false,
   runningRunId = null,
@@ -508,6 +510,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
 }: MessagesTimelineProps) {
+  const windowsHost =
+    useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId))?.environment.platform
+      .os === "windows";
   const gt = useGT();
   const canvas = use(ChatCanvasTimelineContext);
   const previewEndInset = canvas?.previewEndInset;
@@ -516,6 +521,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const listIdentityKey = displayThreadKey ?? routeThreadKey;
   // Keys typed outside every list reach each pane's viewport; only the focused pane's reacts.
   const isPaneInputOwner = usePaneInputOwner();
+  // LegendList keys its WeakMap size cache by keyExtractor; a per-mount instance lets
+  // unmounted timelines and their detached DOM be collected.
+  const [keyExtractor] = useState(createTimelineKeyExtractor);
   // The remembered position is a snapshot taken when the list identity changes;
   // scrolling keeps rewriting the stored entry, which must not move the restore.
   // Find open at the opening is part of the snapshot: opening find later
@@ -813,7 +821,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     timelineEntries,
     pendingApprovalRequestIds,
     latestRun,
-    usageLimitRunId,
     runningRunId,
     expandedRunIds: visibleExpandedRunIds,
     expandedAttemptIds: visibleExpandedAttemptIds,
@@ -1266,6 +1273,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     markdownCwd,
     resolvedTheme,
     workspaceRoot,
+    windowsHost,
     skills,
     runs,
     activeThreadEnvironmentId,
@@ -1339,6 +1347,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       level={screenReaderAnnouncements}
       entries={screenReaderAnnouncements === "status" ? EMPTY_TIMELINE_ENTRIES : timelineEntries}
       workspaceRoot={workspaceRoot}
+      windowsHost={windowsHost}
     />
   );
   const openParentThread =
@@ -1505,12 +1514,27 @@ const ConversationTimeline = memo(function ConversationTimeline({
       fail: onMessageJumpFailed,
     },
   });
+  const activeFindDeferredTurnKey =
+    activeFindMatch === null
+      ? null
+      : timelineEntries
+          .flatMap((entry) => {
+            if (entry.kind !== "work") return [];
+            const deferredWork = entry.entry.projectedItem?.item.deferredWork;
+            if (deferredWork?.deferredTurn !== true) return [];
+            if (activeFindMatch.runId !== null && entry.entry.runId !== activeFindMatch.runId) {
+              return [];
+            }
+            return [deferredWork.cursor];
+          })
+          .join("\n") || null;
 
   useThreadFindNavigation({
     // Find reveals its match only after the opening restore settles; both
     // scroll the list directly, so the restore would otherwise pull it back.
     listReady: findListReady && !restoringThreadPosition,
     historyControls,
+    deferredTurnKey: activeFindDeferredTurnKey,
     entries: timelineEntries,
     container: timelineViewportElement,
     query: normalizedFindQuery,
@@ -1600,7 +1624,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
             <div className="chat-content-lane overflow-x-clip" data-timeline-root="true">
               <WorkLogBlock>
                 {unmatchedPendingApprovals.map((approval) => (
-                  <TimelinePendingApprovalRow key={approval.requestId} approval={approval} />
+                  <div key={approval.requestId} className={FADE_IN_ON_MOUNT}>
+                    <TimelinePendingApprovalRow approval={approval} />
+                  </div>
                 ))}
               </WorkLogBlock>
             </div>
@@ -1913,8 +1939,8 @@ function timelineRowSpanIndices(
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
-function keyExtractor(item: MessagesTimelineRow) {
-  return item.id;
+function createTimelineKeyExtractor() {
+  return (item: MessagesTimelineRow) => item.id;
 }
 
 // LegendList estimates unmeasured rows from their type's average. Long messages of equal length
@@ -2073,10 +2099,12 @@ function ContextCompactionTimelineRow({
             </T>
           )}
         </>
+      ) : row.failure ? (
+        <span className="shrink-0 whitespace-nowrap">{label}</span>
       ) : (
         label
       )}
-      {row.failure ? <span className="min-w-0 truncate opacity-80">· {row.failure}</span> : null}
+      {row.failure ? <span className="min-w-0 opacity-80">· {row.failure}</span> : null}
     </span>
   );
   return (

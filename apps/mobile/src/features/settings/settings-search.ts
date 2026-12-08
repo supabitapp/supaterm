@@ -124,6 +124,10 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`steer`,
     msg({ context: "settings search keyword" })`while the agent is running`,
     msg({ context: "settings search keyword" })`slash menu`,
+    msg({ context: "settings search keyword" })`haptics`,
+    msg({ context: "settings search keyword" })`streaming haptics`,
+    msg({ context: "settings search keyword" })`vibration`,
+    msg({ context: "settings search keyword" })`vibrate`,
   ],
   SettingsArchive: [
     msg({ context: "settings search keyword" })`archive`,

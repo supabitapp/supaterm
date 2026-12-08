@@ -113,6 +113,31 @@ describe("ConnectionStorage.makeCatalogStore", () => {
       expect(yield* Effect.flip(store.read)).toBe(failure);
     }),
   );
+
+  it.effect("a write keeps what another tab stored after this tab last read", () =>
+    Effect.gen(function* () {
+      let stored = encodeCatalog(emptyCatalog);
+      const backend = {
+        read: Effect.sync(() => stored),
+        write: (raw: string) => Effect.sync(() => void (stored = raw)),
+      };
+      const first = yield* ConnectionStorage.makeCatalogStore(backend);
+      const second = yield* ConnectionStorage.makeCatalogStore(backend);
+      yield* second.read;
+      const environmentId = EnvironmentId.make("environment");
+
+      yield* first.update((document) => ({ ...document, pinnedEnvironmentIds: [environmentId] }));
+      yield* second.update((document) => ({
+        ...document,
+        disabledEnvironmentIds: [environmentId],
+      }));
+
+      expect(decodeCatalog(stored)).toMatchObject({
+        disabledEnvironmentIds: [environmentId],
+        pinnedEnvironmentIds: [environmentId],
+      });
+    }),
+  );
 });
 
 describe("IndexedDB connection recovery", () => {

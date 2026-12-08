@@ -162,9 +162,10 @@ On web and desktop, the list also animates section changes made with thread acti
 preference. While dragging, rows follow the insertion gap without replaying a second transition
 after the drop.
 
-In Default grouping, the active list is ordered by when each thread last came back to you.
-You cannot manually reorder threads in the active list. The Done shelf lists the most recently
-finished threads first, and **Show more** reveals older history below them.
+In Default grouping on web and desktop, drag a thread within the active list to change its
+position. When a thread returns from **Working**, it goes to the top of the active list, and the
+other threads keep their order. The Done shelf lists the most recently finished threads first,
+and **Show more** reveals older history below them.
 
 If dragging is unavailable for one environment, update the Supaterm server running in that
 environment. Pinned reordering requires server support. Threads from older servers keep their

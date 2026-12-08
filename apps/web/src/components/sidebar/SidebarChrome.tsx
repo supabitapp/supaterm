@@ -71,7 +71,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       )}
     >
       {/* From md up, the window-corner toggle sits where the in-flow trigger would be. */}
-      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))] flex min-w-0 flex-1 items-center md:ml-[calc(var(--workspace-controls-left)+1px+var(--workspace-titlebar-control-size))]">
+      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex min-w-0 flex-1 items-center md:ml-[calc(var(--workspace-controls-left)+var(--workspace-titlebar-control-size))]">
         <SidebarTrigger className="md:hidden" aria-label={gt`Toggle main sidebar`} />
         <SidebarSearchButton />
         {isElectron ? (
@@ -104,7 +104,7 @@ export function SidebarHeaderWidthProbe({
     >
       <div
         className={cn(
-          "ml-[calc(var(--workspace-controls-left)+1px)]",
+          "ml-[var(--workspace-controls-left)]",
           isElectron
             ? "w-[calc(4*var(--workspace-titlebar-control-size))]"
             : "w-[calc(2*var(--workspace-titlebar-control-size))]",

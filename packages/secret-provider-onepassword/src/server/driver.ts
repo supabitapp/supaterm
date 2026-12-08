@@ -1,3 +1,4 @@
+import type { SecretProviderConfigChoice } from "@supaterm/contracts";
 import { spawnAndCollect } from "@supaterm/provider-core/server/snapshotProbe";
 import { defineSecretProviderDriver } from "@supaterm/secret-provider-core/server/driver";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
@@ -7,8 +8,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import { ChildProcess } from "effect/process";
+import * as Schema from "effect/Schema";
 
-import { definition, type OnePasswordAccount } from "../shared/definition.ts";
+import { accountFromSignInAddress, definition, OnePasswordAccount } from "../shared/definition.ts";
 
 const ONE_PASSWORD_BINARY = "op";
 // Bounds a read long enough to reach for a fingerprint reader, short enough not to wedge a rebuild.
@@ -77,6 +79,36 @@ const recover = <A, E extends { readonly _tag: string }, R>(
     ),
   );
 
+const decodeAccountList = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({ url: Schema.String, email: Schema.String, user_uuid: Schema.String }),
+    ),
+  ),
+);
+const isAccount = Schema.is(OnePasswordAccount);
+
+/** Accounts `op` is configured with, by a value `op --account` accepts; empty when it cannot answer. */
+const listAccounts = Effect.fn("OnePasswordDriver.listAccounts")(function* () {
+  const result = yield* runOnePassword(["account", "list", "--format", "json"]).pipe(
+    Effect.timeoutOption(READ_TIMEOUT),
+    Effect.orElseSucceed(Option.none),
+  );
+  const accounts = Option.filter(result, ({ code }) => code === 0).pipe(
+    Option.flatMap(({ stdout }) => decodeAccountList(stdout)),
+  );
+  if (Option.isNone(accounts)) {
+    yield* Effect.logWarning("Could not list 1Password accounts");
+    return [];
+  }
+  // A sign-in address can later match a second account, so a picked account goes by its user ID.
+  return accounts.value.flatMap(({ url, email, user_uuid }): SecretProviderConfigChoice[] =>
+    isAccount(user_uuid)
+      ? [{ value: user_uuid, label: accountFromSignInAddress(url), description: email }]
+      : [],
+  );
+});
+
 export const driver = defineSecretProviderDriver({
   kind: definition.kind,
   definition,
@@ -106,4 +138,5 @@ export const driver = defineSecretProviderDriver({
     });
     return values;
   }),
+  listConfigChoices: (field) => (field === "account" ? listAccounts() : Effect.succeed([])),
 });

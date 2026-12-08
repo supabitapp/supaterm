@@ -5,8 +5,17 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { hasSavedBearerRoute, hostFreezeNotice } from "@supaterm/client-runtime/connection";
 import { relayName } from "@supaterm/shared/relay/name";
-import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@supaterm/client-runtime/state/runtime";
+import {
+  AuthSettingsWriteScope,
+  ENVIRONMENT_NAME_MAX_LENGTH,
+  type EnvironmentId,
+  resolveEnvironmentMachineKind,
+} from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -21,6 +30,8 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentConnectionAddressAtom } from "../../state/presentation";
 import { environmentPresentations } from "../../state/presentation";
 import { ConnectionDiagnosisDetails, useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
@@ -63,19 +74,46 @@ export function ConnectionEnvironmentRow(props: {
   readonly onReconnect: (environmentId: EnvironmentId) => void;
   readonly onRemove: (environmentId: EnvironmentId) => void;
   readonly onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
+  readonly onSetPinned?: (environmentId: EnvironmentId, pinned: boolean) => void;
+  readonly draftUrl?: string | undefined;
+  readonly onDraftUrlChange?: (environmentId: EnvironmentId, url: string | undefined) => void;
   readonly onUpdate: (
     environmentId: EnvironmentId,
-    updates: { readonly label: string; readonly displayUrl: string },
+    updates: { readonly displayUrl: string },
   ) => Promise<AtomCommandResult<unknown, unknown>>;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [label, setLabel] = useState(props.environment.environmentLabel);
-  const [url, setUrl] = useState(props.environment.displayUrl);
+  // Follows the live address until edited, so a route reorder is not saved back over here.
+  const [urlDraft, setUrlDraft] = useState<string | null>(null);
+  const editedUrl = props.draftUrl ?? urlDraft;
+  const url = editedUrl ?? props.environment.displayUrl;
+  const setUrl = (nextUrl: string) => {
+    setUrlDraft(nextUrl);
+    props.onDraftUrlChange?.(props.environment.environmentId, nextUrl);
+  };
   const isRelayAddress = relayName(props.environment.displayUrl) !== null;
   const serverConfig = useAtomValue(
     serverEnvironment.configValueAtom(props.environment.environmentId),
   );
+  const canWriteSettings = useEnvironmentScope(
+    props.environment.environmentId,
+    AuthSettingsWriteScope,
+  );
+  const renameEnvironment = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+  });
+  const nameBlocked =
+    props.environment.connectionState !== "connected" || serverConfig === null
+      ? gt`Connect to this environment to rename it.`
+      : serverConfig.environment.capabilities.environmentName !== true
+        ? gt`Update Supaterm on this environment to rename it.`
+        : !canWriteSettings
+          ? gt`Your session on this environment cannot change its settings.`
+          : null;
+  // Follows the live name until edited, so a rename from another device is not undone here.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = nameDraft ?? props.environment.environmentLabel;
   const liveConnectionAddress = useAtomValue(
     environmentConnectionAddressAtom(props.environment.environmentId),
   );
@@ -104,11 +142,43 @@ export function ConnectionEnvironmentRow(props: {
     (props.environment.connectionState === "connecting" ||
       props.environment.connectionState === "reconnecting");
   const handleSave = async () => {
+    const trimmedName = name.trim();
+    if (
+      nameBlocked === null &&
+      trimmedName !== props.environment.environmentLabel &&
+      trimmedName.length <= ENVIRONMENT_NAME_MAX_LENGTH
+    ) {
+      // An empty name gives the environment its machine's name.
+      const renamed = await renameEnvironment({
+        environmentId: props.environment.environmentId,
+        input: { patch: { environmentName: trimmedName } },
+      });
+      if (renamed._tag === "Failure") {
+        if (isAtomCommandInterrupted(renamed)) return;
+        const error = squashAtomCommandFailure(renamed);
+        Dialog.alert(
+          gt`Could not rename environment`,
+          error instanceof Error
+            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+            : gt`The environment could not be renamed.`,
+        );
+        return;
+      }
+      setNameDraft(null);
+    }
+    const trimmedUrl = url.trim();
+    if (editedUrl === null || trimmedUrl === props.environment.displayUrl) {
+      setUrlDraft(null);
+      props.onDraftUrlChange?.(props.environment.environmentId, undefined);
+      props.onToggle();
+      return;
+    }
     const result = await props.onUpdate(props.environment.environmentId, {
-      label: label.trim(),
-      displayUrl: url.trim(),
+      displayUrl: trimmedUrl,
     });
     if (AsyncResult.isSuccess(result)) {
+      setUrlDraft(null);
+      props.onDraftUrlChange?.(props.environment.environmentId, undefined);
       props.onToggle();
       return;
     }
@@ -197,6 +267,32 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
         </Pressable>
 
+        {props.onSetPinned ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              props.environment.isPinned
+                ? gt`Unpin ${{ environment: props.environment.environmentLabel }}`
+                : gt`Pin ${{ environment: props.environment.environmentLabel }}`
+            }
+            accessibilityState={{ selected: props.environment.isPinned }}
+            onPress={() =>
+              props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
+            }
+            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+          >
+            <SymbolView
+              name="pin"
+              size={15}
+              tintColorClassName={
+                props.environment.isPinned ? "accent-foreground" : "accent-icon-subtle"
+              }
+              type="monochrome"
+              style={{ opacity: props.environment.isPinned ? 1 : 0.45 }}
+            />
+          </Pressable>
+        ) : null}
+
         <ThemedSwitch
           accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
           style={{ alignSelf: "center" }}
@@ -239,13 +335,20 @@ export function ConnectionEnvironmentRow(props: {
             />
           ) : null}
           <ConnectionFormField
-            label={gt({ context: "noun, environment name field" })`Label`}
+            label={gt({ context: "noun, environment name field" })`Name`}
             autoCapitalize="words"
             autoCorrect={false}
-            placeholder={gt`My MacBook`}
-            value={label}
-            onChangeText={setLabel}
+            placeholder={gt`Machine name`}
+            maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
+            editable={nameBlocked === null}
+            value={name}
+            onChangeText={(next) =>
+              setNameDraft(next === props.environment.environmentLabel ? null : next)
+            }
           />
+          {nameBlocked !== null ? (
+            <Text className="text-xs text-foreground-muted">{nameBlocked}</Text>
+          ) : null}
 
           {isRelayAddress ? null : (
             <ConnectionFormField

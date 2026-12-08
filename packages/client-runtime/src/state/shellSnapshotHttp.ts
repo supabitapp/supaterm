@@ -23,6 +23,8 @@ export interface ShellSnapshotOptions {
   readonly omitOlderDone?: boolean;
   /** The cursor of held rows loaded with these omissions; the server may answer `resumable`. */
   readonly resumeFrom?: number;
+  readonly compactShell?: boolean;
+  readonly compactIds?: boolean;
 }
 
 /** `projectIdentities` names the repository identities the snapshot carried. */
@@ -50,6 +52,8 @@ export const fetchEnvironmentShellSnapshot = Effect.fn(
       ...(input.omitIdleSubagents === true ? { omitIdleSubagents: "1" } : {}),
       ...(input.omitOlderDone === true ? { omitOlderDone: "1" } : {}),
       ...(input.resumeFrom === undefined ? {} : { resumeFrom: String(input.resumeFrom) }),
+      ...(input.compactShell === false ? {} : { compactShell: "1" }),
+      ...(input.compactIds === false ? {} : { compactIds: "1" }),
     },
   };
   return yield* executeAuthenticatedEnvironmentHttpRequest({

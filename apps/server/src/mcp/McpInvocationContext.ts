@@ -79,6 +79,13 @@ export const LINK_EXPIRES_AT_HEADER = "supaterm-link-expires-at";
  */
 export const SENDER_THREAD_HEADER = "supaterm-sender-thread";
 
+/**
+ * `Supaterm-Link-Label: <URI-encoded name>`: a linked environment's current name. The
+ * session keeps the name it had when it paired, so a rename reaches here this way.
+ * Read only from a linked client.
+ */
+export const LINK_LABEL_HEADER = "supaterm-link-label";
+
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;

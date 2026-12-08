@@ -107,6 +107,13 @@ connections by environment. An involuntary disconnect retains the registration
 and cached data. Explicit removal closes the scope and clears credentials,
 projections, and platform-owned state such as drafts.
 
+An environment's name belongs to its server: the `environmentName` setting, else the
+machine name, reported as the descriptor label. Clients never rename an environment
+locally. A registration saves the label its server reported, and the supervisor follows
+the label in each config snapshot, persisting it without reconnecting. A rename only
+reaches connected clients because the server resends a config snapshot when the label
+changes, so a new way to rename must go through that setting.
+
 ## Protocol version gate
 
 Clients and servers must agree on `ORCHESTRATION_PROTOCOL_VERSION`. The client runtime appends

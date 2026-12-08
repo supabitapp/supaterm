@@ -351,7 +351,7 @@ patchedDependencies:
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
   mdast-util-to-hast@13.2.1: 57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1
   micromark-extension-gfm-table@2.1.2: 402d3326edb13ea048fd36fa0cdd74638d4ee53836ee3ae775f85f152ce1a379
-  micromark-extension-llm-math@3.1.1-20250610: 50b27698882514e75266dbc609757cebc389f5f6fd4540d92d2bcc978be61015
+  micromark-extension-llm-math@3.1.1-20250610: d377edbbb357c240e45f152a06adccbc2d74562284e79c8d91e87996650d835d
   micromark@4.0.2: cb79edde7eca83bbcaaafb6ceb7b044b81b987314cde4910823b15257ecada67
   node-pty@1.2.0-beta.15: ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30
   react-native-enriched-markdown@1.2.0-supacode.23: 08695fb827aa6cbf67b5765dfcaa0a1f8c02aeff76cf9ecf88b5bce3c39339de
@@ -446,9 +446,6 @@ importers:
       node-hid:
         specifier: 3.4.0
         version: 3.4.0
-      playwright-core:
-        specifier: 1.64.1
-        version: 1.64.1
       react-grab:
         specifier: ^0.1.32
         version: 0.1.44(@types/react@19.3.0)(react@19.3.0)
@@ -2492,6 +2489,9 @@ importers:
 
   packages/tailscale:
     dependencies:
+      '@supaterm/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@supaterm/shared':
         specifier: workspace:*
         version: link:../shared
@@ -21244,7 +21244,7 @@ snapshots:
       micromark-util-combine-extensions: 2.0.1
       micromark-util-types: 2.0.2
 
-  micromark-extension-llm-math@3.1.1-20250610(patch_hash=50b27698882514e75266dbc609757cebc389f5f6fd4540d92d2bcc978be61015):
+  micromark-extension-llm-math@3.1.1-20250610(patch_hash=d377edbbb357c240e45f152a06adccbc2d74562284e79c8d91e87996650d835d):
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
@@ -22739,7 +22739,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-math: 3.0.0(patch_hash=afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c)(supports-color@8.1.1)
-      micromark-extension-math: micromark-extension-llm-math@3.1.1-20250610(patch_hash=50b27698882514e75266dbc609757cebc389f5f6fd4540d92d2bcc978be61015)
+      micromark-extension-math: micromark-extension-llm-math@3.1.1-20250610(patch_hash=d377edbbb357c240e45f152a06adccbc2d74562284e79c8d91e87996650d835d)
       unified: 11.0.5
     transitivePeerDependencies:
       - supports-color

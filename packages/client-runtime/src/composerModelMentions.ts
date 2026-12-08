@@ -46,7 +46,7 @@ export function isMentionableProvider(
 
 // Mentions end at whitespace, so `:`, `/` and `-` join words, as in `@claude:opus`.
 function mentionSearchQueries(query: string): ReadonlyArray<string> {
-  const spaced = normalizeSearchQuery(query.replace(/[:/]+/gu, " "));
+  const spaced = normalizeSearchQuery(query.replace(/[:/]+/gu, " ")).normalize("NFC");
   const unhyphenated = normalizeSearchQuery(spaced.replace(/-+/gu, " "));
   if (unhyphenated.length === 0) return [];
   return unhyphenated === spaced ? [spaced] : [spaced, unhyphenated];
@@ -71,7 +71,10 @@ export function matchComposerModelItems(
     // Literal words only: fuzzy model hits would crowd file results out of the `@` menu.
     const tokens = words.split(/\s+/u);
     const literal = candidates.filter((candidate) => {
-      const haystack = Object.values(searchable(candidate)).join(" ").toLowerCase();
+      const haystack = Object.values(searchable(candidate))
+        .join(" ")
+        .toLowerCase()
+        .normalize("NFC");
       return tokens.every((token) => haystack.includes(token));
     });
     const ranked = rankModelPickerSearch(literal, words, searchable);

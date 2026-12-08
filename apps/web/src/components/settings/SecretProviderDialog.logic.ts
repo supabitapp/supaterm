@@ -5,6 +5,7 @@ import {
   type SecretProviderConfig,
 } from "@supaterm/contracts";
 import {
+  accountFromSignInAddress,
   OnePasswordSecretProviderConfig,
   type OnePasswordAccount,
 } from "@supaterm/secret-provider-onepassword/shared/definition";
@@ -13,6 +14,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
+
+export const DRAFT_SECRET_PROVIDER_KIND = SecretProviderKind.make("one_password");
 
 const decodeSecretProviderId = Schema.decodeOption(SecretProviderId);
 const decodeOnePasswordConfig = Schema.decodeUnknownOption(OnePasswordSecretProviderConfig);
@@ -93,7 +96,7 @@ export function secretProviderFromDraft(
   const label = decodeField(SecretProviderLabel, draft.name, resolve(msg("Enter a name.")));
   const account = decodeField(
     OnePasswordSecretProviderConfig.fields.account,
-    draft.account,
+    accountFromSignInAddress(draft.account.trim()),
     resolve(msg("Enter the 1Password account.")),
   );
 
@@ -122,7 +125,7 @@ export function secretProviderFromDraft(
   return Result.succeed({
     id,
     config: {
-      kind: SecretProviderKind.make("one_password"),
+      kind: DRAFT_SECRET_PROVIDER_KIND,
       label: label.success,
       config: { account: account.success },
     },

@@ -10,7 +10,9 @@ export function WelcomeSection({
 }) {
   return (
     <section className="grid gap-x-10 border-b border-border/60 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
-      <h2 className="text-sm leading-10 text-muted-foreground">{title}</h2>
+      <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start">
+        <h2 className="text-sm leading-10 text-muted-foreground">{title}</h2>
+      </div>
       <div className="min-w-0">{children}</div>
     </section>
   );

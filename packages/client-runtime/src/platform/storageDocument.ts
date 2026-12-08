@@ -7,7 +7,12 @@ import {
   ConnectionCredential,
   ConnectionProfile,
 } from "../connection/catalog.ts";
-import { type ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
+import {
+  BearerConnectionTarget,
+  type ConnectionTarget,
+  PersistedConnectionTarget,
+  SshConnectionTarget,
+} from "../connection/model.ts";
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
@@ -15,12 +20,6 @@ export const StoredConnectionCredential = Schema.Struct({
   credential: ConnectionCredential,
 });
 export type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
-
-export const StoredPlatformLabel = Schema.Struct({
-  environmentId: EnvironmentId,
-  label: Schema.String,
-});
-export type StoredPlatformLabel = typeof StoredPlatformLabel.Type;
 
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
@@ -30,10 +29,10 @@ export const ConnectionCatalogDocument = Schema.Struct({
   // Pull request routing grants. The field name predates the rename and stays, so older and
   // newer clients sharing this document keep reading and revoking the same grants.
   githubRoutingPermissions: Schema.optionalKey(Schema.Array(StoredPullRequestRoutingPermission)),
-  platformLabels: Schema.Array(StoredPlatformLabel).pipe(
+  disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
-  disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
+  pinnedEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
 });
@@ -44,8 +43,8 @@ export const EMPTY_CONNECTION_CATALOG_DOCUMENT: ConnectionCatalogDocument = Obje
   targets: [],
   profiles: [],
   credentials: [],
-  platformLabels: [],
   disabledEnvironmentIds: [],
+  pinnedEnvironmentIds: [],
 });
 
 export function replaceCatalogValue<A>(
@@ -63,21 +62,6 @@ export function removeCatalogValue<A>(
   removedKey: string,
 ): ReadonlyArray<A> {
   return values.filter((value) => key(value) !== removedKey);
-}
-
-export function setPlatformLabelInCatalog(
-  document: ConnectionCatalogDocument,
-  environmentId: EnvironmentId,
-  label: string | null,
-): ConnectionCatalogDocument {
-  const labels = document.platformLabels;
-  return {
-    ...document,
-    platformLabels:
-      label === null
-        ? removeCatalogValue(labels, (value) => value.environmentId, environmentId)
-        : replaceCatalogValue(labels, (value) => value.environmentId, { environmentId, label }),
-  };
 }
 
 function connectionIdOf(target: ConnectionTarget): string | null {
@@ -182,6 +166,7 @@ export function registerConnectionInCatalog(
 export function removeConnectionFromCatalog(
   document: ConnectionCatalogDocument,
   environmentOrTarget: EnvironmentId | ConnectionTarget,
+  options?: { readonly preservePin?: boolean },
 ): ConnectionCatalogDocument {
   const environmentId =
     typeof environmentOrTarget === "string"
@@ -196,6 +181,9 @@ export function removeConnectionFromCatalog(
       (value) => value,
       environmentId,
     ),
+    pinnedEnvironmentIds: options?.preservePin
+      ? next.pinnedEnvironmentIds
+      : removeCatalogValue(next.pinnedEnvironmentIds, (value) => value, environmentId),
     ...(next.githubRoutingPermissions === undefined
       ? {}
       : {
@@ -220,5 +208,49 @@ export function setConnectionEnabledInCatalog(
   return {
     ...document,
     disabledEnvironmentIds: registered && !enabled ? [...without, environmentId] : without,
+  };
+}
+
+export function setConnectionLabelInCatalog(
+  document: ConnectionCatalogDocument,
+  environmentId: EnvironmentId,
+  label: string,
+): ConnectionCatalogDocument {
+  if (
+    !document.targets.some(
+      (target) => target.environmentId === environmentId && target.label !== label,
+    )
+  ) {
+    return document;
+  }
+  return {
+    ...document,
+    targets: document.targets.map((target) =>
+      target.environmentId !== environmentId || target.label === label
+        ? target
+        : target._tag === "SshConnectionTarget"
+          ? new SshConnectionTarget({ ...target, label })
+          : new BearerConnectionTarget({ ...target, label }),
+    ),
+  };
+}
+
+export function setConnectionPinnedInCatalog(
+  document: ConnectionCatalogDocument,
+  environmentId: EnvironmentId,
+  pinned: boolean,
+): ConnectionCatalogDocument {
+  const alreadyPinned = document.pinnedEnvironmentIds.includes(environmentId);
+  if (alreadyPinned === pinned) {
+    return document;
+  }
+  const without = removeCatalogValue(
+    document.pinnedEnvironmentIds,
+    (value) => value,
+    environmentId,
+  );
+  return {
+    ...document,
+    pinnedEnvironmentIds: pinned ? [...without, environmentId] : without,
   };
 }

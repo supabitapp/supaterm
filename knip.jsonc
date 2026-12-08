@@ -92,9 +92,8 @@
         "src/mac-permission-preload.ts!",
         "src/preview/Annotation.css!",
       ],
-      // The injected runtime resolves Playwright by string; release tooling runs
-      // electron-builder from this workspace, outside its package scripts.
-      "ignoreDependencies": ["playwright-core", "electron-builder"],
+      // Release tooling runs electron-builder outside this workspace's package scripts.
+      "ignoreDependencies": ["electron-builder"],
     },
     "apps/web": {
       // The first dev start (scripts/dev-runner.ts) runs this directly.

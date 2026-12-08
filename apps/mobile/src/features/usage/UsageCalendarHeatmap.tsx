@@ -9,6 +9,7 @@ import { T, useGT, useLocale } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { UsageChartDay, UsageChartMetric } from "./usageChartData";
 
@@ -34,13 +35,15 @@ export function UsageCalendarHeatmap({
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const formattingLocale = useFormattingLocale();
   const { themeAppearance } = useAppearancePreferences();
   const ink = themeAppearance === "dark" ? "230, 230, 230" : "60, 60, 67";
   const days = chartDays.map((day) => day.day);
   const totals = chartDays.map((day) => day.total);
   const calendar = buildUsageCalendar(days, totals);
   const lastIndex = days.length - 1;
-  const format = metric === "cost" ? formatUsd : formatTokens;
+  const format = (value: number) =>
+    metric === "cost" ? formatUsd(value, formattingLocale) : formatTokens(value, formattingLocale);
   const { peak } = calendar;
 
   return (

@@ -190,6 +190,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.workspaceApproveLayoutCommands, scope: AuthTerminalOperateScope },
     { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
     { method: WS_METHODS.providerConsumeResetCredit, scope: AuthProvidersManageScope },
+    { method: WS_METHODS.serverListSecretProviderConfigChoices, scope: AuthProvidersManageScope },
     { method: WS_METHODS.issuesCreate, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.issuesComment, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.issuesUpdate, scope: AuthSourceControlWriteScope },

@@ -1,4 +1,5 @@
 import type { ThreadId } from "@supaterm/contracts";
+import { restoreHistoryPageBodies } from "@supaterm/shared/orchestrationV2DedupedBodies";
 import * as Effect from "effect/Effect";
 
 import type { PreparedConnection } from "../connection/model.ts";
@@ -18,14 +19,19 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   readonly throughEntryId?: string | undefined;
   readonly view?: "work" | undefined;
   readonly detach?: boolean | undefined;
+  readonly deferTurns?: boolean | undefined;
   readonly timeoutMs?: number;
 }) {
   const endpoint = {
     params: { threadId: input.threadId },
     query: {
       cursor: input.cursor,
+      dedupeBodies: "1",
       compactIds: "1",
-      ...(input.view === undefined ? { deferWork: "1" } : {}),
+      compactItemBodies: "1",
+      ...(input.view === undefined
+        ? { deferWork: "1", ...(input.deferTurns === false ? {} : { deferTurns: "1" }) }
+        : {}),
       ...(input.detach === true ? { detach: "1" } : {}),
       ...(input.view === undefined ? {} : { view: input.view }),
       ...(input.throughEntryId === undefined ? {} : { throughEntryId: input.throughEntryId }),
@@ -38,5 +44,5 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
     timeoutMs: input.timeoutMs ?? DEFAULT_THREAD_HISTORY_TIMEOUT_MS,
     request: ({ client, headers }) =>
       client.threadHistoryPage({ ...endpoint, headers: withOrchestrationProtocolHeader(headers) }),
-  });
+  }).pipe(Effect.map(restoreHistoryPageBodies));
 });

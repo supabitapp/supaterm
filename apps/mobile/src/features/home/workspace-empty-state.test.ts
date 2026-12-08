@@ -19,6 +19,7 @@ function environment(
     environmentLabel: "Sleeping laptop",
     displayUrl: "",
     isEnabled: true,
+    isPinned: false,
     connectionState,
     connectionError,
     connectionErrorTraceId: null,

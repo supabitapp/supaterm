@@ -84,7 +84,7 @@ const screenshot = await getImage({
         </div>
         <CommandLine class="hero-brew" command="brew install supaterm" data-rise style="--d:400ms" />
         <div class="hero-mobile">
-          <p class="eyebrow">Available on mobile</p>
+          <p class="hero-mobile-label">Keep your agents moving from your phone</p>
           <StoreBadges class="hero-stores" />
         </div>
         <div class="hero-source-links" data-rise style="--d:400ms">
@@ -362,10 +362,6 @@ const screenshot = await getImage({
     gap: 12px;
   }
 
-  .hero-mobile .eyebrow {
-    color: var(--fg-muted);
-  }
-
   .hero-stores {
     justify-content: center;
   }
@@ -381,14 +377,18 @@ const screenshot = await getImage({
     gap: 12px 24px;
   }
 
+  .hero-mobile-label,
   .hero-source-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
     color: var(--fg-muted);
     font-size: 14px;
     font-weight: 500;
     letter-spacing: -0.01em;
+  }
+
+  .hero-source-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     transition: color 0.18s ease;
   }
 
@@ -517,9 +517,13 @@ const screenshot = await getImage({
     .hf-muse     { display: none; }
   }
 
+  /* Below this width they can overlap the store row, counting pointer parallax travel. */
+  @media (max-width: 559px) {
+    .hf-grok, .hf-cursor { display: none; }
+  }
+
   @media (max-width: 374px) {
-    .hf-opencode, .hf-antigravity, .hf-grok, .hf-cursor { --s: 48px; }
-    .hf-grok, .hf-cursor { --y: 580px; }
+    .hf-opencode, .hf-antigravity { --s: 48px; }
   }
 
   .hero-preview {

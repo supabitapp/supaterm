@@ -1,3 +1,4 @@
+import { ExecutionEnvironmentDescriptor } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
 import { isLocalLoopbackHost, normalizeHostname } from "@supaterm/shared/hostClassification";
@@ -6,9 +7,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-const DEFAULT_TAILSCALE_SERVE_PORT = 443;
+export const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 
 const TAILSCALE_STATUS_TIMEOUT = Duration.millis(3_500);
 /**
@@ -19,6 +21,7 @@ const TAILSCALE_STATUS_TIMEOUT = Duration.millis(3_500);
  */
 const TAILSCALE_KILL_GRACE = Duration.millis(500);
 const TAILSCALE_SERVE_TIMEOUT = Duration.seconds(10);
+const TAILSCALE_PROBE_TIMEOUT = Duration.millis(2_500);
 
 const tailscaleCommandForPlatform = (platform: NodeJS.Platform): "tailscale" | "tailscale.exe" =>
   platform === "win32" ? "tailscale.exe" : "tailscale";
@@ -698,4 +701,25 @@ export const readTailscaleServeRootHolder = Effect.fn("tailscale.readTailscaleSe
     );
     return live.includes(true) ? ("other" as const) : ("dead" as const);
   },
+);
+
+export const probeTailscaleHttpsEndpoint = Effect.fn("tailscale.probeTailscaleHttpsEndpoint")(
+  function* (input: {
+    readonly baseUrl: string;
+    readonly environmentId: string;
+    readonly timeout?: Duration.Input;
+  }) {
+    const client = yield* HttpClient.HttpClient;
+    const descriptor = yield* Effect.gen(function* () {
+      const url = new URL("/.well-known/supaterm/environment", input.baseUrl);
+      const response = yield* client
+        .execute(HttpClientRequest.get(url.toString()))
+        .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+      // Another app or another Supaterm server can hold the Serve port; only our own descriptor counts.
+      return yield* HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)(response);
+    }).pipe(Effect.timeoutOption(input.timeout ?? TAILSCALE_PROBE_TIMEOUT));
+
+    return Option.isSome(descriptor) && descriptor.value.environmentId === input.environmentId;
+  },
+  Effect.orElseSucceed(() => false),
 );

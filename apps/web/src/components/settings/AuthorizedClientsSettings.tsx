@@ -24,6 +24,7 @@ import {
   resolvePairingLinkRoutes,
   formatAccessTimestamp,
   selectPairingEndpoint,
+  isTailscaleHttpsEndpoint,
   endpointDefaultPreferenceKey,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
@@ -55,7 +56,7 @@ import {
 import type { EnvironmentPresentation } from "~/state/environments";
 import { UseInAnotherAppDialog } from "../mcp/UseInAnotherAppDialog";
 import { ManagedControl } from "../ManagedPolicy";
-import { useManagedPolicy } from "~/state/managedPolicy";
+import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { T, useGT, useMessages, plural, part } from "gt-react";
@@ -773,16 +774,33 @@ type AdvertisedEndpointListRowProps = {
   endpoint: AdvertisedEndpoint;
   isDefault: boolean;
   onSetDefault: (endpoint: AdvertisedEndpoint) => void;
+  onSetupTailscaleServe: () => void;
+  onDisableTailscaleServe: () => void;
+  isUpdatingTailscaleServe: boolean;
 };
 
 export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow({
   endpoint,
   isDefault,
   onSetDefault,
+  onSetupTailscaleServe,
+  onDisableTailscaleServe,
+  isUpdatingTailscaleServe,
 }: AdvertisedEndpointListRowProps) {
   const gt = useGT();
+  const messages = useMessages();
   const isAvailable = endpoint.status === "available";
+  const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
+  const canDisableTailscaleServe =
+    isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
+  const shouldShowEndpointUrl = !needsTailscaleSetup;
   const endpointAddress = relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl;
+  // These rows belong to this desktop's own backend, whose policy the primary environment reports.
+  const remoteDenial = managedCapabilityDenial(
+    usePrimaryManagedPolicy(),
+    "remoteClients",
+    messages,
+  );
   return (
     <div className={endpointRowClassName(isAvailable)}>
       {isDefault ? (
@@ -793,14 +811,16 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
           <h3 className="shrink-0 text-sm leading-5 font-medium text-foreground">
             {endpoint.label}
           </h3>
-          <SharedTooltipTrigger
-            render={
-              <p className="min-w-0 truncate text-xs leading-5 text-muted-foreground">
-                {endpointAddress}
-              </p>
-            }
-            label={endpointAddress}
-          />
+          {shouldShowEndpointUrl ? (
+            <SharedTooltipTrigger
+              render={
+                <p className="min-w-0 truncate text-xs leading-5 text-muted-foreground">
+                  {endpointAddress}
+                </p>
+              }
+              label={endpointAddress}
+            />
+          ) : null}
           {!isAvailable ? (
             <span className="inline-flex h-6 shrink-0 items-center rounded-md border border-border/70 px-1.5 text-3xs text-muted-foreground">
               <T>Setup required</T>
@@ -813,7 +833,29 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
               {gt({ context: "default endpoint badge" })`Default`}
             </span>
           ) : null}
-          {!isDefault ? (
+          {needsTailscaleSetup ? (
+            <ManagedControl reason={remoteDenial}>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={onSetupTailscaleServe}
+                disabled={isUpdatingTailscaleServe || remoteDenial !== undefined}
+              >
+                {isUpdatingTailscaleServe ? gt`Restarting…` : gt({ context: "verb" })`Setup`}
+              </Button>
+            </ManagedControl>
+          ) : null}
+          {canDisableTailscaleServe ? (
+            <Button
+              size="xs"
+              variant="destructive-outline"
+              onClick={onDisableTailscaleServe}
+              disabled={isUpdatingTailscaleServe}
+            >
+              {isUpdatingTailscaleServe ? gt`Restarting…` : gt`Disable`}
+            </Button>
+          ) : null}
+          {!needsTailscaleSetup && !isDefault ? (
             <Button size="xs" variant="outline" onClick={() => onSetDefault(endpoint)}>
               <T>Set as default</T>
             </Button>

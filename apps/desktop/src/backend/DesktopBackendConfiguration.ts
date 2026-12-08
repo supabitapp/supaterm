@@ -85,6 +85,8 @@ const DESKTOP_BACKEND_ENV_NAMES = [
   "SUPATERM_DESKTOP_WS_URL",
   "SUPATERM_DESKTOP_LAN_HOST",
   "SUPATERM_DESKTOP_HTTPS_ENDPOINTS",
+  "SUPATERM_TAILSCALE_SERVE",
+  "SUPATERM_TAILSCALE_SERVE_PORT",
 ] as const;
 
 // Windows forwards these variables into WSL only through WSLENV.
@@ -203,23 +205,6 @@ const resolveResourceMonitorPath = Effect.fn(
 
   return Option.none<string>();
 });
-
-const resolveTailnetPath = Effect.fn("desktop.backendConfiguration.resolveTailnetPath")(
-  function* () {
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    const fileSystem = yield* FileSystem.FileSystem;
-    const binaryName =
-      environment.platform === "win32" ? "supaterm-tailnet.exe" : "supaterm-tailnet";
-    return yield* Effect.findFirst(
-      environment.isDevelopment
-        ? [environment.path.join(environment.rootDir, "native/tailnet/bin", binaryName)]
-        : environment.isPackaged
-          ? [environment.path.join(environment.resourcesPath, "tailnet", binaryName)]
-          : environment.resolveResourcePathCandidates(environment.path.join("tailnet", binaryName)),
-      (candidate) => fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false)),
-    );
-  },
-);
 
 const readPersistedBackendObservabilitySettings = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -540,7 +525,6 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
   function* (
     input: SharedBootstrapInput & {
       readonly resourceMonitorPath: Option.Option<string>;
-      readonly tailnetPath: Option.Option<string>;
       readonly cliPath: Option.Option<string>;
       readonly shellEnvironmentPrepared: boolean;
       readonly desktopAppUpdate: boolean;
@@ -563,6 +547,8 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       desktopBootstrapToken: input.bootstrapToken,
       desktopBootstrapSecret: input.bootstrapSecret,
       shellEnvironmentPrepared: input.shellEnvironmentPrepared,
+      tailscaleServeEnabled: backendExposure.tailscaleServeEnabled,
+      tailscaleServePort: backendExposure.tailscaleServePort,
       desktopTelemetryFd: 4,
       desktopTelemetryControlFd: 5,
       desktopAppUpdate: input.desktopAppUpdate,
@@ -571,10 +557,6 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       ...Option.match(input.resourceMonitorPath, {
         onNone: () => ({}),
         onSome: (resourceMonitorPath) => ({ resourceMonitorPath }),
-      }),
-      ...Option.match(input.tailnetPath, {
-        onNone: () => ({}),
-        onSome: (tailnetPath) => ({ tailnetPath }),
       }),
       ...buildObservabilityFragment(input.observabilitySettings),
     };
@@ -643,6 +625,9 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     desktopBootstrapToken: input.bootstrapToken,
     desktopBootstrapSecret: input.bootstrapSecret,
     desktopReadinessSecret: input.readiness.secret,
+    // PortSchema rejects 0 even when Tailscale Serve is disabled.
+    tailscaleServeEnabled: false,
+    tailscaleServePort: 443,
     ...buildObservabilityFragment(input.observabilitySettings),
   };
 
@@ -881,10 +866,6 @@ export const make = Effect.gen(function* () {
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
     );
-    const tailnetPath = yield* resolveTailnetPath().pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
-    );
     const cliPath = yield* DesktopCliShim.install.pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
@@ -893,7 +874,6 @@ export const make = Effect.gen(function* () {
     return yield* resolvePrimaryStartConfig({
       ...shared,
       resourceMonitorPath,
-      tailnetPath,
       cliPath,
       shellEnvironmentPrepared,
       desktopAppUpdate: yield* Ref.get(desktopState.canInstallUpdates),

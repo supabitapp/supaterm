@@ -12,6 +12,7 @@ import "./index.css";
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
+import { isElectron } from "./env";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
 
@@ -20,12 +21,21 @@ import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 
 const router = startAppServices();
 
+const initialRouteLoad = router.load();
+if (isElectron) {
+  // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
+  const chatRoute = router.routesById["/_chat"];
+  const { matchedRoutes } = router.getMatchedRoutes(router.state.location.pathname);
+  if (matchedRoutes.includes(chatRoute)) {
+    void router.loadRouteChunk(chatRoute)?.catch(() => undefined);
+  }
+}
+
 // The index.html boot splash lives inside #root, and React's first commit
 // clears it. Resolve the initial route's split chunks before rendering, so the
 // splash holds until real UI paints instead of dropping to a blank window while
 // chunks download.
-export const startup = router
-  .load()
+export const startup = initialRouteLoad
   .then(whenLocaleReady)
   .then(() => {
     // A route chunk failure still resolves router.load(): the error is parked in

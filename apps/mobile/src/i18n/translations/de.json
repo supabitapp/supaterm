@@ -2570,7 +2570,6 @@
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
-  "91944040850cf263": "Die Bezeichnung der Umgebung darf nicht leer sein.",
   "aa293fc224a8e8e5": "Das Token dieser Route wurde über eine verschlüsselte Verbindung gekoppelt und kann nicht zu dieser Adresse wechseln. Kopple erneut über die neue Adresse.",
   "c4f84fd62c8d2939": "Das SSH-Ziel gehört zu einer anderen Umgebung.",
   "f0d1a3ad1f6a872f": [
@@ -2598,7 +2597,6 @@
     " aus, das bereits gespeichert ist. Füge sie stattdessen in den Einstellungen dieser Umgebung als Route hinzu."
   ],
   "dbd54874f8c4c135": "Die Routenreihenfolge muss jede gespeicherte Route genau einmal enthalten.",
-  "dc4463ce3e5e33ca": "Nur lokale Umgebungen können ihre Bezeichnung zurücksetzen.",
   "35ae3cbd471897be": ["Verbindungsprofil ", ["connectionId"], " ist keine Bearer-Verbindung."],
   "da5aa1c1c5cb3638": ["Verbindungsprofil ", ["connectionId"], " ist keine SSH-Verbindung."],
   "98221e86b713e652": "Wird geprüft…",
@@ -3407,7 +3405,6 @@
   "89e943b7b71b1bef": "Diese Verbindung hat keinen Zugriff auf Diagnose und Nutzung.",
   "9f57a1daf0a75a15": "Sitzungsverlauf und Anmeldung",
   "a8c1a1e41c6653b5": "Nutzungsdatenbank und Go-Schlüssel",
-  "a3bf51268bc1a6eb": "Gesprächsverlauf",
   "38d3b175ee996092": "Kontonutzung von Cursor",
   "991b6ef93df44316": "Sitzungsverlauf",
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
@@ -3418,95 +3415,6 @@
   "db435cff553147fd": "Versionskontrollaktion wird ausgeführt",
   "958ec4f90d68fdc9": "Die Versionskontrollaktion ist fehlgeschlagen.",
   "826ca2fdfddfd546": [["hook"], " wird ausgeführt..."],
-  "131cefea39903ca5": "Wird für die Tailscale-Adresse verwendet. Bei aktiviertem HTTPS erscheint der Name in öffentlichen Zertifikatsprotokollen.",
-  "43a04a59055341a3": "Jedes Gerät, das die Zugriffsregeln deines Tailnets erlauben, kann sich verbinden.",
-  "b19118ec4c3f2c60": "Nur Geräte, die beim Tailscale-Konto dieses Rechners angemeldet sind, können sich verbinden.",
-  "3cf52c8e953d8282": [
-    "Nur Geräte, die als ",
-    ["login"],
-    " angemeldet sind, können sich verbinden."
-  ],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem weiteren Konto angemeldet sind, können sich verbinden.",
-        "other": [
-          "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem weiteren Konto angemeldet sind, können sich verbinden."
-        ],
-        "other": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Angemeldet als ", ["login"]],
-  "19b12c745ca2e167": ["Getaggt mit ", ["tags"]],
-  "cc9a6bf28149c4a2": "Anmeldung abgelaufen. Melde dich erneut an.",
-  "168dd7466d9048ef": "Die Anmeldung läuft innerhalb eines Tages ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tag ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ],
-        "other": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tagen ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "HTTPS-Zertifikat wird abgerufen…",
-  "355b026bcf2ce590": "HTTPS-Zertifikate sind für dieses Tailnet deaktiviert.",
-  "c1873780c36e7810": "HTTPS-Zertifikat konnte nicht abgerufen werden.",
-  "a01c4c4fcdde923f": ["HTTPS-Zertifikat konnte nicht abgerufen werden. ", ["error"]],
-  "5d40a856e76af325": "Integriertes Tailscale wird auf diesem System nicht unterstützt.",
-  "252eca8ac1604c4b": "Integriertes Tailscale ist in diesem Build nicht enthalten.",
-  "43453b69cf373ff5": "Die Richtlinie deiner Organisation erlaubt kein integriertes Tailscale.",
-  "484cfded6eec9632": "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App.",
-  "6d5b2fe91abb057f": [
-    "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App, über den Steuerungsserver unter ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Tailscale wird geprüft…",
-  "2972f2817ea47c52": "Verbindung wird hergestellt…",
-  "28d35ea546152627": ["Tritt deinem Tailnet als ", ["hostname"], " bei."],
-  "2da10feda785e931": "Nicht angemeldet",
-  "af6dc096a2a499a5": "Melde dich mit dem Tailscale-Konto an, dem dieser Rechner gehören soll.",
-  "d6cc08524015978e": "Wartet auf Genehmigung",
-  "dbe8f510ff99eb6d": "Ein Tailnet-Admin muss diesen Rechner in Tailscale genehmigen.",
-  "af046d049cf42e63": "In Tailscale genehmigen",
-  "411f446b6dc15e5a": "Tailscale gestoppt",
-  "1b6b2b6439898301": [["message"], " Neuer Versuch in Kürze."],
-  "36f396c04444d931": "Bei Tailscale angemeldet",
-  "e11702bf22d5f266": "Schlüsselablauf in Tailscale deaktivieren",
   "693b52d94887fcc3": "Für die Spracheingabe ist Mikrofonzugriff erforderlich. Erlaube den Zugriff in den Browser- oder Systemeinstellungen und versuche es erneut.",
   "32797e6594b78e39": "Die Sprachtranskription wird noch abgeschlossen. Versuche es gleich noch einmal.",
   "e0296e22375fb2af": "Die Sprachtranskription ist für diese Sprache nicht verfügbar.",
@@ -6641,15 +6549,22 @@
   "6f84ddbca3a40eed": "Diagnosedaten kopieren",
   "30da3cd3e5597bc9": "Was du versuchen kannst",
   "0252bf89fc49c890": "Aus",
+  "add9fe899cdbb545": "Verbinde dich mit dieser Umgebung, um sie umzubenennen.",
+  "d734ec025f671cd8": "Aktualisiere Supaterm in dieser Umgebung, um sie umzubenennen.",
+  "3668294eefc55e68": "Deine Sitzung in dieser Umgebung kann ihre Einstellungen nicht ändern.",
+  "e5998552f8cae195": "Umgebung konnte nicht umbenannt werden",
+  "65efd09bc8d2273f": "Die Umgebung konnte nicht umbenannt werden.",
   "77002829b26bf5da": "Umgebung konnte nicht aktualisiert werden",
   "cd6d6c0e481568bc": "Die Umgebung konnte nicht aktualisiert werden.",
   "4bd35765a78a3771": [["environment"], " verwalten"],
   "561f8e3097bf9636": ["Details für ", ["environment"], " einklappen"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
   "4d740e0fd35a516f": ["Neuer Versuch · Versuch ", ["attempt"]],
+  "5ad6230195833b32": [["environment"], " loslösen"],
+  "d386d27d93fd803a": [["environment"], " anheften"],
   "607d719bf7cd6933": [["environment"], " aktivieren"],
-  "4511b9ef8154582f": "Bezeichnung",
-  "85ef3a0deeaf2ece": "Mein MacBook",
+  "9d0f5d6c8c263c00": "Name",
+  "d9b307729a2ddeaf": "Gerätename",
   "ab72d114d0d156a9": "Speichern",
   "e5d7d7bfda837f88": "Umgebung erneut verbinden",
   "c799e4f42463451c": "Umgebung entfernen",
@@ -6686,6 +6601,8 @@
   "b39cfcc77695cca9": "Oder gib ihn ein",
   "5aecefdf7630f733": "Zum Scannen tippen",
   "5883004554464d02": "Umgebungen schließen",
+  "3f48a92617b7e6ce": "Angeheftet",
+  "f505b62311ba6476": "Andere Umgebungen",
   "231ebd12f91c2ba1": "Jetzt erneut versuchen",
   "710b4429b8e77959": "Du bist offline",
   "cb9df5ba8a245f8d": ["Verbindung zu ", ["environment"], " wird hergestellt..."],
@@ -7093,8 +7010,39 @@
   "b83a9ffc0a675075": "Als erledigt markiert",
   "0644229de0bdfe32": "Zurückgestellt",
   "bb92c9a3a1d69bb8": "Losgelöst",
+  "cfa5f01a2eed3f3e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread als erledigt markiert"],
+        "other": [["count"], " Threads als erledigt markiert"]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread zurückgestellt"],
+        "other": [["count"], " Threads zurückgestellt"]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread losgelöst"],
+        "other": [["count"], " Threads losgelöst"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Rückgängig",
   "f046283284b14165": "Öffnet die Umgebungseinstellungen",
+  "eef86042b35e9374": "Threads auswählen",
   "568f8b18dba671fd": "Gruppierung",
   "c690eb4cecfe1ee0": "Threads aus allen Umgebungen anzeigen",
   "4879127f0e80fe9e": "Offline-Umgebungen ausblenden",
@@ -7130,7 +7078,6 @@
   "aaf8d3347f250eb2": "Thread konnte nicht gelöscht werden",
   "042a75e0f623e8e4": "Diese Umgebung verbindet sich noch. Versuche es erneut, sobald sie verbunden ist.",
   "1bc98082547bea7b": "Dieser Thread arbeitet gerade. Unterbrich ihn zuerst und versuch es dann erneut.",
-  "c81f48a1488d2e78": "Thread löschen?",
   "85873c8f84382c53": [
     "„",
     ["title"],
@@ -7158,10 +7105,11 @@
       }
     ]
   ],
+  "c81f48a1488d2e78": "Thread löschen?",
   "b380e2b9067dce82": "Löschen",
+  "d1d4186f433d5161": "Zurückstellen konnte nicht wiederhergestellt werden",
   "62665fcc9d0035d5": "Loslösen konnte nicht rückgängig gemacht werden",
   "d14d506ad4587446": "Markierung als Fertig konnte nicht rückgängig gemacht werden",
-  "d1d4186f433d5161": "Zurückstellen konnte nicht wiederhergestellt werden",
   "94a3b12ed12fc440": "Der Thread konnte nicht zurückgestellt werden.",
   "094a9abda77d1989": "Thread-Aktion konnte nicht rückgängig gemacht werden",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
@@ -7190,6 +7138,136 @@
   "97be0bc26acbaf9b": "Thread konnte nicht verschoben werden",
   "0035c2e07b3d465c": "Verbinde dich mit dieser Umgebung, um ihre Threads anzuordnen.",
   "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
+  "ff2be0a10ee97cdd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht als erledigt markiert werden"],
+        "other": [["count"], " Threads konnten nicht als erledigt markiert werden"]
+      }
+    ]
+  ],
+  "391d9bdbbf456e1c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht wieder geöffnet werden"],
+        "other": [["count"], " Threads konnten nicht wieder geöffnet werden"]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht zurückgestellt werden"],
+        "other": [["count"], " Threads konnten nicht zurückgestellt werden"]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht aufgeweckt werden"],
+        "other": [["count"], " Threads konnten nicht aufgeweckt werden"]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht angeheftet werden"],
+        "other": [["count"], " Threads konnten nicht angeheftet werden"]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht losgelöst werden"],
+        "other": [["count"], " Threads konnten nicht losgelöst werden"]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Titel konnte nicht neu erzeugt werden"],
+        "other": [["count"], " Titel konnten nicht neu erzeugt werden"]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Der Thread konnte nicht als ungelesen markiert werden.",
+  "4c0c891c91aca1dd": "Thread konnte nicht als ungelesen markiert werden",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht als ungelesen markiert werden"],
+        "other": [["count"], " Threads konnten nicht als ungelesen markiert werden"]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht archiviert werden"],
+        "other": [["count"], " Threads konnten nicht archiviert werden"]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread löschen?"],
+        "other": [["count"], " Threads löschen?"]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Dieser ",
+          ["count"],
+          " Thread wird dauerhaft gelöscht, einschließlich des Terminalverlaufs."
+        ],
+        "other": [
+          "Diese ",
+          ["count"],
+          " Threads werden dauerhaft gelöscht, einschließlich ihres Terminalverlaufs."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht gelöscht werden"],
+        "other": [["count"], " Threads konnten nicht gelöscht werden"]
+      }
+    ]
+  ],
   "ec7b0cdfbad3781b": "Letzte Suchanfragen",
   "864ca44018ff0359": "Suchverlauf löschen",
   "4b1d10bc052bf149": "Threads werden geladen...",
@@ -8789,25 +8867,10 @@
   "8787cd7cbc42d9c9": "Diff auswählen",
   "96e7eff0afd7ffac": "Aktuellen Diff aktualisieren",
   "dc729a93802e996c": "Diese Verbindung kann keine lokalen Diffs lesen.",
-  "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "bc96cf34e69e504a": "Die Tailscale-Einstellung konnte nicht gespeichert werden.",
-  "05bc22d43e4ff317": "Die Tailscale-Anmeldung konnte nicht gestartet werden.",
-  "a6c08131d92eca17": "Die Tailscale-Anmeldeseite konnte nicht geöffnet werden.",
-  "7bcfb53cc185067f": "Von Tailscale abmelden?",
-  "4e91622413c95f13": "Dieser Rechner verlässt dein Tailnet. Geräte, die seine Tailscale-Adresse verwenden, verlieren den Zugriff, bis du dich erneut anmeldest.",
-  "38d92c1893453b20": "Abmelden",
-  "f0f496177c6c566a": "Abmeldung von Tailscale fehlgeschlagen.",
-  "c202f5a35a944e67": "Schließe die Anmeldung in deinem Browser ab. Die Anzeige aktualisiert sich von selbst.",
-  "50551f3fb177e730": "Integriertes Tailscale",
-  "84bec377cba08727": "Über Tailscale bereitstellen",
-  "89d36bf2b54a408b": "Adresse",
-  "f2d65a5c89ab7584": "Anmeldeseite erneut öffnen",
-  "ac874acde58780a4": "Anmelden…",
-  "c6c13e01345f13df": "Abmelden…",
-  "7fe54dd8bc668354": "Zugriff auf dein Tailscale-Konto beschränken",
   "14e2cedff2cdec36": ["Das ", ["provider"], "-Konto konnte nicht gespeichert werden."],
   "2b2a670d42a82cb0": "Ausgeschaltet",
   "2c5ad3233c3687d6": "Angemeldet",
+  "2da10feda785e931": "Nicht angemeldet",
   "0ff2465b58b32b0c": "Nicht installiert",
   "be53fcb88a74fd09": "Bearbeiten",
   "9b8cb359d2026cd5": [["account"], " entfernen?"],
@@ -9022,6 +9085,8 @@
   "5b68f2a1bcbe1ed0": ["Bereits aktuell mit ", ["version"], "."],
   "56a8ce1ec65b9995": ["Auf ", ["version"], " aktualisiert."],
   "4b600395ccdec9fc": "Verbindung",
+  "58781dc210c29b9b": "Anheften",
+  "7e5ae6b7615b70f6": "Angeheftete Umgebungen stehen in der Umgebungsauswahl oben.",
   "3506f333d9e42368": "Diese Verbindung hat keine Berechtigung, die Umgebung zu verwalten.",
   "a15257510a1a91f5": "Du bist auf dem neuesten Stand.",
   "cc6d88f9820517a8": "Aktualisiere die Desktop-App auf diesem Rechner.",
@@ -9058,6 +9123,9 @@
   "e36ec1053d6d6d48": "Umlenken",
   "4f45df35356752d3": "Deine Nachricht erreicht den Agenten sofort und ändert, woran er arbeitet.",
   "c6b68b5251170cac": "Während der Agent läuft",
+  "5963543c7c6a2c47": "Haptik",
+  "b5db608b982cf547": "Haptik beim Streaming",
+  "83b0225b2d79b155": "Vibrieren, während Antworten gestreamt werden.",
   "009cca2f3dd7fb4d": "Chat",
   "c44d11fba59128ae": [
     "Drücke lange auf die Senden-Schaltfläche, um für eine einzelne Nachricht die andere Option zu verwenden. Mit einer Hardware-Tastatur halte beim Senden ",
@@ -9364,6 +9432,7 @@
   "5289ecdc32c9f73d": "Die Antwort anzeigen, wenn der Agent fertig ist.",
   "edb858c509e59378": "Fertige Absätze",
   "4049cded13bd35e9": "Jeden Absatz oder Codeblock anzeigen, sobald er vollständig ist.",
+  "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "9166fb07e13f1ba7": "Bei der Rückkehr",
   "6df173423afc9e8e": "Vor Ablauf des Caches (Beta)",
   "f9f3f5a213e56730": "Nie",
@@ -9754,6 +9823,10 @@
   "70e10e8240b25752": "umlenken",
   "29af836a9813fd87": "während der agent läuft",
   "3a46ffd9496b2037": "slash-menü",
+  "d10ff70f121a7296": "Haptik",
+  "b81bb062c27f461b": "Haptik beim Streaming",
+  "a1c25237e923958d": "Vibration",
+  "0a118e17be80ac33": "vibrieren",
   "56dd442cf27bf0b9": "archivieren",
   "298e2b4f7b736140": "archiviert",
   "7ad97e99a67c320a": "wiederherstellen",
@@ -9891,6 +9964,10 @@
   "a931b140eb11a189": "Beendet",
   "3dd825618f648e2b": "Fehler",
   "d541200967925ba0": "Nicht gestartet",
+  "9ce481a7fc9fd402": "Weitere Shell für diesen Thread starten",
+  "36e611becc48c0fc": "Keine Projektskripte",
+  "e4cc0c9d2dab4b7a": "Dieses Projekt hat noch keine gespeicherten Skripte",
+  "e656320ba55dca04": "Terminal",
   "d8253f319a36de54": "ChatGPT-Token-Freigabe ist aktiv",
   "38686ba99bc82e59": "ChatGPT-Freigabe ist an",
   "7aa72bb35c3ece19": "Berechtigte Nutzung läuft über deinen ChatGPT-Tarif. Guthabeneinstellungen und Limits werden in ChatGPT verwaltet.",
@@ -10145,6 +10222,8 @@
   "a61622d82b10ffb3": "Remote",
   "547a3a91cd5fb1ea": "Standard",
   "63017a5a1c6eb4e8": "Offline",
+  "3b4b7b3a42fdd919": [["title"], " loslösen"],
+  "d026e4c5624bd14c": [["title"], " anheften"],
   "49c9b8a07b7e7cf2": ["Verbindungsdetails für ", ["title"], " ausblenden"],
   "c13537d20c3ff6a9": ["Verbindungsdetails für ", ["title"], " anzeigen"],
   "25182e5ca205e3b4": "Jetzt neu verbinden",
@@ -10557,6 +10636,8 @@
   "ded43a280aed9f20": "Thread öffnen",
   "5097fdc4275cdf52": "Automatisierung",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
+  "9971ae2cae1008af": "Status wird geprüft",
+  "040125bbae5057f0": "Kein Repository",
   "8731715f1dd2fde8": "Detached HEAD",
   "a788b88c997a29aa": "Git nicht verfügbar",
   "776aa8e1314f266d": "Dieser Arbeitsbereich ist kein Git-Repository.",
@@ -10586,6 +10667,18 @@
   ],
   "cf20397fb465d00d": "Feature-Branch wählen",
   "94518658fce7d46b": "Wechsle den Branch, bevor du Änderungen aus diesem Entwurf veröffentlichst.",
+  "b5140c5243da2f01": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Verknüpfte Änderungsanfragen",
+        "mr": "Verknüpfte Merge Requests",
+        "other": "Verknüpfte Pull Requests"
+      }
+    ]
+  ],
+  "62f99ca5873199c0": [["open"], " offen · ", ["linked"], " verknüpft"],
   "71c90c732af1b506": "Git-Steuerung",
   "84d24bf68d37e3e5": "Repository-Worktrees",
   "724655f2f371ad8d": "Diffs der Runden",
@@ -10595,12 +10688,8 @@
   "40676cb9dd979252": "Mehr",
   "2a91e070e09c10f2": "Commit, Branches, Repositorys",
   "0bd50ddaa62021e1": "Commit, Dateien, Branches",
-  "9971ae2cae1008af": "Status wird geprüft",
-  "040125bbae5057f0": "Kein Repository",
-  "e656320ba55dca04": "Terminal",
-  "36e611becc48c0fc": "Keine Projektskripte",
-  "e4cc0c9d2dab4b7a": "Dieses Projekt hat noch keine gespeicherten Skripte",
-  "9ce481a7fc9fd402": "Weitere Shell für diesen Thread starten",
+  "2a2fa55f8a6965af": "Zielvorgabe",
+  "a49ef781dc54ea85": "Ziel kopieren",
   "f98692d4248cd7c5": "Der Thread konnte nicht zu einem normalen Thread gemacht werden",
   "54636ba8f7b5d514": "Dieser Thread wurde über eine eingeschränkte Verknüpfung hierher verschoben",
   "e12d120334726a46": [
@@ -10642,6 +10731,39 @@
   "8f9d7e25b9257659": "Audio erneut versuchen",
   "7304ce075cc49112": "Audio abspielen",
   "470e06009bb38fb8": "Nicht verfügbar · tippe auf Abspielen, um es erneut zu versuchen",
+  "9b51a3499fc09585": "Benutzerdefiniert…",
+  "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
+  "99cbf753ce538d91": ["Als erledigt markieren (", ["count"], ")"],
+  "bb5967a8aebdb519": "Als erledigt markieren",
+  "a76c1ee30b2b2dc7": ["Wieder öffnen (", ["count"], ")"],
+  "9880288bddc83b5a": ["Archivieren (", ["count"], ")"],
+  "d49a2e7210b8429e": "Archivieren",
+  "09c559484f1464e3": ["Zurückstellen (", ["count"], ")"],
+  "ac0e7f48d9a9bd7e": "Zurückstellen",
+  "28fac855eaafbc19": ["Aufwecken (", ["count"], ")"],
+  "9a51a5f0242574c1": "Aufwecken",
+  "cf2eb95127c7b368": ["Anheften (", ["count"], ")"],
+  "a0e3354bdf2fe7d5": "Anheften",
+  "b94750dcbef2bb4d": ["Loslösen (", ["count"], ")"],
+  "08a29ac62ed7b44d": "Loslösen",
+  "d5c00487eb087c4c": ["Titel neu erzeugen (", ["count"], ")"],
+  "d16419640330f989": "Titel neu erzeugen",
+  "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
+  "9d28d58651b90271": "Als ungelesen markieren",
+  "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
+  "52bae2226f9ab016": "Löschen",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgewählt"],
+        "other": [["count"], " ausgewählt"]
+      }
+    ]
+  ],
+  "80573729671bc914": "Auswahl abbrechen",
+  "6f083128b9828423": "Alle abwählen",
   "b3aaece85b792759": "Markdown-Bild",
   "9fe86c1eda93d28b": ["Bild nicht verfügbar. ", ["detail"]],
   "280c97ea2a4db41e": "Bild wird geladen…",
@@ -10649,18 +10771,6 @@
   "5576fbfe6ee82d77": "Threads werden geladen…",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "de4527462589ccca": ["Keine Threads in ", ["project"]],
-  "b5140c5243da2f01": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Verknüpfte Änderungsanfragen",
-        "mr": "Verknüpfte Merge Requests",
-        "other": "Verknüpfte Pull Requests"
-      }
-    ]
-  ],
-  "62f99ca5873199c0": [["open"], " offen · ", ["linked"], " verknüpft"],
   "62c7726581979402": [
     [
       "term",
@@ -10751,8 +10861,6 @@
       }
     ]
   ],
-  "de533f3b7a625f7b": "Modell nicht verfügbar",
-  "a7a253c5faa4cd0d": "Richte diesen Anbieter im Web oder auf dem Desktop ein oder wähle ein anderes Modell.",
   "3affeaee1763fbcb": "Favoriten",
   "54bdc16bbea3485e": "Alle Optionen",
   "9102cb0042528fe0": "Laufzeit",
@@ -10767,12 +10875,10 @@
   "c5d0d5f1f2266b17": "Modell suchen",
   "cd31d4062208981f": "Alle Anbieter",
   "fd0e3dabf28f6c06": "Thread-Einstellungen",
-  "92482884b20a2264": "Thread-Einstellungen abbrechen",
+  "172840d0f1bef435": "Thread-Einstellungen schließen",
   "686ff5c5493e3e5b": "Modellfilter",
   "056a7d2d40da10d3": "Nur Favoriten",
   "3810eda57e4cf9bb": "Veraltete Modelle anzeigen",
-  "6981a79a41fb2188": "Speichern",
-  "58ca2fa0558f5710": "Fertig",
   "44e006e05711cd76": "Option",
   "7e1628e78b2e4870": "Optionen",
   "45c215da3febd92d": "Nebenchat löschen",
@@ -10885,6 +10991,7 @@
     ]
   ],
   "17b875b68b15c9d7": "Zum Ende scrollen",
+  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
   "54749e4dbf685fcb": "Verbinde neu…",
   "20973d6691a119af": "Verbindung wird erneut versucht…",
   "fc316c5cb7f4a88f": [
@@ -10942,10 +11049,7 @@
   "9842880493c5d4b3": "Wartet",
   "ceaaa8a697aee9fd": "Ziel",
   "4ba1f8fb7f891cc3": "Bereit",
-  "bb5967a8aebdb519": "Als erledigt markieren",
-  "52bae2226f9ab016": "Löschen",
   "b4ed06cfd051c3f4": "Thread wecken",
-  "d49a2e7210b8429e": "Archivieren",
   "ea787f86d6102a07": "Aktiv",
   "9a31e58c08c70b10": [
     [
@@ -11044,26 +11148,20 @@
   "70989c70aca57392": "Nicht gesendet",
   "2901319785f41e37": [["title"], " verwerfen"],
   "9391c14f43d2300f": "Wartet auf Synchronisierung",
-  "9b51a3499fc09585": "Benutzerdefiniert…",
   "44cce1ae2a0c6181": "Threads anordnen…",
-  "08a29ac62ed7b44d": "Loslösen",
-  "a0e3354bdf2fe7d5": "Anheften",
   "b7d0e73a3e333844": "Automatisches Erledigen",
   "b342eb56e62beedd": "Einstellungen folgen",
   "6713ce77e80095b8": "Nie",
   "675a7f43fe2f3eea": "Umbenennen",
-  "9d28d58651b90271": "Als ungelesen markieren",
   "be9c6f9e4e9bd781": "In Projekt umwandeln",
+  "48be2e3b88eaa9d1": "Auswählen",
   "646a8bc95b317f8c": "Thread kopieren",
   "90b4f7b247511d54": "Thread-ID kopieren",
-  "ac0e7f48d9a9bd7e": "Zurückstellen",
   "76381aba1fa60acd": "Versuch erneut, diesen Thread zu kopieren.",
-  "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "b824dc7196e552ef": [["title"], " archivieren"],
   "7be1251d1dca9a19": "Öffnet den Thread. Nach links wischen zum Archivieren.",
   "efa198520bc8e843": "Öffnet den Thread. Nach links wischen für Archivieren und Zurückstellen.",
   "15261d0bfcaedaa1": [["title"], " jetzt aufwecken"],
-  "9a51a5f0242574c1": "Aufwecken",
   "6f2f003211550e13": "Öffnet den Thread. Nach links wischen zum Aufwecken.",
   "430dd2792df00940": "Öffnet den Thread. Nach links wischen zum Aufwecken oder Erledigen.",
   "27d2e730321e3af4": [["title"], " wieder öffnen"],
@@ -11075,6 +11173,8 @@
   "a1bba3394c6ac0ad": "Öffnet den Thread. Nach links wischen zum Erledigen oder Zurückstellen.",
   "b457763e63509c34": ["Wählen, wann ", ["title"], " zurückgestellt wird"],
   "898d04352debc06e": "Öffnet den Thread",
+  "aee6ee218f9a6d73": "Hebt die Auswahl dieses Threads auf.",
+  "7e2ae05570ad9a39": "Wählt diesen Thread aus.",
   "a94f4f487f873c7c": "Entwurf",
   "79e1c2414afe8ab5": "Wird bei Verbindung gesendet",
   "b0ee53f27b5d15c8": ["Neuer Thread auf ", ["branch"]],
@@ -11760,7 +11860,6 @@
   "cc6d02876c26af67": "Commit abbrechen",
   "ee97d9388a5da031": "Commit-Nachricht",
   "dd905a924a0fe461": "Beschreibe deine Änderungen…",
-  "6f083128b9828423": "Alle abwählen",
   "cfcc3d020c77e1bb": "Alle auswählen",
   "17ba2250d62892e7": "Auf einem neuen Branch committen",
   "7842a9e016fbdf50": "Du bist auf dem Standard-Branch. Du kannst beim Committen einen neuen Branch erstellen.",

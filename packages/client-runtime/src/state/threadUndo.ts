@@ -1,6 +1,15 @@
+import { effectiveSnoozed, type ThreadSnoozeShell } from "./threadSnooze.ts";
+
 // Shared across hook instances so sidebar, header and menu actions invalidate each other.
 const currentActions = new Map<string, symbol>();
 const listeners = new Set<() => void>();
+let actionSequence = 0;
+
+/** Monotonic token captured when an undoable action starts so slower batches cannot replace newer notices. */
+export function nextSequence(): number {
+  actionSequence += 1;
+  return actionSequence;
+}
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -45,27 +54,45 @@ export type ThreadUndoStep =
 
 export type ThreadUndoPlan = readonly [ThreadUndoStep, ...ThreadUndoStep[]];
 
+export type ThreadUndoSource = {
+  readonly pinnedAt?: string | null;
+  readonly pinOrderKey?: string | null;
+  readonly activeOrderKey?: string | null;
+  readonly reopenedAt?: string | null;
+  readonly doneOverride?: string | null;
+} & Partial<ThreadSnoozeShell>;
+
 export function planThreadUndo(
   action: "mark-done" | "snooze" | "unpin",
-  thread?: {
-    readonly pinnedAt?: string | null;
-    readonly pinOrderKey?: string | null;
-    readonly activeOrderKey?: string | null;
-    readonly reopenedAt?: string | null;
-    readonly snoozedUntil?: string | null;
-    readonly doneOverride?: string | null;
-  } | null,
+  thread?: ThreadUndoSource | null,
+  options?: { readonly now?: string },
 ): ThreadUndoPlan {
-  if (action === "snooze") return [{ action: "unsnooze" }];
+  // @effect-diagnostics-next-line globalDate:off
+  const now = options?.now ?? new Date().toISOString();
+  const snoozedUntil =
+    thread?.snoozedUntil != null &&
+    effectiveSnoozed(
+      {
+        ...thread,
+        hasPendingApprovals: thread.hasPendingApprovals ?? false,
+        hasPendingUserInput: thread.hasPendingUserInput ?? false,
+      },
+      { now },
+    )
+      ? thread.snoozedUntil
+      : null;
+  if (action === "snooze") {
+    if (snoozedUntil != null) {
+      return [{ action: "snooze", snoozedUntil }];
+    }
+    return [{ action: "unsnooze" }];
+  }
   const pin: ThreadUndoStep = {
     action: "pin",
     ...(thread != null ? { orderKey: thread.pinOrderKey ?? null } : {}),
   };
   // Pinning clears snooze on the server; restore it after restoring pin placement.
-  const snooze =
-    thread?.snoozedUntil != null
-      ? [{ action: "snooze" as const, snoozedUntil: thread.snoozedUntil }]
-      : [];
+  const snooze = snoozedUntil != null ? [{ action: "snooze" as const, snoozedUntil }] : [];
   if (action === "unpin") return [pin, ...snooze];
   // Marking an already Done thread only cleared its snooze.
   if (thread?.doneOverride === "done" && thread.snoozedUntil != null) {
@@ -83,6 +110,19 @@ export function planThreadUndo(
       ? { action: "reopen" }
       : { action: "reopen", restoreReopenedAt: thread.reopenedAt ?? null };
   return [reopen, ...placement, ...snooze];
+}
+
+/** True when a snooze restore failed because its prior wake time already elapsed. */
+export function isExpiredSnoozeRestoreFailure(error: unknown, snoozedUntil: string): boolean {
+  // @effect-diagnostics-next-line globalDate:off
+  if (Date.parse(snoozedUntil) <= Date.now()) return true;
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error !== null && "cause" in error
+        ? String((error as { readonly cause?: unknown }).cause)
+        : String(error);
+  return /is not in the future/i.test(message);
 }
 
 /**

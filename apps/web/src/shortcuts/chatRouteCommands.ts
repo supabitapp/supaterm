@@ -23,7 +23,7 @@ import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
-import { type CommandHandlers, registerCommands } from "./dispatcher";
+import { type CommandHandler, type CommandHandlers, registerCommands } from "./dispatcher";
 import { m } from "~/i18n/messages";
 import { msg } from "gt-react";
 
@@ -84,15 +84,13 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     });
   };
 
-  const previewCommand = (action: PreviewAction) => () => {
-    const environmentId = readRouteEnvironmentId();
-    if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
-  };
-  // Unclaimed, zoom keys reach the desktop menu accelerators or the browser's own zoom.
-  const zoomCommand = (action: PreviewAction) => () => {
-    if (!isBrowserSurfaceFocused()) return false;
-    previewCommand(action)();
-  };
+  const previewCommand =
+    (action: PreviewAction): CommandHandler =>
+    ({ source }) => {
+      if (source === "keyboard" && !isBrowserSurfaceFocused()) return false;
+      const environmentId = readRouteEnvironmentId();
+      if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
+    };
 
   const commands: CommandHandlers = {
     "chat.new": startNewThread,
@@ -137,9 +135,9 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     },
     "preview.refresh": previewCommand("refresh"),
     "preview.focusUrl": previewCommand("focus-url"),
-    "preview.zoomIn": zoomCommand("zoom-in"),
-    "preview.zoomOut": zoomCommand("zoom-out"),
-    "preview.resetZoom": zoomCommand("reset-zoom"),
+    "preview.zoomIn": previewCommand("zoom-in"),
+    "preview.zoomOut": previewCommand("zoom-out"),
+    "preview.resetZoom": previewCommand("reset-zoom"),
     "preview.find": ({ source }) => {
       if (source === "keyboard" && !isPanelFindAvailable()) return false;
       const environmentId = readRouteEnvironmentId();

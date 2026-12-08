@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -75,7 +76,6 @@ export * from "./worktreeSetup.ts";
 export * from "./orchestrationSkills.ts";
 export * from "./clientRpcPermissions.ts";
 export * from "./relay.ts";
-export * from "./tailnet.ts";
 export * from "./secretRequest.ts";
 export * from "./secretReference.ts";
 export * from "./settingsSecretValue.ts";

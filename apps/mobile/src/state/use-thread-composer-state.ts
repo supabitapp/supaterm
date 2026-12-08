@@ -45,6 +45,7 @@ import {
 import { resolveThreadWorkingStartedAt } from "@supaterm/client-runtime/state/models";
 import type { UpgradedLegacyContext } from "@supaterm/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@supaterm/shared/composerContextReferences";
+import { trimMessageText } from "@supaterm/shared/model";
 import { composerContextSendBlockReason, reidentifyComposerContext } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
 
@@ -464,7 +465,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       return;
     }
     const draft = getComposerDraftSnapshot(draftKey);
-    const text = draft.text.trim();
+    const text = trimMessageText(draft.text);
     const keptAttachments = keptQueuedEditAttachments(edit, draft.context);
     if (text.length === 0 && keptAttachments.length === 0 && draft.attachments.length === 0) {
       Dialog.alert(m(msg("Add a message")), m(msg("A queued message cannot be left empty.")));
@@ -677,7 +678,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
     const thread = selectedThreadShell;
-    const text = draft.text.trim();
+    const text = trimMessageText(draft.text);
     const attachments = draft.attachments;
     if (
       composerAttachmentUploadBlockReason({

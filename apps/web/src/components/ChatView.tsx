@@ -88,7 +88,11 @@ import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
-import { cancelHeldComposerSend, useComposerSendHeld } from "./chat/preparingComposerImages";
+import {
+  cancelHeldComposerSend,
+  countPreparingComposerImages,
+  useComposerSendHeld,
+} from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
@@ -109,6 +113,7 @@ import {
   type OrchestrationV2Run,
   type PreviewAnnotationPayload,
   type ServerProvider,
+  type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
   type ThreadId,
   type ThreadPinnedMessage,
@@ -200,7 +205,6 @@ import {
   deriveCanInterruptRunningThread,
   deriveTimelineEntriesFromVisibleTurnItems,
   findLatestTaskList,
-  findRevertCheckpoint,
   isLatestRunSettled,
   type TimelineEntry,
 } from "../session-logic";
@@ -208,6 +212,7 @@ import {
   resolveThreadWorkingStartedAt,
   threadRuntimeIsUnsettled,
 } from "@supaterm/client-runtime/state/models";
+import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
@@ -230,10 +235,8 @@ import {
 import { useThreadDetailsOpen } from "../threadDetailsOpen";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
-import {
-  ThreadPreviewMiniPlayer,
-  useThreadPreviewCanvasSource,
-} from "./preview/ThreadPreviewMiniPlayer";
+import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
+import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
 import {
   createChatCanvasStore,
   resolveChatCanvasModel,
@@ -255,8 +258,9 @@ import {
 } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { hasTextSelection } from "../lib/textSelection";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
-import { shortcutLabelForCommand } from "../keybindings";
+import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
+import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
+import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -757,11 +761,16 @@ export default function ChatView(props: ChatViewProps) {
   );
   const serverVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
+  const hasDeferredTurnWork = serverVisibleTurnItems.some(
+    (row) => row.item.deferredWork?.deferredTurn === true,
+  );
   const threadHistoryControls = ((): MessagesTimelineHistoryControls | undefined => {
     const historyGaps = serverThreadHistory.gaps ?? [];
     if (
       routeThreadDetailRef === null ||
-      (!shouldShowLoadEarlierControl(serverThreadHistory) && historyGaps.length === 0)
+      (!shouldShowLoadEarlierControl(serverThreadHistory) &&
+        historyGaps.length === 0 &&
+        !hasDeferredTurnWork)
     ) {
       return undefined;
     }
@@ -771,13 +780,14 @@ export default function ChatView(props: ChatViewProps) {
       loading: serverThreadHistory.loading,
       error: serverThreadHistory.error,
       gaps: historyGaps,
-      onLoadEarlier: (throughEntryId) => {
+      onLoadEarlier: (throughEntryId, runId) => {
         void loadEarlierThreadHistory({
           environmentId: routeThreadDetailRef.environmentId,
           input: {
             threadId: routeThreadDetailRef.threadId,
             // This timeline draws gaps, so a target far back loads as the page around it.
             ...(throughEntryId === undefined ? {} : { throughEntryId, detach: true }),
+            ...(runId === undefined ? {} : { runId }),
           },
         });
       },
@@ -1249,11 +1259,6 @@ export default function ChatView(props: ChatViewProps) {
     recovery: activeThreadShell?.limitRecovery,
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
-  // The run whose limit rows client-runtime hides (deriveUsageLimitNoticeRows).
-  const usageLimitRunId =
-    serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
-      ? (serverLatestRun?.runId ?? null)
-      : null;
   const timelineThreadError =
     limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError
       ? null
@@ -1827,12 +1832,17 @@ export default function ChatView(props: ChatViewProps) {
           plans: serverProjection.plans,
         }),
   };
-  // The structure has no assistant or reasoning text, so those rows stay out of
-  // ChatView's own entries (anchoring, rewind, prompt history); ThreadTimeline
-  // renders every row from the live turn items.
-  const serverTimelineRows = serverVisibleTurnItems.filter(isCompleteTurnItemRow);
-  const hasStreamedTimelineRows =
-    isServerThread && serverTimelineRows.length !== serverVisibleTurnItems.length;
+  const needsChatViewWorkEntries =
+    timelineAnchorMessageId !== null || anchoredTimelineMessages.length > 0;
+  // ThreadTimeline derives the full work log. ChatView only needs work rows for scroll
+  // anchoring and feedback placement; otherwise keep user messages and question cards (for answer folding).
+  const serverTimelineRows = serverVisibleTurnItems.filter(
+    (row): row is OrchestrationV2ProjectedTurnItem =>
+      isCompleteTurnItemRow(row) &&
+      (needsChatViewWorkEntries ||
+        row.item.type === "user_message" ||
+        row.item.type === "user_input_request"),
+  );
   const [projectTimelineEntries] = useState(createTimelineEntriesProjector);
   const serverTimelineEntries = projectTimelineEntries(
     { ...timelineEntriesInput, visibleTurnItems: serverTimelineRows },
@@ -1856,7 +1866,6 @@ export default function ChatView(props: ChatViewProps) {
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
-  const timelineEmpty = timelineEntries.length === 0 && !hasStreamedTimelineRows;
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
@@ -1887,7 +1896,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadKey !== null && dockedDraftHeroThreadKey === activeThreadKey;
   const isDraftHeroState = resolveDraftHeroState({
     isLocalDraftThread,
-    hasTimelineEntries: !timelineEmpty,
+    hasTimelineEntries: draftTimelineEntries.length > 0,
     isWorking,
     draftHeroDockRequested,
     hasWorktreeSetupCard: worktreeSetup !== null,
@@ -1930,11 +1939,11 @@ export default function ChatView(props: ChatViewProps) {
       !threadRuntimeIsUnsettled(serverThreadShell?.runtime),
     mutationId: workspaceMutationId,
   });
-  // Per thread: opening a thread with workspace changes reads a cached status again.
+  // Keyed by environment and checkout so threads sharing a checkout do not resubscribe status.
   const gitStatusRevision =
-    workspaceRevision.revision === null
+    workspaceRevision.revision === null || gitStatusCwd === null
       ? undefined
-      : `${activeThreadKey ?? ""}\u0000${workspaceRevision.revision}`;
+      : `${environmentId}\u0000${gitStatusCwd}\u0000${workspaceRevision.revision}`;
   const gitStatusQuery = {
     data: useAtomValue(
       gitStatusAtom
@@ -2292,12 +2301,17 @@ export default function ChatView(props: ChatViewProps) {
   const linkedItemsSurfaceAvailable =
     pullRequestsSurfaceAvailable ||
     (isServerThread && (activeThreadShell?.issues?.length ?? 0) > 0);
-  const { state: deviceState, loaded: deviceStateLoaded } = useDeviceState(
-    activeThreadRef?.environmentId ?? null,
+  // Device state streams only where device support is on; elsewhere no device can run.
+  const { state: deviceState } = useDeviceState(
+    serverConfig?.settings?.enableDeviceSupport === true
+      ? (activeThreadRef?.environmentId ?? null)
+      : null,
   );
   const activeThreadDeviceRunning =
     activeThreadRef !== null &&
     deviceState.sessions.some((session) => session.threadId === activeThreadRef.threadId);
+  // The thread's own change request, placed against the project it belongs to. Without a
+  // project there is nothing to resolve it against, so the caller falls back to the browser.
   const activeProjectRepository = sourceControlClients.repositorySelector(
     activeProject?.repositoryIdentity,
   );
@@ -2756,6 +2770,7 @@ export default function ChatView(props: ChatViewProps) {
     createBrowserSurface,
     createBrowserSurfaceStable,
     duplicateBrowserSurfaceStable,
+    keepFileSurfaceStable,
     moveRightPanelSurfacesStable,
     onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
@@ -2769,8 +2784,7 @@ export default function ChatView(props: ChatViewProps) {
     activeProject,
     activeRightPanelSurface,
     activePreviewState,
-    deviceState,
-    deviceStateLoaded,
+    serverSettings: serverConfig?.settings ?? null,
     pullRequestPanelTarget,
     threadPanelPresentation,
     isServerThread,
@@ -3148,12 +3162,15 @@ export default function ChatView(props: ChatViewProps) {
     composerFocus: document.activeElement?.getAttribute("data-testid") === "composer-editor",
     draftThreadRoute: routeKind === "draft",
     turnRunning: phase === "running" || (deferredSteering && phase === "connecting"),
-    // A queued-message edit or a question's answer owns the composer even when its text is empty.
+    // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
     composerEmpty:
       !queuedRunEdit.isEditing &&
       !queuedRunEdit.outbox.isEditing &&
       pendingUserInputs.length === 0 &&
       !composerHasNonPromptContent &&
+      countPreparingComposerImages(composerDraftTargetKey) === 0 &&
+      !pendingDraftWork.has(composerDraftTargetKey) &&
+      !(composerRef.current?.isVoiceInputActive() ?? false) &&
       promptRef.current.trim().length === 0,
     composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
     paneClosable: paneSplit && !activeRightPanelSurface,
@@ -3257,7 +3274,24 @@ export default function ChatView(props: ChatViewProps) {
         const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
         if (next) onEnvironmentChangeStable(next.environmentId);
       },
-      "thread.steerQueuedMessage": ({ repeat }) => steerNextQueuedMessage(repeat),
+      "thread.steerQueuedMessage": ({ repeat, event }) => {
+        if (event !== null) {
+          if (event.isComposing || event.keyCode === 229) return false;
+          // Frozen dictation blurs the composer to the page; keep Ctrl+Enter free for dictation submit on non-Mac.
+          if (
+            (composerRef.current?.isVoiceInputActive() || hasPresentedActiveVoiceInput()) &&
+            event.key === "Enter" &&
+            event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            !event.altKey &&
+            !isMacPlatform(navigator.platform)
+          ) {
+            return false;
+          }
+        }
+        return steerNextQueuedMessage(repeat);
+      },
       "thread.editQueuedMessage": ({ repeat }) =>
         composerRef.current?.isCaretAtStart() === true && editLatestQueuedMessage(repeat),
       "thread.stop": ({ repeat }) => {
@@ -3464,14 +3498,38 @@ export default function ChatView(props: ChatViewProps) {
       onCancelEdit={queuedRunEdit.outbox.cancelEdit}
     />
   );
+  const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
+    context: { terminalFocus: false },
+  });
+  const steerShortcut =
+    (steerShortcuts[0]?.key === "enter" &&
+    steerShortcuts[0].modKey &&
+    steerShortcuts[0].shiftKey &&
+    !steerShortcuts[0].altKey &&
+    !steerShortcuts[0].ctrlKey &&
+    !steerShortcuts[0].metaKey
+      ? steerShortcuts.find(
+          (shortcut) =>
+            shortcut.key === "enter" &&
+            shortcut.ctrlKey &&
+            !shortcut.metaKey &&
+            !shortcut.shiftKey &&
+            !shortcut.altKey,
+        )
+      : undefined) ??
+    steerShortcuts[0] ??
+    null;
+  const [queueExits, setQueueExits] = useState(0);
+  const trackQueueExit = (exit: Promise<boolean>) => {
+    setQueueExits((count) => count + 1);
+    void exit.finally(() => setQueueExits((count) => count - 1));
+  };
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <QueuedRunsControl
         key={`queue:${routeThreadKey}`}
         ref={queuedRunsControlRef}
-        steerShortcutLabel={shortcutLabelForCommand(keybindings, "thread.steerQueuedMessage", {
-          context: { terminalFocus: false },
-        })}
+        steerShortcut={steerShortcut}
         editShortcutLabel={shortcutLabelForCommand(keybindings, "thread.editQueuedMessage", {
           context: { composerFocus: true },
         })}
@@ -3486,6 +3544,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         onEditQueuedRun={queuedRunEdit.beginEdit}
         onCancelEdit={queuedRunEdit.cancelEdit}
+        onDiscard={trackQueueExit}
         timestampFormat={timestampFormat}
         onOpenThread={onOpenRelatedThreadStable}
         onImageExpand={onExpandDraftImage}
@@ -3516,6 +3575,7 @@ export default function ChatView(props: ChatViewProps) {
     !hasThreadNow &&
     threadStatusLine === null &&
     queuedRunCount === 0 &&
+    queueExits === 0 &&
     missingWorkspace === null ? null : (
       <>
         {pendingHandoff === null ? null : (
@@ -3530,7 +3590,7 @@ export default function ChatView(props: ChatViewProps) {
         )}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
-        {queuedRunCount > 0 ? queuedRunsControl : null}
+        {queuedRunsControl}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -3806,6 +3866,7 @@ export default function ChatView(props: ChatViewProps) {
     previewRuntimeTabId: resolvePreviewRuntimeTabId,
     terminalLabelsById: activeTerminalLabelsById,
     onActivate: activateRightPanelSurfaceStable,
+    onKeepFile: keepFileSurfaceStable,
     onCloseSurface: closeRightPanelSurfaceStable,
     onCloseSelectedSurfaces: closeSelectedRightPanelSurfaces,
     onRenameDevice: (surfaceId: string, title: string) => {
@@ -3849,11 +3910,7 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
-      <DeviceSetupDialogHost
-        threadKey={activeThreadKey}
-        threadRef={activeThreadRef}
-        state={deviceState}
-      />
+      <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       {rightPanelControlsAtRoot ? panelLayoutControls : null}
       <PreviewPanelGroup className="min-h-0 min-w-0 flex-1" maximized={rightPanelMaximized}>
         <PreviewPanelSibling>
@@ -3896,7 +3953,11 @@ export default function ChatView(props: ChatViewProps) {
                   activeThreadId={activeThread.id}
                   isServerThread={isServerThread}
                   activeThreadTitle={activeThread.title}
-                  activeThreadLinkOrigin={activeThread.linkOrigin?.label ?? null}
+                  activeThreadLinkOrigin={
+                    activeThread.linkOrigin == null
+                      ? null
+                      : (delegatedFromEnvironment?.label ?? activeThread.linkOrigin.label)
+                  }
                   activeProject={activeProject ?? null}
                   parentThreadLink={headerParentThreadLink}
                   onOpenThread={onOpenRelatedThreadStable}
@@ -3926,6 +3987,8 @@ export default function ChatView(props: ChatViewProps) {
                 findOptions={{
                   skills: timelineSkills,
                   progressive: serverConfig?.threadFindProgressive === true,
+                  serverSkills: serverConfig?.threadFindServerSkills === true,
+                  providerInstanceId: activeProviderInstanceId,
                   thread: activeThreadRef,
                   enabled: threadFindEnabled,
                 }}
@@ -4047,7 +4110,6 @@ export default function ChatView(props: ChatViewProps) {
                       shortcutsRef={timelineShortcutsRef}
                       runs={serverProjection?.runs ?? []}
                       latestRun={activeActivityRun}
-                      usageLimitRunId={usageLimitRunId}
                       runningRunId={activeRunningTurnId}
                       turnDiffSummaries={turnDiffSummaries}
                       activeThreadEnvironmentId={
@@ -4419,7 +4481,7 @@ export default function ChatView(props: ChatViewProps) {
                   <PreviewSessionSync threadRef={activeThreadRef} />
                 ) : null}
                 {activeThreadRef && shownPreviewMiniPlayer ? (
-                  <ThreadPreviewMiniPlayer
+                  <ThreadPreviewMiniPlayerHost
                     key={`${activeThreadKey}:${previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}`}
                     threadRef={activeThreadRef}
                     miniPlayer={shownPreviewMiniPlayer}

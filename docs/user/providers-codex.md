@@ -1,12 +1,36 @@
 # Codex
 
-Use your ChatGPT plan or an existing Codex CLI login to code in Supaterm.
+Supaterm runs OpenAI's Codex CLI on your environment and uses the CLI's own sign-in.
 
-## Connect with ChatGPT
+## Set up Codex
 
-Connect during onboarding or in **Settings → Providers**. For a remote machine,
-select that environment first. Supaterm handles Codex installation; sign in on
-OpenAI and allow sharing of your ChatGPT plan.
+Click **Set up** next to Codex on the Welcome page, or choose **Add provider → Codex →
+Sign in to Codex** in **Settings → Providers**. For a remote machine, select that
+environment first. Supaterm installs the Codex CLI if it is missing, then signs you in.
+
+On the same computer, OpenAI's sign-in page opens in your browser. Sign in with your
+ChatGPT account and Supaterm updates. On another device, Supaterm shows a code: open
+the link, enter the code, and sign in. The first time, turn on device code sign-in in
+your ChatGPT security settings. To use an API key, pick **API key** as the sign-in
+method and paste your key.
+
+## Use an existing Codex login
+
+Supaterm can use your installed Codex and its existing login. Run `codex login`
+on the environment's machine to sign in. To use a custom binary or `CODEX_HOME`,
+add a Codex instance with **Configure manually**. [Provider setup](./install.md#providers)
+covers installation and custom configuration.
+
+Running `codex login` does not change a managed ChatGPT connection. In
+**Settings > Providers**, add a Codex instance, choose **Configure manually**,
+and complete the wizard. Then select that instance from the thread's model
+picker. See [Use multiple accounts](#use-multiple-accounts).
+
+## Connect a ChatGPT account
+
+Supaterm can also run its own Codex runtime on a ChatGPT account connection. Open
+**Settings → Providers → Add provider → Codex** and choose **Connect a ChatGPT
+account instead**. Connections you made earlier keep working as before.
 
 Manage shared usage and credits in ChatGPT through **Manage usage** in Supaterm.
 If a request uses a feature that ChatGPT sharing does not support, use another
@@ -14,6 +38,7 @@ provider for that request.
 
 Fast and Ultrafast speeds are unavailable with this connection. To use the speed
 options your account supports, [use an existing Codex login](#use-an-existing-codex-login).
+**Use existing CLI** in the connection's settings switches it to the Codex CLI.
 
 When reconnecting, choose the same account in Supaterm and on OpenAI's sign-in
 page. Disconnecting stops running threads but keeps their history and lets you
@@ -21,17 +46,6 @@ reconnect later.
 
 If remote sign-in cannot return automatically, paste the full URL from the final
 localhost page into the sign-in panel, even if that page could not load.
-
-## Use an existing Codex login
-
-Supaterm can use your installed Codex and its existing login. Run `codex login`
-on the environment's machine to sign in. [Provider setup](./install.md#providers)
-covers installation and custom configuration.
-
-Running `codex login` does not change a managed ChatGPT connection. In
-**Settings > Providers**, add a Codex instance, choose **Configure manually**,
-and complete the wizard. Then select that instance from the thread's model
-picker. See [Use multiple accounts](#use-multiple-accounts).
 
 ## Allow more time for provider checks
 

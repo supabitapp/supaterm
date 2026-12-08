@@ -100,6 +100,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverDisableAcpRegistryProvider]: "server",
   [WS_METHODS.serverLogoutAcpRegistry]: "server",
   [WS_METHODS.serverDiscoverSourceControl]: "server",
+  [WS_METHODS.serverListSecretProviderConfigChoices]: "server",
   [WS_METHODS.serverCheckSecretSource]: "server",
   [WS_METHODS.serverGetTraceDiagnostics]: "server",
   [WS_METHODS.serverGetProcessDiagnostics]: "server",
@@ -261,9 +262,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeRelayStatus]: "server",
   [WS_METHODS.prepareRelay]: "server",
   [WS_METHODS.subscribePairingCode]: "server",
-  [WS_METHODS.subscribeTailnetStatus]: "server",
-  [WS_METHODS.tailnetLogin]: "server",
-  [WS_METHODS.tailnetLogout]: "server",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

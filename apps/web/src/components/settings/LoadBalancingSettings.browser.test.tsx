@@ -19,6 +19,7 @@ function environment(id: string, label: string): EnvironmentPresentation {
     environmentId,
     label,
     displayUrl: null,
+    pinned: false,
     entry: {
       target: new BearerConnectionTarget({ environmentId, label, connectionId: id }),
       profile: Option.none(),

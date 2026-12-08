@@ -6,8 +6,13 @@ which models and account access are available through this agent.
 
 ## Set up Antigravity
 
-On web or desktop, open **Settings > Providers**, choose the environment that runs
-your project, and enable Antigravity. Install its runtime there, then choose
+Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on,
+installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer
+fails or your platform has none, Supaterm downloads its managed runtime instead.
+
+To set it up from settings on web or desktop, open **Settings > Providers**, choose
+the environment that runs your project, and enable Antigravity. Install its runtime
+there unless a compatible `agy` is already on that environment's `PATH`. Then choose
 **Sign in** and complete the browser sign-in. Wait for Supaterm to confirm
 account access and load models before starting a thread. Once the runtime is installed,
 you can also sign in from **Settings > Providers** in the mobile app.
@@ -50,15 +55,18 @@ space for downloading and staging an update.
 
 ### Use a manual installation
 
-Install [Antigravity CLI](https://antigravity.google/docs/getting-started) on the environment.
-Set **Binary path** to its `agy` executable and update it yourself.
-Leave the field blank to use the managed runtime, or a compatible executable on
-`PATH` if no managed runtime is installed.
+Supaterm prefers a compatible `agy` on the environment's `PATH` and falls back to
+the managed runtime. To pin a specific executable, install
+[Antigravity CLI](https://antigravity.google/docs/getting-started) on the environment
+and set **Binary path** to its `agy` executable.
 
 ## Update the managed runtime
 
 An outdated managed runtime updates with your other providers from the sidebar **Update**
-button (see [Updating](updating.md)). In web or desktop provider settings, you can also choose
+button (see [Updating](updating.md)). So does an outdated standalone `PATH` install that
+`agy update` can update in place: a writable native `~/.local/bin/agy` or
+`%LOCALAPPDATA%\agy\bin\agy.exe`. Update package-managed, wrapped, read-only, or
+custom-path installs yourself. In web or desktop provider settings, you can also choose
 **Update Antigravity** when an update is available. Supaterm checks Google's CLI release channel while provider update checks
 are enabled. Installing or reinstalling also checks that channel. Updates keep
 your profile and existing runtime available if the new release fails validation.
@@ -66,9 +74,9 @@ your profile and existing runtime available if the new release fails validation.
 Supaterm needs Antigravity 1.5.1 or newer and recommends 1.5.22 or newer. Sessions do not
 start on an older runtime: update the managed runtime here, or update the executable
 a custom binary path or `PATH` points at. You may need to sign in again after
-updating from a runtime older than 1.5. Threads already running finish with their
-original runtime; new sessions use the updated release. Custom binary paths keep
-using the executable you selected.
+updating from a runtime older than 1.5. Threads already running on a managed runtime
+finish with their original runtime; new sessions use the updated release. Custom
+binary paths keep using the executable you selected.
 
 ## Models and threads
 
@@ -163,9 +171,10 @@ Supaterm does not support Antigravity goal status, pause, resume, or clear comma
 ## Check access and troubleshoot
 
 Open **Usage > Limits** to see the remaining Gemini and shared Claude/GPT allowances
-for Google sign-ins. Supaterm reads them with `agy usage`, which needs Antigravity 1.5.22
-or newer. Each group has separate five-hour and weekly limits and reset times. Limits
-refresh with provider status, at most every five minutes, and include usage outside Supaterm.
+for Google sign-ins once [usage access](./usage.md) is allowed. Supaterm reads them with
+`agy usage` from the instance's sign-in, which needs Antigravity 1.5.22 or newer. Each
+group has separate five-hour and weekly limits and reset times. Limits refresh with
+provider status, at most every five minutes, and include usage outside Supaterm.
 
 A server restart keeps your Google sign-in. The provider shows the saved account
 until a session, a refresh, or a sign-out reports something new.

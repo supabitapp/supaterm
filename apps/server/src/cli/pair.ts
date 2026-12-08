@@ -6,18 +6,26 @@
 import {
   type AuthEnvironmentScope,
   AuthStandardClientScopes,
-  AuthAccessReadScope,
   AuthAccessWriteScope,
   EnvironmentHttpApi,
   ExecutionEnvironmentDescriptor,
+  PortSchema,
 } from "@supaterm/contracts";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import { relayName } from "@supaterm/shared/relay/name";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeOS from "node:os";
+import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import { buildPairingAppLink } from "@supaterm/shared/remote";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
+import {
+  buildTailscaleHttpsBaseUrl,
+  DEFAULT_TAILSCALE_SERVE_PORT,
+  ensureTailscaleServe,
+  readTailscaleServeRootHolder,
+  readTailscaleStatus,
+} from "@supaterm/tailscale";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
@@ -58,6 +66,10 @@ import { resolveHostCliCommand } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/supaterm/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
+// Tailscale provisions an HTTPS certificate on the first request to a fresh
+// serve mapping, which can take a few seconds.
+const TAILSCALE_PROBE_ATTEMPTS = 5;
+const TAILSCALE_PROBE_RETRY_DELAY = Duration.seconds(1);
 
 export type PairStateVariant = "userdata" | "dev";
 
@@ -85,19 +97,91 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
   }
 }
 
+export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnavailableError>()(
+  "TailscaleUnavailableError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Could not talk to Tailscale. Is tailscaled running? Try `tailscale status`.";
+  }
+}
+
+export class MagicDnsNameMissingError extends Schema.TaggedError<MagicDnsNameMissingError>()(
+  "MagicDnsNameMissingError",
+  {},
+) {
+  override get message(): string {
+    return "This machine has no MagicDNS name. Run `tailscale up` and enable MagicDNS.";
+  }
+}
+
+export class TailscaleServeNotEnabledError extends Schema.TaggedError<TailscaleServeNotEnabledError>()(
+  "TailscaleServeNotEnabledError",
+  {},
+) {
+  override get message(): string {
+    return "Tailscale Serve is not enabled on your tailnet. Enable HTTPS certificates at https://login.tailscale.com/admin/dns, then run this command again.";
+  }
+}
+
+export class ServesOtherEnvironmentError extends Schema.TaggedError<ServesOtherEnvironmentError>()(
+  "ServesOtherEnvironmentError",
+  { servePort: Schema.Number },
+) {
+  override get message(): string {
+    return `Tailscale Serve on HTTPS port ${String(this.servePort)} already fronts a different Supaterm server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+}
+
+export class TailscaleServeFailedError extends Schema.TaggedError<TailscaleServeFailedError>()(
+  "TailscaleServeFailedError",
+  { servePort: Schema.Number, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `tailscale serve failed for HTTPS port ${String(this.servePort)}. Run \`tailscale serve --https=${String(this.servePort)} --bg <local-url>\` by hand to see why.`;
+  }
+}
+
+export class TailscaleOperatorRequiredError extends Schema.TaggedError<TailscaleOperatorRequiredError>()(
+  "TailscaleOperatorRequiredError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Tailscale refused the Serve config because this user is not its operator. Run `sudo tailscale set --operator=$USER` once, then run this command again.";
+  }
+}
+
+export class TailscaleServeTargetRefusedError extends Schema.TaggedError<TailscaleServeTargetRefusedError>()(
+  "TailscaleServeTargetRefusedError",
+  { localHost: Schema.String },
+) {
+  override get message(): string {
+    return `This Tailscale install can only proxy to localhost, and the server listens on ${this.localHost}. Restart it with \`--host 127.0.0.1\` or \`--host 0.0.0.0\`, then run this command again.`;
+  }
+}
+
+export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupiedError>()(
+  "ServePortOccupiedError",
+  { servePort: Schema.Number },
+) {
+  override get message(): string {
+    return `HTTPS port ${String(this.servePort)} on the tailnet already serves something that is not a Supaterm server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+}
+
 const resolveDirectPairingBaseUrl = (state: PersistedServerRuntimeState): string =>
   state.devUrl ?? resolveHeadlessConnectionString(state.host, state.port);
 
-export class BuiltInTailscaleNotReadyError extends Schema.TaggedError<BuiltInTailscaleNotReadyError>()(
-  "BuiltInTailscaleNotReadyError",
-  { devServer: Schema.Boolean },
+export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotProxiableError>()(
+  "DevServerNotProxiableError",
+  { devUrl: Schema.String },
 ) {
   override get message(): string {
-    return this.devServer
-      ? "A dev server cannot pair over built-in Tailscale, which serves the backend rather than the web origin. Pair without --tailscale instead."
-      : "Built-in Tailscale has no HTTPS address yet. Run `supaterm tailscale status` to see why; `supaterm tailscale on` and `supaterm tailscale login` set it up.";
+    return `Tailscale Serve can only proxy plain-HTTP local targets, and this dev server runs at ${this.devUrl}. Pair without --tailscale instead.`;
   }
 }
+
+const isDevServerNotProxiableError = Schema.is(DevServerNotProxiableError);
 
 export class PublicRelayOffError extends Schema.TaggedError<PublicRelayOffError>()(
   "PublicRelayOffError",
@@ -107,6 +191,30 @@ export class PublicRelayOffError extends Schema.TaggedError<PublicRelayOffError>
     return `Encrypted Relay is off for this server. Turn it on in Settings → Sharing & access, or set "publicRelayEnabled": true in ${this.settingsPath}, then run this again.`;
   }
 }
+
+/**
+ * Dev servers are single-origin, so the web dev server's port is the one to publish; the
+ * backend rides along behind Vite's proxy. Serve targets are always plain HTTP, so an HTTPS dev
+ * URL cannot be proxied and is rejected.
+ */
+export const resolveTailscaleLocalTarget = (
+  state: PersistedServerRuntimeState,
+): { readonly localPort: number; readonly localHost?: string } | DevServerNotProxiableError => {
+  if (state.devUrl !== undefined) {
+    const devUrl = new URL(state.devUrl);
+    if (devUrl.protocol !== "http:") {
+      return new DevServerNotProxiableError({ devUrl: state.devUrl });
+    }
+    const localPort = devUrl.port.length > 0 ? Number.parseInt(devUrl.port, 10) : 80;
+    return isLoopbackHost(devUrl.hostname)
+      ? { localPort }
+      : { localPort, localHost: devUrl.hostname };
+  }
+  if (state.host !== undefined && !isWildcardHost(state.host)) {
+    return { localPort: state.port, localHost: formatHostForUrl(state.host) };
+  }
+  return { localPort: state.port };
+};
 
 const formatPairOutput = (input: {
   readonly serverLabel: string;
@@ -129,19 +237,38 @@ const formatPairOutput = (input: {
     "",
   ].join("\n");
 
-const probeEnvironmentDescriptor = Effect.fn("pair.probeEnvironmentDescriptor")(function* (
+type EnvironmentProbeResult =
+  | { readonly _tag: "descriptor"; readonly descriptor: ExecutionEnvironmentDescriptor }
+  | { readonly _tag: "unreachable" }
+  | { readonly _tag: "not-a-supaterm-server" };
+
+const probeEnvironmentDescriptor: (
   baseUrl: string,
-) {
-  const client = yield* HttpClient.HttpClient;
-  return yield* client
-    .execute(HttpClientRequest.get(new URL(WELL_KNOWN_ENVIRONMENT_PATH, baseUrl).toString()))
-    .pipe(
+) => Effect.Effect<EnvironmentProbeResult, never, HttpClient.HttpClient> = Effect.fn(
+  "pair.probeEnvironmentDescriptor",
+)(
+  function* (baseUrl: string) {
+    const client = yield* HttpClient.HttpClient;
+    const request = HttpClientRequest.get(new URL(WELL_KNOWN_ENVIRONMENT_PATH, baseUrl).toString());
+    const response = yield* client.execute(request).pipe(
       Effect.timeout(PAIR_PROBE_TIMEOUT),
-      Effect.flatMap(HttpClientResponse.filterStatusOk),
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
-      Effect.option,
+      Effect.mapError(() => ({ _tag: "unreachable" }) as const),
     );
-});
+    // Bad-gateway family means a proxy (Tailscale Serve) answered for a
+    // backend that is gone — a stale mapping, not a live occupant. Treating
+    // it as unreachable lets `supaterm pair --tailscale` repair its own mapping
+    // after the server's port changed.
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      return { _tag: "unreachable" } as const;
+    }
+    const descriptor = yield* HttpClientResponse.filterStatusOk(response).pipe(
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
+      Effect.mapError(() => ({ _tag: "not-a-supaterm-server" }) as const),
+    );
+    return { _tag: "descriptor", descriptor } as const;
+  },
+  Effect.catch((outcome) => Effect.succeed(outcome)),
+);
 
 interface DiscoveredPairTarget {
   readonly baseDir: string;
@@ -186,14 +313,14 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
         continue;
       }
       const probed = yield* probeEnvironmentDescriptor(state.value.origin);
-      if (Option.isNone(probed)) {
+      if (probed._tag !== "descriptor") {
         continue;
       }
       return {
         baseDir,
         variant,
         state: state.value,
-        descriptor: probed.value,
+        descriptor: probed.descriptor,
       } satisfies DiscoveredPairTarget;
     }
   }
@@ -255,11 +382,112 @@ const makePairServerConfig = Effect.fn(function* (input: {
     desktopBrowserControlFd: undefined,
     desktopTelemetryControlFd: undefined,
     resourceMonitorPath: undefined,
-    tailnetPath: undefined,
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
+    tailscaleServeEnabled: false,
+    tailscaleServePort: DEFAULT_TAILSCALE_SERVE_PORT,
   });
 });
+
+const awaitEnvironmentDescriptor = Effect.fn(function* (baseUrl: string) {
+  let last: EnvironmentProbeResult = { _tag: "unreachable" };
+  for (let attempt = 0; attempt < TAILSCALE_PROBE_ATTEMPTS; attempt += 1) {
+    last = yield* probeEnvironmentDescriptor(baseUrl);
+    if (last._tag === "descriptor") {
+      return last;
+    }
+    yield* Effect.sleep(TAILSCALE_PROBE_RETRY_DELAY);
+  }
+  return last;
+});
+
+const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase")(
+  function* (input: { readonly target: DiscoveredPairTarget; readonly servePort: number }) {
+    const notes: Array<string> = [];
+    const status = yield* readTailscaleStatus.pipe(
+      Effect.mapError((cause) => new TailscaleUnavailableError({ cause })),
+    );
+    if (status.magicDnsName === null) {
+      return yield* new MagicDnsNameMissingError();
+    }
+    // Without the capability `tailscale serve` blocks on an enablement URL
+    // until it times out, which names neither the setting nor where to change it.
+    if (status.httpsServeEnabled === false) {
+      return yield* new TailscaleServeNotEnabledError();
+    }
+    const baseUrl = buildTailscaleHttpsBaseUrl({
+      magicDnsName: status.magicDnsName,
+      servePort: input.servePort,
+    });
+
+    // Only an unreachable port, or a mapping already fronting this exact
+    // environment, is safe to (re)configure. Any other responder — Supaterm or not
+    // — must not have its mapping silently replaced.
+    const existing = yield* probeEnvironmentDescriptor(baseUrl);
+    if (existing._tag === "descriptor") {
+      if (existing.descriptor.environmentId !== input.target.descriptor.environmentId) {
+        return yield* new ServesOtherEnvironmentError({ servePort: input.servePort });
+      }
+      // A matching environment id doesn't prove the port: for a dev server the mapping may
+      // front the backend, whose /.well-known also answers, while /pair renders only through
+      // the web origin. Dev servers fall through to repoint our mapping at the web port.
+      if (input.target.state.devUrl === undefined) {
+        return { baseUrl, notes };
+      }
+    }
+    if (existing._tag === "not-a-supaterm-server") {
+      return yield* new ServePortOccupiedError({ servePort: input.servePort });
+    }
+
+    const localTarget = resolveTailscaleLocalTarget(input.target.state);
+    if (isDevServerNotProxiableError(localTarget)) {
+      return yield* localTarget;
+    }
+    // The probe above fails whenever this host cannot reach its own MagicDNS name, so the Serve
+    // config, not the probe, decides whether the port is free.
+    const platform = yield* HostProcess.Platform;
+    const holder = yield* readTailscaleServeRootHolder(input.servePort, {
+      host: (localTarget.localHost ?? "127.0.0.1").replace(/^\[|\]$/gu, ""),
+      port: localTarget.localPort,
+    }).pipe(Effect.mapError((cause) => new TailscaleUnavailableError({ cause })));
+    if (holder === "other") {
+      return yield* new ServePortOccupiedError({ servePort: input.servePort });
+    }
+    yield* ensureTailscaleServe({
+      localPort: localTarget.localPort,
+      servePort: input.servePort,
+      ...(localTarget.localHost !== undefined ? { localHost: localTarget.localHost } : {}),
+    }).pipe(
+      Effect.mapError((cause) => {
+        const diagnostic =
+          cause._tag === "TailscaleCommandExitError" ? cause.stderrDiagnostic : undefined;
+        if (diagnostic === "unsupported-target" && localTarget.localHost !== undefined) {
+          return new TailscaleServeTargetRefusedError({ localHost: localTarget.localHost });
+        }
+        // Only Linux tailscaled has an operator; elsewhere a denial needs another fix.
+        if (diagnostic === "permission-denied" && platform === "linux") {
+          return new TailscaleOperatorRequiredError({ cause });
+        }
+        return new TailscaleServeFailedError({ servePort: input.servePort, cause });
+      }),
+    );
+    notes.push(
+      `Tailscale Serve now maps ${baseUrl} to this server and persists across restarts. Remove it with \`tailscale serve --https=${String(input.servePort)} off\`.`,
+    );
+
+    const probed = yield* awaitEnvironmentDescriptor(baseUrl);
+    if (probed._tag === "descriptor") {
+      if (probed.descriptor.environmentId !== input.target.descriptor.environmentId) {
+        return yield* new ServesOtherEnvironmentError({ servePort: input.servePort });
+      }
+    } else {
+      notes.push(
+        "The HTTPS endpoint has not answered yet. First use can take a moment while Tailscale provisions certificates.",
+      );
+    }
+    return { baseUrl, notes };
+  },
+);
 
 const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
@@ -306,32 +534,6 @@ const prepareRelay = Effect.fn("pair.prepareRelay")(function* (
   );
 });
 
-const builtInTailnetBaseUrl = Effect.fn("pair.builtInTailnetBaseUrl")(function* (
-  target: DiscoveredPairTarget,
-  config: ServerConfig.ServerConfig["Service"],
-) {
-  if (target.state.devUrl !== undefined) return Option.none<string>();
-  return yield* Effect.gen(function* () {
-    const auth = yield* EnvironmentAuth.EnvironmentAuth;
-    const client = yield* HttpApiClient.make(EnvironmentHttpApi, { baseUrl: target.state.origin });
-    const status = yield* Effect.acquireUseRelease(
-      auth.issueSession({
-        scopes: [AuthAccessReadScope],
-        ttl: Duration.seconds(30),
-        label: "supaterm pair tailnet lookup",
-      }),
-      (session) => client.tailnet.status({ headers: { authorization: `Bearer ${session.token}` } }),
-      (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore),
-    );
-    return status.state === "running" && status.https === "ready"
-      ? Option.some(`https://${status.dnsName}/`)
-      : Option.none<string>();
-  }).pipe(
-    Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
-    Effect.orElseSucceed(() => Option.none<string>()),
-  );
-});
-
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
@@ -347,7 +549,7 @@ const labelFlag = Flag.String("label").pipe(
 
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDescription(
-    "Pair through built-in Tailscale's HTTPS address. Set it up with `supaterm tailscale on`.",
+    "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
   ),
   Flag.withDefault(false),
 );
@@ -359,12 +561,19 @@ const noRelayFlag = Flag.Boolean("no-relay").pipe(
   Flag.withDefault(false),
 );
 
+const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
+  Flag.withSchema(PortSchema),
+  Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
+  Flag.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
+);
+
 export const pairCommand = Command.make("pair", {
   baseDir: baseDirFlag,
   scopes: authScopesFlag(AuthStandardClientScopes),
   ttl: ttlFlag,
   label: labelFlag,
   tailscale: tailscaleFlag,
+  tailscaleServePort: tailscaleServePortFlag,
   noRelay: noRelayFlag,
 }).pipe(
   Command.withDescription(
@@ -398,27 +607,25 @@ export const pairCommand = Command.make("pair", {
         pairingBaseUrl = relayEndpoint;
         notes.push(`Paired clients show this host as Relay · ${relayName(relayEndpoint)}.`);
       } else if (flags.tailscale) {
+        // Serve stays on after this command exits, so refuse before turning it on.
         const policy = yield* ManagedPolicy.ManagedPolicy.pipe(Effect.provide(ManagedPolicy.layer));
         if (!ManagedLimits.allowsRemoteClients(policy)) {
           return yield* ManagedLimits.refuseRemoteClients(
             policy,
-            "so this server cannot pair over Tailscale",
+            "so Tailscale Serve cannot be turned on",
           );
         }
-        const builtIn = yield* builtInTailnetBaseUrl(target, config);
-        if (Option.isNone(builtIn)) {
-          return yield* new BuiltInTailscaleNotReadyError({
-            devServer: target.state.devUrl !== undefined,
-          });
-        }
-        pairingBaseUrl = builtIn.value;
+        const resolved = yield* resolveTailscalePairingBase({
+          target,
+          servePort: flags.tailscaleServePort,
+        });
+        pairingBaseUrl = resolved.baseUrl;
+        notes.push(...resolved.notes);
       } else {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state);
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
-            target.state.devUrl === undefined
-              ? "This URL is only reachable from this machine. Restart the server with a reachable --host, or turn on built-in Tailscale with `supaterm tailscale on` and re-run with --tailscale."
-              : "This URL is only reachable from this machine. Restart the server with a reachable --host.",
+            "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
           );
         }
         if (target.variant === "dev" && target.state.devUrl === undefined) {

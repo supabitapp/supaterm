@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
   pendingOrder: null as object | null,
   dropBusy: false,
   holdingRows: false,
+  /** Rows a replay keeps held after the latest rows show. */
+  heldReplay: false,
   failedAction: null as string | null,
+  failedMessage: "Server rejected action",
   titleOutcome: null as ThreadTitleRegenerationOutcome | null,
   archivedRefreshes: [] as string[],
   onArchivedRefresh: undefined as (() => void) | undefined,
@@ -29,7 +32,7 @@ const state = vi.hoisted(() => ({
     environmentId: string;
     input: { threadId: string; orderKey?: string; snoozedUntil?: string; reason?: string };
   }[],
-  dialogs: [] as { onConfirm: () => void }[],
+  dialogs: [] as { onConfirm: () => void; onCancel?: () => void }[],
   alerts: [] as {
     title: string;
     buttons?: { text: string; onPress?: () => void }[];
@@ -59,7 +62,7 @@ vi.mock("expo-haptics", () => ({
 vi.mock("../../components/ui/Dialog", () => ({
   alert: (title: string, _message: string, buttons?: { text: string; onPress?: () => void }[]) =>
     state.alerts.push({ title, buttons }),
-  confirm: (dialog: { onConfirm: () => void }) => state.dialogs.push(dialog),
+  confirm: (dialog: { onConfirm: () => void; onCancel?: () => void }) => state.dialogs.push(dialog),
 }));
 vi.mock("../archive/useArchivedThreadSnapshots", () => ({
   refreshArchivedThreadsForEnvironment: (environmentId: string) => {
@@ -145,6 +148,9 @@ vi.mock("../../state/thread-order", () => ({
 }));
 vi.mock("../../state/threads", () => ({
   environmentThreadShells: { threadShellsAtom: "thread-shells", sideChatsAtom: () => "side-chats" },
+  showLatestThreadRows: () => {
+    state.holdingRows = state.heldReplay;
+  },
   steadyNavigationThreadShellsAtom: "thread-shells",
   steadyShellsHoldingAtom: "steady-shells-holding",
   threadEnvironment: {
@@ -164,6 +170,7 @@ vi.mock("../../state/threads", () => ({
         "reorderActive",
         "updateMetadata",
         "regenerateTitle",
+        "markUnread",
       ].map((action) => [
         action,
         async (request: {
@@ -171,12 +178,13 @@ vi.mock("../../state/threads", () => ({
           input: { threadId: string; orderKey?: string };
         }) => {
           state.requests.push({ action, ...request });
+          await state.heldActions.get(`${action}:${request.input.threadId}`);
           await state.heldActions.get(action);
           if (!state.scopes.get(request.environmentId)?.has(AuthOrchestrationOperateScope)) {
             return AsyncResult.failure(Cause.fail(new Error("Thread operation denied")));
           }
           if (action === state.failedAction)
-            return AsyncResult.failure(Cause.fail(new Error("Server rejected action")));
+            return AsyncResult.failure(Cause.fail(new Error(state.failedMessage)));
           state.afterRequest?.();
           return AsyncResult.success(
             action === "regenerateTitle"
@@ -224,12 +232,14 @@ const mutationCases = [
 beforeEach(() => {
   state.connectedEnvironmentIds = [primaryEnvironmentId, otherEnvironmentId];
   state.failedAction = null;
+  state.failedMessage = "Server rejected action";
   state.titleOutcome = null;
   state.archivedRefreshes = [];
   state.onArchivedRefresh = undefined;
   state.pendingOrder = null;
   state.dropBusy = false;
   state.holdingRows = false;
+  state.heldReplay = false;
   state.scopes = new Map([
     [primaryEnvironmentId, new Set([AuthOrchestrationOperateScope])],
     [otherEnvironmentId, new Set<string>()],
@@ -321,11 +331,13 @@ describe("pinned thread operation permissions", () => {
       }),
     ];
 
-    // Rows that wait to show can hold order keys the server has replaced.
+    // Held rows can carry order keys the server has replaced. A move shows the latest rows
+    // first, and waits while a replay still holds some back.
     state.holdingRows = true;
+    state.heldReplay = true;
     expect(await useThreadListActions().moveThread(moved, "up")).toBe(false);
     expect(state.requests).toEqual([]);
-    state.holdingRows = false;
+    state.heldReplay = false;
 
     expect(await useThreadListActions().moveThread(moved, "up")).toBe(true);
     expect(state.requests).toEqual([
@@ -527,5 +539,370 @@ describe("thread archive guard", () => {
     state.shells = [thread];
     expect(await useThreadListActions().archiveThread(makeThread())).toBe(false);
     expect(state.requests).toEqual([]);
+  });
+});
+
+describe("bulk thread actions", () => {
+  it("marks multiple threads Done with one bulk undo notice and only undoes still-current threads", async () => {
+    const actions = useThreadListActions();
+    const first = makeThread({
+      id: ThreadId.make("t-1"),
+      title: "First",
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "a",
+    });
+    const second = makeThread({
+      id: ThreadId.make("t-2"),
+      title: "Second",
+      snoozedUntil: "2099-01-01T09:00:00.000Z",
+    });
+
+    expect(await actions.markThreadsDone([first, second])).toBe(2);
+    const notice = readThreadUndoNotice();
+    expect(notice).toMatchObject({ action: "Done", count: 2 });
+
+    // Invalidating the first thread via another mark-done/reopen prevents bulk undo from reverting it.
+    await actions.reopenThread(first);
+    state.requests = [];
+    await notice!.undo();
+
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "reopen:t-2",
+      "snooze:t-2",
+    ]);
+    expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("snoozes and unpins multiple threads with bulk undo, skipping unauthorized environments", async () => {
+    const actions = useThreadListActions();
+    const allowedA = makeThread({
+      id: ThreadId.make("a"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "m",
+    });
+    const allowedB = makeThread({
+      id: ThreadId.make("b"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "n",
+    });
+    const denied = makeThread({
+      id: ThreadId.make("denied"),
+      environmentId: otherEnvironmentId,
+    });
+
+    expect(
+      await actions.snoozeThreads([allowedA, allowedB, denied], "2099-01-01T09:00:00.000Z"),
+    ).toBe(2);
+    expect(readThreadUndoNotice()).toMatchObject({ action: "Snoozed", count: 2 });
+    expect(state.alerts).toHaveLength(1);
+    await readThreadUndoNotice()!.undo();
+    expect(
+      state.requests
+        .filter(({ action }) => action === "unsnooze")
+        .map(({ input }) => input.threadId)
+        .toSorted(),
+    ).toEqual(["a", "b"]);
+
+    state.requests = [];
+    expect(await actions.unpinThreads([allowedA, allowedB])).toBe(2);
+    expect(readThreadUndoNotice()).toMatchObject({ action: "Unpinned", count: 2 });
+    await readThreadUndoNotice()!.undo();
+    expect(
+      state.requests
+        .filter(({ action }) => action === "pin")
+        .map(({ input }) => `${input.threadId}:${input.orderKey}`)
+        .toSorted(),
+    ).toEqual(["a:m", "b:n"]);
+  });
+
+  it("confirms bulk delete, rechecks permissions, clears drafts, and reports deleted keys", async () => {
+    const actions = useThreadListActions();
+    const first = makeThread({ id: ThreadId.make("d-1"), title: "One" });
+    const second = makeThread({
+      id: ThreadId.make("d-2"),
+      environmentId: otherEnvironmentId,
+      title: "Two",
+    });
+    const draft = { text: "unsent", attachments: [] };
+    appAtomRegistry.set(composerDraftsAtom, {
+      "primary:d-1": draft,
+      "other:d-2": draft,
+      "primary:keep": draft,
+    });
+
+    // Grant both environments when the dialog opens, then revoke one before confirming once.
+    state.scopes.get(otherEnvironmentId)!.add(AuthOrchestrationOperateScope);
+    let resolvePartialFinished: ((keys: ReadonlySet<string>) => void) | undefined;
+    const partialFinished = new Promise<ReadonlySet<string>>((resolve) => {
+      resolvePartialFinished = resolve;
+    });
+    let partialDeleted: ReadonlySet<string> | undefined;
+    actions.confirmDeleteThreads(
+      [first, second],
+      (keys) => {
+        partialDeleted = keys;
+      },
+      (keys) => resolvePartialFinished?.(keys),
+    );
+    const firstDialog = state.dialogs.at(-1);
+    expect(firstDialog?.onConfirm).toBeTypeOf("function");
+
+    state.scopes.get(otherEnvironmentId)!.clear();
+    firstDialog!.onConfirm();
+    const firstDeletedKeys = await partialFinished;
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "delete:d-1",
+    ]);
+    expect([...firstDeletedKeys]).toEqual(["primary:d-1"]);
+    expect([...(partialDeleted ?? [])]).toEqual(["primary:d-1"]);
+    expect(Object.keys(appAtomRegistry.get(composerDraftsAtom)).toSorted()).toEqual([
+      "other:d-2",
+      "primary:keep",
+    ]);
+
+    // All-denied confirmation releases the guard so a fresh confirmation dialog can retry.
+    state.requests = [];
+    const retryTarget = makeThread({ id: ThreadId.make("d-3"), title: "Three" });
+    appAtomRegistry.set(composerDraftsAtom, {
+      "primary:d-3": draft,
+      "primary:keep": draft,
+    });
+    let resolveDeniedFinished: ((keys: ReadonlySet<string>) => void) | undefined;
+    const deniedFinished = new Promise<ReadonlySet<string>>((resolve) => {
+      resolveDeniedFinished = resolve;
+    });
+    actions.confirmDeleteThreads([retryTarget], undefined, (keys) => resolveDeniedFinished?.(keys));
+    const deniedDialog = state.dialogs.at(-1);
+    state.scopes.get(primaryEnvironmentId)!.clear();
+    deniedDialog!.onConfirm();
+    expect([...(await deniedFinished)]).toEqual([]);
+    expect(state.requests).toEqual([]);
+
+    state.scopes.get(primaryEnvironmentId)!.add(AuthOrchestrationOperateScope);
+    let resolveRetryFinished: ((keys: ReadonlySet<string>) => void) | undefined;
+    const retryFinished = new Promise<ReadonlySet<string>>((resolve) => {
+      resolveRetryFinished = resolve;
+    });
+    actions.confirmDeleteThreads([retryTarget], undefined, (keys) => resolveRetryFinished?.(keys));
+    const retryDialog = state.dialogs.at(-1);
+    expect(retryDialog).not.toBe(deniedDialog);
+    retryDialog!.onConfirm();
+    const retryDeletedKeys = await retryFinished;
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "delete:d-3",
+    ]);
+    expect([...retryDeletedKeys]).toEqual(["primary:d-3"]);
+    expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toEqual(["primary:keep"]);
+  });
+
+  it("restores prior unexpired snooze timestamps when undoing bulk snooze", async () => {
+    const actions = useThreadListActions();
+    const priorSnooze = "2099-01-01T08:00:00.000Z";
+    const resnoozed = makeThread({
+      id: ThreadId.make("already-snoozed"),
+      snoozedUntil: priorSnooze,
+    });
+    const fresh = makeThread({ id: ThreadId.make("fresh") });
+
+    expect(await actions.snoozeThreads([resnoozed, fresh], "2099-01-02T09:00:00.000Z")).toBe(2);
+    state.requests = [];
+    await readThreadUndoNotice()!.undo();
+
+    expect(state.requests).toHaveLength(2);
+    expect(state.requests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: "snooze",
+          input: { threadId: resnoozed.id, snoozedUntil: priorSnooze },
+        }),
+        expect.objectContaining({
+          action: "unsnooze",
+          input: { threadId: fresh.id, reason: "user" },
+        }),
+      ]),
+    );
+  });
+
+  it("falls back to unsnooze when restoring a prior snooze fails as no longer in the future", async () => {
+    const actions = useThreadListActions();
+    const priorSnooze = "2099-01-01T08:00:00.000Z";
+    const resnoozed = makeThread({
+      id: ThreadId.make("expiring-snooze"),
+      snoozedUntil: priorSnooze,
+    });
+
+    expect(await actions.snoozeThreads([resnoozed], "2099-01-02T09:00:00.000Z")).toBe(1);
+    state.requests = [];
+    state.failedAction = "snooze";
+    state.failedMessage = `Thread ${resnoozed.id} snooze wake time ${priorSnooze} is not in the future.`;
+    await readThreadUndoNotice()!.undo();
+
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "snooze:expiring-snooze",
+      "unsnooze:expiring-snooze",
+    ]);
+    expect(state.alerts).toEqual([]);
+  });
+
+  it("skips already-unpinned live rows in unpinThreads and already-Done live rows in markThreadsDone", async () => {
+    const actions = useThreadListActions();
+    const stalePinned = makeThread({
+      id: ThreadId.make("already-unpinned"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "a",
+    });
+    const stillPinned = makeThread({
+      id: ThreadId.make("still-pinned"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "b",
+    });
+    state.shells = [{ ...stalePinned, pinnedAt: null, pinOrderKey: null }, stillPinned];
+
+    expect(await actions.unpinThreads([stalePinned, stillPinned])).toBe(1);
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "unpin:still-pinned",
+    ]);
+    state.requests = [];
+    await readThreadUndoNotice()!.undo();
+    expect(state.requests).toEqual([
+      expect.objectContaining({
+        action: "pin",
+        input: { threadId: "still-pinned", orderKey: "b" },
+      }),
+    ]);
+
+    state.requests = [];
+    const open = makeThread({ id: ThreadId.make("u-1") });
+    const staleActive = makeThread({ id: ThreadId.make("s-1") });
+    const liveDoneAndSnoozed = makeThread({
+      id: ThreadId.make("s-1"),
+      doneOverride: "done",
+      doneAt: "2026-09-02T00:00:00.000Z",
+      snoozedUntil: "2099-01-01T09:00:00.000Z",
+    });
+    state.shells = [open, liveDoneAndSnoozed];
+    expect(await actions.markThreadsDone([open, staleActive])).toBe(1);
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "markDone:u-1",
+    ]);
+    state.requests = [];
+    await readThreadUndoNotice()!.undo();
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "reopen:u-1",
+    ]);
+
+    state.requests = [];
+    expect(await actions.markThreadsDone([staleActive])).toBe(0);
+    expect(state.requests).toEqual([]);
+    expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("preserves newer undo notices when an older batch finishes late and retires conflicting unpin claims on snooze", async () => {
+    const actions = useThreadListActions();
+    const threadA = makeThread({
+      id: ThreadId.make("race-a"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "a",
+    });
+    const threadB = makeThread({
+      id: ThreadId.make("race-b"),
+      pinnedAt: "2026-09-02T00:00:00.000Z",
+      pinOrderKey: "b",
+    });
+    const threadC = makeThread({ id: ThreadId.make("race-c") });
+
+    // 1. Slow older unpin batch must not replace a newer snooze notice.
+    let releaseSlowUnpin: (() => void) | undefined;
+    state.heldActions.set(
+      "unpin:race-b",
+      new Promise<void>((resolve) => {
+        releaseSlowUnpin = resolve;
+      }),
+    );
+    const slowUnpin = actions.unpinThreads([threadA, threadB]);
+    expect(await actions.snoozeThread(threadC, "2099-01-01T09:00:00.000Z")).toBe(true);
+    expect(readThreadUndoNotice()?.action).toBe("Snoozed");
+
+    releaseSlowUnpin!();
+    expect(await slowUnpin).toBe(2);
+    expect(readThreadUndoNotice()?.action).toBe("Snoozed");
+    dismissThreadUndoNotice();
+    state.heldActions.clear();
+
+    // 2. Bulk snooze on A + C (with C still pending) retires A's Unpin claim while keeping B undoable.
+    expect(await actions.unpinThreads([threadA, threadB])).toBe(2);
+    const unpinNotice = readThreadUndoNotice();
+    expect(unpinNotice).toMatchObject({ action: "Unpinned", count: 2 });
+
+    let releaseSlowSnooze: (() => void) | undefined;
+    state.heldActions.set(
+      "snooze:race-c",
+      new Promise<void>((resolve) => {
+        releaseSlowSnooze = resolve;
+      }),
+    );
+    const pendingSnooze = actions.snoozeThreads([threadA, threadC], "2099-01-01T09:00:00.000Z");
+    state.requests = [];
+    await unpinNotice!.undo();
+    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
+      "pin:race-b",
+    ]);
+
+    releaseSlowSnooze!();
+    expect(await pendingSnooze).toBe(2);
+  });
+
+  it("checks permissions and reports failures in markThreadsUnread", async () => {
+    const actions = useThreadListActions();
+    const completedRun = {
+      runId: RunId.make("run-done"),
+      status: "completed" as const,
+      requestedAt: "2026-06-01T23:50:00.000Z",
+      startedAt: "2026-06-01T23:50:00.000Z",
+      completedAt: "2026-06-01T23:55:00.000Z",
+      assistantMessageId: null,
+    };
+    const allowed = makeThread({ id: ThreadId.make("ok"), latestRun: completedRun });
+    const denied = makeThread({
+      id: ThreadId.make("denied"),
+      environmentId: otherEnvironmentId,
+      latestRun: completedRun,
+    });
+
+    expect(await actions.markThreadsUnread([allowed, denied])).toBe(1);
+    expect(state.requests).toEqual([
+      expect.objectContaining({ action: "markUnread", input: { threadId: allowed.id } }),
+    ]);
+    expect(state.alerts.at(-1)?.title).toBe("Could not mark thread unread");
+
+    state.alerts = [];
+    state.failedAction = "markUnread";
+    expect(await actions.markThreadsUnread([allowed])).toBe(0);
+    expect(state.alerts.at(-1)?.title).toBe("Could not mark thread unread");
+  });
+
+  it("ignores concurrent bulk delete while confirmation or deletion is in flight", async () => {
+    const actions = useThreadListActions();
+    const first = makeThread({ id: ThreadId.make("dup-1"), title: "One" });
+
+    let finishedCount = 0;
+    actions.confirmDeleteThreads([first], undefined, () => {
+      finishedCount += 1;
+    });
+    expect(state.dialogs).toHaveLength(1);
+
+    // Second invocation while first dialog is open is ignored without opening another dialog.
+    actions.confirmDeleteThreads([first], undefined, () => {
+      finishedCount += 1;
+    });
+    expect(state.dialogs).toHaveLength(1);
+    expect(finishedCount).toBe(1);
+
+    // Cancelling releases the guard so a subsequent delete opens cleanly.
+    state.dialogs[0]?.onCancel?.();
+    expect(finishedCount).toBe(2);
+
+    actions.confirmDeleteThreads([first]);
+    expect(state.dialogs).toHaveLength(2);
   });
 });

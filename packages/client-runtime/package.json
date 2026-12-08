@@ -463,6 +463,10 @@
       "types": "./src/state/threadGrouping.ts",
       "default": "./src/state/threadGrouping.ts"
     },
+    "./state/thread-selection": {
+      "types": "./src/state/threadSelection.ts",
+      "default": "./src/state/threadSelection.ts"
+    },
     "./state/side-chats": {
       "types": "./src/state/sideChats.ts",
       "default": "./src/state/sideChats.ts"
@@ -587,6 +591,10 @@
       "types": "./src/device/phoneViewer.ts",
       "default": "./src/device/phoneViewer.ts"
     },
+    "./device/model-scene": {
+      "types": "./src/device/modelScene.ts",
+      "default": "./src/device/modelScene.ts"
+    },
     "./device/phone-interaction": {
       "types": "./src/device/phoneInteraction.ts",
       "default": "./src/device/phoneInteraction.ts"
@@ -646,14 +654,6 @@
     "./relay": {
       "types": "./src/relay/gateway.ts",
       "default": "./src/relay/gateway.ts"
-    },
-    "./tailnet/view": {
-      "types": "./src/tailnet/view.ts",
-      "default": "./src/tailnet/view.ts"
-    },
-    "./tailnet/atoms": {
-      "types": "./src/tailnet/atoms.ts",
-      "default": "./src/tailnet/atoms.ts"
     },
     "./source-control-clients": {
       "types": "./src/sourceControlClients.ts",

@@ -87,7 +87,11 @@ export function DaysField({
             if (!cancelling.current) commit(field);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
+            if (event.nativeEvent.isComposing || event.keyCode === 229) {
+              // Base UI's Escape dismiss skips isComposing, not a bare keyCode 229 from an IME.
+              if (event.key === "Escape") event.stopPropagation();
+              return;
+            }
             if (event.key === "Enter") resyncInput(event.currentTarget);
             if (event.key === "Escape" && field.dirty) {
               // An unhandled Escape closes the settings page, and the blur that follows would save.

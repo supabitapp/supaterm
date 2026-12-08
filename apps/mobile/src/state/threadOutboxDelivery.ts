@@ -1,4 +1,5 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { trimMessageText } from "@supaterm/shared/model";
 import * as Dialog from "../components/ui/Dialog";
 import { startAcknowledgedThreadMessageCleanup } from "./acknowledgedThreadMessageCleanup";
 import type {
@@ -1316,7 +1317,7 @@ export function createThreadOutboxDelivery(): {
         createdAt: queuedMessage.createdAt,
         titleText: queuedMessage.text,
         ...serializeComposerMessageForServer(
-          queuedMessage.text.trim(),
+          trimMessageText(queuedMessage.text),
           uploadedComposerContext(
             queuedMessage.context,
             queuedMessage.attachments,

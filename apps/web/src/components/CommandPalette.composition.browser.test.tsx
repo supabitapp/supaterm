@@ -102,7 +102,6 @@ vi.mock("../state/use-atom-query-runner", () => ({
         ? scopes.lookupRepository
         : async () => ({ _tag: "Success", value: { folders: [] } }),
 }));
-vi.mock("./CommandPaletteTailnetItems", () => ({ useCommandPaletteTailnetItems: () => [] }));
 vi.mock("../state/environments", async (original) => ({
   ...(await original<typeof import("../state/environments")>()),
   useEnvironments: () => ({
