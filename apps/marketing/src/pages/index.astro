@@ -84,7 +84,7 @@ const screenshot = await getImage({
         </div>
         <CommandLine class="hero-brew" command="brew install supaterm" data-rise style="--d:400ms" />
         <div class="hero-mobile">
-          <p class="eyebrow">Available on mobile</p>
+          <p class="hero-mobile-label">Keep your agents moving from your phone</p>
           <StoreBadges class="hero-stores" />
         </div>
         <div class="hero-source-links" data-rise style="--d:400ms">
@@ -362,8 +362,11 @@ const screenshot = await getImage({
     gap: 12px;
   }
 
-  .hero-mobile .eyebrow {
+  .hero-mobile-label {
     color: var(--fg-muted);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   .hero-stores {
@@ -517,9 +520,13 @@ const screenshot = await getImage({
     .hf-muse     { display: none; }
   }
 
+  /* Phones have no room beside the store badges, so these would cover them. */
+  @media (max-width: 479px) {
+    .hf-grok, .hf-cursor { display: none; }
+  }
+
   @media (max-width: 374px) {
-    .hf-opencode, .hf-antigravity, .hf-grok, .hf-cursor { --s: 48px; }
-    .hf-grok, .hf-cursor { --y: 580px; }
+    .hf-opencode, .hf-antigravity { --s: 48px; }
   }
 
   .hero-preview {
