@@ -7878,6 +7878,7 @@
   "b57c98da94af259e": "Thread loslösen",
   "2d8ddf92810b7fc5": "Thread anheften",
   "d35dab2fc09121a6": "Thread wieder öffnen",
+  "f1891d2375e247bc": "Stoppen und Thread als erledigt markieren",
   "3526c9cdd10e0dea": "Thread als erledigt markieren",
   "b4ed06cfd051c3f4": "Thread wecken",
   "05c1a270adf3cba8": "Zurückstellen",
@@ -19493,6 +19494,10 @@
   "437cb4b5ea2420b8": "Hilfe",
   "055ee2b070db4f97": "Feedback senden",
   "eca431b6944ea91a": "Quellcode auf GitHub ansehen",
+  "8b0b990debc7e767": "Klicke erneut, um den Thread zu stoppen und als erledigt zu markieren",
+  "e9c705f6154287aa": "Stoppen und als erledigt markieren bestätigen",
+  "aa8cdb7b9cbc9b86": "Fertig",
+  "256f47ca1fd3957c": "Bestätigen",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19657,8 +19662,6 @@
   "4fca00950ff1db87": "Titel wird neu generiert",
   "6bf3499c98fc67f2": "Aufgeweckt",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",
-  "f972e01251df070d": "Thread als erledigt markieren",
-  "aa8cdb7b9cbc9b86": "Fertig",
   "9d14318bef18c909": [
     [
       "count",

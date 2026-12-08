@@ -103,4 +103,19 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
+
+  it("offers Stop and mark as Done for an in-progress run only to clients that can stop it", () => {
+    const ids = buildThreadActionMenuItems({ ...baseState, runBlocksDone: true }).map(
+      (item) => item.id,
+    );
+    expect(ids).toContain("stop-and-mark-done");
+    expect(ids).not.toContain("mark-done");
+    const triageOnly = buildThreadActionMenuItems({
+      ...baseState,
+      runBlocksDone: true,
+      canOperate: false,
+      canTriage: true,
+    });
+    expect(triageOnly.find((item) => item.id === "stop-and-mark-done")?.disabled).toBe(true);
+  });
 });

@@ -11,7 +11,11 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { presentThreadShell, resolveThreadWorkingStartedAt } from "./models.ts";
+import {
+  presentThreadShell,
+  resolveThreadWorkingStartedAt,
+  threadRuntimeBlocksDone,
+} from "./models.ts";
 import { v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { deriveLatestThreadRun, deriveThreadRuntime } from "./threadExecution.ts";
 import { isThreadWorking } from "./threadInbox.ts";
@@ -73,6 +77,27 @@ describe("V2 client presentation", () => {
     expect(shell.runtime).toMatchObject({ status: expected, activeRunId: null });
     expect(shell.pendingBackgroundTasks).toEqual(pendingBackgroundTasks);
   });
+
+  it.each([
+    { status: "running", activeRunId: "run-active", kinds: [], expected: true },
+    { status: "waiting", activeRunId: null, kinds: [], expected: true },
+    { status: "queued", activeRunId: "run-active", kinds: [], expected: true },
+    { status: "queued", activeRunId: null, kinds: [], expected: false },
+    { status: "completed", activeRunId: null, kinds: ["subagent"], expected: false },
+    { status: "interrupted", activeRunId: null, kinds: [], expected: false },
+  ] as const)(
+    "blocks Done until Stop for a $status run with $kinds background work: $expected",
+    ({ status, activeRunId, kinds, expected }) => {
+      const shell = presentThreadShell(environmentId, {
+        ...v2ThreadShell,
+        latestRunId: RunId.make("run-latest"),
+        activeRunId: activeRunId === null ? null : RunId.make(activeRunId),
+        status,
+        pendingBackgroundTasks: kinds.map((kind, index) => ({ taskId: `bg-${index}`, kind })),
+      });
+      expect(threadRuntimeBlocksDone(shell.runtime)).toBe(expected);
+    },
+  );
 
   it("keeps a failed latest run failed while background tasks are still pending", () => {
     const shell = presentThreadShell(environmentId, {

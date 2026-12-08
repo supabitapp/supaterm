@@ -7819,6 +7819,7 @@
   "b57c98da94af259e": "Lossa tråd",
   "2d8ddf92810b7fc5": "Fäst tråd",
   "d35dab2fc09121a6": "Öppna tråden igen",
+  "f1891d2375e247bc": "Stoppa och markera tråden som klar",
   "3526c9cdd10e0dea": "Markera tråden som klar",
   "b4ed06cfd051c3f4": "Väck tråd",
   "05c1a270adf3cba8": "Snooza",
@@ -19360,6 +19361,10 @@
   "437cb4b5ea2420b8": "Hjälp",
   "055ee2b070db4f97": "Skicka feedback",
   "eca431b6944ea91a": "Visa källkoden på GitHub",
+  "8b0b990debc7e767": "Klicka igen för att stoppa tråden och markera den som klar",
+  "e9c705f6154287aa": "Bekräfta stopp och markera som klar",
+  "aa8cdb7b9cbc9b86": "Klar",
+  "256f47ca1fd3957c": "Bekräfta",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19523,8 +19528,6 @@
   "4fca00950ff1db87": "Genererar om titeln",
   "6bf3499c98fc67f2": "Väckt",
   "4851fe12e61ec84b": "Stäng aviseringen Väckt",
-  "f972e01251df070d": "Markera tråden som klar",
-  "aa8cdb7b9cbc9b86": "Klar",
   "9d14318bef18c909": [
     [
       "count",

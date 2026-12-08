@@ -1,6 +1,9 @@
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 import type * as DateTime from "effect/DateTime";
-import { delegatedChildIsWorking } from "@supaterm/client-runtime/state/models";
+import {
+  delegatedChildIsWorking,
+  threadRuntimeBlocksDone,
+} from "@supaterm/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -462,6 +465,15 @@ export function waitForThreadShell(ref: ScopedThreadRef, timeoutMs = 5_000): Pro
     registry: appAtomRegistry,
     atom: environmentThreadShells.threadShellAtom(ref),
     predicate: (thread) => thread !== null,
+    timeoutMs,
+  });
+}
+
+export function waitForThreadToStop(ref: ScopedThreadRef, timeoutMs: number): Promise<boolean> {
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentThreadShells.threadShellAtom(ref),
+    predicate: (thread) => thread === null || !threadRuntimeBlocksDone(thread.runtime),
     timeoutMs,
   });
 }

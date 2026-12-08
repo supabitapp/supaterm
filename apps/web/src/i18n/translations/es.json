@@ -7840,6 +7840,7 @@
   "b57c98da94af259e": "Desfijar hilo",
   "2d8ddf92810b7fc5": "Fijar hilo",
   "d35dab2fc09121a6": "Reabrir hilo",
+  "f1891d2375e247bc": "Detener y marcar hilo como terminado",
   "3526c9cdd10e0dea": "Marcar hilo como terminado",
   "b4ed06cfd051c3f4": "Reactivar hilo",
   "05c1a270adf3cba8": "Posponer",
@@ -19442,6 +19443,10 @@
   "437cb4b5ea2420b8": "Ayuda",
   "055ee2b070db4f97": "Enviar comentarios",
   "eca431b6944ea91a": "Ver el código fuente en GitHub",
+  "8b0b990debc7e767": "Haz clic de nuevo para detener el hilo y marcarlo como terminado",
+  "e9c705f6154287aa": "Confirmar detener y marcar como terminado",
+  "aa8cdb7b9cbc9b86": "Listo",
+  "256f47ca1fd3957c": "Confirmar",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19606,8 +19611,6 @@
   "4fca00950ff1db87": "Regenerando título",
   "6bf3499c98fc67f2": "Reactivado",
   "4851fe12e61ec84b": "Descartar notificación de reactivación",
-  "f972e01251df070d": "Marcar hilo como terminado",
-  "aa8cdb7b9cbc9b86": "Listo",
   "9d14318bef18c909": [
     [
       "count",

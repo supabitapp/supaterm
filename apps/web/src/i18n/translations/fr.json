@@ -7873,6 +7873,7 @@
   "b57c98da94af259e": "Désépingler le fil",
   "2d8ddf92810b7fc5": "Épingler le fil",
   "d35dab2fc09121a6": "Rouvrir le fil",
+  "f1891d2375e247bc": "Arrêter et marquer le fil comme terminé",
   "3526c9cdd10e0dea": "Marquer le fil comme terminé",
   "b4ed06cfd051c3f4": "Réveiller le fil",
   "05c1a270adf3cba8": "Reporter",
@@ -19525,6 +19526,10 @@
   "437cb4b5ea2420b8": "Aide",
   "055ee2b070db4f97": "Envoyer des commentaires",
   "eca431b6944ea91a": "Voir le code source sur GitHub",
+  "8b0b990debc7e767": "Cliquez à nouveau pour arrêter le fil et le marquer comme terminé",
+  "e9c705f6154287aa": "Confirmer l’arrêt et le marquage comme terminé",
+  "aa8cdb7b9cbc9b86": "Terminé",
+  "256f47ca1fd3957c": "Confirmer",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -19689,8 +19694,6 @@
   "4fca00950ff1db87": "Régénération du titre",
   "6bf3499c98fc67f2": "Réveillé",
   "4851fe12e61ec84b": "Ignorer la notification Réveillé",
-  "f972e01251df070d": "Marquer le fil comme terminé",
-  "aa8cdb7b9cbc9b86": "Terminé",
   "9d14318bef18c909": [
     [
       "count",
