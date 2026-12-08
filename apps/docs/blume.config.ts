@@ -13,7 +13,6 @@ export default defineConfig({
     tabs: [
       { label: "Docs", path: "/" },
       { label: "Download", path: "/download", href: "https://supaterm.com/download" },
-      { label: "Studio", path: "/studio", href: "https://supaterm.com/studio" },
       {
         label: "Changelog",
         path: "/changelog",
