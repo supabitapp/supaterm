@@ -915,6 +915,39 @@ describe("Working shelf", () => {
         ).toEqual(["Project web on Machine local", "Project web on Machine remote"]);
       });
 
+      it("lets a pinned thread join a pinned group whose next member is not pinned", () => {
+        // A pinned member pulls its group into Pinned, so g2 shows there without a pin key.
+        const pinnedGroup: readonly SidebarListItem[] = [
+          marker("pinned-header"),
+          row("p", "pinned"),
+          { kind: "thread-group", key: "heading:G", section: "pinned", threadGroup: "G" },
+          { kind: "thread", key: "g1", section: "pinned", threadGroup: "G" },
+          { kind: "thread", key: "g2", section: "pinned", threadGroup: "G" },
+          marker("pinned-divider"),
+          marker("done-header"),
+        ];
+        const target = resolveSidebarDropTarget(pinnedGroup, "p", "g1")!;
+        expect(target.threadGroup).toBe("G");
+        const plan = planSidebarThreadDrop({
+          activeKey: "p",
+          activeSection: "pinned",
+          target,
+          pinnedOrder: ["p", "g1", "g2"],
+          activeOrder: [],
+          pinnedKeysById: new Map([
+            ["p", "a"],
+            ["g1", "c"],
+            ["g2", null],
+          ]),
+          activeKeysById: new Map(),
+          reorderableKeys: new Set(["p", "g1", "g2"]),
+        });
+        expect(plan.kind).toBe("reorder-pinned");
+        const assignments = plan.kind === "reorder-pinned" ? plan.assignments : [];
+        expect(assignments.map(({ id }) => id)).toEqual(["p"]);
+        expect(assignments[0]!.orderKey > "c").toBe(true);
+      });
+
       it("moves a group as one block, past another group and never into it", () => {
         expect(resolveSidebarDropTarget(grouped, "heading:G", "s1")).toBeNull();
         const target = resolveSidebarDropTarget(grouped, "heading:G", "heading:H")!;

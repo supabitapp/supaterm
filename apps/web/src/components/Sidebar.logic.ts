@@ -585,7 +585,9 @@ function orderKeysWithin(
 ): string[] | null {
   const keyOf = (id: string | null) => (id === null ? null : (keysById.get(id) ?? undefined));
   const before = keyOf(bounds.before);
-  const after = keyOf(bounds.after);
+  // A keyless row sorts after every keyed row, so it bounds nothing from above.
+  const after =
+    bounds.after !== null && keysById.get(bounds.after) === null ? null : keyOf(bounds.after);
   if (before === undefined || after === undefined) return null;
   const taken = new Set(keysById.values());
   // Leave space above the first Active row for future returns.
