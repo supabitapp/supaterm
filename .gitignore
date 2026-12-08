@@ -48,3 +48,4 @@ native/**/target/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+.wrangler/

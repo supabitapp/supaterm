@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "blume dev",
     "build": "blume build",
-    "check": "blume check",
     "validate": "blume validate"
   },
   "dependencies": {

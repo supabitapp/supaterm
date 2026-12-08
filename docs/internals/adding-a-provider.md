@@ -125,6 +125,7 @@ A provider lives in its own `packages/provider-<name>` package, with
   constant in the driver. A version that is not plain `X.Y.Z` needs the policy's `versionPattern`.
 - **Client registration:** the client definition in the web and mobile provider registries, and
   settings search terms. Clients draw the package icon; do not add a per-driver icon branch.
-- **Docs:** a `docs/user/providers-<name>.md` guide in the product's voice, a row in the
+- **Docs:** a `docs/user/providers-<name>.md` guide in the product's voice listed under Providers in
+  `apps/docs/sidebar.ts`, a row in the
   [install](../user/install.md#providers) table, and any provider difference that changes the
   [permission modes](../user/permission-modes.md) page.

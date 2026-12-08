@@ -12,7 +12,7 @@ launch Supaterm and configure providers afterwards.
 
 Use Node.js 24 and the Mise-managed project tools. Get the source from
 [supabitapp/supaterm](https://github.com/supabitapp/supaterm), install Mise using the
-[development runbook](../operations/development.md#first-checkout),
+[development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/development.md#first-checkout),
 and run these commands from the repository root:
 
 ```bash
@@ -23,7 +23,7 @@ mise exec -- vp run dev
 ```
 
 Open the pairing URL printed by the dev runner to connect the web app.
-See [development](../operations/development.md) for desktop and mobile builds.
+See [development](https://github.com/supabitapp/supaterm/blob/main/docs/operations/development.md) for desktop and mobile builds.
 
 On Windows, in PowerShell, install the packaged command line with:
 

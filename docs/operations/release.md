@@ -154,11 +154,11 @@ independent from the shared Release App installation.
 
 ## Cloudflare hosting
 
-Cloudflare Workers serves the marketing site and hosted web client. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`.
+Cloudflare Workers serves the marketing site and hosted web client. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
 
 The release workflow builds static assets while desktop jobs run and uploads them as GitHub artifacts. Deployment starts only after the GitHub Release succeeds. Stable releases update `latest.app.supaterm.com`; nightly releases update `nightly.app.supaterm.com`.
 
-The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `docs/user/` and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
+The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `apps/docs`, `docs/user/`, and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
 
 `app.supaterm.com` routes requests to the selected channel. Visiting `/__supaterm/channel?channel=latest` or `/__supaterm/channel?channel=nightly` saves the `supaterm_web_channel` cookie and redirects to the app root. Builds receive the release version through `APP_VERSION` and the channel through `VITE_HOSTED_APP_CHANNEL`.
 

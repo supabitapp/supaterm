@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - apps/marketing/**
+      - apps/docs/**
       - docs/user/**
       - scripts/install.sh
       - scripts/install.ps1
@@ -44,6 +45,14 @@ jobs:
         run: mise exec -- vp install --filter=@supaterm/marketing...
       - name: Build site
         run: vp run --filter @supaterm/marketing build
+      # The docs app keeps its own lockfile outside the workspace.
+      - name: Build docs
+        working-directory: apps/docs
+        run: |
+          pnpm install --frozen-lockfile --ignore-workspace
+          pnpm exec blume build
+      - name: Stage docs under /docs
+        run: node apps/docs/scripts/stage.ts apps/marketing/dist
       - name: Stage site
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
