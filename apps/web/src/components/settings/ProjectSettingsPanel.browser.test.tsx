@@ -432,35 +432,42 @@ describe("project settings permissions", () => {
     expect(screen.router.state.location.href).toBe(initialHref);
   });
 
-  it("moves a draft on the removed checkout to a remaining checkout of the group", async () => {
+  it("moves every draft on the removed checkout to a remaining checkout of the group", async () => {
     setup();
     const draftId = DraftId.make("draft-handed-off");
+    const groupDraftId = DraftId.make("draft-group");
     const [primaryProject, remoteProject] = state.projects;
     const drafts = useComposerDraftStore.getState();
-    drafts.setLogicalProjectDraftThreadId(
-      "github.com/example/shared-repo",
-      scopeProjectRef(primaryId, primaryProject!.id),
-      draftId,
-    );
-    // "Add to another machine" hands the open draft to the new checkout this way.
-    drafts.setDraftThreadContext(draftId, {
-      projectRef: scopeProjectRef(remoteId, remoteProject!.id),
-      environmentSelection: "manual",
-      loadBalancedEnvironmentId: null,
-    });
-    drafts.setPrompt(draftId, "keep this prompt");
+    for (const [id, group] of [
+      [draftId, undefined],
+      [groupDraftId, { id: "group-1", name: "Release" }],
+    ] as const) {
+      drafts.setLogicalProjectDraftThreadId(
+        "github.com/example/shared-repo",
+        scopeProjectRef(primaryId, primaryProject!.id),
+        id,
+        group ? { group } : undefined,
+      );
+      // "Add to another machine" hands the open draft to the new checkout this way.
+      drafts.setDraftThreadContext(id, {
+        projectRef: scopeProjectRef(remoteId, remoteProject!.id),
+        environmentSelection: "manual",
+        loadBalancedEnvironmentId: null,
+      });
+      drafts.setPrompt(id, `keep ${id}`);
+    }
     await using screen = await mountPanel();
 
     await userEvent.click(removeCheckout(screen, "/work/remote"));
     await vi.waitFor(() => expect(state.releaseUploads).toHaveBeenCalledOnce());
 
-    expect(useComposerDraftStore.getState().getDraftSession(draftId)).toMatchObject({
-      environmentId: primaryId,
-      projectId: primaryProject!.id,
-    });
-    expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt).toBe(
-      "keep this prompt",
-    );
+    for (const id of [draftId, groupDraftId]) {
+      expect(useComposerDraftStore.getState().getDraftSession(id)).toMatchObject({
+        environmentId: primaryId,
+        projectId: primaryProject!.id,
+      });
+      expect(useComposerDraftStore.getState().getComposerDraft(id)?.prompt).toBe(`keep ${id}`);
+    }
   });
 
   it("rechecks every removal target after confirmation before deleting or clearing drafts", async () => {
