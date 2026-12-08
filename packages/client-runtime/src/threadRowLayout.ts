@@ -30,17 +30,17 @@ export const SIDEBAR_ROW_ITEMS = [
 ] as const;
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
-export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
+export type SidebarRowItemForm = "wide" | "compact" | "name" | "truncate" | "wrap";
 
 /**
  * Items with more than one look; the first form is the default. Environment and branch show as
- * icon and name ("wide") or icon only ("compact"); the title stays on one line ("truncate") or
- * wraps onto a second ("wrap").
+ * icon and name ("wide") or icon only ("compact"), and branch also as name only ("name"); the
+ * title stays on one line ("truncate") or wraps onto a second ("wrap").
  */
 const SIDEBAR_ROW_ITEM_FORMS: Partial<Record<SidebarRowItemId, ReadonlyArray<SidebarRowItemForm>>> =
   {
     environment: ["wide", "compact"],
-    branch: ["wide", "compact"],
+    branch: ["wide", "compact", "name"],
     title: ["truncate", "wrap"],
   };
 

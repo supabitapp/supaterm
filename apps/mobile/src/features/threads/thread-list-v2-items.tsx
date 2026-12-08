@@ -2170,11 +2170,13 @@ export function threadRowItemNode(
     case "branch":
       return content.branch ? (
         <View className="min-w-0 flex-row items-center gap-1">
-          <SymbolView
-            name="arrow.triangle.branch"
-            size={metrics.machineIconSize}
-            tintColorClassName={tone.icon}
-          />
+          {token.form === "name" ? null : (
+            <SymbolView
+              name="arrow.triangle.branch"
+              size={metrics.machineIconSize}
+              tintColorClassName={tone.icon}
+            />
+          )}
           {token.form === "compact" ? null : (
             <Text
               className={cn("shrink text-xs", tone.text)}
