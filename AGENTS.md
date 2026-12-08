@@ -150,7 +150,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 - A local reason the code can't show goes in a short nearby code comment. Use an internal doc when the reasoning crosses boundaries or needs context the code cannot carry well. Link to the relevant source instead of copying it.
 - When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behavior. A new internal page needs a distinct, durable reason to exist.
 - `docs/user/` helps users accomplish tasks. Give each major feature a concise section explaining what it does, how to start, and anything unintuitive. A settings path is useful; descriptions of visible buttons, icons, layouts, animations, or every UI state are not. Before adding text, ask what task or decision it helps the user with.
-- `docs/user/` is published at supaterm.com/docs. Each page starts with its `# Title`, and its first paragraph becomes the page description, so keep that paragraph a plain summary.
+- `docs/user/` is published at supaterm.com/docs by `apps/docs`. Each page starts with its `# Title`, and its first paragraph becomes the page description, so keep that paragraph a plain summary. List a new page in `apps/docs/sidebar.ts`; the docs build fails on a page missing from it.
 - Keep user docs in the shipped product's voice, without implementation details or contributor tooling. Update the relevant feature section when how to use it changes. A UI tweak does not need a documentation entry, and a new control does not need its own page.
 - `docs/operations/` holds maintainer setup, release, and debugging procedures. Keep instructions for operating an installed Supaterm server in the user guides.
 
@@ -169,7 +169,7 @@ Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/
 ## Where code lives
 
 - `apps/server` - WebSocket, orchestration, providers, checkpointing. Effect-heavy: read [Effect services](docs/internals/effect-services.md) before adding server code, and use the [Effect skill](.agents/skills/effect-ts/SKILL.md) for the Effect library itself. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links as needed. Search `node_modules/effect/src` for APIs and concepts the guide does not cover.
-- `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/mobile` is React Native, `apps/marketing` is the site.
+- `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/mobile` is React Native, `apps/marketing` is the site, and `apps/docs` builds the user docs with Blume. `apps/docs` sits outside the pnpm workspace with its own lockfile; install it with `pnpm install --ignore-workspace` there.
 - `packages/contracts` - Effect/Schema contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
 - `packages/client-runtime` - client code shared by web and mobile.

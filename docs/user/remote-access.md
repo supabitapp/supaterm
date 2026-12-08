@@ -309,7 +309,7 @@ Linux it can reuse a connection you signed in to in a terminal instead: turn on
 connection sharing for the host in `~/.ssh/config`, run `ssh <alias>`, then
 connect. When that connection closes, sign in again in a terminal and retry.
 
-```sshconfig
+```ssh-config
 Host <alias>
   ControlMaster auto
   ControlPath ~/.ssh/cm-%C

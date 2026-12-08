@@ -349,6 +349,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  docs:
+    name: Docs
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Test docs sources
+        run: vp test run apps/docs
+
+      # The docs app keeps its own lockfile outside the workspace.
+      - name: Build docs
+        working-directory: apps/docs
+        run: |
+          pnpm install --frozen-lockfile --ignore-workspace
+          pnpm exec blume build
+          pnpm exec blume validate
+
+      - name: Stage docs
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          node apps/docs/scripts/stage.ts "$RUNNER_TEMP/site"
+
   # Split out of Check and Test: both paid ~7-9s to install a Rust toolchain
   # for checks that take under 3s, on the critical path of every PR.
   rust:
@@ -566,6 +597,7 @@ jobs:
         test_web,
         test_mobile,
         test_server,
+        docs,
         rust,
         go,
         mobile_native_changes,
