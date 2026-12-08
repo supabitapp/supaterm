@@ -10,7 +10,6 @@ export default defineConfig({
   deployment: { site: "https://supaterm.com", base: "/docs" },
   github: { owner: "supabitapp", repo: "supaterm", branch: "main", dir: "apps/docs" },
   navigation: {
-    actions: [{ label: "Download", href: "https://supaterm.com/download/" }],
     sidebar: {
       display: "group",
       items: ["index", ...SIDEBAR],
