@@ -236,18 +236,20 @@ export function evaluatePullRequestWatch(
   let checksAwaitedSince =
     unannounced.length > 0
       ? (awaitedBefore ?? DateTime.formatIso(DateTime.makeUnsafe(now)))
-      : checks.length === 0 || unread
+      : checks.length === 0
         ? awaitedBefore
-        : null;
+        : unread && !headMoved && !hasOtherPendingChecks
+          ? (watch.checksAwaitedSince ?? null)
+          : null;
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
-  // A run seen queued is news even when another read is unavailable.
-  if ((!unread || unannounced.length > 0) && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
+  // A run seen queued is news even when another read is unavailable, and a kept clock still ends.
+  if ((!unread || checks.length > 0) && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
     const minutes = Math.round(awaitedMs / 60_000);
     if (unannounced.length > 0) {
       changes.push({ kind: "checks-not-started", minutes, checks: unannounced });
       notStartedAnnounced = [...notStartedAnnounced, ...unannounced.map(notStartedKey)];
       owedChecks = [...new Set([...owedChecks, ...unannounced.map((check) => check.name)])];
-    } else if (detail.capabilities.checksAlwaysReport === true) {
+    } else if (!unread && detail.capabilities.checksAlwaysReport === true) {
       changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;

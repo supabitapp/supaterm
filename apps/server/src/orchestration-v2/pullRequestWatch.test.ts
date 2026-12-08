@@ -963,6 +963,19 @@ describe("evaluatePullRequestWatch", () => {
     assert.deepEqual(anHourLater(watch({ headSha: "aaaaaaaaaa" }), busy).flat(), []);
   });
 
+  it("does not hold a new head while an approval read stays unavailable", () => {
+    const unreadApprovals = {
+      ...check("Workflow approval status", "action-required"),
+      placeholder: true,
+    };
+    const read = detail({
+      headSha: "bbbbbbbbbb",
+      checks: [check("lint", "success"), unreadApprovals],
+    });
+    const pushed = evaluate(watch({ headSha: "aaaaaaaaaa" }), read, noRemarks, 0);
+    assert.deepEqual([pushed.changes, pushed.next.checksPending], [[], false]);
+  });
+
   it("keeps a failure an incomplete read leaves out, so it is neither passed nor told again", () => {
     const failedToStart = { ...check("Size", "failure"), url: run(204) };
     const unreadRuns = { ...check("Workflow run status", "neutral"), placeholder: true };
