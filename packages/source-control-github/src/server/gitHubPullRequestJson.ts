@@ -255,6 +255,7 @@ const RawWorkflowRunsSchema = Schema.Struct({
       workflow_id: Schema.optional(Schema.NullOr(Schema.Int)),
       event: Schema.optional(Schema.NullOr(Schema.String)),
       run_number: Schema.optional(Schema.NullOr(Schema.Int)),
+      run_attempt: Schema.optional(Schema.NullOr(Schema.Int)),
     }),
   ),
 });
@@ -1313,13 +1314,18 @@ export function decodeHeadWorkflowRunsJson(
       const state =
         UNFINISHED_WORKFLOW_RUN_STATES.get(run.status ?? "") ??
         (run.conclusion === "startup_failure" ? "startup-failure" : undefined);
+      const url = trimmed(run.html_url);
       return state === undefined
         ? []
         : [
             {
               id: run.id,
               name: trimmed(run.name) ?? `Workflow run ${run.id}`,
-              url: trimmed(run.html_url),
+              // A rerun keeps the run's ID, so its attempt tells it apart from the run before.
+              url:
+                url !== null && (run.run_attempt ?? 1) > 1
+                  ? `${url}/attempts/${run.run_attempt}`
+                  : url,
               state,
             },
           ];

@@ -920,15 +920,24 @@ describe("evaluatePullRequestWatch", () => {
 
   it("tells once per run that never starts, at the deadline, and wakes when CI recovers", () => {
     const queued = (id: number) => ({ ...check("CI", "pending"), url: run(id), notStarted: true });
+    const rerun = (id: number) => ({ ...queued(id), url: `${run(id)}/attempts/2` });
     const reads: ReadonlyArray<[number, ReadonlyArray<PullRequestCheck>]> = [
       [0, [check("Bugbot", "success"), queued(202)]],
-      [14, [check("Bugbot", "success"), queued(202)]],
+      [
+        14,
+        [
+          check("Bugbot", "success"),
+          { ...check("Workflow run status", "neutral"), placeholder: true },
+        ],
+      ],
       [16, [check("Bugbot", "success"), queued(202)]],
       [18, [check("Bugbot", "success"), check("review", "pending"), queued(202)]],
       [20, [check("Bugbot", "success"), check("review", "success"), queued(202)]],
       [22, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
       [38, [check("Bugbot", "success"), check("review", "success"), queued(203)]],
-      [40, [check("Bugbot", "success"), check("review", "success"), check("Check", "success")]],
+      [40, [check("Bugbot", "success"), check("review", "success"), rerun(203)]],
+      [56, [check("Bugbot", "success"), check("review", "success"), rerun(203)]],
+      [58, [check("Bugbot", "success"), check("review", "success"), check("Check", "success")]],
     ];
     let current = watch({ headSha: "aaaaaaaaaa" });
     const seen: Array<[number, ReadonlyArray<string>, boolean | undefined]> = [];
@@ -945,7 +954,9 @@ describe("evaluatePullRequestWatch", () => {
       [20, [], false],
       [22, [], true],
       [38, ["checks-not-started"], false],
-      [40, ["checks-passed"], false],
+      [40, [], true],
+      [56, ["checks-not-started"], false],
+      [58, ["checks-passed"], false],
     ]);
 
     const busy = detail({ checks: [check("test", "pending"), queued(202)] });

@@ -587,18 +587,24 @@ describe("pull request detail decoding", () => {
           run(15, 5, "push", "queued"),
           run(16, 5, "push", "completed", "success"),
           run(17, 6, "pull_request", "queued", null, [7]),
+          { ...run(19, 7, "pull_request", "queued"), run_attempt: 2 },
           run(18, 6, "pull_request", "completed", "success", [8]),
         ],
       }),
     );
 
-    expect(Result.map(runs, (list) => list.map(({ id, state }) => [id, state]))).toEqual(
+    expect(
+      Result.map(runs, (list) =>
+        list.map(({ id, state, url }) => [id, state, url?.split("/actions/")[1]]),
+      ),
+    ).toEqual(
       Result.succeed([
-        [12, "queued"],
-        [13, "startup-failure"],
-        [14, "running"],
-        [15, "queued"],
-        [17, "queued"],
+        [12, "queued", "runs/12"],
+        [13, "startup-failure", "runs/13"],
+        [14, "running", "runs/14"],
+        [15, "queued", "runs/15"],
+        [17, "queued", "runs/17"],
+        [19, "queued", "runs/19/attempts/2"],
       ]),
     );
   });

@@ -232,11 +232,12 @@ export function evaluatePullRequestWatch(
       ? DateTime.formatIso(DateTime.makeUnsafe(now))
       : (watch.checksAwaitedSince ?? null);
   // Work that never started counts like no checks, as nothing else will report on the head.
+  // An incomplete read keeps a clock already running, since it may have missed the queued runs.
   let checksAwaitedSince =
-    checks.length === 0
-      ? awaitedBefore
-      : unannounced.length > 0
-        ? (awaitedBefore ?? DateTime.formatIso(DateTime.makeUnsafe(now)))
+    unannounced.length > 0
+      ? (awaitedBefore ?? DateTime.formatIso(DateTime.makeUnsafe(now)))
+      : checks.length === 0 || unread
+        ? awaitedBefore
         : null;
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
   // A run seen queued is news even when another read is unavailable.
