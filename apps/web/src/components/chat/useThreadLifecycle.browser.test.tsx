@@ -67,6 +67,7 @@ function RestoreBranchHarness(props: {
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
   readonly refreshGitStatus: () => void;
   readonly focusComposer: () => void;
+  readonly runIsLive?: boolean;
 }) {
   const lifecycle = useThreadLifecycle({
     ...props.thread,
@@ -83,7 +84,7 @@ function RestoreBranchHarness(props: {
     serverConfig: null,
     runtimeMode: "full-access" as never,
     isWorking: false,
-    runIsLive: false,
+    runIsLive: props.runIsLive ?? false,
     pendingBackgroundTasks: [{ taskId: "background-command", kind: "command" }] as never,
     turnItems: [],
     activePendingApproval: null as never,
@@ -197,17 +198,24 @@ it.each(["Success", "Failure"] as const)(
     const threadA = threadInput("thread:a", "feature-a");
     const threadB = threadInput("thread:b", "feature-b");
     const currentRouteThreadKeyRef = { current: threadA.routeThreadKey };
-    const harness = (thread: ThreadInput) => (
+    const harness = (thread: ThreadInput, runIsLive = false) => (
       <RestoreBranchHarness
         thread={thread}
         currentRouteThreadKeyRef={currentRouteThreadKeyRef}
         refreshGitStatus={() => undefined}
         focusComposer={() => undefined}
+        runIsLive={runIsLive}
       />
     );
     await using screen = await render(harness(threadA));
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await expect.element(page.getByRole("button", { name: "Stopping..." })).toBeDisabled();
+    await screen.rerender(harness(threadA, true));
+    await expect.element(page.getByRole("button", { name: "Stopping..." })).toBeDisabled();
+    await screen.rerender(harness(threadB, true));
+    await expect
+      .element(page.getByRole("button", { name: "Stop", exact: true }))
+      .not.toBeInTheDocument();
     await screen.rerender(harness(threadB));
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await screen.rerender(harness(threadA));
