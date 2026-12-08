@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildReviewSubmission,
+  decodeHeadWorkflowRunsJson,
   referenceSearchQuery,
   toRepositoryReferences,
   toPullRequestWatchFingerprint,
@@ -554,6 +555,37 @@ describe("pull request detail decoding", () => {
     ]) {
       expect(checksOf(rollup)).toEqual([[["check", "pending"]], "pending"]);
     }
+  });
+
+  it("keeps the head's newest run per workflow while it is unfinished or failed to start", () => {
+    const run = (id: number, workflow: number, status: string, conclusion: string | null) => ({
+      id,
+      name: `Workflow ${workflow}`,
+      html_url: `https://github.com/acme/web/actions/runs/${id}`,
+      workflow_id: workflow,
+      event: "pull_request",
+      status,
+      conclusion,
+    });
+    const runs = decodeHeadWorkflowRunsJson(
+      JSON.stringify({
+        workflow_runs: [
+          run(10, 1, "queued", null),
+          run(11, 1, "completed", "success"),
+          run(12, 2, "queued", null),
+          run(13, 3, "completed", "startup_failure"),
+          run(14, 4, "in_progress", null),
+        ],
+      }),
+    );
+
+    expect(Result.map(runs, (list) => list.map(({ id, state }) => [id, state]))).toEqual(
+      Result.succeed([
+        [12, "queued"],
+        [13, "startup-failure"],
+        [14, "running"],
+      ]),
+    );
   });
 
   it("drops a cancelled check whose workflow run was superseded by a newer run on the head", () => {

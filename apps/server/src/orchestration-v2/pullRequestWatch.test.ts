@@ -917,6 +917,19 @@ describe("evaluatePullRequestWatch", () => {
       ["no-checks"],
     );
   });
+
+  it("tells once when work that never started is all that holds the head", () => {
+    const ci = { ...check("CI", "pending"), url: run(202), notStarted: true };
+    const watching = watch({ headSha: "aaaaaaaaaa" });
+    assert.deepEqual(
+      anHourLater(watching, detail({ checks: [check("Bugbot", "success"), ci] })).flat(),
+      ["checks-not-started"],
+    );
+    assert.deepEqual(
+      anHourLater(watching, detail({ checks: [check("test", "pending"), ci] })).flat(),
+      [],
+    );
+  });
 });
 
 describe("pullRequestWatchMessage", () => {

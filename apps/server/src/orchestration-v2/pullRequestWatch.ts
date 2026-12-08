@@ -9,7 +9,7 @@ import * as DateTime from "effect/DateTime";
 
 /** Bounds consecutive comment-only wakes to stop bot reply loops; check, conflict, or push news resets it. */
 export const PULL_REQUEST_WATCH_WAKE_LIMIT = 10;
-/** How long a head may go without any check before the agent is told none reported. */
+/** How long a head may go without a started check before the agent is told. */
 export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 15 * 60_000;
 const LISTED_ITEMS = 10;
 const SNIPPET_LENGTH = 200;
@@ -26,6 +26,11 @@ export type PullRequestWatchChange =
   | { readonly kind: "checks-awaiting-approval"; readonly checks: ReadonlyArray<PullRequestCheck> }
   | { readonly kind: "remarks"; readonly remarks: ReadonlyArray<PullRequestComment> }
   | { readonly kind: "no-checks"; readonly minutes: number }
+  | {
+      readonly kind: "checks-not-started";
+      readonly minutes: number;
+      readonly checks: ReadonlyArray<PullRequestCheck>;
+    }
   | { readonly kind: "conflicting" }
   | { readonly kind: "needs-rebase" }
   | { readonly kind: "merge-queue-removed"; readonly reason: string | null };
@@ -90,6 +95,11 @@ export function evaluatePullRequestWatch(
   const failed = checks.filter(isFailedCheck);
   const awaiting = checks.filter((check) => check.status === "action-required");
   const pending = checks.filter((check) => check.status === "pending").map((check) => check.name);
+  const notStarted = checks.filter((check) => check.notStarted === true);
+  const running = checks.some((check) => check.status === "pending" && check.notStarted !== true);
+  // Only work that never started holds the head, so nothing will report until someone restarts it.
+  const stalled = notStarted.length > 0 && !running;
+  let notStartedAnnounced = headMoved || running ? false : (watch.notStartedAnnounced ?? false);
   const newlyFailed = failed.filter((check) => !failedChecks.includes(check.name));
   // The baseline hides failures from before the watch, but CI running at the start can fail
   // before the first read.
@@ -208,16 +218,27 @@ export function evaluatePullRequestWatch(
     headMoved || watch.awaitingBaseline === "all"
       ? DateTime.formatIso(DateTime.makeUnsafe(now))
       : (watch.checksAwaitedSince ?? null);
-  let checksAwaitedSince = checks.length > 0 ? null : awaitedBefore;
+  let checksAwaitedSince =
+    checks.length === 0
+      ? awaitedBefore
+      : stalled && !notStartedAnnounced
+        ? (awaitedBefore ?? DateTime.formatIso(DateTime.makeUnsafe(now)))
+        : null;
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
   if (!unread && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
-    if (detail.capabilities.checksAlwaysReport === true) {
-      changes.push({ kind: "no-checks", minutes: Math.round(awaitedMs / 60_000) });
+    const minutes = Math.round(awaitedMs / 60_000);
+    if (stalled) {
+      changes.push({ kind: "checks-not-started", minutes, checks: notStarted });
+      notStartedAnnounced = true;
+    } else if (detail.capabilities.checksAlwaysReport === true) {
+      changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;
     checksPending = false;
   } else if (checksAwaitedSince !== null) {
     checksPending = true;
+  } else if (stalled && notStartedAnnounced) {
+    checksPending = false;
   }
 
   const own = (detail.viewer ?? detail.author?.login)?.toLowerCase();
@@ -299,6 +320,7 @@ export function evaluatePullRequestWatch(
         }),
       checksAwaitedSince,
       checksPending,
+      ...(notStartedAnnounced && { notStartedAnnounced }),
       ...(watch.until !== undefined && { until: watch.until }),
     },
     exhausted: commentsOnly && wakes >= PULL_REQUEST_WATCH_WAKE_LIMIT,
@@ -442,6 +464,11 @@ function changeLines(
       return [
         `- No checks have reported${context.commit} after ${change.minutes} minutes. None may be configured to run on this change.`,
       ];
+    case "checks-not-started":
+      return [
+        `- These checks have not started${context.commit} after ${change.minutes} minutes, so the host may have dropped them. Rerun them, or push a commit or close and reopen the pull request to start them again:`,
+        ...listed(change.checks, (check) => `  - ${check.name}${check.url ? ` ${check.url}` : ""}`),
+      ];
     case "needs-rebase":
       return [`- The branch requires a rebase onto ${context.baseBranch}.`];
     case "conflicting":
@@ -460,6 +487,7 @@ const SUMMARY: Record<PullRequestWatchChange["kind"], string> = {
   "checks-awaiting-approval": "checks await approval",
   remarks: "new comments",
   "no-checks": "no checks reported",
+  "checks-not-started": "checks not started",
   conflicting: "merge conflict",
   "needs-rebase": "rebase required",
   "merge-queue-removed": "removed from merge queue",

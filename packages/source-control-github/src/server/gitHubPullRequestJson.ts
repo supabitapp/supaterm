@@ -251,6 +251,9 @@ const RawWorkflowRunsSchema = Schema.Struct({
       name: Schema.optional(Schema.NullOr(Schema.String)),
       html_url: Schema.optional(Schema.NullOr(Schema.String)),
       status: Schema.optional(Schema.NullOr(Schema.String)),
+      conclusion: Schema.optional(Schema.NullOr(Schema.String)),
+      workflow_id: Schema.optional(Schema.NullOr(Schema.Int)),
+      event: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
 });
@@ -424,6 +427,10 @@ export interface GitHubWorkflowRunApproval {
   readonly id: number;
   readonly name: string;
   readonly url: string | null;
+}
+
+export interface GitHubHeadWorkflowRun extends GitHubWorkflowRunApproval {
+  readonly state: "queued" | "running" | "startup-failure";
 }
 
 export interface GitHubPullRequestHead {
@@ -1264,29 +1271,48 @@ export function decodeWorkflowRunsJson(
 }
 
 // Approval-gated runs (action_required) are read separately as action-required checks.
-const UNFINISHED_WORKFLOW_RUN_STATUSES = new Set([
-  "requested",
-  "queued",
-  "pending",
-  "waiting",
-  "in_progress",
-]);
+const RUNNING_WORKFLOW_RUN_STATUSES = new Set(["pending", "waiting", "in_progress"]);
+const QUEUED_WORKFLOW_RUN_STATUSES = new Set(["requested", "queued"]);
 
-/** Workflow runs GitHub has not finished, which may have no check runs on the head yet. */
-export function decodeUnfinishedWorkflowRunsJson(
+function headWorkflowRunState(run: {
+  readonly status?: string | null | undefined;
+  readonly conclusion?: string | null | undefined;
+}): GitHubHeadWorkflowRun["state"] | null {
+  if (QUEUED_WORKFLOW_RUN_STATUSES.has(run.status ?? "")) return "queued";
+  if (RUNNING_WORKFLOW_RUN_STATUSES.has(run.status ?? "")) return "running";
+  return run.conclusion === "startup_failure" ? "startup-failure" : null;
+}
+
+/**
+ * The newest run of each workflow and event on the head, when it has not finished or failed to
+ * start. Either can leave the head without check runs; an older run stuck in a queue is moot.
+ */
+export function decodeHeadWorkflowRunsJson(
   raw: string,
-): Result.Result<ReadonlyArray<GitHubWorkflowRunApproval>, DecodeFailure> {
+): Result.Result<ReadonlyArray<GitHubHeadWorkflowRun>, DecodeFailure> {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
+  const newest = new Map<string, (typeof decoded.success.workflow_runs)[number]>();
+  for (const run of decoded.success.workflow_runs) {
+    const lineage = run.workflow_id == null ? `run:${run.id}` : `${run.workflow_id}:${run.event}`;
+    const known = newest.get(lineage);
+    if (known === undefined || run.id > known.id) newest.set(lineage, run);
+  }
   return Result.succeed(
-    decoded.success.workflow_runs
-      .filter((run) => UNFINISHED_WORKFLOW_RUN_STATUSES.has(run.status ?? ""))
-      .map((run) => ({
-        pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
-        id: run.id,
-        name: trimmed(run.name) ?? `Workflow run ${run.id}`,
-        url: trimmed(run.html_url),
-      })),
+    [...newest.values()].flatMap((run) => {
+      const state = headWorkflowRunState(run);
+      return state === null
+        ? []
+        : [
+            {
+              pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
+              id: run.id,
+              name: trimmed(run.name) ?? `Workflow run ${run.id}`,
+              url: trimmed(run.html_url),
+              state,
+            },
+          ];
+    }),
   );
 }
 

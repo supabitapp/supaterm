@@ -28,6 +28,7 @@ import type { GitHubCredentialSource } from "./GitHubCredentials.ts";
 import type {
   GitHubRepositoryAccess,
   GitHubViewerAccess,
+  GitHubHeadWorkflowRun,
   GitHubWorkflowRunApproval,
 } from "./gitHubPullRequestJson.ts";
 import { definition } from "../shared/definition.ts";
@@ -222,22 +223,48 @@ function withWorkflowApprovals(
   ];
 }
 
-// GitHub adds a run's check runs only as its jobs start, so a queued run can have none yet.
-function withUnfinishedWorkflowRuns(
+// GitHub adds a run's check runs only as its jobs start, so a queued run can have none yet, and a
+// run that fails to start never gets any.
+function withHeadWorkflowRuns(
   checks: ReadonlyArray<PullRequestCheck>,
-  runs: ReadonlyArray<GitHubWorkflowRunApproval>,
+  runs: ReadonlyArray<GitHubHeadWorkflowRun>,
 ): ReadonlyArray<PullRequestCheck> {
+  const startedRunIds = new Set<number>();
   const runningRunIds = new Set<number>();
   for (const check of checks) {
-    if (check.status !== "pending" && check.status !== "action-required") continue;
     const id = workflowRunIdOf(check.url);
-    if (id !== null) runningRunIds.add(Number(id));
+    if (id === null) continue;
+    startedRunIds.add(Number(id));
+    if (check.status === "pending" || check.status === "action-required") {
+      runningRunIds.add(Number(id));
+    }
   }
   return [
     ...checks,
-    ...runs.flatMap((run): ReadonlyArray<PullRequestCheck> =>
-      runningRunIds.has(run.id)
-        ? []
+    ...runs.flatMap((run): ReadonlyArray<PullRequestCheck> => {
+      if (run.state === "startup-failure") {
+        return startedRunIds.has(run.id)
+          ? []
+          : [
+              {
+                name: run.name,
+                status: "failure",
+                description: "This workflow run failed to start.",
+                url: run.url,
+              },
+            ];
+      }
+      if (runningRunIds.has(run.id)) return [];
+      return run.state === "queued" && !startedRunIds.has(run.id)
+        ? [
+            {
+              name: run.name,
+              status: "pending",
+              description: "This workflow run has not started.",
+              url: run.url,
+              notStarted: true,
+            },
+          ]
         : [
             {
               name: run.name,
@@ -245,8 +272,8 @@ function withUnfinishedWorkflowRuns(
               description: "This workflow run has not finished.",
               url: run.url,
             },
-          ],
-    ),
+          ];
+    }),
   ];
 }
 
@@ -464,22 +491,22 @@ export const make = Effect.gen(function* () {
         ).pipe(
           Effect.zip(
             pullRequest.state !== "open" || pullRequest.headSha == null
-              ? Effect.succeed([] as ReadonlyArray<GitHubWorkflowRunApproval>)
-              : cli.listUnfinishedWorkflowRuns({ ...input, headSha: pullRequest.headSha }).pipe(
+              ? Effect.succeed([] as ReadonlyArray<GitHubHeadWorkflowRun>)
+              : cli.listHeadWorkflowRuns({ ...input, headSha: pullRequest.headSha }).pipe(
                   Effect.catchIf(
                     (error) =>
                       error._tag !== "GitHubApiRateLimitError" &&
                       error._tag !== "SourceControlRateLimitPausedError",
-                    () => Effect.succeed([] as ReadonlyArray<GitHubWorkflowRunApproval>),
+                    () => Effect.succeed([] as ReadonlyArray<GitHubHeadWorkflowRun>),
                   ),
                 ),
             { concurrent: true },
           ),
-          Effect.map(([workflowApprovals, unfinishedRuns]) => ({
+          Effect.map(([workflowApprovals, headRuns]) => ({
             ...pullRequest,
             author: withAvatar(pullRequest.author, new Map(), input.host),
             checks: withWorkflowApprovals(
-              withUnfinishedWorkflowRuns(pullRequest.checks, unfinishedRuns),
+              withHeadWorkflowRuns(pullRequest.checks, headRuns),
               workflowApprovals.runs,
               workflowApprovals.unavailable,
             ),
