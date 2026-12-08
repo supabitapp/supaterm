@@ -60,6 +60,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-inbox";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
 import {
+  threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
@@ -1642,7 +1643,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const attemptMarkDone = (
     threadRef: ScopedThreadRef,
-    opts: { coMarkingDoneKeys?: ReadonlySet<string> } = {},
+    opts: { coMarkingDoneKeys?: ReadonlySet<string>; stopRunning?: boolean } = {},
   ) => {
     void (async () => {
       const threadKey = scopedThreadKey(threadRef);
@@ -1650,7 +1651,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       markingDoneThreadKeysRef.current.add(threadKey);
       const navigateAfterMarkDone = planForwardNavigation(threadKey, opts.coMarkingDoneKeys);
       if (navigateAfterMarkDone) departRouteThread(threadKey);
-      const result = await markThreadDone(threadRef);
+      const result = await markThreadDone(threadRef, { stopRunning: opts.stopRunning });
       markingDoneThreadKeysRef.current.delete(threadKey);
       if (result._tag === "Failure") {
         // Never navigate away from a thread that was not marked done.
@@ -2772,6 +2773,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
+                runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
                 hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
                 canMoveWorkspace:
                   thread.lineage.relationshipToParent !== "subagent" &&
@@ -2866,6 +2868,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "mark-done":
             attemptMarkDone(threadRef);
+            return;
+          case "stop-and-mark-done":
+            attemptMarkDone(threadRef, { stopRunning: true });
             return;
           case "reopen":
             attemptReopen(threadRef);

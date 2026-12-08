@@ -33,7 +33,10 @@ import {
   resolveDoneThreadTimestamp,
   resolveThreadActivityTimestamp,
 } from "@supaterm/client-runtime/state/thread-sort";
-import { resolveThreadProviderStack } from "@supaterm/client-runtime/state/models";
+import {
+  resolveThreadProviderStack,
+  threadRuntimeBlocksDone,
+} from "@supaterm/client-runtime/state/models";
 import { workingDurationShownMs } from "@supaterm/client-runtime/state/thread-timing";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { secondTick, toServerClock } from "@supaterm/client-runtime/clock";
@@ -140,11 +143,11 @@ import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
+import { SidebarDoneButton } from "./SidebarDoneButton";
 import { SidebarPinButton } from "./SidebarPinButton";
 import { SidebarParkedActions } from "./SidebarParkedActionButton";
 import { SidebarSnoozeButton } from "./SidebarSnoozeButton";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { TooltipShortcutLabel } from "../ui/tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
@@ -699,7 +702,7 @@ type SidebarThreadRowProps = {
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
-  onMarkDone: (threadRef: ScopedThreadRef) => void;
+  onMarkDone: (threadRef: ScopedThreadRef, opts?: { readonly stopRunning?: boolean }) => void;
   onActionSweepStart: (
     threadRef: ScopedThreadRef,
     action: SidebarSweepAction,
@@ -1694,26 +1697,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         ) : null}
         {markDoneSupported ? (
-          <SharedTooltipTrigger
-            side="right"
-            render={
-              <button
-                type="button"
-                aria-label={gt`Mark thread as Done`}
-                onClick={handleMarkDoneClick}
-                onPointerDown={handleMarkDonePointerDown}
-                className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              />
-            }
-            label={
-              <TooltipShortcutLabel shortcut={props.doneShortcut}>
-                <T>Mark thread as Done</T>
-              </TooltipShortcutLabel>
-            }
-          >
-            <CheckIcon aria-hidden className="size-3.5" />
-            <T context="verb, marks the thread as done">Done</T>
-          </SharedTooltipTrigger>
+          <SidebarDoneButton
+            stopsFirst={threadRuntimeBlocksDone(thread.runtime)}
+            shortcut={props.doneShortcut}
+            onMarkDone={(stopRunning) => onMarkDone(threadRef, { stopRunning })}
+            onPointerDown={handleMarkDonePointerDown}
+          />
         ) : null}
       </span>
     </span>

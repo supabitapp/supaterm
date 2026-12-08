@@ -16,6 +16,7 @@ export type ThreadActionMenuId =
   | "pin"
   | "unpin"
   | "mark-done"
+  | "stop-and-mark-done"
   | "reopen"
   | "auto-mark-done"
   | "auto-mark-done:enabled"
@@ -115,6 +116,8 @@ export interface ThreadActionMenuState {
   readonly isRegeneratingTitle: boolean;
   /** Archive rejects attached providers, so disable it while running. */
   readonly isRunning: boolean;
+  /** The server refuses Done while a run is in progress, so the menu offers to stop it first. */
+  readonly runBlocksDone?: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
@@ -194,11 +197,17 @@ export function buildThreadActionMenuItems(
       : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
     state.isDone
       ? { id: "reopen" as const, label: resolve(msg("Reopen thread")), icon: "circle-check" }
-      : {
-          id: "mark-done" as const,
-          label: resolve(msg("Mark thread as Done")),
-          icon: "circle-check",
-        },
+      : state.runBlocksDone
+        ? {
+            id: "stop-and-mark-done" as const,
+            label: resolve(msg("Stop and mark thread as Done")),
+            icon: "circle-check",
+          }
+        : {
+            id: "mark-done" as const,
+            label: resolve(msg("Mark thread as Done")),
+            icon: "circle-check",
+          },
     state.isSnoozed
       ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
       : {
