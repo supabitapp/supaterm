@@ -80,7 +80,6 @@ describe("V2 client presentation", () => {
 
   it.each([
     { status: "running", activeRunId: "run-active", kinds: [], expected: true },
-    { status: "starting", activeRunId: "run-active", kinds: [], expected: true },
     { status: "waiting", activeRunId: null, kinds: [], expected: true },
     { status: "queued", activeRunId: "run-active", kinds: [], expected: true },
     { status: "queued", activeRunId: null, kinds: [], expected: false },

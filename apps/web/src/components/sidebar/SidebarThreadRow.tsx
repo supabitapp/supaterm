@@ -1107,7 +1107,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
   const handleMarkDonePointerDown = (event: ReactPointerEvent) =>
     handleSweepPointerDown("mark-done", event);
-  const handleDoneButton = (stopRunning: boolean) => onMarkDone(threadRef, { stopRunning });
   const handleReopenClick = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -1701,7 +1700,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <SidebarDoneButton
             stopsFirst={threadMustStopBeforeDone(thread)}
             shortcut={props.doneShortcut}
-            onMarkDone={handleDoneButton}
+            onMarkDone={(stopRunning) => onMarkDone(threadRef, { stopRunning })}
             onPointerDown={handleMarkDonePointerDown}
           />
         ) : null}
