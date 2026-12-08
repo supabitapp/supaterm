@@ -1,6 +1,5 @@
 use std::net::SocketAddr;
 use std::str::FromStr;
-use std::time::Duration;
 
 use data_encoding::BASE64URL_NOPAD;
 use iroh::{EndpointId, RelayConfig, RelayUrl, SecretKey};
@@ -10,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::gateway::{Failure, Target, Via};
 use crate::host::HostConfig;
 use crate::network::Network;
-use crate::pair::{CODE_LIFETIME, ClaimStatus, MAX_PAYLOAD_BYTES, OfferStatus};
+use crate::pair::{ClaimStatus, MAX_PAYLOAD_BYTES, OfferStatus};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 const MAX_RELAYS: usize = 8;
@@ -44,7 +43,6 @@ pub struct Open {
 pub struct Offer {
     pub id: String,
     pub payload: String,
-    pub lifetime: Duration,
 }
 
 pub struct Claim {
@@ -85,7 +83,6 @@ enum WireCommand {
     Offer {
         id: String,
         payload: String,
-        ttl_ms: Option<u64>,
     },
     Claim {
         id: String,
@@ -165,22 +162,13 @@ pub fn decode_command(line: &[u8]) -> Result<Command, &'static str> {
                 port,
             }))
         }
-        WireCommand::Offer {
-            id,
-            payload,
-            ttl_ms,
-        } => {
+        WireCommand::Offer { id, payload } => {
             if payload.is_empty() || payload.len() > MAX_PAYLOAD_BYTES {
                 return Err("payload must be 1-4096 bytes");
-            }
-            let lifetime = ttl_ms.map_or(CODE_LIFETIME, Duration::from_millis);
-            if lifetime.is_zero() || lifetime > CODE_LIFETIME {
-                return Err("ttlMs must be 1-300000");
             }
             Ok(Command::Offer(Offer {
                 id: command_id(id)?,
                 payload,
-                lifetime,
             }))
         }
         WireCommand::Claim { id, code } => {
@@ -397,35 +385,19 @@ mod tests {
     }
 
     #[test]
-    fn decodes_an_offer_within_a_codes_lifetime_and_a_claim_as_typed() {
-        let offer = |rest: &str| format!(r#"{{"version":1,"type":"offer","id":"a"{rest}}}"#);
+    fn decodes_an_offer_with_a_bounded_payload_and_a_claim_as_typed() {
+        let offer = |payload: &str| {
+            format!(r#"{{"version":1,"type":"offer","id":"a","payload":"{payload}"}}"#)
+        };
         let Ok(Command::Offer(decoded)) =
-            decode_command(offer(r#","payload":"https://x.test/pair#token=t""#).as_bytes())
+            decode_command(offer("https://x.test/pair#token=t").as_bytes())
         else {
             panic!("offer did not decode");
         };
         assert_eq!(decoded.payload, "https://x.test/pair#token=t");
-        assert_eq!(decoded.lifetime, CODE_LIFETIME);
-        let Ok(Command::Offer(brief)) =
-            decode_command(offer(r#","payload":"p","ttlMs":1500"#).as_bytes())
-        else {
-            panic!("offer did not decode");
-        };
-        assert_eq!(brief.lifetime, Duration::from_millis(1500));
+        assert_eq!(rejected(&offer("")), "payload must be 1-4096 bytes");
         assert_eq!(
-            rejected(&offer(r#","payload":"p","ttlMs":300001"#)),
-            "ttlMs must be 1-300000"
-        );
-        assert_eq!(
-            rejected(&offer(r#","payload":"p","ttlMs":0"#)),
-            "ttlMs must be 1-300000"
-        );
-        assert_eq!(
-            rejected(&offer(r#","payload":"""#)),
-            "payload must be 1-4096 bytes"
-        );
-        assert_eq!(
-            rejected(&offer(&format!(r#","payload":"{}""#, "p".repeat(4097)))),
+            rejected(&offer(&"p".repeat(4097))),
             "payload must be 1-4096 bytes"
         );
         let Ok(Command::Claim(claim)) = decode_command(
@@ -453,11 +425,10 @@ mod tests {
             line(Event::Offer {
                 id: "a".into(),
                 offer: OfferStatus::Waiting {
-                    code: "violin-garden-tiger-lamp-zoo".into(),
-                    expires_in_ms: 300_000
+                    code: "violin-garden-tiger-lamp-zoo".into()
                 }
             }),
-            "{\"version\":1,\"type\":\"offer\",\"id\":\"a\",\"offer\":{\"state\":\"waiting\",\"code\":\"violin-garden-tiger-lamp-zoo\",\"expiresInMs\":300000}}\n"
+            "{\"version\":1,\"type\":\"offer\",\"id\":\"a\",\"offer\":{\"state\":\"waiting\",\"code\":\"violin-garden-tiger-lamp-zoo\"}}\n"
         );
         assert_eq!(
             line(Event::Offer {
@@ -467,17 +438,6 @@ mod tests {
                 }
             }),
             "{\"version\":1,\"type\":\"offer\",\"id\":\"a\",\"offer\":{\"state\":\"ended\",\"reason\":\"wrong-code\"}}\n"
-        );
-        assert_eq!(
-            line(Event::Offer {
-                id: "a".into(),
-                offer: OfferStatus::Claimed {
-                    endpoint_id: ID.into()
-                }
-            }),
-            format!(
-                "{{\"version\":1,\"type\":\"offer\",\"id\":\"a\",\"offer\":{{\"state\":\"claimed\",\"endpointId\":\"{ID}\"}}}}\n"
-            )
         );
         assert_eq!(
             line(Event::Claim {

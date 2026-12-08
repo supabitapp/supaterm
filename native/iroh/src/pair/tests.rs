@@ -96,12 +96,7 @@ async fn a_typed_code_fetches_what_the_other_device_offers_once() {
         bench.claim(&offered.code, FIND_TIMEOUT).await,
         Ok(PAYLOAD.to_owned())
     );
-    assert_eq!(
-        offered.status().await,
-        OfferStatus::Claimed {
-            endpoint_id: bench.dialer.id().to_string()
-        }
-    );
+    assert_eq!(offered.status().await, OfferStatus::Claimed);
     assert_eq!(
         bench.claim(&offered.code, FIND_TIMEOUT).await,
         Err(ClaimFailure::Used)

@@ -148,7 +148,6 @@ async fn a_code_one_sidecar_offers_is_claimed_by_another_exactly_once() {
         .await;
     let waiting = offering.until(|event| event["type"] == "offer").await;
     assert_eq!(waiting["offer"]["state"], "waiting");
-    assert_eq!(waiting["offer"]["expiresInMs"], 300_000);
     let code = waiting["offer"]["code"].as_str().unwrap().to_owned();
     assert_eq!(code.split('-').count(), 5);
 

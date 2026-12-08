@@ -1,3 +1,4 @@
+import { PairingCodeClaimFailure, PairingCodeStatus } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 
 export const IROH_PROTOCOL_VERSION = 1;
@@ -70,35 +71,9 @@ const GatewayStatus = Schema.Union([
   Schema.Struct({ state: Schema.Literal("closed") }),
 ]);
 
-export const HelperOfferStatus = Schema.Union([
-  Schema.Struct({
-    state: Schema.Literal("waiting"),
-    code: Schema.String,
-    expiresInMs: Schema.Number,
-  }),
-  Schema.Struct({ state: Schema.Literal("claimed"), endpointId: Schema.String }),
-  Schema.Struct({
-    state: Schema.Literal("ended"),
-    reason: Schema.Literals(["expired", "wrong-code", "interrupted", "unavailable"]),
-  }),
-]);
-export type HelperOfferStatus = typeof HelperOfferStatus.Type;
-
-export const HelperClaimFailure = Schema.Literals([
-  "invalid-code",
-  "not-found",
-  "used",
-  "expired",
-  "wrong-code",
-  "interrupted",
-  "relay-unreachable",
-  "busy",
-]);
-export type HelperClaimFailure = typeof HelperClaimFailure.Type;
-
 const HelperClaimStatus = Schema.Union([
   Schema.Struct({ state: Schema.Literal("received"), payload: Schema.String }),
-  Schema.Struct({ state: Schema.Literal("failed"), reason: HelperClaimFailure }),
+  Schema.Struct({ state: Schema.Literal("failed"), reason: PairingCodeClaimFailure }),
 ]);
 export type HelperClaimStatus = typeof HelperClaimStatus.Type;
 
@@ -115,7 +90,7 @@ export const HelperEvent = Schema.Union([
     version: Version,
     type: Schema.Literal("offer"),
     id: Schema.String,
-    offer: HelperOfferStatus,
+    offer: PairingCodeStatus,
   }),
   Schema.Struct({
     version: Version,

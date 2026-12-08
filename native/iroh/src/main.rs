@@ -7,7 +7,9 @@ use supaterm_iroh::code::PairingCode;
 use supaterm_iroh::gateway::{Dialer, Gateway, Link};
 use supaterm_iroh::host::Host;
 use supaterm_iroh::network::Network;
-use supaterm_iroh::pair::{self, ClaimFailure, ClaimStatus, FIND_TIMEOUT, OfferEnd, OfferStatus};
+use supaterm_iroh::pair::{
+    self, CODE_LIFETIME, ClaimFailure, ClaimStatus, FIND_TIMEOUT, OfferEnd, OfferStatus,
+};
 use supaterm_iroh::protocol::{
     Claim, Command, ErrorCode, Event, GatewayStatus, NodeStatus, Offer, Open, RelayStatus, Start,
     decode_command, encode_event,
@@ -288,7 +290,7 @@ impl Node {
             });
         }
         let started =
-            pair::Offer::start(self.network.clone(), offer.payload, offer.lifetime, report);
+            pair::Offer::start(self.network.clone(), offer.payload, CODE_LIFETIME, report);
         self.offers.insert(offer.id, started);
     }
 

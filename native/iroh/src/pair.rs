@@ -64,8 +64,8 @@ enum Frame {
     rename_all_fields = "camelCase"
 )]
 pub enum OfferStatus {
-    Waiting { code: String, expires_in_ms: u64 },
-    Claimed { endpoint_id: String },
+    Waiting { code: String },
+    Claimed,
     Ended { reason: OfferEnd },
 }
 
@@ -190,7 +190,6 @@ async fn listen(
     let expires_at = Instant::now() + lifetime;
     report(OfferStatus::Waiting {
         code: code.to_string(),
-        expires_in_ms: lifetime.as_millis() as u64,
     });
     let mut attempts = JoinSet::new();
     let proven = loop {
@@ -221,14 +220,15 @@ async fn listen(
                 reason: OfferEnd::Expired,
             }
         }
-        Some(Ok(proven)) => match deliver(proven, payload).await {
-            Some(dialer) => OfferStatus::Claimed {
-                endpoint_id: dialer.to_string(),
-            },
-            None => OfferStatus::Ended {
-                reason: OfferEnd::Interrupted,
-            },
-        },
+        Some(Ok(proven)) => {
+            if deliver(proven, payload).await {
+                OfferStatus::Claimed
+            } else {
+                OfferStatus::Ended {
+                    reason: OfferEnd::Interrupted,
+                }
+            }
+        }
     };
     report(status);
     loop {
@@ -311,7 +311,7 @@ async fn turn_away(incoming: Incoming) -> Result<Proven, Unproven> {
     Err(Unproven::BeforeTheGuess)
 }
 
-async fn deliver(proven: Proven, payload: &[u8]) -> Option<EndpointId> {
+async fn deliver(proven: Proven, payload: &[u8]) -> bool {
     let Proven {
         connection,
         mut send,
@@ -324,16 +324,17 @@ async fn deliver(proven: Proven, payload: &[u8]) -> Option<EndpointId> {
         write_frame(&mut send, Frame::Payload, payload).await?;
         read_frame(&mut recv, Frame::Receipt, 0).await
     };
-    match timeout(PROOF_TIMEOUT, delivering).await.ok().flatten() {
-        Some(_) => {
-            connection.close(DONE, b"paired");
-            Some(connection.remote_id())
-        }
-        None => {
-            connection.close(INTERRUPTED, b"interrupted");
-            None
-        }
+    let delivered = timeout(PROOF_TIMEOUT, delivering)
+        .await
+        .ok()
+        .flatten()
+        .is_some();
+    if delivered {
+        connection.close(DONE, b"paired");
+    } else {
+        connection.close(INTERRUPTED, b"interrupted");
     }
+    delivered
 }
 
 /// Finds the device showing `code` through `relays` and returns what it offers.

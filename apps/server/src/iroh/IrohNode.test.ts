@@ -164,7 +164,7 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
           version: 1,
           type: "offer",
           id,
-          offer: { state: "waiting", code, expiresInMs: 300_000 },
+          offer: { state: "waiting", code },
         });
         yield* emit(first, waiting("one-two-three"));
         expect(yield* Queue.take(statuses)).toEqual({ state: "waiting", code: "one-two-three" });
@@ -181,7 +181,7 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
           version: 1,
           type: "offer",
           id,
-          offer: { state: "claimed", endpointId: ENDPOINT },
+          offer: { state: "claimed" },
         });
         expect(yield* Queue.take(statuses)).toEqual({ state: "claimed" });
 

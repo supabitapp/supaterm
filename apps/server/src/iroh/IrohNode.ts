@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - names each gateway it asks the helper to open.
 import * as NodeCrypto from "node:crypto";
-import type { PairingCodeStatus } from "@supaterm/contracts";
+import { PairingCodeClaimFailure, type PairingCodeStatus } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import * as Cause from "effect/Cause";
@@ -23,7 +23,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { helperEnvironment } from "../process/helperEnvironment.ts";
 import * as IrohBinary from "./IrohBinary.ts";
 import {
-  HelperClaimFailure,
   type HelperClaimStatus,
   HelperCommand,
   HelperEvent,
@@ -51,7 +50,7 @@ export class IrohGatewayError extends Schema.TaggedError<IrohGatewayError>()("Ir
 }
 
 export class IrohClaimError extends Schema.TaggedError<IrohClaimError>()("IrohClaimError", {
-  reason: Schema.Literals([...HelperClaimFailure.literals, "unavailable"]),
+  reason: PairingCodeClaimFailure,
 }) {
   override get message(): string {
     return "The pairing code could not be claimed.";
@@ -304,13 +303,7 @@ export const make = Effect.gen(function* () {
           const offer = offers.get(event.id);
           if (offer === undefined) return Effect.void;
           offer.ended = event.offer.state !== "waiting";
-          const status: PairingCodeStatus =
-            event.offer.state === "waiting"
-              ? { state: "waiting", code: event.offer.code }
-              : event.offer.state === "claimed"
-                ? { state: "claimed" }
-                : event.offer;
-          return Queue.offer(offer.statuses, status).pipe(Effect.asVoid);
+          return Queue.offer(offer.statuses, event.offer).pipe(Effect.asVoid);
         }
         case "claim": {
           const claim = claims.get(event.id);

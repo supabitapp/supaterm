@@ -15,16 +15,12 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
-  const architecture = yield* HostProcess.Architecture;
   const environment = yield* HostProcess.Environment;
   const name = platform === "win32" ? "supaterm-iroh.exe" : "supaterm-iroh";
+  // The helper is not packaged yet: it runs from an explicit path or this checkout's own build.
   const candidates = [
     ...(environment.SUPATERM_IROH_PATH ? [environment.SUPATERM_IROH_PATH] : []),
-    path.resolve(import.meta.dirname, "iroh", `${platform}-${architecture}`, name),
-    path.resolve(import.meta.dirname, "iroh", name),
-    path.resolve(import.meta.dirname, "../iroh", name),
     path.resolve(import.meta.dirname, "../../../../native/iroh/target/release", name),
-    path.resolve(import.meta.dirname, "../../../native/iroh/target/release", name),
   ];
 
   const isExecutableFile = (candidate: string) =>
