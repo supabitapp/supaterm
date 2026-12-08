@@ -3,7 +3,7 @@ import { EnvironmentsMap } from "./EnvironmentsMap";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { SessionPermissions } from "./SessionPermissions";
-import { EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
+import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import {
@@ -36,9 +36,6 @@ import {
   PublicRelaySettings,
   usePublicRelayStatus,
 } from "./PublicRelaySettings";
-import { BuiltInTailscaleSettings } from "./BuiltInTailscaleSettings";
-import { SettingsDisclosure } from "./SettingsDisclosure";
-import { useTailnetView } from "./useTailnetView";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { resolvePairingShareValue } from "./pairingUrls";
@@ -48,7 +45,6 @@ import {
   isWslSettingsRowVisible,
   resolveAccessEnvironmentId,
   resolveLocalVersionStatusLabel,
-  createBuiltInTailnetPairingEndpoint,
   createRelayPairingEndpoint,
   resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
@@ -800,19 +796,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const relayEndpointUrl =
     relayStatus?.state === "registered" ? relayStatus.relayEndpoint : undefined;
   const relayEndpoint = relayEndpointUrl ? createRelayPairingEndpoint(relayEndpointUrl) : null;
-  // Tailscale Serve advertises the same endpoint kind, so the node's own status names its address.
-  const builtInTailnetView = useTailnetView(accessEnvironmentId)?.view;
-  const builtInTailnetUrl =
-    builtInTailnetView?.kind === "running" && builtInTailnetView.https === "ready"
-      ? `https://${builtInTailnetView.dnsName}/`
-      : undefined;
-  const builtInTailnetEndpoint = builtInTailnetUrl
-    ? createBuiltInTailnetPairingEndpoint(builtInTailnetUrl, m)
-    : null;
   const visibleDesktopAdvertisedEndpoints = [
     ...visibleDesktopNetworkAdvertisedEndpoints,
     ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
-    ...(builtInTailnetEndpoint ? [builtInTailnetEndpoint] : []),
     ...(relayEndpoint ? [relayEndpoint] : []),
   ];
   const pairingHints = {
@@ -834,7 +820,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     selectPairingEndpoint(
       [
         ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
-        ...(builtInTailnetEndpoint ? [builtInTailnetEndpoint] : []),
         ...(relayEndpoint ? [relayEndpoint] : []),
       ],
       defaultAdvertisedEndpointKey,
@@ -1398,14 +1383,19 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               renderDisabledNetworkAccessRow()
             ) : null}
             {accessEnvironment ? (
-              <SettingsDisclosure title={<T>Permissions</T>}>
-                <div className="px-3 sm:px-4">
-                  <SessionPermissions
-                    environmentId={accessEnvironment.environmentId}
-                    connected={accessEnvironment.connection.phase === "connected"}
+              <details className="group px-3 sm:px-4">
+                <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <T>Permissions</T>
+                  <ChevronRightIcon
+                    aria-hidden
+                    className="size-3 text-muted-foreground transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
                   />
-                </div>
-              </SettingsDisclosure>
+                </summary>
+                <SessionPermissions
+                  environmentId={accessEnvironment.environmentId}
+                  connected={accessEnvironment.connection.phase === "connected"}
+                />
+              </details>
             ) : null}
             {canManageLocalBackend ? (
               <SettingsRow
@@ -1473,8 +1463,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               />
             ) : null}
           </SettingsSection>
-
-          {canReadAccess ? <BuiltInTailscaleSettings environmentId={accessEnvironmentId} /> : null}
 
           {canReadAccess || canWriteAccess ? (
             <FoldedSettingsSection

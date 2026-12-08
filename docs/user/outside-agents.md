@@ -24,7 +24,7 @@ Sharing & access**. It shows when the app reaches this environment over `localho
 `https`, the addresses an agent can sign in over.
 
 - **An agent on your own computers** can use `localhost` on the host or any
-  `https` address, such as [built-in Tailscale](./remote-access.md#built-in-tailscale).
+  `https` address, such as [Tailscale HTTPS](./remote-access.md#tailscale-https).
   Signing in sends the agent's credentials to the environment, and agents only
   do that over `https` or to `localhost`. A plain-`http` LAN or Tailscale
   address, like `http://100.x.y.z:3773`, lets an agent find the environment but

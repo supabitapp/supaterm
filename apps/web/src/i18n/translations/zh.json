@@ -2953,76 +2953,6 @@
   "db435cff553147fd": "正在运行版本控制操作",
   "958ec4f90d68fdc9": "版本控制操作失败。",
   "826ca2fdfddfd546": ["正在运行 ", ["hook"], "..."],
-  "131cefea39903ca5": "用于 Tailscale 地址。开启 HTTPS 后，它会出现在公开的证书日志中。",
-  "43a04a59055341a3": "tailnet 访问规则允许的任何设备都可以连接。",
-  "b19118ec4c3f2c60": "只有登录了此机器 Tailscale 账户的设备才能连接。",
-  "3cf52c8e953d8282": ["只有以 ", ["login"], " 身份登录的设备才能连接。"],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "只有登录了此机器 Tailscale 账户或另外 1 个账户的设备才能连接。",
-        "other": [
-          "只有登录了此机器 Tailscale 账户或另外 ",
-          ["count"],
-          " 个账户之一的设备才能连接。"
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": ["只有以 ", ["login"], " 或另外 1 个账户登录的设备才能连接。"],
-        "other": ["只有以 ", ["login"], " 或另外 ", ["count"], " 个账户之一登录的设备才能连接。"]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["已以 ", ["login"], " 身份登录"],
-  "19b12c745ca2e167": ["标签：", ["tags"]],
-  "cc9a6bf28149c4a2": "登录已过期。请重新登录。",
-  "168dd7466d9048ef": "登录将在一天内过期。请重新登录，或在 Tailscale 中关闭此机器的密钥过期。",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "登录将在 ",
-          ["count"],
-          " 天后过期。请重新登录，或在 Tailscale 中关闭此机器的密钥过期。"
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "正在获取 HTTPS 证书…",
-  "355b026bcf2ce590": "此 tailnet 已关闭 HTTPS 证书。",
-  "c1873780c36e7810": "无法获取 HTTPS 证书。",
-  "a01c4c4fcdde923f": ["无法获取 HTTPS 证书。", ["error"]],
-  "5d40a856e76af325": "此系统不支持内置 Tailscale。",
-  "252eca8ac1604c4b": "此版本未包含内置 Tailscale。",
-  "43453b69cf373ff5": "你所在组织的策略不允许使用内置 Tailscale。",
-  "484cfded6eec9632": "无需 Tailscale 应用，即可从你的 tailnet 访问此机器。",
-  "6d5b2fe91abb057f": [
-    "无需 Tailscale 应用，即可通过 ",
-    ["url"],
-    " 上的控制服务器从你的 tailnet 访问此机器。"
-  ],
-  "5dd873ff44e893ff": "正在检查 Tailscale…",
-  "2972f2817ea47c52": "正在连接…",
-  "28d35ea546152627": ["正在以 ", ["hostname"], " 的名称加入你的 tailnet。"],
-  "2da10feda785e931": "未登录",
-  "af6dc096a2a499a5": "请使用应拥有此机器的 Tailscale 账户登录。",
-  "d6cc08524015978e": "等待批准",
-  "dbe8f510ff99eb6d": "需要 tailnet 管理员在 Tailscale 中批准此机器。",
-  "af046d049cf42e63": "在 Tailscale 中批准",
-  "411f446b6dc15e5a": "Tailscale 已停止",
-  "1b6b2b6439898301": [["message"], " 即将重试。"],
-  "36f396c04444d931": "已登录 Tailscale",
-  "e11702bf22d5f266": "在 Tailscale 中关闭密钥过期",
   "693b52d94887fcc3": "语音输入需要麦克风权限。请在浏览器或系统设置中允许访问后重试。",
   "32797e6594b78e39": "语音转写仍在收尾，请稍后重试。",
   "e0296e22375fb2af": "这种语言暂不支持语音转写。",
@@ -5786,11 +5716,6 @@
   "69154433587763c0": "没有匹配的操作。",
   "90c3a382ecefa0ce": "没有匹配的命令、项目或会话。",
   "55d9530a0a1374e0": ["设置 · ", ["section"]],
-  "a61cc33b8549a7fd": "复制 Tailscale 地址时剪贴板 API 不可用。",
-  "e592451625185cfe": "无法将 Tailscale 地址复制到剪贴板。",
-  "66a59fadce04aa07": "设置内置 Tailscale",
-  "ee3eb9e6a6de2cdb": "复制 Tailscale 地址",
-  "62505d9c7563d2bb": "关闭内置 Tailscale",
   "0462710704f77d56": "跟随系统",
   "4aba6b8ab9dc0484": "浅色",
   "cfa1cbe98de1978a": "深色",
@@ -6782,11 +6707,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "内置 Tailscale 需要你登录",
-  "e06704f85c607daa": ["在你登录之前，", ["machine"], " 不在你的 tailnet 中。"],
-  "bcc010f511c1b212": ["在 Tailscale 中批准 ", ["machine"]],
-  "b26f0426e3b5b10b": "tailnet 管理员批准后，其他设备即可访问它。",
-  "4fd503109750d0b8": "内置 Tailscale 已停止",
   "d1b8dfbb0e55b996": "调整终端大小",
   "4f55be1fe16f685e": "它在另一台机器上，本机的智能体读不到它。请移除它，或切回那台机器再发送。",
   "287aa63eb28478c2": "会话已不存在",
@@ -14367,33 +14287,6 @@
     },
     " 导入"
   ],
-  "1c01718fc8c3102f": "请输入机器名称。",
-  "2c502c832301720e": "最多可使用 63 个小写字母、数字和连字符，且必须以字母或数字开头和结尾。",
-  "097f6d1d9774d7e2": "无法复制 Tailscale 地址",
-  "69e850bc8495df77": "无法开始 Tailscale 登录。请重试。",
-  "39fb143e9f7bf0c4": "Tailscale 返回的登录链接不是网页地址。",
-  "a6c08131d92eca17": "无法打开 Tailscale 登录页面。",
-  "a5b3012ef44108d3": "要退出 Tailscale 登录吗？\n此机器将离开你的 tailnet。在你重新登录之前，使用其 Tailscale 地址的设备将无法访问。",
-  "8dc452b8a4b7e1bd": "无法退出 Tailscale 登录",
-  "5d047ae09301946e": "正在打开 Tailscale…",
-  "ac874acde58780a4": "登录…",
-  "84bec377cba08727": "通过 Tailscale 提供服务",
-  "05a2e4113c4eef54": "通过内置 Tailscale 提供服务",
-  "89d36bf2b54a408b": "地址",
-  "7fe54dd8bc668354": "将访问限制为你的 Tailscale 账户",
-  "8e01195f42f8c543": ["移除 ", ["login"]],
-  "8ab686b0701fe032": [
-    "要将此机器重命名为 ",
-    ["next"],
-    " 吗？\n内置 Tailscale 将使用新地址重启。使用 ",
-    ["value"],
-    " 的已保存线路将无法使用。"
-  ],
-  "d9b307729a2ddeaf": "机器名称",
-  "8ff72613e2fd6d07": "Tailscale 机器名称",
-  "1d3935102f67b5c4": "退出登录…",
-  "1fa7d6aff72985d2": "请在浏览器中完成登录。此页面会自动更新。",
-  "2564ad7209e769ba": "在 Tailscale 中开启",
   "cfbbe439fd61d6dd": "要连接的 ChatGPT 账户",
   "b0f535667fb1e651": "重新连接 ChatGPT",
   "0060cf3253f851c6": "请在 OpenAI 页面使用此处选择的账户登录。",
@@ -14607,9 +14500,7 @@
   "23f769dd2971059d": "立即重试",
   "0d67a123a8dd869d": "复制诊断信息",
   "6d8afa770f773281": "添加直连线路",
-  "50551f3fb177e730": "内置 Tailscale",
-  "697954b34261c8b4": "同一 tailnet 中的设备可以访问。",
-  "ff3137377a6bfa93": "旧版选项。使用此机器上的 Tailscale 应用，通过 MagicDNS HTTPS URL 提供此后端。",
+  "6a8d63ab52d247dd": "通过 Tailscale Serve，让其他设备使用 MagicDNS HTTPS URL 访问此后端。",
   "38cc679082d85ede": "Tailscale HTTPS 不可用。请检查 Tailscale 是否正在运行且其命令可用，然后重启 Supaterm。",
   "7435b85fbb6eabfe": ["正在下载更新 ", ["version"]],
   "ebe3d7c09c1fc470": ["已下载更新 ", ["version"]],
@@ -14912,6 +14803,7 @@
   "98ad492cf7de6f11": "通过 SSH 访问的、带有模拟器的远程机器。",
   "70980e627b153a5c": "没有设备主机",
   "b755b94fc0dfe47d": "正在检查连接…",
+  "2972f2817ea47c52": "正在连接…",
   "bee7c0fd09934c8f": "正在检查连接",
   "99ca190864cd79b2": "未检查连接",
   "d6d0656ed6bf356d": "正在检查连接…",
@@ -16495,6 +16387,7 @@
   "add9fe899cdbb545": "请连接到此环境以重命名它。",
   "d734ec025f671cd8": "请更新此环境中的 Supaterm 以重命名它。",
   "700b92882aab335d": "无法重命名环境。",
+  "d9b307729a2ddeaf": "机器名称",
   "7a5b4572ef7aeae7": "重命名环境",
   "5316e9d9a5da0eb9": [["value"], " 秒"],
   "0c53d0b57b217d4b": [["value"], " 分钟"],
@@ -18313,9 +18206,8 @@
   "071a5e1661e08bcc": "远程 端到端加密 隧道 配对 配套",
   "58a065da212cdd50": "网络访问",
   "9664d6196205ab00": "公开 后端 远程 配对 本地机器 网络接口 主机 重启",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https 证书 远程 vpn serve 通过 tailscale 提供服务 登录 退出登录 限制访问 机器名称 密钥过期 批准",
-  "67bc7e205557a0f3": "Tailscale 应用 HTTPS",
-  "23ff53285542f0ef": "tailscale serve magicdns 端点 远程 安全 网络 旧版",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns 端点 远程 安全 网络",
   "da569a02e37e8e7a": "windows 子系统 linux 发行版 第二服务器 项目 停止 windows 后端 重启 wsl 仅",
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "外部 代理 chatgpt claude codex 托管 机器人 oauth 服务器 地址 复制",
@@ -19348,6 +19240,7 @@
   "7f9c23dc74e9ee87": "空闲",
   "eb46582feb985e3c": "运行中",
   "7841eb6719285ed3": "未读",
+  "d6cc08524015978e": "等待批准",
   "bd04d5c8f0addf99": "等待你的回应",
   "b78dcc05f338ee4c": "错误",
   "ced63b45ce2a86b3": "会话不可用",

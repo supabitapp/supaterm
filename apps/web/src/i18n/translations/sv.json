@@ -3373,91 +3373,6 @@
   "db435cff553147fd": "Kör versionshanteringsåtgärd",
   "958ec4f90d68fdc9": "Versionshanteringsåtgärden misslyckades.",
   "826ca2fdfddfd546": ["Kör ", ["hook"], "..."],
-  "131cefea39903ca5": "Används för Tailscale-adressen. Med HTTPS aktiverat visas namnet i offentliga certifikatloggar.",
-  "43a04a59055341a3": "Alla enheter som ditt tailnets åtkomstregler tillåter kan ansluta.",
-  "b19118ec4c3f2c60": "Bara enheter som är inloggade på den här datorns Tailscale-konto kan ansluta.",
-  "3cf52c8e953d8282": ["Bara enheter som är inloggade som ", ["login"], " kan ansluta."],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Bara enheter som är inloggade på den här datorns Tailscale-konto eller ett annat konto kan ansluta.",
-        "other": [
-          "Bara enheter som är inloggade på den här datorns Tailscale-konto eller något av ",
-          ["count"],
-          " andra konton kan ansluta."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Bara enheter som är inloggade som ",
-          ["login"],
-          " eller med ett annat konto kan ansluta."
-        ],
-        "other": [
-          "Bara enheter som är inloggade som ",
-          ["login"],
-          " eller med något av ",
-          ["count"],
-          " andra konton kan ansluta."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Inloggad som ", ["login"]],
-  "19b12c745ca2e167": ["Taggad med ", ["tags"]],
-  "cc9a6bf28149c4a2": "Inloggningen har gått ut. Logga in igen.",
-  "168dd7466d9048ef": "Inloggningen går ut inom en dag. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Inloggningen går ut om ",
-          ["count"],
-          " dag. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale."
-        ],
-        "other": [
-          "Inloggningen går ut om ",
-          ["count"],
-          " dagar. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "Hämtar ett HTTPS-certifikat…",
-  "355b026bcf2ce590": "HTTPS-certifikat är avstängda för det här tailnetet.",
-  "c1873780c36e7810": "Kunde inte hämta ett HTTPS-certifikat.",
-  "a01c4c4fcdde923f": ["Kunde inte hämta ett HTTPS-certifikat. ", ["error"]],
-  "5d40a856e76af325": "Inbyggt Tailscale stöds inte på det här systemet.",
-  "252eca8ac1604c4b": "Inbyggt Tailscale ingår inte i den här versionen.",
-  "43453b69cf373ff5": "Din organisations policy tillåter inte inbyggt Tailscale.",
-  "484cfded6eec9632": "Nå den här datorn från ditt tailnet utan Tailscale-appen.",
-  "6d5b2fe91abb057f": [
-    "Nå den här datorn från ditt tailnet utan Tailscale-appen, via kontrollservern på ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Kontrollerar Tailscale…",
-  "2972f2817ea47c52": "Ansluter…",
-  "28d35ea546152627": ["Ansluter till ditt tailnet som ", ["hostname"], "."],
-  "2da10feda785e931": "Inte inloggad",
-  "af6dc096a2a499a5": "Logga in med det Tailscale-konto som ska äga den här datorn.",
-  "d6cc08524015978e": "Väntar på godkännande",
-  "dbe8f510ff99eb6d": "En administratör för tailnetet måste godkänna den här datorn i Tailscale.",
-  "af046d049cf42e63": "Godkänn i Tailscale",
-  "411f446b6dc15e5a": "Tailscale har stoppats",
-  "1b6b2b6439898301": [["message"], " Försöker igen strax."],
-  "36f396c04444d931": "Inloggad på Tailscale",
-  "e11702bf22d5f266": "Stäng av nyckelns utgång i Tailscale",
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "32797e6594b78e39": "Rösttranskriberingen håller fortfarande på att slutföras. Försök igen snart.",
   "e0296e22375fb2af": "Rösttranskribering är inte tillgänglig för det här språket.",
@@ -6257,11 +6172,6 @@
   "69154433587763c0": "Inga matchande åtgärder.",
   "90c3a382ecefa0ce": "Inga matchande kommandon, projekt eller trådar.",
   "55d9530a0a1374e0": ["Inställningar · ", ["section"]],
-  "a61cc33b8549a7fd": "Urklipps-API:t är inte tillgängligt vid kopiering av Tailscale-adressen.",
-  "e592451625185cfe": "Kunde inte kopiera Tailscale-adressen till urklipp.",
-  "66a59fadce04aa07": "Konfigurera inbyggt Tailscale",
-  "ee3eb9e6a6de2cdb": "Kopiera Tailscale-adress",
-  "62505d9c7563d2bb": "Stäng av inbyggt Tailscale",
   "0462710704f77d56": "System",
   "4aba6b8ab9dc0484": "Ljust",
   "cfa1cbe98de1978a": "Mörkt",
@@ -7284,11 +7194,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "Inbyggt Tailscale behöver att du loggar in",
-  "e06704f85c607daa": [["machine"], " är inte med i ditt tailnet förrän du loggar in."],
-  "bcc010f511c1b212": ["Godkänn ", ["machine"], " i Tailscale"],
-  "b26f0426e3b5b10b": "Andra enheter kan nå den när en administratör för tailnetet har godkänt den.",
-  "4fd503109750d0b8": "Inbyggt Tailscale har stoppats",
   "d1b8dfbb0e55b996": "Ändra storlek på terminaler",
   "4f55be1fe16f685e": "Finns på en annan dator, så den här datorns agent kan inte läsa den. Ta bort den eller byt tillbaka för att skicka.",
   "287aa63eb28478c2": "Tråden är inte längre tillgänglig",
@@ -15267,33 +15172,6 @@
       "v": "v"
     }
   ],
-  "1c01718fc8c3102f": "Ange ett datornamn.",
-  "2c502c832301720e": "Använd upp till 63 gemener, siffror och bindestreck, och börja och sluta med en bokstav eller siffra.",
-  "097f6d1d9774d7e2": "Kunde inte kopiera Tailscale-adressen",
-  "69e850bc8495df77": "Kunde inte starta Tailscale-inloggningen. Försök igen.",
-  "39fb143e9f7bf0c4": "Tailscale returnerade en inloggningslänk som inte är en webbadress.",
-  "a6c08131d92eca17": "Kunde inte öppna Tailscales inloggningssida.",
-  "a5b3012ef44108d3": "Logga ut från Tailscale?\nDen här datorn lämnar ditt tailnet. Enheter som använder dess Tailscale-adress förlorar åtkomsten tills du loggar in igen.",
-  "8dc452b8a4b7e1bd": "Kunde inte logga ut från Tailscale",
-  "5d047ae09301946e": "Öppnar Tailscale…",
-  "ac874acde58780a4": "Logga in…",
-  "84bec377cba08727": "Servera via Tailscale",
-  "05a2e4113c4eef54": "Servera via inbyggt Tailscale",
-  "89d36bf2b54a408b": "Adress",
-  "7fe54dd8bc668354": "Begränsa åtkomsten till ditt Tailscale-konto",
-  "8e01195f42f8c543": ["Ta bort ", ["login"]],
-  "8ab686b0701fe032": [
-    "Byta namn på den här datorn till ",
-    ["next"],
-    "?\nInbyggt Tailscale startas om med en ny adress. Sparade rutter som använder ",
-    ["value"],
-    " slutar fungera."
-  ],
-  "d9b307729a2ddeaf": "Datornamn",
-  "8ff72613e2fd6d07": "Tailscale-datornamn",
-  "1d3935102f67b5c4": "Logga ut…",
-  "1fa7d6aff72985d2": "Slutför inloggningen i webbläsaren. Sidan uppdateras av sig själv.",
-  "2564ad7209e769ba": "Aktivera dem i Tailscale",
   "cfbbe439fd61d6dd": "ChatGPT-konto att ansluta",
   "b0f535667fb1e651": "Återanslut ChatGPT",
   "0060cf3253f851c6": "Logga in hos OpenAI med kontot du väljer här.",
@@ -15514,9 +15392,7 @@
   "23f769dd2971059d": "Försök igen nu",
   "0d67a123a8dd869d": "Kopiera diagnostik",
   "6d8afa770f773281": "Lägg till direkt rutt",
-  "50551f3fb177e730": "Inbyggt Tailscale",
-  "697954b34261c8b4": "Nåbar från enheter i samma tailnet.",
-  "ff3137377a6bfa93": "Äldre alternativ. Använder Tailscale-appen på den här datorn för att servera den här backenden på en MagicDNS-HTTPS-URL.",
+  "6a8d63ab52d247dd": "Använd Tailscale Serve för att exponera den här backenden via en HTTPS-URL i MagicDNS.",
   "38cc679082d85ede": "Tailscale HTTPS är inte tillgängligt. Kontrollera att Tailscale körs och att dess kommando fungerar och starta sedan om Supaterm.",
   "7435b85fbb6eabfe": ["Laddar ned uppdateringen ", ["version"]],
   "ebe3d7c09c1fc470": ["Uppdateringen ", ["version"], " har laddats ned"],
@@ -15824,6 +15700,7 @@
   "98ad492cf7de6f11": "Fjärrdatorer med simulatorer eller emulatorer, som nås via SSH.",
   "70980e627b153a5c": "Inga enhetsvärdar",
   "b755b94fc0dfe47d": "Kontrollerar anslutningen…",
+  "2972f2817ea47c52": "Ansluter…",
   "bee7c0fd09934c8f": "Kontrollerar anslutningar",
   "99ca190864cd79b2": "Anslutningen har inte kontrollerats",
   "d6d0656ed6bf356d": "Kontrollerar anslutningar…",
@@ -17476,6 +17353,7 @@
   "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
   "d734ec025f671cd8": "Uppdatera Supaterm i den här miljön för att byta namn på den.",
   "700b92882aab335d": "Det gick inte att byta namn på miljön.",
+  "d9b307729a2ddeaf": "Datornamn",
   "7a5b4572ef7aeae7": "Byt namn på miljö",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
@@ -19392,9 +19270,8 @@
   "071a5e1661e08bcc": "fjärr end-to-end-krypterad tunnel parkoppling följeslagare",
   "58a065da212cdd50": "Nätverksåtkomst",
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https certifikat fjärr vpn serve servera via tailscale logga in logga ut begränsa åtkomst datornamn nyckelns utgång godkänn inbyggt",
-  "67bc7e205557a0f3": "HTTPS via Tailscale-appen",
-  "23ff53285542f0ef": "tailscale serve magicdns slutpunkt fjärr säker nätverk äldre",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns slutpunkt fjärr säkert nätverk",
   "da569a02e37e8e7a": "windows subsystem linux distro andra server projekt stoppa windows backend starta om bara wsl",
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externa agenter chatgpt claude codex molnbaserad bot oauth server adress kopiera",
@@ -20503,6 +20380,7 @@
   "7f9c23dc74e9ee87": "Inaktiv",
   "eb46582feb985e3c": "Arbetar",
   "7841eb6719285ed3": "Oläst",
+  "d6cc08524015978e": "Väntar på godkännande",
   "bd04d5c8f0addf99": "Väntar på ditt svar",
   "b78dcc05f338ee4c": "Fel",
   "ced63b45ce2a86b3": "Tråden är inte tillgänglig",

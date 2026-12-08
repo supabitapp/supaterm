@@ -3319,87 +3319,6 @@
   "db435cff553147fd": "Running source control action",
   "958ec4f90d68fdc9": "Source control action failed.",
   "826ca2fdfddfd546": ["Running ", ["hook"], "..."],
-  "131cefea39903ca5": "Used for the Tailscale address. With HTTPS on, it appears in public certificate logs.",
-  "43a04a59055341a3": "Any device your tailnet's access rules allow can connect.",
-  "b19118ec4c3f2c60": "Only devices signed in to this machine's Tailscale account can connect.",
-  "3cf52c8e953d8282": ["Only devices signed in as ", ["login"], " can connect."],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Only devices signed in to this machine's Tailscale account or one other account can connect.",
-        "other": [
-          "Only devices signed in to this machine's Tailscale account or ",
-          ["count"],
-          " other accounts can connect."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": ["Only devices signed in as ", ["login"], " or one other account can connect."],
-        "other": [
-          "Only devices signed in as ",
-          ["login"],
-          " or ",
-          ["count"],
-          " other accounts can connect."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Signed in as ", ["login"]],
-  "19b12c745ca2e167": ["Tagged ", ["tags"]],
-  "cc9a6bf28149c4a2": "Sign-in expired. Sign in again.",
-  "168dd7466d9048ef": "Sign-in expires within a day. Sign in again, or turn off key expiry for this machine in Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Sign-in expires in ",
-          ["count"],
-          " day. Sign in again, or turn off key expiry for this machine in Tailscale."
-        ],
-        "other": [
-          "Sign-in expires in ",
-          ["count"],
-          " days. Sign in again, or turn off key expiry for this machine in Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "Getting an HTTPS certificate…",
-  "355b026bcf2ce590": "HTTPS certificates are off for this tailnet.",
-  "c1873780c36e7810": "Couldn't get an HTTPS certificate.",
-  "a01c4c4fcdde923f": ["Couldn't get an HTTPS certificate. ", ["error"]],
-  "5d40a856e76af325": "Built-in Tailscale isn't supported on this system.",
-  "252eca8ac1604c4b": "Built-in Tailscale isn't included in this build.",
-  "43453b69cf373ff5": "Your organization's policy does not allow built-in Tailscale.",
-  "484cfded6eec9632": "Reach this machine from your tailnet without the Tailscale app.",
-  "6d5b2fe91abb057f": [
-    "Reach this machine from your tailnet without the Tailscale app, through the control server at ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Checking Tailscale…",
-  "2972f2817ea47c52": "Connecting…",
-  "28d35ea546152627": ["Joining your tailnet as ", ["hostname"], "."],
-  "2da10feda785e931": "Not signed in",
-  "af6dc096a2a499a5": "Sign in with the Tailscale account that should own this machine.",
-  "d6cc08524015978e": "Waiting for approval",
-  "dbe8f510ff99eb6d": "A tailnet admin needs to approve this machine in Tailscale.",
-  "af046d049cf42e63": "Approve in Tailscale",
-  "411f446b6dc15e5a": "Tailscale stopped",
-  "1b6b2b6439898301": [["message"], " Retrying shortly."],
-  "36f396c04444d931": "Signed in to Tailscale",
-  "e11702bf22d5f266": "Turn off key expiry in Tailscale",
   "693b52d94887fcc3": "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
   "32797e6594b78e39": "Voice transcription is still finishing. Try again shortly.",
   "e0296e22375fb2af": "Voice transcription is not available for this language.",
@@ -6196,11 +6115,6 @@
   "69154433587763c0": "No matching actions.",
   "90c3a382ecefa0ce": "No matching commands, projects, or threads.",
   "55d9530a0a1374e0": ["Settings · ", ["section"]],
-  "a61cc33b8549a7fd": "Clipboard API is unavailable while copying Tailscale address.",
-  "e592451625185cfe": "Failed to copy Tailscale address to the clipboard.",
-  "66a59fadce04aa07": "Set up built-in Tailscale",
-  "ee3eb9e6a6de2cdb": "Copy Tailscale address",
-  "62505d9c7563d2bb": "Turn off built-in Tailscale",
   "0462710704f77d56": "System",
   "4aba6b8ab9dc0484": "Light",
   "cfa1cbe98de1978a": "Dark",
@@ -7211,11 +7125,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "Built-in Tailscale needs you to sign in",
-  "e06704f85c607daa": [["machine"], " is off your tailnet until you sign in."],
-  "bcc010f511c1b212": ["Approve ", ["machine"], " in Tailscale"],
-  "b26f0426e3b5b10b": "Other devices can reach it once a tailnet admin approves it.",
-  "4fd503109750d0b8": "Built-in Tailscale stopped",
   "d1b8dfbb0e55b996": "Resize terminals",
   "4f55be1fe16f685e": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
   "287aa63eb28478c2": "Thread no longer available",
@@ -15160,33 +15069,6 @@
       "v": "v"
     }
   ],
-  "1c01718fc8c3102f": "Enter a machine name.",
-  "2c502c832301720e": "Use up to 63 lowercase letters, numbers, and hyphens, starting and ending with a letter or number.",
-  "097f6d1d9774d7e2": "Could not copy the Tailscale address",
-  "69e850bc8495df77": "Could not start Tailscale sign-in. Try again.",
-  "39fb143e9f7bf0c4": "Tailscale returned a sign-in link that is not a web address.",
-  "a6c08131d92eca17": "Could not open the Tailscale sign-in page.",
-  "a5b3012ef44108d3": "Sign out of Tailscale?\nThis machine leaves your tailnet. Devices using its Tailscale address lose access until you sign in again.",
-  "8dc452b8a4b7e1bd": "Could not sign out of Tailscale",
-  "5d047ae09301946e": "Opening Tailscale…",
-  "ac874acde58780a4": "Sign in…",
-  "84bec377cba08727": "Serve over Tailscale",
-  "05a2e4113c4eef54": "Serve over built-in Tailscale",
-  "89d36bf2b54a408b": "Address",
-  "7fe54dd8bc668354": "Limit access to your Tailscale account",
-  "8e01195f42f8c543": ["Remove ", ["login"]],
-  "8ab686b0701fe032": [
-    "Rename this machine to ",
-    ["next"],
-    "?\nBuilt-in Tailscale restarts with a new address. Saved routes that use ",
-    ["value"],
-    " stop working."
-  ],
-  "d9b307729a2ddeaf": "Machine name",
-  "8ff72613e2fd6d07": "Tailscale machine name",
-  "1d3935102f67b5c4": "Sign out…",
-  "1fa7d6aff72985d2": "Finish signing in in your browser. This page updates on its own.",
-  "2564ad7209e769ba": "Turn them on in Tailscale",
   "cfbbe439fd61d6dd": "ChatGPT account to connect",
   "b0f535667fb1e651": "Reconnect ChatGPT",
   "0060cf3253f851c6": "On OpenAI, sign in with the account you choose here.",
@@ -15403,9 +15285,7 @@
   "23f769dd2971059d": "Retry now",
   "0d67a123a8dd869d": "Copy diagnostics",
   "6d8afa770f773281": "Add direct route",
-  "50551f3fb177e730": "Built-in Tailscale",
-  "697954b34261c8b4": "Reachable from devices on the same tailnet.",
-  "ff3137377a6bfa93": "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
+  "6a8d63ab52d247dd": "Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.",
   "38cc679082d85ede": "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
   "7435b85fbb6eabfe": ["Downloading update ", ["version"]],
   "ebe3d7c09c1fc470": ["Update ", ["version"], " downloaded"],
@@ -15715,6 +15595,7 @@
   "98ad492cf7de6f11": "Remote machines with simulators or emulators, reached over SSH.",
   "70980e627b153a5c": "No device hosts",
   "b755b94fc0dfe47d": "Checking connection…",
+  "2972f2817ea47c52": "Connecting…",
   "bee7c0fd09934c8f": "Checking connections",
   "99ca190864cd79b2": "Connection not checked",
   "d6d0656ed6bf356d": "Checking connections…",
@@ -17363,6 +17244,7 @@
   "add9fe899cdbb545": "Connect to this environment to rename it.",
   "d734ec025f671cd8": "Update Supaterm on this environment to rename it.",
   "700b92882aab335d": "Could not rename environment.",
+  "d9b307729a2ddeaf": "Machine name",
   "7a5b4572ef7aeae7": "Rename environment",
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "m"],
@@ -19258,9 +19140,8 @@
   "071a5e1661e08bcc": "remote end-to-end encrypted tunnel pairing companion",
   "58a065da212cdd50": "Network access",
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https certificate remote vpn serve over tailscale sign in sign out limit access machine name key expiry approve",
-  "67bc7e205557a0f3": "Tailscale app HTTPS",
-  "23ff53285542f0ef": "tailscale serve magicdns endpoint remote secure network older",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns endpoint remote secure network",
   "da569a02e37e8e7a": "windows subsystem linux distro second server projects stop windows backend restart wsl only",
   "cbd886a9eb4918dc": "MCP URL",
   "7d0153532b939385": "outside agents chatgpt claude codex hosted bot oauth server address copy",
@@ -20393,6 +20274,7 @@
   "7f9c23dc74e9ee87": "Idle",
   "eb46582feb985e3c": "Working",
   "7841eb6719285ed3": "Unread",
+  "d6cc08524015978e": "Waiting for approval",
   "bd04d5c8f0addf99": "Waiting for your response",
   "b78dcc05f338ee4c": "Error",
   "ced63b45ce2a86b3": "Unavailable thread",

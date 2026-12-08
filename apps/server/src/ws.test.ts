@@ -7,7 +7,6 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
-import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -295,7 +294,7 @@ it.effect("resends the snapshot only when the tunnel endpoints change", () =>
       },
       Stream.make(Option.none(), Option.some(endpoints), Option.some(endpoints), Option.none()),
       { resolveTargets: () => Effect.succeed([]) },
-      { resolve: () => Effect.succeed([]), changes: Stream.empty },
+      { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
     ).pipe(Stream.runCollect);
     assert.deepEqual(
@@ -303,33 +302,6 @@ it.effect("resends the snapshot only when the tunnel endpoints change", () =>
         event.type === "snapshot" ? event.config.tunnelEndpoints : event.type,
       ),
       [endpoints, undefined],
-    );
-  }),
-);
-
-it.effect("resends the snapshot when built-in Tailscale changes the direct endpoints", () =>
-  Effect.gen(function* () {
-    const tailnet = {
-      kind: "tailnet" as const,
-      httpBaseUrl: "https://supaterm-mbp.tail1234.ts.net/",
-    };
-    const events = yield* withLateConfig(
-      snapshotConfig({}),
-      Stream.empty,
-      {
-        resolveAvailableEditors: () => Effect.succeed([]),
-        resolveFileManagerRevealKind: () => Effect.undefined,
-      },
-      Stream.empty,
-      { resolveTargets: () => Effect.succeed([]) },
-      { resolve: () => Effect.succeed([]), changes: Stream.make([tailnet], [tailnet], []) },
-      Effect.succeed("Test"),
-    ).pipe(Stream.runCollect);
-    assert.deepEqual(
-      Array.from(events).map((event) =>
-        event.type === "snapshot" ? event.config.directEndpoints : event.type,
-      ),
-      [[tailnet], []],
     );
   }),
 );
@@ -350,7 +322,7 @@ it.effect.each([relayAdvertisement, null])(
         },
         Stream.empty,
         { resolveTargets: () => Effect.succeed([]) },
-        { resolve: () => Effect.succeed([]), changes: Stream.empty },
+        { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
       ).pipe(
         Stream.tap((event) =>
@@ -1524,7 +1496,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
     advertisement: Effect.succeedNone,
     advertisements: Stream.empty,
   }),
-  TailnetNode.layerOff,
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
   Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
@@ -1602,7 +1573,7 @@ it.live.each([
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({}),
         Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
           resolveLink: () => Effect.undefined,
@@ -1738,7 +1709,6 @@ it.effect.each([
             ).pipe(Effect.as(targets)),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.empty,
           resolveAvailable: () => Effect.succeed(discovery === "direct-cached" ? endpoints : bound),
           resolve: () =>
             direct
@@ -2077,8 +2047,7 @@ it.effect(
           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.fromEffect(Deferred.await(finishDirect).pipe(Effect.as(endpoints))),
-          resolve: () => Effect.succeed(bound),
+          resolve: () => Deferred.await(finishDirect).pipe(Effect.as(endpoints)),
           resolveAvailable: () => Effect.succeed(bound),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -2239,7 +2208,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(ExternalLauncher.ExternalLauncher)({}),
               Layer.mock(ProviderRegistry.ProviderRegistry)({}),
               Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-              Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+              Layer.mock(DirectEndpoints.DirectEndpoints)({}),
               Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
                 namedProjectsRoot: "/unused",
               }),
@@ -2379,7 +2348,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       Layer.mock(DirectEndpoints.DirectEndpoints)({
         resolve: () => Effect.succeed([]),
         resolveAvailable: () => Effect.succeed([]),
-        changes: Stream.empty,
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
@@ -2799,7 +2767,6 @@ it.effect(
           resolveSettledTargets: () => Effect.succeed([]),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.empty,
           resolve: () => Effect.succeed([]),
           resolveAvailable: () => Effect.succeed([]),
         }),
@@ -3141,7 +3108,7 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
@@ -4424,7 +4391,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
@@ -5208,7 +5175,6 @@ it.effect(
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
           resolveAvailable: () => Effect.succeed([]),
-          changes: Stream.empty,
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -5580,7 +5546,6 @@ it.effect(
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
           resolveAvailable: () => Effect.succeed([]),
-          changes: Stream.empty,
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,

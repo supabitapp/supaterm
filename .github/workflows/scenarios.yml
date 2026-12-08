@@ -14,9 +14,6 @@ on:
 permissions:
   contents: read
 
-env:
-  MISE_DISABLE_TOOLS: go
-
 concurrency:
   group: scenarios-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
