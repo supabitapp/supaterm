@@ -19,6 +19,7 @@ export default defineConfig({
         href: "https://github.com/supabitapp/supaterm/releases",
       },
       { label: "GitHub", path: "/github", href: "https://github.com/supabitapp/supaterm" },
+      { label: "llms.txt", path: "/llms.txt", href: "/llms.txt" },
     ],
     sidebar: {
       display: "group",
