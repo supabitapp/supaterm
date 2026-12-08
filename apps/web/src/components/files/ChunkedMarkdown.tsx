@@ -4,7 +4,9 @@ import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
-import { FileMarkdownPreview, fileMarkdownFindText } from "./FileMarkdownPreview";
+import { useClientSettings } from "~/hooks/useSettings";
+import { FileMarkdownPreview } from "./FileMarkdownPreview";
+import { fileMarkdownFindText } from "./FileMarkdownPreview.logic";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -26,7 +28,7 @@ const REPEATED_REF_LABEL = /^(.+)-(\d+)$/;
 
 // A piece's shown text for find, parsed once. Splitting a file again makes new chunk and
 // footnote objects, so entries for old text are dropped with them.
-const findTextByPiece = new WeakMap<object, string>();
+const findTextByPiece = new WeakMap<object, { readonly math: boolean; readonly text: string }>();
 
 const savedPositions = createPositionMemory<{
   readonly index: number;
@@ -103,6 +105,7 @@ export function ChunkedMarkdown(props: {
     items.push({ kind: "footnotes", index: items.length, section: footnotesSection });
   }
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const listRef = useRef<LegendListRef | null>(null);
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
@@ -125,10 +128,11 @@ export function ChunkedMarkdown(props: {
     const item = items[row];
     const piece = item?.kind === "footnotes" ? props.footnotes : item?.chunk;
     if (!item || !piece) return "";
-    let text = findTextByPiece.get(piece);
-    if (text !== undefined) return text;
+    const cached = findTextByPiece.get(piece);
+    if (cached?.math === math) return cached.text;
+    let text: string;
     if (item.kind === "footnotes") {
-      text = fileMarkdownFindText(item.section.text, "only");
+      text = fileMarkdownFindText(item.section.text, { footnotes: "only", math });
     } else if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
       text = item.chunk.text;
     } else {
@@ -138,9 +142,9 @@ export function ChunkedMarkdown(props: {
         props.definitions,
         props.footnotes,
       );
-      text = fileMarkdownFindText(prepared.text, prepared.footnotesMode);
+      text = fileMarkdownFindText(prepared.text, { footnotes: prepared.footnotesMode, math });
     }
-    findTextByPiece.set(piece, text);
+    findTextByPiece.set(piece, { math, text });
     return text;
   };
 
