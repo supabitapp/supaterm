@@ -2,14 +2,14 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use iroh::endpoint::{BindError, Connection, Incoming, RecvStream, SendStream};
+use iroh::endpoint::{BindError, Connection, Incoming, RecvStream, SendStream, VarInt};
 use iroh::{Endpoint, SecretKey, TransportAddr};
 use serde::Serialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
-use tokio::task::JoinHandle;
-use tokio::time::timeout;
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::{sleep, timeout};
 
 use crate::network::{ALPN, Network};
 use crate::protocol::PROTOCOL_VERSION;
@@ -20,13 +20,18 @@ const MAX_SESSIONS: usize = 64;
 // stream it is allowed in one burst. Connections count as pending until the server answers.
 const MAX_PENDING_INGRESS: usize = 32;
 const INGRESS_ACK: u8 = 0x06;
+const IDLE: VarInt = VarInt::from_u32(2);
 const INGRESS_TIMEOUT: Duration = Duration::from_secs(5);
+// Anyone who knows this host's id can connect before the server authenticates them, so a
+// connection carrying no stream gives its session back instead of holding it for good.
+pub const IDLE_SESSION: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct HostConfig {
     pub secret_key: SecretKey,
     pub ingress: SocketAddr,
     pub ingress_secret: String,
+    pub idle_session: Duration,
 }
 
 /// The first line of every ingress connection, so the server can tell a tunnelled peer from a
@@ -44,6 +49,7 @@ struct Ingress {
     address: SocketAddr,
     secret: String,
     pending: Semaphore,
+    idle_session: Duration,
 }
 
 #[derive(Debug)]
@@ -64,6 +70,7 @@ impl Host {
             address: config.ingress,
             secret: config.ingress_secret,
             pending: Semaphore::new(MAX_PENDING_INGRESS),
+            idle_session: config.idle_session,
         });
         let accepting = tokio::spawn(accept(endpoint.clone(), ingress));
         Ok(Self {
@@ -101,8 +108,20 @@ async fn serve(incoming: Incoming, ingress: Arc<Ingress>) {
     let Ok(connection) = incoming.await else {
         return;
     };
-    while let Ok((send, recv)) = connection.accept_bi().await {
-        tokio::spawn(forward(connection.clone(), send, recv, ingress.clone()));
+    let mut streams = JoinSet::new();
+    loop {
+        tokio::select! {
+            accepted = connection.accept_bi() => match accepted {
+                Ok((send, recv)) => {
+                    streams.spawn(forward(connection.clone(), send, recv, ingress.clone()));
+                }
+                Err(_) => return,
+            },
+            Some(_) = streams.join_next() => {}
+            _ = sleep(ingress.idle_session), if streams.is_empty() => {
+                return connection.close(IDLE, b"idle");
+            }
+        }
     }
 }
 

@@ -1,4 +1,5 @@
 import {
+  RELAY_COMPANION_CODES_META_NAME,
   RELAY_COMPANION_META_NAME,
   RELAY_COMPANION_REQUEST_LIMIT,
   canonicalRelayAddress,
@@ -10,19 +11,26 @@ import * as Schema from "effect/Schema";
 
 const decodeReply = Schema.decodeUnknownSync(Schema.fromJsonString(RelayCompanionReply));
 
+const marked = (name: string) =>
+  typeof document !== "undefined" &&
+  document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") === "1";
+
 export function isRelayCompanion(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    document.querySelector(`meta[name="${RELAY_COMPANION_META_NAME}"]`)?.getAttribute("content") ===
-      "1"
-  );
+  return marked(RELAY_COMPANION_META_NAME);
 }
 
-interface Pending {
-  readonly action: "open" | "close" | "claim";
-  readonly address: string;
-  settle?: ((error: Error | undefined, value?: string) => void) | undefined;
+/** Whether this page's companion can turn the secret words of a pairing code into its link. */
+export function companionClaimsCodes(): boolean {
+  return marked(RELAY_COMPANION_CODES_META_NAME);
 }
+
+type Pending =
+  | {
+      readonly action: "open" | "close";
+      readonly address: string;
+      settle?: ((error: Error | undefined, origin?: string) => void) | undefined;
+    }
+  | { readonly action: "claim"; readonly settle: (outcome: string | Error) => void };
 
 // A lookup may spend ten seconds finding the device and longer proving the code.
 const CLAIM_TIMEOUT_MS = 60_000;
@@ -52,8 +60,10 @@ export function createRelayCompanionControl() {
         connected = undefined;
         origins.clear();
         candidates.clear();
-        for (const request of pending.values())
-          request.settle?.(request.action === "close" ? undefined : error);
+        for (const request of pending.values()) {
+          if (request.action === "claim") request.settle(error);
+          else request.settle?.(request.action === "close" ? undefined : error);
+        }
         pending.clear();
       };
       const cancel = after(15_000, () => {
@@ -77,15 +87,15 @@ export function createRelayCompanionControl() {
           const request = pending.get(reply.id);
           if (!request) return;
           pending.delete(reply.id);
-          if (reply.error) return request.settle?.(new Error(reply.error));
           if (request.action === "claim") {
-            return request.settle?.(
-              reply.link === undefined
-                ? new PairingCodeClaimError({ reason: reply.failure ?? "unavailable" })
-                : undefined,
-              reply.link,
+            return request.settle(
+              reply.error !== undefined
+                ? new Error(reply.error)
+                : (reply.link ??
+                    new PairingCodeClaimError({ reason: reply.failure ?? "unavailable" })),
             );
           }
+          if (reply.error) return request.settle?.(new Error(reply.error));
           if (request.action === "close") {
             origins.delete(request.address);
             candidates.delete(request.address);
@@ -109,7 +119,9 @@ export function createRelayCompanionControl() {
       if (disposed) throw new Error("The local relay companion is closed.");
       const address = canonicalRelayAddress(input);
       if (!address) throw new Error("Not a relay address");
-      const queued = [...pending.values()].some((request) => request.address === address);
+      const queued = [...pending.values()].some(
+        (request) => request.action !== "claim" && request.address === address,
+      );
       const direct = JSON.stringify(directUrls ?? []);
       if (
         action === "open" &&
@@ -152,19 +164,20 @@ export function createRelayCompanionControl() {
       if (disposed || pending.size >= RELAY_COMPANION_REQUEST_LIMIT)
         return Promise.reject(new PairingCodeClaimError({ reason: "busy" }));
       const id = String(++sequence);
-      const request: Pending = { action: "claim", address: "" };
-      pending.set(id, request);
       return new Promise<string>((resolve, reject) => {
         const cancel = after(CLAIM_TIMEOUT_MS, () => {
           pending.delete(id);
           reject(new PairingCodeClaimError({ reason: "unavailable" }));
         });
-        request.settle = (error, link) => {
-          cancel();
-          if (error) reject(error);
-          else if (link === undefined) reject(new PairingCodeClaimError({ reason: "unavailable" }));
-          else resolve(link);
+        const request: Pending = {
+          action: "claim",
+          settle: (outcome) => {
+            cancel();
+            if (typeof outcome === "string") resolve(outcome);
+            else reject(outcome);
+          },
         };
+        pending.set(id, request);
         connect().then(
           (opened) => {
             if (pending.get(id) === request)
@@ -176,8 +189,8 @@ export function createRelayCompanionControl() {
     },
     close() {
       disposed = true;
-      for (const request of pending.values())
-        request.settle?.(new Error("The local relay companion is closed."));
+      const closed = new Error("The local relay companion is closed.");
+      for (const request of pending.values()) request.settle?.(closed);
       pending.clear();
       socket?.close();
     },

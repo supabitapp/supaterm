@@ -37,6 +37,8 @@ const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
  * enforced without being.
  */
 const ENVIRONMENT_OVERRIDDEN_KEYS: ReadonlySet<string> = new Set(["observability"]);
+// Settings a policy could manage in an earlier version. A policy written for that version still loads.
+const RETIRED_KEYS: ReadonlySet<string> = new Set(["tailnet"]);
 
 /**
  * Settings another one overrides when it is set: `worktreeCleanup`, also per project, wins over
@@ -274,6 +276,7 @@ export function makeManagedSettings(
     if (head === undefined || segments.some((segment) => segment.length === 0)) {
       return { _tag: "Invalid", reason: `"${path}" is not a settings path` };
     }
+    if (RETIRED_KEYS.has(head)) continue;
     if (!(head in ServerSettings.fields) || UNMANAGEABLE_KEYS.has(head)) {
       return { _tag: "Invalid", reason: `"${path}" is not a setting this version can manage` };
     }

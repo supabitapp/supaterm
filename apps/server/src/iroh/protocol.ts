@@ -33,7 +33,7 @@ export const HelperCommand = Schema.Union([
     id: Schema.String,
     endpointId: Schema.String,
     relayUrl: Schema.NullOr(Schema.String),
-    port: Schema.Number,
+    authority: Schema.String,
   }),
   Schema.Struct({
     version: Version,

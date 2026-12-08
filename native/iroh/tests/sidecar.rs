@@ -151,6 +151,14 @@ async fn a_code_one_sidecar_offers_is_claimed_by_another_exactly_once() {
     let code = waiting["offer"]["code"].as_str().unwrap().to_owned();
     assert_eq!(code.split('-').count(), 5);
 
+    offering
+        .send(json!({ "version": 1, "type": "offer", "id": "big", "payload": "p".repeat(4097) }))
+        .await;
+    assert_eq!(
+        offering.until(|event| event["id"] == "big").await["offer"],
+        json!({ "state": "ended", "reason": "unavailable" })
+    );
+
     let mut claiming = Sidecar::spawn();
     claiming.send(start).await;
     claiming

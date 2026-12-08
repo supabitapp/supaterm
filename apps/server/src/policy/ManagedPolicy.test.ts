@@ -43,6 +43,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
+            "tailnet.enabled": { value: false, locked: true },
           },
         }),
       );

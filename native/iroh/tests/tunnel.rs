@@ -7,9 +7,10 @@ use common::{
     GATE, INGRESS_SECRET, PATIENCE, connect, exchange, fetch, get, ingress, ingress_accepting,
     network, relay,
 };
-use iroh::{RelayUrl, SecretKey};
+use iroh::{EndpointAddr, RelayUrl, SecretKey};
 use supaterm_iroh::gateway::{Dialer, Failure, Gateway, Link, Target, Via};
-use supaterm_iroh::host::{Host, HostConfig};
+use supaterm_iroh::host::{Host, HostConfig, IDLE_SESSION};
+use supaterm_iroh::network::ALPN;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinSet;
@@ -25,12 +26,23 @@ async fn host(
     key: SecretKey,
     ingress: std::net::SocketAddr,
 ) -> Host {
+    host_idling(relay, direct, key, ingress, IDLE_SESSION).await
+}
+
+async fn host_idling(
+    relay: &RelayUrl,
+    direct: bool,
+    key: SecretKey,
+    ingress: std::net::SocketAddr,
+    idle_session: Duration,
+) -> Host {
     let host = Host::bind(
         &network(relay, direct),
         HostConfig {
             secret_key: key,
             ingress,
             ingress_secret: INGRESS_SECRET.to_owned(),
+            idle_session,
         },
     )
     .await
@@ -53,7 +65,7 @@ async fn gateway(
         direct: Vec::new(),
     };
     let gateway = dialer
-        .open(target, 0, move |link| {
+        .open(target, None, move |link| {
             let _ = links.send(link);
         })
         .await
@@ -123,6 +135,33 @@ async fn carries_checked_http_through_the_relay_and_names_the_peer_to_the_server
     .unwrap();
     assert_eq!(misdirected.status(), 421);
     assert!(server.preambles.try_recv().is_err());
+
+    let fronted = dialer
+        .open(
+            Target {
+                id: key.public(),
+                relay: Some(url.clone()),
+                direct: Vec::new(),
+            },
+            Some("127.0.0.1:9".to_owned()),
+            |_| {},
+        )
+        .await
+        .unwrap();
+    let request = |host: &str| format!("GET /hello HTTP/1.1\r\nHost: {host}\r\n\r\n");
+    let mut named = connect(fronted.origin()).await;
+    let given = exchange(&mut named, request("127.0.0.1:9").as_bytes())
+        .await
+        .unwrap();
+    assert_eq!(given.status(), 200);
+    let mut own = connect(fronted.origin()).await;
+    let listener = exchange(
+        &mut own,
+        request(common::authority(fronted.origin())).as_bytes(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(listener.status(), 421);
 }
 
 #[tokio::test]
@@ -309,4 +348,41 @@ async fn moves_to_a_direct_path_and_tells_the_server_the_peer_address() {
     })
     .await
     .expect("the host reports the peer's address once the path is direct");
+}
+
+#[tokio::test]
+async fn gives_back_a_session_that_carries_no_stream() {
+    let (_relay, relay) = relay().await;
+    let server = ingress().await;
+    let key = secret_key(21);
+    let _host = host_idling(
+        &relay,
+        false,
+        key.clone(),
+        server.address,
+        Duration::from_millis(300),
+    )
+    .await;
+    let dialer = Dialer::bind(&network(&relay, false))
+        .await
+        .expect("dialer binds");
+    let address = EndpointAddr::new(key.public()).with_relay_url(relay.clone());
+    let connect = || async {
+        timeout(PATIENCE, dialer.endpoint().connect(address.clone(), ALPN))
+            .await
+            .expect("the host answers in time")
+            .expect("the host accepts")
+    };
+
+    let busy = connect().await;
+    let (mut send, _recv) = busy.open_bi().await.expect("stream opens");
+    send.write_all(b"GET /hello HTTP/1.1\r\n")
+        .await
+        .expect("request starts");
+    let idle = connect().await;
+
+    timeout(PATIENCE, idle.closed())
+        .await
+        .expect("the host drops a connection that opens no stream");
+    assert!(busy.close_reason().is_none());
 }

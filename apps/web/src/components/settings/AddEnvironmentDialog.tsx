@@ -53,7 +53,7 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
-import { isRelayCompanion } from "~/lib/relayCompanion";
+import { companionClaimsCodes } from "~/lib/relayCompanion";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
@@ -103,7 +103,7 @@ export function AddEnvironmentDialog({
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const claimPairingCode = useAtomCommand(claimPairingCodeAtom, { reportFailure: false });
-  const canClaimPairingWords = isRelayCompanion();
+  const canClaimPairingWords = companionClaimsCodes();
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
   });

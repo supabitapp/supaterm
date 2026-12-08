@@ -1061,6 +1061,7 @@ export function createEnvironmentRpcSubscriptionAtomFamily<
   options: {
     readonly label: string;
     readonly tag: TTag;
+    readonly sensitiveInput?: boolean;
     readonly idleTtlMs?: number;
     readonly completeWhen?: (value: B) => boolean;
     readonly completedTtlMs?: number;
@@ -1079,6 +1080,7 @@ export function createEnvironmentRpcSubscriptionAtomFamily<
 ) {
   return createEnvironmentSubscriptionAtomFamily(runtime, {
     label: options.label,
+    ...(options.sensitiveInput === undefined ? {} : { sensitiveInput: options.sensitiveInput }),
     ...(options.completeWhen === undefined ? {} : { completeWhen: options.completeWhen }),
     ...(options.completedTtlMs === undefined ? {} : { completedTtlMs: options.completedTtlMs }),
     ...(options.idleTtlMs === undefined ? {} : { idleTtlMs: options.idleTtlMs }),

@@ -1903,6 +1903,7 @@ export function createServerEnvironmentAtoms<R, E>(
     pairingCode: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:pairing-code",
       tag: WS_METHODS.subscribePairingCode,
+      sensitiveInput: true,
       idleTtlMs: 0,
     }),
     toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {

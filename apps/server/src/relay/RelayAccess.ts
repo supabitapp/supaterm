@@ -38,7 +38,7 @@ export class RelayAccess extends Context.Service<
     readonly advertisement: Effect.Effect<Pick<RelayHostStatus, "relayEndpoint" | "relayUrl">>;
     /**
      * Puts a pairing link behind a one-time code for as long as the stream is read, so another
-     * device can fetch the link by typing the code. Unavailable while the relay is off.
+     * device can fetch the link by typing the code. The code is taken back while the relay is off.
      */
     readonly pairingCode: (link: string) => Stream.Stream<PairingCodeStatus>;
   }
@@ -199,13 +199,13 @@ const make = Effect.gen(function* () {
   });
 
   const pairingCode = (link: string) =>
-    Stream.unwrap(
-      SubscriptionRef.get(status).pipe(
-        Effect.map(({ state }) =>
-          state === "off" || state === "invalid-url"
-            ? Stream.make<[PairingCodeStatus]>({ state: "ended", reason: "unavailable" })
-            : iroh.offer(link),
-        ),
+    SubscriptionRef.changes(status).pipe(
+      Stream.map(({ state }) => state !== "off" && state !== "invalid-url"),
+      Stream.changes,
+      Stream.switchMap((enabled) =>
+        enabled
+          ? iroh.offer(link)
+          : Stream.make<[PairingCodeStatus]>({ state: "ended", reason: "unavailable" }),
       ),
     );
 

@@ -84,15 +84,21 @@ impl Dialer {
         &self.endpoint
     }
 
-    /// Listens on loopback and carries each HTTP connection it accepts to `target`.
+    /// Listens on loopback and carries each HTTP connection it accepts to `target`. Requests must
+    /// name `authority` as their Host: the address the client was given, which is this listener's
+    /// own unless something in front of it takes the connections.
     pub async fn open(
         &self,
         target: Target,
-        port: u16,
+        authority: Option<String>,
         report: impl Fn(Link) + Send + Sync + 'static,
     ) -> io::Result<Gateway> {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
-        let authority = listener.local_addr()?.to_string();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let origin = format!("http://{}", listener.local_addr()?);
+        let authority = match authority {
+            Some(authority) => authority,
+            None => listener.local_addr()?.to_string(),
+        };
         let relayed = target.relay.is_some();
         let mut address = EndpointAddr::new(target.id)
             .with_addrs(target.direct.into_iter().map(TransportAddr::Ip));
@@ -107,7 +113,6 @@ impl Dialer {
             closed: AtomicBool::new(false),
             state: tokio::sync::Mutex::new(State::Idle),
         });
-        let origin = format!("http://{authority}");
         let listening = tokio::spawn(listen(listener, tunnel.clone(), authority));
         Ok(Gateway {
             origin,

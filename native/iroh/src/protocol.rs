@@ -7,9 +7,9 @@ use iroh_relay::RelayQuicConfig;
 use serde::{Deserialize, Serialize};
 
 use crate::gateway::{Failure, Target, Via};
-use crate::host::HostConfig;
+use crate::host::{HostConfig, IDLE_SESSION};
 use crate::network::Network;
-use crate::pair::{ClaimStatus, MAX_PAYLOAD_BYTES, OfferStatus};
+use crate::pair::{ClaimStatus, OfferStatus};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 const MAX_RELAYS: usize = 8;
@@ -17,7 +17,6 @@ const MAX_DIRECT_ADDRESSES: usize = 16;
 const MAX_ID_BYTES: usize = 128;
 const MIN_SECRET_BYTES: usize = 16;
 const MAX_SECRET_BYTES: usize = 512;
-const MAX_CODE_BYTES: usize = 256;
 
 pub enum Command {
     Start(Box<Start>),
@@ -37,7 +36,8 @@ pub struct Start {
 pub struct Open {
     pub id: String,
     pub target: Target,
-    pub port: u16,
+    /// The Host a request must name, when the client reaches this gateway through another listener.
+    pub authority: Option<String>,
 }
 
 pub struct Offer {
@@ -77,8 +77,7 @@ enum WireCommand {
         relay_url: Option<String>,
         #[serde(default)]
         direct_addresses: Vec<String>,
-        #[serde(default)]
-        port: u16,
+        authority: Option<String>,
     },
     Offer {
         id: String,
@@ -142,7 +141,7 @@ pub fn decode_command(line: &[u8]) -> Result<Command, &'static str> {
             endpoint_id,
             relay_url: relay,
             direct_addresses,
-            port,
+            authority,
         } => {
             if direct_addresses.len() > MAX_DIRECT_ADDRESSES {
                 return Err("too many direct addresses");
@@ -159,27 +158,20 @@ pub fn decode_command(line: &[u8]) -> Result<Command, &'static str> {
             Ok(Command::Open(Open {
                 id: command_id(id)?,
                 target,
-                port,
+                authority: authority
+                    .map(|authority| loopback(&authority, "authority must be a loopback ip:port"))
+                    .transpose()?
+                    .map(|address| address.to_string()),
             }))
         }
-        WireCommand::Offer { id, payload } => {
-            if payload.is_empty() || payload.len() > MAX_PAYLOAD_BYTES {
-                return Err("payload must be 1-4096 bytes");
-            }
-            Ok(Command::Offer(Offer {
-                id: command_id(id)?,
-                payload,
-            }))
-        }
-        WireCommand::Claim { id, code } => {
-            if code.len() > MAX_CODE_BYTES {
-                return Err("code is too long");
-            }
-            Ok(Command::Claim(Claim {
-                id: command_id(id)?,
-                code,
-            }))
-        }
+        WireCommand::Offer { id, payload } => Ok(Command::Offer(Offer {
+            id: command_id(id)?,
+            payload,
+        })),
+        WireCommand::Claim { id, code } => Ok(Command::Claim(Claim {
+            id: command_id(id)?,
+            code,
+        })),
         WireCommand::Close { id } => Ok(Command::Close {
             id: command_id(id)?,
         }),
@@ -211,12 +203,10 @@ fn host_config(host: WireHost) -> Result<HostConfig, &'static str> {
         .ok()
         .and_then(|bytes| bytes.try_into().ok())
         .ok_or("secretKey must be 32 base64url bytes")?;
-    let ingress: SocketAddr = host
-        .ingress_address
-        .parse()
-        .ok()
-        .filter(|address: &SocketAddr| address.ip().is_loopback() && address.port() != 0)
-        .ok_or("ingressAddress must be a loopback ip:port")?;
+    let ingress = loopback(
+        &host.ingress_address,
+        "ingressAddress must be a loopback ip:port",
+    )?;
     if !valid_secret(&host.ingress_secret) {
         return Err("ingressSecret must be 16-512 characters of [A-Za-z0-9._~+/=-]");
     }
@@ -224,7 +214,16 @@ fn host_config(host: WireHost) -> Result<HostConfig, &'static str> {
         secret_key: SecretKey::from_bytes(&secret),
         ingress,
         ingress_secret: host.ingress_secret,
+        idle_session: IDLE_SESSION,
     })
+}
+
+fn loopback(address: &str, refusal: &'static str) -> Result<SocketAddr, &'static str> {
+    address
+        .parse()
+        .ok()
+        .filter(|address: &SocketAddr| address.ip().is_loopback() && address.port() != 0)
+        .ok_or(refusal)
 }
 
 fn valid_secret(secret: &str) -> bool {
@@ -382,30 +381,6 @@ mod tests {
             )),
             "id must be 1-128 bytes"
         );
-    }
-
-    #[test]
-    fn decodes_an_offer_with_a_bounded_payload_and_a_claim_as_typed() {
-        let offer = |payload: &str| {
-            format!(r#"{{"version":1,"type":"offer","id":"a","payload":"{payload}"}}"#)
-        };
-        let Ok(Command::Offer(decoded)) =
-            decode_command(offer("https://x.test/pair#token=t").as_bytes())
-        else {
-            panic!("offer did not decode");
-        };
-        assert_eq!(decoded.payload, "https://x.test/pair#token=t");
-        assert_eq!(rejected(&offer("")), "payload must be 1-4096 bytes");
-        assert_eq!(
-            rejected(&offer(&"p".repeat(4097))),
-            "payload must be 1-4096 bytes"
-        );
-        let Ok(Command::Claim(claim)) = decode_command(
-            br#"{"version":1,"type":"claim","id":"b","code":" Violin garden-TIGER lamp zoo "}"#,
-        ) else {
-            panic!("claim did not decode");
-        };
-        assert_eq!(claim.code, " Violin garden-TIGER lamp zoo ");
     }
 
     #[test]

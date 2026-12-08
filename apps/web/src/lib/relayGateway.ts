@@ -1,4 +1,8 @@
-import { createRelayCompanionControl, isRelayCompanion } from "./relayCompanion";
+import {
+  companionClaimsCodes,
+  createRelayCompanionControl,
+  isRelayCompanion,
+} from "./relayCompanion";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RelayGateway from "@supaterm/client-runtime/relay";
@@ -13,7 +17,7 @@ export const layer = Layer.unwrap(
     return RelayGateway.layer({
       available: desktop !== undefined || isRelayCompanion(),
       fetch: (input, init) => globalThis.fetch(input, init),
-      ...(desktop === undefined && isRelayCompanion()
+      ...(desktop === undefined && companionClaimsCodes()
         ? { claimCode: (code: string) => companion.claim(code) }
         : {}),
       open: async (address, relayUrl, directUrls, report) => {

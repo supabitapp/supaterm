@@ -44,6 +44,8 @@ export class RelayCompanion extends Context.Service<
     ) => Effect.Effect<string, RelayCompanionError>;
     readonly close: (address: string, owner: string) => Effect.Effect<void, RelayCompanionError>;
     readonly session: Effect.Effect<RelayCompanionSession, never, Scope.Scope>;
+    /** Whether a session can look pairing codes up, which needs iroh. */
+    readonly claimsCodes: boolean;
   }
 >()("supaterm/relay/RelayCompanion") {}
 
@@ -118,7 +120,7 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
           }),
         } satisfies RelayCompanionSession;
       });
-      return RelayCompanion.of({ open, close, session });
+      return RelayCompanion.of({ open, close, session, claimsCodes: Option.isSome(iroh) });
     }),
   );
 }

@@ -10,17 +10,18 @@
 //! dialer -> listener  RECEIPT
 //! ```
 //!
-//! Nothing but those messages flows before both confirmations hold. A dialer gets one guess: the
-//! first one to send a SPAKE2 message ends the code, with the payload if its confirmation holds
-//! and with nothing otherwise. A mistyped code derives another identity and reaches no device, so
-//! an honest typo spends nothing.
+//! Nothing but those messages flows before both confirmations hold. A code gets one guess: the
+//! first proof to finish ends it, with the payload if its confirmation holds and with nothing
+//! otherwise. Proofs run side by side, so a dialer that guesses and stalls cannot hold up the
+//! right one, and guessing in parallel buys nothing because only the first result counts. A
+//! mistyped code derives another identity and reaches no device, so an honest typo spends nothing.
 
 use std::time::Duration;
 
 use iroh::endpoint::{Connection, ConnectionError, Incoming, RecvStream, SendStream, VarInt};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayUrl, TransportAddr, Watcher};
 use serde::Serialize;
-use tokio::sync::oneshot;
+use tokio::sync::{Semaphore, oneshot};
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::{Instant, sleep, sleep_until, timeout, timeout_at};
 
@@ -437,11 +438,20 @@ fn refusal(connection: &Connection) -> Option<ClaimFailure> {
     }
 }
 
+// Each derivation fills 64 MiB and outlives a cancelled offer or claim, so the permit stays with
+// the blocking work until it is done.
+static DERIVATIONS: Semaphore = Semaphore::const_new(4);
+
 async fn rendezvous_key(code: &PairingCode, bucket: u64) -> iroh::SecretKey {
     let code = code.clone();
-    tokio::task::spawn_blocking(move || code.rendezvous_key(bucket))
-        .await
-        .expect("key derivation does not panic")
+    let permit = DERIVATIONS.acquire().await.expect("never closed");
+    tokio::task::spawn_blocking(move || {
+        let key = code.rendezvous_key(bucket);
+        drop(permit);
+        key
+    })
+    .await
+    .expect("key derivation does not panic")
 }
 
 fn session(

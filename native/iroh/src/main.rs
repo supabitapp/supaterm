@@ -8,7 +8,8 @@ use supaterm_iroh::gateway::{Dialer, Gateway, Link};
 use supaterm_iroh::host::Host;
 use supaterm_iroh::network::Network;
 use supaterm_iroh::pair::{
-    self, CODE_LIFETIME, ClaimFailure, ClaimStatus, FIND_TIMEOUT, OfferEnd, OfferStatus,
+    self, CODE_LIFETIME, ClaimFailure, ClaimStatus, FIND_TIMEOUT, MAX_PAYLOAD_BYTES, OfferEnd,
+    OfferStatus,
 };
 use supaterm_iroh::protocol::{
     Claim, Command, ErrorCode, Event, GatewayStatus, NodeStatus, Offer, Open, RelayStatus, Start,
@@ -16,7 +17,7 @@ use supaterm_iroh::protocol::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 
 const MAX_COMMAND_BYTES: u64 = 64 * 1024;
@@ -73,6 +74,15 @@ async fn write_events(mut outbox: mpsc::UnboundedReceiver<Event>) {
             last_status = Some(status.clone());
         }
         if stdout.write_all(&encode_event(&event)).await.is_err() || stdout.flush().await.is_err() {
+            return;
+        }
+        // Tasks that outlive a timed-out shutdown still hold senders, so the last event ends this.
+        if matches!(
+            event,
+            Event::Status {
+                status: NodeStatus::Stopped
+            }
+        ) {
             return;
         }
     }
@@ -236,8 +246,6 @@ impl Node {
                     tokio::spawn(offer.close());
                 } else if let Some(claim) = self.claims.remove(&id) {
                     claim.abort();
-                } else {
-                    reject(&self.events, "unknown id");
                 }
             }
             Command::NetworkChange => {
@@ -284,7 +292,8 @@ impl Node {
             });
         };
         let open = self.offers.values().filter(|offer| !offer.is_finished());
-        if open.count() >= MAX_OFFERS {
+        let fits = (1..=MAX_PAYLOAD_BYTES).contains(&offer.payload.len());
+        if !fits || open.count() >= MAX_OFFERS {
             return report(OfferStatus::Ended {
                 reason: OfferEnd::Unavailable,
             });
@@ -348,7 +357,7 @@ impl Node {
         let opened = async {
             let dialer = self.dialer().await?;
             dialer
-                .open(open.target, open.port, move |link| {
+                .open(open.target, open.authority, move |link| {
                     let gateway = match link {
                         Link::Connected(via) => GatewayStatus::Connected { via },
                         Link::Disconnected(failure) => GatewayStatus::Disconnected { failure },
@@ -382,18 +391,20 @@ impl Node {
         for claim in self.claims.into_values() {
             claim.abort();
         }
+        let mut closing = JoinSet::new();
         for offer in self.offers.into_values() {
-            offer.close().await;
+            closing.spawn(offer.close());
         }
         for gateway in self.gateways.into_values() {
-            gateway.close().await;
-        }
-        if let Some(dialer) = self.dialer {
-            dialer.close().await;
+            closing.spawn(gateway.close());
         }
         if let Some((host, watching)) = self.host {
             watching.abort();
-            host.close().await;
+            closing.spawn(host.close());
+        }
+        while closing.join_next().await.is_some() {}
+        if let Some(dialer) = self.dialer {
+            dialer.close().await;
         }
     }
 }

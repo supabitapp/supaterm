@@ -1,4 +1,5 @@
 import {
+  RELAY_COMPANION_CODES_META_NAME,
   RELAY_COMPANION_META_NAME,
   RELAY_COMPANION_REQUEST_LIMIT,
 } from "@supaterm/shared/relay/protocol";
@@ -104,6 +105,7 @@ export function layer(staticDir: string) {
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const server = yield* HttpServer.HttpServer;
+      const companion = yield* RelayCompanion;
       if (
         !("port" in server.address) ||
         request.headers.host !== `127.0.0.1:${server.address.port}`
@@ -126,13 +128,14 @@ export function layer(staticDir: string) {
       const entry = real === root ? path.join(root, "index.html") : real;
       if (entry === path.join(root, "index.html")) {
         const html = yield* fs.readFileString(entry);
-        return HttpServerResponse.text(
-          html.replace("<head>", `<head><meta name="${RELAY_COMPANION_META_NAME}" content="1">`),
-          {
-            contentType: "text/html",
-            headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-          },
-        );
+        const marks = [
+          RELAY_COMPANION_META_NAME,
+          ...(companion.claimsCodes ? [RELAY_COMPANION_CODES_META_NAME] : []),
+        ].map((name) => `<meta name="${name}" content="1">`);
+        return HttpServerResponse.text(html.replace("<head>", `<head>${marks.join("")}`), {
+          contentType: "text/html",
+          headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+        });
       }
       return yield* HttpServerResponse.file(entry, {
         headers: { "x-content-type-options": "nosniff" },

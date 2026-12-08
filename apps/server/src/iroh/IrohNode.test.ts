@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off - stands in for the helper's own listeners.
+import * as NodeNet from "node:net";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -42,6 +44,30 @@ const setup = Effect.fn(function* (environment: Record<string, string>) {
   return { node, spawned };
 });
 
+/** A listener that answers every connection with `name`, where a helper would be listening. */
+const listenAs = (name: string) =>
+  Effect.acquireRelease(
+    Effect.callback<NodeNet.Server>((resume) => {
+      const server = NodeNet.createServer((socket) => socket.end(name));
+      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
+    }),
+    (server) => Effect.sync(() => server.close()),
+  ).pipe(
+    Effect.map((server) => `http://127.0.0.1:${(server.address() as NodeNet.AddressInfo).port}`),
+  );
+
+/** What a client connecting to `origin` is told, or nothing when it is turned away. */
+const answerFrom = (origin: string) =>
+  Effect.callback<string>((resume) => {
+    let answer = "";
+    const socket = NodeNet.connect(Number(new URL(origin).port), "127.0.0.1");
+    socket.on("data", (chunk) => {
+      answer += chunk.toString("utf8");
+    });
+    socket.on("error", () => undefined);
+    socket.on("close", () => resume(Effect.succeed(answer)));
+  });
+
 it.layer(NodeServices.layer)("IrohNode", (it) => {
   it.effect("keeps a gateway's address across a helper crash and follows the relay setting", () =>
     Effect.gen(function* () {
@@ -69,20 +95,18 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
         .open(ENDPOINT, (via) => Queue.offerUnsafe(reports, via))
         .pipe(Effect.forkScoped);
       const opened = yield* Queue.take(first.commands);
-      expect(opened).toMatchObject({
-        type: "open",
-        endpointId: ENDPOINT,
-        relayUrl: RELAY,
-        port: 0,
-      });
+      expect(opened).toMatchObject({ type: "open", endpointId: ENDPOINT, relayUrl: RELAY });
       const id = opened.type === "open" ? opened.id : "";
-      yield* emit(first, {
+      const listening = (origin: string) => ({
         version: 1,
         type: "gateway",
         id,
-        gateway: { state: "listening", origin: "http://127.0.0.1:5123" },
+        gateway: { state: "listening", origin },
       });
-      expect(yield* Fiber.join(opening)).toBe("http://127.0.0.1:5123");
+      yield* emit(first, listening(yield* listenAs("first helper")));
+      const origin = yield* Fiber.join(opening);
+      expect(opened).toMatchObject({ authority: new URL(origin).host });
+      expect(yield* answerFrom(origin)).toBe("first helper");
       yield* emit(first, {
         version: 1,
         type: "gateway",
@@ -93,18 +117,28 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
 
       yield* Deferred.succeed(first.exit, 1);
       expect(yield* Queue.take(reports)).toBeUndefined();
+      expect(yield* answerFrom(origin)).toBe("");
       yield* TestClock.adjust("1 second");
       const second = yield* Queue.take(spawned);
       yield* emit(second, { version: 1, type: "hello" });
       expect(yield* Queue.take(second.commands)).toMatchObject({ type: "start", host: {} });
-      expect(yield* Queue.take(second.commands)).toEqual({ ...opened, port: 5123 });
+      expect(yield* Queue.take(second.commands)).toEqual(opened);
+      yield* emit(second, listening(yield* listenAs("second helper")));
+      yield* emit(second, {
+        version: 1,
+        type: "gateway",
+        id,
+        gateway: { state: "connected", via: "relay" },
+      });
+      expect(yield* Queue.take(reports)).toBe("relay");
+      expect(yield* answerFrom(origin)).toBe("second helper");
 
       yield* node.unserve;
       yield* Deferred.await(second.killed);
       const third = yield* Queue.take(spawned);
       yield* emit(third, { version: 1, type: "hello" });
       expect(yield* Queue.take(third.commands)).toMatchObject({ type: "start", host: null });
-      expect(yield* Queue.take(third.commands)).toEqual({ ...opened, port: 5123 });
+      expect(yield* Queue.take(third.commands)).toEqual(opened);
     }),
   );
 

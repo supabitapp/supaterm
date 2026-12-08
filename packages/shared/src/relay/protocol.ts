@@ -6,6 +6,8 @@ import { bytesToHex, hexToBytes, concatBytes } from "@noble/hashes/utils.js";
 import * as Schema from "effect/Schema";
 
 export const RELAY_COMPANION_META_NAME = "supaterm-relay-companion";
+/** Present when the companion can look up the secret words of a pairing code. */
+export const RELAY_COMPANION_CODES_META_NAME = "supaterm-relay-companion-codes";
 export const RELAY_COMPANION_REQUEST_LIMIT = 64;
 export const RELAY_ERROR_HEADER = "x-supaterm-relay-error";
 export const RelayTunnelFailure = Schema.Literals([

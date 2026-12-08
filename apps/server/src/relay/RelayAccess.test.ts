@@ -1,6 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   type ManagedPolicyDocument,
+  type PairingCodeStatus,
   type RelayHostStatus,
   type RelayConnectionInfo,
   type ServerSettings,
@@ -176,19 +177,22 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
         yield* awaitState(service, "connecting");
         expect(yield* service.advertisement).toHaveProperty("relayEndpoint");
         expect(iroh.at(-1)).toEqual(served);
-        expect(yield* Stream.runCollect(service.pairingCode("link"))).toEqual([
-          { state: "waiting", code: "words for link" },
-        ]);
+        const codes = yield* Queue.unbounded<PairingCodeStatus>();
+        yield* service.pairingCode("link").pipe(
+          Stream.runForEach((code) => Queue.offer(codes, code)),
+          Effect.forkScoped,
+        );
+        const waiting = { state: "waiting", code: "words for link" };
+        expect(yield* Queue.take(codes)).toEqual(waiting);
         yield* test.setEnabled(false);
         yield* awaitState(service, "off");
         expect(yield* service.advertisement).toEqual({});
         expect(iroh.at(-1)).toBe("unserved");
-        expect(yield* Stream.runCollect(service.pairingCode("link"))).toEqual([
-          { state: "ended", reason: "unavailable" },
-        ]);
+        expect(yield* Queue.take(codes)).toEqual({ state: "ended", reason: "unavailable" });
         yield* test.setEnabled(true);
         yield* awaitState(service, "connecting");
         expect(iroh.at(-1)).toEqual(served);
+        expect(yield* Queue.take(codes)).toEqual(waiting);
       }).pipe(Effect.provide(test.layer)),
     );
     yield* run;

@@ -43,38 +43,42 @@ const rejectedUpgrade = (url: string, origin?: string) =>
     });
   });
 
-it.effect("serves the standalone shell while rejecting foreign Hosts and escaping symlinks", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const root = yield* fs.makeTempDirectoryScoped();
-    const shell = `${root}/web`;
-    yield* fs.makeDirectory(shell);
-    yield* fs.writeFileString(
-      `${shell}/index.html`,
-      "<html><head></head><body>client</body></html>",
-    );
-    yield* fs.writeFileString(`${shell}/app.js`, "console.log('client')");
-    yield* fs.writeFileString(`${root}/secret`, "private");
-    yield* fs.symlink(`${root}/secret`, `${shell}/escape`);
-    const services = yield* Layer.build(
-      HttpRouter.serve(layer(shell), { disableListenLog: true, disableLogger: true }).pipe(
-        Layer.provide(platform),
-        Layer.provide(Layer.mock(RelayCompanion, {})),
-        Layer.provideMerge(NodeHttpServer.layerTest),
-      ),
-    );
-    const client = Context.get(services, HttpClient.HttpClient);
-    const response = yield* client.get("/settings/connections");
-    expect(response.status).toBe(200);
-    expect(response.headers["cache-control"]).toBe("no-store");
-    expect(yield* response.text).toContain('name="supaterm-relay-companion"');
-    expect((yield* client.get("/app.js")).status).toBe(200);
-    expect((yield* client.get("/escape")).status).toBe(404);
-    const server = Context.get(services, HttpServer.HttpServer);
-    expect(
-      yield* Effect.promise(() => foreignHostStatus(HttpServer.formatAddress(server.address))),
-    ).toBe(421);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.each([true, false])(
+  "serves the standalone shell while rejecting foreign Hosts and escaping symlinks (codes %s)",
+  (claimsCodes) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const shell = `${root}/web`;
+      yield* fs.makeDirectory(shell);
+      yield* fs.writeFileString(
+        `${shell}/index.html`,
+        "<html><head></head><body>client</body></html>",
+      );
+      yield* fs.writeFileString(`${shell}/app.js`, "console.log('client')");
+      yield* fs.writeFileString(`${root}/secret`, "private");
+      yield* fs.symlink(`${root}/secret`, `${shell}/escape`);
+      const services = yield* Layer.build(
+        HttpRouter.serve(layer(shell), { disableListenLog: true, disableLogger: true }).pipe(
+          Layer.provide(platform),
+          Layer.provide(Layer.mock(RelayCompanion, { claimsCodes })),
+          Layer.provideMerge(NodeHttpServer.layerTest),
+        ),
+      );
+      const client = Context.get(services, HttpClient.HttpClient);
+      const response = yield* client.get("/settings/connections");
+      expect(response.status).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      const html = yield* response.text;
+      expect(html).toContain('name="supaterm-relay-companion"');
+      expect(html.includes('name="supaterm-relay-companion-codes"')).toBe(claimsCodes);
+      expect((yield* client.get("/app.js")).status).toBe(200);
+      expect((yield* client.get("/escape")).status).toBe(404);
+      const server = Context.get(services, HttpServer.HttpServer);
+      expect(
+        yield* Effect.promise(() => foreignHostStatus(HttpServer.formatAddress(server.address))),
+      ).toBe(421);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 const serveCompanion = (root: string, service: Layer.Layer<RelayCompanion>) =>
@@ -102,6 +106,7 @@ it.effect.each(["ready", "preparing-close", "preparing-terminate", "preparing-ov
       const started = yield* Deferred.make<string>();
       const interrupted = yield* Deferred.make<void>();
       const service = Layer.mock(RelayCompanion, {
+        claimsCodes: false,
         session: Effect.gen(function* () {
           yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
           return {
@@ -154,6 +159,7 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     const released = yield* Deferred.make<void>();
     const failedIdentity = `https://${"55".repeat(16)}.${"66".repeat(16)}.relay.supaterm.alt`;
     const service = Layer.mock(RelayCompanion, {
+      claimsCodes: false,
       session: Effect.gen(function* () {
         yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
         return {
