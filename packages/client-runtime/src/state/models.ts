@@ -158,16 +158,10 @@ export function threadRuntimeCanArchive(runtime: ThreadRuntimeSummary | null | u
   return !isOrchestrationV2RunInterruptible(runtime?.status);
 }
 
-/** The server refuses Mark as Done over this work until Stop ends it. */
-export function threadMustStopBeforeDone(
-  thread: Pick<EnvironmentThreadShell, "runtime" | "pendingBackgroundTasks">,
-): boolean {
-  const { runtime } = thread;
-  const runInProgress =
-    runtime?.status === "queued"
-      ? runtime.activeRunId !== null
-      : isOrchestrationV2RunInProgress(runtime?.status);
-  return runInProgress || backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks);
+/** The server refuses Mark as Done while a run is in progress, until Stop ends it. */
+export function threadRuntimeBlocksDone(runtime: ThreadRuntimeSummary | null | undefined): boolean {
+  if (runtime?.status === "queued") return runtime.activeRunId !== null;
+  return isOrchestrationV2RunInProgress(runtime?.status);
 }
 
 export interface EnvironmentThreadShell {

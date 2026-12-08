@@ -50,7 +50,7 @@ import {
 } from "@supaterm/client-runtime/state/project-grouping";
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import {
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
@@ -206,7 +206,12 @@ export function useThreadActionMenu(input: {
       }
       case "mark-done":
         await reportFailure(m(msg("Failed to mark thread as Done")), () =>
-          markThreadDone(threadRef, { stopRunning: threadMustStopBeforeDone(thread) }),
+          markThreadDone(threadRef),
+        );
+        return;
+      case "stop-and-mark-done":
+        await reportFailure(m(msg("Failed to mark thread as Done")), () =>
+          markThreadDone(threadRef, { stopRunning: true }),
         );
         return;
       case "reopen":
@@ -365,7 +370,7 @@ export function useThreadActionMenu(input: {
           canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
           isRegeneratingTitle: thread.titleRegeneration != null,
           isRunning: !threadRuntimeCanArchive(thread.runtime),
-          stopsBeforeDone: threadMustStopBeforeDone(thread),
+          runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
           hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
           snoozePresets,
           canMoveWorkspace:

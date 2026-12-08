@@ -32,7 +32,7 @@ export function SidebarDoneButton({
       side="right"
       tip={label}
       armedTip={gt`Click again to stop the thread and mark it as Done`}
-      shortcut={shortcut}
+      shortcut={stopsFirst ? null : shortcut}
       render={
         <button
           type="button"

@@ -60,7 +60,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-inbox";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
 import {
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
@@ -2735,7 +2735,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const isDone = doneThreadKeysRef.current.has(threadKey);
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
         const isPinned = thread.pinnedAt != null;
-        const stopsBeforeDone = threadMustStopBeforeDone(thread);
         const snoozePresets = resolveSnoozePresets(
           new Date(),
           timestampFormat,
@@ -2774,7 +2773,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
                 isRegeneratingTitle,
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
-                stopsBeforeDone,
+                runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
                 hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
                 canMoveWorkspace:
                   thread.lineage.relationshipToParent !== "subagent" &&
@@ -2868,7 +2867,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           }
           case "mark-done":
-            attemptMarkDone(threadRef, { stopRunning: stopsBeforeDone });
+            attemptMarkDone(threadRef);
+            return;
+          case "stop-and-mark-done":
+            attemptMarkDone(threadRef, { stopRunning: true });
             return;
           case "reopen":
             attemptReopen(threadRef);

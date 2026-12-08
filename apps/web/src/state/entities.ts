@@ -2,7 +2,7 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/t
 import type * as DateTime from "effect/DateTime";
 import {
   delegatedChildIsWorking,
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
 } from "@supaterm/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import type {
@@ -473,7 +473,7 @@ export function waitForThreadToStop(ref: ScopedThreadRef, timeoutMs: number): Pr
   return waitForAtomValue({
     registry: appAtomRegistry,
     atom: environmentThreadShells.threadShellAtom(ref),
-    predicate: (thread) => thread === null || !threadMustStopBeforeDone(thread),
+    predicate: (thread) => thread === null || !threadRuntimeBlocksDone(thread.runtime),
     timeoutMs,
   });
 }

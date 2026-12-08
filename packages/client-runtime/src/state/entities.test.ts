@@ -14,7 +14,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   presentThreadShell,
   resolveThreadWorkingStartedAt,
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
 } from "./models.ts";
 import { v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { deriveLatestThreadRun, deriveThreadRuntime } from "./threadExecution.ts";
@@ -83,11 +83,10 @@ describe("V2 client presentation", () => {
     { status: "waiting", activeRunId: null, kinds: [], expected: true },
     { status: "queued", activeRunId: "run-active", kinds: [], expected: true },
     { status: "queued", activeRunId: null, kinds: [], expected: false },
-    { status: "completed", activeRunId: null, kinds: ["subagent"], expected: true },
-    { status: "completed", activeRunId: null, kinds: ["command"], expected: false },
+    { status: "completed", activeRunId: null, kinds: ["subagent"], expected: false },
     { status: "interrupted", activeRunId: null, kinds: [], expected: false },
   ] as const)(
-    "requires a stop before Done for a $status run with $kinds background work: $expected",
+    "blocks Done until Stop for a $status run with $kinds background work: $expected",
     ({ status, activeRunId, kinds, expected }) => {
       const shell = presentThreadShell(environmentId, {
         ...v2ThreadShell,
@@ -96,7 +95,7 @@ describe("V2 client presentation", () => {
         status,
         pendingBackgroundTasks: kinds.map((kind, index) => ({ taskId: `bg-${index}`, kind })),
       });
-      expect(threadMustStopBeforeDone(shell)).toBe(expected);
+      expect(threadRuntimeBlocksDone(shell.runtime)).toBe(expected);
     },
   );
 

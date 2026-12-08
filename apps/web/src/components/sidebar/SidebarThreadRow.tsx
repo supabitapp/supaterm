@@ -35,7 +35,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-sort";
 import {
   resolveThreadProviderStack,
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
 } from "@supaterm/client-runtime/state/models";
 import { workingDurationShownMs } from "@supaterm/client-runtime/state/thread-timing";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
@@ -1698,7 +1698,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
         {markDoneSupported ? (
           <SidebarDoneButton
-            stopsFirst={threadMustStopBeforeDone(thread)}
+            stopsFirst={threadRuntimeBlocksDone(thread.runtime)}
             shortcut={props.doneShortcut}
             onMarkDone={(stopRunning) => onMarkDone(threadRef, { stopRunning })}
             onPointerDown={handleMarkDonePointerDown}

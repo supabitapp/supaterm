@@ -82,6 +82,10 @@ const THREAD_PALETTE_COMMANDS: Record<
     searchTerms: ["done", "complete", "finish", "resolve", "thread"],
     shortcutCommand: "thread.mark-done",
   },
+  "stop-and-mark-done": {
+    icon: CircleCheckIcon,
+    searchTerms: ["stop", "done", "complete", "finish", "thread"],
+  },
   reopen: {
     icon: CircleCheckIcon,
     searchTerms: ["reopen", "not done", "undo", "thread"],

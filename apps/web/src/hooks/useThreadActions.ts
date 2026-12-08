@@ -12,7 +12,7 @@ import {
   type ThreadSnoozeShell,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import {
-  threadMustStopBeforeDone,
+  threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
 import {
@@ -848,7 +848,7 @@ export function useThreadActions() {
     opts: { readonly stopRunning?: boolean | undefined } = {},
   ) => {
     const shell = readThreadShell(target);
-    if (opts.stopRunning && shell !== null && threadMustStopBeforeDone(shell)) {
+    if (opts.stopRunning && threadRuntimeBlocksDone(shell?.runtime)) {
       const stopped = await interruptThreadTurn({
         environmentId: target.environmentId,
         input: { threadId: target.threadId },
