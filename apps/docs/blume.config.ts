@@ -10,6 +10,17 @@ export default defineConfig({
   deployment: { site: "https://supaterm.com", base: "/docs" },
   github: { owner: "supabitapp", repo: "supaterm", branch: "main", dir: "apps/docs" },
   navigation: {
+    tabs: [
+      { label: "Docs", path: "/" },
+      { label: "Download", path: "/download", href: "https://supaterm.com/download" },
+      { label: "Studio", path: "/studio", href: "https://supaterm.com/studio" },
+      {
+        label: "Changelog",
+        path: "/changelog",
+        href: "https://github.com/supabitapp/supaterm/releases",
+      },
+      { label: "GitHub", path: "/github", href: "https://github.com/supabitapp/supaterm" },
+    ],
     sidebar: {
       display: "group",
       items: ["index", ...SIDEBAR],
