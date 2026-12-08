@@ -362,13 +362,6 @@ const screenshot = await getImage({
     gap: 12px;
   }
 
-  .hero-mobile-label {
-    color: var(--fg-muted);
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-  }
-
   .hero-stores {
     justify-content: center;
   }
@@ -384,14 +377,18 @@ const screenshot = await getImage({
     gap: 12px 24px;
   }
 
+  .hero-mobile-label,
   .hero-source-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
     color: var(--fg-muted);
     font-size: 14px;
     font-weight: 500;
     letter-spacing: -0.01em;
+  }
+
+  .hero-source-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     transition: color 0.18s ease;
   }
 
