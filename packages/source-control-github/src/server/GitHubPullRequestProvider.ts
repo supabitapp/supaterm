@@ -243,16 +243,14 @@ function withHeadWorkflowRuns(
     ...checks,
     ...runs.flatMap((run): ReadonlyArray<PullRequestCheck> => {
       if (run.state === "startup-failure") {
-        return startedRunIds.has(run.id)
-          ? []
-          : [
-              {
-                name: run.name,
-                status: "failure",
-                description: "This workflow run failed to start.",
-                url: run.url,
-              },
-            ];
+        return [
+          {
+            name: run.name,
+            status: "failure",
+            description: "This workflow run failed to start.",
+            url: run.url,
+          },
+        ];
       }
       if (runningRunIds.has(run.id)) return [];
       return run.state === "queued" && !startedRunIds.has(run.id)

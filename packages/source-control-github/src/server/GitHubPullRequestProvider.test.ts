@@ -500,28 +500,24 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
         listHeadWorkflowRuns: () =>
           Effect.succeed([
             {
-              pullRequestNumbers: [],
               id: 201,
               name: "Lint",
               url: "https://github.com/acme/web/actions/runs/201",
               state: "running",
             },
             {
-              pullRequestNumbers: [],
               id: 202,
               name: "CI",
               url: "https://github.com/acme/web/actions/runs/202",
               state: "queued",
             },
             {
-              pullRequestNumbers: [],
               id: 203,
               name: "Deploy",
               url: "https://github.com/acme/web/actions/runs/203",
               state: "running",
             },
             {
-              pullRequestNumbers: [],
               id: 204,
               name: "Size",
               url: "https://github.com/acme/web/actions/runs/204",

@@ -429,7 +429,10 @@ export interface GitHubWorkflowRunApproval {
   readonly url: string | null;
 }
 
-export interface GitHubHeadWorkflowRun extends GitHubWorkflowRunApproval {
+export interface GitHubHeadWorkflowRun {
+  readonly id: number;
+  readonly name: string;
+  readonly url: string | null;
   readonly state: "queued" | "running" | "startup-failure";
 }
 
@@ -1271,17 +1274,13 @@ export function decodeWorkflowRunsJson(
 }
 
 // Approval-gated runs (action_required) are read separately as action-required checks.
-const RUNNING_WORKFLOW_RUN_STATUSES = new Set(["pending", "waiting", "in_progress"]);
-const QUEUED_WORKFLOW_RUN_STATUSES = new Set(["requested", "queued"]);
-
-function headWorkflowRunState(run: {
-  readonly status?: string | null | undefined;
-  readonly conclusion?: string | null | undefined;
-}): GitHubHeadWorkflowRun["state"] | null {
-  if (QUEUED_WORKFLOW_RUN_STATUSES.has(run.status ?? "")) return "queued";
-  if (RUNNING_WORKFLOW_RUN_STATUSES.has(run.status ?? "")) return "running";
-  return run.conclusion === "startup_failure" ? "startup-failure" : null;
-}
+const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["state"]>([
+  ["requested", "queued"],
+  ["queued", "queued"],
+  ["pending", "running"],
+  ["waiting", "running"],
+  ["in_progress", "running"],
+]);
 
 /**
  * The newest run of each workflow and event on the head, when it has not finished or failed to
@@ -1300,12 +1299,13 @@ export function decodeHeadWorkflowRunsJson(
   }
   return Result.succeed(
     [...newest.values()].flatMap((run) => {
-      const state = headWorkflowRunState(run);
-      return state === null
+      const state =
+        UNFINISHED_WORKFLOW_RUN_STATES.get(run.status ?? "") ??
+        (run.conclusion === "startup_failure" ? "startup-failure" : undefined);
+      return state === undefined
         ? []
         : [
             {
-              pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
               id: run.id,
               name: trimmed(run.name) ?? `Workflow run ${run.id}`,
               url: trimmed(run.html_url),
