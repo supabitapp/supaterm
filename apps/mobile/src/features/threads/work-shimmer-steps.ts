@@ -4,8 +4,6 @@ const SHIMMER_CYCLE_MS = SHIMMER_SWEEP_MS + SHIMMER_PAUSE_MS;
 const SHIMMER_STEPS = 30;
 const SHIMMER_STEP_MS = SHIMMER_SWEEP_MS / SHIMMER_STEPS;
 
-// iOS fires JS timers on display frames, so each step reads the clock instead of
-// counting callbacks; otherwise every late step would stretch the sweep.
 export function startShimmerSteps(progress: { setValue(value: number): void }): () => void {
   const start = performance.now();
   let timer: ReturnType<typeof setTimeout>;
