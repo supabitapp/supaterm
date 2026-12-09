@@ -159,6 +159,7 @@ function EnvironmentChoice({
   const destination =
     pending === null && grant?.destination.environmentId === id ? grant.destination : null;
   const activeCloud = destination?.kind === "cloud" ? destination : null;
+  const localSelected = pending === id || destination?.kind === "environment";
   const saved = AsyncResult.isSuccess(keys) ? keys.value : null;
   // OpenRouter needs a model, so it gets a one-tap row only while it is the active choice.
   const cloudRows = CloudSpeechProvider.literals.filter(
@@ -173,7 +174,7 @@ function EnvironmentChoice({
     <>
       <ListChoiceRow
         label={environment.label}
-        selected={pending === id || destination?.kind === "environment"}
+        selected={localSelected}
         disabled={!usable}
         description={
           environment.connection.phase !== "connected"
@@ -184,7 +185,7 @@ function EnvironmentChoice({
         }
         separated
         onPress={() => {
-          if (pending === id || destination?.kind === "environment") return;
+          if (localSelected) return;
           if (!local) return onCloudOnly();
           // Audio already goes to this environment; only the method changes.
           if (activeCloud) return choose();
