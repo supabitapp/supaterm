@@ -2,6 +2,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DraftId } from "../../composerDraftStore";
+import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 
 function setup(prompt: string, composerRichTextEnabled: boolean) {
@@ -93,28 +94,32 @@ describe.each([false, true])("composer list keys (rich text: %s)", (richText) =>
 });
 
 describe("composer menu arrows", () => {
-  function setupOpenMenu() {
-    const { input } = setup("/\nSecond paragraph", true);
+  const modelItem: ComposerCommandItem = {
+    id: "model",
+    type: "slash-command",
+    command: "model",
+    label: "/model",
+    description: "",
+  };
+
+  function setupOpenMenu(overrides: Partial<Parameters<typeof composerCommandKeyHandler>[0]> = {}) {
+    const { input, submitComposer } = setup("/\nSecond paragraph", true);
     const nudgeComposerMenuHighlight = vi.fn();
     const { onComposerCommandKey: onKey } = composerCommandKeyHandler({
       ...input,
-      composerMenuItemsRef: {
-        current: [
-          {
-            id: "model",
-            type: "slash-command",
-            command: "model",
-            label: "/model",
-            description: "",
-          },
-        ],
-      },
+      ...overrides,
+      composerMenuItemsRef: { current: [modelItem] },
       resolveActiveComposerTrigger: () => ({
         trigger: { kind: "slash-command", query: "", rangeStart: 0, rangeEnd: 1 },
       }),
       nudgeComposerMenuHighlight,
     });
-    return { onKey, nudgeComposerMenuHighlight };
+    return {
+      onKey,
+      nudgeComposerMenuHighlight,
+      onSelectComposerItem: input.onSelectComposerItem,
+      submitComposer,
+    };
   }
 
   it("moves the highlight on a plain arrow", () => {
@@ -131,6 +136,23 @@ describe("composer menu arrows", () => {
         expect(onKey(key, { ...keyEvent(key, false), [modifier]: true })).toBe(false);
       }
       expect(nudgeComposerMenuHighlight).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["ctrlKey", "metaKey"] as const)(
+    "sends on a %s Enter instead of picking the item when sending needs the modifier",
+    (modifier) => {
+      const { onKey, onSelectComposerItem, submitComposer } = setupOpenMenu({
+        sendShortcut: "mod-enter",
+        routeKind: "server",
+        activeComposerMenuItemRef: { current: modelItem },
+      });
+      expect(onKey("Enter", { ...keyEvent("Enter", false), [modifier]: true })).toBe(true);
+      expect(onSelectComposerItem).not.toHaveBeenCalled();
+      expect(submitComposer).toHaveBeenCalledWith(undefined, "auto", "foreground");
+
+      expect(onKey("Enter", keyEvent("Enter", false))).toBe(true);
+      expect(onSelectComposerItem).toHaveBeenCalledTimes(1);
     },
   );
 });

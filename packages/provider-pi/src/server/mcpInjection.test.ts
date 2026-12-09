@@ -3,6 +3,7 @@ import { EnvironmentId, ProviderInstanceId, ThreadId } from "@supaterm/contracts
 
 import {
   SUPATERM_MCP_BEARER_ENV,
+  SUPATERM_MCP_BROWSER_TOOLS_ENV,
   SUPATERM_MCP_URL_ENV,
   SUPATERM_PI_RUNTIME_MODE_ENV,
   SUPATERM_PI_MCP_EXTENSION_PATH_ENV,
@@ -69,6 +70,15 @@ describe("pi Supaterm MCP injection", () => {
     assert.notInclude(launch.args, "--no-extensions");
     assert.equal(launch.env[SUPATERM_MCP_URL_ENV], "http://127.0.0.1:43123/mcp");
     assert.equal(launch.env[SUPATERM_MCP_BEARER_ENV], "secret-pi-token");
+    for (const preview of [false, true]) {
+      const gated = buildPiRpcLaunch({
+        launchArgs: [],
+        environment: {},
+        extensionPath: "/tmp/extension.ts",
+        mcpSession: { ...mcpSession, capabilities: new Set(preview ? ["preview" as const] : []) },
+      });
+      assert.equal(gated.env[SUPATERM_MCP_BROWSER_TOOLS_ENV], preview ? "1" : "0");
+    }
     assert.equal(launch.env[SUPATERM_PI_RUNTIME_MODE_ENV], "approval-required");
     assert.equal(
       launch.env[SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV],
@@ -84,6 +94,7 @@ describe("pi Supaterm MCP injection", () => {
       environment: {
         [SUPATERM_MCP_URL_ENV]: "http://127.0.0.1:9999/stale",
         [SUPATERM_MCP_BEARER_ENV]: "stale-token",
+        [SUPATERM_MCP_BROWSER_TOOLS_ENV]: "1",
         [SUPATERM_PI_MCP_EXTENSION_PATH_ENV]: "/stale/extension.ts",
         [SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV]: "<workspace_folders>stale</workspace_folders>",
       },
@@ -99,6 +110,7 @@ describe("pi Supaterm MCP injection", () => {
     ]);
     assert.isUndefined(permissionOnly.env[SUPATERM_MCP_URL_ENV]);
     assert.isUndefined(permissionOnly.env[SUPATERM_MCP_BEARER_ENV]);
+    assert.isUndefined(permissionOnly.env[SUPATERM_MCP_BROWSER_TOOLS_ENV]);
     assert.equal(permissionOnly.env[SUPATERM_PI_RUNTIME_MODE_ENV], "auto-accept-edits");
     assert.isUndefined(permissionOnly.env[SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV]);
     assert.equal(

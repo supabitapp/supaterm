@@ -1,5 +1,5 @@
-export function hasTextSelection(): boolean {
-  let element = document.activeElement;
+export function hasTextSelection(ownerDocument: Document = document): boolean {
+  let element = ownerDocument.activeElement;
   while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
 
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
@@ -10,6 +10,6 @@ export function hasTextSelection(): boolean {
     );
   }
 
-  const selection = document.getSelection();
+  const selection = ownerDocument.getSelection();
   return selection !== null && !selection.isCollapsed;
 }

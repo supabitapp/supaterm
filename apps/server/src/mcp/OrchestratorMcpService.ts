@@ -6,6 +6,7 @@ import {
   type ModelSelection,
   NodeId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  type OrchestrationV2ForceStopThreadResult,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
@@ -36,6 +37,7 @@ import {
   type OrchestratorMcpListScheduledTasksInput,
   type ProjectId,
   type OrchestratorMcpThreadDetail,
+  type OrchestratorMcpThreadForceStopInput,
   type OrchestratorMcpThreadInterruptInput,
   type OrchestratorMcpThreadInterruptResult,
   type OrchestratorMcpThreadListInput,
@@ -263,6 +265,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadInterruptInput,
   ) => Effect.Effect<OrchestratorMcpThreadInterruptResult, OrchestratorMcpFailure>;
+  readonly forceStopThread: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpThreadForceStopInput,
+  ) => Effect.Effect<OrchestrationV2ForceStopThreadResult, OrchestratorMcpFailure>;
 }
 
 export class OrchestratorMcpService extends Context.Service<
@@ -2966,7 +2972,33 @@ const make = Effect.gen(function* () {
     capabilities: Effect.fn("OrchestratorMcpService.capabilities")(function* (scope, input = {}) {
       const { parent, limits } = yield* loadCaller(scope, []);
       const cwd = parent === undefined ? undefined : yield* parentWorkspaceCwd(parent);
-      const machineProviders = yield* loadProviders;
+      const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      );
+      const enabledForCaller = (provider: ServerProvider) =>
+        parent === undefined ||
+        resolveProjectProviderInstanceEnabled(
+          settings,
+          parent.thread.projectId,
+          provider.instanceId,
+        );
+      const cachedProviders = yield* loadProviders;
+      // Periodic health checks need a client lease, so a headless or peer-driven host re-probes here.
+      const unhealthy = cachedProviders.filter(
+        (provider) =>
+          provider.enabled &&
+          provider.installed &&
+          (provider.status === "error" || provider.auth.status === "unauthenticated") &&
+          enabledForCaller(provider) &&
+          orchestrationCapableInstanceIds.has(provider.instanceId),
+      );
+      yield* Effect.forEach(
+        unhealthy,
+        (provider) => providerRegistry.refreshInstance(provider.instanceId),
+        { concurrency: "unbounded", discard: true },
+      );
+      const machineProviders = unhealthy.length > 0 ? yield* loadProviders : cachedProviders;
       const unscanned =
         cwd === undefined
           ? []
@@ -2984,10 +3016,6 @@ const make = Effect.gen(function* () {
       const providers = withWorkspaceModels(
         unscanned.length > 0 ? yield* loadProviders : machineProviders,
         cwd,
-      );
-      const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
-      const settings = yield* serverSettings.getSettings.pipe(
-        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
       );
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
@@ -3008,15 +3036,8 @@ const make = Effect.gen(function* () {
         interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
-          const enabledForCaller =
-            parent === undefined ||
-            resolveProjectProviderInstanceEnabled(
-              settings,
-              parent.thread.projectId,
-              provider.instanceId,
-            );
           const constraints = providerConstraints(
-            enabledForCaller ? provider : { ...provider, enabled: false },
+            enabledForCaller(provider) ? provider : { ...provider, enabled: false },
             orchestrationCapableInstanceIds.has(provider.instanceId),
           );
           const isFavorite = (model: ServerProviderModel) =>
@@ -4158,6 +4179,35 @@ const make = Effect.gen(function* () {
         runId: result.run.id,
         status: result.type === "already_terminal" ? result.run.status : "interrupt_requested",
       } satisfies OrchestratorMcpThreadInterruptResult;
+    }),
+    forceStopThread: Effect.fn("OrchestratorMcpService.forceStopThread")(function* (scope, input) {
+      if (scope.thread !== undefined) {
+        return yield* failure("capability_denied", "Force stop requires an external MCP client.");
+      }
+      const { limits, target } = yield* loadScopedThread(scope, input.threadId, []);
+      yield* assertTargetWithinLimits(limits, target.thread, scope.client);
+      const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
+      return yield* threadManagement
+        .forceStopThread({ threadId: input.threadId, runId: input.runId })
+        .pipe(
+          Effect.provideService(DispatchModeLimit, { ...limits, refused }),
+          Effect.catch((error) =>
+            Effect.gen(function* () {
+              const refusal = yield* Ref.get(refused);
+              if (refusal !== undefined) {
+                yield* assertTargetWithinLimits(
+                  limits,
+                  { ...refusal, id: refusal.threadId },
+                  scope.client,
+                );
+              }
+              return yield* failure(
+                error.reason === "superseded" ? "thread_not_interruptible" : "orchestration_error",
+                error.message,
+              );
+            }),
+          ),
+        );
     }),
   });
 });

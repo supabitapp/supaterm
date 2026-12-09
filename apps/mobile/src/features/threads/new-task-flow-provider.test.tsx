@@ -314,6 +314,7 @@ const NOTHING_SENDING = {
   operableEnvironmentIds: new Set<EnvironmentId>(),
   shellStatuses: new Map(),
   retryingMessageIds: {},
+  heldMessageIds: {},
 };
 
 type NewTaskFlow = ReturnType<typeof useNewTaskFlow>;
@@ -498,10 +499,31 @@ describe("pending task editor dismissal", () => {
     ]);
   });
 
-  it("keeps deletion blocked while the task is actually open", async () => {
-    await act(async () => deletePendingTask());
+  it("holds a closed editor's task while its delete confirmation is open", async () => {
+    await act(() => flow.setPrompt(""));
+    await act(() => pushDraftRoute());
+    const task = buildPendingQueuedTasks([pendingTask], NOTHING_SENDING)[0]!;
+    pendingActions.confirmDeletePendingTask(task);
+    expect(appAtomRegistry.get(editingQueuedMessageIdsAtom)[pendingTask.messageId]).toBe(
+      "deleting",
+    );
+
+    const cancel = vi
+      .mocked(Alert.alert)
+      .mock.calls.at(-1)?.[2]
+      ?.find((action) => action.style === "cancel");
+    cancel?.onPress?.();
+    expect(appAtomRegistry.get(editingQueuedMessageIdsAtom)[pendingTask.messageId]).toBe("paused");
     expect(transport.removePendingTask).not.toHaveBeenCalled();
-    expect(vi.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe("Pending task is open");
+  });
+
+  it("keeps deletion blocked while the task is actually open", () => {
+    const task = buildPendingQueuedTasks([pendingTask], NOTHING_SENDING)[0]!;
+    pendingActions.confirmDeletePendingTask(task);
+    expect(transport.removePendingTask).not.toHaveBeenCalled();
+    expect(vi.mocked(Alert.alert).mock.calls.map(([title]) => title)).toEqual([
+      "Pending task is open",
+    ]);
     expect(flow.prompt).toBe(pendingTask.text);
   });
 

@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   CircleCheckIcon,
   ClockIcon,
+  ExternalLinkIcon,
   FolderIcon,
   FolderPlusIcon,
   GitBranchIcon,
@@ -58,6 +59,7 @@ const THREAD_PALETTE_COMMANDS: Record<
 > = {
   find: null,
   "open-beside": null,
+  popout: { icon: ExternalLinkIcon, searchTerms: ["pop out", "window", "main window", "thread"] },
   "filter-by-project": null,
   "project-settings": null,
   "pin-project": null,

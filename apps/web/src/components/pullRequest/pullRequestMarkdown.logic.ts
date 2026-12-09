@@ -86,10 +86,24 @@ export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBod
   const labels = footnoteLabels(body);
   if (labels.size === 0) return segments;
   const stubs = [...labels.values()].map((label) => `[^${label}]: .`).join("\n");
+  // Text may lead with the body's reference definitions, one per line, then a blank line.
+  const startInBody = (segment: Extract<BodySegment, { kind: "markdown" }>) =>
+    body.slice(segment.sourceOffset, segment.sourceOffset + segment.text.length) === segment.text
+      ? segment.sourceOffset
+      : segment.sourceOffset + segment.text.indexOf("\n\n") + 2;
+  // GitHub reads a cell's text as Markdown only after a blank line; before one it is raw HTML.
+  const readAsMarkdown = (cell: BodySegment) =>
+    cell.kind !== "markdown" || /\n[ \t]*\r?\n[ \t]*$/u.test(body.slice(0, startInBody(cell)));
+  const inReadingOrder = (segment: BodySegment): ReadonlyArray<BodySegment> =>
+    segment.kind === "table"
+      ? segment.rows
+          .flat()
+          .flatMap((cell) => cell.segments.filter(readAsMarkdown).flatMap(inReadingOrder))
+      : [segment];
   const cited: string[] = [];
-  const withStubs: PullRequestBodySegment[] = [];
+  const withStubs = new Map<BodySegment, PullRequestBodySegment>();
   let added = 0;
-  for (const segment of segments) {
+  for (const segment of segments.flatMap(inReadingOrder)) {
     const bomLength =
       segment.kind === "markdown" && segment.sourceOffset === 0 && segment.text.startsWith("\uFEFF")
         ? 1
@@ -99,7 +113,6 @@ export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBod
         ? footnoteCitations(segment.text.slice(bomLength), labels, stubs)
         : [];
     if (segment.kind !== "markdown" || citations.length === 0) {
-      withStubs.push(segment);
       continue;
     }
     // The comment closes the last stub, so a segment opening with indented code stays code.
@@ -120,7 +133,7 @@ export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBod
     }
     const footnotes = cited.length > 0 ? "omit-seeded" : "omit";
     cited.push(...citations);
-    withStubs.push({
+    withStubs.set(segment, {
       ...segment,
       text: prefix + segment.text.slice(bomLength),
       sourceOffset: segment.sourceOffset + bomLength - prefix.length,
@@ -128,8 +141,17 @@ export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBod
     });
   }
   if (cited.length === 0) return segments;
+  const stubbed = (segment: BodySegment): PullRequestBodySegment =>
+    segment.kind === "table"
+      ? {
+          ...segment,
+          rows: segment.rows.map((cells) =>
+            cells.map((cell) => ({ ...cell, segments: cell.segments.map(stubbed) })),
+          ),
+        }
+      : (withStubs.get(segment) ?? segment);
   return [
-    ...withStubs,
+    ...segments.map(stubbed),
     { id: "footnotes", kind: "markdown", text: body, sourceOffset: 0, footnotes: "only" },
   ];
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, Pressable, View } from "react-native";
+import { useAtomValue } from "@effect/atom-react";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
+import { syncingThreadsEnvironmentIdsAtom } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
 import { useConnectionStatusVisibility } from "../../connection/useConnectionStatusVisibility";
@@ -17,11 +19,15 @@ const FADE_IN_MS = 250;
 function useDelayedConnectionStatus(): WorkspaceConnectionStatusPresentation | null {
   const messages = useMessages();
   const { state } = useWorkspaceState();
-  const presentation = workspaceConnectionStatusPresentation(state, messages);
+  // The syncing set is already delayed, so it shows without the delay below.
+  const syncingRows = useAtomValue(syncingThreadsEnvironmentIdsAtom).size > 0;
+  const presentation = workspaceConnectionStatusPresentation(state, messages, syncingRows);
   const visible = useConnectionStatusVisibility(
     "workspace",
     presentation !== null,
-    state.connectionState === "error" || state.connectionState === "unsupported",
+    presentation?.syncing === true ||
+      state.connectionState === "error" ||
+      state.connectionState === "unsupported",
   );
 
   return visible ? presentation : null;
@@ -96,10 +102,11 @@ export function WorkspaceConnectionTitle(props: {
       {status !== null ? (
         <StatusFadeIn>
           <Pressable
-            accessibilityHint={gt`Opens environment settings`}
+            accessibilityHint={status.syncing ? undefined : gt`Opens environment settings`}
             accessibilityLabel={status.label}
-            accessibilityRole="button"
-            disabled={props.onPress === undefined}
+            accessibilityLiveRegion={status.syncing ? "polite" : undefined}
+            accessibilityRole={status.syncing ? "text" : "button"}
+            disabled={status.syncing || props.onPress === undefined}
             hitSlop={8}
             onPress={props.onPress}
             className="flex-row items-center"

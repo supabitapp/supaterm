@@ -15,6 +15,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import {
   generatedWindowsShimTarget,
   isVersionExecutable,
+  launcherOwnsVersionsDir,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
   readPosixLauncherTarget,
@@ -264,6 +265,9 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
       }
     }
     const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
+    const realVersionsDir = yield* fs
+      .realPath(versionsDir)
+      .pipe(Effect.orElseSucceed(() => versionsDir));
     const target = pinnedRuntimePaths(path, input.baseDir, input.targetVersion, platform);
     for (const launchedAs of candidates) {
       yield* Effect.scoped(
@@ -282,12 +286,14 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
             ? path.resolve(path.dirname(launchedAs), linkTarget.value)
             : yield* readPosixLauncherTarget(launchedAs);
           if (current === undefined) return;
-          const relative = path.relative(versionsDir, current);
+          // The installer may have reached the same Supaterm home through a symlink.
           if (
-            relative.length === 0 ||
-            relative === ".." ||
-            relative.startsWith(`..${path.sep}`) ||
-            path.isAbsolute(relative)
+            !launcherOwnsVersionsDir(path, versionsDir, current) &&
+            !launcherOwnsVersionsDir(
+              path,
+              realVersionsDir,
+              yield* fs.realPath(current).pipe(Effect.orElseSucceed(() => current)),
+            )
           )
             return;
           yield* writePosixLauncher({

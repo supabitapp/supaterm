@@ -204,3 +204,20 @@ it("labels each action on a snoozed row clear of the row's other actions", async
   expect(onWake).toHaveBeenCalledOnce();
   expect(onMarkDone).not.toHaveBeenCalled();
 });
+
+it("shows a disabled-reason tooltip on a disabled trigger that opts in", async () => {
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <SharedTooltipTrigger
+        label="Unavailable on another environment"
+        disabled={false}
+        render={<div role="option" aria-disabled="true" {...({ disabled: true } as object)} />}
+      >
+        Disabled item
+      </SharedTooltipTrigger>
+    </SharedTooltipProvider>,
+  );
+
+  await userEvent.hover(screen.getByRole("option", { name: "Disabled item" }));
+  await expect.element(page.getByText("Unavailable on another environment")).toBeVisible();
+});

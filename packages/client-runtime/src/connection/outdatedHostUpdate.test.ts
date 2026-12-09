@@ -285,7 +285,7 @@ describe("updateOutdatedHost", () => {
           useFallback ? [fallbackUrl, TARGET.httpBaseUrl] : [TARGET.httpBaseUrl],
         );
         expect(result.targetVersion).toBe("0.0.46");
-        expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+        expect(calls).toEqual(["compatibility:clear"]);
       }),
   );
 
@@ -382,7 +382,7 @@ describe("updateOutdatedHost", () => {
       ]);
       expect(stages).toEqual(["downloading", "resuming"]);
       expect(result.targetVersion).toBe("0.0.46");
-      expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+      expect(calls).toEqual(["compatibility:clear"]);
     }),
   );
 });

@@ -1,4 +1,8 @@
-import { OrchestratorMcpFailure, type ProjectId } from "@supaterm/contracts";
+import {
+  OrchestratorMcpFailure,
+  type OrchestratorMcpThreadImportInput,
+  type ProjectId,
+} from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -28,12 +32,8 @@ export class HandoffImport extends Context.Service<
       readonly handoffId: string;
       readonly uploadOwner: string;
       readonly fenced: boolean;
-      readonly bundle: {
-        readonly attachmentId: string;
-        readonly branch: string | null;
-        readonly tip: string;
-        readonly snapshot: string;
-      };
+      readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
+      readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
   }
 >()("supaterm/peer/handoff/HandoffImport") {}
@@ -125,6 +125,7 @@ const make = Effect.gen(function* () {
           snapshot: input.bundle.snapshot,
           submodules,
           fenced: input.fenced,
+          extras: input.subagentBranches,
         })
         .pipe(
           Effect.mapError(

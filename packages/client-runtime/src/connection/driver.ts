@@ -18,7 +18,7 @@ import type {
   PreparedConnection,
 } from "./model.ts";
 import { ConnectionTransientError } from "./model.ts";
-import { isHostCredentialRefusal } from "./errors.ts";
+import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {
   connectionRouteKind,
@@ -30,6 +30,7 @@ import {
   sendsTokenInClear,
   usableRoutes,
 } from "./routes.ts";
+import { issueRemoteWebSocketTicket } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
@@ -434,6 +435,44 @@ export const make = Effect.gen(function* () {
       }),
     );
 
+  // Header-authenticated sockets skip the ticket request, so a refused upgrade
+  // looks like any transport failure until a ticket request asks the host why.
+  const explainRefusedHandshake = (
+    prepared: PreparedConnection,
+    session: RpcSession.RpcSession,
+  ): RpcSession.RpcSession => {
+    const bearerToken =
+      prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
+        ? prepared.httpAuthorization.token
+        : undefined;
+    if (bearerToken === undefined) return session;
+    return {
+      ...session,
+      opened: session.opened.pipe(
+        Effect.catchIf(
+          (error) => error._tag === "ConnectionTransientError" && error.reason === "transport",
+          (transportError) =>
+            issueRemoteWebSocketTicket({
+              httpBaseUrl: prepared.httpBaseUrl,
+              bearerToken,
+              use: "rpc",
+              timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
+            }).pipe(
+              Effect.mapError((error) =>
+                mapRemoteEnvironmentError(error, prepared.connectionMethod),
+              ),
+              Effect.provideService(HttpClient.HttpClient, httpClient),
+              Effect.matchEffect({
+                onSuccess: () => Effect.fail(transportError),
+                onFailure: (mapped) =>
+                  Effect.fail(isHostCredentialRefusal(mapped) ? mapped : transportError),
+              }),
+            ),
+        ),
+      ),
+    };
+  };
+
   const connect = Effect.fn("ConnectionDriver.connect")(function* (
     entry: ConnectionCatalogEntry,
     reportProgress: (progress: ConnectionDriverProgress) => Effect.Effect<void>,
@@ -471,7 +510,10 @@ export const make = Effect.gen(function* () {
         yield* reportProgress({ stage: "opening", prepared });
         const session = yield* sessions.connect(prepared);
         yield* reportProgress({ stage: "synchronizing", prepared, session });
-        return { prepared, session } satisfies RouteConnection;
+        return {
+          prepared,
+          session: explainRefusedHandshake(prepared, session),
+        } satisfies RouteConnection;
       }),
       reportProgress,
     );

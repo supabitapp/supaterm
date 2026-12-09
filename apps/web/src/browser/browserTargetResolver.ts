@@ -12,7 +12,11 @@ import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import * as Schema from "effect/Schema";
 import { isLoopbackHost, normalizePreviewUrl } from "@supaterm/shared/preview";
-import { isLocalLoopbackHost, isPrivateNetworkHost } from "@supaterm/shared/hostClassification";
+import {
+  isLocalLoopbackHost,
+  isPrivateNetworkHost,
+  isWildcardHost,
+} from "@supaterm/shared/hostClassification";
 
 import type { ConnectionTarget } from "@supaterm/client-runtime/connection";
 
@@ -125,7 +129,8 @@ const resolveLoopbackUrlOrThrow = (
 ): string => {
   const normalizedUrl = normalizePreviewUrl(rawUrl);
   const parsed = new URL(normalizedUrl);
-  if (tunnelled || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
+  const host = parsed.hostname;
+  if (tunnelled || (!isLoopbackHost(host) && !isWildcardHost(host))) return normalizedUrl;
   const target = readPreparedConnection(environmentId)?.target;
   if (target && reachesEnvironmentLoopback(target)) return normalizedUrl;
   return resolveEnvironmentPortTarget(
@@ -181,7 +186,7 @@ export function loopbackWebPort(url: string): number | null {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (!isLoopbackHost(parsed.hostname)) return null;
+    if (!isLoopbackHost(parsed.hostname) && !isWildcardHost(parsed.hostname)) return null;
     return Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
   } catch {
     return null;

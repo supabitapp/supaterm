@@ -13,6 +13,7 @@ import type {
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { lazy, Suspense } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
+import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
@@ -95,6 +96,7 @@ export function RightPanelSurfaceContent(props: {
   readonly pullRequest: RightPanelPullRequestProps;
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
+  readonly onBackToSubagents?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const { surface, threadRef, visible } = props;
@@ -252,6 +254,8 @@ export function RightPanelSurfaceContent(props: {
           <ThreadPullRequestsPanel threadRef={threadRef} />
         </Suspense>
       );
+    case "subagents":
+      return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
     case "linked-thread":
       return (
         <LinkedThreadPane
@@ -259,6 +263,8 @@ export function RightPanelSurfaceContent(props: {
           panelRef={threadRef}
           surface={surface}
           visible={visible && props.activeSurfaceId === surface.id}
+          onBackToSubagents={props.onBackToSubagents}
+          onClose={() => props.onCloseSurface(surface)}
         />
       );
     case "device":

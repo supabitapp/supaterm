@@ -89,9 +89,9 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -297,6 +297,7 @@ it.effect("resends the snapshot only when the tunnel endpoints change", () =>
       { resolveTargets: () => Effect.succeed([]) },
       Stream.empty,
       Effect.succeed("Test"),
+      Effect.succeedNone,
     ).pipe(Stream.runCollect);
     assert.deepEqual(
       Array.from(events).map((event) =>
@@ -324,6 +325,7 @@ it.effect("resends the snapshot when built-in Tailscale changes the direct endpo
       { resolveTargets: () => Effect.succeed([]) },
       Stream.make([tailnet], [tailnet], []),
       Effect.succeed("Test"),
+      Effect.succeedNone,
     ).pipe(Stream.runCollect);
     assert.deepEqual(
       Array.from(events).map((event) =>
@@ -352,6 +354,7 @@ it.effect.each([relayAdvertisement, null])(
         { resolveTargets: () => Effect.succeed([]) },
         Stream.empty,
         Effect.succeed("Test"),
+        Effect.succeedNone,
       ).pipe(
         Stream.tap((event) =>
           event.type === "relayAdvertisementUpdated"
@@ -2133,6 +2136,30 @@ it.effect(
     ),
 );
 
+it.effect("a scratch folder whose Git check recovers after the snapshot reaches the client", () =>
+  Effect.gen(function* () {
+    const events = yield* withLateConfig(
+      snapshotConfig({}),
+      Stream.empty,
+      {
+        resolveAvailableEditors: () => Effect.succeed([]),
+        resolveFileManagerRevealKind: () => Effect.undefined,
+      },
+      Stream.empty,
+      { resolveTargets: () => Effect.succeed([]) },
+      Stream.empty,
+      Effect.succeed("Test"),
+      Effect.succeedSome("/supaterm/scratch"),
+    ).pipe(Stream.runCollect);
+    assert.deepEqual(
+      Array.from(events).map((event) =>
+        event.type === "snapshot" ? event.config.scratchWorkspaceRoot : event.type,
+      ),
+      ["/supaterm/scratch"],
+    );
+  }),
+);
+
 it.effect("access changes made while the snapshot loads reach the client after it", () =>
   Effect.gen(function* () {
     const pairingChanges = yield* PubSub.unbounded<PairingGrantStore.BootstrapCredentialChange>();
@@ -2471,10 +2498,13 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     // A client that takes digests and deltas, against a catalog of over 200 KB.
     const heavy: ServerProvider = {
       ...provider,
-      slashCommands: Array.from({ length: 250 }, (_, index) => ({
-        name: `command-${index}`,
-        description: "d".repeat(400),
-      })),
+      slashCommands: [
+        ...Array.from({ length: 250 }, (_, index) => ({
+          name: `command-${index}`,
+          description: "d".repeat(400),
+        })),
+        { name: "compact", description: "Compact the conversation" },
+      ],
       skills: Array.from({ length: 200 }, (_, index) => ({
         name: `skill-${index}`,
         description: "d".repeat(500),
@@ -2502,7 +2532,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.isString(digest);
     assert.deepEqual(
       [light.config.providers[0]?.slashCommands, light.config.providers[0]?.skills],
-      [[], []],
+      [[{ name: "compact" }], []],
     );
     // Budget for the first config a phone decodes: the catalog stays out of it.
     assert.isBelow(JSON.stringify(light.config.providers).length, 1024);

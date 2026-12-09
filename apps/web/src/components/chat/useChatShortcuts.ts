@@ -2,6 +2,7 @@ import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/con
 import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import type { ShortcutMatchContext } from "../../keybindings";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
   preventRepeatedTerminalCloseShortcut,
@@ -56,6 +57,7 @@ interface ChatShortcutsInput {
  * input, so commands act on the current render without re-registering.
  */
 export function useChatShortcuts(input: ChatShortcutsInput) {
+  const view = useOwnerWindow();
   const isLive = useEffectEvent(
     () => input.isInputOwner() && input.enabled && !isCommandPaletteOpen(),
   );
@@ -93,7 +95,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (
       command === "thread.stop" &&
       invocation.event?.key === "Escape" &&
-      document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
+      view.document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
     )
       return false;
     const run =
@@ -136,6 +138,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     const disposers = [
       registerCommands((command, invocation) => runCommand(command, invocation), {
         capture: true,
+        view,
         when: () => isLive(),
         context: (event) => readShortcutContext(event),
         keybindings: () => readKeybindings(),
@@ -146,17 +149,18 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         {},
         {
           capture: true,
+          view,
           when: () => isInputOwner(),
           onKeyDown: (event) => guardTerminalClose(event),
         },
       ),
       registerCommands(
         {},
-        { when: () => isInputOwner(), onKeyDown: (event) => dismissFind(event) },
+        { view, when: () => isInputOwner(), onKeyDown: (event) => dismissFind(event) },
       ),
     ];
     return () => {
       for (const dispose of disposers) dispose();
     };
-  }, []);
+  }, [view]);
 }

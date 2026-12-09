@@ -189,7 +189,7 @@ export function previewDraggedInbox(
   const working = withoutDragged(input.working);
   const visibleWorking = withoutDragged(input.visibleWorking);
   const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
-  const returningIsWorking = isThreadWorking(returning);
+  const returningIsWorking = !returning.group && isThreadWorking(returning);
   return {
     // Ungrouped, an idle thread lands among the Active rows where it is dropped.
     active:

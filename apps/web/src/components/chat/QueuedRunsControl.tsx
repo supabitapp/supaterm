@@ -143,42 +143,43 @@ export function QueuedRunsControl({
     : null;
   const queued = workflow?.queuedRuns ?? [];
   const activeRun = workflow?.activeRun ?? null;
-  // A fresh message starts its own turn: it may skip compaction, but not steer into a turn.
-  const canSendRun = (freshContext: boolean, stopBlocksPromotion = false) =>
+  const canSendRun = (startsOwnTurn: boolean, stopBlocksPromotion = false) =>
     !props.workspaceMissing &&
     (workflow?.canSendNow === true ||
       (workflow?.canPromoteToSteer === true &&
         !stopBlocksPromotion &&
-        (!freshContext || workflow.promoteSkipsCompaction === true)));
+        (!startsOwnTurn || workflow.promoteSkipsCompaction === true)));
   const queuedImageUrlById = new Map(
     queuedImageAttachmentUrls.flatMap((url, index) => {
       const resource = queuedImageAttachmentResources[index];
       return url && resource ? [[resource.attachmentId, url] as const] : [];
     }),
   );
-  const items = queued.map(({ run, text, attachments, message, stopBlocksPromotion }) => ({
-    message,
-    runId: run.id,
-    messageId: run.userMessageId,
-    freshContext: run.freshContext === true,
-    stopBlocksPromotion,
-    text,
-    attachments,
-    thumbnails: attachments.filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
-      const previewUrl = queuedImageUrlById.get(attachment.id);
-      return {
-        ...attachment,
-        type: "image",
-        ...(previewUrl ? { previewUrl } : {}),
-      };
+  const items = queued.map(
+    ({ run, text, attachments, message, startsOwnTurn, stopBlocksPromotion }) => ({
+      message,
+      runId: run.id,
+      messageId: run.userMessageId,
+      startsOwnTurn,
+      stopBlocksPromotion,
+      text,
+      attachments,
+      thumbnails: attachments.filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
+        const previewUrl = queuedImageUrlById.get(attachment.id);
+        return {
+          ...attachment,
+          type: "image",
+          ...(previewUrl ? { previewUrl } : {}),
+        };
+      }),
     }),
-  }));
+  );
 
   const sendQueuedMessage = async (queuedRunId: RunId) => {
-    const freshContext = queued.some(
-      ({ run }) => run.id === queuedRunId && run.freshContext === true,
+    const startsOwnTurn = queued.some(
+      (entry) => entry.run.id === queuedRunId && entry.startsOwnTurn,
     );
-    if (!canSendRun(freshContext) || steerInFlightRef.current) return;
+    if (!canSendRun(startsOwnTurn) || steerInFlightRef.current) return;
     steerInFlightRef.current = true;
     setBusyRunId(queuedRunId);
     const result = workflow?.canSendNow
@@ -223,7 +224,7 @@ export function QueuedRunsControl({
       // so it cannot fall through to submit the composer draft or insert a line break.
       if (
         next.runId === props.editingRunId ||
-        !canSendRun(next.freshContext, next.stopBlocksPromotion)
+        !canSendRun(next.startsOwnTurn, next.stopBlocksPromotion)
       ) {
         return true;
       }
@@ -321,7 +322,7 @@ export function QueuedRunsControl({
                   onOpenThread={props.onOpenThread}
                   onImageExpand={props.onImageExpand}
                 >
-                  {canSendRun(item.freshContext, item.stopBlocksPromotion) && !isEditing ? (
+                  {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
                     <>
                       <SharedTooltipTrigger
                         render={<span className="flex shrink-0" />}

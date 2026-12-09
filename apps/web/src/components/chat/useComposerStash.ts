@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
@@ -1017,11 +1018,12 @@ export function useComposerStash(input: {
   };
   const toggleStashMenuStable = useStableCallback(toggleStashMenu);
 
+  const view = useOwnerWindow();
   const handleStashShortcut = useStableCallback(({ event, repeat }: CommandInvocation) => {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
     if (repeat) return;
-    if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen()) return;
+    if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen(view)) return;
     if (
       event?.target instanceof Element &&
       isEditableFocused(event.target) &&
@@ -1054,12 +1056,20 @@ export function useComposerStash(input: {
       { "composer.stash": handleStashShortcut },
       {
         capture: true,
+        view,
         when: ownsPaneInput,
         context: readShortcutContext,
         keybindings: readKeybindings,
       },
     );
-  }, [backgroundThread, handleStashShortcut, ownsPaneInput, readKeybindings, readShortcutContext]);
+  }, [
+    backgroundThread,
+    handleStashShortcut,
+    ownsPaneInput,
+    readKeybindings,
+    readShortcutContext,
+    view,
+  ]);
 
   return {
     stashQueue,

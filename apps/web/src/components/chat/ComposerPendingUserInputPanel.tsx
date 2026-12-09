@@ -22,6 +22,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { ComposerBanner } from "./ComposerBanner";
 import {
   QuestionAutoDismissAnnouncer,
@@ -179,12 +180,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
   const isPaneInputOwner = usePaneInputOwner();
   const ownsPaneInput = useIsPaneInputOwner();
+  const ownerDocument = useOwnerWindow().document;
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread && ownsPaneInput
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  const answerBoxFocused = useSyncExternalStore(subscribeToDocumentFocus, isAnswerBoxFocused);
+  const answerBoxFocused = useSyncExternalStore(
+    (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
+    () => isComposerEditorElement(ownerDocument.activeElement),
+  );
   const shortcutBadgePrefix =
     shortcutOptionCount > 0 && answerBoxFocused
       ? isMacPlatform(navigator.platform)
@@ -224,9 +229,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, isPaneInputOwner, shortcutOptionCount]);
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [activeQuestion, isPaneInputOwner, ownerDocument, shortcutOptionCount]);
 
   if (!activeQuestion) {
     return null;
@@ -454,17 +459,13 @@ function isComposerEditorElement(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-testid="composer-editor"]') !== null;
 }
 
-function subscribeToDocumentFocus(onChange: () => void) {
-  document.addEventListener("focusin", onChange);
-  document.addEventListener("focusout", onChange);
+function subscribeToDocumentFocus(ownerDocument: Document, onChange: () => void) {
+  ownerDocument.addEventListener("focusin", onChange);
+  ownerDocument.addEventListener("focusout", onChange);
   return () => {
-    document.removeEventListener("focusin", onChange);
-    document.removeEventListener("focusout", onChange);
+    ownerDocument.removeEventListener("focusin", onChange);
+    ownerDocument.removeEventListener("focusout", onChange);
   };
-}
-
-function isAnswerBoxFocused(): boolean {
-  return isComposerEditorElement(document.activeElement);
 }
 
 // Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded

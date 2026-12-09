@@ -75,6 +75,7 @@ import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 import { isImeComposing } from "~/lib/imeComposition";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 
 type ModelPickerItem = {
@@ -336,16 +337,17 @@ function ModelPickerList({
 function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent) => void }) {
   const handleKeyDown = useEffectEvent(onKeyDown);
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for the picker's lifetime
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if (isPaneInputOwner()) handleKeyDown(event);
     };
-    window.addEventListener("keydown", listener, true);
+    view.addEventListener("keydown", listener, true);
     return () => {
-      window.removeEventListener("keydown", listener, true);
+      view.removeEventListener("keydown", listener, true);
     };
-  }, [isPaneInputOwner]);
+  }, [isPaneInputOwner, view]);
   return null;
 }
 

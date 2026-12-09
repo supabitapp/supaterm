@@ -8,6 +8,7 @@ import {
   PI_SUPATERM_MCP_EXTENSION_FILENAME,
   PI_SUPATERM_MCP_EXTENSION_SOURCE,
   SUPATERM_MCP_BEARER_ENV,
+  SUPATERM_MCP_BROWSER_TOOLS_ENV,
   SUPATERM_MCP_URL_ENV,
   SUPATERM_PI_RUNTIME_MODE_ENV,
   SUPATERM_PI_MCP_EXTENSION_PATH_ENV,
@@ -304,6 +305,7 @@ export function buildPiRpcLaunch(input: {
   // MCP credentials belong to this Supaterm session; discard inherited server/parent credentials.
   delete environment[SUPATERM_MCP_URL_ENV];
   delete environment[SUPATERM_MCP_BEARER_ENV];
+  delete environment[SUPATERM_MCP_BROWSER_TOOLS_ENV];
   delete environment[SUPATERM_PI_MCP_EXTENSION_PATH_ENV];
   delete environment[SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV];
 
@@ -326,6 +328,8 @@ export function buildPiRpcLaunch(input: {
       ...(hasSupatermMcp && input.mcpSession !== undefined
         ? {
             [SUPATERM_MCP_URL_ENV]: input.mcpSession.endpoint,
+            [SUPATERM_MCP_BROWSER_TOOLS_ENV]:
+              input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
             [SUPATERM_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
               input.mcpSession.authorizationHeader,
             ),

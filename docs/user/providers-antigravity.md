@@ -118,10 +118,9 @@ on its own; to share a folder like that one, list it in `~/.gemini/config/skills
 honoring `inherits`, `include_only`, and `exclude`.
 
 MCP servers in `~/.gemini/config/mcp_config.json` are available in Antigravity threads.
-A new session waits up to 5 seconds for them to start before the first turn, so a broken
-server delays it. While that file lists servers,
-Antigravity does not write titles or commit messages, so Supaterm uses another provider
-for them when one is ready.
+A new session gives them up to 10 seconds to finish starting before the first turn.
+While that file lists servers, Antigravity does not write titles or commit messages, so
+Supaterm uses another provider for them when one is ready.
 
 Antigravity receives images and audio directly, and reads PDFs and text files as
 documents. Other attachments, including videos, are passed as a saved file path for

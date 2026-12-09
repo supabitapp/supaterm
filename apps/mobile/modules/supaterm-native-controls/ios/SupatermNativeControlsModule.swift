@@ -45,6 +45,7 @@ public final class SupatermNativeControlsModule: Module {
       Prop("selectedTab") { (view: SupatermSidebarTabBarView, value: String) in view.selectedTab = value }
       Prop("selectedColor") { (view: SupatermSidebarTabBarView, value: UIColor) in view.selectedColor = value }
       Prop("showsCompose") { (view: SupatermSidebarTabBarView, value: Bool) in view.showsCompose = value }
+      Prop("composeLabel") { (view: SupatermSidebarTabBarView, value: String) in view.composeLabel = value }
       Prop("compact") { (view: SupatermSidebarTabBarView, value: Bool) in view.compact = value }
       Prop("appearance") { (view: SupatermSidebarTabBarView, value: String) in view.appearance = value }
     }

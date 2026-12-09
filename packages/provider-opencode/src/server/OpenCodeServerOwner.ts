@@ -19,6 +19,8 @@ interface OpenCodeServerOwner {
   readonly withServer: <A, E, R>(
     use: (server: OpenCodeRuntime.OpenCodeServerProcess) => Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | OpenCodeRuntime.OpenCodeRuntimeError, R>;
+  /** Stops a server no one is borrowing now instead of waiting out its idle TTL. */
+  readonly closeIdle: Effect.Effect<void>;
 }
 
 export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
@@ -156,7 +158,18 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
     ),
   );
 
+  const closeIdle = mutex.withPermit(
+    Effect.gen(function* () {
+      if (state.borrowers > 0) {
+        return;
+      }
+      yield* cancelIdleClose();
+      yield* closeServer();
+    }),
+  );
+
   const owner: OpenCodeServerOwner = {
+    closeIdle,
     withServer: Effect.fn("OpenCodeServerOwner.withServer")(function (use) {
       return Effect.uninterruptibleMask((restore) =>
         restore(acquireServer).pipe(

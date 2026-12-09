@@ -25,6 +25,12 @@ export class PullRequestDiffCredentialRejectedError extends Schema.TaggedError<P
   },
 ) {
   override get message(): string {
+    if (this.cause.credentialFailureReason === "session_expired") {
+      return "This environment session has expired. Refresh the page or pair this device again.";
+    }
+    if (this.cause.credentialFailureReason === "session_revoked") {
+      return "This environment session was revoked. Pair this device again to restore access.";
+    }
     return "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Supaterm.";
   }
 }

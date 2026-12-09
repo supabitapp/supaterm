@@ -7,6 +7,7 @@ import { m, type MessageResolver } from "../i18n/messages";
 export type ThreadActionMenuId =
   | "find"
   | "open-beside"
+  | "popout"
   | "new-thread-on-branch"
   | "filter-by-project"
   | "turn-into-project"
@@ -107,6 +108,9 @@ export interface ThreadActionMenuState {
   /** Mark done, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
+  /** Labs pop-out windows are on and this surface can open one. */
+  readonly canPopout?: boolean;
+  readonly isPoppedOut?: boolean;
   readonly grouped?: boolean;
   /** The thread groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
@@ -143,6 +147,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
   return ![
     "find",
     "open-beside",
+    "popout",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -235,6 +240,21 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.canOpenBeside
       ? [{ id: "open-beside" as const, label: resolve(msg("Open to the side")), icon: "columns-2" }]
+      : []),
+    ...(state.canPopout
+      ? [
+          state.isPoppedOut
+            ? {
+                id: "popout" as const,
+                label: resolve(msg("Return to main window")),
+                icon: "square-arrow-down-left",
+              }
+            : {
+                id: "popout" as const,
+                label: resolve(msg("Pop out into window")),
+                icon: "square-arrow-out-up-right",
+              },
+        ]
       : []),
     ...(state.branch
       ? [

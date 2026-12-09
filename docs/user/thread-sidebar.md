@@ -212,7 +212,7 @@ says it is waiting on.
 A dev server or other process an agent leaves running does not keep a thread there. A thread returns to the top of the active list when it
 finishes, fails, or needs an approval or answer.
 The Working section lists the thread you last sent work to first. Pinned threads stay in the
-pinned section.
+pinned section, and threads in a [group](#thread-groups-beta) stay with their group.
 
 ### Thread groups (beta)
 
@@ -231,18 +231,21 @@ together in the sidebar, even when they are in different projects or on differen
 - **Drag** (web and desktop): In **Pinned** and **Active**, drop a thread on a group's heading or
   between its threads to add it, or drag it out to remove it. Drag the heading to move the whole
   group.
-- **Act on the group** (web and desktop): The group's **⋯** menu offers **Mark group as Done** or
-  **Reopen group**, **Snooze group** or **Wake group**, **Rename group**, and **Ungroup threads**.
-  Done, reopen, snooze, and wake act on the threads under that heading. A group with threads in
-  more than one section has a heading in each, and each thread keeps its own menu and hover
-  controls. **Done** lists a large group one page at a time: a count such as **10+** means more of
-  its threads are below **Show more**.
+- **Act on the group** (web and desktop): Right-click the group's heading or open its **⋯** menu.
+  It offers **Pin group** or **Unpin group**, **Mark group as Done** or **Reopen group**, **Snooze
+  group** or **Wake group**, **Rename group**, and **Ungroup threads**. Pin, Done, reopen, snooze,
+  and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned
+  thread in the group, including threads in other projects and snoozed threads, which stay
+  snoozed. A group with threads in more than one section has a heading in each, and each thread
+  keeps its own menu and hover controls. **Done** lists a large group one page at a time: a count
+  such as **10+** means more of its threads are below **Show more**.
 - **What each row shows**: Only the details that differ between the group's threads: machine,
   model, pull request, or project.
-- **Working**: While one thread in a group runs, the group's active threads wait in **Working**
-  with it. They return when every thread finishes or one needs your input. Pin any thread in the
-  group to keep the whole group in **Pinned**. In **Project** grouping, active and working threads
-  list by project instead; groups still show in **Pinned**, **Snoozed**, and **Done**.
+- **Order**: A group stays in place while its threads run, ask for input, or finish, also with
+  the **Working** section on. The group's first thread lists first, and new threads join below the
+  others. Pin the group, or any thread in it, to keep the whole group in **Pinned**. Snoozed and
+  Done threads stay in their sections. In **Project** grouping, active and working threads list by
+  project instead; groups still show in **Pinned**, **Snoozed**, and **Done**.
 - **Threads an agent starts**: When a thread starts another thread, the new thread joins its
   group. If the first thread has no group, both join a new group named after it, also across
   linked machines when both have the setting on. A fork joins the group of the thread you forked,
@@ -403,7 +406,7 @@ the snooze. Enable **Snooze until limits reset** in thread behavior settings to
 snooze limit stops by default. Providers without a reset time offer manual
 retry and the normal snooze choices.
 
-On web and desktop, use **Agents** to follow work delegated to subagents. In **Settings → Chat → Subagents and side chats**, choose where a subagent, side chat, or linked thread opens. Command-click on macOS, Ctrl-click elsewhere, or middle-click to use the other view. Right-click to choose either view. Threads on a linked environment open read-only until you connect to it.
+On web and desktop, use **Agents** or the right panel's **Subagents** tab to follow work delegated to subagents. The tab opens on its own when a new subagent starts if **Open subagents, pull requests, and changes panels proactively** is on in **Settings → Diffs**; otherwise open it from the right panel or the command palette. In **Settings → Chat → Subagents and side chats**, choose where a subagent, side chat, or linked thread opens. Command-click on macOS, Ctrl-click elsewhere, or middle-click to use the other view. Right-click to choose either view. Threads on a linked environment open read-only until you connect to it.
 On mobile, open a subagent from its conversation card or **Agents**. The inspector opens beside the thread on supported iPad and Android layouts. Maximize it to
 fill the screen; close the full-screen view to return to the parent and inspector.
 Stop on a thread also stops the subagents it delegated to.
@@ -463,6 +466,14 @@ or hides thread details, its terminal, and its right panel. Reopen a closed pane
 with arrows to switch between them, and restores the split when there is room again.
 Each browser tab remembers its own arrangement; a new tab or a restarted desktop app
 starts from the most recent one.
+
+## Pop a thread out into its own window (beta)
+
+In the desktop app, enable **Settings → Labs → Thread pop-out windows**, then right-click a thread in the sidebar and choose **Pop out into window**. The chat opens in its own window, so you can keep it on another screen while you work in the main window.
+
+- The main window shows **Bring back here** for that thread. Closing the pop-out, or **Return to main window** in the right-click menu, also brings it back.
+- A pop-out has the chat and composer only. A diff, file, pull request, or preview opened from it returns the thread to the main window with that panel open. **Run in terminal** returns the thread to the main window but does not run the command: run it again there.
+- Pop-outs close with the main window.
 
 ## Side chats
 

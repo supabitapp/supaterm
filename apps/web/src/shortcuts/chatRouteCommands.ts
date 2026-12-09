@@ -1,4 +1,5 @@
 import { AuthPreviewOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import type { AnyRouter } from "@tanstack/react-router";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
@@ -6,6 +7,7 @@ import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
+import { resolveScopedNewThreadProjectRef } from "../components/Sidebar.logic";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
@@ -14,8 +16,10 @@ import {
   startNewThreadInCurrentProject,
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
+import { getClientSettings } from "../hooks/useSettings";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { buildSidebarProjectSnapshots, resolveSidebarScope } from "../sidebarProjectGrouping";
 import { readProjects } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -23,6 +27,7 @@ import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
+import { useUiStateStore } from "../uiStateStore";
 import { type CommandHandler, type CommandHandlers, registerCommands } from "./dispatcher";
 import { m } from "~/i18n/messages";
 import { msg } from "gt-react";
@@ -83,6 +88,28 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       if (!started) openCommandPalette({ open: "new-thread-in" });
     });
   };
+  const readSidebarScopedProjectRef = () => {
+    const settings = selectProjectGroupingSettings(getClientSettings());
+    const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
+    const { groups } = resolveSidebarScope({
+      groups: buildSidebarProjectSnapshots({
+        projects: readProjects(),
+        groupScratchProjects: true,
+        settings,
+        primaryEnvironmentId: primaryEnvironmentId(),
+        resolveEnvironmentLabel: () => null,
+      }),
+      keys: sidebarProjectScopeKeys,
+      environmentId: sidebarEnvironmentScopeId,
+      settings,
+    });
+    const { activeThread, activeDraftThread } = readRouteThreadContext(router);
+    return resolveScopedNewThreadProjectRef({
+      shiftKey: false,
+      scopedProjectGroups: groups,
+      viewed: activeThread ?? activeDraftThread,
+    });
+  };
 
   const previewCommand =
     (action: PreviewAction): CommandHandler =>
@@ -93,7 +120,11 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     };
 
   const commands: CommandHandlers = {
-    "chat.new": startNewThread,
+    "chat.new": () => {
+      const scopedProjectRef = readSidebarScopedProjectRef();
+      if (scopedProjectRef) void handleNewThread(scopedProjectRef);
+      else startNewThread();
+    },
     "chat.newLocal": startNewThread,
     "chat.newWithoutProject": () => {
       const { activeThread, activeDraftThread } = readRouteThreadContext(router);
@@ -164,6 +195,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
           : false,
         rightPanelOpen: isRightPanelOpen(threadRef),
         previewOpen: readPreviewOpen(),
+        draftThreadRoute: readRouteTarget()?.kind === "draft",
       };
     },
     // The oldest Escape scope on chat routes, so a dialog, a drag or the

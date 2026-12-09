@@ -7,8 +7,9 @@ import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-import { useFloatingWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
+import { useGT } from "gt-react-native";
 
 const NativeSidebarTabBar = requireNativeView<
   ViewProps & {
@@ -17,6 +18,7 @@ const NativeSidebarTabBar = requireNativeView<
     selectedColor: string;
     appearance: string;
     showsCompose: boolean;
+    composeLabel: string;
     compact?: boolean;
     onSelectionChange: (event: NativeSyntheticEvent<{ tab: string }>) => void;
     onCompose: () => void;
@@ -28,6 +30,7 @@ const NativeSidebarTabBar = requireNativeView<
  * column; over a page the window hosts it at the column's width, so both draw the same bar.
  */
 export function WorkspaceTabDock(props: { readonly placement: "column" | "window" }) {
+  const gt = useGT();
   const workspace = useWorkspaceTabs()!;
   const { layout, startNewTask } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
@@ -39,8 +42,13 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const { colors, colorScheme } = useControlTheme();
   // Floating tabs carry compose beside them, and keep its room when it's gone so the tabs hold still.
   const compact = useFloatingWorkspaceTabs();
+  // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
+  const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
+  const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
   const onCompose =
-    compact && !workspace.settingsOpen && workspace.state.selectedTab === "threads"
+    (compact || sidebarCompose) &&
+    !workspace.settingsOpen &&
+    workspace.state.selectedTab === "threads"
       ? startNewTask
       : undefined;
   const width =
@@ -76,6 +84,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         selectedColor={colors["--color-primary"]}
         appearance={colorScheme}
         showsCompose={onCompose !== undefined}
+        composeLabel={gt`New chat`}
         compact={compact}
         onCompose={() => onCompose?.()}
         onSelectionChange={({ nativeEvent }) => {
@@ -87,8 +96,8 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
           position: "absolute",
           bottom: 0,
           left: compact ? 8 : 0,
-          maxWidth: layout.variant === "medium" ? 280 : undefined,
-          right: compact ? 12 + (onCompose ? 0 : 64) : 0,
+          maxWidth: layout.variant === "medium" && !sidebarCompose ? 280 : undefined,
+          right: compact ? 12 + (onCompose ? 0 : 64) : sidebarCompose && !onCompose ? 74 : 0,
           height: 128,
         }}
       />

@@ -46,6 +46,14 @@ export function environmentMismatchError(input: {
   });
 }
 
+const credentialFailures = {
+  missing_credential: translatableDetail(
+    msg("The environment did not receive credentials for this request."),
+  ),
+  session_expired: translatableDetail(msg("The environment session has expired.")),
+  session_revoked: translatableDetail(msg("The environment session was revoked.")),
+};
+
 export function mapRemoteEnvironmentError(
   error: RemoteEnvironmentAuthError,
   connectionMethod?: ClientConnectionMethod,
@@ -53,14 +61,21 @@ export function mapRemoteEnvironmentError(
   const unreachableHop = connectionMethod === "relay" ? "tunnel" : "server";
   const via = connectionMethod === "relay" ? "relay" : "direct";
   switch (error._tag) {
-    case "EnvironmentAuthInvalidError":
+    case "EnvironmentAuthInvalidError": {
+      const failureCause =
+        error.reason === "missing_credential"
+          ? "missing_credential"
+          : error.credentialFailureReason;
       return new ConnectionBlockedError({
         reason: "authentication",
-        ...translatableDetail(msg("The environment credential is invalid.")),
+        ...(failureCause === undefined
+          ? translatableDetail(msg("The environment credential is invalid."))
+          : { ...credentialFailures[failureCause], failureCause }),
         traceId: error.traceId,
         hop: "server",
         via,
       });
+    }
     case "EnvironmentScopeRequiredError":
     case "EnvironmentOperationForbiddenError":
       return new ConnectionBlockedError({

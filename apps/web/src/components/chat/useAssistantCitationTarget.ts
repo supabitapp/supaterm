@@ -78,6 +78,7 @@ export function useAssistantCitationTarget({
       activationRef.current.cancelScroll?.();
     };
     const attachDismissal = (citationViewport: HTMLElement | null) => {
+      const ownerDocument = citationViewport?.ownerDocument ?? document;
       // User navigation stops a pending citation scroll; Escape dismisses it outright.
       const dismiss = (onlyPending: boolean) => {
         const activation = activationRef.current;
@@ -95,7 +96,7 @@ export function useAssistantCitationTarget({
           if (!event.defaultPrevented) {
             const pane =
               event.target instanceof Element ? event.target.closest("[data-chat-pane]") : null;
-            const findBars = document.querySelectorAll("[data-thread-find-bar]");
+            const findBars = ownerDocument.querySelectorAll("[data-thread-find-bar]");
             if (Array.from(findBars).some((bar) => bar.closest("[data-chat-pane]") === pane))
               return;
           }
@@ -112,13 +113,13 @@ export function useAssistantCitationTarget({
         if (event.deltaY !== 0) dismiss(true);
       };
       const onNavigation = () => dismiss(true);
-      document.addEventListener("keydown", onKeyDown);
-      document.addEventListener("pointerdown", onNavigation, true);
+      ownerDocument.addEventListener("keydown", onKeyDown);
+      ownerDocument.addEventListener("pointerdown", onNavigation, true);
       citationViewport?.addEventListener("wheel", onWheel, { passive: true });
       citationViewport?.addEventListener("touchmove", onNavigation, { passive: true });
       return () => {
-        document.removeEventListener("keydown", onKeyDown);
-        document.removeEventListener("pointerdown", onNavigation, true);
+        ownerDocument.removeEventListener("keydown", onKeyDown);
+        ownerDocument.removeEventListener("pointerdown", onNavigation, true);
         citationViewport?.removeEventListener("wheel", onWheel);
         citationViewport?.removeEventListener("touchmove", onNavigation);
       };

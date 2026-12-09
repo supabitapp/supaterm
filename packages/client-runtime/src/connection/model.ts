@@ -73,7 +73,12 @@ export type ConnectionBlockedReason = typeof ConnectionBlockedReason.Type;
 export const ConnectionHop = Schema.Literals(["device", "relay", "tunnel", "server"]);
 export type ConnectionHop = typeof ConnectionHop.Type;
 
-export const ConnectionFailureCause = RelayTunnelFailure;
+export const ConnectionFailureCause = Schema.Literals([
+  ...RelayTunnelFailure.literals,
+  "session_expired",
+  "session_revoked",
+  "missing_credential",
+]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
 
 const ConnectionFailureFields = {

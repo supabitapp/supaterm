@@ -78,6 +78,47 @@ it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
   }).pipe(Effect.provide(Layer.mergeAll(layerHost, NetService.layer))),
 );
 
+it.effect("doctor names a settings file the server rejects, and why", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-doctor-settings-" });
+    const stateDir = path.join(baseDir, "userdata");
+    const settingsPath = path.join(stateDir, "settings.json");
+    yield* fs.makeDirectory(stateDir, { recursive: true });
+    yield* fs.writeFileString(settingsPath, `{ "backgroundActivity": { "profile": "nope" } }`);
+    yield* SqlClient.SqlClient.pipe(
+      Effect.flatMap((sql) => sql`CREATE TABLE fixture (id INTEGER)`),
+      Effect.provide(NodeSqliteClient.layer({ filename: path.join(stateDir, "statev2.sqlite") })),
+    );
+
+    yield* Command.runWith(doctorCommand, { version: "0.0.0" })([
+      "--base-dir",
+      baseDir,
+      "--dry-run",
+    ]).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              SUPATERM_PORT: "3773",
+              SUPATERM_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+            },
+          }),
+        ),
+      ),
+    );
+
+    const output = (yield* TestConsole.logLines).join("\n");
+    assert.include(output, `Settings file rejected: ${settingsPath}`);
+    assert.include(output, "backgroundActivity");
+    assert.equal(
+      yield* fs.readFileString(settingsPath),
+      `{ "backgroundActivity": { "profile": "nope" } }`,
+    );
+  }).pipe(Effect.provide(Layer.mergeAll(layerHost, NetService.layer, TestConsole.layer))),
+);
+
 it.effect(
   "--fix locks the home while the service is paused, names a server that holds it, and --dry-run changes nothing",
   () =>

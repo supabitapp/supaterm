@@ -16,7 +16,10 @@ import { PullRequestBatchesGraphQLGroup } from "./pullRequestBatches.graphql.ts"
 
 const NOW = Date.parse("2026-10-05T12:00:00.000Z");
 
-function harness(respond: (request: HttpClientRequest.HttpClientRequest) => Response) {
+function harness(
+  respond: (request: HttpClientRequest.HttpClientRequest) => Response,
+  options?: { readonly account?: string },
+) {
   const requests: Array<HttpClientRequest.HttpClientRequest> = [];
   let invalidations = 0;
   const services = Layer.mergeAll(
@@ -26,6 +29,7 @@ function harness(respond: (request: HttpClientRequest.HttpClientRequest) => Resp
           host,
           token: Redacted.make("secret"),
           source: "gh" as const,
+          ...(options?.account === undefined ? {} : { account: options.account }),
           fingerprint: `${host}:secret`,
         }),
       invalidate: () =>
@@ -232,13 +236,19 @@ const callStats = (target: Partial<GitHubGraphQlClient.GitHubGraphQlTarget["Serv
 
 describe("call", () => {
   it.effect("fails an answer whose errors all say NOT_FOUND as a missing resource", () => {
-    const { layer } = harness(() =>
-      json({
-        data: { repository: null },
-        errors: [
-          { type: "NOT_FOUND", path: ["repository"], message: "Could not resolve to a Repository" },
-        ],
-      }),
+    const { layer } = harness(
+      () =>
+        json({
+          data: { repository: null },
+          errors: [
+            {
+              type: "NOT_FOUND",
+              path: ["repository"],
+              message: "Could not resolve to a Repository",
+            },
+          ],
+        }),
+      { account: "work" },
     );
     return Effect.gen(function* () {
       const error = yield* Effect.flip(callStats());
@@ -247,7 +257,11 @@ describe("call", () => {
         host: "github.com",
         operation: "stats",
         githubErrors: ["Could not resolve to a Repository (at repository)"],
+        credential: "gh",
+        account: "work",
       });
+      expect(error.message).toContain("the gh account work for github.com");
+      expect(error.message).not.toContain("secret");
     }).pipe(Effect.provide(layer));
   });
 });

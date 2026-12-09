@@ -320,6 +320,12 @@ If SSH reconnecting fails after an app update, retry the launch once. Removing
 the connection stops a server that Supaterm launched; a server that was already
 running is left alone.
 
+If you open the Supaterm app on the host itself while a server started over SSH
+is using the host's default Supaterm home, the app stops that server and takes
+over the home, and the SSH environment reconnects to the app's server. Work
+running on the stopped server is interrupted. A server from a newer Supaterm
+version keeps running, and the app explains how to stop it.
+
 Each desktop app keeps one session on the host for its SSH connection and reuses
 it when it reconnects. Revoke sessions you no longer use in **Settings →
 Sharing & access** on the host, or on a headless host with `supaterm auth session list` and
@@ -589,7 +595,15 @@ The destination continues the conversation in a new worktree with your unpushed 
 
 An agent can also ask to move its thread. The request card lets you choose a machine, set up a link if needed, and accept or decline. An accepted move starts when the agent finishes its reply. Sending a message before then cancels the move.
 
-Long conversations carry their most recent messages. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged, the repository uses Git LFS files, or the thread's folder is not a Git repository with at least one commit. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
+Long conversations carry their most recent messages. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the destination. Ignored files such as `.env` stay behind. If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the thread's folder is not a Git repository with at least one commit. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
+
+Update Supaterm on both machines before moving a thread with Git LFS files or subagent branches. Stage any renames, copies, or deletions of LFS files, and commit and push new or changed LFS content first. LFS files inside a submodule cannot move.
+
+Git LFS files arrive as pointers. To download their contents, the destination needs Git LFS installed and a trusted LFS endpoint. If the agent cannot verify the endpoint, it asks you to confirm it before downloading.
+
+Let subagents finish or stop them before moving. Their threads stay on this machine. The conversation brings their tasks and last reports, with shorter summaries for older tasks when space is limited.
+
+If a subagent's separate checkout has only pushed commits that the thread's branch lacks, the move report gives the remote commit. Unpushed work travels as a branch named `supaterm/moved/…`. Its last commit includes any uncommitted changes; if the staged version differed, the commit before it preserves that version. These branches travel with the thread on later moves. The report lists work left behind, for example when a checkout has unpushed LFS files or the bundle would exceed 50 MiB.
 
 On a limited link, the moved thread waits for you to adopt it. Open it on the destination and choose **Make it a normal thread** to start the continuation. The app can also do this as part of the move when you’re connected to the destination with the required access.
 

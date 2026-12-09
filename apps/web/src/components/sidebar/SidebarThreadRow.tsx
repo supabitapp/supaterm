@@ -1275,10 +1275,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 shouldRecede
                   ? "text-secondary-label"
                   : isUnread || isWoke || status === "input"
-                    ? "text-foreground"
+                    ? "text-sidebar-foreground"
                     : status === "failed"
-                      ? "text-foreground/95"
-                      : "text-foreground/90",
+                      ? "text-sidebar-foreground/95"
+                      : "text-sidebar-foreground/90",
               )
             : cn(
                 "truncate group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
@@ -1453,8 +1453,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
-          props.activeGroup ? "text-thread-group opacity-55" : "text-sidebar-foreground opacity-20",
+          "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
+          props.activeGroup ? "opacity-40" : "opacity-20",
         )}
       >
         {props.lastInGroup ? null : <span className="absolute inset-y-0 start-0 w-px bg-current" />}
