@@ -9679,6 +9679,8 @@
     " pour transcription. Vous pouvez revenir à Cet appareil à tout moment."
   ],
   "1409add0e5c69e07": "Utiliser l’environnement",
+  "d77dbb4538e2f411": [["model"], " via ", ["environment"]],
+  "cd33846ac5ff9657": ["Cloud via ", ["environment"]],
   "4c038f36c3acf7ca": ["Méthode sur ", ["environment"]],
   "f524249a7d244eac": "Transcrire sur",
   "b9ae8ebd3b9b0fa2": "L’audio reste sur cet appareil et y est transcrit.",
