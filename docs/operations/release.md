@@ -264,7 +264,9 @@ To pull a bad nightly, delete its release and tag, then run
 scheduled tick or manual nightly rewrites the pointer. Without that command, installs that know the
 pointer report an update error until then. If npm's `nightly` dist-tag still names the pulled
 build, also move it to the last good one with `npm dist-tag add supaterm@<version> nightly`. The channel
-switch in Settings reads that tag and refuses an older desktop build.
+switch in Settings reads that tag and refuses an older desktop build. Land the fix or revert on `main`
+before the next scheduled tick, and cancel any queued nightly run, or the bad commit ships again
+under a new tag.
 
 ## Desktop auto-update notes
 
