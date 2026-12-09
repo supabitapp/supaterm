@@ -1,7 +1,7 @@
 const SHIMMER_SWEEP_MS = 1_350;
 const SHIMMER_PAUSE_MS = 1_450;
 const SHIMMER_CYCLE_MS = SHIMMER_SWEEP_MS + SHIMMER_PAUSE_MS;
-const SHIMMER_STEPS = 60;
+const SHIMMER_STEPS = 30;
 const SHIMMER_STEP_MS = SHIMMER_SWEEP_MS / SHIMMER_STEPS;
 
 // iOS fires JS timers on display frames, so each step reads the clock instead of
