@@ -21,11 +21,12 @@ const ThreadPopoutWindow = lazy(() =>
 export function ThreadPopoutHost() {
   const enabled = useClientSettings((settings) => settings.threadPopoutWindowsEnabled);
   const popouts = useThreadPopoutStore((state) => state.popouts);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the native windows when the Labs setting turns off, or when a route without the app shell, such as /connect, unmounts this host
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the native windows while the Labs setting is off, including one that finished opening after it turned off
   useEffect(() => {
-    if (!enabled) closeAllThreadPopouts();
-    return closeAllThreadPopouts;
-  }, [enabled]);
+    if (!enabled && popouts.length > 0) closeAllThreadPopouts();
+  }, [enabled, popouts]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
+  useEffect(() => closeAllThreadPopouts, []);
   const router = useRouter();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a pop-out navigates the main window's router, so the main window comes forward to show where it went
   useEffect(

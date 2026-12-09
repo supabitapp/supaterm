@@ -3,7 +3,6 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
-import { getClientSettings } from "./hooks/useSettings";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 
 export interface ThreadPopout {
@@ -31,9 +30,6 @@ export const useThreadPopoutStore = create<{ readonly popouts: ReadonlyArray<Thr
 );
 
 export const threadPopoutsSupported = isElectron;
-
-const threadPopoutsEnabled = () =>
-  threadPopoutsSupported && getClientSettings().threadPopoutWindowsEnabled;
 
 // `window.open` reuses a window that has the same name, and a closing window keeps its name for a
 // moment. A fresh name for each pop-out always makes a new window.
@@ -175,7 +171,7 @@ const cancelPendingOpens = new Set<() => void>();
 
 /** Opens the thread in its own window, or raises the one it already has. */
 export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void> {
-  if (!threadPopoutsEnabled()) return;
+  if (!threadPopoutsSupported) return;
   if (revealThreadPopout(threadRef)) return;
   const key = scopedThreadKey(threadRef);
   // A second request for the same thread can arrive while the first one waits.
@@ -192,7 +188,7 @@ export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void
     openedPopouts += 1;
     const name = `supaterm-thread-popout:${openedPopouts}`;
     await window.desktopBridge?.allowThreadPopout(name);
-    if (cancelled || !threadPopoutsEnabled()) return;
+    if (cancelled) return;
     const child = window.open("about:blank", name, "popup");
     if (child === null) return;
     pendingWindow = child;
