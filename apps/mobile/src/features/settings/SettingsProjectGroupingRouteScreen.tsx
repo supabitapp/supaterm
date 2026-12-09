@@ -151,7 +151,7 @@ function ThreadGroupsBetaSection() {
         })}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        {gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.`}
+        {gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. Create and edit groups on web or desktop.`}
       </Text>
     </View>
   );

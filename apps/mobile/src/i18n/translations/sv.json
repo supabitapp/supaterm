@@ -9234,7 +9234,7 @@
   "dc07aa37cbf0c321": "Projektgruppering",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Trådgrupper",
-  "af6b4f3907152a1f": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Skapa och redigera grupper på webben eller datorn.",
+  "9bf156d9488879ef": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Varje dator har en egen inställning. Skapa och redigera grupper på webben eller datorn.",
   "29a061fbe49d10e2": "Kunde inte uppdatera projektet",
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],

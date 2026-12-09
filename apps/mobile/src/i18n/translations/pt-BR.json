@@ -9291,7 +9291,7 @@
   "dc07aa37cbf0c321": "Agrupamento de projetos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de threads",
-  "af6b4f3907152a1f": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Crie e edite grupos na web ou no desktop.",
+  "9bf156d9488879ef": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Cada máquina tem sua própria configuração. Crie e edite grupos na web ou no desktop.",
   "29a061fbe49d10e2": "Falha ao atualizar o projeto",
   "968bcc4426330d6d": "Esta conexão não pode mais alterá-lo.",
   "0a024541e6199e37": ["Falha ao atualizar \"", ["project"], "\""],

@@ -514,12 +514,9 @@ export function readEnvironmentServerConfig(environmentId: EnvironmentId) {
   return appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId);
 }
 
-/** Whether the environment's Labs → Thread groups setting is on. */
+/** Whether the environment's Labs → Thread groups setting is on, on a server that has them. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
-  return (
-    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings
-      .threadGroupsEnabled === true
-  );
+  return appAtomRegistry.get(serverEnvironment.threadGroupsEnabledAtom(environmentId));
 }
 
 export function readEnvironmentThreadRefs(

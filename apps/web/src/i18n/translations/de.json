@@ -16789,7 +16789,7 @@
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "9d32746c0e493ffb": "Beta",
-  "450a2adc716f74ab": "Hält zusammengehörige Threads dieses Rechners in der Seitenleiste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Solange es aus ist, behalten seine Threads ihre Gruppen, aber nichts zeigt sie an.",
+  "b5d010f1503a61cd": "Hält zusammengehörige Threads dieses Rechners in der Seitenleiste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Jeder Rechner hat eine eigene Einstellung. Solange es aus ist, behalten seine Threads ihre Gruppen, aber nichts zeigt sie an.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",

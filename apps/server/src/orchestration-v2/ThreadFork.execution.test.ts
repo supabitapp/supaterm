@@ -49,7 +49,7 @@ const forkCases = (["codex", "claudeAgent"] as const).flatMap((driverName) => {
   const layer = ProviderReplayHarness.layerWithRegistry(
     { name: `fork-boundary-${driver}` },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { runEffectWorker: false },
+    { runEffectWorker: false, threadGroupsEnabled: false },
   );
 
   return [
