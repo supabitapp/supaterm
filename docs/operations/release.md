@@ -181,7 +181,7 @@ and pair a reachable server under Settings → Environments.
 
 - Workflow: `.github/workflows/release.yml`
 - Triggers:
-  - scheduled check of `main` every night at 08:08 UTC, just after midnight Pacific (`8 8 * * *`)
+  - scheduled check of `main` every night at 00:00 UTC (`0 0 * * *`)
   - manual `workflow_dispatch` with `channel=nightly`
 - Automatic nightlies require commits ahead of the latest published nightly, including manual nightlies.
 - To pause automatic nightlies, run `gh variable set PAUSE_NIGHTLY -b true -R supabitapp/supaterm`. Scheduled runs then skip. Stable, preview, and manual nightly runs are unaffected. Resume with `gh variable delete PAUSE_NIGHTLY -R supabitapp/supaterm`.

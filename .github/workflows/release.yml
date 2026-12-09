@@ -7,7 +7,7 @@ on:
       - "!v*-nightly.*"
       - "!v*-preview.*"
   schedule:
-    - cron: "8 8 * * *"
+    - cron: "0 0 * * *"
   workflow_dispatch:
     inputs:
       channel:
