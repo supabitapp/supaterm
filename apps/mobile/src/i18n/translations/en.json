@@ -9184,7 +9184,7 @@
   "dc07aa37cbf0c321": "Project grouping",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Thread groups",
-  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
+  "9bf156d9488879ef": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. Create and edit groups on web or desktop.",
   "29a061fbe49d10e2": "Failed to update project",
   "968bcc4426330d6d": "This connection can no longer change it.",
   "0a024541e6199e37": ["Failed to update \"", ["project"], "\""],

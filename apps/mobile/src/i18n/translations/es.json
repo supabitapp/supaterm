@@ -9299,7 +9299,7 @@
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
+  "9bf156d9488879ef": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Cada máquina tiene su propio ajuste. Crea y edita los grupos en la web o en el escritorio.",
   "29a061fbe49d10e2": "No se pudo actualizar el proyecto",
   "968bcc4426330d6d": "Esta conexión ya no puede cambiarlo.",
   "0a024541e6199e37": ["No se pudo actualizar \"", ["project"], "\""],

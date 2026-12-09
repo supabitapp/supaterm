@@ -216,8 +216,8 @@ pinned section.
 
 ### Thread groups (beta)
 
-Turn on **Settings → Labs → Thread groups** for each machine. The setting belongs to the
-machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal
+Thread groups are on by default. To turn them off for a machine, use **Settings → Labs →
+Thread groups**. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal
 together in the sidebar, even when they are in different projects or on different machines.
 
 - **Add threads** (web and desktop): Choose **Add to group** from a thread's menu and pick a
