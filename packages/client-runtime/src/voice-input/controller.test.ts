@@ -6,7 +6,6 @@ import {
   VoiceInputController,
   VOICE_RECORDING_LIMIT_SECONDS,
   voiceInputCue,
-  voiceInputHaptic,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceRecorder,
@@ -343,22 +342,6 @@ describe("VoiceInputController", () => {
     ["recording", "recording", null],
   ] as const)("cues %s → %s as %s", (previous, next, cue) => {
     expect(voiceInputCue(previous, next)).toBe(cue);
-  });
-
-  it.each([
-    ["preparing", "recording", null],
-    ["recording", "transcribing", "tap"],
-    ["recording", "sending", "tap"],
-    ["recording", "idle", "tap"],
-    ["recording", "error", "error"],
-    ["transcribing", "post-processing", null],
-    ["transcribing", "idle", "tap"],
-    ["post-processing", "idle", "tap"],
-    ["sending", "idle", "tap"],
-    ["preparing", "idle", null],
-    ["error", "idle", null],
-  ] as const)("plays %s → %s as %s haptic", (previous, next, haptic) => {
-    expect(voiceInputHaptic(previous, next)).toBe(haptic);
   });
 
   it("checks support and permission before recording", async () => {

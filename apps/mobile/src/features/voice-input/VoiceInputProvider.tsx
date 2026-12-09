@@ -22,7 +22,6 @@ import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
   voiceInputBlocksSubmission,
   voiceInputCue,
-  voiceInputHaptic,
   type VoiceInputCue,
 } from "@supaterm/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
@@ -167,12 +166,14 @@ const voiceInputAtom = Atom.make((get) => {
   let phase = session.getSnapshot().state.phase;
   const finishSubscription = session.subscribe(() => {
     const next = session.getSnapshot().state.phase;
-    const haptic = voiceInputHaptic(phase, next);
-    if (haptic === "tap") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    else if (haptic === "error") {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    }
     const cue = voiceInputCue(phase, next);
+    const finishes =
+      next === "idle" &&
+      (phase === "transcribing" || phase === "post-processing" || phase === "sending");
+    if (cue === "error") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    else if (cue === "stop" || cue === "discard" || finishes) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
     if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);
     else if (cue && audioToken) cueAfterRecording = cue;
     phase = next;
