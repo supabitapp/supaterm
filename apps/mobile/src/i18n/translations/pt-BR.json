@@ -9645,8 +9645,7 @@
     " para transcrição. Você pode voltar para Este dispositivo a qualquer momento."
   ],
   "1409add0e5c69e07": "Usar ambiente",
-  "d77dbb4538e2f411": [["model"], " via ", ["environment"]],
-  "cd33846ac5ff9657": ["Nuvem via ", ["environment"]],
+  "7d73fb5ffd674e76": [["provider"], " via ", ["environment"]],
   "4c038f36c3acf7ca": ["Método em ", ["environment"]],
   "f524249a7d244eac": "Transcrever em",
   "b9ae8ebd3b9b0fa2": "O áudio fica neste dispositivo e é transcrito aqui.",

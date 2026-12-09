@@ -202,11 +202,11 @@ function EnvironmentChoice({
         return (
           <ListChoiceRow
             key={provider}
-            label={CLOUD_SPEECH_LABELS[provider]}
+            label={gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} through ${{ environment: environment.label }}`}
             description={
               activeCloud?.provider === "openrouter" && selected
-                ? gt`${{ model: activeCloud.model }} through ${{ environment: environment.label }}`
-                : gt`Cloud through ${{ environment: environment.label }}`
+                ? activeCloud.model
+                : gt`Cloud provider`
             }
             selected={selected}
             disabled={!cloud}

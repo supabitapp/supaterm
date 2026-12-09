@@ -9592,8 +9592,7 @@
     " för transkribering. Du kan byta tillbaka till Den här enheten när som helst."
   ],
   "1409add0e5c69e07": "Använd miljö",
-  "d77dbb4538e2f411": [["model"], " via ", ["environment"]],
-  "cd33846ac5ff9657": ["Moln via ", ["environment"]],
+  "7d73fb5ffd674e76": [["provider"], " via ", ["environment"]],
   "4c038f36c3acf7ca": ["Metod på ", ["environment"]],
   "f524249a7d244eac": "Transkribera på",
   "b9ae8ebd3b9b0fa2": "Ljudet stannar på den här enheten och transkriberas här.",

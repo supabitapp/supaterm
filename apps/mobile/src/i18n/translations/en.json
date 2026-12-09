@@ -9537,8 +9537,7 @@
     " for transcription. You can switch back to This device at any time."
   ],
   "1409add0e5c69e07": "Use environment",
-  "d77dbb4538e2f411": [["model"], " through ", ["environment"]],
-  "cd33846ac5ff9657": ["Cloud through ", ["environment"]],
+  "7d73fb5ffd674e76": [["provider"], " through ", ["environment"]],
   "4c038f36c3acf7ca": ["Method on ", ["environment"]],
   "f524249a7d244eac": "Transcribe on",
   "b9ae8ebd3b9b0fa2": "Audio stays on this device and is transcribed here.",

@@ -9653,8 +9653,7 @@
     " para su transcripción. Puedes volver a Este dispositivo en cualquier momento."
   ],
   "1409add0e5c69e07": "Usar entorno",
-  "d77dbb4538e2f411": [["model"], " a través de ", ["environment"]],
-  "cd33846ac5ff9657": ["Nube a través de ", ["environment"]],
+  "7d73fb5ffd674e76": [["provider"], " a través de ", ["environment"]],
   "4c038f36c3acf7ca": ["Método en ", ["environment"]],
   "f524249a7d244eac": "Transcribir en",
   "b9ae8ebd3b9b0fa2": "El audio se queda en este dispositivo y se transcribe aquí.",

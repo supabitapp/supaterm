@@ -9650,8 +9650,7 @@
     " gesendet. Du kannst jederzeit zurück zu „Dieses Gerät“ wechseln."
   ],
   "1409add0e5c69e07": "Umgebung verwenden",
-  "d77dbb4538e2f411": [["model"], " über ", ["environment"]],
-  "cd33846ac5ff9657": ["Cloud über ", ["environment"]],
+  "7d73fb5ffd674e76": [["provider"], " über ", ["environment"]],
   "4c038f36c3acf7ca": ["Methode auf ", ["environment"]],
   "f524249a7d244eac": "Transkribieren auf",
   "b9ae8ebd3b9b0fa2": "Audio bleibt auf diesem Gerät und wird hier transkribiert.",
