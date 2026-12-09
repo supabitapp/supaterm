@@ -74,9 +74,7 @@ it("opens each listed task from the background work line while a subagent report
       },
     ],
     outputHandle: PopoverCreateHandle<BackgroundTaskOutputTarget>(),
-    stopDisabled: false,
-    stopping: false,
-    onStop: async () => {},
+    stop: null,
     onOpenThread,
   });
   await using screen = await render(

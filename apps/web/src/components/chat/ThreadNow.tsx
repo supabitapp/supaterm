@@ -58,7 +58,9 @@ function ThreadNowLine({
         ) : null}
       </span>
       {item.actions ? (
-        <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5">{item.actions}</span>
+        <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5 empty:hidden">
+          {item.actions}
+        </span>
       ) : null}
     </div>
   );

@@ -215,14 +215,15 @@ export function backgroundWorkNowItem(
     readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
     readonly turnItems: ThreadStructure["turnItems"];
     readonly outputHandle: BackgroundTaskOutputHandle;
-    readonly stopDisabled: boolean;
-    readonly stopping: boolean;
-    readonly onStop: () => Promise<void>;
+    readonly stop: {
+      readonly status: "ready" | "unavailable" | "stopping";
+      readonly onStop: () => Promise<void>;
+    } | null;
     readonly onOpenThread: (threadId: ThreadId) => void;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
-  const { onOpenThread } = input;
+  const { onOpenThread, stop } = input;
   const presentation = presentPendingBackgroundWork(input.tasks, resolve);
   if (presentation === null) return null;
   const outputTarget = (item: PendingBackgroundWorkItem): BackgroundTaskOutputTarget => {
@@ -376,9 +377,15 @@ export function backgroundWorkNowItem(
             title={only.task.label}
           />
         ) : null}
-        <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-          {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
-        </InlineButton>
+        {stop === null ? null : (
+          <InlineButton disabled={stop.status !== "ready"} onClick={() => void stop.onStop()}>
+            {stop.status === "stopping" ? (
+              <T>Stopping...</T>
+            ) : (
+              <T context="verb, stops background work">Stop</T>
+            )}
+          </InlineButton>
+        )}
       </>
     ),
   };
