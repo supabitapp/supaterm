@@ -86,6 +86,18 @@ export function voiceInputCue(
   return next === "idle" ? "discard" : "stop";
 }
 
+export function voiceInputHaptic(
+  previous: VoiceInputPhase,
+  next: VoiceInputPhase,
+): "tap" | "error" | null {
+  if (previous === next) return null;
+  if (next === "error") return "error";
+  if (previous === "recording") return "tap";
+  const finishes =
+    previous === "transcribing" || previous === "post-processing" || previous === "sending";
+  return next === "idle" && finishes ? "tap" : null;
+}
+
 export type VoiceDraftSnapshot = {
   readonly ownerKey: string;
   readonly text: string;

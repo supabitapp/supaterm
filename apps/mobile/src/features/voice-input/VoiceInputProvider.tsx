@@ -22,6 +22,7 @@ import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
   voiceInputBlocksSubmission,
   voiceInputCue,
+  voiceInputHaptic,
   type VoiceInputCue,
 } from "@supaterm/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
@@ -166,9 +167,10 @@ const voiceInputAtom = Atom.make((get) => {
   let phase = session.getSnapshot().state.phase;
   const finishSubscription = session.subscribe(() => {
     const next = session.getSnapshot().state.phase;
-    // The audio session is released before transcription, so iOS plays this.
-    if ((phase === "transcribing" || phase === "sending") && next === "idle") {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const haptic = voiceInputHaptic(phase, next);
+    if (haptic === "tap") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    else if (haptic === "error") {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
     const cue = voiceInputCue(phase, next);
     if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);

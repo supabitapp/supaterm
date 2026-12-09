@@ -4,6 +4,7 @@ export {
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
   voiceInputCue,
+  voiceInputHaptic,
   type VoiceDraftSnapshot,
   type VoiceInputCue,
   type VoiceInputControllerDependencies,
