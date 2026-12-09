@@ -167,11 +167,8 @@ const voiceInputAtom = Atom.make((get) => {
   const finishSubscription = session.subscribe(() => {
     const next = session.getSnapshot().state.phase;
     const cue = voiceInputCue(phase, next);
-    const finishes =
-      next === "idle" &&
-      (phase === "transcribing" || phase === "post-processing" || phase === "sending");
     if (cue === "error") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    else if (cue === "stop" || cue === "discard" || finishes) {
+    else if (cue === "stop" || cue === "discard") {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);
