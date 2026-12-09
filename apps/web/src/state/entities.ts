@@ -516,7 +516,11 @@ export function readEnvironmentServerConfig(environmentId: EnvironmentId) {
 
 /** Whether the environment's Labs → Thread groups setting is on, on a server that has them. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
-  return appAtomRegistry.get(serverEnvironment.threadGroupsEnabledAtom(environmentId));
+  // A disabled connection keeps its last config, which the configs atom leaves out.
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId) &&
+    appAtomRegistry.get(serverEnvironment.threadGroupsEnabledAtom(environmentId))
+  );
 }
 
 export function readEnvironmentThreadRefs(

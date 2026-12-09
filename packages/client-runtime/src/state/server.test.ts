@@ -447,17 +447,22 @@ describe("server state projection", () => {
       ),
     );
     const withGroups = EnvironmentId.make("with-groups");
+    const optedOut = EnvironmentId.make("opted-out");
     const configs = Atom.family((environmentId: EnvironmentId) =>
-      Atom.make({
+      Atom.make<ServerConfig | null>({
         ...CONFIG,
-        settings: DEFAULT_SERVER_SETTINGS,
-        environment: { capabilities: environmentId === withGroups ? { threadGroups: true } : {} },
-      } as unknown as ServerConfig),
+        settings: { ...DEFAULT_SERVER_SETTINGS, threadGroupsEnabled: environmentId !== optedOut },
+        environment: {
+          ...CONFIG.environment,
+          capabilities: environmentId === TARGET.environmentId ? {} : { threadGroups: true },
+        },
+      }),
     );
     const atoms = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: configs });
     const registry = AtomRegistry.make();
     try {
       expect(registry.get(atoms.threadGroupsEnabledAtom(withGroups))).toBe(true);
+      expect(registry.get(atoms.threadGroupsEnabledAtom(optedOut))).toBe(false);
       // An older server's config decodes the setting's default, which is on.
       expect(registry.get(atoms.threadGroupsEnabledAtom(TARGET.environmentId))).toBe(false);
     } finally {
