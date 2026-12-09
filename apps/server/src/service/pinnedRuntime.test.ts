@@ -25,12 +25,13 @@ import {
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
   PinnedRuntimeInstallError,
+  pointServicePathAtRuntime,
   type PinnedRuntimeProgress,
   posixLauncherScript,
   prunePinnedRuntimes,
   resolveLauncherPath,
 } from "./pinnedRuntime.ts";
-import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
+import { SERVICE_LAUNCHER_CONTEXT_ENV, SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
 const version = "1.2.3";
 const archiveName = `supaterm-${version}-linux-x64.tar.gz`;
@@ -1205,5 +1206,25 @@ it.layer(NodeServices.layer)("launcher lookup on PATH", (it) => {
       // An empty PATH searches nothing, not even the working directory.
       assert.isUndefined(yield* lookup(""));
     }),
+  );
+});
+
+it.layer(NodeServices.layer)("pointServicePathAtRuntime", (it) => {
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "points only a service child's PATH at its own runtime",
+    () =>
+      Effect.gen(function* () {
+        const installedPath = "/home/user/.supaterm/runtime/versions/1.0.0:/usr/bin:/bin";
+        const service = { PATH: installedPath, [SERVICE_LAUNCHER_CONTEXT_ENV]: "{}" };
+        const foreground = { PATH: installedPath };
+        for (const environment of [service, foreground]) {
+          yield* pointServicePathAtRuntime("/home/user/.supaterm", "1.1.0").pipe(
+            Effect.provideService(HostProcess.Platform, "darwin"),
+            Effect.provideService(HostProcess.Environment, environment),
+          );
+        }
+        assert.equal(service.PATH, "/home/user/.supaterm/runtime/versions/1.1.0:/usr/bin:/bin");
+        assert.equal(foreground.PATH, installedPath);
+      }),
   );
 });

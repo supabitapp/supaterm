@@ -50,7 +50,7 @@ function layout(
               ? 0
               : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
     const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
-    top += height + 1;
+    top += height + (item.kind === "marker" && item.marker.endsWith("placeholder") ? 0 : 1);
     return rect;
   });
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === active);
@@ -622,6 +622,65 @@ describe("sidebar drag projection", () => {
     expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(37);
     expect(result.get(sidebarMarkerId("active-placeholder"))?.y).toBe(37);
   });
+
+  it.each(["active", "done"] as const)(
+    "keeps bottom-pinned shelves in place when %s ends with a collapsed group",
+    (section) => {
+      const collapsed: SidebarListItem[] = [
+        { kind: "thread-group", key: "heading", section, threadGroup: "G" },
+        { kind: "thread", key: "g1", section, threadGroup: "G", hidden: true },
+      ];
+      const items = [
+        pinnedHeader,
+        divider,
+        thread("a1", "active"),
+        thread("a2", "active"),
+        ...(section === "active" ? collapsed : []),
+        doneHeader,
+        marker("done-placeholder"),
+        thread("s1", "done"),
+        ...(section === "done" ? collapsed : []),
+      ];
+      const isHidden = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
+      const mounted = layout(
+        items.filter((item) => !isHidden(item)),
+        "a1",
+        "a2",
+      );
+      // Collapsed members mount no row, so dnd-kit leaves holes; the shelf sits 200px lower.
+      const rects: typeof mounted.rects = Array(items.length);
+      let next = 0;
+      for (const [index, item] of items.entries()) {
+        if (isHidden(item)) continue;
+        const rect = mounted.rects[next++]!;
+        rects[index] =
+          index >= items.indexOf(doneHeader)
+            ? { ...rect, top: rect.top + 200, bottom: rect.bottom + 200 }
+            : rect;
+      }
+      const strategy = createSidebarSortingStrategy({
+        items,
+        doneOrder: [],
+        doneExpanded: true,
+        inbox: {
+          active: null,
+          other: items.filter(
+            (item) =>
+              (item.kind === "thread" || item.kind === "thread-group") &&
+              item.section === "active" &&
+              item.key !== "a1",
+          ),
+        },
+      });
+      const args = { ...mounted, rects, activeIndex: 2, overIndex: 3 };
+      expect(strategy({ ...args, index: 3 })?.y).toBe(-49);
+      for (const id of [sidebarMarkerId("done-header"), "s1", "heading"]) {
+        expect(
+          strategy({ ...args, index: items.findIndex((item) => sidebarListItemId(item) === id) }),
+        ).toEqual(stationary);
+      }
+    },
+  );
 
   it("updates the projection when the target or measured geometry changes", () => {
     const strategy = withStatusInbox({

@@ -544,6 +544,34 @@ function readInstanceBinaryPaths(file: unknown): unknown {
 
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
 
+const decodeSettingsFile = (
+  raw: string,
+  managed: ManagedPolicy.ManagedPolicy["Service"]["settings"],
+) => {
+  const parsed = decodeSettingsFileJsonExit(raw);
+  return Exit.isFailure(parsed)
+    ? parsed
+    : decodePersistedServerSettingsExit(
+        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+      );
+};
+
+/** Why the server rejects the settings file on disk and runs on defaults, if it does. */
+export const readServerSettingsFileFailure = Effect.gen(function* () {
+  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
+  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
+  if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
+  const decoded = decodeSettingsFile(raw.value, managed);
+  if (Exit.isSuccess(decoded)) return Option.none();
+  const squashed = Cause.squash(decoded.cause);
+  return Option.some({
+    settingsPath,
+    reason: squashed instanceof Error ? squashed.message : String(squashed),
+  });
+}).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileFailure"));
+
 const PersistedServerSettingsMetadataJson = fromLenientJson(
   Schema.Struct({ publicRelayEnabled: Schema.optionalKey(Schema.Boolean) }),
 );
@@ -850,12 +878,7 @@ const make = Effect.gen(function* () {
 
     if (yield* readConfigExists) {
       const raw = yield* readRawConfig;
-      const parsed = decodeSettingsFileJsonExit(raw);
-      const decoded = Exit.isFailure(parsed)
-        ? parsed
-        : decodePersistedServerSettingsExit(
-            managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
-          );
+      const decoded = decodeSettingsFile(raw, managed);
       if (decoded._tag === "Failure") {
         const metadata = decodePersistedServerSettingsMetadataJsonExit(raw);
         settings = {

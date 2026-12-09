@@ -126,6 +126,12 @@ query SupatermIssues(
 query SupatermIssue($id: String!, $comments: Int!) {
   issue(id: $id) {
     ...LinearIssue
+    # Linear's cursor over an issue's labels repeats labels, so read them as one page.
+    allLabels: labels(first: 250) {
+      nodes {
+        ...LinearLabel
+      }
+    }
     description
     team {
       states(first: 100) {

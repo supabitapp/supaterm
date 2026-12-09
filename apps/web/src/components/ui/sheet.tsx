@@ -5,6 +5,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { ControlledOpenContext, renderRetainedPopup } from "~/components/ui/dialog";
 import { useGT } from "gt-react";
+import { usePortalContainer } from "./portal-container";
 
 function Sheet<Payload>(props: SheetPrimitive.Root.Props<Payload>) {
   return (
@@ -14,7 +15,9 @@ function Sheet<Payload>(props: SheetPrimitive.Root.Props<Payload>) {
   );
 }
 
-const SheetPortal = SheetPrimitive.Portal;
+function SheetPortal(props: SheetPrimitive.Portal.Props) {
+  return <SheetPrimitive.Portal container={usePortalContainer()} {...props} />;
+}
 
 // Backdrop and popup share one duration so `transitionDurationMs` retimes both.
 const SHEET_TRANSITION_TIMING_CLASS =

@@ -10,6 +10,7 @@ import { formatContextWindowTokens } from "./contextWindow";
 import {
   deriveLatestContextWindowSnapshot,
   formatContextWindowPercentage,
+  keptProviderTurns,
   latestProviderTurnTokenUsage,
 } from "./contextWindow";
 
@@ -158,6 +159,27 @@ describe("latestProviderTurnTokenUsage", () => {
       usage(90_000, "2026-06-20T09:00:00.000Z"),
     ]);
     expect(latest?.usedTokens).toBe(300_000);
+  });
+
+  it("ignores usage reported by a rewound run", () => {
+    const providerThreadId = ProviderThreadId.make("provider-thread");
+    const turn = (runAttemptId: string, usedTokens: number) => ({
+      providerThreadId,
+      runAttemptId,
+      tokenUsage: { usedTokens, updatedAt: "2026-06-20T12:00:00.000Z" },
+    });
+    const kept = keptProviderTurns({
+      runs: [
+        { id: "kept-run", status: "completed" },
+        { id: "rewound-run", status: "rolled_back" },
+      ],
+      attempts: [
+        { id: "kept-attempt", runId: "kept-run" },
+        { id: "rewound-attempt", runId: "rewound-run" },
+      ],
+      providerTurns: [turn("kept-attempt", 90_000), turn("rewound-attempt", 300_000)],
+    } as never);
+    expect(latestProviderTurnTokenUsage(kept)?.usedTokens).toBe(90_000);
   });
 
   const sourceUsage = {

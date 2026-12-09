@@ -233,6 +233,33 @@ describe("command dispatcher", () => {
     }
   });
 
+  it("gives a scope only the keys of its own window", () => {
+    // A thread pop-out's composer registers after the main window's; it must not take their keys.
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const popout = frame.contentWindow as Window & typeof globalThis;
+    const main = vi.fn();
+    const other = vi.fn();
+    using stack = new DisposableStack();
+    stack.defer(() => frame.remove());
+    stack.defer(registerCommands({ "chat.new": main }, { keybindings }));
+    stack.defer(registerCommands({ "chat.new": other }, { keybindings, view: popout }));
+
+    press("k");
+    expect(main).toHaveBeenCalledOnce();
+    expect(other).not.toHaveBeenCalled();
+
+    popout.dispatchEvent(
+      new popout.KeyboardEvent("keydown", { key: "k", cancelable: true, bubbles: true }),
+    );
+    expect(other).toHaveBeenCalledOnce();
+    expect(main).toHaveBeenCalledOnce();
+
+    expect(runCommand("chat.new", "menu")).toBe(true);
+    expect(main).toHaveBeenCalledTimes(2);
+    expect(other).toHaveBeenCalledOnce();
+  });
+
   it("routes a menu action to its newest handler", () => {
     const older = vi.fn();
     const newer = vi.fn();

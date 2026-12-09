@@ -5,8 +5,8 @@ import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
-import { FileMarkdownPreview } from "./FileMarkdownPreview";
-import { fileMarkdownFindText } from "./FileMarkdownPreview.logic";
+import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
+import { fileMarkdownFindText, type MarkdownLinkBase } from "./FileMarkdownPreview.logic";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -124,6 +124,10 @@ export function ChunkedMarkdown(props: {
   if (awaitingSaved) return spinner;
 
   // Mirrors what renderItem shows for the piece.
+  const linkBase: MarkdownLinkBase = {
+    cwd: props.cwd,
+    dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
+  };
   const findText = (row: number) => {
     const item = items[row];
     const piece = item?.kind === "footnotes" ? props.footnotes : item?.chunk;
@@ -132,7 +136,7 @@ export function ChunkedMarkdown(props: {
     if (cached?.math === math) return cached.text;
     let text: string;
     if (item.kind === "footnotes") {
-      text = fileMarkdownFindText(item.section.text, { footnotes: "only", math });
+      text = fileMarkdownFindText(item.section.text, { footnotes: "only", math, linkBase });
     } else if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
       text = item.chunk.text;
     } else {
@@ -142,7 +146,11 @@ export function ChunkedMarkdown(props: {
         props.definitions,
         props.footnotes,
       );
-      text = fileMarkdownFindText(prepared.text, { footnotes: prepared.footnotesMode, math });
+      text = fileMarkdownFindText(prepared.text, {
+        footnotes: prepared.footnotesMode,
+        math,
+        linkBase,
+      });
     }
     findTextByPiece.set(piece, { math, text });
     return text;

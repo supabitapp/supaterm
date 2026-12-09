@@ -400,7 +400,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   );
 
   const start = useStableCallback(async () => {
-    if (latestRef.current.input.disabled || (setup.open && setup.downloading)) return;
+    if (latestRef.current.input.disabled) return;
+    if (setup.downloading) {
+      setSetup((current) => ({ ...current, open: true }));
+      return;
+    }
     // The start cue plays after the microphone opens, outside this gesture.
     void unlock();
     if (!grantId) {
@@ -599,6 +603,16 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       );
     }),
     stop: useStableCallback(() => (owns && session ? session.stop() : Promise.resolve())),
+    /** Controls this draft's recording later, even once the editor shows another draft. */
+    bindRecording: useStableCallback(() => {
+      const owner = latestRef.current.input.ownerKey;
+      return {
+        stop: () => (session?.ownerKey === owner ? session.stop() : Promise.resolve()),
+        cancel: () => {
+          if (session?.ownerKey === owner) session.cancel();
+        },
+      };
+    }),
     cancel: useStableCallback(() => {
       startRequestRef.current += 1;
       setSetup(INITIAL_SETUP);

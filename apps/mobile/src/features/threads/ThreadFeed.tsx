@@ -450,6 +450,8 @@ export interface ThreadFeedPins {
 }
 
 export interface ThreadFeedProps {
+  /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
+  readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   readonly windowsHost?: boolean;
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
@@ -3171,6 +3173,8 @@ function useThreadFeedPresentation(
   );
 }
 
+const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
+
 // A thread switch remounts the feed. Starting from the last split pane's size lays rows out once,
 // instead of at width 0 and again when the new feed's own layout reports the same width.
 let lastSplitViewport: { windowWidth: number; width: number; height: number } | null = null;
@@ -3870,6 +3874,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listAppearanceData = {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
+    syncing: props.syncing,
     setupDetailsOpen,
     formatMessageTime,
     worktreeSetup,
@@ -4497,6 +4502,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <Animated.View
       key={info.item.type === "work-toggle" ? info.item.groupId : info.item.id}
+      style={
+        props.syncing === true &&
+        info.item.type !== "pending-fold" &&
+        info.item.pendingMessage === undefined
+          ? SYNC_DIMMED_STYLE
+          : undefined
+      }
       entering={
         disclosureToggleSettling && !reduceMotion && !isKeyboardMotionSuppressed()
           ? THREAD_FEED_DISCLOSURE_ENTER_TRANSITION

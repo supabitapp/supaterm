@@ -1,4 +1,4 @@
-import type { EnvironmentId, PullRequestContextMetadata } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@supaterm/contracts";
 import { CircleDashedIcon, FilmIcon, ImageIcon } from "@supaterm/icons";
 import { useEffect, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
@@ -88,6 +88,7 @@ export function ContextChipPopover(props: {
 export function PullRequestChip(props: {
   metadata: PullRequestContextMetadata;
   environmentId: EnvironmentId | null;
+  projectId: ProjectId | undefined;
   label: string;
   kindLabel: string;
   kind: ContextChipKind;
@@ -95,7 +96,11 @@ export function PullRequestChip(props: {
   onOpen: (event: MouseEvent<HTMLElement>, url: string) => void;
 }) {
   const gt = useGT();
-  const previewTarget = usePullRequestPreviewTarget(props.environmentId, props.metadata.url);
+  const previewTarget = usePullRequestPreviewTarget(
+    props.environmentId,
+    props.metadata.url,
+    props.projectId,
+  );
   const displayState =
     props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state;
   const StateIcon = PULL_REQUEST_STATE_PRESENTATION[displayState].Icon;

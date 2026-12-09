@@ -93,7 +93,10 @@ describe("Pi orchestration prompt section", () => {
       ],
     },
   ])("appends guidance $name", async ({ events }) => {
-    const bridge = await loadMcpBridge({ workspaceInstructions: WORKSPACE_FOLDERS });
+    const bridge = await loadMcpBridge({
+      workspaceInstructions: WORKSPACE_FOLDERS,
+      browserToolsAvailable: true,
+    });
     const hook = bridge.handlers.get("before_agent_start")!;
     for (const event of events) {
       const result = await hook(event, { ui: { notify: assert.fail } });
@@ -102,6 +105,20 @@ describe("Pi orchestration prompt section", () => {
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
       assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
       assert.include(result!.systemPrompt, WORKSPACE_FOLDERS);
+      assert.include(result!.systemPrompt, "## Supaterm browser");
+      const withoutBrowser = await loadMcpBridge();
+      assert.notInclude(
+        (await withoutBrowser.handlers.get("before_agent_start")!(event, {
+          ui: { notify: assert.fail },
+        }))!.systemPrompt,
+        "## Supaterm browser",
+      );
+      const sections = {};
+      await hook(
+        { systemPrompt: "base", systemPromptOptions: { sections } },
+        { ui: { notify: assert.fail } },
+      );
+      assert.include(JSON.stringify(sections), "## Supaterm browser");
     }
   });
 

@@ -18,7 +18,7 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
-import { threadEnvironment } from "../../state/threads";
+import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { isEnvironmentConnected } from "@supaterm/client-runtime/connection";
@@ -161,6 +161,8 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadStatus, StatusLabel>> = {
     iconTintClassName: "accent-warning-foreground",
   },
 };
+/** A row whose environment is checking in, so its content can be out of date. */
+const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const READY_STATUS_LABEL: StatusLabel = {
   icon: "checkmark.circle",
   className: "text-adaptive-emerald-700-300",
@@ -1052,10 +1054,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const showsConnection = isThreadRowConnectionStatus(status);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
+  const syncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
+    ids.has(thread.environmentId),
+  );
+  // A completion read from rows that are still checking in can be old news.
+  const showsUnread = isUnread && !syncing;
   const rowStatusLabel = resolveThreadListV2RowStatusLabel(
     {
       status,
-      isUnread,
+      isUnread: showsUnread,
       goalActive: thread.goal?.status === "active",
       mutedClassName: selected
         ? selectedThreadRowColors.mutedForegroundClassName
@@ -1068,7 +1075,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? resolveThreadListDurationStartedAt(thread)
       : null;
   const statusAppearance =
-    STATUS_LABEL_BY_STATUS[status] ?? (isUnread ? READY_STATUS_LABEL : undefined);
+    STATUS_LABEL_BY_STATUS[status] ?? (showsUnread ? READY_STATUS_LABEL : undefined);
   const statusLabel =
     rowStatusLabel === undefined || statusAppearance === undefined
       ? undefined
@@ -1085,6 +1092,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
   );
+  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
+  const syncDimmed = syncing && status === "ready" && !pendingSync;
   // The timestamp is precomputed on the list item (same stamps the done
   // tail sorts by) so a minute tick only re-renders rows that draw it.
   // List items keep marked text so they stay the same objects across a language switch.
@@ -1785,7 +1794,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         </Text>
       ) : null}
       <View className="ml-1 border-l border-border-subtle pl-3">
-        {recede ? <View style={{ opacity: 0.55 }}>{cardContent}</View> : cardContent}
+        {recede ? (
+          <View style={{ opacity: 0.55 }}>{cardContent}</View>
+        ) : syncDimmed ? (
+          <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
+        ) : (
+          cardContent
+        )}
         {snoozedRow && snoozeWakeLabelText ? (
           <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
         ) : null}
@@ -1793,6 +1808,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     </View>
   ) : recede ? (
     <View style={{ opacity: 0.55 }}>{cardContent}</View>
+  ) : syncDimmed ? (
+    <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
   ) : (
     cardContent
   );
@@ -1915,6 +1932,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       >
         {/* Done history recedes: dimmed favicon + muted title. */}
         <View
+          style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
             THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME,
             "min-h-[44px] flex-row items-center gap-2 py-2",

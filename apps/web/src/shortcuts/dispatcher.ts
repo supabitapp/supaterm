@@ -32,6 +32,11 @@ export type CommandHandlers = Partial<Record<KeybindingCommand, CommandHandler>>
 type CommandRunner = (command: KeybindingCommand, invocation: CommandInvocation) => boolean | void;
 
 export interface CommandScopeOptions {
+  /**
+   * The window whose keys the scope hears, this page's by default. A thread pop-out's chat is
+   * drawn in another window, which gets its own keys.
+   */
+  readonly view?: Window | undefined;
   /** Read when a key or command arrives; a scope whose guard fails is skipped. */
   readonly when?: () => boolean;
   /** When-clause context the dispatcher cannot know (terminalOpen, previewOpen), read at event time. */
@@ -59,10 +64,18 @@ interface CommandScope {
 
 type KeyObserver = (event: KeyboardEvent, consumed: boolean) => void;
 
+interface KeyObserverScope {
+  readonly observe: KeyObserver;
+  readonly options: Pick<CommandScopeOptions, "view">;
+}
+
 // Within each list the newest scope wins.
 const globalScopes: CommandScope[] = [];
 const captureScopes: CommandScope[] = [];
-const observerScopes: KeyObserver[] = [];
+const observerScopes: KeyObserverScope[] = [];
+
+const hears = (scope: { readonly options: Pick<CommandScopeOptions, "view"> }, view: Window) =>
+  (scope.options.view ?? window) === view;
 
 const isKeybindingCommand = Schema.is(KeybindingCommand);
 
@@ -119,11 +132,11 @@ const OPEN_MODAL_LAYER_SELECTOR =
   ':is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sheet-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
 
 /** A dialog, sheet or context menu covers the view, unlike a menu or popover it may own. */
-export function isModalLayerOpen(): boolean {
-  return isContextMenuOpen() || document.querySelector(OPEN_MODAL_LAYER_SELECTOR) !== null;
+export function isModalLayerOpen(view: Window = window): boolean {
+  return isContextMenuOpen() || view.document.querySelector(OPEN_MODAL_LAYER_SELECTOR) !== null;
 }
 
-function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
+function isBlockedByOpenLayer(command: KeybindingCommand, view: Window): boolean {
   if (!BLOCKED_BY_OPEN_LAYER.has(command)) return false;
   if (isContextMenuOpen()) return true;
   const layer =
@@ -132,16 +145,16 @@ function isBlockedByOpenLayer(command: KeybindingCommand): boolean {
     command === "rightPanel.toggleMaximized"
       ? RIGHT_PANEL_LAYER_SELECTOR
       : TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR;
-  return document.querySelector(layer) !== null;
+  return view.document.querySelector(layer) !== null;
 }
 
-function runKeyScope(scope: CommandScope, event: KeyboardEvent): boolean {
+function runKeyScope(scope: CommandScope, event: KeyboardEvent, view: Window): boolean {
   if (!isLive(scope)) return false;
   if (scope.options.onKeyDown && scope.options.onKeyDown(event) !== false) return true;
   const command = resolveKeyCommand(scope, event);
   if (command === null) return false;
   if (blockConfirmationShortcut(event)) return true;
-  if (isBlockedByOpenLayer(command)) return false;
+  if (isBlockedByOpenLayer(command, view)) return false;
   if (scope.run(command, { source: "keyboard", event, repeat: event.repeat }) === false) {
     return false;
   }
@@ -162,21 +175,34 @@ function isKeybindingCaptureTarget(event: KeyboardEvent): boolean {
  * consume it. Capture scopes have already run (and declined) by the time a widget sees it.
  */
 export function hasCommandForKeyDown(event: KeyboardEvent): boolean {
+  const view = event.view ?? window;
   return globalScopes.some((scope) => {
-    if (!isLive(scope)) return false;
+    if (!hears(scope, view) || !isLive(scope)) return false;
     const command = resolveKeyCommand(scope, event);
     return command !== null && scope.owns(command);
   });
 }
 
-function runKeyScopes(scopes: readonly CommandScope[], event: KeyboardEvent): boolean {
+function runKeyScopes(
+  scopes: readonly CommandScope[],
+  event: KeyboardEvent,
+  view: Window,
+): boolean {
   if (isKeybindingCaptureTarget(event)) return false;
   for (let index = scopes.length - 1; index >= 0; index -= 1) {
     if (event.defaultPrevented) return true;
     const scope = scopes[index];
-    if (scope && runKeyScope(scope, event)) return true;
+    if (scope && hears(scope, view) && runKeyScope(scope, event, view)) return true;
   }
   return false;
+}
+
+function commandView(): Window {
+  for (const scope of [...captureScopes, ...globalScopes]) {
+    const view = scope.options.view;
+    if (view !== undefined && view !== window && view.document.hasFocus()) return view;
+  }
+  return window;
 }
 
 /**
@@ -187,24 +213,27 @@ export function runCommand(
   command: KeybindingCommand,
   source: Exclude<CommandInvocation["source"], "keyboard">,
 ): boolean {
-  if (isBlockedByOpenLayer(command)) return false;
+  const view = commandView();
+  if (isBlockedByOpenLayer(command, view)) return false;
   for (const scopes of [captureScopes, globalScopes]) {
     for (let index = scopes.length - 1; index >= 0; index -= 1) {
       const scope = scopes[index];
-      if (!scope || !isLive(scope)) continue;
+      if (!scope || !hears(scope, view) || !isLive(scope)) continue;
       if (scope.run(command, { source, event: null, repeat: false }) !== false) return true;
     }
   }
   return false;
 }
 
-function dispatchCaptureKeyDown(event: KeyboardEvent): void {
-  runKeyScopes(captureScopes, event);
+function dispatchCaptureKeyDown(event: KeyboardEvent, view: Window): void {
+  runKeyScopes(captureScopes, event, view);
 }
 
-function dispatchKeyDown(event: KeyboardEvent): void {
-  const consumed = runKeyScopes(globalScopes, event) || event.defaultPrevented;
-  for (const observe of observerScopes.slice()) observe(event, consumed);
+function dispatchKeyDown(event: KeyboardEvent, view: Window): void {
+  const consumed = runKeyScopes(globalScopes, event, view) || event.defaultPrevented;
+  for (const scope of observerScopes.slice()) {
+    if (hears(scope, view)) scope.observe(event, consumed);
+  }
 }
 
 type MenuActionHandler = () => void;
@@ -217,14 +246,15 @@ export function dispatchMenuAction(action: string): void {
   else if (isKeybindingCommand(action)) runCommand(action, "menu");
 }
 
-let keydownInstalled = false;
+const keydownWindows = new WeakSet<Window>();
 let menuActionInstalled = false;
-function ensureListeners() {
+function ensureListeners(view: Window | undefined) {
   if (typeof window === "undefined") return;
-  if (!keydownInstalled) {
-    keydownInstalled = true;
-    window.addEventListener("keydown", dispatchCaptureKeyDown, true);
-    window.addEventListener("keydown", dispatchKeyDown);
+  const target = view ?? window;
+  if (!keydownWindows.has(target)) {
+    keydownWindows.add(target);
+    target.addEventListener("keydown", (event) => dispatchCaptureKeyDown(event, target), true);
+    target.addEventListener("keydown", (event) => dispatchKeyDown(event, target));
   }
   const bridge = window.desktopBridge;
   if (menuActionInstalled || typeof bridge?.onMenuAction !== "function") return;
@@ -232,8 +262,8 @@ function ensureListeners() {
   bridge.onMenuAction(dispatchMenuAction);
 }
 
-function pushScope<T>(list: T[], scope: T): () => void {
-  ensureListeners();
+function pushScope<T>(list: T[], scope: T, view?: Window): () => void {
+  ensureListeners(view);
   list.push(scope);
   return () => {
     const index = list.lastIndexOf(scope);
@@ -257,25 +287,29 @@ export function registerCommands(
 ): () => void {
   const scopes = options.capture ? captureScopes : globalScopes;
   if (typeof commands === "function") {
-    return pushScope(scopes, { run: commands, owns: () => true, options });
+    return pushScope(scopes, { run: commands, owns: () => true, options }, options.view);
   }
-  return pushScope(scopes, {
-    run: (command, invocation) => {
-      const handler = commands[command];
-      return handler ? handler(invocation) : false;
+  return pushScope(
+    scopes,
+    {
+      run: (command, invocation) => {
+        const handler = commands[command];
+        return handler ? handler(invocation) : false;
+      },
+      owns: (command) => commands[command] !== undefined,
+      options,
     },
-    owns: (command) => commands[command] !== undefined,
-    options,
-  });
+    options.view,
+  );
 }
 
 /**
- * Hears every bubbling keydown after the scopes ran, with whether one of them (or the page)
- * consumed it, and never consumes it. For listeners that react to keys other scopes may also
- * handle, such as scroll keys.
+ * Hears every bubbling keydown in `view` after the scopes ran, with whether one of them (or the
+ * page) consumed it, and never consumes it. For listeners that react to keys other scopes may
+ * also handle, such as scroll keys.
  */
-export function observeKeyDown(observe: KeyObserver): () => void {
-  return pushScope(observerScopes, observe);
+export function observeKeyDown(observe: KeyObserver, view?: Window): () => void {
+  return pushScope(observerScopes, { observe, options: { view } }, view);
 }
 
 /** Desktop menu actions that are not keybinding commands; the newest handler for an action wins. */

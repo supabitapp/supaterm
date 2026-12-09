@@ -1,10 +1,22 @@
+import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
+import { type EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import * as commandPalette from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { type PreviewAction, subscribePreviewAction } from "../components/preview/previewActionBus";
+import * as newThread from "../hooks/useHandleNewThread";
+import { getClientSettings } from "../hooks/useSettings";
+import * as chatThreadActions from "../lib/chatThreadActions";
 import { isMacPlatform } from "../lib/utils";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
+import * as entities from "../state/entities";
+import { primaryServerKeybindingsAtom } from "../state/server";
+import { useUiStateStore } from "../uiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 import { hasCommandForKeyDown, runCommand } from "./dispatcher";
@@ -13,6 +25,10 @@ vi.mock("../state/session", async (original) => ({
   ...(await original<typeof import("../state/session")>()),
   readEnvironmentScope: () => true,
 }));
+vi.mock(import("../lib/chatThreadActions"), { spy: true });
+vi.mock(import("../hooks/useHandleNewThread"), { spy: true });
+vi.mock(import("../state/entities"), { spy: true });
+vi.mock(import("../commandPaletteBus"), { spy: true });
 
 type Match = {
   readonly routeId: string;
@@ -270,5 +286,78 @@ describe("chat route commands", () => {
 
     expect(pressMod("f").defaultPrevented).toBe(true);
     expect(actions).toEqual(["find"]);
+  });
+
+  it("runs New Local bindings conditioned on draftThreadRoute only on a draft", () => {
+    const { router, navigate } = routerAt([
+      ...CHAT,
+      { routeId: "/_chat/draft/$draftId", pathname: "/draft/d1", params: { draftId: "d1" } },
+    ]);
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+j", command: "chat.newLocal", when: "draftThreadRoute" },
+    ]);
+    const get = appAtomRegistry.get.bind(appAtomRegistry);
+    using _keybindings = vi
+      .spyOn(appAtomRegistry, "get")
+      .mockImplementation(((atom: Parameters<typeof get>[0]) =>
+        atom === primaryServerKeybindingsAtom ? keybindings : get(atom)) as typeof get);
+    using startNewThread = vi
+      .spyOn(chatThreadActions, "startNewThreadFromContext")
+      .mockResolvedValue(true);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    expect(pressMod("j").defaultPrevented).toBe(true);
+    expect(startNewThread).toHaveBeenCalledOnce();
+
+    navigate([
+      ...CHAT,
+      {
+        routeId: "/_chat/$environmentId/$threadId",
+        pathname: "/local/thread-1",
+        params: { environmentId: "local", threadId: "thread-1" },
+      },
+    ]);
+    expect(pressMod("j").defaultPrevented).toBe(false);
+    expect(startNewThread).toHaveBeenCalledOnce();
+  });
+
+  it("starts New Thread in the project the sidebar is filtered to", () => {
+    const project = (id: string) =>
+      ({
+        id: ProjectId.make(id),
+        environmentId: EnvironmentId.make("local"),
+        title: id,
+        workspaceRoot: `/projects/${id}`,
+        repositoryIdentity: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        scripts: [],
+      }) as unknown as EnvironmentProject;
+    const projects = [project("active"), project("idle")];
+    using _projects = vi.spyOn(entities, "readProjects").mockReturnValue(projects);
+    using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    const handleNewThread = vi.fn(async () => {});
+    using _handler = vi
+      .spyOn(newThread, "createNewThreadHandler")
+      .mockReturnValue(handleNewThread as never);
+    const idleKey = buildSidebarProjectSnapshots({
+      projects: [project("idle")],
+      groupScratchProjects: true,
+      settings: selectProjectGroupingSettings(getClientSettings()),
+      primaryEnvironmentId: null,
+      resolveEnvironmentLabel: () => null,
+    })[0]!.projectKey;
+    const { router } = routerAt(CHAT);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
+    stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+
+    expect(runCommand("chat.new", "menu")).toBe(true);
+
+    expect(openPicker).not.toHaveBeenCalled();
+    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
   });
 });

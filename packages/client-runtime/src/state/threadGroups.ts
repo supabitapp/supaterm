@@ -6,7 +6,6 @@ import {
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
-import { hasUnseenRunFailure } from "./threadSnooze.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -38,69 +37,25 @@ export function adjacentGroupMembers<T extends Grouped>(threads: readonly T[]): 
   return result;
 }
 
-type InboxMember = Grouped &
-  Pick<
-    EnvironmentThreadShell,
-    | "hasActionableProposedPlan"
-    | "hasPendingApprovals"
-    | "hasPendingUserInput"
-    | "interactionMode"
-    | "latestRun"
-    | "pendingSubagentRequest"
-    | "runtime"
-  > & {
-    readonly lastVisitedAt?: string | null | undefined;
-  };
-
-function needsAttention(thread: InboxMember) {
-  return (
-    thread.hasPendingApprovals ||
-    thread.hasPendingUserInput ||
-    thread.pendingSubagentRequest != null ||
-    hasUnseenRunFailure(thread) ||
-    // A usage limit, or a failure with no failed run to date it, stays until the user acts.
-    (thread.runtime?.status === "failed" &&
-      (thread.runtime.lastErrorClass === "usage_limit" || thread.latestRun?.status !== "failed")) ||
-    (thread.interactionMode === "plan" && thread.hasActionableProposedPlan)
-  );
-}
-
-// Moves each group to one inbox shelf. A pinned member keeps the whole group in Pinned. Otherwise
-// a working member holds the group in Working until a member needs attention, unless
-// `holdInWorking` is false. Snoozed and done members are not passed in: those stay per thread.
-export function placeInboxGroups<T extends InboxMember>(
-  pinned: T[],
-  active: T[],
-  working: T[],
-  options: { readonly holdInWorking?: boolean } = {},
-) {
+// A pinned member keeps the whole group in Pinned. Snoozed and done members are not passed in:
+// those decisions stay per thread.
+export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   const pinnedGroups = new Set<string>();
   for (const thread of pinned) if (thread.group) pinnedGroups.add(thread.group.id);
-  const workingGroups = new Set<string>();
-  for (const thread of options.holdInWorking === false ? [] : working) {
-    if (thread.group && !pinnedGroups.has(thread.group.id)) workingGroups.add(thread.group.id);
+  if (pinnedGroups.size === 0) return;
+  const stay: T[] = [];
+  for (const thread of active.splice(0)) {
+    (thread.group && pinnedGroups.has(thread.group.id) ? pinned : stay).push(thread);
   }
-  if (pinnedGroups.size === 0 && workingGroups.size === 0) return;
-  for (const shelf of [active, working]) {
-    for (const thread of shelf) {
-      if (thread.group && needsAttention(thread)) workingGroups.delete(thread.group.id);
-    }
-  }
-  const shelves = [pinned, active, working];
-  for (const [index, threads] of shelves.map((shelf) => shelf.splice(0)).entries()) {
-    for (const thread of threads) {
-      const id = thread.group?.id;
-      const shelf =
-        id === undefined
-          ? shelves[index]!
-          : pinnedGroups.has(id)
-            ? pinned
-            : workingGroups.has(id)
-              ? working
-              : active;
-      shelf.push(thread);
-    }
-  }
+  active.push(...stay);
+}
+
+// A group stays in place while its members work, so its working members list with it.
+export function placeInboxGroups<T extends Grouped>(pinned: T[], active: T[], working: T[]) {
+  const ungrouped: T[] = [];
+  for (const thread of working.splice(0)) (thread.group ? active : ungrouped).push(thread);
+  working.push(...ungrouped);
+  placePinnedGroups(pinned, active);
 }
 
 type GroupMember = Pick<

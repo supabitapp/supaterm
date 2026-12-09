@@ -1,18 +1,22 @@
 import { isLinkedThreadWorking, linkedThreadFailure } from "@supaterm/client-runtime/linked-thread";
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { EyeIcon, PlugIcon } from "@supaterm/icons";
+import { ArrowLeftIcon, ArrowUpRightIcon, EyeIcon, PlugIcon, XIcon } from "@supaterm/icons";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { useEnvironment } from "../../state/environments";
 import {
   linkedThreadItemSource,
   useConnectLinkedEnvironment,
   useLinkedThreadView,
 } from "../../state/linkedThreadView";
+import { threadRouteLocation } from "../../threadRoutes";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ComposerSurface } from "./ComposerSurface";
 import type { MessagesTimelineHistoryControls } from "./MessagesTimeline";
 import {
@@ -80,7 +84,7 @@ export function LinkedThread(props: {
   readonly surface: LinkedThreadSurface;
   /** Whether it is showing; the stream runs only while it is. */
   readonly visible: boolean;
-  /** What sits above the timeline on the main screen; a tab already names the thread. */
+  /** What sits above the timeline. */
   readonly renderHeader?: (title: string) => ReactNode;
 }) {
   const messages = useMessages();
@@ -249,6 +253,59 @@ export function LinkedThread(props: {
   );
 }
 
+function LinkedThreadPaneHeader(props: {
+  readonly title: string;
+  readonly label: string;
+  readonly onBackToSubagents?: (() => void) | undefined;
+  readonly onOpenInMainView: () => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
+      {props.onBackToSubagents ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label={gt`Back to subagents`}
+              onClick={props.onBackToSubagents}
+            >
+              <ArrowLeftIcon />
+            </Button>
+          }
+          label={gt`Back to subagents`}
+          side="bottom"
+        />
+      ) : null}
+      <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
+      <span className="shrink-0 text-2xs text-muted-foreground">
+        <T>
+          on <Var>{props.label}</Var>
+        </T>
+      </span>
+      <SharedTooltipTrigger
+        render={
+          <Button
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={gt`Open in main view`}
+            onClick={props.onOpenInMainView}
+          >
+            <ArrowUpRightIcon />
+          </Button>
+        }
+        label={gt`Open in main view`}
+        side="bottom"
+      />
+      <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close`} onClick={props.onClose}>
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
 /** A linked environment's thread as a right panel tab. Key it by its surface id. */
 export function LinkedThreadPane(props: {
   /** The thread whose panel shows the tab. */
@@ -256,6 +313,29 @@ export function LinkedThreadPane(props: {
   readonly surface: LinkedThreadSurface;
   /** Whether the tab is showing. */
   readonly visible: boolean;
+  readonly onBackToSubagents?: (() => void) | undefined;
+  readonly onClose: () => void;
 }) {
-  return <LinkedThread panelRef={props.panelRef} surface={props.surface} visible={props.visible} />;
+  const navigate = useNavigate();
+  const { panelRef, surface } = props;
+  const openInMainView = () => {
+    useRightPanelStore.getState().closeSurface(panelRef, surface.id);
+    void navigate(threadRouteLocation({ kind: "linked", target: surface }));
+  };
+  return (
+    <LinkedThread
+      panelRef={panelRef}
+      surface={surface}
+      visible={props.visible}
+      renderHeader={(title) => (
+        <LinkedThreadPaneHeader
+          title={title}
+          label={surface.label}
+          onBackToSubagents={props.onBackToSubagents}
+          onOpenInMainView={openInMainView}
+          onClose={props.onClose}
+        />
+      )}
+    />
+  );
 }

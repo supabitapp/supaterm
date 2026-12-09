@@ -1,3 +1,4 @@
+import { deriveProjectGroupLabel } from "@supaterm/client-runtime/state/project-grouping";
 import type { ProjectIconOverride } from "@supaterm/contracts";
 
 import type {
@@ -21,7 +22,11 @@ export function scopeProjectSettingsGroup(
     members.find(
       (member) => member.environmentId === group.environmentId && member.id === group.id,
     ) ?? members[0]!;
-  return { ...group, ...representative, memberProjects: members };
+  const displayName =
+    members.length === group.memberProjects.length
+      ? group.displayName
+      : deriveProjectGroupLabel({ groupKey: group.projectKey, representative, members });
+  return { ...group, ...representative, displayName, memberProjects: members };
 }
 
 export function projectGroupTitleNeedsUpdate(

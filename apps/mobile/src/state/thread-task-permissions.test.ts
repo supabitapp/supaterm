@@ -307,6 +307,43 @@ describe("mobile task permissions", () => {
     expect(state.clearDraft).toHaveBeenCalledTimes(1);
   });
 
+  it("sends an empty thread's first message to an installed agent when its stored one is missing", async () => {
+    state.grantedEnvironments.add("secondary");
+    const claude = ProviderInstanceId.make("claudeAgent");
+    state.serverConfig = {
+      ...state.serverConfig,
+      settings: DEFAULT_SERVER_SETTINGS,
+      providers: [
+        {
+          instanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: false,
+          status: "error",
+          auth: { status: "unknown" },
+          models: [],
+          slashCommands: [],
+        },
+        {
+          instanceId: claude,
+          driver: ProviderDriverKind.make("claudeAgent"),
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [{ slug: "claude-opus-4-6", name: "Claude Opus 4.6", isCustom: false }],
+          slashCommands: [],
+        },
+      ],
+    } as unknown as ServerConfig;
+    expect(await useThreadComposerState().onSendMessage()).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelSelection: expect.objectContaining({ instanceId: claude }),
+      }),
+    );
+  });
+
   it("queues a goal command with the thread's settings and leaves the draft alone", async () => {
     state.grantedEnvironments.add("secondary");
     state.draft.modelSelection = {

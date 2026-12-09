@@ -24,7 +24,9 @@ import {
   resolveSelectionToolbarMaxWidth,
   resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { Button } from "../ui/button";
+import { usePortalContainer } from "../ui/portal-container";
 import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import { usePresence } from "~/hooks/usePresence";
 import { EASE_DRAWER, EASE_IN, prefersReducedMotion } from "~/lib/motion";
@@ -113,6 +115,8 @@ export function AssistantSelectionToolbar({
   const presenceRef = presence.props.ref;
   const setPresenceTarget = (node: HTMLButtonElement | null) => presenceRef(node);
   const shown = presence.value !== null;
+  const view = useOwnerWindow();
+  const portalContainer = usePortalContainer();
 
   useImperativeHandle(
     ref,
@@ -131,12 +135,12 @@ export function AssistantSelectionToolbar({
           return;
         }
         // Focus moving to the action blurs the page, which clears its report. The quote stands.
-        if (toolbarRef.current?.contains(document.activeElement)) return;
+        if (toolbarRef.current?.contains(view.document.activeElement)) return;
         renderReportRef.current = null;
         setSelection(null);
       },
     }),
-    [],
+    [view],
   );
 
   const offeredFrame =
@@ -156,7 +160,7 @@ export function AssistantSelectionToolbar({
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar || !selection) return;
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const viewport = { width: view.innerWidth, height: view.innerHeight };
     // Set before measuring: a narrow timeline wraps the actions, which changes the height, and
     // an earlier position near the right edge would wrap them sooner. Layout size, not the rect,
     // which the entrance scale shrinks.
@@ -169,7 +173,7 @@ export function AssistantSelectionToolbar({
     });
     toolbar.style.left = `${position.x}px`;
     toolbar.style.top = `${position.y}px`;
-  }, [selection]);
+  }, [selection, view]);
 
   // Each glass button animates itself: fading the toolbar would drop their backdrop blur. They
   // share one timing, so presence waits on the first. Timing matches POPUP_MOTION_CLASS.
@@ -201,7 +205,7 @@ export function AssistantSelectionToolbar({
       const reported = renderReportRef.current;
       if (!reported) return false;
       const { frame, messageId, collapse } = reported;
-      if (document.activeElement !== frame) {
+      if (view.document.activeElement !== frame) {
         renderReportRef.current = null;
         return false;
       }
@@ -226,7 +230,7 @@ export function AssistantSelectionToolbar({
         !selector ||
         !isSelectionRectVisible(inHost(reported.selection.bounds), [
           frameRect,
-          ...ancestorClips(frame.parentElement, inline ? viewport : document.body),
+          ...ancestorClips(frame.parentElement, inline ? viewport : view.document.body),
           ...(inline ? [viewportRect] : []),
         ])
       ) {
@@ -246,7 +250,7 @@ export function AssistantSelectionToolbar({
     };
     const update = () => {
       if (updateFromRender()) return;
-      const nativeSelection = window.getSelection();
+      const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
       if (!captured || !messageId) {
@@ -261,14 +265,14 @@ export function AssistantSelectionToolbar({
       }
       // A selection can cross blocks with different clipping ancestors.
       const common = captured.range.commonAncestorContainer;
-      const walker = document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
+      const walker = view.document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
       let node = common.nodeType === Node.TEXT_NODE ? common : walker.nextNode();
       let visible = false;
       for (; node && !visible; node = walker.nextNode()) {
         if (!captured.range.intersectsNode(node)) continue;
         if (node.parentElement && getComputedStyle(node.parentElement).userSelect === "none")
           continue;
-        const fragment = document.createRange();
+        const fragment = view.document.createRange();
         fragment.selectNodeContents(node);
         if (node === captured.range.startContainer) {
           fragment.setStart(node, captured.range.startOffset);
@@ -320,14 +324,14 @@ export function AssistantSelectionToolbar({
       const scrolled = event.target;
       if (
         frame &&
-        scrolled instanceof Node &&
+        isElementOfAnyWindow(scrolled) &&
         scrolled.contains(frame) &&
         !viewport.contains(scrolled)
       ) {
         actions.scrolled();
       }
     };
-    document.addEventListener("scroll", onOuterScroll, true);
+    view.document.addEventListener("scroll", onOuterScroll, true);
     const focusActions = (event: KeyboardEvent) => {
       const toolbar = toolbarRef.current;
       if (
@@ -349,17 +353,17 @@ export function AssistantSelectionToolbar({
       event.stopPropagation();
       action.focus({ preventScroll: true });
     };
-    document.addEventListener("keydown", focusActions, true);
-    document.addEventListener("selectionchange", actions.selectionChanged);
+    view.document.addEventListener("keydown", focusActions, true);
+    view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
-      document.removeEventListener("scroll", onOuterScroll, true);
-      document.removeEventListener("keydown", focusActions, true);
-      document.removeEventListener("selectionchange", actions.selectionChanged);
+      view.document.removeEventListener("scroll", onOuterScroll, true);
+      view.document.removeEventListener("keydown", focusActions, true);
+      view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
       actionsRef.current = null;
       renderReportRef.current = null;
     };
-  }, [threadRef, viewport]);
+  }, [threadRef, view, viewport]);
 
   const shownSelection = presence.value;
   if (!shownSelection) return null;
@@ -376,7 +380,7 @@ export function AssistantSelectionToolbar({
       source.frame.contentWindow?.postMessage(htmlRenderClearSelectionMessage(), "*");
       source.collapse?.();
     } else {
-      window.getSelection()?.removeAllRanges();
+      view.getSelection()?.removeAllRanges();
     }
     dismiss();
   };
@@ -437,6 +441,6 @@ export function AssistantSelectionToolbar({
         </Button>
       ) : null}
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   );
 }

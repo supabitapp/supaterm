@@ -1,3 +1,4 @@
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -9,6 +10,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A, E, R>(
   queue: Queue.Queue<A>,
   persist: (value: A) => Effect.Effect<void, E, R>,
+  interval: Duration.Input = "10 seconds",
 ) {
   // The OS may end a backgrounded app before a throttled write runs, so going to
   // the background cuts the current wait short.
@@ -21,7 +23,7 @@ export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A
       Effect.forkScoped,
     );
   }
-  const wait = (duration: `${number} millis` | `${number} seconds`) =>
+  const wait = (duration: Duration.Input) =>
     Queue.take(backgrounded).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }));
 
   let next = yield* Queue.take(queue);
@@ -29,7 +31,7 @@ export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A
   next = Option.getOrElse(yield* Queue.poll(queue), () => next);
   while (true) {
     yield* persist(next);
-    yield* wait("10 seconds");
+    yield* wait(interval);
     next = yield* Queue.take(queue);
   }
 });

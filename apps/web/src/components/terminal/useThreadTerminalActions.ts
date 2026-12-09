@@ -18,6 +18,7 @@ import { useKnownTerminalSessions } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
 import { closingTerminalIds, holdTerminalIdWhileClosing } from "./closingTerminals";
+import { terminalInputWriter } from "./terminalInputWriter";
 
 /** Where a new terminal starts. Omitted fields fall back to the thread's project and worktree. */
 export interface TerminalLaunchLocation {
@@ -127,10 +128,22 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
         ...(input.stopOnDone !== undefined ? { stopOnDone: input.stopOnDone } : {}),
       },
     });
-    const write = (data: string) =>
-      readEnvironmentScope(environmentId, AuthTerminalOperateScope)
-        ? writeTerminal({ environmentId, input: { threadId, terminalId, data } })
-        : null;
+    const write = async (data: string) => {
+      if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) return null;
+      const results: Array<Awaited<ReturnType<typeof writeTerminal>>> = [];
+      await terminalInputWriter(JSON.stringify([environmentId, threadId, terminalId]))(
+        data,
+        async (chunk, framing) => {
+          const result = await writeTerminal({
+            environmentId,
+            input: { threadId, terminalId, data: chunk, ...framing },
+          });
+          results.push(result);
+          return result._tag === "Success";
+        },
+      );
+      return results.find((result) => result._tag === "Failure") ?? results.at(-1) ?? null;
+    };
     return { terminalId, result, write };
   };
 

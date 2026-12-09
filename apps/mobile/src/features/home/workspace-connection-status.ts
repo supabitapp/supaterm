@@ -10,6 +10,8 @@ import { m, type MessageResolver } from "../../i18n/messages";
 
 export interface WorkspaceConnectionStatusPresentation {
   readonly label: string;
+  /** Listed rows are checking in: a status that clears by itself, not a link to settings. */
+  readonly syncing: boolean;
 }
 
 function shellSyncLabel(shell: WorkspaceShellStatus, resolve: MessageResolver): string | null {
@@ -52,10 +54,21 @@ function workspaceConnectionStatusLabel(
   }
 }
 
+/**
+ * `syncingRows`: listed rows are checking in (`syncingThreadsEnvironmentIdsAtom` is not empty).
+ * That replaces the plain sync status, and offline, reconnect and error statuses keep their place.
+ */
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
   resolve: MessageResolver = m,
+  syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
   const label = workspaceConnectionStatusLabel(state.phase, resolve);
-  return label === null ? null : { label };
+  if (
+    syncingRows &&
+    (label === null || (state.phase.type === "connected" && state.phase.shell === "syncing"))
+  ) {
+    return { label: resolve(msg("Syncing threads...")), syncing: true };
+  }
+  return label === null ? null : { label, syncing: false };
 }

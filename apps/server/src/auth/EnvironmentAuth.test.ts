@@ -192,7 +192,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("EnvironmentAuth.
         serverAuth.authenticateMcpClient(makeBearerRequest(session.token)).pipe(
           Effect.map((client) => client.linkExpiresAt?.epochMilliseconds ?? null),
           Effect.catchTags({
-            ServerAuthInvalidCredentialError: () => Effect.succeed("refused" as const),
+            ServerAuthInvalidCredentialError: (error) =>
+              Effect.succeed(error.credentialFailureReason),
           }),
         );
       const listedExpiry = (session: { readonly sessionId: string }) =>
@@ -222,20 +223,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("EnvironmentAuth.
       expect(yield* use(outside)).toBeNull();
       expect(yield* listedExpiry(outside)).toBe(issuedAt + 30 * day);
       expect(yield* serverAuth.revokeSession(revoked.sessionId)).toBe(true);
-      expect(yield* use(revoked)).toBe("refused");
+      expect(yield* use(revoked)).toBe("session_revoked");
 
       // Day 40: past the token's own 30 days, so only the renewal keeps the used link.
       yield* TestClock.adjust("20 days");
       expect(yield* use(used)).toBe(issuedAt + 70 * day);
-      expect(yield* use(idle)).toBe("refused");
-      expect(yield* use(outside)).toBe("refused");
-      expect(yield* use(revoked)).toBe("refused");
+      expect(yield* use(idle)).toBe("session_expired");
+      expect(yield* use(outside)).toBe("session_expired");
+      expect(yield* use(revoked)).toBe("session_revoked");
       expect(yield* listedExpiry(idle)).toBeUndefined();
       expect(yield* listedExpiry(revoked)).toBeUndefined();
 
       // Renewed links still end 30 days after their last use.
       yield* TestClock.adjust("30 days");
-      expect(yield* use(used)).toBe("refused");
+      expect(yield* use(used)).toBe("session_expired");
     }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
   );
 

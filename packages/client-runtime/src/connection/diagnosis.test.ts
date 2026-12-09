@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentAuthInvalidError } from "@supaterm/contracts";
+import { EnvironmentAuthInvalidError, EnvironmentScopeRequiredError } from "@supaterm/contracts";
 import type { RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 
 import { connectionDiagnosisText, presentConnectionDiagnosis } from "./diagnosis.ts";
@@ -126,4 +126,46 @@ it("includes every hop and fact in copied diagnostics", () => {
   expect(text).toContain("Supaterm on Mac mini: not checked");
   expect(text).toContain("Cause: host-offline");
   expect(text).toContain("Attempts: 3");
+});
+
+it.each([
+  {
+    error: new EnvironmentAuthInvalidError({
+      code: "auth_invalid",
+      reason: "invalid_credential",
+      credentialFailureReason: "session_expired",
+      traceId: "trace-1",
+    }),
+    headline: "This device's session on Mac mini expired",
+  },
+  {
+    error: new EnvironmentAuthInvalidError({
+      code: "auth_invalid",
+      reason: "invalid_credential",
+      credentialFailureReason: "session_revoked",
+      traceId: "trace-1",
+    }),
+    headline: "This device's access to Mac mini was revoked",
+  },
+  {
+    error: new EnvironmentAuthInvalidError({
+      code: "auth_invalid",
+      reason: "missing_credential",
+      traceId: "trace-1",
+    }),
+    headline: "Supaterm on Mac mini did not receive this device's sign-in",
+  },
+  {
+    error: new EnvironmentScopeRequiredError({
+      code: "insufficient_scope",
+      requiredScope: "orchestration:read",
+      traceId: "trace-1",
+    }),
+    headline: "This device does not have permission to access Mac mini",
+  },
+])("names why the host refused this device: $headline", ({ error, headline }) => {
+  const diagnosis = diagnose(backoff(mapRemoteEnvironmentError(error, "direct")), "direct");
+  expect(diagnosis?.headline).toBe(headline);
+  expect(diagnosis?.hops.at(-1)).toMatchObject({ hop: "server", result: "failed" });
+  expect(diagnosis?.steps.join(" ")).not.toContain("Make sure Supaterm is running");
 });

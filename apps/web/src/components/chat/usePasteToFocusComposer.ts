@@ -3,6 +3,7 @@ import { isPasteAsTextShortcut } from "@supaterm/client-runtime/text-paste";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "../../lib/utils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
 import type { ThreadId } from "@supaterm/contracts";
@@ -17,6 +18,7 @@ export function usePasteToFocusComposer(
   composerRef: ComposerHandleRef,
 ) {
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
   const pasteAsTextShortcutUntilRef = useRef(0);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- attaches window keydown and paste capture listeners that route stray pastes into the composer
   useEffect(() => {
@@ -43,11 +45,11 @@ export function usePasteToFocusComposer(
         event.stopPropagation();
       }
     };
-    window.addEventListener("keydown", keyHandler, true);
-    window.addEventListener("paste", handler, true);
+    view.addEventListener("keydown", keyHandler, true);
+    view.addEventListener("paste", handler, true);
     return () => {
-      window.removeEventListener("keydown", keyHandler, true);
-      window.removeEventListener("paste", handler, true);
+      view.removeEventListener("keydown", keyHandler, true);
+      view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef, isPaneInputOwner]);
+  }, [activeThreadId, composerRef, isPaneInputOwner, view]);
 }

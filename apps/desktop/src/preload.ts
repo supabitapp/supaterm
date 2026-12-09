@@ -123,6 +123,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   performAlignmentHaptic: () => {
     ipcRenderer.invoke(IpcChannels.PERFORM_ALIGNMENT_HAPTIC_CHANNEL).catch(() => undefined);
   },
+  allowThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_THREAD_POPOUT_CHANNEL, name),
+  revealThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.REVEAL_THREAD_POPOUT_CHANNEL, name),
   getPrimaryPasteEnabled: () => primaryPasteEnabled,
   getSystemLocale: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_SYSTEM_LOCALE_CHANNEL);

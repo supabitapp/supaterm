@@ -8,7 +8,7 @@ import {
 } from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import {
   createThreadSearchResultsAtomFamily,
@@ -18,10 +18,27 @@ import {
   nextShownOrder,
   threadSearchMatchKey,
   threadSearchSubject,
+  threadTitleMatchesQuery,
 } from "./threadSearch.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
+
+it("matches thread titles regardless of accents and case, like the server search", () => {
+  expect(threadTitleMatchesQuery("Résumé draft", "resume")).toBe(true);
+  expect(threadTitleMatchesQuery("Resume draft", " RÉSUMÉ ")).toBe(true);
+  expect(threadTitleMatchesQuery("Cafe\u0301 menu", "café")).toBe(true);
+  expect(threadTitleMatchesQuery("Anything", "")).toBe(true);
+  expect(threadTitleMatchesQuery("Résumé draft", "invoice")).toBe(false);
+
+  const toLocaleLowerCase = String.prototype.toLocaleLowerCase;
+  using _turkish = vi.spyOn(String.prototype, "toLocaleLowerCase").mockImplementation(function (
+    this: string,
+  ) {
+    return toLocaleLowerCase.call(this, "tr");
+  });
+  expect(threadTitleMatchesQuery("İstanbul trip", "istanbul")).toBe(true);
+});
 
 it("merges successful environments, and reports a failure only when none answered", () => {
   const result: OrchestrationSearchThreadsResult = {

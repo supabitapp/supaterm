@@ -14,6 +14,7 @@ import { Kbd } from "~/components/ui/kbd";
 import { POPUP_MOTION_CLASS } from "~/components/ui/popup-styles";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
+import { usePortalContainer } from "./portal-container";
 
 // Base UI's default, restated because a padding object zeroes the sides it omits.
 const COLLISION_PADDING = 5;
@@ -175,7 +176,7 @@ function TooltipPopup({
   shortcut?: string | null | undefined;
 }) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={usePortalContainer()}>
       <TooltipPositioner
         align={align}
         anchor={anchor}

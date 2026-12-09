@@ -50,6 +50,14 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
 import {
+  closeThreadPopout,
+  isThreadPopoutFocused,
+  isThreadPoppedOut,
+  openThreadPopout,
+  returnThreadToMainWindow,
+  threadPopoutsSupported,
+} from "../threadPopoutStore";
+import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
   selectProjectGroupingSettings,
@@ -117,6 +125,7 @@ export function useThreadActionMenu(input: {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
@@ -271,9 +280,11 @@ export function useThreadActionMenu(input: {
         return;
       }
       case "move-workspace":
+        if (isThreadPopoutFocused(threadRef)) returnThreadToMainWindow(threadRef);
         openThreadWorkspaceDialog(threadRef, "project");
         return;
       case "continue-elsewhere":
+        if (isThreadPopoutFocused(threadRef)) returnThreadToMainWindow(threadRef);
         openThreadHandoffDialog(threadRef);
         return;
       case "mark-unread":
@@ -377,12 +388,16 @@ export function useThreadActionMenu(input: {
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, thread.environmentId);
     const isSnoozed = effectiveSnoozed(thread, { now: now.toISOString() });
     const groups = joinableGroups([thread]);
+    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    const poppedOut = isThreadPoppedOut(threadRef);
     return {
       items: buildThreadActionMenuItems(
         {
           canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
           canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
+          canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
+          isPoppedOut: poppedOut,
           ...(groups ? { grouped: !!thread.group, groups } : {}),
           branch: thread.branch ?? null,
           projectFilter: null,
@@ -402,13 +417,15 @@ export function useThreadActionMenu(input: {
             readCanMoveThreadWorkspace(thread.environmentId),
           canContinueElsewhere:
             threadCanStartHandoff(thread.handoff) && readCanMoveThreads(thread.environmentId),
-          canTurnIntoProject: canTurnThreadIntoProject(
-            scopeThreadRef(thread.environmentId, thread.id),
-          ),
+          canTurnIntoProject: canTurnThreadIntoProject(threadRef),
         },
         m,
       ),
-      run: (action: ThreadActionMenuId) => runAction(thread, action, snoozePresets),
+      run: async (action: ThreadActionMenuId) => {
+        if (action !== "popout") return runAction(thread, action, snoozePresets);
+        if (poppedOut) closeThreadPopout(threadRef);
+        else await openThreadPopout(threadRef);
+      },
     };
   };
 

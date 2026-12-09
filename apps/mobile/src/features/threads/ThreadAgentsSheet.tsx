@@ -1,37 +1,43 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
-  deriveWorkflowGroups,
-  projectedSubagentsToRuntime,
-} from "@supaterm/client-runtime/state/subagentRuntime";
-import type { ThreadTurnSubagents } from "@supaterm/client-runtime/state/thread-subagents";
+  deriveThreadSubagentsOverview,
+  hasAnyThreadSubagents,
+  type ThreadSubagentOverviewRow,
+} from "@supaterm/client-runtime/state/thread-subagents";
 import {
   isOrchestrationV2WorkActive,
   type EnvironmentId,
-  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadShell,
   type ThreadId,
 } from "@supaterm/contracts";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
+import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { useMemo } from "react";
+import { use } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppBar } from "../../components/ui/AppBar";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { SheetPane } from "../../components/ui/SheetPane";
 import { AppText as Text } from "../../components/ui/AppText";
-import { environmentThreadDetails } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadFamilies,
+} from "../../state/threads";
+import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { SubagentRow } from "./SubagentRow";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { SubagentStopButton } from "./SubagentStopButton";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import {
-  orderAgentsSheetRows,
-  subagentThreadTarget,
-  type SubagentThreadTarget,
-} from "./threadAgentsPresentation";
+import { subagentThreadTarget, type SubagentThreadTarget } from "./threadAgentsPresentation";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -40,53 +46,154 @@ import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 type AgentsTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-function useThreadTurnSubagents(target: AgentsTarget): ThreadTurnSubagents | null {
-  return useAtomValue(environmentThreadDetails.turnSubagentsAtom(target));
+type ThreadAgentsSheetProps = StaticScreenProps<AgentsTarget> & {
+  readonly presentation?: "sheet" | "inspector";
+};
+
+const EMPTY_SUBAGENTS_SOURCE_ATOM = Atom.make<Pick<
+  OrchestrationV2ThreadProjection,
+  "runs" | "subagents"
+> | null>(null).pipe(Atom.withLabel("mobile-thread-subagents-source:empty"));
+const EMPTY_DESCENDANT_SUBAGENTS_ATOM = Atom.make<ReadonlyArray<OrchestrationV2ThreadShell>>(
+  [],
+).pipe(Atom.withLabel("mobile-thread-descendant-subagents:empty"));
+const EMPTY_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null).pipe(
+  Atom.withLabel("mobile-thread-running-subagents:empty"),
+);
+const NO_FAMILY_MOUNT_ATOM = Atom.make(null).pipe(
+  Atom.withLabel("mobile-thread-family-mount:empty"),
+);
+
+function useMountThreadFamily(target: AgentsTarget | null, scope: "badge" | "sheet"): void {
+  useAtomMount(
+    target === null
+      ? NO_FAMILY_MOUNT_ATOM
+      : threadFamilies.mountAtom(target.environmentId, target.threadId, scope),
+  );
 }
 
-export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
+export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
+  useMountThreadFamily(target, "badge");
+  const subagentsSource = useAtomValue(
+    target === null
+      ? EMPTY_SUBAGENTS_SOURCE_ATOM
+      : environmentThreadDetails.subagentsSourceAtom(target),
+  );
+  const descendantShells = useAtomValue(
+    target === null
+      ? EMPTY_DESCENDANT_SUBAGENTS_ATOM
+      : environmentThreadShells.descendantSubagentsAtom(target),
+  );
+  const hasRunningSubagent = useAtomValue(
+    target === null
+      ? EMPTY_THREAD_SHELL_ATOM
+      : environmentThreadShells.quietThreadShellAtom(target),
+    (shell) => (shell?.runningSubagentCount ?? 0) > 0,
+  );
+  if (target === null) return false;
+  if (hasRunningSubagent) return true;
+  return hasAnyThreadSubagents({
+    currentThreadId: target.threadId,
+    projection: subagentsSource,
+    shells: descendantShells,
+  });
+}
+
+export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
-  const target = route.params;
+  const target = props.route.params;
+  const isInspector = props.presentation === "inspector";
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
   const openLinkedRead = useOpenLinkedThreadRead();
+  const closeInspectorSheet = use(InspectorSheetContext);
   const insets = useSafeAreaInsets();
-  const turn = useThreadTurnSubagents(target);
-  const subagents = turn?.subagents ?? [];
-  const hasLiveAgent = (turn?.liveCount ?? 0) > 0;
-  const workflowGroups = useMemo(
-    () =>
-      new Map(
-        deriveWorkflowGroups(projectedSubagentsToRuntime(subagents)).map((group) => [
-          group.workflow.id,
-          group,
-        ]),
-      ),
-    [subagents],
-  );
+
+  useMountThreadFamily(target, "sheet");
+
+  const subagentsSource = useAtomValue(environmentThreadDetails.subagentsSourceAtom(target));
+  const descendantShells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(target));
+  const overview = deriveThreadSubagentsOverview({
+    currentThreadId: target.threadId,
+    projection: subagentsSource,
+    shells: descendantShells,
+  });
+  const reachSubagents = [
+    ...overview.rows.flatMap((row) => (row.subagent === null ? [] : [row.subagent])),
+    ...[...overview.workflowMemberDescendants.values()].flatMap((descendants) =>
+      descendants.flatMap((row) => (row.subagent === null ? [] : [row.subagent])),
+    ),
+  ];
+  const reach = useLinkedThreadReach(target.environmentId, reachSubagents);
+  const hasLiveAgent = overview.liveCount > 0;
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      openLinkedRead(child, child.linked, title, { source: target, replace: true });
+      const linked = child.linked;
+      if (closeInspectorSheet !== null) {
+        closeInspectorSheet(() =>
+          openLinkedRead(child, linked, title, {
+            source: target,
+            replace: false,
+            fromAgents: true,
+          }),
+        );
+        return;
+      }
+      openLinkedRead(child, linked, title, {
+        source: target,
+        replace: !isInspector,
+        fromAgents: true,
+      });
       return;
     }
     if (
+      closeInspectorSheet === null &&
       openInspector(target, {
         type: "thread",
         environmentId: child.environmentId,
         threadId: child.threadId,
+        fromAgents: true,
       })
-    )
+    ) {
       return;
-    // Replace this leaf sheet so the child enters the workspace stack expected by Home's Back button.
+    }
+    if (closeInspectorSheet !== null) {
+      closeInspectorSheet(() =>
+        navigation.dispatch(
+          StackActions.push("Thread", {
+            environmentId: child.environmentId,
+            threadId: child.threadId,
+          }),
+        ),
+      );
+      return;
+    }
+    // Replace a standalone leaf sheet so the child enters the stack cleanly; push if an inspector fell back mid-resize.
     navigation.dispatch(
-      StackActions.replace("Thread", {
+      (isInspector ? StackActions.push : StackActions.replace)("Thread", {
         environmentId: child.environmentId,
         threadId: child.threadId,
       }),
     );
   };
+
+  const renderOverviewRow = (row: ThreadSubagentOverviewRow) => (
+    <View
+      key={row.key}
+      className="border-b border-border"
+      style={row.depth > 0 ? { paddingLeft: Math.min(row.depth, 4) * 16 } : undefined}
+    >
+      <AgentRow
+        row={row}
+        environmentId={target.environmentId}
+        reach={reach}
+        tickSeconds={hasLiveAgent}
+        onOpen={openChildThread}
+      />
+    </View>
+  );
 
   const content = (
     <ScrollView
@@ -94,40 +201,57 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
       className="flex-1"
       // UIKit must inset content beneath the floating translucent iOS header.
       contentInsetAdjustmentBehavior="automatic"
+      contentContainerClassName="px-5 pb-6"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
-      {subagents.length === 0 ? (
-        <Text className="px-5 pt-6 text-center text-sm text-foreground-muted">
-          <T>No agents in this turn.</T>
+      {overview.rows.length === 0 ? (
+        <Text className="pt-6 text-center text-sm text-foreground-muted">
+          <T>No agents yet</T>
         </Text>
       ) : (
-        orderAgentsSheetRows(subagents).map((subagent, index) => {
-          const group = workflowGroups.get(subagent.id);
-          return group === undefined ? (
-            <AgentRow
-              key={subagent.id}
-              subagent={subagent}
+        overview.rows.map((row) =>
+          row.workflowGroup !== null && row.subagent !== null ? (
+            <ThreadWorkflowGroup
+              key={row.key}
               environmentId={target.environmentId}
-              tickSeconds={hasLiveAgent}
-              isLast={index === subagents.length - 1}
-              onOpen={openChildThread}
+              subagent={row.rawSubagent ?? row.subagent}
+              group={row.workflowGroup}
+              memberDescendants={overview.workflowMemberDescendants}
+              renderDescendant={(descendant) => (
+                <View
+                  key={descendant.key}
+                  className="border-t border-border-subtle px-4"
+                  style={{ paddingLeft: 16 + Math.min(descendant.depth, 4) * 14 }}
+                >
+                  <AgentRow
+                    row={descendant}
+                    environmentId={target.environmentId}
+                    reach={reach}
+                    tickSeconds={hasLiveAgent}
+                    onOpen={openChildThread}
+                  />
+                </View>
+              )}
+              onOpen={(threadId) =>
+                openChildThread({ environmentId: target.environmentId, threadId })
+              }
             />
           ) : (
-            <View key={subagent.id} className="px-5">
-              <ThreadWorkflowGroup
-                environmentId={target.environmentId}
-                subagent={subagent}
-                group={group}
-                onOpen={(threadId) =>
-                  openChildThread({ environmentId: target.environmentId, threadId })
-                }
-              />
-            </View>
-          );
-        })
+            renderOverviewRow(row)
+          ),
+        )
       )}
     </ScrollView>
   );
+
+  if (isInspector) {
+    return (
+      <SheetPane surface="screen">
+        <AppBar title={gt`Agents`} />
+        <ScreenContent insetHorizontal>{content}</ScreenContent>
+      </SheetPane>
+    );
+  }
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
@@ -139,34 +263,49 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
 
 function AgentRow(props: {
   readonly environmentId: EnvironmentId;
-  readonly subagent: OrchestrationV2Subagent;
+  readonly row: ThreadSubagentOverviewRow;
+  readonly reach: ReturnType<typeof useLinkedThreadReach>;
   readonly tickSeconds: boolean;
-  readonly isLast: boolean;
   readonly onOpen: (child: SubagentThreadTarget, title: string | null) => void;
 }) {
   const gt = useGT();
-  const { subagent } = props;
-  const reach = useLinkedThreadReach(props.environmentId, [subagent]);
-  const target = subagentThreadTarget(
-    subagent,
-    props.environmentId,
-    reach.ownConnection,
-    reach.isLinked,
-  );
+  const { row, reach } = props;
+  const displaySubagent =
+    row.subagent ??
+    (row.childShell !== null
+      ? {
+          threadId: row.parentThreadId,
+          childThreadId: row.childThreadId,
+          model: row.childShell.modelSelection.model,
+          modelSelection: row.childShell.modelSelection,
+          providerInstanceId: row.childShell.providerInstanceId,
+          title: row.childShell.title || null,
+          prompt: "",
+          status: row.status,
+          result: null,
+        }
+      : null);
+  if (displaySubagent === null) return null;
 
-  const row = (
-    <View className="px-5 py-3.5">
-      <SubagentRow
-        environmentId={props.environmentId}
-        subagent={subagent}
-        canOpenRemote={target !== null}
-        elapsed={<AgentElapsed subagent={subagent} tickSeconds={props.tickSeconds} />}
-      />
-      {props.isLast ? null : (
-        // left-10 is this row's padding plus SubagentRow's status dot and gap,
-        // so the rule starts at the text column and the dots sit in a gutter.
-        <View className="absolute right-0 bottom-0 left-10 h-px bg-border" />
-      )}
+  const target: SubagentThreadTarget | null =
+    row.subagent !== null
+      ? subagentThreadTarget(row.subagent, props.environmentId, reach.ownConnection, reach.isLinked)
+      : row.childThreadId !== null
+        ? { environmentId: props.environmentId, threadId: row.childThreadId }
+        : null;
+  const remoteChild = row.subagent?.remoteChild;
+
+  const rowView = (
+    <View className="flex-row items-stretch py-3.5">
+      {row.depth > 0 ? <View className="mr-3 w-px bg-border" /> : null}
+      <View className="min-w-0 flex-1">
+        <SubagentRow
+          environmentId={props.environmentId}
+          subagent={displaySubagent}
+          canOpenRemote={target !== null}
+          elapsed={<AgentElapsed row={row} tickSeconds={props.tickSeconds} />}
+        />
+      </View>
     </View>
   );
 
@@ -176,12 +315,12 @@ function AgentRow(props: {
         accessible
         className="min-w-0 flex-1"
         accessibilityHint={
-          subagent.remoteChild === undefined
+          remoteChild === undefined
             ? gt`Provider-managed agent. Its work appears in the transcript.`
-            : gt`Runs on ${{ label: subagent.remoteChild.label }}. Connect to it to open its thread.`
+            : gt`Runs on ${{ label: remoteChild.label }}. Connect to it to open its thread.`
         }
       >
-        {row}
+        {rowView}
       </View>
     ) : (
       <Pressable
@@ -191,10 +330,10 @@ function AgentRow(props: {
             ? gt`Opens this agent's thread`
             : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
         }
-        onPress={() => props.onOpen(target, subagent.title)}
-        className="min-w-0 flex-1 active:bg-subtle"
+        onPress={() => props.onOpen(target, displaySubagent.title)}
+        className="min-w-0 flex-1 active:opacity-70"
       >
-        {row}
+        {rowView}
       </Pressable>
     );
 
@@ -203,35 +342,38 @@ function AgentRow(props: {
       {content}
       <SubagentStopButton
         environmentId={props.environmentId}
-        subagent={subagent}
-        className="mr-3"
+        subagent={row.rawSubagent ?? row.subagent}
+        childThreadId={row.childThreadId}
+        childShell={row.childShell}
+        active={row.active}
+        stopTarget={row.stopTarget}
       />
     </View>
   );
 }
 
 function AgentElapsed(props: {
-  readonly subagent: OrchestrationV2Subagent;
+  readonly row: Pick<ThreadSubagentOverviewRow, "status" | "startedAt" | "completedAt">;
   readonly tickSeconds: boolean;
 }) {
-  const elapsed = useSubagentElapsed(props.subagent, props.tickSeconds);
+  const elapsed = useSubagentElapsed(props.row, props.tickSeconds);
   return elapsed === null ? null : (
     <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
   );
 }
 
 function useSubagentElapsed(
-  subagent: Pick<OrchestrationV2Subagent, "status" | "startedAt" | "completedAt">,
+  timing: Pick<ThreadSubagentOverviewRow, "status" | "startedAt" | "completedAt">,
   tickSeconds: boolean,
 ): string | null {
   const messages = useMessages();
-  const running = isOrchestrationV2WorkActive(subagent.status);
+  const running = isOrchestrationV2WorkActive(timing.status);
   const nowMs = useVisibleSecondClock(tickSeconds && running);
   const elapsedMs = deriveSubagentElapsedMs(
     {
-      status: subagent.status,
-      startedAt: subagent.startedAt === null ? null : DateTime.formatIso(subagent.startedAt),
-      completedAt: subagent.completedAt === null ? null : DateTime.formatIso(subagent.completedAt),
+      status: timing.status,
+      startedAt: timing.startedAt === null ? null : DateTime.formatIso(timing.startedAt),
+      completedAt: timing.completedAt === null ? null : DateTime.formatIso(timing.completedAt),
     },
     nowMs,
   );

@@ -26,6 +26,7 @@ const defaultShell: ElectronShell.ElectronShell["Service"] = {
   openExternal: () => Effect.succeed(true),
   openSystemSettings: () => Effect.succeed(false),
   copyText: () => Effect.void,
+  showItemInFolder: () => Effect.void,
 };
 
 const makeDesktopDeepLinksLayer = ({
@@ -296,6 +297,7 @@ describe("DesktopDeepLinks", () => {
             }),
           openSystemSettings: () => Effect.succeed(false),
           copyText: () => Effect.void,
+          showItemInFolder: () => Effect.void,
         });
         const listeners = new Map<string, (...args: unknown[]) => void>();
         yield* Effect.gen(function* () {

@@ -3,14 +3,16 @@ import type {
   OrchestrationV2SearchThreadResult,
   ScopedThreadRef,
 } from "@supaterm/contracts";
-import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { parseScopedThreadKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
+  findMessagePhrase,
   findSearchTokenRanges,
-  messagePhrase,
+  isMessageWordAt,
   messageSearchTokens,
 } from "@supaterm/shared/paletteSearch";
 import { create } from "zustand";
 import type { ThemeAppearance } from "~/themePalette";
+import { isThreadPoppedOut } from "../../threadPopoutStore";
 import type { ThreadFindPositionReader, ThreadFindStart } from "./threadFind";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 
@@ -174,7 +176,10 @@ export function closeThreadFind(threadKey: string): void {
 
 registerThreadOverlay((shownThreadKeys) => {
   const { finds } = useThreadFindStore.getState();
-  const shown = [...finds].filter(([threadKey]) => shownThreadKeys.has(threadKey));
+  const shown = [...finds].filter(([threadKey]) => {
+    const ref = parseScopedThreadKey(threadKey);
+    return shownThreadKeys.has(threadKey) || (ref !== null && isThreadPoppedOut(ref));
+  });
   if (shown.length !== finds.size) useThreadFindStore.setState({ finds: new Map(shown) });
 });
 
@@ -200,22 +205,15 @@ export function findForMessageMatch(
     const range = findSearchTokenRanges(match.snippet, query)[0];
     if (range) return { query: match.snippet.slice(range.start, range.end), ...start };
   }
-  // Apostrophes are straight in the query; straightening keeps offsets.
-  const together = messagePhrase(query)?.exec(match.snippet.replace(/[\u2018\u2019]/g, "'"));
-  if (together) {
-    return {
-      query: match.snippet.slice(together.index, together.index + together[0].length),
-      ...start,
-    };
-  }
+  const together = findMessagePhrase(match.snippet, query);
+  if (together) return { query: match.snippet.slice(together.start, together.end), ...start };
   const word =
     messageSearchTokens(query).long.reduce(
       (longest, token) => (token.length > longest.length ? token : longest),
       "",
     ) || query;
   const ranges = findSearchTokenRanges(match.snippet, word);
-  // A whole word first, as search ranked it: "Café", not "Cafe" in "Cafeteria".
-  const shown =
-    ranges.find((range) => !/[\p{L}\p{N}]/u.test(match.snippet[range.end] ?? "")) ?? ranges[0];
+  // A whole word first, as search ranked it: "Café", not "Cafe" in "Cafeteria" or "decafe".
+  const shown = ranges.find((range) => isMessageWordAt(match.snippet, range)) ?? ranges[0];
   return { query: shown ? match.snippet.slice(shown.start, shown.end) : word, ...start };
 }

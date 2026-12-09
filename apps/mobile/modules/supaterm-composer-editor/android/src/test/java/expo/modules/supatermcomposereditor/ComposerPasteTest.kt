@@ -503,10 +503,12 @@ class ComposerPasteTest {
 
   private class DropImageProvider : ContentProvider() {
     override fun onCreate() = true
+
     override fun getType(uri: Uri): String {
       if (uri.lastPathSegment == "denied.png") throw SecurityException("No image read grant")
       return if (uri.lastPathSegment?.endsWith(".jpg") == true) "image/jpeg" else "image/png"
     }
+
     override fun query(
       uri: Uri,
       projection: Array<out String>?,
@@ -514,8 +516,11 @@ class ComposerPasteTest {
       selectionArgs: Array<out String>?,
       sortOrder: String?
     ): Cursor? = null
+
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+
     override fun update(
       uri: Uri,
       values: ContentValues?,

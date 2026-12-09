@@ -233,7 +233,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     return {
       pinned,
       // The inbox is ordered by time; show that order here too.
-      active: sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt),
+      active: sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads),
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       done: sortDoneThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };

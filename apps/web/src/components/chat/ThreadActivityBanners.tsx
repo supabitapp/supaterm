@@ -11,6 +11,10 @@ import type {
 } from "@supaterm/contracts";
 import type { EnvironmentThreadShell, ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import {
+  sideThreadOpenIntentOf,
+  type SideThreadOpenIntent,
+} from "@supaterm/client-runtime/side-thread";
+import {
   compactBackgroundWorkLabels,
   type PendingBackgroundWorkItem,
   presentPendingBackgroundWork,
@@ -34,6 +38,7 @@ import {
 } from "@supaterm/icons";
 import { Fragment } from "react";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { isMacPlatform } from "~/lib/utils";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { InlineButton } from "../ui/button";
 import { PopoverTrigger } from "../ui/popover";
@@ -71,7 +76,11 @@ export function childInputNowItem(
     readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
     readonly parentAwaitingUser: boolean;
     // A task delegated to a linked environment lives there, not where the parent runs.
-    readonly onOpenThread: (threadId: ThreadId, environmentId: EnvironmentId) => void;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
@@ -94,7 +103,16 @@ export function childInputNowItem(
       <Fragment key={child.id}>
         {index > 0 ? " " : null}
         <span className="whitespace-nowrap">
-          <InlineButton tone="muted" onClick={() => onOpenThread(child.id, child.environmentId)}>
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              onOpenThread(
+                child.id,
+                child.environmentId,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
             {child.title}
           </InlineButton>
           {index < childThreadInputs.length - 1 ? "," : null}
@@ -102,7 +120,15 @@ export function childInputNowItem(
       </Fragment>
     )),
     actions: (
-      <InlineButton onClick={() => onOpenThread(first.id, first.environmentId)}>
+      <InlineButton
+        onClick={(event) =>
+          onOpenThread(
+            first.id,
+            first.environmentId,
+            sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+          )
+        }
+      >
         {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
       </InlineButton>
     ),
@@ -219,7 +245,11 @@ export function backgroundWorkNowItem(
       readonly status: "ready" | "unavailable" | "stopping";
       readonly onStop: () => Promise<void>;
     } | null;
-    readonly onOpenThread: (threadId: ThreadId) => void;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId?: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
@@ -317,7 +347,13 @@ export function backgroundWorkNowItem(
               <InlineButton
                 tone="muted"
                 aria-label={resolve(msg`Open subagent ${{ label: item.label }}`)}
-                onClick={() => onOpenThread(childThreadId)}
+                onClick={(event) =>
+                  onOpenThread(
+                    childThreadId,
+                    undefined,
+                    sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+                  )
+                }
               >
                 {item.label}
               </InlineButton>
@@ -367,7 +403,16 @@ export function backgroundWorkNowItem(
           />
         )}
         {onlyChildThreadId !== undefined ? (
-          <InlineButton tone="muted" onClick={() => onOpenThread(onlyChildThreadId)}>
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              onOpenThread(
+                onlyChildThreadId,
+                undefined,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
             <T context="verb, opens the subagent thread">Open</T>
           </InlineButton>
         ) : only?.remoteChild !== undefined ? (

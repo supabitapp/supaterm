@@ -317,6 +317,7 @@ import {
   suppressActiveComposerScrollGesture,
 } from "./composerScrollGesture";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 
@@ -1271,6 +1272,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const {
     isComposerFocused,
@@ -1343,7 +1345,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
     const onDesktopPasteAsText = () => {
       if (!isPaneInputOwner()) return;
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       const blocksPasteToFocus =
         activeElement instanceof Element &&
         activeElement.closest(
@@ -1357,14 +1359,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     };
     window.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", onBlur);
+    view.addEventListener("keydown", onKeyDown, true);
+    view.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("blur", onBlur);
+      view.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("blur", onBlur);
     };
-  }, [isPaneInputOwner]);
+  }, [isPaneInputOwner, view]);
 
   const composerSendState = deriveComposerSendState({
     prompt,
@@ -3071,13 +3073,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         windowRefocusInFlightRef.current = false;
       });
     };
-    window.addEventListener("focus", onWindowFocus);
+    view.addEventListener("focus", onWindowFocus);
     return () => {
-      window.removeEventListener("focus", onWindowFocus);
+      view.removeEventListener("focus", onWindowFocus);
       if (frame !== null) window.cancelAnimationFrame(frame);
       windowRefocusInFlightRef.current = false;
     };
-  }, [isComposerScrollCollapsed]);
+  }, [isComposerScrollCollapsed, view]);
 
   const finishScrollGesture = () => {
     if (composerScrollCollapseTimeoutRef.current !== null) {
@@ -3150,9 +3152,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setIsComposerScrollCollapsed(true);
     };
 
-    document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
+    view.document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
     return () => {
-      document.removeEventListener("wheel", handleTimelineWheel, true);
+      view.document.removeEventListener("wheel", handleTimelineWheel, true);
       finishScrollGestureStable();
     };
   }, [
@@ -3161,6 +3163,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     getTimelineScrollableNode,
     isTimelineAtLogicalEnd,
     setIsComposerScrollCollapsed,
+    view,
   ]);
 
   const restingHiddenBlockCount = composerControlsCollapsed
@@ -3885,9 +3888,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const onWindowDragEnd = () => {
       setIsDragOverComposer(false);
     };
-    window.addEventListener("dragend", onWindowDragEnd);
-    return () => window.removeEventListener("dragend", onWindowDragEnd);
-  }, [isDragOverComposer]);
+    view.addEventListener("dragend", onWindowDragEnd);
+    return () => view.removeEventListener("dragend", onWindowDragEnd);
+  }, [isDragOverComposer, view]);
   const handleInterruptPrimaryAction = () => {
     void onInterrupt();
   };
@@ -3906,7 +3909,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       const composerSurface = composerSurfaceRef.current;
       const composerForm = composerFormRef.current;
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       if (isInsideRestingComposerControlScope(activeElement)) {
         return;
       }

@@ -58,9 +58,13 @@ const makeClient = (host: FakeLauncherProcess, currentVersion: string) =>
   );
 
 // regression: #34502 a remote update never replaces the launcher, so an installed one stays protocol 3
-it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL])(
-  "waits for a protocol-%i launcher to durably commit the trial update ID, then moves owned launchers",
-  (protocol) =>
+it.effect.each([
+  { protocol: 3, launcherHome: "service spelling" },
+  { protocol: SERVICE_LAUNCHER_PROTOCOL, launcherHome: "service spelling" },
+  { protocol: 3, launcherHome: "symlink to the service home" },
+])(
+  "waits for a protocol-$protocol launcher to commit, then moves owned launchers using a $launcherHome",
+  ({ protocol, launcherHome }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -72,8 +76,14 @@ it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL])(
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
         yield* fs.writeFileString(file, "");
       }
+      const alias = path.join(root, "supaterm-home");
+      yield* fs.symlink(baseDir, alias);
+      const launcherTarget =
+        launcherHome === "service spelling"
+          ? exe("1.0.0")
+          : path.join(alias, "runtime/versions/1.0.0/supaterm");
       yield* fs.makeDirectory(path.dirname(installed), { recursive: true });
-      yield* fs.symlink(exe("1.0.0"), installed);
+      yield* fs.symlink(launcherTarget, installed);
 
       const pending = {
         id: "update-1",
@@ -121,7 +131,7 @@ it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL])(
         "--user set-property --runtime -- -.slice ManagedOOMMemoryPressure=kill",
       );
       expect(host.sent).toEqual([{ type: "prepared", updateId: "update-1" }]);
-      assert.equal(yield* fs.readLink(installed), exe("1.0.0"));
+      assert.equal(yield* fs.readLink(installed), launcherTarget);
 
       const committed = {
         id: pending.id,
