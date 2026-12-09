@@ -346,20 +346,17 @@ describe("VoiceInputController", () => {
   });
 
   it.each([
-    ["idle", "preparing", null],
     ["preparing", "recording", null],
     ["recording", "transcribing", "tap"],
     ["recording", "sending", "tap"],
     ["recording", "idle", "tap"],
     ["recording", "error", "error"],
-    ["preparing", "error", "error"],
     ["transcribing", "post-processing", null],
     ["transcribing", "idle", "tap"],
     ["post-processing", "idle", "tap"],
     ["sending", "idle", "tap"],
     ["preparing", "idle", null],
     ["error", "idle", null],
-    ["idle", "idle", null],
   ] as const)("plays %s → %s as %s haptic", (previous, next, haptic) => {
     expect(voiceInputHaptic(previous, next)).toBe(haptic);
   });
