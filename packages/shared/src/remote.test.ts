@@ -73,6 +73,33 @@ describe("remote", () => {
     ).toThrow(RemotePairingUrlInvalidError);
   });
 
+  it("says a relay host speaks the new transport, and on which relay", () => {
+    const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
+    const onDefault = buildPairingUrl(relayAddress, "code", {
+      environmentId,
+      irohRelayUrl: "https://iroh.supaterm.com/",
+    });
+    expect(onDefault).toContain("&iroh=&env=");
+    expect(resolveRemotePairingTarget({ pairingUrl: onDefault })).toMatchObject({
+      httpBaseUrl: relayAddress,
+      irohRelayUrl: "https://iroh.supaterm.com/",
+    });
+    const onOwn = buildPairingUrl(relayAddress, "code", { irohRelayUrl: "https://iroh.example/" });
+    expect(resolveRemotePairingTarget({ pairingUrl: onOwn }).irohRelayUrl).toBe(
+      "https://iroh.example/",
+    );
+    expect(stripPairingTokenFromUrl(new URL(onOwn)).hash).toBe("");
+    expect(
+      resolveRemotePairingTarget({ pairingUrl: buildPairingUrl(relayAddress, "code") }),
+    ).not.toHaveProperty("irohRelayUrl", expect.any(String));
+    expect(
+      buildPairingUrl("https://host.test", "code", { irohRelayUrl: "https://iroh.example/" }),
+    ).not.toContain("iroh=");
+    expect(() =>
+      resolveRemotePairingTarget({ pairingUrl: `${relayAddress}pair#token=code&iroh=wss://x` }),
+    ).toThrow(RemotePairingUrlInvalidError);
+  });
+
   it("resolves links from hosts that still issue legacy relay addresses", () => {
     const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
     const legacy = relayAddress.replace(".alt/", ".invalid/");

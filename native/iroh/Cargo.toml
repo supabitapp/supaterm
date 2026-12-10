@@ -35,6 +35,11 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
 zeroize = "1.9"
 
+# Windows on ARM builds with clang, which rejects this crate's NEON C sources.
+# The portable implementation is enough: it only hashes relay handshakes.
+[target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
+blake3 = { version = "1.8", features = ["pure"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"
 ndk-context = "0.1.1"
