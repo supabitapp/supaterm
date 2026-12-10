@@ -3415,91 +3415,6 @@
   "db435cff553147fd": "Executando ação de controle de versão",
   "958ec4f90d68fdc9": "A ação de controle de versão falhou.",
   "826ca2fdfddfd546": ["Executando ", ["hook"], "..."],
-  "131cefea39903ca5": "Usado no endereço do Tailscale. Com o HTTPS ativado, ele aparece em registros públicos de certificados.",
-  "43a04a59055341a3": "Qualquer dispositivo permitido pelas regras de acesso da sua tailnet pode se conectar.",
-  "b19118ec4c3f2c60": "Somente dispositivos com login na conta do Tailscale desta máquina podem se conectar.",
-  "3cf52c8e953d8282": ["Somente dispositivos conectados como ", ["login"], " podem se conectar."],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Somente dispositivos com login na conta do Tailscale desta máquina ou em outra conta podem se conectar.",
-        "other": [
-          "Somente dispositivos com login na conta do Tailscale desta máquina ou em uma de outras ",
-          ["count"],
-          " contas podem se conectar."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Somente dispositivos conectados como ",
-          ["login"],
-          " ou com outra conta podem se conectar."
-        ],
-        "other": [
-          "Somente dispositivos conectados como ",
-          ["login"],
-          " ou com uma de outras ",
-          ["count"],
-          " contas podem se conectar."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Conectado como ", ["login"]],
-  "19b12c745ca2e167": ["Tags: ", ["tags"]],
-  "cc9a6bf28149c4a2": "O login expirou. Entre novamente.",
-  "168dd7466d9048ef": "O login expira em menos de um dia. Entre novamente ou desative a expiração da chave desta máquina no Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "O login expira em ",
-          ["count"],
-          " dia. Entre novamente ou desative a expiração da chave desta máquina no Tailscale."
-        ],
-        "other": [
-          "O login expira em ",
-          ["count"],
-          " dias. Entre novamente ou desative a expiração da chave desta máquina no Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "Obtendo um certificado HTTPS…",
-  "355b026bcf2ce590": "Os certificados HTTPS estão desativados nesta tailnet.",
-  "c1873780c36e7810": "Não foi possível obter um certificado HTTPS.",
-  "a01c4c4fcdde923f": ["Não foi possível obter um certificado HTTPS. ", ["error"]],
-  "5d40a856e76af325": "O Tailscale integrado não é compatível com este sistema.",
-  "252eca8ac1604c4b": "O Tailscale integrado não está incluído nesta versão.",
-  "43453b69cf373ff5": "A política da sua organização não permite o Tailscale integrado.",
-  "484cfded6eec9632": "Acesse esta máquina pela sua tailnet sem o app do Tailscale.",
-  "6d5b2fe91abb057f": [
-    "Acesse esta máquina pela sua tailnet sem o app do Tailscale, pelo servidor de controle em ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Verificando o Tailscale…",
-  "2972f2817ea47c52": "Conectando…",
-  "28d35ea546152627": ["Entrando na sua tailnet como ", ["hostname"], "."],
-  "2da10feda785e931": "Não conectado",
-  "af6dc096a2a499a5": "Entre com a conta do Tailscale à qual esta máquina deve pertencer.",
-  "d6cc08524015978e": "Aguardando aprovação",
-  "dbe8f510ff99eb6d": "Um administrador da tailnet precisa aprovar esta máquina no Tailscale.",
-  "af046d049cf42e63": "Aprovar no Tailscale",
-  "411f446b6dc15e5a": "O Tailscale parou",
-  "1b6b2b6439898301": [["message"], " Tentando novamente em breve."],
-  "36f396c04444d931": "Você entrou no Tailscale",
-  "e11702bf22d5f266": "Desativar a expiração da chave no Tailscale",
   "693b52d94887fcc3": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "32797e6594b78e39": "A transcrição de voz ainda está terminando. Tente novamente em instantes.",
   "e0296e22375fb2af": "A transcrição de voz não está disponível para este idioma.",
@@ -6314,11 +6229,6 @@
   "69154433587763c0": "Nenhuma ação correspondente.",
   "90c3a382ecefa0ce": "Nenhum comando, projeto ou thread correspondente.",
   "55d9530a0a1374e0": ["Configurações · ", ["section"]],
-  "a61cc33b8549a7fd": "A API da área de transferência não está disponível ao copiar o endereço do Tailscale.",
-  "e592451625185cfe": "Falha ao copiar o endereço do Tailscale para a área de transferência.",
-  "66a59fadce04aa07": "Configurar o Tailscale integrado",
-  "ee3eb9e6a6de2cdb": "Copiar endereço do Tailscale",
-  "62505d9c7563d2bb": "Desativar o Tailscale integrado",
   "0462710704f77d56": "Sistema",
   "4aba6b8ab9dc0484": "Claro",
   "cfa1cbe98de1978a": "Escuro",
@@ -7354,11 +7264,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "O Tailscale integrado precisa que você faça login",
-  "e06704f85c607daa": [["machine"], " fica fora da sua tailnet até você fazer login."],
-  "bcc010f511c1b212": ["Aprovar ", ["machine"], " no Tailscale"],
-  "b26f0426e3b5b10b": "Outros dispositivos poderão acessá-la quando um administrador da tailnet a aprovar.",
-  "4fd503109750d0b8": "O Tailscale integrado parou",
   "d1b8dfbb0e55b996": "Redimensionar terminais",
   "4f55be1fe16f685e": "Está em outra máquina, então o agente desta máquina não consegue lê-lo. Remova-o ou volte para enviar.",
   "287aa63eb28478c2": "Thread não está mais disponível",
@@ -12607,15 +12512,25 @@
   "840e06ffdd3fa9cf": "Link de pareamento",
   "2967736a89b0b62a": "Precisa de um link de pareamento?",
   "e4e356c9ab4b3206": "No computador com o seu código:",
-  "f5f9340a96ecd2ec": [
-    "Inicie o Supaterm ou execute ",
-    { "t": "code", "i": 1, "c": "supaterm serve" },
-    " lá, depois ative o Tailscale integrado com ",
-    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
-    " e entre com ",
-    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
-    ". Para outras formas de parear, execute ",
-    { "t": "code", "i": 4, "c": "supaterm pair --help" },
+  "4f5fd40a778ea875": [
+    "Primeiro, inicie o Supaterm ou execute ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm serve"
+    },
+    " lá. ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "--tailscale"
+    },
+    " configura um endereço HTTPS pelo app do Tailscale nesse computador. Para outras formas de parear, execute ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "supaterm pair --help"
+    },
     "."
   ],
   "7f5a37821edc1814": "Permitido",
@@ -15171,6 +15086,7 @@
   "4fd3808309a9d2a3": "Nenhum outro cliente para revogar",
   "5fd692a22b4f0eca": "Clique novamente para revogar todos os outros clientes. Cada um precisará de um novo link de pareamento para se reconectar.",
   "d15bc134303f23f2": "Padrão",
+  "814f90c6276141ed": "Configurar",
   "568aae4a722512f5": "Escopos concedidos",
   "95e792b0c8b0121a": "Crie um novo link para compartilhar a partir deste cliente.",
   "c70997735272aa6c": "Copie o token e faça o pareamento em outro cliente usando o host acessível deste backend.",
@@ -15379,33 +15295,6 @@
       "v": "v"
     }
   ],
-  "1c01718fc8c3102f": "Informe um nome de máquina.",
-  "2c502c832301720e": "Use até 63 letras minúsculas, números e hífens, começando e terminando com uma letra ou um número.",
-  "097f6d1d9774d7e2": "Não foi possível copiar o endereço do Tailscale",
-  "69e850bc8495df77": "Não foi possível iniciar o login no Tailscale. Tente novamente.",
-  "39fb143e9f7bf0c4": "O Tailscale retornou um link de login que não é um endereço web.",
-  "a6c08131d92eca17": "Não foi possível abrir a página de login do Tailscale.",
-  "a5b3012ef44108d3": "Sair do Tailscale?\nEsta máquina sai da sua tailnet. Os dispositivos que usam o endereço do Tailscale dela perdem o acesso até você entrar novamente.",
-  "8dc452b8a4b7e1bd": "Não foi possível sair do Tailscale",
-  "5d047ae09301946e": "Abrindo o Tailscale…",
-  "ac874acde58780a4": "Entrar…",
-  "84bec377cba08727": "Servir pelo Tailscale",
-  "05a2e4113c4eef54": "Servir pelo Tailscale integrado",
-  "89d36bf2b54a408b": "Endereço",
-  "7fe54dd8bc668354": "Limitar o acesso à sua conta do Tailscale",
-  "8e01195f42f8c543": ["Remover ", ["login"]],
-  "8ab686b0701fe032": [
-    "Renomear esta máquina para ",
-    ["next"],
-    "?\nO Tailscale integrado será reiniciado com um novo endereço. As rotas salvas que usam ",
-    ["value"],
-    " deixarão de funcionar."
-  ],
-  "d9b307729a2ddeaf": "Nome da máquina",
-  "8ff72613e2fd6d07": "Nome da máquina no Tailscale",
-  "1d3935102f67b5c4": "Sair…",
-  "1fa7d6aff72985d2": "Termine o login no navegador. Esta página se atualiza sozinha.",
-  "2564ad7209e769ba": "Ative-os no Tailscale",
   "cfbbe439fd61d6dd": "Conta do ChatGPT a conectar",
   "b0f535667fb1e651": "Reconectar o ChatGPT",
   "0060cf3253f851c6": "Na OpenAI, entre com a conta que você escolher aqui.",
@@ -15626,8 +15515,8 @@
   "23f769dd2971059d": "Tentar agora",
   "0d67a123a8dd869d": "Copiar diagnóstico",
   "6d8afa770f773281": "Adicionar rota direta",
-  "50551f3fb177e730": "Tailscale integrado",
-  "697954b34261c8b4": "Acessível a partir de dispositivos na mesma tailnet.",
+  "6a8d63ab52d247dd": "Usa o Tailscale Serve para expor este backend por uma URL HTTPS do MagicDNS.",
+  "38cc679082d85ede": "O HTTPS do Tailscale não está disponível. Verifique se o Tailscale está em execução e se o comando dele funciona e reinicie o Supaterm.",
   "7435b85fbb6eabfe": ["Baixando a atualização ", ["version"]],
   "ebe3d7c09c1fc470": ["Atualização ", ["version"], " baixada"],
   "44493efcb69fb407": ["Atualização ", ["version"], " disponível"],
@@ -15659,6 +15548,10 @@
   "318e47cb88f2b022": "Clientes nesta máquina",
   "b09a0f4fc8e2dfd5": "Falha ao atualizar a exposição na rede.",
   "423906ca882e2e7a": "Não foi possível atualizar o acesso à rede",
+  "b676c03278242d7b": "Falha ao configurar o Tailscale HTTPS.",
+  "4a429c57c9be8024": "Não foi possível configurar o Tailscale HTTPS",
+  "40c0719e5564bdfa": "Falha ao desativar o Tailscale HTTPS.",
+  "79cca4d998390db3": "Não foi possível desativar o Tailscale HTTPS",
   "013949ad896e32ac": "Falha ao revogar o link de pareamento.",
   "dff23614ef9faa84": "Não foi possível revogar o link de pareamento",
   "c0141018210d6de2": "Falha ao revogar o acesso do cliente.",
@@ -15701,6 +15594,7 @@
   "d239ed7c6e542da6": "Só WSL",
   "e580aad426ae58f9": "Executa só o backend do WSL. O Supaterm reinicia quando isto muda.",
   "ba3bf51fa2a6ae22": "Executar só o WSL",
+  "98d6a6eacdf5ff2b": "Ativar o Tailscale HTTPS",
   "8eb707d9834e4ba3": ["Acessível em ", ["url"]],
   "ceb45e2895196b36": [
     "Exposto em todas as interfaces. Os links de pareamento usam ",
@@ -15746,6 +15640,8 @@
   "81c78109f4ae0e38": "Mudar para o Windows",
   "4e69251212dcfc96": "Desativar o WSL",
   "1669b1e51692bd59": "Trocar de distro",
+  "1164eadb66b5d232": "Endpoint do MagicDNS pendente",
+  "4a28b56ab348075e": "Ativar",
   "20c4328b8a2ecc7e": "Nenhum ambiente selecionado",
   "732f68fd72e6c3ad": "Conecte um ambiente para ver as configurações e o acesso dele.",
   "e07af20313f28479": "Este app",
@@ -15786,6 +15682,14 @@
     "O Supaterm será reiniciado."
   ],
   "40335d08877bc746": "Aplicando…",
+  "84fc63fcbcce915e": "Desativar o Tailscale HTTPS?",
+  "07fe13aa21efc914": "O Supaterm vai reiniciar o backend local sem o Tailscale Serve.",
+  "336b538d6e55ed78": "Reiniciando…",
+  "cd7ad8d91a063d09": "Configurar o Tailscale HTTPS?",
+  "b2e35e80e89c7a12": "O Supaterm vai reiniciar o backend local com o Tailscale Serve ativado e pedir ao Tailscale para encaminhar o tráfego HTTPS para este backend.",
+  "2a0148ea9068a814": "Porta HTTPS",
+  "7f4f2ba57d3d1c76": "Informe uma porta de 1 a 65535.",
+  "82af9c66caf2f40c": "Endpoint HTTPS",
   "3f48a92617b7e6ce": "Fixados",
   "f505b62311ba6476": "Outros ambientes",
   "21f49b92132f8898": "Executar agentes, trabalhar com arquivos, usar terminais e gerenciar o acesso de dispositivos com as permissões que você pode compartilhar.",
@@ -15930,6 +15834,7 @@
   "98ad492cf7de6f11": "Máquinas remotas com simuladores ou emuladores, acessadas por SSH.",
   "70980e627b153a5c": "Nenhum host de dispositivos",
   "b755b94fc0dfe47d": "Verificando a conexão…",
+  "2972f2817ea47c52": "Conectando…",
   "bee7c0fd09934c8f": "Verificando conexões",
   "99ca190864cd79b2": "Conexão não verificada",
   "d6d0656ed6bf356d": "Verificando conexões…",
@@ -16932,7 +16837,6 @@
   "2dc087283e9e861d": "O Supaterm vai reiniciar e voltar a executar um servidor neste computador.",
   "ad4c0dc7cb149010": "Reiniciar e desativar",
   "6cf55bab5d92fa90": "Reiniciar e ativar",
-  "336b538d6e55ed78": "Reiniciando…",
   "cf6dd5eb5d624b4b": "Microfones, preferido primeiro",
   "77ed3a8ee4c895f3": ["Mover ", ["name"], " para cima"],
   "efea9381e4240de0": ["Mover ", ["name"], " para baixo"],
@@ -17598,6 +17502,7 @@
   "add9fe899cdbb545": "Conecte-se a este ambiente para renomeá-lo.",
   "d734ec025f671cd8": "Atualize o Supaterm neste ambiente para renomeá-lo.",
   "700b92882aab335d": "Não foi possível renomear o ambiente.",
+  "d9b307729a2ddeaf": "Nome da máquina",
   "7a5b4572ef7aeae7": "Renomear ambiente",
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "min"],
@@ -19525,7 +19430,8 @@
   "071a5e1661e08bcc": "remoto criptografia de ponta a ponta túnel pareamento companheiro",
   "58a065da212cdd50": "Acesso à rede",
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https certificado remoto vpn serve servir pelo tailscale entrar sair login limitar acesso nome da máquina expiração da chave aprovar",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns endpoint remoto seguro rede",
   "da569a02e37e8e7a": "windows subsystem linux distro segundo servidor projetos parar backend do windows reiniciar só wsl",
   "cbd886a9eb4918dc": "URL do MCP",
   "7d0153532b939385": "agentes externos chatgpt claude codex hospedado bot oauth servidor endereço copiar",
@@ -20683,6 +20589,7 @@
   "7f9c23dc74e9ee87": "Ociosa",
   "eb46582feb985e3c": "Trabalhando",
   "7841eb6719285ed3": "Não lida",
+  "d6cc08524015978e": "Aguardando aprovação",
   "bd04d5c8f0addf99": "Aguardando sua resposta",
   "b78dcc05f338ee4c": "Erro",
   "ced63b45ce2a86b3": "Thread indisponível",

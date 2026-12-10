@@ -7,7 +7,6 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
-import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -295,7 +294,7 @@ it.effect("resends the snapshot only when the tunnel endpoints change", () =>
       },
       Stream.make(Option.none(), Option.some(endpoints), Option.some(endpoints), Option.none()),
       { resolveTargets: () => Effect.succeed([]) },
-      Stream.empty,
+      { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
       Effect.succeedNone,
     ).pipe(Stream.runCollect);
@@ -304,34 +303,6 @@ it.effect("resends the snapshot only when the tunnel endpoints change", () =>
         event.type === "snapshot" ? event.config.tunnelEndpoints : event.type,
       ),
       [endpoints, undefined],
-    );
-  }),
-);
-
-it.effect("resends the snapshot when built-in Tailscale changes the direct endpoints", () =>
-  Effect.gen(function* () {
-    const tailnet = {
-      kind: "tailnet" as const,
-      httpBaseUrl: "https://supaterm-mbp.tail1234.ts.net/",
-    };
-    const events = yield* withLateConfig(
-      snapshotConfig({}),
-      Stream.empty,
-      {
-        resolveAvailableEditors: () => Effect.succeed([]),
-        resolveFileManagerRevealKind: () => Effect.undefined,
-      },
-      Stream.empty,
-      { resolveTargets: () => Effect.succeed([]) },
-      Stream.make([tailnet], [tailnet], []),
-      Effect.succeed("Test"),
-      Effect.succeedNone,
-    ).pipe(Stream.runCollect);
-    assert.deepEqual(
-      Array.from(events).map((event) =>
-        event.type === "snapshot" ? event.config.directEndpoints : event.type,
-      ),
-      [[tailnet], []],
     );
   }),
 );
@@ -352,7 +323,7 @@ it.effect.each([relayAdvertisement, null])(
         },
         Stream.empty,
         { resolveTargets: () => Effect.succeed([]) },
-        Stream.empty,
+        { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
         Effect.succeedNone,
       ).pipe(
@@ -1527,7 +1498,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
     advertisement: Effect.succeedNone,
     advertisements: Stream.empty,
   }),
-  TailnetNode.layerOff,
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
   Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
@@ -1605,7 +1575,7 @@ it.live.each([
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({}),
         Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
           resolveLink: () => Effect.undefined,
@@ -1668,6 +1638,12 @@ it.effect.each([
   "omit-keybindings",
   "expired-editors",
   "expired-targets",
+  "direct-pending",
+  "direct-cached",
+  "direct-settled",
+  "direct-reversed-completion",
+  "direct-failed",
+  "direct-interrupted",
 ] as const)(
   "%s endpoint discovery preserves initial config and updates through discovery and ACK",
   (discovery) =>
@@ -1689,7 +1665,21 @@ it.effect.each([
       const finishRemoteDiscovery = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
       const omitKeybindings = discovery === "omit-keybindings";
+      const direct = discovery.startsWith("direct-");
       const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
+      const fresherBound = [
+        ...bound,
+        { kind: "lan" as const, httpBaseUrl: "http://192.168.1.20:3773/" },
+      ];
+      const tailnet = { kind: "tailnet" as const, httpBaseUrl: "https://test.ts.net/" };
+      const endpoints = [...bound, tailnet];
+      const mergedEndpoints = [...fresherBound, tailnet];
+      const directStarted = yield* Deferred.make<void>();
+      const finishDirect = yield* Deferred.make<void>();
+      const directStopped = yield* Deferred.make<void>();
+      const availableStarted = yield* Deferred.make<void>();
+      const finishAvailable = yield* Deferred.make<void>();
+      let resolveAvailableCalls = 0;
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
@@ -1716,20 +1706,54 @@ it.effect.each([
           resolveTargets: () =>
             Deferred.succeed(remoteDiscoveryStarted, undefined).pipe(
               Effect.andThen(
-                discovery === "cached" || discovery === "expired-targets"
+                discovery === "cached" || direct || discovery === "expired-targets"
                   ? Effect.void
                   : Deferred.await(finishRemoteDiscovery),
               ),
               Effect.as(discovery === "expired-targets" ? [] : targets),
             ),
           resolveSettledTargets: () =>
-            (discovery === "cached" ? Effect.void : Deferred.await(finishRemoteDiscovery)).pipe(
-              Effect.as(targets),
-            ),
+            (discovery === "cached" || direct
+              ? Effect.void
+              : Deferred.await(finishRemoteDiscovery)
+            ).pipe(Effect.as(targets)),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.empty,
-          resolve: () => Effect.succeed(bound),
+          resolveAvailable: () =>
+            Effect.suspend(() => {
+              resolveAvailableCalls += 1;
+              return discovery === "direct-reversed-completion"
+                ? Deferred.succeed(availableStarted, undefined).pipe(
+                    Effect.andThen(Deferred.await(finishAvailable)),
+                    Effect.as(bound),
+                  )
+                : Effect.succeed(discovery === "direct-cached" ? endpoints : bound);
+            }),
+          resolve: () =>
+            direct
+              ? Deferred.succeed(directStarted, undefined).pipe(
+                  Effect.andThen(
+                    discovery === "direct-cached" || discovery === "direct-settled"
+                      ? Effect.void
+                      : discovery === "direct-reversed-completion"
+                        ? Deferred.await(availableStarted)
+                        : Deferred.await(finishDirect),
+                  ),
+                  Effect.andThen(
+                    discovery === "direct-failed"
+                      ? Effect.die("probe failed")
+                      : Effect.succeed(
+                          discovery === "direct-reversed-completion" ? mergedEndpoints : endpoints,
+                        ),
+                  ),
+                  Effect.tap(() =>
+                    discovery === "direct-reversed-completion"
+                      ? Deferred.succeed(finishAvailable, undefined)
+                      : Effect.void,
+                  ),
+                  Effect.onExit(() => Deferred.succeed(directStopped, undefined)),
+                )
+              : Effect.succeed(bound),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -1810,8 +1834,21 @@ it.effect.each([
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
       assert.deepEqual(snapshot.config.availableEditors, []);
-      assert.deepEqual(snapshot.config.remoteOpenTargets, discovery === "cached" ? targets : []);
-      assert.deepEqual(snapshot.config.directEndpoints, bound);
+      assert.deepEqual(
+        snapshot.config.remoteOpenTargets,
+        discovery === "cached" || direct ? targets : [],
+      );
+      assert.deepEqual(
+        snapshot.config.directEndpoints,
+        discovery === "direct-reversed-completion"
+          ? mergedEndpoints
+          : discovery === "direct-cached" || discovery === "direct-settled"
+            ? endpoints
+            : bound,
+      );
+      if (discovery === "direct-settled") {
+        assert.equal(resolveAvailableCalls, 0);
+      }
       assert.isTrue(snapshot.config.settings.defaultAutoPull);
       assert.equal(snapshot.config.shellSyncGeneration, "generation:config-test");
       assert.deepEqual(snapshot.config.keybindings, omitKeybindings ? [] : initialKeybindings);
@@ -1867,6 +1904,31 @@ it.effect.each([
         assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
         yield* acknowledge;
       }
+      if (direct) {
+        yield* Deferred.await(directStarted);
+        if (discovery === "direct-pending") {
+          yield* Deferred.succeed(finishDirect, undefined);
+          const resolved = yield* Queue.take(responses);
+          assert.equal(resolved.type, "snapshot");
+          if (resolved.type !== "snapshot") return yield* Effect.die("Missing direct endpoints");
+          assert.deepEqual(resolved.config.directEndpoints, endpoints);
+          assert.deepEqual(
+            resolved.config.settings,
+            ServerSettings.redactServerSettingsForClient(latestSettings, {
+              secretReferences: true,
+            }),
+          );
+          assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
+          yield* acknowledge;
+        } else if (discovery === "direct-failed") {
+          yield* Deferred.succeed(finishDirect, undefined);
+          yield* Deferred.await(directStopped);
+          yield* settings.updateSettings({ defaultAutoPull: false });
+          const event = yield* Queue.take(responses);
+          assert.equal(event.type, "settingsUpdated");
+          yield* acknowledge;
+        }
+      }
       yield* Deferred.succeed(finishDiscovery, undefined);
       const resolvedEditors = yield* Queue.take(responses);
       assert.equal(resolvedEditors.type, "snapshot");
@@ -1879,6 +1941,7 @@ it.effect.each([
       );
       yield* acknowledge;
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+      if (direct) yield* Deferred.await(directStopped);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -2021,8 +2084,8 @@ it.effect(
           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.fromEffect(Deferred.await(finishDirect).pipe(Effect.as(endpoints))),
-          resolve: () => Effect.succeed(bound),
+          resolveAvailable: () => Effect.succeed(bound),
+          resolve: () => Deferred.await(finishDirect).pipe(Effect.as(endpoints)),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -2147,7 +2210,7 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
       },
       Stream.empty,
       { resolveTargets: () => Effect.succeed([]) },
-      Stream.empty,
+      { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
       Effect.succeedSome("/supaterm/scratch"),
     ).pipe(Stream.runCollect);
@@ -2206,7 +2269,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(ExternalLauncher.ExternalLauncher)({}),
               Layer.mock(ProviderRegistry.ProviderRegistry)({}),
               Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-              Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+              Layer.mock(DirectEndpoints.DirectEndpoints)({}),
               Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
                 namedProjectsRoot: "/unused",
               }),
@@ -2345,7 +2408,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(DirectEndpoints.DirectEndpoints)({
         resolve: () => Effect.succeed([]),
-        changes: Stream.empty,
+        resolveAvailable: () => Effect.succeed([]),
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
@@ -2768,7 +2831,6 @@ it.effect(
           resolveSettledTargets: () => Effect.succeed([]),
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
-          changes: Stream.empty,
           resolve: () => Effect.succeed([]),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -3109,7 +3171,7 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
@@ -4392,7 +4454,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({ changes: Stream.empty }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
@@ -5175,7 +5237,6 @@ it.effect(
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
-          changes: Stream.empty,
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
@@ -5546,7 +5607,6 @@ it.effect(
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({
           resolve: () => Effect.succeed([]),
-          changes: Stream.empty,
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,

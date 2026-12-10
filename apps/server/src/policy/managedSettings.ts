@@ -39,6 +39,12 @@ const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
 const ENVIRONMENT_OVERRIDDEN_KEYS: ReadonlySet<string> = new Set(["observability"]);
 
 /**
+ * Settings of features this build no longer has. A deployed policy may still manage one, and
+ * rejecting the file over it would stop every server it covers, so its entries are skipped.
+ */
+const RETIRED_KEYS: ReadonlySet<string> = new Set(["tailnet"]);
+
+/**
  * Settings another one overrides when it is set: `worktreeCleanup`, also per project, wins over
  * the worktree rules in `storageCleanup`. A lock on the first alone would look enforced without
  * being, so the second must be locked too.
@@ -274,6 +280,7 @@ export function makeManagedSettings(
     if (head === undefined || segments.some((segment) => segment.length === 0)) {
       return { _tag: "Invalid", reason: `"${path}" is not a settings path` };
     }
+    if (RETIRED_KEYS.has(head)) continue;
     if (!(head in ServerSettings.fields) || UNMANAGEABLE_KEYS.has(head)) {
       return { _tag: "Invalid", reason: `"${path}" is not a setting this version can manage` };
     }

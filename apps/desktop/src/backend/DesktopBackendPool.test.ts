@@ -1,3 +1,4 @@
+import * as NetService from "@supaterm/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -107,6 +108,8 @@ const runningConfig = {
     host: "127.0.0.1",
     desktopBootstrapToken: "token",
     desktopBootstrapSecret: "desktop-secret",
+    tailscaleServeEnabled: false,
+    tailscaleServePort: 443,
   },
   bootstrapDelivery: "fd3",
   extendEnv: true,
@@ -190,6 +193,7 @@ function layerPool(
           updateCancellations: Stream.empty,
         }),
         DesktopBrowserHost.layer,
+        Layer.mock(NetService.NetService, {}),
         Layer.succeed(DesktopBackendConfiguration.DesktopBackendConfiguration, {
           resolvePrimary:
             options.resolvePrimary ??
@@ -260,6 +264,8 @@ const makeUpdateMarkerFixture = () =>
         host: "127.0.0.1",
         desktopBootstrapToken: "token",
         desktopBootstrapSecret: "desktop-secret",
+        tailscaleServeEnabled: false,
+        tailscaleServePort: 443,
       },
       bootstrapDelivery: "fd3",
       extendEnv: true,

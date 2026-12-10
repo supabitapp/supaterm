@@ -436,8 +436,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
         entry.endsWith(".node") ||
         entry.endsWith(".dylib") ||
         entry.endsWith("spawn-helper") ||
-        entry.endsWith("supaterm-resource-monitor") ||
-        entry.endsWith("supaterm-tailnet"),
+        entry.endsWith("supaterm-resource-monitor"),
     )
     .map((entry) => path.join(input.contentDir, entry));
 
@@ -470,10 +469,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
   const notarizeZip = `${notarizeDir}.zip`;
   const executables = [
     input.executablePath,
-    ...libraries.filter(
-      (target) =>
-        target.endsWith("supaterm-resource-monitor") || target.endsWith("supaterm-tailnet"),
-    ),
+    ...libraries.filter((target) => target.endsWith("supaterm-resource-monitor")),
   ];
   yield* fs.makeDirectory(notarizeDir, { recursive: true });
   for (const target of executables) {
@@ -621,7 +617,6 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly version: string;
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
-  readonly tailnetDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -650,7 +645,6 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const resourceMonitorDir = Option.getOrElse(input.resourceMonitorDir, () =>
     path.join(serverDir, "dist/resource-monitor"),
   );
-  const tailnetDir = Option.getOrElse(input.tailnetDir, () => path.join(serverDir, "dist/tailnet"));
 
   yield* requireInput(
     builtExecutable,
@@ -664,14 +658,6 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     resourceMonitorDir,
     "Build the resource monitor or pass --resource-monitor-dir.",
   );
-  yield* requireInput(
-    path.join(
-      tailnetDir,
-      `${input.platform === "mac" ? "darwin" : input.platform === "win" ? "win32" : "linux"}-${input.arch}`,
-      input.platform === "win" ? "supaterm-tailnet.exe" : "supaterm-tailnet",
-    ),
-    "Build the tailnet helper for this target (`node scripts/build-tailnet.ts --target <platform>-<arch>`) or pass --tailnet-dir.",
-  );
 
   const stem = cliArchiveStem(input.version, input.platform, input.arch);
   const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-archive-" });
@@ -682,7 +668,6 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
-  yield* fs.copy(tailnetDir, path.join(contentDir, "tailnet"));
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,
@@ -771,12 +756,6 @@ const command = Command.make(
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",
-      ),
-      Flag.optional,
-    ),
-    tailnetDir: Flag.String("tailnet-dir").pipe(
-      Flag.withDescription(
-        "Directory laid out like dist/tailnet (defaults to apps/server/dist/tailnet).",
       ),
       Flag.optional,
     ),

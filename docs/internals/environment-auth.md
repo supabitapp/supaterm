@@ -100,7 +100,7 @@ The same route mints a code that links another environment at a chosen access
 level, and the linking side's RPC requires the caller to hold that level's scopes.
 
 Issuer and resource URLs come from the request's Host and
-`X-Forwarded-Proto`, so one server answers over loopback and behind an HTTPS proxy. A proxy that rewrites Host or drops the protocol header
+`X-Forwarded-Proto`, so one server answers over loopback and Tailscale Serve. A proxy that rewrites Host or drops the protocol header
 breaks sign-in.
 
 Bearer clients obtain short-lived WebSocket tickets through authenticated

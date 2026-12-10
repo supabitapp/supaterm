@@ -8,6 +8,7 @@ import {
   type AdvertisedEndpointProvider,
   type DesktopServerExposureMode,
   type DesktopServerExposureState,
+  type DesktopServerExposureStatus,
 } from "@supaterm/contracts";
 import { isTailscaleIpv4Address, readTailscaleStatus } from "@supaterm/tailscale";
 import * as Cache from "effect/Cache";
@@ -19,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
@@ -230,16 +232,38 @@ export class DesktopServerExposureModePersistenceError extends Schema.TaggedErro
   }
 }
 
+export class DesktopTailscaleServePersistenceError extends Schema.TaggedError<DesktopTailscaleServePersistenceError>()(
+  "DesktopTailscaleServePersistenceError",
+  {
+    enabled: Schema.Boolean,
+    port: Schema.NullOr(Schema.Number),
+    cause: Schema.instanceOf(DesktopAppSettings.DesktopSettingsWriteError),
+  },
+) {
+  override get message(): string {
+    return `Failed to persist desktop Tailscale Serve settings (enabled: ${this.enabled}, port: ${this.port ?? "unchanged"}).`;
+  }
+}
+
 export const DesktopServerExposureSetModeError = Schema.Union([
   DesktopServerExposureNoNetworkAddressError,
   DesktopServerExposureModePersistenceError,
 ]);
 export type DesktopServerExposureSetModeError = typeof DesktopServerExposureSetModeError.Type;
 
+export const DesktopServerExposureError = Schema.Union([
+  DesktopServerExposureNoNetworkAddressError,
+  DesktopServerExposureModePersistenceError,
+  DesktopTailscaleServePersistenceError,
+]);
+export type DesktopServerExposureError = typeof DesktopServerExposureError.Type;
+
 export interface DesktopServerExposureBackendConfig {
   readonly port: number;
   readonly bindHost: string;
   readonly httpBaseUrl: URL;
+  readonly tailscaleServeEnabled: boolean;
+  readonly tailscaleServePort: number;
 }
 
 export interface DesktopServerExposureChange {
@@ -250,7 +274,7 @@ export interface DesktopServerExposureChange {
 export class DesktopServerExposure extends Context.Service<
   DesktopServerExposure,
   {
-    readonly getState: Effect.Effect<DesktopServerExposureState>;
+    readonly getState: Effect.Effect<DesktopServerExposureStatus>;
     readonly backendConfig: Effect.Effect<DesktopServerExposureBackendConfig>;
     readonly configureFromSettings: (input: {
       readonly port: number;
@@ -258,6 +282,10 @@ export class DesktopServerExposure extends Context.Service<
     readonly setMode: (
       mode: DesktopServerExposureMode,
     ) => Effect.Effect<DesktopServerExposureChange, DesktopServerExposureSetModeError>;
+    readonly setTailscaleServeEnabled: (input: {
+      readonly enabled: boolean;
+      readonly port?: number;
+    }) => Effect.Effect<DesktopServerExposureChange, DesktopTailscaleServePersistenceError>;
     readonly getAdvertisedEndpoints: Effect.Effect<readonly AdvertisedEndpoint[]>;
   }
 >()("@supaterm/desktop/backend/DesktopServerExposure") {}
@@ -272,6 +300,8 @@ interface RuntimeState {
   readonly httpBaseUrl: URL;
   readonly endpointUrl: Option.Option<string>;
   readonly advertisedHost: Option.Option<string>;
+  readonly tailscaleServeEnabled: boolean;
+  readonly tailscaleServePort: number;
 }
 
 interface ResolvedRuntimeState {
@@ -282,6 +312,7 @@ interface ResolvedRuntimeState {
 const initialRuntimeState = (): RuntimeState =>
   runtimeStateFromResolvedExposure({
     requestedMode: DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS.serverExposureMode,
+    settings: DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
     exposure: resolveDesktopServerExposure({
       mode: DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS.serverExposureMode,
       port: 0,
@@ -294,12 +325,16 @@ const toContractState = (state: RuntimeState): DesktopServerExposureState => ({
   mode: state.mode,
   endpointUrl: Option.getOrNull(state.endpointUrl),
   advertisedHost: Option.getOrNull(state.advertisedHost),
+  tailscaleServeEnabled: state.tailscaleServeEnabled,
+  tailscaleServePort: state.tailscaleServePort,
 });
 
 const toBackendConfig = (state: RuntimeState): DesktopServerExposureBackendConfig => ({
   port: state.port,
   bindHost: state.bindHost,
   httpBaseUrl: state.httpBaseUrl,
+  tailscaleServeEnabled: state.tailscaleServeEnabled,
+  tailscaleServePort: state.tailscaleServePort,
 });
 
 const toResolvedExposure = (state: RuntimeState): ResolvedDesktopServerExposure => ({
@@ -313,6 +348,7 @@ const toResolvedExposure = (state: RuntimeState): ResolvedDesktopServerExposure 
 
 function runtimeStateFromResolvedExposure(input: {
   readonly requestedMode: DesktopServerExposureMode;
+  readonly settings: DesktopAppSettings.DesktopSettings;
   readonly exposure: ResolvedDesktopServerExposure;
   readonly port: number;
 }): RuntimeState {
@@ -326,11 +362,14 @@ function runtimeStateFromResolvedExposure(input: {
     httpBaseUrl: new URL(input.exposure.localHttpUrl),
     endpointUrl: Option.fromNullishOr(input.exposure.endpointUrl),
     advertisedHost: Option.fromNullishOr(input.exposure.advertisedHost),
+    tailscaleServeEnabled: input.settings.tailscaleServeEnabled,
+    tailscaleServePort: input.settings.tailscaleServePort,
   };
 }
 
 function resolveRuntimeState(input: {
   readonly requestedMode: DesktopServerExposureMode;
+  readonly settings: DesktopAppSettings.DesktopSettings;
   readonly port: number;
   readonly networkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces;
   readonly advertisedHostOverride: Option.Option<string>;
@@ -363,6 +402,7 @@ function resolveRuntimeState(input: {
   return {
     state: runtimeStateFromResolvedExposure({
       requestedMode: input.requestedMode,
+      settings: input.settings,
       exposure,
       port: input.port,
     }),
@@ -423,6 +463,7 @@ export const make = Effect.gen(function* () {
   const config = yield* DesktopConfig.DesktopConfig;
   const networkInterfaces = yield* DesktopNetworkInterfaces.DesktopNetworkInterfaces;
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const httpClient = yield* HttpClient.HttpClient;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const stateRef = yield* Ref.make(initialRuntimeState());
   // Each change reads the runtime state, persists settings, then writes the
@@ -441,15 +482,17 @@ export const make = Effect.gen(function* () {
 
   const readNetworkInterfaces = networkInterfaces.read;
 
-  // The server refuses to bind wider than the policy's clients allow, so network access saved
-  // before the policy would keep the backend from starting. The saved choice stays for when the
-  // policy allows it.
+  // The server refuses to bind wider than the policy's clients allow, so network access or Serve
+  // saved before the policy would keep the backend from starting. The saved choice stays for when
+  // the policy allows it.
   const remoteAllowed = yield* (yield* DesktopManagedPolicy.DesktopManagedPolicy).read.pipe(
     Effect.map((found) => found?.document.limits?.clients?.includes("remote") ?? true),
     Effect.orElseSucceed(() => false),
   );
   const withinPolicy = (settings: DesktopAppSettings.DesktopSettings) =>
-    remoteAllowed ? settings : { ...settings, serverExposureMode: "local-only" as const };
+    remoteAllowed
+      ? settings
+      : { ...settings, serverExposureMode: "local-only" as const, tailscaleServeEnabled: false };
 
   const readCurrentState = (currentNetworkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces) =>
     Ref.get(stateRef).pipe(
@@ -458,10 +501,18 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-  const getState = readNetworkInterfaces.pipe(
-    Effect.flatMap(readCurrentState),
-    Effect.map(toContractState),
-  );
+  const getState = Effect.gen(function* () {
+    const interfaces = yield* readNetworkInterfaces;
+    const state = yield* readCurrentState(interfaces);
+    const contractState = { ...toContractState(state), tailscaleError: null };
+    if (!state.tailscaleServeEnabled) return contractState;
+    return yield* Cache.get(tailscaleStatusCache, tailscaleIpv4AddressKey(interfaces)).pipe(
+      Effect.match({
+        onSuccess: () => contractState,
+        onFailure: (error) => ({ ...contractState, tailscaleError: error.message }),
+      }),
+    );
+  });
   const backendConfig = Ref.get(stateRef).pipe(Effect.map(toBackendConfig));
 
   const configureFromSettings = Effect.fn("desktop.serverExposure.configureFromSettings")(
@@ -471,6 +522,7 @@ export const make = Effect.gen(function* () {
       const currentNetworkInterfaces = yield* readNetworkInterfaces;
       const resolved = resolveRuntimeState({
         requestedMode: withinPolicy(settings).serverExposureMode,
+        settings: withinPolicy(settings),
         port,
         networkInterfaces: currentNetworkInterfaces,
         advertisedHostOverride: config.desktopLanHostOverride,
@@ -493,6 +545,7 @@ export const make = Effect.gen(function* () {
     const currentNetworkInterfaces = yield* readNetworkInterfaces;
     const resolved = resolveRuntimeState({
       requestedMode: withinPolicy(nextSettings).serverExposureMode,
+      settings: withinPolicy(nextSettings),
       port: previous.port,
       networkInterfaces: currentNetworkInterfaces,
       advertisedHostOverride: config.desktopLanHostOverride,
@@ -519,6 +572,43 @@ export const make = Effect.gen(function* () {
     };
   }, changePermit.withPermit);
 
+  const setTailscaleServeEnabled = Effect.fn("desktop.serverExposure.setTailscaleServeEnabled")(
+    function* (input: { readonly enabled: boolean; readonly port?: number }) {
+      yield* Effect.annotateCurrentSpan({
+        enabled: input.enabled,
+        ...(input.port === undefined ? {} : { port: input.port }),
+      });
+      const result = yield* desktopSettings
+        .setTailscaleServe({
+          enabled: input.enabled,
+          port: Option.fromNullishOr(input.port),
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new DesktopTailscaleServePersistenceError({
+                enabled: input.enabled,
+                port: input.port ?? null,
+                cause,
+              }),
+          ),
+        );
+
+      const nextState = yield* Ref.updateAndGet(stateRef, (current) => ({
+        ...current,
+        tailscaleServeEnabled: withinPolicy(result.settings).tailscaleServeEnabled,
+        tailscaleServePort: result.settings.tailscaleServePort,
+      }));
+
+      return {
+        state: toContractState(nextState),
+        // Serve runs at startup, so re-enabling an already-saved setting must still relaunch to retry.
+        requiresRelaunch: result.changed || nextState.tailscaleServeEnabled,
+      };
+    },
+    changePermit.withPermit,
+  );
+
   const getAdvertisedEndpoints = Effect.gen(function* () {
     const currentNetworkInterfaces = yield* readNetworkInterfaces;
     const state = yield* readCurrentState(currentNetworkInterfaces);
@@ -531,16 +621,23 @@ export const make = Effect.gen(function* () {
     // Don't spawn the Tailscale CLI when the user hasn't opted into any
     // network exposure. The spawn itself triggers a macOS "Other apps"
     // TCC prompt on Mac App Store Tailscale builds.
-    if (state.mode !== "network-accessible") return coreEndpoints;
+    if (state.mode !== "network-accessible" && !state.tailscaleServeEnabled) {
+      return coreEndpoints;
+    }
 
     const tailscaleEndpoints = yield* resolveTailscaleAdvertisedEndpoints({
       port: state.port,
+      serveEnabled: state.tailscaleServeEnabled,
+      servePort: state.tailscaleServePort,
       networkInterfaces: currentNetworkInterfaces,
       readStatus: Cache.get(
         tailscaleStatusCache,
         tailscaleIpv4AddressKey(currentNetworkInterfaces),
       ).pipe(Effect.orElseSucceed(() => null)),
-    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner));
+    }).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
     return [...coreEndpoints, ...tailscaleEndpoints];
   }).pipe(Effect.withSpan("desktop.serverExposure.getAdvertisedEndpoints"));
 
@@ -549,6 +646,7 @@ export const make = Effect.gen(function* () {
     backendConfig,
     configureFromSettings,
     setMode,
+    setTailscaleServeEnabled,
     getAdvertisedEndpoints,
   });
 });

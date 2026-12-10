@@ -21,8 +21,6 @@ import { WS_METHODS } from "./rpc.ts";
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.prepareRelay]: AuthAccessWriteScope,
-  [WS_METHODS.tailnetLogin]: AuthAccessWriteScope,
-  [WS_METHODS.tailnetLogout]: AuthAccessWriteScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // Drivers may spawn their CLI on the host, as saving a secret provider does.
   [WS_METHODS.serverListSecretProviderConfigChoices]: AuthProvidersManageScope,

@@ -16,10 +16,10 @@ The page sets up one computer. In a browser with no computer connected yet, such
 as the [local companion](./remote-access.md#pair-through-the-encrypted-relay), it first asks for a
 pairing link.
 [Install the CLI](./install.md#command-line) on the computer you want to use,
-start Supaterm or run `supaterm serve` there, and turn on
-[built-in Tailscale](./remote-access.md#built-in-tailscale) with `supaterm tailscale on`
-and `supaterm tailscale login`. Then run `supaterm pair --tailscale` and paste the
-link. The page then sets up that computer. To add more computers later, use
+start Supaterm or run `supaterm serve` there, then run `supaterm pair --tailscale`
+and paste the link. `--tailscale` sets up an HTTPS address through the Tailscale app on that
+computer; see [Tailscale HTTPS](./remote-access.md#tailscale-https). The page then sets up that
+computer. To add more computers later, use
 **Settings → Environments**.
 
 If Supaterm cannot confirm the workspace during startup, it shows
