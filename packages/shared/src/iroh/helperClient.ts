@@ -251,6 +251,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         readonly endpointId: string;
         readonly relayUrl: string;
         readonly directAddrs?: ReadonlyArray<string>;
+        readonly port?: number;
       },
       onVia: (via?: IrohVia) => void = () => {},
     ): Promise<IrohDial> => {
@@ -261,6 +262,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         endpointId: target.endpointId,
         relayUrl: target.relayUrl,
         ...(target.directAddrs?.length ? { directAddrs: target.directAddrs } : {}),
+        ...(target.port === undefined ? {} : { port: target.port }),
       });
     },
     startHost: (

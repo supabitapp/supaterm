@@ -1,6 +1,6 @@
 import { bytesToHex } from "@noble/hashes/utils.js";
 import * as Schema from "effect/Schema";
-import { parseRelayAddress } from "../relay/protocol.ts";
+import { parseRelayAddress, relayEndpointId } from "../relay/protocol.ts";
 
 export const IROH_HELPER_PROTOCOL_VERSION = 1;
 
@@ -86,6 +86,8 @@ export type IrohCommand =
       readonly endpointId: string;
       readonly relayUrl: string;
       readonly directAddrs?: ReadonlyArray<string>;
+      /** A loopback port to listen on when it is free, so the origin survives a restart. */
+      readonly port?: number;
     }
   | { readonly type: "dial.close"; readonly id: string }
   | {
@@ -124,6 +126,21 @@ export function irohEndpointIdOfRelayAddress(address: string): string | null {
     return publicKey === null ? null : bytesToHex(publicKey);
   } catch {
     return null;
+  }
+}
+
+/**
+ * The loopback port the phone's legacy tunnel listens on for this host. Asking
+ * the new transport for the same one keeps a host's local origin, and what the
+ * app cached under it, across the switch and across restarts.
+ */
+export function relayStableLoopbackPort(address: string): number | undefined {
+  try {
+    const publicKey = parseRelayAddress(address);
+    if (publicKey === null) return undefined;
+    return 40000 + (Number.parseInt(relayEndpointId(publicKey).slice(0, 4), 16) % 20000);
+  } catch {
+    return undefined;
   }
 }
 

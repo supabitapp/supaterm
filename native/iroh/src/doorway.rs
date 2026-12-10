@@ -31,6 +31,7 @@ const FAILURE_MEMORY: Duration = Duration::from_secs(2);
 const ONLINE_GRACE: Duration = Duration::from_secs(3);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
 const PATH_POLL: Duration = Duration::from_secs(1);
+const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -90,9 +91,19 @@ impl Drop for Doorway {
 pub async fn open(
     endpoint: Endpoint,
     target: EndpointAddr,
+    preferred_port: Option<u16>,
     on_path: impl Fn(Option<Via>) + Send + Sync + 'static,
 ) -> std::io::Result<Doorway> {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
+    let any_port = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+    let listener = match preferred_port {
+        Some(port) => {
+            match TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await {
+                Ok(listener) => listener,
+                Err(_) => TcpListener::bind(any_port).await?,
+            }
+        }
+        None => TcpListener::bind(any_port).await?,
+    };
     let authority = format!("127.0.0.1:{}", listener.local_addr()?.port());
     let shared = Arc::new(Shared {
         endpoint,
@@ -107,11 +118,15 @@ pub async fn open(
             let mut requests = tokio::task::JoinSet::new();
             loop {
                 tokio::select! {
-                    accepted = listener.accept() => {
-                        let Ok((socket, _)) = accepted else { break };
-                        let _ = socket.set_nodelay(true);
-                        requests.spawn(handle(socket, shared.clone()));
-                    }
+                    accepted = listener.accept() => match accepted {
+                        Ok((socket, _)) => {
+                            let _ = socket.set_nodelay(true);
+                            requests.spawn(handle(socket, shared.clone()));
+                        }
+                        // One failed accept, such as running out of file
+                        // descriptors, must not close the doorway for good.
+                        Err(_) => tokio::time::sleep(ACCEPT_RETRY).await,
+                    },
                     Some(_) = requests.join_next() => {}
                 }
             }

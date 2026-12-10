@@ -146,6 +146,7 @@ impl Runtime {
                 endpoint_id,
                 relay_url,
                 direct_addrs,
+                port,
             } => {
                 let endpoint = self.client()?.clone();
                 let target = node::endpoint_addr(
@@ -156,7 +157,7 @@ impl Runtime {
                 .map_err(text)?;
                 let emit = self.emit.clone();
                 let dial = id.clone();
-                let doorway = doorway::open(endpoint, target, move |via| {
+                let doorway = doorway::open(endpoint, target, port, move |via| {
                     emit(Event::DialPath {
                         id: dial.clone(),
                         via,

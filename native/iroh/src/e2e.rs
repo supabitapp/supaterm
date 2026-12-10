@@ -280,6 +280,38 @@ async fn an_upgraded_connection_carries_bytes_both_ways() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_doorway_keeps_its_port_when_asked_and_moves_when_it_is_taken() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (mut client, _) = client(&relay).await;
+    let host = SecretKey::from_bytes(&[18; 32]).public().to_string();
+    let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let free = {
+        let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    for (id, port, expected) in [
+        ("kept", free, Some(free)),
+        ("moved", taken.local_addr().unwrap().port(), None),
+    ] {
+        client.send(json!({
+            "type": "dial.open",
+            "id": id,
+            "endpointId": host,
+            "relayUrl": relay.to_string(),
+            "port": port,
+        }));
+        let origin = client.next("dial.ready").await["origin"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        match expected {
+            Some(port) => assert_eq!(origin, format!("http://127.0.0.1:{port}")),
+            None => assert_ne!(origin, format!("http://127.0.0.1:{port}")),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_offline_host_answers_503_and_says_why() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let (mut client, _) = client(&relay).await;

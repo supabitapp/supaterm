@@ -24,6 +24,10 @@ pub enum Command {
         relay_url: String,
         #[serde(default)]
         direct_addrs: Vec<String>,
+        /// A loopback port to listen on when it is free, so the origin stays
+        /// the same across restarts.
+        #[serde(default)]
+        port: Option<u16>,
     },
     #[serde(rename = "dial.close")]
     DialClose { id: String },
@@ -161,7 +165,9 @@ mod tests {
                 endpoint_id,
                 relay_url,
                 direct_addrs,
+                port,
             } => {
+                assert_eq!(port, None);
                 assert_eq!(
                     (
                         id.as_str(),

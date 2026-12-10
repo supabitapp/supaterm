@@ -37,7 +37,7 @@ fn send(handle: &Handle, command: &str) -> bool {
         .is_ok_and(|command| handle.commands.send(command).is_ok())
 }
 
-fn stop(handle: Box<Handle>) {
+fn stop(handle: Handle) {
     let _ = handle.commands.send(Command::Stop);
     handle.runtime.shutdown_timeout(Duration::from_secs(2));
 }
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn supaterm_iroh_send(handle: *const Handle, command: *con
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn supaterm_iroh_stop(handle: *mut Handle) {
     if !handle.is_null() {
-        stop(unsafe { Box::from_raw(handle) });
+        stop(*unsafe { Box::from_raw(handle) });
     }
 }
 
@@ -176,7 +176,7 @@ mod android {
         handle: jlong,
     ) {
         if handle != 0 {
-            stop(unsafe { Box::from_raw(handle as *mut Handle) });
+            stop(*unsafe { Box::from_raw(handle as *mut Handle) });
         }
     }
 }
