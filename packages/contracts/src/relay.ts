@@ -154,6 +154,15 @@ export class RelayPreparationError extends Schema.TaggedError<RelayPreparationEr
   }
 }
 
+/** Words a host shows so a new device can find it and pair without a link. */
+export const RelayPairingWords = Schema.Struct({
+  /** The pairing link the words unlock. Revoking it ends the words too. */
+  id: Schema.String,
+  words: Schema.String,
+  expiresAt: Schema.DateTimeUtc,
+});
+export type RelayPairingWords = typeof RelayPairingWords.Type;
+
 export const MAX_DIRECT_TUNNEL_URLS = 8;
 
 export const DirectTunnelUrls = Schema.Array(RelayServerUrl).check(

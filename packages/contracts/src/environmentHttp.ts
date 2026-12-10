@@ -66,7 +66,7 @@ import {
 } from "./speech.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
-import { RelayConnectionInfo, RelayPreparationError } from "./relay.ts";
+import { RelayConnectionInfo, RelayPairingWords, RelayPreparationError } from "./relay.ts";
 import { TailnetActionError, TailnetLoginResult, TailnetStatus } from "./tailnet.ts";
 import {
   ExecutionEnvironmentDescriptor,
@@ -811,13 +811,22 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
-class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay").add(
-  HttpApiEndpoint.post("prepare", "/api/relay/prepare", {
-    headers: OptionalBearerHeaders,
-    success: RelayConnectionInfo,
-    error: [RelayPreparationError, EnvironmentScopeRequiredError, EnvironmentInternalError],
-  }).middleware(EnvironmentAuthenticatedAuth),
-) {}
+class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay")
+  .add(
+    HttpApiEndpoint.post("prepare", "/api/relay/prepare", {
+      headers: OptionalBearerHeaders,
+      success: RelayConnectionInfo,
+      error: [RelayPreparationError, EnvironmentScopeRequiredError, EnvironmentInternalError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("pairingWords", "/api/relay/pairing-words", {
+      headers: OptionalBearerHeaders,
+      payload: AuthCreatePairingCredentialInput,
+      success: RelayPairingWords,
+      error: [RelayPreparationError, ...EnvironmentPairingCredentialErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
 
 class EnvironmentTailnetHttpApi extends HttpApiGroup.make("tailnet")
   .add(

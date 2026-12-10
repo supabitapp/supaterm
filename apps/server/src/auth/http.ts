@@ -3,6 +3,7 @@ import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthEnvironmentScope,
+  type AuthCreatePairingCredentialInput,
   AuthStandardClientScopes,
   AuthGrantScope,
   EnvironmentAuthInvalidError,
@@ -138,7 +139,7 @@ export function failEnvironmentOperationForbidden(
 }
 
 /** A managed policy's refusal, with its explanation naming the organization. */
-const failManagedPolicyRefused = (error: ManagedLimits.ManagedPolicyRefusedError) =>
+export const failManagedPolicyRefused = (error: ManagedLimits.ManagedPolicyRefusedError) =>
   failEnvironmentOperationForbidden("managed_policy_refused", error.message);
 
 export function failEnvironmentNotFound(reason: EnvironmentResourceNotFoundReason) {
@@ -218,6 +219,28 @@ export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope"
   }
   return session;
 });
+
+/** A session may hand out only access it holds itself, and only with the right to manage access. */
+export const requirePairingDelegation = Effect.fn("environment.auth.requirePairingDelegation")(
+  function* (payload: AuthCreatePairingCredentialInput) {
+    const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
+    const delegatedScopes = payload.access
+      ? mcpClientScopes(payload.access)
+      : (payload.scopes ?? AuthStandardClientScopes);
+    if (
+      delegatedScopes.length === 0 ||
+      new Set<AuthEnvironmentScope>(delegatedScopes).size !== delegatedScopes.length
+    ) {
+      return yield* failEnvironmentInvalidRequest("invalid_scope");
+    }
+    for (const delegatedScope of delegatedScopes) {
+      if (!session.scopes.has(delegatedScope)) {
+        return yield* failEnvironmentScopeRequired(delegatedScope);
+      }
+    }
+    return session;
+  },
+);
 
 export const layerAuthenticatedAuth = Layer.effect(
   EnvironmentAuthenticatedAuth,
@@ -397,21 +420,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.auth.pairingCredential")(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.name);
-            const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
-            const delegatedScopes = args.payload.access
-              ? mcpClientScopes(args.payload.access)
-              : (args.payload.scopes ?? AuthStandardClientScopes);
-            if (
-              delegatedScopes.length === 0 ||
-              new Set<AuthEnvironmentScope>(delegatedScopes).size !== delegatedScopes.length
-            ) {
-              return yield* failEnvironmentInvalidRequest("invalid_scope");
-            }
-            for (const delegatedScope of delegatedScopes) {
-              if (!session.scopes.has(delegatedScope)) {
-                return yield* failEnvironmentScopeRequired(delegatedScope);
-              }
-            }
+            yield* requirePairingDelegation(args.payload);
             return yield* serverAuth.issuePairingCredential(args.payload);
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>

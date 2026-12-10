@@ -33,9 +33,11 @@ export class IrohHost extends Context.Service<
       readonly relayUrl: string;
       readonly report: (event: IrohHostEvent) => Effect.Effect<void>;
     }) => Effect.Effect<void>;
-    readonly offerPairing: (
-      payload: string,
-    ) => Effect.Effect<IrohOffer, IrohHelper.IrohUnavailableError>;
+    /** Publishes pairing words that hand `payload` to whoever proves them within `ttlMs`. */
+    readonly offerPairing: (input: {
+      readonly payload: string;
+      readonly ttlMs: number;
+    }) => Effect.Effect<IrohOffer, IrohHelper.IrohUnavailableError>;
   }
 >()("supaterm/iroh/IrohHost") {}
 
@@ -99,10 +101,10 @@ const make = Effect.gen(function* () {
   });
 
   const offerPairing: IrohHost["Service"]["offerPairing"] = Effect.fn("IrohHost.offerPairing")(
-    function* (payload) {
+    function* (input) {
       const client = yield* helper.client;
       return yield* Effect.tryPromise({
-        try: () => client.offer({ payload, lookupUrl: DEFAULT_IROH_LOOKUP_URL }),
+        try: () => client.offer({ ...input, lookupUrl: DEFAULT_IROH_LOOKUP_URL }),
         catch: (cause) => new IrohHelper.IrohUnavailableError({ reason: "helper-failed", cause }),
       });
     },

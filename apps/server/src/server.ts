@@ -168,6 +168,7 @@ import * as TailnetIngress from "./tailnet/TailnetIngress.ts";
 import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as DirectTunnelHttp from "./relay/DirectTunnelHttp.ts";
+import * as PairingWords from "./relay/PairingWords.ts";
 import * as RelayHttp from "./relay/RelayHttp.ts";
 import * as IrohHelper from "./iroh/IrohHelper.ts";
 import * as IrohHost from "./iroh/IrohHost.ts";
@@ -541,7 +542,7 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
 // One identity instance, so a direct tunnel advertisement sees the identity that
 // Encrypted Relay creates when it is first turned on.
 const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
-  Layer.provide(IrohHost.layer.pipe(Layer.provide(IrohHelper.layer))),
+  Layer.provideMerge(IrohHost.layer.pipe(Layer.provide(IrohHelper.layer))),
   Layer.provideMerge(TailnetNode.layer),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
@@ -820,7 +821,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.mergeAll(
     HttpApiBuilder.layer(EnvironmentHttpApi).pipe(
       Layer.provide(AuthHttp.layer),
-      Layer.provide(RelayHttp.layer),
+      Layer.provide(RelayHttp.layer.pipe(Layer.provide(PairingWords.layer))),
       Layer.provide(TailnetHttp.layer),
       Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
       Layer.provide(PeerClientPairingHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),

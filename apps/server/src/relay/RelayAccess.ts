@@ -28,6 +28,8 @@ import { type RelayHostState as TransportState, startRelayTransport } from "./tr
 
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
+export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrl: string };
+
 export interface IrohEndpoints {
   readonly address: string;
   readonly addrs: ReadonlyArray<string>;
@@ -41,6 +43,8 @@ export class RelayAccess extends Context.Service<
   {
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     readonly prepare: Effect.Effect<RelayConnectionInfo, RelayPreparationError>;
+    /** Like `prepare`, and also waits until the host answers on the new transport. */
+    readonly prepareIroh: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
     readonly advertisement: Effect.Effect<
@@ -63,6 +67,7 @@ const make = Effect.gen(function* () {
   const isEnabled = (value: ServerSettings) => relayAllowed && value.publicRelayEnabled;
   const status = yield* SubscriptionRef.make<RelayHostStatus>({ state: "off" });
   const irohEndpoints = yield* SubscriptionRef.make<IrohEndpoints | null>(null);
+  const irohState = yield* SubscriptionRef.make<"off" | "starting" | "up" | "down">("off");
   const lock = yield* Semaphore.make(1);
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   let running:
@@ -116,12 +121,14 @@ const make = Effect.gen(function* () {
     if (running?.generation !== generation) return;
     switch (event._tag) {
       case "Relay":
+        yield* SubscriptionRef.set(irohState, event.connected ? "up" : "starting");
         return yield* SubscriptionRef.update(status, (previous) =>
           event.connected ? { ...previous, irohRelayUrl } : withoutIroh(previous),
         );
       case "DirectAddrs":
         return yield* SubscriptionRef.set(irohEndpoints, { address, addrs: event.addrs });
       case "Stopped":
+        yield* SubscriptionRef.set(irohState, "down");
         yield* SubscriptionRef.set(irohEndpoints, null);
         return yield* SubscriptionRef.update(status, withoutIroh);
       case "Duplicate":
@@ -129,6 +136,7 @@ const make = Effect.gen(function* () {
           "Encrypted Relay identity is active on another host; reconnect is stopped.",
         );
         running.stop();
+        yield* SubscriptionRef.set(irohState, "off");
         yield* SubscriptionRef.set(irohEndpoints, null);
         return yield* SubscriptionRef.set(status, {
           state: "superseded",
@@ -150,6 +158,7 @@ const make = Effect.gen(function* () {
       )
         return;
       stop();
+      yield* SubscriptionRef.set(irohState, "off");
       yield* SubscriptionRef.set(irohEndpoints, null);
       if (!isEnabled(value)) return yield* SubscriptionRef.set(status, { state: "off" });
       if (relayUrl === null) return yield* SubscriptionRef.set(status, { state: "invalid-url" });
@@ -164,6 +173,7 @@ const make = Effect.gen(function* () {
         acceptStream: (stream) => ingress.accept(stream, { transport: "relay" }),
         onStatus: (state) => report(state, address, relayUrl, generation),
       });
+      if (irohRelayUrl !== null) yield* SubscriptionRef.set(irohState, "starting");
       const iroh =
         irohRelayUrl === null
           ? undefined
@@ -210,12 +220,8 @@ const make = Effect.gen(function* () {
         if (Option.isNone(result))
           return Effect.fail(new RelayPreparationError({ reason: "unavailable" }));
         const value = result.value;
-        if (
-          value.state === "registered" &&
-          value.relayEndpoint !== undefined &&
-          value.relayUrl !== undefined
-        )
-          return Effect.succeed({ relayEndpoint: value.relayEndpoint, relayUrl: value.relayUrl });
+        const prepared = value.state === "registered" ? relayAdvertisementFrom(value) : null;
+        if (prepared !== null) return Effect.succeed(prepared);
         return Effect.fail(
           new RelayPreparationError({
             reason:
@@ -230,6 +236,22 @@ const make = Effect.gen(function* () {
         orElse: () => Effect.fail(new RelayPreparationError({ reason: "timeout" })),
       }),
     );
+  });
+  const prepareIroh = Effect.gen(function* () {
+    yield* prepare;
+    const state = yield* SubscriptionRef.changes(irohState).pipe(
+      Stream.filter((value) => value !== "starting"),
+      Stream.runHead,
+      Effect.timeoutOrElse({
+        duration: "20 seconds",
+        orElse: () => Effect.fail(new RelayPreparationError({ reason: "timeout" })),
+      }),
+    );
+    const prepared = relayAdvertisementFrom(yield* SubscriptionRef.get(status));
+    const irohRelayUrl = prepared?.irohRelayUrl;
+    if (!Option.contains(state, "up") || prepared === null || irohRelayUrl === undefined)
+      return yield* new RelayPreparationError({ reason: "unavailable" });
+    return { ...prepared, irohRelayUrl };
   });
   const start = Effect.gen(function* () {
     if (started) return;
@@ -262,6 +284,7 @@ const make = Effect.gen(function* () {
   return RelayAccess.of({
     start,
     prepare,
+    prepareIroh,
     status: SubscriptionRef.changes(status),
     advertisements: SubscriptionRef.changes(status).pipe(
       Stream.map(relayAdvertisementFrom),
