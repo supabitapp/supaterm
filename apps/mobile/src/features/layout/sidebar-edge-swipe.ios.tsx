@@ -29,6 +29,7 @@ export function SidebarEdgeSwipe(props: {
     enabled: props.enabled && toggle !== null && layout.variant !== "medium",
     hitSlop: { left: visible ? -RESIZE_GRAB_WIDTH : 0, width: EDGE_SWIPE_WIDTH },
     activeOffsetX: visible ? -10 : 10,
+    failOffsetX: visible ? 10 : -10,
     failOffsetY: [-15, 15],
     runOnJS: true,
     onDeactivate: (event) => {
