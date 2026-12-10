@@ -406,9 +406,13 @@ type ValidatedRelayAdvertisement = ReturnType<typeof validatedRelayAdvertisement
 export function irohRouteOf(
   profile: Pick<BearerConnectionProfile, "irohRelayUrl" | "irohDirectAddrs">,
 ): IrohRoute | null {
-  if (profile.irohRelayUrl === undefined) return null;
+  // A saved marker that does not read as a relay URL is no marker: the route stays on the
+  // legacy transport, which needs nothing from it.
+  const relayUrl =
+    profile.irohRelayUrl === undefined ? null : normalizeIrohRelayUrl(profile.irohRelayUrl);
+  if (relayUrl === null) return null;
   return {
-    relayUrl: profile.irohRelayUrl,
+    relayUrl,
     ...(profile.irohDirectAddrs === undefined ? {} : { directAddrs: profile.irohDirectAddrs }),
   };
 }

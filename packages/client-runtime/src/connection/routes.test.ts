@@ -643,6 +643,13 @@ describe("new transport marker", () => {
       learnRelay({ entry, relayAdvertisement: speaksIroh, ...overrides })!,
     );
 
+  it("reads a saved marker that is not a relay URL as no marker", () => {
+    expect(irohRouteOf({ irohRelayUrl: "not a url", irohDirectAddrs: ["10.0.0.2:7"] })).toBeNull();
+    expect(irohRouteOf({ irohRelayUrl: "https://iroh.example" })).toEqual({
+      relayUrl: "https://iroh.example/",
+    });
+  });
+
   it("marks the paired and the learned relay route alike, changing nothing else about them", () => {
     const routes = learnRelay({ entry, relayAdvertisement: speaksIroh })!;
     expect(iroh(routes)).toEqual([null, { relayUrl: DEFAULT_IROH_RELAY_URL }]);
