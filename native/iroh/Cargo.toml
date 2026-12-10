@@ -48,3 +48,9 @@ codegen-units = 1
 lto = "thin"
 panic = "abort"
 strip = true
+
+# The phone libraries, built by apps/mobile/modules/supaterm-iroh/scripts/build-native.sh.
+[profile.mobile]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
