@@ -116,7 +116,7 @@ export function PairingLinkCreatedDialog({
           </DialogTitle>
           <DialogDescription>
             {kind === "words"
-              ? gt`In the Supaterm desktop app on your other computer, open Add environment and enter these words.`
+              ? gt`In the Supaterm desktop or mobile app on your other device, open Add environment and enter these words.`
               : qrShareable
                 ? gt`Scan the QR code or open the link on your other device to connect.`
                 : gt`Use this one-time link or code on a device that can reach this environment.`}

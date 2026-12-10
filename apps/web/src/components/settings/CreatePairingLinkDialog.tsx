@@ -344,7 +344,7 @@ export function CreatePairingLinkDialog({
           {pairingWordsAvailable ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
               <p className="text-xs leading-5 text-muted-foreground">
-                <T>No way to send a link? Type four words on the other computer instead.</T>
+                <T>No way to send a link? Type four words on the other device instead.</T>
               </p>
               <Button
                 size="xs"
