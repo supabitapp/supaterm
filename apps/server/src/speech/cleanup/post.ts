@@ -1,8 +1,5 @@
 // Ported from Hex (https://github.com/anomalyco/hex), MIT License, Copyright (c) 2026 Christopher Langton.
 
-const EMAIL_HANDLE =
-  /(?<![\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\p{Join_Control}])([A-Za-z]+)\.([A-Za-z]{4,})@([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)/gu;
-
 const MIXED_DOT_EMAIL =
   /([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+)[ \t]+[Aa][Tt][ \t]+([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:(?:\.|[ \t]+[Dd][Oo][Tt][ \t]+)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+)/gu;
 
@@ -473,7 +470,6 @@ const SHORT_ALNUM_EXCLUDED_SUFFIXES =
   );
 
 const WHITESPACE = /\p{White_Space}/u;
-const WHITESPACE_RUN = /\P{White_Space}+/gu;
 const EDGE_WHITESPACE = /^\p{White_Space}+|\p{White_Space}+$/gu;
 const ALPHABETIC = /\p{Alphabetic}/u;
 const ALPHANUMERIC = /[\p{Alphabetic}\p{N}]/u;
@@ -685,39 +681,6 @@ export class CompoundVocabulary {
   }
 }
 
-const isTitleName = (word: string, minChars: number) => {
-  const [first, ...rest] = chars(word);
-  if (first === undefined || !ALPHABETIC.test(first) || !UPPERCASE.test(first)) return false;
-  if (!rest.every((ch) => ALPHABETIC.test(ch) && LOWERCASE.test(ch))) return false;
-  return rest.length + 1 >= minChars;
-};
-
-const editDistance = (left: string, right: string) => {
-  const rightChars = chars(right);
-  let prev = Array.from({ length: rightChars.length + 1 }, (_, index) => index);
-  let curr = Array.from({ length: rightChars.length + 1 }, () => 0);
-  chars(left).forEach((lc, i) => {
-    curr[0] = i + 1;
-    rightChars.forEach((rc, j) => {
-      const cost = lc === rc ? 0 : 1;
-      curr[j + 1] = Math.min(prev[j + 1]! + 1, curr[j]! + 1, prev[j]! + cost);
-    });
-    [prev, curr] = [curr, prev];
-  });
-  return prev[rightChars.length]!;
-};
-
-const matchCase = (template: string, lowerValue: string) => {
-  const templateChars = chars(template);
-  if (templateChars.every((ch) => UPPERCASE.test(ch))) return lowerValue.toUpperCase();
-  const [head, ...tail] = templateChars;
-  if (head !== undefined && UPPERCASE.test(head) && tail.every((ch) => LOWERCASE.test(ch))) {
-    const [first, ...others] = chars(lowerValue);
-    if (first !== undefined) return first.toUpperCase() + others.join("");
-  }
-  return lowerValue;
-};
-
 export const normalizeMixedDotEmails = (text: string) => {
   if (!text.includes(".")) return text;
   let out = "";
@@ -742,44 +705,4 @@ export const normalizeMixedDotEmails = (text: string) => {
     last = end;
   }
   return last === 0 ? text : out + text.slice(last);
-};
-
-export const alignEmailHandles = (text: string) => {
-  if (!text.includes("@")) return text;
-  const tokens = Array.from(text.matchAll(WHITESPACE_RUN), (match) => match[0]);
-  const spokenNames: (readonly [string, string])[] = [];
-  for (let index = 1; index < tokens.length; index++) {
-    const firstRaw = trimStart(tokens[index - 1]!, OPEN_QUOTES_BRACKETS);
-    if (!isTitleName(firstRaw, 3)) continue;
-    const secondTrimmed = trimEnd(tokens[index]!, CLOSE_PUNCT);
-    const secondRaw =
-      secondTrimmed.endsWith("'s") || secondTrimmed.endsWith("’s")
-        ? secondTrimmed.slice(0, -2)
-        : secondTrimmed;
-    if (!isTitleName(secondRaw, 4)) continue;
-    const first = firstRaw.toLowerCase();
-    const second = secondRaw.toLowerCase();
-    if (!spokenNames.some(([f, l]) => f === first && l === second)) {
-      spokenNames.push([first, second]);
-    }
-  }
-  if (spokenNames.length === 0) return text;
-  return text.replace(
-    EMAIL_HANDLE,
-    (whole: string, rawFirst: string, rawLast: string, domain: string) => {
-      const firstLower = rawFirst.toLowerCase();
-      const lastLower = rawLast.toLowerCase();
-      if (spokenNames.some(([f, l]) => f === firstLower && l === lastLower)) return whole;
-      let candidate: string | undefined;
-      for (const [f, l] of spokenNames) {
-        if (f === firstLower && editDistance(lastLower, l) === 1) {
-          if (candidate !== undefined && candidate !== l) return whole;
-          candidate = l;
-        }
-      }
-      return candidate === undefined
-        ? whole
-        : `${rawFirst}.${matchCase(rawLast, candidate)}@${domain}`;
-    },
-  );
 };

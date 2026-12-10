@@ -1,7 +1,7 @@
 // Ported from Hex (https://github.com/anomalyco/hex), MIT License, Copyright (c) 2026 Christopher Langton.
 
 import { describe, expect, it } from "vite-plus/test";
-import { alignEmailHandles, CompoundVocabulary, normalizeMixedDotEmails } from "./post.ts";
+import { CompoundVocabulary, normalizeMixedDotEmails } from "./post.ts";
 
 describe("CompoundVocabulary", () => {
   const saved = (...terms: string[]) => CompoundVocabulary.of(terms);
@@ -62,31 +62,6 @@ describe("CompoundVocabulary", () => {
   });
 });
 
-describe("alignEmailHandles", () => {
-  it.each([
-    [
-      "Hi Elena Morales, I sent the summary to elena.morals@example.com today.",
-      "Hi Elena Morales, I sent the summary to elena.morales@example.com today.",
-    ],
-    [
-      "Ask Jonah Lindqvist at jonah.lindquist@acme.org for the staging credentials.",
-      "Ask Jonah Lindqvist at jonah.lindqvist@acme.org for the staging credentials.",
-    ],
-    [
-      "Hi Clara Lindholm,\n\nPlease copy clara.lindhom@company.io on the thread.",
-      "Hi Clara Lindholm,\n\nPlease copy clara.lindholm@company.io on the thread.",
-    ],
-    ...[
-      "Email Elena Morales at elena.m@example.com.",
-      "Email elena.morals@example.com directly.",
-      "Email Marco Morales at elena.morals@example.com.",
-      "CC Elena Morales and Elena Morals at elena.morals@example.com.",
-    ].map((line) => [line, line]),
-  ])("aligns %j", (heard, written) => {
-    expect(alignEmailHandles(heard)).toBe(written);
-  });
-});
-
 describe("normalizeMixedDotEmails", () => {
   it.each([
     ["Alex.smith at example.com", "alex.smith@example.com"],
@@ -120,15 +95,5 @@ describe("normalizeMixedDotEmails", () => {
     ].map((line) => [line, line]),
   ])("normalizes %j", (heard, written) => {
     expect(normalizeMixedDotEmails(heard)).toBe(written);
-  });
-});
-
-describe("email cleanup", () => {
-  it("normalizes a mixed-dot email and aligns it to the spoken name", () => {
-    expect(
-      alignEmailHandles(
-        normalizeMixedDotEmails("Hi Elena Morales, email Elena.morals at example.com."),
-      ),
-    ).toBe("Hi Elena Morales, email elena.morales@example.com.");
   });
 });

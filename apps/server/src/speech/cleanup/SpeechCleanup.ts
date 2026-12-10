@@ -17,7 +17,7 @@ import type { SpeechTranscriptionOptions } from "@supaterm/contracts";
 import * as ServerConfig from "../../config.ts";
 import { openZipArchive } from "../../zipArchive.ts";
 import { speechRecognitionWords } from "../customWords.ts";
-import { removeSpeechFillerWords } from "../fillerWords.ts";
+import { mentionsCorrectionCue, removeSpeechFillerWords } from "../fillerWords.ts";
 import type { Asr } from "./config.ts";
 import { type CleanupInference, openCleanupInference } from "./inference.ts";
 import { CompoundVocabulary } from "./post.ts";
@@ -84,13 +84,7 @@ type CleanupWords = { readonly spellings: readonly string[]; readonly kept: read
 
 const cleanupWords = (options: SpeechTranscriptionOptions): CleanupWords => {
   const spellings = options.speechCustomWords.map(({ term }) => term);
-  return {
-    spellings,
-    kept: [
-      ...speechRecognitionWords(options.speechHints, spellings),
-      ...(options.speechCorrectionWord?.trim() ? [options.speechCorrectionWord] : []),
-    ],
-  };
+  return { spellings, kept: speechRecognitionWords(options.speechHints, spellings) };
 };
 
 export class SpeechCleanup extends Context.Service<
@@ -114,13 +108,16 @@ const finalizeWith = (tagger: Tagger) =>
     { options, language, modelId }: SpeechCleanupRequest,
   ) {
     if (!options.speechRemoveFillerWords) return text.trim();
-    const cleaned =
-      cleansLanguage(language) && /\S/u.test(text)
-        ? yield* tagger(text, cleanupAsrFamily(modelId), cleanupWords(options))
-        : Option.none<string>();
-    return Option.getOrElse(cleaned, () =>
-      removeSpeechFillerWords(text, language, options.speechCorrectionWord),
-    ).trim();
+    const listed = removeSpeechFillerWords(text, language, options.speechCorrectionWord).trim();
+    // Transcript cleanup reads the person's correction cue, so a transcript that says it keeps it.
+    if (
+      listed === "" ||
+      !cleansLanguage(language) ||
+      mentionsCorrectionCue(text, options.speechCorrectionWord)
+    )
+      return listed;
+    const cleaned = yield* tagger(text, cleanupAsrFamily(modelId), cleanupWords(options));
+    return Option.getOrElse(cleaned, () => listed).trim();
   });
 
 type Loaded = { readonly runtime: CleanupRuntime; readonly inference: CleanupInference };
@@ -268,11 +265,12 @@ const make = Effect.gen(function* () {
     return current;
   };
 
-  const unload = Effect.promise(async () => {
+  // A load still in progress closes its worker when it settles; shutdown does not wait for it.
+  const unload = Effect.sync(() => {
     const current = loading;
     loading = undefined;
     loaded = false;
-    await current?.then((model) => model.inference.close()).catch(() => undefined);
+    void current?.then((model) => model.inference.close()).catch(() => undefined);
   });
 
   const scheduleUnload = Effect.suspend(() =>

@@ -1,9 +1,11 @@
-// @effect-diagnostics nodeBuiltinImport:off - ONNX inference runs on a worker thread outside the Effect runtime.
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - ONNX inference runs on a worker thread outside the Effect runtime.
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeWorkerThreads from "node:worker_threads";
 import { OUTPUTS } from "./config.ts";
+
+const LOAD_TIMEOUT_MS = 30_000;
 
 type FromWorker =
   | { readonly type: "ready" }
@@ -19,6 +21,7 @@ const message = (error) => String((error && error.message) || error);
 (async () => {
   const ort = await import(pathToFileURL(workerData.entry).href);
   ort.env.wasm.numThreads = workerData.threads;
+  ort.env.wasm.wasmPaths = pathToFileURL(workerData.wasmDirectory).href;
   const session = await ort.InferenceSession.create(workerData.model);
   parentPort.postMessage({ type: "ready" });
   parentPort.on("message", async ({ id, ids }) => {
@@ -37,14 +40,10 @@ const message = (error) => String((error && error.message) || error);
 })().catch((error) => parentPort.postMessage({ type: "failed", message: message(error) }));
 `;
 
-// Its threaded runtime loads sibling .mjs and .wasm files as real files, outside Electron's asar.
-const runtimeEntry = () => {
+const runtimeDirectory = () => {
   const packageJson = NodeModule.findPackageJSON("onnxruntime-web", import.meta.url);
   if (!packageJson) throw new Error("The ONNX runtime package is unavailable.");
-  return NodePath.join(NodePath.dirname(packageJson), "dist", "ort.node.min.mjs").replace(
-    /\.asar([\\/])/g,
-    ".asar.unpacked$1",
-  );
+  return NodePath.join(NodePath.dirname(packageJson), "dist");
 };
 
 export type CleanupInference = {
@@ -57,10 +56,13 @@ export function openCleanupInference(
   modelPath: string,
   onExit: () => void,
 ): Promise<CleanupInference> {
+  const directory = runtimeDirectory();
   const worker = new NodeWorkerThreads.Worker(workerSource, {
     eval: true,
     workerData: {
-      entry: runtimeEntry(),
+      entry: NodePath.join(directory, "ort.node.min.mjs"),
+      // Its WASM threads load these as real files, which Electron unpacks beside the asar.
+      wasmDirectory: `${directory.replace(/\.asar([\\/])/g, ".asar.unpacked$1")}${NodePath.sep}`,
       model: modelPath,
       outputs: OUTPUTS,
       threads: Math.min(4, Math.max(1, Math.floor(NodeOS.availableParallelism() / 2))),
@@ -96,9 +98,11 @@ export function openCleanupInference(
     },
   };
   return new Promise((resolve, reject) => {
+    const stalled = setTimeout(() => void worker.terminate(), LOAD_TIMEOUT_MS);
     worker.on("message", (message: FromWorker) => {
       switch (message.type) {
         case "ready":
+          clearTimeout(stalled);
           resolve(inference);
           return;
         case "failed":
@@ -120,6 +124,7 @@ export function openCleanupInference(
       reject(error);
     });
     worker.on("exit", () => {
+      clearTimeout(stalled);
       fail(new Error("The cleanup model stopped."));
       reject(failure);
       onExit();

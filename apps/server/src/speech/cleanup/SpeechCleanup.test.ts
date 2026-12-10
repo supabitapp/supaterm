@@ -16,10 +16,11 @@ const options = {
 const finalize = (
   request: Partial<SpeechCleanup.SpeechCleanupRequest>,
   answer: Option.Option<string> = Option.some("So we ship it."),
+  text = ` ${said} `,
 ) => {
   const asked: Array<{ asr: string; words: object }> = [];
   return SpeechCleanup.SpeechCleanup.use((cleanup) =>
-    cleanup.finalize(` ${said} `, { options, language: "en", modelId: undefined, ...request }),
+    cleanup.finalize(text, { options, language: "en", modelId: undefined, ...request }),
   ).pipe(
     Effect.map((text) => ({ text, asked })),
     Effect.provide(
@@ -42,7 +43,7 @@ it.effect("cleans English with the tagger, keeping the person's words", () =>
     expect(asked).toEqual([
       {
         asr: "parakeet",
-        words: { spellings: ["kubectl"], kept: ["Supaterm", "kubectl", "scratch that"] },
+        words: { spellings: ["kubectl"], kept: ["Supaterm", "kubectl"] },
       },
     ]);
     expect((yield* finalize({ language: "en-GB", modelId: "x/Qwen3-ASR" })).asked[0]?.asr).toBe(
@@ -65,6 +66,20 @@ it.effect(
       const { asked } = yield* finalize({ language: undefined });
       expect(asked).toEqual([]);
     }),
+);
+
+it.effect("keeps word lists for a transcript of fillers or one that says the correction cue", () =>
+  Effect.gen(function* () {
+    for (const [heard, written] of [
+      ["um", ""],
+      ["Monday, scratch that, Tuesday", "Monday, scratch that, Tuesday"],
+      ["Monday, Scratch  that, uh, Tuesday", "Monday, Scratch that, Tuesday"],
+    ] as const) {
+      const { text, asked } = yield* finalize({}, undefined, heard);
+      expect(text).toBe(written);
+      expect(asked).toEqual([]);
+    }
+  }),
 );
 
 it.effect("leaves the transcript as heard when filler removal is off", () =>

@@ -72,7 +72,7 @@ const DEFAULT_DECODE = {
   keepBias: 0.2,
   minSpanProb: 0.5,
   minPunctEditProb: 0.95,
-  minNonseamPunctEditProb: 0.85,
+  minNonseamPunctEditProb: Math.fround(0.85),
   minCaseEditProb: 0.95,
   deleteOpeners: false,
   useItn: true,
@@ -83,8 +83,10 @@ const decodeSettings = (json: typeof DecodeJson.Type | undefined): DecodeSetting
   keepBias: json?.keep_bias ?? DEFAULT_DECODE.keepBias,
   minSpanProb: json?.min_span_prob ?? DEFAULT_DECODE.minSpanProb,
   minPunctEditProb: json?.min_punct_edit_prob ?? DEFAULT_DECODE.minPunctEditProb,
-  minNonseamPunctEditProb:
+  // The source decoder reads this threshold and the punctuation readout as f32.
+  minNonseamPunctEditProb: Math.fround(
     json?.min_nonseam_punct_edit_prob ?? DEFAULT_DECODE.minNonseamPunctEditProb,
+  ),
   minCaseEditProb: json?.min_case_edit_prob ?? DEFAULT_DECODE.minCaseEditProb,
   deleteOpeners: json?.delete_openers ?? DEFAULT_DECODE.deleteOpeners,
   useItn: json?.use_itn ?? DEFAULT_DECODE.useItn,
@@ -110,7 +112,7 @@ export function parseRuntimeConfig(json: string) {
     maxSeqLen: runtime.max_seq_len,
     prefixTokens: runtime.prefix_tokens ?? false,
     actionCrf: runtime.action_crf,
-    punctPair: runtime.punct_pair,
+    punctPair: { weight: weight.map((row) => row.map(Math.fround)), bias: bias.map(Math.fround) },
     decode: (asr: Asr) => (byAsr[asr] ? decodeSettings(byAsr[asr]) : base),
   };
 }

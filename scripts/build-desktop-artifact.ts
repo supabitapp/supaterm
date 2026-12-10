@@ -42,7 +42,6 @@ import {
 import { getDefaultBuildArch } from "./lib/build-target-arch.ts";
 import {
   findInlinedExternalPackages,
-  ONNX_RUNTIME_DIST_FILES,
   readInstalledPackages,
   selectCliRuntimeExternalDependencies,
 } from "./lib/cli-external-packages.ts";
@@ -1026,10 +1025,9 @@ const ONNX_RUNTIME_UNUSED_FILES = [
   "**/node_modules/onnxruntime-web/lib/**/*",
 ] as const;
 export const ONNX_RUNTIME_EXCLUSIONS = ONNX_RUNTIME_UNUSED_FILES.map((glob) => `!${glob}`);
-// Its worker threads import these by path, which Electron's asar redirect does not reach.
+// The WASM runtime's threads load these by path, outside Electron's asar.
 export const ONNX_RUNTIME_UNPACK_GLOBS = [
-  `**/node_modules/onnxruntime-web/dist/{${ONNX_RUNTIME_DIST_FILES.join(",")}}`,
-  "**/node_modules/onnxruntime-common/**/*",
+  "**/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}",
 ] as const;
 export const MAC_FILE_EXCLUSIONS = [
   ...NODE_PTY_WINDOWS_EXCLUSIONS,

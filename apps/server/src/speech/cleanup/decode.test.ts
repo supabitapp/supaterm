@@ -89,7 +89,7 @@ describe("runtime config", () => {
     const json = JSON.parse(fixture());
     json.punct_pair.weight = [[1]];
     expect(() => parseRuntimeConfig(JSON.stringify(json))).toThrow();
-    expect(config().decode("qwen3").minNonseamPunctEditProb).toBe(0.85);
+    expect(config().decode("qwen3").minNonseamPunctEditProb).toBe(Math.fround(0.85));
     expect(() => parseRuntimeConfig(fixture({}, { min_nonseam_punct_edit_prob: 1.1 }))).toThrow();
   });
 });
