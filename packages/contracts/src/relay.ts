@@ -45,7 +45,7 @@ export const IrohRelayUrl = Schema.String.check(
   }),
 );
 
-const MAX_IROH_DIRECT_ADDRS = 16;
+export const MAX_IROH_DIRECT_ADDRS = 16;
 
 /** Socket addresses a host can be reached at directly, such as `192.168.1.20:3773`. */
 export const IrohDirectAddrs = Schema.Array(Schema.String.check(Schema.isMaxLength(64))).check(
