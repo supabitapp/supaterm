@@ -10,6 +10,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useUsage } from "../state/usage";
 import { publishUsageSpending } from "./publishUsageSpending";
+import { refreshableEnvironmentsAtom } from "./useSubscriptionUsage";
 import { usageWidgetWindowAtom } from "./usageSpendingRefresh";
 import { buildUsageSpendingSnapshot, type UsageSpendingSnapshot } from "./usageSpendingSnapshot";
 import { useUsageSpendingWidgetInstalled } from "./widgetPresence";
@@ -26,7 +27,9 @@ function UsageSpendingPublisher() {
   } = useAppearancePreferences();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const window = useAtomValue(usageWidgetWindowAtom);
-  const { merged, selectedEnvironments } = useUsage(window);
+  // Like the refresh worker, wait for a loaded thread list before asking for a usage scan.
+  const ready = useAtomValue(refreshableEnvironmentsAtom).length > 0;
+  const { merged, selectedEnvironments, isPending } = useUsage(window, null, ready);
   const readAt = selectedEnvironments.flatMap((environment) =>
     environment.summary === null ? [] : [Date.parse(environment.summary.readAt)],
   );
@@ -44,7 +47,7 @@ function UsageSpendingPublisher() {
   const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes spending and theme to the native home screen widgets
   useEffect(() => {
-    if (!catalog.isReady || !appearanceReady) return;
+    if (!catalog.isReady || !appearanceReady || isPending) return;
     void Promise.resolve()
       .then(() =>
         publishUsageSpending({
@@ -58,6 +61,7 @@ function UsageSpendingPublisher() {
   }, [
     catalog.isReady,
     appearanceReady,
+    isPending,
     snapshot,
     themeMode,
     themeVariablesByAppearance,

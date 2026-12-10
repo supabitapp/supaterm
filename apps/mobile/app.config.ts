@@ -216,6 +216,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
             "accessoryRectangular",
             "accessoryInline",
           ],
+          initialLayout: "./src/widgets/Spending.tsx",
         },
         android: {
           minWidth: 180,
@@ -234,6 +235,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
         description: "Daily spending across the last 90 days.",
         ios: {
           supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "systemExtraLarge"],
+          initialLayout: "./src/widgets/UsageHeatmap.tsx",
         },
         android: {
           minWidth: 250,

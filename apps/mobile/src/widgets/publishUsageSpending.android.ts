@@ -10,10 +10,11 @@ export async function publishUsageSpending(snapshot: UsageSpendingSnapshot) {
     openOnWidgetTap("Spending", snapshot.url),
     openOnWidgetTap("UsageHeatmap", snapshot.url),
   ]);
-  spending.updateSnapshot(snapshot);
-  heatmap.updateSnapshot(snapshot);
+  const { heatmap: heatmapSummary, periods, ...shared } = snapshot;
+  spending.updateSnapshot({ ...shared, periods });
   // Android lacks timelines; an alarm re-renders Spending at midnight so today's total goes stale.
   requireOptionalNativeModule<{ schedule: (name: string, deadlines: number[]) => void }>(
     "SupatermWidgetExpiry",
   )?.schedule("Spending", [snapshot.expiresAt]);
+  heatmap.updateSnapshot({ ...shared, heatmap: heatmapSummary });
 }

@@ -7,7 +7,7 @@ export async function publishUsageSpending(snapshot: UsageSpendingSnapshot) {
     import("./Spending"),
     import("./UsageHeatmap"),
   ]);
-  const timeline = usageSpendingTimeline(snapshot, Date.now());
-  spending.updateTimeline(timeline);
-  heatmap.updateTimeline(timeline.slice(0, 1));
+  const { heatmap: heatmapSummary, periods, ...shared } = snapshot;
+  spending.updateTimeline(usageSpendingTimeline({ ...shared, periods }, Date.now()));
+  heatmap.updateTimeline([{ date: new Date(), props: { ...shared, heatmap: heatmapSummary } }]);
 }

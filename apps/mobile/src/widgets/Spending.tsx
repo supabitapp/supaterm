@@ -58,9 +58,15 @@ function Spending(
   const shown = stale ? undefined : period;
   const container = [
     ...(props.url ? [widgetURL(props.url)] : []),
-    ...(palette
-      ? [containerBackground(palette.background, "widget"), environment("colorScheme", appearance)]
-      : []),
+    ...(palette ? [environment("colorScheme", appearance)] : []),
+    ...(accessory
+      ? []
+      : [
+          containerBackground(
+            palette?.background ?? { type: "hierarchical", style: "quinary" },
+            "widget",
+          ),
+        ]),
   ];
 
   if (family === "accessoryInline") {

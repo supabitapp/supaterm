@@ -51,9 +51,11 @@ function UsageHeatmap(
   const firstWeek = heatmap ? heatmap.weeks.length - weeks.length : 0;
   const container = [
     ...(props.url ? [widgetURL(props.url)] : []),
-    ...(palette
-      ? [containerBackground(palette.background, "widget"), environment("colorScheme", appearance)]
-      : []),
+    ...(palette ? [environment("colorScheme", appearance)] : []),
+    containerBackground(
+      palette?.background ?? { type: "hierarchical", style: "quinary" },
+      "widget",
+    ),
   ];
   const text = (
     value: string,
