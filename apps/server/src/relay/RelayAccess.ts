@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as IrohIngress from "../iroh/IrohIngress.ts";
 import * as IrohNode from "../iroh/IrohNode.ts";
+import { irohRelayOf } from "../iroh/IrohRelay.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
@@ -35,7 +36,9 @@ export class RelayAccess extends Context.Service<
     readonly prepare: Effect.Effect<RelayConnectionInfo, RelayPreparationError>;
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
-    readonly advertisement: Effect.Effect<Pick<RelayHostStatus, "relayEndpoint" | "relayUrl">>;
+    readonly advertisement: Effect.Effect<
+      Pick<RelayHostStatus, "relayEndpoint" | "relayUrl" | "irohRelayUrl">
+    >;
     /**
      * Puts a pairing link behind a one-time code for as long as the stream is read, so another
      * device can fetch the link by typing the code. The code is taken back while the relay is off.
@@ -58,7 +61,13 @@ const make = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   let running:
-    | { readonly relayUrl: string; readonly generation: object; readonly stop: () => void }
+    | {
+        readonly address: string;
+        readonly relayUrl: string;
+        readonly irohRelayUrl: string | undefined;
+        readonly generation: object;
+        readonly stop: () => void;
+      }
     | undefined;
   let irohEndpoint: IrohIngress.IrohIngressEndpoint | undefined;
   let started = false;
@@ -69,18 +78,24 @@ const make = Effect.gen(function* () {
     running = undefined;
     previous?.stop();
   };
-  const report = (state: TransportState, address: string, relayUrl: string, generation: object) => {
+  const advertised = (current: NonNullable<typeof running>) => ({
+    relayEndpoint: current.address,
+    relayUrl: current.relayUrl,
+    ...(current.irohRelayUrl === undefined ? {} : { irohRelayUrl: current.irohRelayUrl }),
+  });
+  const report = (state: TransportState, generation: object) => {
     if (state === "stopped") return;
     runFork(
       Effect.gen(function* () {
-        if (running?.generation !== generation) return;
+        const current = running;
+        if (current?.generation !== generation) return;
         if (state === "registered")
-          yield* Effect.logInfo("Encrypted Relay registered", { relayUrl });
+          yield* Effect.logInfo("Encrypted Relay registered", { relayUrl: current.relayUrl });
         if (state === "superseded")
           yield* Effect.logWarning(
             "Encrypted Relay identity is active on another host; reconnect is stopped.",
           );
-        yield* SubscriptionRef.set(status, { state, relayEndpoint: address, relayUrl });
+        yield* SubscriptionRef.set(status, { state, ...advertised(current) });
       }).pipe(lock.withPermit),
     );
   };
@@ -91,7 +106,20 @@ const make = Effect.gen(function* () {
       if (disposed) return yield* new RelayPreparationError({ reason: "unavailable" });
       const value = yield* settings.getSettings;
       const relayUrl = isEnabled(value) ? normalizeRelayServerUrl(value.publicRelayUrl) : null;
-      if (running !== undefined && running.relayUrl === relayUrl) return;
+      // Without the ingress no iroh connection could reach this server, so it is not advertised.
+      const irohRelayUrl =
+        irohEndpoint === undefined
+          ? undefined
+          : Option.getOrUndefined(irohRelayOf(value, relayAllowed));
+      if (running !== undefined && running.relayUrl === relayUrl) {
+        if (running.irohRelayUrl === irohRelayUrl) return;
+        const current = { ...running, irohRelayUrl };
+        running = current;
+        return yield* SubscriptionRef.update(status, ({ state }) => ({
+          state,
+          ...advertised(current),
+        }));
+      }
       stop();
       if (!isEnabled(value)) return yield* quiet("off");
       if (relayUrl === null) return yield* quiet("invalid-url");
@@ -99,16 +127,19 @@ const make = Effect.gen(function* () {
       if (!activate && Option.isNone(existing)) return yield* quiet("idle");
       const { secret, address } = Option.isSome(existing) ? existing.value : yield* identity.get;
       const generation = {};
-      running = {
+      const current = {
+        address,
         relayUrl,
+        irohRelayUrl,
         generation,
         stop: startRelayTransport({
           secret,
           relayUrl,
           acceptStream: (stream) => ingress.accept(stream, { transport: "relay" }),
-          onStatus: (state) => report(state, address, relayUrl, generation),
+          onStatus: (state) => report(state, generation),
         }),
       };
+      running = current;
       if (irohEndpoint !== undefined) {
         yield* iroh.serve({
           secret,
@@ -116,7 +147,7 @@ const make = Effect.gen(function* () {
           ingressSecret: irohEndpoint.secret,
         });
       }
-      yield* SubscriptionRef.set(status, { state: "connecting", relayEndpoint: address, relayUrl });
+      yield* SubscriptionRef.set(status, { state: "connecting", ...advertised(current) });
     },
     lock.withPermit,
     Effect.mapError((cause) =>
@@ -174,7 +205,7 @@ const make = Effect.gen(function* () {
         yield* quiet("off");
       }).pipe(lock.withPermit),
     );
-    if (iroh.configured) {
+    if (iroh.available) {
       irohEndpoint = yield* irohIngress.open.pipe(
         Effect.tapError((error) => Effect.logWarning("The iroh ingress could not open", { error })),
         Effect.orElseSucceed(() => undefined),

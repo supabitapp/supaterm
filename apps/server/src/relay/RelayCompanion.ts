@@ -13,6 +13,7 @@ import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { openLoopbackRelay } from "@supaterm/shared/relay/tunnelNode";
 import * as IrohNode from "../iroh/IrohNode.ts";
+import { openDualRelay } from "./DualRelay.ts";
 
 export class RelayCompanionError extends Schema.TaggedError<RelayCompanionError>()(
   "RelayCompanionError",
@@ -44,8 +45,8 @@ export class RelayCompanion extends Context.Service<
     ) => Effect.Effect<string, RelayCompanionError>;
     readonly close: (address: string, owner: string) => Effect.Effect<void, RelayCompanionError>;
     readonly session: Effect.Effect<RelayCompanionSession, never, Scope.Scope>;
-    /** Whether a session can look pairing codes up, which needs iroh. */
-    readonly claimsCodes: boolean;
+    /** Whether a session can look pairing codes up now, which needs iroh. */
+    readonly claimsCodes: Effect.Effect<boolean>;
   }
 >()("supaterm/relay/RelayCompanion") {}
 
@@ -55,40 +56,65 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
     Effect.gen(function* () {
       const iroh = Option.filter(
         yield* Effect.serviceOption(IrohNode.IrohNode),
-        (node) => node.configured,
+        (node) => node.available,
       );
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
-      const openIroh = Effect.fn("RelayCompanion.openIroh")(function* (
-        node: IrohNode.IrohNode["Service"],
+      const hints = new Map<string, string | null>();
+      const openRelay = (
         address: string,
+        relayUrl: string,
+        directUrls: () => ReadonlyArray<string>,
+        onVia: (via: TunnelVia | undefined) => void,
+        authority?: string,
+      ) =>
+        openLoopbackRelay(address, {
+          relayUrl,
+          directUrls,
+          onVia,
+          ...(authority === undefined ? {} : { authority }),
+          randomBytes: NodeCrypto.randomBytes,
+          createSocket: (url) => new WebSocket(url),
+        });
+      const openIroh = async (
+        node: IrohNode.IrohNode["Service"],
+        target: IrohNode.IrohTarget,
         report: (via: TunnelVia | undefined) => void,
-      ) {
-        const publicKey = parseRelayAddress(address);
-        if (publicKey === null) {
-          return yield* new RelayCompanionError({
-            operation: "open",
-            cause: "Not a relay address",
-          });
-        }
-        const scope = yield* Scope.make();
+      ) => {
+        const scope = await runPromise(Scope.make());
         const close = () => runPromise(Scope.close(scope, Exit.void));
-        const origin = yield* node.open(Buffer.from(publicKey).toString("hex"), report).pipe(
-          Scope.provide(scope),
-          Effect.onError(() => Scope.close(scope, Exit.void)),
-        );
-        return { origin, close };
-      });
+        try {
+          const gateway = await runPromise(node.open(target, report).pipe(Scope.provide(scope)));
+          return { port: gateway.port, close };
+        } catch (error) {
+          await close();
+          throw error;
+        }
+      };
       const pool = createLoopbackRelayPool({
         limit: 64,
-        open: (address, relayUrl, directUrls, report) =>
-          Option.isSome(iroh)
-            ? runPromise(openIroh(iroh.value, address, report))
-            : openLoopbackRelay(address, {
-                relayUrl,
-                directUrls,
-                randomBytes: NodeCrypto.randomBytes,
-                createSocket: (url) => new WebSocket(url),
-              }),
+        open: async (address, relayUrl, directUrls, report) => {
+          const publicKey = parseRelayAddress(address);
+          if (Option.isNone(iroh) || publicKey === null || !(await runPromise(iroh.value.on)))
+            return openRelay(address, relayUrl, directUrls, report);
+          const endpointId = Buffer.from(publicKey).toString("hex");
+          return openDualRelay({
+            relay: (authority, onVia) => openRelay(address, relayUrl, directUrls, onVia, authority),
+            iroh: (irohRelayUrl, authority, onVia) =>
+              openIroh(iroh.value, { endpointId, relayUrl: irohRelayUrl, authority }, onVia),
+            remembered: hints.get(endpointId),
+            remember: (hint) => hints.set(endpointId, hint),
+            report,
+            onCarrier: (carrier) =>
+              void runPromise(
+                Effect.logInfo(
+                  carrier === "iroh"
+                    ? "Reaching a host over iroh"
+                    : "Reaching a host over the relay",
+                  { endpointId },
+                ),
+              ),
+          });
+        },
       });
       yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));
       const open = Effect.fn("RelayCompanion.open")(
@@ -120,7 +146,15 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
           }),
         } satisfies RelayCompanionSession;
       });
-      return RelayCompanion.of({ open, close, session, claimsCodes: Option.isSome(iroh) });
+      return RelayCompanion.of({
+        open,
+        close,
+        session,
+        claimsCodes: Option.match(iroh, {
+          onNone: () => Effect.succeed(false),
+          onSome: (node) => node.on,
+        }),
+      });
     }),
   );
 }

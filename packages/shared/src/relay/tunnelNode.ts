@@ -117,7 +117,7 @@ export class TunnelSocket extends NodeStream.Duplex {
   }
 }
 
-async function listenLoopbackTunnel(open: () => Promise<TunnelStream>) {
+async function listenLoopbackTunnel(open: () => Promise<TunnelStream>, authority?: string) {
   const sockets = new Set<NodeNet.Socket>();
   let port = 0;
   const pipe = (socket: NodeNet.Socket, guard: HttpHostGuard, head: Buffer) => {
@@ -149,8 +149,7 @@ async function listenLoopbackTunnel(open: () => Promise<TunnelStream>) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
     socket.on("error", () => socket.destroy());
-    const expected = `127.0.0.1:${port}`;
-    const guard = new HttpHostGuard(expected);
+    const guard = new HttpHostGuard(authority ?? `127.0.0.1:${port}`);
     let started = false;
     socket.once("end", () => {
       if (!started) socket.destroy();
@@ -183,11 +182,14 @@ async function listenLoopbackTunnel(open: () => Promise<TunnelStream>) {
 
 export async function openLoopbackRelay(
   address: string,
-  options: TunnelConnectorOptions,
+  options: TunnelConnectorOptions & {
+    /** The Host clients name, when they reach this listener through another address. */
+    readonly authority?: string;
+  },
 ): Promise<LoopbackRelay> {
   const connector = createTunnelConnector(address, options);
   try {
-    const listener = await listenLoopbackTunnel(() => connector.open());
+    const listener = await listenLoopbackTunnel(() => connector.open(), options.authority);
     return {
       origin: listener.origin,
       close: async () => {

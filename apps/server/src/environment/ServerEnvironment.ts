@@ -18,7 +18,6 @@ import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { resolveServerInstallation } from "../cli/invocation.ts";
-import { isConfigured as isIrohConfigured } from "../iroh/IrohNode.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { resolveServerSelfUpdateCapability } from "../service/selfUpdate.ts";
 import { resolveServiceLauncherMode } from "../service/serviceLauncherClient.ts";
@@ -191,7 +190,6 @@ export const make = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const identity = yield* ServerEnvironmentIdentity;
   const hostPlatform = yield* HostProcess.Platform;
-  const pairingWords = isIrohConfigured(yield* HostProcess.Environment);
   const hostArchitecture = yield* HostProcess.Architecture;
   const hostLibc = hostPlatform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
   const environmentId = yield* identity.getEnvironmentId;
@@ -277,7 +275,6 @@ export const make = Effect.gen(function* () {
       runScopedThreadWait: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
-      ...(pairingWords ? { pairingWords: true } : {}),
       shellThreadFamilies: true,
       shellOlderDone: true,
       htmlPreviewTheme: true,

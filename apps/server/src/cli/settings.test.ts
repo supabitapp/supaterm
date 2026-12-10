@@ -130,6 +130,24 @@ describe("supaterm settings", () => {
         ]),
       );
       assert.include(String(failure), "Invalid value for publicRelayUrl");
+
+      for (const accepted of ["https://iroh.example", ""]) {
+        yield* runCli(["settings", "set", "irohRelayUrl", accepted, "--base-dir", baseDir]);
+        assert.equal(
+          yield* captureStdout(runCli(["settings", "get", "irohRelayUrl", "--base-dir", baseDir])),
+          JSON.stringify(accepted),
+        );
+      }
+      for (const rejected of ["wss://iroh.example", "https://iroh.example/path"]) {
+        assert.include(
+          String(
+            yield* Effect.flip(
+              runCli(["settings", "set", "irohRelayUrl", rejected, "--base-dir", baseDir]),
+            ),
+          ),
+          "Invalid value for irohRelayUrl",
+        );
+      }
     }),
   );
 

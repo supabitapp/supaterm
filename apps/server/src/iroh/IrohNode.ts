@@ -1,6 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - holds the loopback listeners clients reach the helper through.
+// @effect-diagnostics nodeBuiltinImport:off - names each thing the helper holds with a random id.
 import * as NodeCrypto from "node:crypto";
-import * as NodeNet from "node:net";
 import { PairingCodeClaimFailure, type PairingCodeStatus } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
@@ -23,6 +22,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { helperEnvironment } from "../process/helperEnvironment.ts";
 import * as IrohBinary from "./IrohBinary.ts";
+import { IrohRelay } from "./IrohRelay.ts";
 import {
   type HelperClaimStatus,
   HelperCommand,
@@ -31,7 +31,6 @@ import {
 } from "./protocol.ts";
 
 const RELAY_QUIC_PORT = 7842;
-const OPEN_TIMEOUT = Duration.seconds(15);
 // The helper gives up on its own first: ten seconds to find the device, thirty to prove the code.
 const CLAIM_TIMEOUT = Duration.seconds(60);
 const MAX_RESTART_DELAY_MS = 60_000;
@@ -42,11 +41,12 @@ export interface IrohHostConfig {
   readonly ingressSecret: string;
 }
 
-export class IrohGatewayError extends Schema.TaggedError<IrohGatewayError>()("IrohGatewayError", {
-  reason: Schema.Literals(["not-configured", "helper-missing", "listen", "timeout"]),
-}) {
+export class IrohGatewayError extends Schema.TaggedError<IrohGatewayError>()(
+  "IrohGatewayError",
+  {},
+) {
   override get message(): string {
-    return "The iroh gateway could not open.";
+    return "iroh is off on this machine.";
   }
 }
 
@@ -62,73 +62,23 @@ class HelperExited extends Schema.TaggedError<HelperExited>()("HelperExited", {
   message: Schema.String,
 }) {}
 
-interface Gateway {
+export interface IrohTarget {
   readonly endpointId: string;
-  readonly front: Front;
-  readonly ready: Deferred.Deferred<void>;
+  /** The relay the host answers on, which need not be this machine's own. */
+  readonly relayUrl: string;
+  /** The Host a client names when it connects through the gateway. */
+  readonly authority: string;
+}
+
+export interface IrohGateway {
+  /** The loopback port that reaches the host now, or nothing while the helper is down. */
+  readonly port: () => number | undefined;
+}
+
+interface Gateway extends IrohTarget {
+  forwardTo: number | undefined;
   readonly report: (via: TunnelVia | undefined) => void;
 }
-
-interface Front {
-  readonly authority: string;
-  /** Where the helper listens now, or nowhere while it is down. */
-  forwardTo: number | undefined;
-}
-
-/**
- * A loopback listener that hands each connection to the helper's own. Clients keep the address
- * they were given while the helper restarts, so no other program can take it in between, and a
- * connection made while the helper is down is closed instead of reaching one.
- */
-const openFront = Effect.acquireRelease(
-  Effect.callback<
-    {
-      readonly front: Front;
-      readonly server: NodeNet.Server;
-      readonly sockets: Set<NodeNet.Socket>;
-    },
-    IrohGatewayError
-  >((resume) => {
-    const sockets = new Set<NodeNet.Socket>();
-    const front: Front = { authority: "", forwardTo: undefined };
-    const server = NodeNet.createServer({ allowHalfOpen: true, noDelay: true }, (client) => {
-      if (front.forwardTo === undefined) return client.destroy();
-      const helper = NodeNet.connect({
-        port: front.forwardTo,
-        host: "127.0.0.1",
-        allowHalfOpen: true,
-        noDelay: true,
-      });
-      for (const socket of [client, helper]) {
-        sockets.add(socket);
-        socket.on("error", () => undefined);
-        socket.once("close", () => {
-          sockets.delete(socket);
-          client.destroy();
-          helper.destroy();
-        });
-      }
-      client.pipe(helper);
-      helper.pipe(client);
-    });
-    server.once("error", () => resume(Effect.fail(new IrohGatewayError({ reason: "listen" }))));
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as NodeNet.AddressInfo;
-      resume(
-        Effect.succeed({
-          front: Object.assign(front, { authority: `127.0.0.1:${port}` }),
-          server,
-          sockets,
-        }),
-      );
-    });
-  }),
-  ({ server, sockets }) =>
-    Effect.sync(() => {
-      server.close();
-      for (const socket of sockets) socket.destroy();
-    }),
-).pipe(Effect.map(({ front }) => front));
 
 interface Offer {
   readonly payload: string;
@@ -143,23 +93,24 @@ interface Claim {
 
 const UNAVAILABLE: PairingCodeStatus = { state: "ended", reason: "unavailable" };
 
-/** Whether this process is set up to reach other machines over iroh. */
-export const isConfigured = (environment: {
-  readonly SUPATERM_IROH_RELAY_URL?: string | undefined;
-}) => Boolean(environment.SUPATERM_IROH_RELAY_URL);
-
 export class IrohNode extends Context.Service<
   IrohNode,
   {
-    readonly configured: boolean;
+    /** Whether this machine has the helper. A relay still has to be set before anything connects. */
+    readonly available: boolean;
+    /** Whether this machine reaches others over iroh now: it has the helper and a relay is set. */
+    readonly on: Effect.Effect<boolean>;
     /** Accepts connections for this identity and hands them to the ingress. */
     readonly serve: (host: IrohHostConfig) => Effect.Effect<void>;
     readonly unserve: Effect.Effect<void>;
-    /** Opens a loopback origin that reaches the host with this endpoint id, until the scope closes. */
+    /**
+     * Keeps a path to `target` open until the scope closes, and reports how it is connected. The
+     * helper checks each connection names `target.authority`, so the caller owns that address.
+     */
     readonly open: (
-      endpointId: string,
+      target: IrohTarget,
       report: (via: TunnelVia | undefined) => void,
-    ) => Effect.Effect<string, IrohGatewayError, Scope.Scope>;
+    ) => Effect.Effect<IrohGateway, IrohGatewayError, Scope.Scope>;
     /**
      * Puts `payload` behind a one-time code for as long as the stream is read. It reports the
      * code once another device can find it, then how the code ended.
@@ -171,10 +122,11 @@ export class IrohNode extends Context.Service<
 >()("supaterm/iroh/IrohNode") {}
 
 const off = IrohNode.of({
-  configured: false,
+  available: false,
+  on: Effect.succeed(false),
   serve: constant(Effect.void),
   unserve: Effect.void,
-  open: constant(Effect.fail(new IrohGatewayError({ reason: "not-configured" }))),
+  open: constant(Effect.fail(new IrohGatewayError())),
   offer: constant(Stream.make(UNAVAILABLE)),
   claim: constant(Effect.fail(new IrohClaimError({ reason: "unavailable" }))),
 });
@@ -195,8 +147,9 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const environment = yield* HostProcess.Environment;
   const scope = yield* Effect.scope;
-  const relayUrl = environment.SUPATERM_IROH_RELAY_URL;
-  if (!relayUrl) return off;
+  const relay = yield* IrohRelay;
+  const executable = yield* binary.resolve;
+  if (Option.isNone(executable)) return off;
   const direct = environment.SUPATERM_IROH_DIRECT !== "0";
   const verbose = environment.SUPATERM_IROH_VERBOSE === "1";
 
@@ -216,8 +169,8 @@ export const make = Effect.gen(function* () {
     type: "open",
     id,
     endpointId: gateway.endpointId,
-    relayUrl,
-    authority: gateway.front.authority,
+    relayUrl: gateway.relayUrl,
+    authority: gateway.authority,
   });
   const offerCommand = (id: string, offer: Offer): HelperCommand => ({
     version: IROH_PROTOCOL_VERSION,
@@ -255,6 +208,7 @@ export const make = Effect.gen(function* () {
 
   const runOnce = Effect.fn("IrohNode.runOnce")(function* (
     executable: string,
+    relayUrl: string,
     hostConfig: Option.Option<IrohHostConfig>,
     onRunning: Effect.Effect<void>,
   ) {
@@ -286,7 +240,7 @@ export const make = Effect.gen(function* () {
       Effect.sync(() => {
         write = undefined;
         for (const gateway of gateways.values()) {
-          gateway.front.forwardTo = undefined;
+          gateway.forwardTo = undefined;
           gateway.report(undefined);
         }
       }).pipe(lock.withPermit),
@@ -350,8 +304,7 @@ export const make = Effect.gen(function* () {
             case "listening": {
               const origin = event.gateway.origin;
               return Effect.sync(() => {
-                gateway.front.forwardTo = Number(new URL(origin).port);
-                Deferred.doneUnsafe(gateway.ready, Effect.void);
+                gateway.forwardTo = Number(new URL(origin).port);
               });
             }
             case "connected": {
@@ -361,7 +314,7 @@ export const make = Effect.gen(function* () {
             case "disconnected":
               return Effect.sync(() => gateway.report(undefined));
             case "closed":
-              gateway.front.forwardTo = undefined;
+              gateway.forwardTo = undefined;
               return Effect.logWarning("iroh gateway closed while it was still in use");
           }
         }
@@ -405,23 +358,37 @@ export const make = Effect.gen(function* () {
     return yield* Effect.raceFirst(events, exited);
   }, Effect.scoped);
 
+  const endOffers = Effect.gen(function* () {
+    for (const offer of offers.values()) {
+      if (offer.ended) continue;
+      offer.ended = true;
+      yield* Queue.offer(offer.statuses, UNAVAILABLE);
+    }
+  }).pipe(lock.withPermit);
+
   const supervise = Effect.gen(function* () {
     let attempt = 0;
     while (true) {
-      const executable = yield* binary.resolve;
-      if (Option.isNone(executable)) {
-        yield* Effect.logWarning("The iroh helper is missing, so iroh connections stay off.");
-        return yield* Effect.never;
+      const home = yield* SubscriptionRef.get(relay.url);
+      if (Option.isNone(home)) {
+        yield* endOffers;
+        yield* SubscriptionRef.changes(relay.url).pipe(
+          Stream.filter(Option.isSome),
+          Stream.runHead,
+        );
+        continue;
       }
       const current = yield* SubscriptionRef.get(host);
-      const reconfigured = SubscriptionRef.changes(host).pipe(
-        Stream.filter((next) => !sameHost(next, current)),
-        Stream.runHead,
-        Effect.as(Option.none<HelperExited>()),
-      );
+      const reconfigured = Stream.merge(
+        SubscriptionRef.changes(host).pipe(Stream.filter((next) => !sameHost(next, current))),
+        SubscriptionRef.changes(relay.url).pipe(
+          Stream.filter((next) => Option.getOrNull(next) !== home.value),
+        ),
+      ).pipe(Stream.runHead, Effect.as(Option.none<HelperExited>()));
       const failure = yield* Effect.raceFirst(
         runOnce(
           executable.value,
+          home.value,
           current,
           Effect.sync(() => {
             attempt = 0;
@@ -459,35 +426,23 @@ export const make = Effect.gen(function* () {
     yield* ensureStarted;
   });
 
+  const isOff = SubscriptionRef.get(relay.url).pipe(Effect.map(Option.isNone));
+
   const open = Effect.fn("IrohNode.open")(function* (
-    endpointId: string,
+    target: IrohTarget,
     report: (via: TunnelVia | undefined) => void,
   ) {
-    if (Option.isNone(yield* binary.resolve)) {
-      return yield* new IrohGatewayError({ reason: "helper-missing" });
-    }
-    const id = NodeCrypto.randomUUID();
-    const gateway: Gateway = {
-      endpointId,
-      front: yield* openFront,
-      ready: yield* Deferred.make<void>(),
-      report,
-    };
-    yield* hold(gateways, id, gateway, openCommand);
+    if (yield* isOff) return yield* new IrohGatewayError();
+    const gateway: Gateway = { ...target, forwardTo: undefined, report };
+    yield* hold(gateways, NodeCrypto.randomUUID(), gateway, openCommand);
     yield* ensureStarted;
-    yield* Deferred.await(gateway.ready).pipe(
-      Effect.timeoutOrElse({
-        duration: OPEN_TIMEOUT,
-        orElse: () => Effect.fail(new IrohGatewayError({ reason: "timeout" })),
-      }),
-    );
-    return `http://${gateway.front.authority}`;
+    return { port: () => gateway.forwardTo } satisfies IrohGateway;
   });
 
   const offer = (payload: string) =>
     Stream.unwrap(
       Effect.gen(function* () {
-        if (Option.isNone(yield* binary.resolve)) return Stream.make(UNAVAILABLE);
+        if (yield* isOff) return Stream.make(UNAVAILABLE);
         const entry: Offer = {
           payload,
           statuses: yield* Queue.unbounded<PairingCodeStatus>(),
@@ -500,9 +455,7 @@ export const make = Effect.gen(function* () {
     );
 
   const claim = Effect.fn("IrohNode.claim")(function* (code: string) {
-    if (Option.isNone(yield* binary.resolve)) {
-      return yield* new IrohClaimError({ reason: "unavailable" });
-    }
+    if (yield* isOff) return yield* new IrohClaimError({ reason: "unavailable" });
     const entry: Claim = { code, outcome: yield* Deferred.make<HelperClaimStatus>() };
     yield* hold(claims, NodeCrypto.randomUUID(), entry, claimCommand);
     yield* ensureStarted;
@@ -518,7 +471,8 @@ export const make = Effect.gen(function* () {
   }, Effect.scoped);
 
   return IrohNode.of({
-    configured: true,
+    available: true,
+    on: Effect.map(isOff, (off) => !off),
     serve,
     unserve: SubscriptionRef.set(host, Option.none()),
     open,

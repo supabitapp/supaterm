@@ -88,7 +88,11 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
     SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, publicRelayUrl })).pipe(
       Effect.flatMap((value) => PubSub.publish(changes, value)),
     );
-  return { settings, secrets, layer, setEnabled, setRelayUrl };
+  const setIrohRelayUrl = (irohRelayUrl: string) =>
+    SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, irohRelayUrl })).pipe(
+      Effect.flatMap((value) => PubSub.publish(changes, value)),
+    );
+  return { settings, secrets, layer, setEnabled, setRelayUrl, setIrohRelayUrl };
 });
 const fixture = makeFixture();
 const awaitState = (service: RelayAccess.RelayAccess["Service"], state: RelayHostStatus["state"]) =>
@@ -153,7 +157,8 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
     const test = yield* makeFixture(
       undefined,
       Layer.succeed(IrohNode.IrohNode, {
-        configured: true,
+        available: true,
+        on: Effect.succeed(true),
         serve: (host) => Effect.sync(() => void iroh.push(host)),
         unserve: Effect.sync(() => void iroh.push("unserved")),
         open: () => Effect.never,
@@ -177,6 +182,14 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
         yield* awaitState(service, "connecting");
         expect(yield* service.advertisement).toHaveProperty("relayEndpoint");
         expect(iroh.at(-1)).toEqual(served);
+        for (const irohRelayUrl of ["https://iroh.example", undefined]) {
+          yield* test.setIrohRelayUrl(irohRelayUrl ?? "");
+          yield* service.status.pipe(
+            Stream.filter((value) => value.irohRelayUrl === irohRelayUrl),
+            Stream.runHead,
+          );
+          expect((yield* service.advertisement).irohRelayUrl).toBe(irohRelayUrl);
+        }
         const codes = yield* Queue.unbounded<PairingCodeStatus>();
         yield* service.pairingCode("link").pipe(
           Stream.runForEach((code) => Queue.offer(codes, code)),

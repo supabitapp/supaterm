@@ -74,6 +74,24 @@ async fn gateway(
 }
 
 #[tokio::test]
+async fn reaches_a_host_on_a_relay_other_than_its_own() {
+    let (_mine, mine) = relay().await;
+    let (_theirs, theirs) = relay().await;
+    let server = ingress().await;
+    let key = secret_key(21);
+    let _host = host(&theirs, false, key.clone(), server.address).await;
+    let dialer = Dialer::bind(&network(&mine, false)).await.unwrap();
+    let (gateway, mut links) = gateway(&dialer, &key, &theirs).await;
+
+    let hello = fetch(gateway.origin(), "/hello").await;
+    assert_eq!(
+        (hello.status(), hello.body.as_slice()),
+        (200, b"hello".as_slice())
+    );
+    assert_eq!(links.recv().await, Some(Link::Connected(Via::Relay)));
+}
+
+#[tokio::test]
 async fn carries_checked_http_through_the_relay_and_names_the_peer_to_the_server() {
     let (_relay, url) = relay().await;
     let mut server = ingress().await;

@@ -182,8 +182,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
   mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
-  /** Server answers `subscribePairingCode`: a pairing link can be fetched by typing a short code. */
-  pairingWords: Schema.optionalKey(Schema.Boolean),
   /** Server answers server.prepareTriage. */
   triage: Schema.optionalKey(Schema.Boolean),
   /** Server answers projects.createFromThread. */
@@ -242,6 +240,8 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   databaseMigration: Schema.optionalKey(Schema.Int),
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
+  /** The iroh relay a client can also reach `relayEndpoint` through, while the host answers there. */
+  irohRelayUrl: Schema.optionalKey(Schema.String),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;

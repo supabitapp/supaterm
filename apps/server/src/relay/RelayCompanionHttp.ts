@@ -130,7 +130,7 @@ export function layer(staticDir: string) {
         const html = yield* fs.readFileString(entry);
         const marks = [
           RELAY_COMPANION_META_NAME,
-          ...(companion.claimsCodes ? [RELAY_COMPANION_CODES_META_NAME] : []),
+          ...((yield* companion.claimsCodes) ? [RELAY_COMPANION_CODES_META_NAME] : []),
         ].map((name) => `<meta name="${name}" content="1">`);
         return HttpServerResponse.text(html.replace("<head>", `<head>${marks.join("")}`), {
           contentType: "text/html",

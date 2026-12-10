@@ -164,6 +164,7 @@ import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as IrohIngress from "./iroh/IrohIngress.ts";
 import * as IrohNode from "./iroh/IrohNode.ts";
+import * as IrohRelay from "./iroh/IrohRelay.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as DirectTunnelHttp from "./relay/DirectTunnelHttp.ts";
 import * as RelayHttp from "./relay/RelayHttp.ts";
@@ -541,10 +542,16 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
   Layer.provide(SupatermProjectFileLoader.layer),
 );
 
+const layerIrohNode = IrohNode.layer.pipe(
+  Layer.provide(IrohRelay.layerSettings),
+  Layer.provide(layerServerSettings),
+  Layer.provide(ManagedPolicy.layer),
+);
+
 // One identity instance, so a direct tunnel advertisement sees the identity that
 // Encrypted Relay creates when it is first turned on.
 const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
-  Layer.provide(IrohNode.layer),
+  Layer.provide(layerIrohNode),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
   Layer.provide(ManagedPolicy.layer),
@@ -890,7 +897,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provideMerge(PeerMcpClient.layer),
       Layer.provideMerge(
         PeerLinks.layer.pipe(
-          Layer.provide(RelayCompanion.layer().pipe(Layer.provide(IrohNode.layer))),
+          Layer.provide(RelayCompanion.layer().pipe(Layer.provide(layerIrohNode))),
           Layer.provide(ManagedPolicy.layer),
         ),
       ),

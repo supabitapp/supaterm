@@ -61,7 +61,7 @@ it.effect.each([true, false])(
       const services = yield* Layer.build(
         HttpRouter.serve(layer(shell), { disableListenLog: true, disableLogger: true }).pipe(
           Layer.provide(platform),
-          Layer.provide(Layer.mock(RelayCompanion, { claimsCodes })),
+          Layer.provide(Layer.mock(RelayCompanion, { claimsCodes: Effect.succeed(claimsCodes) })),
           Layer.provideMerge(NodeHttpServer.layerTest),
         ),
       );
@@ -106,7 +106,6 @@ it.effect.each(["ready", "preparing-close", "preparing-terminate", "preparing-ov
       const started = yield* Deferred.make<string>();
       const interrupted = yield* Deferred.make<void>();
       const service = Layer.mock(RelayCompanion, {
-        claimsCodes: false,
         session: Effect.gen(function* () {
           yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
           return {
@@ -159,7 +158,6 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     const released = yield* Deferred.make<void>();
     const failedIdentity = `https://${"55".repeat(16)}.${"66".repeat(16)}.relay.supaterm.alt`;
     const service = Layer.mock(RelayCompanion, {
-      claimsCodes: false,
       session: Effect.gen(function* () {
         yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
         return {

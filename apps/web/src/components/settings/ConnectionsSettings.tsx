@@ -1522,7 +1522,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             finalFocus={pairingLinkTriggerRef}
             result={createdPairingLinkShare}
             codeEnvironmentId={
-              relayActive && accessServerConfig?.environment.capabilities.pairingWords === true
+              relayActive && accessServerConfig?.environment.irohRelayUrl !== undefined
                 ? accessEnvironmentId
                 : null
             }

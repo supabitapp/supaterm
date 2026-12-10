@@ -38,6 +38,7 @@ const SETTABLE_SETTINGS = {
   },
   publicRelayEnabled: BOOLEAN_SETTING,
   publicRelayUrl: { kind: "string", expected: "a ws:// or wss:// URL" },
+  irohRelayUrl: { kind: "string", expected: 'an http:// or https:// relay origin, or "" for off' },
   responseStreamingMode: { kind: "string", expected: ResponseStreamingMode.literals.join(" | ") },
   enableProviderUpdateChecks: BOOLEAN_SETTING,
   nextPromptSuggestionsEnabled: BOOLEAN_SETTING,
@@ -201,6 +202,33 @@ const settingsListCommand = Command.make("list", {}).pipe(
   ),
 );
 
+/** A setting as the server on this machine reads it: what policy sets, else what is stored, else the default. */
+export const readSetting = Effect.fnUntraced(function* (
+  baseDir: Option.Option<string>,
+  setting: SettingName,
+) {
+  const settingsPath = yield* resolveSettingsPath(baseDir);
+  const { settings: sparseSettings } = yield* readSettingsObject(settingsPath);
+  const policy = yield* readInstalledPolicy;
+  const isStored = Object.hasOwn(sparseSettings, setting);
+  const stored = isStored
+    ? yield* decodeServerSettingsPatch({ [setting]: sparseSettings[setting] }).pipe(
+        Effect.orElseSucceed(() => ({})),
+      )
+    : {};
+  const managed = classifyManagedSetting(
+    policy,
+    setting,
+    applyServerSettingsPatch(policy.settings.defaults, stored),
+  );
+  return managed._tag === "Unmanaged"
+    ? {
+        value: isStored ? sparseSettings[setting] : policy.settings.defaults[setting],
+        organization: undefined,
+      }
+    : { value: managed.effective, organization: managed.organization };
+});
+
 const settingsGetCommand = Command.make("get", {
   baseDir: baseDirFlag,
   setting: Argument.String("setting"),
@@ -209,30 +237,9 @@ const settingsGetCommand = Command.make("get", {
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
-      const settingsPath = yield* resolveSettingsPath(flags.baseDir);
-      const { settings: sparseSettings } = yield* readSettingsObject(settingsPath);
-      const policy = yield* readInstalledPolicy;
-      const isStored = Object.hasOwn(sparseSettings, setting);
-      const stored = isStored
-        ? yield* decodeServerSettingsPatch({ [setting]: sparseSettings[setting] }).pipe(
-            Effect.orElseSucceed(() => ({})),
-          )
-        : {};
-      const managed = classifyManagedSetting(
-        policy,
-        setting,
-        applyServerSettingsPatch(policy.settings.defaults, stored),
-      );
-      if (managed._tag === "Unmanaged") {
-        yield* Console.log(
-          yield* encodeValueJson(
-            isStored ? sparseSettings[setting] : policy.settings.defaults[setting],
-          ),
-        );
-        return;
-      }
-      yield* Console.log(yield* encodeValueJson(managed.effective));
-      yield* Console.error(`Managed by ${managed.organization}.`);
+      const { value, organization } = yield* readSetting(flags.baseDir, setting);
+      yield* Console.log(yield* encodeValueJson(value));
+      if (organization !== undefined) yield* Console.error(`Managed by ${organization}.`);
     }),
   ),
 );

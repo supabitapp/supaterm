@@ -14,6 +14,27 @@ export function normalizeRelayServerUrl(input: string): string | null {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
+/** The origin of an iroh relay, or null when `input` is not one. */
+export function normalizeIrohRelayUrl(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+  if (url.search || url.hash || url.pathname !== "/") return null;
+  return url.origin;
+}
+
+/** An iroh relay origin, or the empty string that turns iroh off. */
+export const IrohRelayUrl = Schema.String.check(
+  Schema.isMaxLength(2048),
+  Schema.makeFilter((value: string) => value === "" || normalizeIrohRelayUrl(value) === value, {
+    expected: 'an http: or https: relay origin, or "" to turn iroh off',
+  }),
+);
+
 export const RelayServerUrl = Schema.String.check(
   Schema.isMaxLength(2048),
   Schema.makeFilter((value: string) => normalizeRelayServerUrl(value) === value, {
@@ -35,28 +56,39 @@ export const RelayHostStatus = Schema.Struct({
   state: RelayHostState,
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
+  /** The iroh relay this host also answers on, while it does. */
+  irohRelayUrl: Schema.optionalKey(Schema.String),
 });
 export type RelayHostStatus = typeof RelayHostStatus.Type;
 
 export const RelayConnectionInfo = Schema.Struct({
   relayEndpoint: Schema.String,
   relayUrl: Schema.String,
+  irohRelayUrl: Schema.optionalKey(Schema.String),
 });
 export type RelayConnectionInfo = typeof RelayConnectionInfo.Type;
 
-export function relayAdvertisementFrom(value: {
+interface RelayAdvertised {
   readonly relayEndpoint?: string;
   readonly relayUrl?: string;
-}): RelayConnectionInfo | null {
-  return value.relayEndpoint === undefined || value.relayUrl === undefined
-    ? null
-    : { relayEndpoint: value.relayEndpoint, relayUrl: value.relayUrl };
+  readonly irohRelayUrl?: string;
 }
 
-export function withRelayAdvertisement<
-  T extends { readonly relayEndpoint?: string; readonly relayUrl?: string },
->(value: T, advertisement: RelayConnectionInfo | null) {
-  const { relayEndpoint: _endpoint, relayUrl: _url, ...rest } = value;
+export function relayAdvertisementFrom(value: RelayAdvertised): RelayConnectionInfo | null {
+  return value.relayEndpoint === undefined || value.relayUrl === undefined
+    ? null
+    : {
+        relayEndpoint: value.relayEndpoint,
+        relayUrl: value.relayUrl,
+        ...(value.irohRelayUrl === undefined ? {} : { irohRelayUrl: value.irohRelayUrl }),
+      };
+}
+
+export function withRelayAdvertisement<T extends RelayAdvertised>(
+  value: T,
+  advertisement: RelayConnectionInfo | null,
+) {
+  const { relayEndpoint: _endpoint, relayUrl: _url, irohRelayUrl: _iroh, ...rest } = value;
   return { ...rest, ...advertisement };
 }
 
