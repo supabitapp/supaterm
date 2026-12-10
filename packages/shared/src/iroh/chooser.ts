@@ -27,6 +27,31 @@ export async function openPreferringIroh(input: {
   return input.legacy();
 }
 
+/**
+ * For a host not yet known to speak the new transport: opens the legacy
+ * doorway, asks the host through it, and moves to the new transport when the
+ * host says it answers there. The host's own word, over a connection that
+ * proved its key, is the only thing that starts an attempt.
+ */
+export async function openUpgradingToIroh(input: {
+  readonly legacy: () => Promise<LoopbackRelay>;
+  readonly advertised: (origin: string) => Promise<IrohRoute | undefined>;
+  readonly iroh: (route: IrohRoute) => Promise<LoopbackRelay>;
+  readonly answers: (origin: string) => Promise<boolean>;
+}): Promise<{ readonly relay: LoopbackRelay; readonly route?: IrohRoute }> {
+  const legacy = await input.legacy();
+  const route = await input.advertised(legacy.origin).catch(() => undefined);
+  if (route === undefined) return { relay: legacy };
+  const upgraded = await input.iroh(route).catch(() => undefined);
+  if (upgraded === undefined) return { relay: legacy };
+  if (!(await input.answers(upgraded.origin).catch(() => false))) {
+    await upgraded.close().catch(() => {});
+    return { relay: legacy };
+  }
+  await legacy.close().catch(() => {});
+  return { relay: upgraded, route };
+}
+
 const DESCRIPTOR_PATH = "/.well-known/supaterm/environment";
 
 /** Whether the host behind a doorway answers its public descriptor within the budget. */

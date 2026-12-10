@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { openPreferringIroh } from "./chooser.ts";
+import { openPreferringIroh, openUpgradingToIroh } from "./chooser.ts";
 
 const relay = (origin: string, closed: Array<string>) => ({
   origin,
@@ -68,5 +68,64 @@ describe("openPreferringIroh", () => {
       },
     });
     expect([failedOpen.origin, failedCheck.origin, closed]).toEqual(["legacy", "legacy", ["iroh"]]);
+  });
+});
+
+describe("openUpgradingToIroh", () => {
+  const route = { relayUrl: "https://iroh.example/" };
+  it.each([
+    {
+      name: "moves to the new transport when the host advertises it and answers there",
+      advertised: route,
+      irohOpens: true,
+      answers: true,
+      expected: { origin: "iroh", closed: ["legacy"], route },
+    },
+    {
+      name: "stays on legacy when the host does not advertise the new transport",
+      advertised: undefined,
+      irohOpens: true,
+      answers: true,
+      expected: { origin: "legacy", closed: [], route: undefined },
+    },
+    {
+      name: "stays on legacy when the new doorway cannot open",
+      advertised: route,
+      irohOpens: false,
+      answers: true,
+      expected: { origin: "legacy", closed: [], route: undefined },
+    },
+    {
+      name: "stays on legacy and closes the new doorway when the host does not answer there",
+      advertised: route,
+      irohOpens: true,
+      answers: false,
+      expected: { origin: "legacy", closed: ["iroh"], route: undefined },
+    },
+  ] as const)("$name", async ({ advertised, irohOpens, answers, expected }) => {
+    const closed: Array<string> = [];
+    const result = await openUpgradingToIroh({
+      legacy: async () => relay("legacy", closed),
+      advertised: async () => advertised,
+      iroh: async () => {
+        if (!irohOpens) throw new Error("no helper");
+        return relay("iroh", closed);
+      },
+      answers: async () => answers,
+    });
+    expect({ origin: result.relay.origin, closed, route: result.route }).toEqual(expected);
+  });
+
+  it("stays on legacy when asking the host fails", async () => {
+    const closed: Array<string> = [];
+    const result = await openUpgradingToIroh({
+      legacy: async () => relay("legacy", closed),
+      advertised: async () => {
+        throw new Error("timed out");
+      },
+      iroh: async () => relay("iroh", closed),
+      answers: async () => true,
+    });
+    expect([result.relay.origin, closed]).toEqual(["legacy", []]);
   });
 });

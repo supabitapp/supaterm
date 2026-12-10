@@ -1,8 +1,10 @@
 import { expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { beforeEach, vi } from "vite-plus/test";
@@ -14,6 +16,12 @@ const { openLoopbackRelay } = vi.hoisted(() => ({
 vi.mock("@supaterm/shared/relay/tunnelNode", () => ({ openLoopbackRelay }));
 
 const address = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
+// These doorways are fakes with nothing behind them, so the host is never asked what it speaks.
+const companionLayer = () =>
+  RelayCompanion.layer().pipe(
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline")))),
+    Layer.provide(NodeServices.layer),
+  );
 beforeEach(() => openLoopbackRelay.mockReset());
 
 it.effect("rejects preparation revoked by its owner and closes the late listener once", () =>
@@ -37,7 +45,7 @@ it.effect("rejects preparation revoked by its owner and closes the late listener
     expect((yield* Fiber.join(opening))._tag).toBe("Failure");
     yield* Fiber.join(closing);
     expect(close).toHaveBeenCalledTimes(1);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("interrupting one pending tab preserves another tab's lease", () =>
@@ -58,7 +66,7 @@ it.effect("interrupting one pending tab preserves another tab's lease", () =>
     expect(close).not.toHaveBeenCalled();
     yield* companion.close(address, "tab-b");
     expect(close).toHaveBeenCalledTimes(1);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("revokes an owner waiting behind a close without reopening its listener", () =>
@@ -94,7 +102,7 @@ it.effect("revokes an owner waiting behind a close without reopening its listene
     expect((yield* Fiber.join(opening))._tag).toBe("Failure");
     expect(openLoopbackRelay).toHaveBeenCalledTimes(1);
     expect(yield* companion.open(address, "tab-c")).toBe("http://127.0.0.1:4322");
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("interrupting an owner waiting behind a close never binds its replacement", () =>
@@ -127,7 +135,7 @@ it.effect("interrupting an owner waiting behind a close never binds its replacem
     yield* Fiber.join(firstClose);
     expect(yield* companion.open(address, "tab-c")).toBe("http://127.0.0.1:4322");
     expect(openLoopbackRelay).toHaveBeenCalledTimes(2);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("a released pending owner cannot borrow its later lease from the same endpoint", () =>
@@ -159,14 +167,14 @@ it.effect("a released pending owner cannot borrow its later lease from the same 
     expect(close).not.toHaveBeenCalled();
     yield* companion.close(address, "tab-b");
     expect(close).toHaveBeenCalledTimes(1);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("disposal closes a pending listener and prevents later opens", () =>
   Effect.gen(function* () {
     const scope = yield* Scope.make();
     yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-    const services = yield* Layer.buildWithScope(RelayCompanion.layer(), scope);
+    const services = yield* Layer.buildWithScope(companionLayer(), scope);
     const companion = Context.get(services, RelayCompanion.RelayCompanion);
     const entered = Promise.withResolvers<void>();
     const prepared = Promise.withResolvers<Awaited<ReturnType<typeof openLoopbackRelay>>>();
@@ -215,7 +223,7 @@ it.effect("a closed session releases every lease even when one listener fails to
       "wss://relay.example",
       "wss://relay.supaterm.com",
     ]);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
 
 it.effect("a later open refreshes direct candidates without reopening the shared tunnel", () =>
@@ -236,5 +244,5 @@ it.effect("a later open refreshes direct candidates without reopening the shared
       }),
     );
     expect(close).toHaveBeenCalledTimes(1);
-  }).pipe(Effect.provide(RelayCompanion.layer())),
+  }).pipe(Effect.provide(companionLayer())),
 );
