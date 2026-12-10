@@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { IOS_SPLASH_ICON_WIDTH } from "./src/lib/launchSplash.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -468,7 +469,7 @@ const config: ExpoConfig = {
         image: variant.assets.splashIcon,
         resizeMode: "contain",
         backgroundColor: "#ffffff",
-        imageWidth: 220,
+        imageWidth: IOS_SPLASH_ICON_WIDTH,
         dark: {
           image: variant.assets.splashIcon,
           backgroundColor: "#0a0a0a",

@@ -8,10 +8,11 @@ import {
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useReducedMotion, useSharedValue } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   CommonActions,
@@ -28,6 +29,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
+import { LaunchBounce } from "./components/LaunchBounce";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -240,12 +242,16 @@ disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.ho
 // read, or a list that does not lay out, from holding the splash screen.
 const SPLASH_WAIT_MS = 1_500;
 
+type LaunchCover = "native" | "bouncing" | "gone";
+
 function SplashScreenCoordinator() {
   const { isReady } = useAppearancePreferences();
   const shellCachesRead = useAtomValue(shellCachesReadAtom);
   const homeRowsPending = useLaunchSplashHomeRowsPending();
+  const reduceMotion = useReducedMotion();
   const [waitEnded, setWaitEnded] = useState(false);
-  const hidden = useRef(false);
+  const [cover, setCover] = useState<LaunchCover>("native");
+  const ready = useSharedValue(false);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
   useEffect(() => {
@@ -253,9 +259,16 @@ function SplashScreenCoordinator() {
     return () => clearTimeout(timer);
   }, []);
 
+  const canHide = splashCanHide({
+    preferencesReady: isReady,
+    shellCachesRead,
+    homeRowsPending,
+    waitEnded,
+  });
+
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
   useEffect(() => {
-    const canHide = splashCanHide({
+    const canHideNow = splashCanHide({
       preferencesReady: isReady,
       shellCachesRead,
       // Home holds the splash in a layout effect of the commit that gives it rows. That can be
@@ -263,13 +276,24 @@ function SplashScreenCoordinator() {
       homeRowsPending: homeRowsPending || launchSplashHomeRowsPending(),
       waitEnded,
     });
-    if (!canHide || hidden.current) return;
-    hidden.current = true;
+    if (!canHideNow || ready.get()) return;
+    ready.set(true);
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
-  }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
+  }, [isReady, shellCachesRead, homeRowsPending, waitEnded, ready]);
 
-  return null;
+  const bouncing = cover === "bouncing" || (cover === "native" && !canHide);
+  if (Platform.OS !== "ios" || reduceMotion || !bouncing) return null;
+  return (
+    <LaunchBounce
+      ready={ready}
+      onShown={() => {
+        void SplashScreen.hide();
+        setCover("bouncing");
+      }}
+      onGone={() => setCover("gone")}
+    />
+  );
 }
 
 export default function App() {
@@ -298,7 +322,6 @@ function AppContent() {
 
   return (
     <>
-      <SplashScreenCoordinator />
       <SubscriptionUsageCoordinator />
       <UsageSpendingCoordinator />
       <GestureHandlerRootView className="flex-1" onTouchStart={disarmInlineConfirmsOnTouch}>
@@ -330,6 +353,7 @@ function AppContent() {
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>
+      <SplashScreenCoordinator />
     </>
   );
 }
