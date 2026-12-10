@@ -241,13 +241,6 @@ disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.ho
 // read, or a list that does not lay out, from holding the splash screen.
 const SPLASH_WAIT_MS = 1_500;
 
-function settleLaunchBolt(): Promise<void> {
-  if (Platform.OS !== "ios") return Promise.resolve();
-  return requireNativeModule<{ settleLaunchBolt(): Promise<void> }>(
-    "SupatermNativeControls",
-  ).settleLaunchBolt();
-}
-
 function SplashScreenCoordinator() {
   const { isReady } = useAppearancePreferences();
   const shellCachesRead = useAtomValue(shellCachesReadAtom);
@@ -274,10 +267,13 @@ function SplashScreenCoordinator() {
     if (!canHide || hidden.current) return;
     hidden.current = true;
     settleLaunchSplashHomeRows();
-    void Promise.resolve()
-      .then(settleLaunchBolt)
-      .catch(() => {})
-      .finally(() => SplashScreen.hide());
+    const boltSettled =
+      Platform.OS === "ios"
+        ? requireNativeModule<{ settleLaunchBolt(): Promise<void> }>(
+            "SupatermNativeControls",
+          ).settleLaunchBolt()
+        : Promise.resolve();
+    void boltSettled.finally(() => SplashScreen.hide());
   }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
 
   return null;
