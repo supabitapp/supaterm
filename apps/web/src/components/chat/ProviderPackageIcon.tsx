@@ -6,10 +6,28 @@ import { cn } from "~/lib/utils";
 
 export function ProviderPackageIcon({
   icon,
+  monochrome = false,
   className,
   ...props
-}: { readonly icon: ProviderIcon } & SVGProps<SVGSVGElement>) {
+}: {
+  readonly icon: ProviderIcon;
+  readonly monochrome?: boolean | undefined;
+} & SVGProps<SVGSVGElement>) {
   const gradientId = useId();
+  if (monochrome) {
+    return (
+      <svg
+        {...props}
+        viewBox={icon.viewBox}
+        data-provider-package-icon
+        className={cn("fill-current", className)}
+      >
+        {icon.paths.map((path) =>
+          path.fill ? null : <path key={path.d} d={path.d} fillRule={path.fillRule} />,
+        )}
+      </svg>
+    );
+  }
   return (
     <svg
       {...props}

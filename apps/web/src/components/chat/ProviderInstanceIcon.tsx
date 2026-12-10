@@ -70,6 +70,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   iconClassName?: string;
   badgeClassName?: string;
   indicatorBackground?: string;
+  monochrome?: boolean;
 }) {
   const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
   const packageIcon = providerClients.get(props.driverKind)?.icon;
@@ -108,11 +109,19 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       ) : packageIcon ? (
         <ProviderPackageIcon
           icon={packageIcon}
+          monochrome={props.monochrome}
           className={cn("size-5 shrink-0", iconClassName)}
           aria-hidden
         />
       ) : Icon ? (
-        <Icon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+        <Icon
+          className={cn(
+            "size-5 shrink-0",
+            props.monochrome && "fill-current grayscale",
+            iconClassName,
+          )}
+          aria-hidden
+        />
       ) : (
         <span
           className={cn(

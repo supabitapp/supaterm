@@ -1420,9 +1420,7 @@ export function ThreadThinkingRow(props: {
         icon="brain"
         iconNode={
           driver === undefined ? undefined : (
-            <View style={{ opacity: 0.7 }}>
-              <ProviderIcon provider={driver} size={14} />
-            </View>
+            <ProviderIcon provider={driver} size={14} color={props.iconSubtleColor} />
           )
         }
         iconSubtleColor={props.iconSubtleColor}
