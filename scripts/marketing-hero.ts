@@ -799,13 +799,12 @@ function startServer(
   return { server, pairingUrl };
 }
 
-/** Builds the web client the server serves, with no origin or channel from a developer's `.env`. */
+/** Builds the web client the server serves, with no origin from a developer's `.env`. */
 function buildWebClient(): Promise<void> {
   return run("vp", ["run", "--filter", "@supaterm/web", "build"], {
     ...NodeProcess.env,
     VITE_HTTP_URL: "",
     VITE_WS_URL: "",
-    VITE_HOSTED_APP_CHANNEL: "",
     VITE_DEV_SERVER_URL: "",
     SUPATERM_WEB_SOURCEMAP: "0",
   });

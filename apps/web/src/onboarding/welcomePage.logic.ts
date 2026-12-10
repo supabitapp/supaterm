@@ -134,8 +134,8 @@ export type WelcomeTarget =
 
 /**
  * The computer /welcome sets up: the one in `#agents:<id>`, left by a ChatGPT sign-in or a pairing
- * on the page, once the catalog has it, else this computer. Hosted web has no computer of its own,
- * so without one it asks for a pairing link first.
+ * on the page, once the catalog has it, else this computer. The relay companion has no computer of
+ * its own, so without one it asks for a pairing link first.
  */
 export function resolveWelcomeTarget(input: {
   readonly resumeEnvironmentId: EnvironmentId | undefined;

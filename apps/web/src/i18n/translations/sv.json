@@ -8221,7 +8221,7 @@
   "9133f5853fb54758": "Uppdateringen av länken avbröts.",
   "ee5d3169444bf0f9": "Det gick inte att ta bort projektet",
   "d485924edc843cf7": "Kunde inte starta utan ett projekt",
-  "fe33af1e2475e4d0": "Den här inställningen sparas på en server, och den webbaserade appen är inte knuten till någon. Ändra den från skrivbordsappen eller från serverns egen adress.",
+  "a8187531d30b91ec": "Den här inställningen sparas på en server, och den här sidan är inte knuten till någon. Ändra den från skrivbordsappen eller från serverns egen adress.",
   "8df2dbefb38f01e9": "Inställningen sparades inte",
   "98fbae839ccbf26f": ["Kunde inte spara på ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Det gick inte att spara. Försök att återansluta och spara igen.",
@@ -12537,31 +12537,15 @@
   "840e06ffdd3fa9cf": "Parkopplingslänk",
   "2967736a89b0b62a": "Behöver du en parkopplingslänk?",
   "e4e356c9ab4b3206": "På datorn med din kod:",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Starta Supaterm eller kör ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "supaterm serve"
-    },
+    { "t": "code", "i": 1, "c": "supaterm serve" },
     " där, slå sedan på inbyggt Tailscale med ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm tailscale on"
-    },
+    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
     " och logga in med ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    ". En sida på HTTPS, till exempel den webbaserade appen, behöver HTTPS-adressen som inbyggt Tailscale ger. Kör ",
-    {
-      "t": "code",
-      "i": 4,
-      "c": "supaterm pair --help"
-    },
+    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    ". Kör ",
+    { "t": "code", "i": 4, "c": "supaterm pair --help" },
     " för andra sätt att parkoppla."
   ],
   "7f5a37821edc1814": "Tillåten",
@@ -12697,36 +12681,6 @@
   "02256f26e92f2669": "Certifikatets värdnamn matchar inte",
   "2e5bc6ed57b6d15a": "Certifikatet har gått ut eller är inte giltigt än",
   "b876ee71d05a685c": "För många omdirigeringar",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Supaterm tog bort ",
-          ["count"],
-          " dolt tecken. Läs prompten innan du skickar den."
-        ],
-        "other": [
-          "Supaterm tog bort ",
-          ["count"],
-          " dolda tecken. Läs prompten innan du skickar den."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "Öppna i appen",
-  "60abb7032bfcfda5": "Öppna i skrivbordsappen",
-  "38227f5b6b4c543f": "Öppna den här prompten",
-  "167cf684e9d85641": "Den öppnas som ett utkast. Ingenting körs förrän du trycker på Skicka.",
-  "cbc73ea0c2e9b6cb": "Öppnar en av dina trådar.",
-  "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Repo ", ["repository"]],
-  "cd186c9e57ca07aa": ["Modell ", ["model"]],
-  "74da45ffb53c3ab1": "Den här prompten hade dolda tecken och kan vara skadlig",
-  "2053d7c11214c657": "Fortsätt här",
-  "1462ebbe7ff622d9": "Skaffa Supaterm",
-  "d2e48075c05360e5": "Kom ihåg mitt val",
   "4b20f4873b1cf837": "Ingen av dina datorer kan starta en tråd utan projekt just nu.",
   "d7f070d464f9b9e7": "Den här datorn kan inte klona från en länk. Uppdatera Supaterm på den eller klona repot från kommandopaletten.",
   "d15324f768b3e25e": "Kloningen startade, men projektet dök inte upp.",
@@ -12746,6 +12700,24 @@
   "27642c7640321f3b": "Kunde inte öppna den länkade prompten",
   "261991dd979b4b5a": "Kunde inte kopiera promptlänken",
   "c677c4eeee78cf78": "Den här prompten hade dolda tecken och kan vara skadlig",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Supaterm tog bort ",
+          ["count"],
+          " dolt tecken. Läs prompten innan du skickar den."
+        ],
+        "other": [
+          "Supaterm tog bort ",
+          ["count"],
+          " dolda tecken. Läs prompten innan du skickar den."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt tillagd från en länk",
   "eaf174bab9eb655f": "Läs den innan du skickar.",
   "41fe38af8bdc565f": "Den länkade prompten är redo",
@@ -15099,7 +15071,6 @@
   "e7daed778fd4247a": [["label"], ": visa ", ["scopes"]],
   "0f789aa53e979191": "Återkallar…",
   "54fce19c6292af03": "Bekräfta återkallning",
-  "04f729dd1a840032": "Kunde inte kopiera länken till webbappen",
   "6c7942597907c88b": "Kunde inte kopiera parkopplings-URL:en",
   "d73be50d0ec65421": "Kunde inte kopiera parkopplingskoden",
   "3485db010ff57d6d": "Kopiering till urklipp är inte tillgänglig",
@@ -15108,9 +15079,7 @@
   "21a479a4e2ae9e93": ["Länken skapades ", ["time"]],
   "9e63ae73ea8df3f1": "Omfång för parkopplingslänken",
   "dbe183a9dbab32db": "Visa länk",
-  "ed2bb78baf496744": "Parkopplingslänk för webbappen",
   "1beaf4a85c14844b": "Parkopplingskod",
-  "e4492a691453dc80": "Kopiering till urklipp är inte tillgänglig här. Öppna eller kopiera länken till webbappen manuellt på enheten du vill ansluta.",
   "433cae14fadad2c9": "Kopiering till urklipp är inte tillgänglig här. Öppna eller kopiera hela parkopplings-URL:en manuellt på enheten du vill ansluta.",
   "d9f4dc4452ea2a59": "Kopiering till urklipp är inte tillgänglig här. Kopiera koden manuellt till en annan klient.",
   "e3b779ad4005fa71": "Parkopplingslänk. Skanna för att öppna på en annan enhet",
@@ -15616,7 +15585,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Öppnar webbappen, ingen installation behövs",
   "a5352b78d2b927b7": "Enheter på samma nätverk",
   "bcc6fe6a75afe4c6": "Enheter på ditt privata nätverk",
   "ceeec3aac269c31b": "Kan nås från var som helst",
@@ -18089,7 +18057,6 @@
   "e39a57514be028e9": "Granska",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Senaste",
   "83ca942c7163904f": "Slå ihop matchande repon från olika miljöer.",
   "ca169211b232a6c4": "Fråga innan terminaler stängs och deras processer stoppas.",
   "72c7fda6ae301e6d": "Systemstandard följer webbläsarens eller operativsystemets språk.",

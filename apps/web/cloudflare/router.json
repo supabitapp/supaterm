@@ -6,6 +6,9 @@
   "preview_urls": false,
   "name": "supaterm-web-router",
   "main": "router.ts",
+  "alias": {
+    "@supaterm/shared/promptLinks": "../../../packages/shared/src/promptLinks.ts"
+  },
   "routes": [
     {
       "pattern": "app.supaterm.com",

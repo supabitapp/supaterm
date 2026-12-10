@@ -2,7 +2,6 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
-import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import type { PairingRouteHints } from "@supaterm/shared/remote";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
@@ -422,20 +421,6 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   return `${endpoint.provider.id}:${endpoint.reachability}:${scheme}:${endpoint.label}`;
 }
 
-export function resolveAdvertisedEndpointPairingUrl(
-  endpoint: AdvertisedEndpoint,
-  credential: string,
-  hints: PairingRouteHints,
-): string {
-  if (endpoint.compatibility.hostedHttpsApp === "compatible") {
-    return (
-      resolveHostedPairingUrl(endpoint.httpBaseUrl, credential, hints) ??
-      resolveDesktopPairingUrl(endpoint.httpBaseUrl, credential, hints)
-    );
-  }
-  return resolveDesktopPairingUrl(endpoint.httpBaseUrl, credential, hints);
-}
-
 export function resolveCurrentOriginPairingUrl(
   credential: string,
   hints: PairingRouteHints,
@@ -449,23 +434,10 @@ export function resolveCurrentOriginPairingUrl(
   return setPairingTokenOnUrl(url, credential, hints).toString();
 }
 
-export function isHostedAppPairingUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.pathname === "/pair" && url.searchParams.has("host");
-  } catch {
-    return false;
-  }
-}
-
 export function endpointShareHint(
   endpoint: AdvertisedEndpoint,
-  url: string,
   resolve: MessageResolver = m,
 ): string {
-  if (isHostedAppPairingUrl(url)) {
-    return resolve(msg("Opens the hosted app, no install needed"));
-  }
   switch (endpoint.reachability) {
     case "lan":
       return resolve(msg("Devices on the same network"));

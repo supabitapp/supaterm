@@ -36,7 +36,7 @@ bumps require a new store binary under the existing OTA fingerprint policy.
   - push tag matching `v*.*.*` for a stable release of an explicit commit
   - scheduled nightly check (see [Nightly builds](#nightly-builds))
   - manual `workflow_dispatch` with `channel=nightly`
-  - manual `workflow_dispatch` with `channel=preview`, the maintainers' test train. It exercises the release flow up to a draft release (build, sign, notarize, smoke) for a commit that end users must never receive, which is how an unmerged branch or a risky change gets a real release run before it lands. It builds the triggering commit with nightly's versioning under the `preview` prerelease identifier (`0.0.41-preview.<date>.<run>`) and leaves its GitHub prerelease as a draft. It publishes nothing to npm; `check_cli_publish` still runs its dry run under the `preview` dist-tag. It stays a draft because a draft has no git tag, and published preview tags hide nightlies from the updater (see [Update feed](#update-feed)). Do not publish a preview draft by hand. Preview runs only on manual dispatch, its desktop builds carry no update feed, and no updater manifest (`latest*.yml`, `nightly*.yml`, blockmaps) is attached, so a stable or nightly install cannot be offered one. The only ways onto a new preview are by hand: the draft release, which maintainers can open, and the run's Actions artifacts. A draft's files are not public, so `SUPATERM_CHANNEL=preview` and `supaterm update --channel preview` see only previews published before this rule, and `npx supaterm@preview` resolves only a preview published before it. Rebase a branch onto `main` before dispatching a preview from it. The run uses the branch's own `release.yml`, and an older copy publishes the preview with a tag. The release itself is named as a maintainer test build and its body is a warning rather than generated notes: a changelog of unmerged branch history is not a changelog, and nightly and stable notes are unaffected because each series resolves its previous tag within its own channel. The hosted web app and AUR are skipped. Keep it; it costs nothing when idle.
+  - manual `workflow_dispatch` with `channel=preview`, the maintainers' test train. It exercises the release flow up to a draft release (build, sign, notarize, smoke) for a commit that end users must never receive, which is how an unmerged branch or a risky change gets a real release run before it lands. It builds the triggering commit with nightly's versioning under the `preview` prerelease identifier (`0.0.41-preview.<date>.<run>`) and leaves its GitHub prerelease as a draft. It publishes nothing to npm; `check_cli_publish` still runs its dry run under the `preview` dist-tag. It stays a draft because a draft has no git tag, and published preview tags hide nightlies from the updater (see [Update feed](#update-feed)). Do not publish a preview draft by hand. Preview runs only on manual dispatch, its desktop builds carry no update feed, and no updater manifest (`latest*.yml`, `nightly*.yml`, blockmaps) is attached, so a stable or nightly install cannot be offered one. The only ways onto a new preview are by hand: the draft release, which maintainers can open, and the run's Actions artifacts. A draft's files are not public, so `SUPATERM_CHANNEL=preview` and `supaterm update --channel preview` see only previews published before this rule, and `npx supaterm@preview` resolves only a preview published before it. Rebase a branch onto `main` before dispatching a preview from it. The run uses the branch's own `release.yml`, and an older copy publishes the preview with a tag. The release itself is named as a maintainer test build and its body is a warning rather than generated notes: a changelog of unmerged branch history is not a changelog, and nightly and stable notes are unaffected because each series resolves its previous tag within its own channel. The `app.supaterm.com` link forwarding and AUR are skipped. Keep it; it costs nothing when idle.
 - A manual stable release builds the commit of the latest published nightly, not `main` HEAD.
   Nightly is the release candidate: verify the nightly, then promote it. Merges to `main` keep
   landing while you verify and never leak into the stable build.
@@ -71,9 +71,7 @@ bumps require a new store binary under the existing OTA fingerprint policy.
   - nightly releases publish npm dist-tag `nightly`
   - preview releases publish nothing to npm
   - one-time setup: package `supaterm` needs a trusted publisher registered for this workflow file (see below).
-- Builds the hosted web app for Cloudflare while the desktop jobs run, and makes it live only after a release is published:
-  - stable releases are aliased to the `latest` hosted app channel
-  - nightly releases are aliased to the `nightly` hosted app channel
+- Stable releases redeploy the `app.supaterm.com` link forwarding Worker after the release is published.
 - Release macOS jobs require Apple credentials from 1Password. Windows signing is auto-detected from its Azure secrets.
 
 ## Mobile store review
@@ -154,28 +152,13 @@ independent from the shared Release App installation.
 
 ## Cloudflare hosting
 
-Cloudflare Workers serves the marketing site and hosted web client. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
-
-The release workflow builds static assets while desktop jobs run and uploads them as GitHub artifacts. Deployment starts only after the GitHub Release succeeds. Stable releases update `latest.app.supaterm.com`; nightly releases update `nightly.app.supaterm.com`.
+Cloudflare Workers serves the marketing site and the `app.supaterm.com` link forwarding. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
 
 The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `apps/docs`, `docs/user/`, and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
 
-`app.supaterm.com` routes requests to the selected channel. Visiting `/__supaterm/channel?channel=latest` or `/__supaterm/channel?channel=nightly` saves the `supaterm_web_channel` cookie and redirects to the app root. Builds receive the release version through `APP_VERSION` and the channel through `VITE_HOSTED_APP_CHANNEL`.
+`app.supaterm.com` hosts no web client. Its Worker forwards prompt links and older pairing links to `supaterm://` and redirects every other path to `supaterm.com`; see [Remote access internals](../internals/remote.md#appsupatermcom-only-forwards-links). Stable releases redeploy it after the GitHub Release succeeds.
 
 The `cloudflare` fnox profile reads `CLOUDFLARE_API_TOKEN` from the `Supacode Next Cloudflare Hosting` item in the `Supaterm` vault. The token needs Workers Scripts edit access in the configured account, plus Workers Routes edit and Zone read access for `supaterm.com`. Deployment jobs use the `release` GitHub environment. Wrangler manages the custom domains and their certificates.
-
-Web previews deploy automatically for trusted authors when a PR opens, reopens, or receives new
-commits, including fork PRs. The trust policy is the same as for macOS previews: bots,
-collaborators, and contributors in the default branch's `.github/VOUCHED.td`. The existing
-`vouch:trusted`, `vouch:unvouched`, and `vouch:denounced` labels report that status; applying a
-label by hand does not grant trust. Apply `preview:web` to rebuild the current commit. The
-workflow consumes that optional label, and closing the PR deletes its deployment.
-
-PR builds produce static assets without hosting credentials. A separate workflow from the default
-branch checks author trust again, validates the artifact, and deploys to
-`preview-<number>.supaterm.com`. The `web-preview` GitHub environment supplies
-`OP_SERVICE_ACCOUNT_TOKEN` only to that deployment job. Open the URL posted on the pull request
-and pair a reachable server under Settings → Environments.
 
 ## Nightly builds
 
@@ -211,8 +194,6 @@ The workflow enforces this ordering:
    release, so service updates can fail until the upload finishes.
 2. `publish_cli` publishes the `supaterm@<version>` launcher, which downloads from that release, on
    stable and nightly. A preview stays a draft and publishes no launcher.
-3. `deploy_web` depends on both before moving the hosted channel to the new client.
-   `build_web` stages static assets as a GitHub artifact without exposing the new client. Cloudflare receives those assets only in `deploy_web`.
 
 Desktop auto-update reads the GitHub Release directly, so a desktop client can see the new version
 a few minutes before `supaterm@<version>` is on npm. **Update everything** does not wait for npm:
@@ -360,14 +341,13 @@ Checklist:
 
 There is no dry-run tag path. Pushing any accepted non-nightly tag, including
 `v0.0.0-test.1`, classifies the run as the stable channel. It publishes `supaterm` with npm dist-tag
-`latest`, creates a real GitHub Release, aliases the hosted app to `latest.app.supaterm.com` and
-`app.supaterm.com`, and can commit a version bump to `main` in the finalize job. Do not push a test tag
+`latest`, creates a real GitHub Release, redeploys the `app.supaterm.com` link forwarding, and can commit a version bump to `main` in the finalize job. Do not push a test tag
 to validate the workflow.
 
 The workflow has no non-publishing `workflow_dispatch` mode. Use normal CI or local quality gates to
 validate checks and builds without shipping. To exercise the complete release graph at lower stable
 risk, manually dispatch `channel=nightly`; this still publishes a real nightly npm package, GitHub
-prerelease, desktop updater release, and hosted nightly alias, but it does not update stable app aliases or
+prerelease, and desktop updater release, but it does not redeploy `app.supaterm.com` or
 commit a version bump to `main`. Only run it when a real nightly release is acceptable.
 
 Manual `channel=stable` is also a real stable-channel release. Missing Apple credentials stop macOS release jobs. Missing Windows signing secrets produce unsigned

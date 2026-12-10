@@ -19,7 +19,7 @@ import { Input } from "../ui/input";
 import { WelcomeShell } from "./WelcomePage";
 import { WelcomeSection } from "./WelcomeSection";
 
-/** The Welcome page before there is a computer to set up, as on hosted web. */
+/** The Welcome page before there is a computer to set up, as in the relay companion. */
 export function WelcomePairing({
   onPaired,
 }: {
@@ -120,10 +120,8 @@ export function WelcomePairing({
                     Start Supaterm or run <code className="font-mono">supaterm serve</code> there,
                     then turn on built-in Tailscale with{" "}
                     <code className="font-mono">supaterm tailscale on</code> and sign in with{" "}
-                    <code className="font-mono">supaterm tailscale login</code>. A page on HTTPS,
-                    such as the hosted web app, needs the HTTPS address built-in Tailscale provides.
-                    For other ways to pair, run{" "}
-                    <code className="font-mono">supaterm pair --help</code>.
+                    <code className="font-mono">supaterm tailscale login</code>. For other ways to
+                    pair, run <code className="font-mono">supaterm pair --help</code>.
                   </T>
                 </p>
               </CollapsiblePanel>

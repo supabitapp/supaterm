@@ -207,18 +207,14 @@ Clients list a delegated thread under its parent only when they also list the
 parent ([`threadShell.ts`](../../packages/client-runtime/src/state/threadShell.ts)),
 so its work is never out of reach from a client connected to one side alone.
 
-## Hosted web is a client
+## app.supaterm.com only forwards links
 
-The hosted web app stores its connection catalog in the browser and connects
-directly to each environment. It does not proxy traffic or hold server-side
-pairing state. Hosting the UI over HTTPS therefore cannot make a plain HTTP LAN
-backend accessible from that browser context.
-
-A [hosted pairing URL](../../apps/web/src/hostedPairing.ts) identifies the backend
-in its query and carries the pairing secret in its fragment. Fragments stay out
-of requests to the hosted origin. The browser exchanges the secret with the
-environment and strips it from its history. Moving the token into a query
-parameter would disclose it to the wrong origin.
+`app.supaterm.com` serves no client. A [Worker](../../apps/web/cloudflare/router.ts) forwards
+prompt links and older `/pair?host=` pairing links to `supaterm://`, and sends everything else to
+the website. Prompt links stay https because GitHub and X do not make custom schemes clickable.
+A pairing link carries its secret in the fragment, which never reaches the Worker, so the page
+builds the `supaterm://pair` link in the browser. Moving the token into a query parameter would
+disclose it to that origin.
 
 ## Desktop previews tunnel loopback
 

@@ -748,12 +748,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       !isLoopbackHostname(window.location.hostname)
         ? window.location.origin
         : null);
-    return resolvePairingShareValue(
-      created.credential,
-      endpointUrl,
-      routes.pairingHints,
-      endpoint === null || endpoint.compatibility.hostedHttpsApp === "compatible",
-    );
+    return resolvePairingShareValue(created.credential, endpointUrl, routes.pairingHints);
   })();
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {
     setDefaultAdvertisedEndpointKey(endpointDefaultPreferenceKey(endpoint));

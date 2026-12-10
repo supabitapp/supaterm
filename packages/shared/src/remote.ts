@@ -9,8 +9,6 @@ import { parseRelayAddress } from "./relay/protocol.ts";
 import { isLocalLoopbackHost, isPrivateNetworkHost, isTailnetHost } from "./hostClassification.ts";
 import { parseUrl } from "./url.ts";
 
-export const DEFAULT_HOSTED_APP_URL = "https://app.supaterm.com";
-
 const PAIRING_TOKEN_PARAM = "token";
 const PAIRING_ENV_PARAM = "env";
 const PAIRING_ROUTES_PARAM = "routes";

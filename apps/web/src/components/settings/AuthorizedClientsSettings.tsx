@@ -15,7 +15,6 @@ import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
-import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
 import {
   canRevokeOtherClients,
@@ -25,9 +24,7 @@ import {
   formatAccessTimestamp,
   selectPairingEndpoint,
   endpointDefaultPreferenceKey,
-  resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
-  isHostedAppPairingUrl,
   endpointShareHint,
 } from "./ConnectionsSettings.logic";
 import { useNowSecond } from "../../hooks/useNowSecond";
@@ -47,7 +44,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
-import type { PairingRouteHints } from "@supaterm/shared/remote";
+import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
@@ -219,14 +216,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const currentOriginPairingUrl = credential
     ? resolveCurrentOriginPairingUrl(credential, pairingHints)
     : null;
-  const hostedPairingUrl =
-    credential && endpointUrl != null && endpointUrl !== ""
-      ? resolveHostedPairingUrl(endpointUrl, credential, pairingHints)
-      : null;
   const endpointPairingUrl = (() => {
     const endpoint = selectPairingEndpoint(endpoints, defaultEndpointKey);
     return endpoint && credential
-      ? resolveAdvertisedEndpointPairingUrl(endpoint, credential, pairingHints)
+      ? buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints)
       : null;
   })();
   const endpointCopyOptions = (() => {
@@ -243,13 +236,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       if (endpoint.status === "unavailable") {
         continue;
       }
-      const url = resolveAdvertisedEndpointPairingUrl(endpoint, credential, pairingHints);
+      const url = buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints);
       options.push({
         id: endpoint.id,
         preferenceKey: endpointDefaultPreferenceKey(endpoint),
         label: endpoint.label,
         url,
-        detail: endpointShareHint(endpoint, url, messages),
+        detail: endpointShareHint(endpoint, messages),
         qrShareable: isQrShareableEndpoint(endpoint),
       });
     }
@@ -258,14 +251,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const shareablePairingUrl =
     endpointPairingUrl ??
     (credential && endpointUrl != null && endpointUrl !== ""
-      ? (hostedPairingUrl ?? resolveDesktopPairingUrl(endpointUrl, credential, pairingHints))
+      ? buildPairingUrl(endpointUrl, credential, pairingHints)
       : servedByEnvironment
         ? currentOriginPairingUrl
         : null);
   const [failedCopyValue, setFailedCopyValue] = useState<string | null>(null);
   const revealValue = failedCopyValue ?? shareablePairingUrl ?? credential ?? "";
   const isRevealValueUrl = revealValue !== credential;
-  const isRevealValueHostedAppPairingUrl = isRevealValueUrl && isHostedAppPairingUrl(revealValue);
   const isRevealValueQrShareable =
     endpointCopyOptions.find((option) => option.url === revealValue)?.qrShareable ?? true;
   const canCopyToClipboard =
@@ -275,7 +267,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
 
   const { copyToClipboard } = useCopyToClipboard<{
     value: string;
-    kind: "code" | "hosted-link" | "link";
+    kind: "code" | "link";
   }>({
     onError: (error, { value, kind }) => {
       // Captured per attempt so concurrent copies cannot make the dialog
@@ -286,11 +278,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
         stackedThreadToast({
           type: "error",
           title: canCopyToClipboard
-            ? kind === "hosted-link"
-              ? gt`Could not copy hosted app link`
-              : kind === "link"
-                ? gt`Could not copy pairing URL`
-                : gt`Could not copy pairing code`
+            ? kind === "link"
+              ? gt`Could not copy pairing URL`
+              : gt`Could not copy pairing code`
             : gt`Clipboard copy unavailable`,
           description: canCopyToClipboard ? error.message : gt`Showing the full value instead.`,
         }),
@@ -298,12 +288,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     },
   });
 
-  const copyPairingValue = (value: string, kind: "code" | "hosted-link" | "link") => {
+  const copyPairingValue = (value: string, kind: "code" | "link") => {
     copyToClipboard(value, { value, kind });
   };
-
-  const copyKindForUrl = (url: string): "hosted-link" | "link" =>
-    isHostedAppPairingUrl(url) ? "hosted-link" : "link";
 
   const handleCopyCode = () => {
     if (credential) copyPairingValue(credential, "code");
@@ -389,18 +376,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             )}
             <DialogPopup className="max-w-md">
               <DialogHeader>
-                <DialogTitle>
-                  {isRevealValueUrl
-                    ? isRevealValueHostedAppPairingUrl
-                      ? gt`Hosted app pairing link`
-                      : gt`Pairing link`
-                    : gt`Pairing code`}
-                </DialogTitle>
+                <DialogTitle>{isRevealValueUrl ? gt`Pairing link` : gt`Pairing code`}</DialogTitle>
                 <DialogDescription>
                   {isRevealValueUrl
-                    ? isRevealValueHostedAppPairingUrl
-                      ? gt`Clipboard copy is unavailable here. Open or manually copy this hosted app link on the device you want to connect.`
-                      : gt`Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.`
+                    ? gt`Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.`
                     : gt`Clipboard copy is unavailable here. Manually copy this code into another client.`}
                 </DialogDescription>
               </DialogHeader>
@@ -506,7 +485,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 size="xs"
                 variant="ghost"
                 className="shrink-0"
-                onClick={() => copyPairingValue(qrPairingUrl, copyKindForUrl(qrPairingUrl))}
+                onClick={() => copyPairingValue(qrPairingUrl, "link")}
               >
                 <T>Copy link</T>
               </Button>

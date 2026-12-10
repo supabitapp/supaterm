@@ -8284,7 +8284,7 @@
   "9133f5853fb54758": "Mise à jour de l’association interrompue.",
   "ee5d3169444bf0f9": "Échec du retrait du projet",
   "d485924edc843cf7": "Impossible de démarrer sans projet",
-  "fe33af1e2475e4d0": "Ce paramètre est enregistré sur un serveur, et l’app hébergée n’est rattachée à aucun. Modifiez-le depuis l’app desktop ou depuis l’adresse du serveur.",
+  "a8187531d30b91ec": "Ce paramètre est enregistré sur un serveur, et cette page n’est rattachée à aucun. Modifiez-le depuis l’app desktop ou depuis l’adresse du serveur.",
   "8df2dbefb38f01e9": "Paramètre non enregistré",
   "98fbae839ccbf26f": ["Impossible d’enregistrer sur ", ["label"], " : ", ["error"]],
   "b17960a16cc445b4": "L’enregistrement a échoué. Essayez de vous reconnecter puis d’enregistrer à nouveau.",
@@ -12631,31 +12631,15 @@
   "840e06ffdd3fa9cf": "Lien d’appairage",
   "2967736a89b0b62a": "Besoin d’un lien d’appairage ?",
   "e4e356c9ab4b3206": "Sur l’ordinateur qui contient votre code :",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Lancez Supaterm ou exécutez ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "supaterm serve"
-    },
+    { "t": "code", "i": 1, "c": "supaterm serve" },
     " sur cette machine, puis activez Tailscale intégré avec ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm tailscale on"
-    },
+    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
     " et connectez-vous avec ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    ". Une page en HTTPS, comme l’app web hébergée, a besoin de l’adresse HTTPS fournie par Tailscale intégré. Pour d’autres méthodes d’appairage, exécutez ",
-    {
-      "t": "code",
-      "i": 4,
-      "c": "supaterm pair --help"
-    },
+    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    ". Pour d’autres méthodes d’appairage, exécutez ",
+    { "t": "code", "i": 4, "c": "supaterm pair --help" },
     "."
   ],
   "7f5a37821edc1814": "Autorisé",
@@ -12791,36 +12775,6 @@
   "02256f26e92f2669": "Le nom d’hôte du certificat ne correspond pas",
   "2e5bc6ed57b6d15a": "Le certificat a expiré ou n’est pas encore valide",
   "b876ee71d05a685c": "Trop de redirections",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Supaterm a supprimé ",
-          ["count"],
-          " caractère caché. Lisez le prompt avant de l’envoyer."
-        ],
-        "other": [
-          "Supaterm a supprimé ",
-          ["count"],
-          " caractères cachés. Lisez le prompt avant de l’envoyer."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "Ouvrir dans l’app",
-  "60abb7032bfcfda5": "Ouvrir dans l’app desktop",
-  "38227f5b6b4c543f": "Ouvrir ce prompt",
-  "167cf684e9d85641": "Il s’ouvre en brouillon. Rien ne s’exécute tant que vous n’appuyez pas sur Envoyer.",
-  "cbc73ea0c2e9b6cb": "Ouvre l’un de vos fils.",
-  "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Dépôt ", ["repository"]],
-  "cd186c9e57ca07aa": ["Modèle ", ["model"]],
-  "74da45ffb53c3ab1": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
-  "2053d7c11214c657": "Continuer ici",
-  "1462ebbe7ff622d9": "Obtenir Supaterm",
-  "d2e48075c05360e5": "Mémoriser mon choix",
   "4b20f4873b1cf837": "Aucune de vos machines ne peut démarrer de fil sans projet pour le moment.",
   "d7f070d464f9b9e7": "Cette machine ne peut pas cloner depuis un lien. Mettez-y Supaterm à jour, ou clonez le dépôt depuis la palette de commandes.",
   "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
@@ -12840,6 +12794,24 @@
   "27642c7640321f3b": "Impossible d’ouvrir le prompt lié",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "c677c4eeee78cf78": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Supaterm a supprimé ",
+          ["count"],
+          " caractère caché. Lisez le prompt avant de l’envoyer."
+        ],
+        "other": [
+          "Supaterm a supprimé ",
+          ["count"],
+          " caractères cachés. Lisez le prompt avant de l’envoyer."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt ajouté depuis un lien",
   "eaf174bab9eb655f": "Lisez-le avant de l’envoyer.",
   "41fe38af8bdc565f": "Prompt lié prêt",
@@ -15198,7 +15170,6 @@
   "e7daed778fd4247a": [["label"], " : afficher ", ["scopes"]],
   "0f789aa53e979191": "Révocation…",
   "54fce19c6292af03": "Confirmer la révocation",
-  "04f729dd1a840032": "Impossible de copier le lien de l’app hébergée",
   "6c7942597907c88b": "Impossible de copier l’URL d’appairage",
   "d73be50d0ec65421": "Impossible de copier le code d’appairage",
   "3485db010ff57d6d": "Copie dans le presse-papiers indisponible",
@@ -15207,9 +15178,7 @@
   "21a479a4e2ae9e93": ["Lien créé à ", ["time"]],
   "9e63ae73ea8df3f1": "Portées du lien d’appairage",
   "dbe183a9dbab32db": "Afficher le lien",
-  "ed2bb78baf496744": "Lien d’appairage de l’app hébergée",
   "1beaf4a85c14844b": "Code d’appairage",
-  "e4492a691453dc80": "La copie dans le presse-papiers n’est pas disponible ici. Ouvrez ou copiez manuellement ce lien de l’app hébergée sur l’appareil à connecter.",
   "433cae14fadad2c9": "La copie dans le presse-papiers n’est pas disponible ici. Ouvrez ou copiez manuellement cette URL d’appairage complète sur l’appareil à connecter.",
   "d9f4dc4452ea2a59": "La copie dans le presse-papiers n’est pas disponible ici. Copiez manuellement ce code dans un autre client.",
   "e3b779ad4005fa71": "Lien d’appairage. Scannez pour l’ouvrir sur un autre appareil",
@@ -15724,7 +15693,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Ouvre l’app hébergée, sans installation",
   "a5352b78d2b927b7": "Appareils sur le même réseau",
   "bcc6fe6a75afe4c6": "Appareils sur votre réseau privé",
   "ceeec3aac269c31b": "Joignable de partout",
@@ -18250,7 +18218,6 @@
   "e39a57514be028e9": "Consulter",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Dernière",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
   "ca169211b232a6c4": "Demander avant de fermer des terminaux et d’arrêter leurs processus en cours.",
   "72c7fda6ae301e6d": "L’option Système suit la langue de votre navigateur ou de votre OS.",

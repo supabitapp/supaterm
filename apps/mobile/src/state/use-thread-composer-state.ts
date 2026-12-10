@@ -45,7 +45,7 @@ import {
 import { resolveThreadWorkingStartedAt } from "@supaterm/client-runtime/state/models";
 import type { UpgradedLegacyContext } from "@supaterm/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@supaterm/shared/composerContextReferences";
-import { trimMessageText } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { composerContextSendBlockReason, reidentifyComposerContext } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
 

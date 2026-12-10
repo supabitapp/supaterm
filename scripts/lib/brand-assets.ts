@@ -48,9 +48,7 @@ export const ICON_DOCUMENT = "icon.json";
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 
-export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
-
-export type WebAssetChannel = (typeof WEB_ASSET_CHANNELS)[number];
+type WebAssetChannel = "latest" | "nightly";
 
 export function resolveWebAssetBrandForChannel(channel: WebAssetChannel): WebAssetBrand {
   return channel === "nightly" ? "nightly" : "production";

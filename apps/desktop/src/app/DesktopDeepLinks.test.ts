@@ -252,7 +252,7 @@ describe("DesktopDeepLinks", () => {
   });
 
   it.effect.each(["startup", "open-url"] as const)(
-    "receives hosted web sign-in through the desktop %s handler",
+    "receives browser sign-in through the desktop %s handler",
     (entry) =>
       Effect.gen(function* () {
         const port = yield* Effect.promise(async () => {
@@ -274,7 +274,7 @@ describe("DesktopDeepLinks", () => {
         }).toString();
         const request = {
           authorizationUrl: authorize.toString(),
-          returnUrl: "https://app.supaterm.com/welcome#agents:remote-one",
+          returnUrl: "http://localhost:3773/welcome#agents:remote-one",
           environmentId: EnvironmentId.make("remote-one"),
           instanceId: ProviderInstanceId.make("work"),
           flowId: "flow-one",

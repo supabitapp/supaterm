@@ -20,7 +20,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { isHostedStaticApp } from "../hostedPairing";
+import { isRelayCompanion } from "../lib/relayCompanion";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 export const shellEnvironment = createShellEnvironmentAtoms(connectionAtomRuntime);
@@ -129,7 +129,7 @@ export const allEnvironmentProjectSnapshotsReadyAtom =
 
 /** Hosted clients and desktops with the local environment disabled never discover a primary. */
 export function expectsPrimaryEnvironment(): boolean {
-  return !isHostedStaticApp() && !isLocalEnvironmentDisabled();
+  return !isRelayCompanion() && !isLocalEnvironmentDisabled();
 }
 
 /** Each listed environment's enabled flag once the catalog can prove which exist, or null until then. */

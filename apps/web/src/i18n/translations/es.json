@@ -8243,7 +8243,7 @@
   "9133f5853fb54758": "Se interrumpió la actualización del vínculo.",
   "ee5d3169444bf0f9": "No se pudo quitar el proyecto",
   "d485924edc843cf7": "No se pudo empezar sin proyecto",
-  "fe33af1e2475e4d0": "Este ajuste se guarda en un servidor, y la app alojada no está anclada a ninguno. Cámbialo desde la app de escritorio o desde la dirección del propio servidor.",
+  "a8187531d30b91ec": "Este ajuste se guarda en un servidor, y esta página no está anclada a ninguno. Cámbialo desde la app de escritorio o desde la dirección del propio servidor.",
   "8df2dbefb38f01e9": "Ajuste no guardado",
   "98fbae839ccbf26f": ["No se pudo guardar en ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falló el guardado. Prueba a volver a conectar y guardar de nuevo.",
@@ -12580,31 +12580,15 @@
   "840e06ffdd3fa9cf": "Enlace de emparejamiento",
   "2967736a89b0b62a": "¿Necesitas un enlace de emparejamiento?",
   "e4e356c9ab4b3206": "En el ordenador con tu código:",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Inicia Supaterm o ejecuta ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "supaterm serve"
-    },
+    { "t": "code", "i": 1, "c": "supaterm serve" },
     " allí, luego activa Tailscale integrado con ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm tailscale on"
-    },
+    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
     " e inicia sesión con ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    ". Una página en HTTPS, como la app web alojada, necesita la dirección HTTPS que proporciona Tailscale integrado. Para ver otras formas de emparejar, ejecuta ",
-    {
-      "t": "code",
-      "i": 4,
-      "c": "supaterm pair --help"
-    },
+    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    ". Para ver otras formas de emparejar, ejecuta ",
+    { "t": "code", "i": 4, "c": "supaterm pair --help" },
     "."
   ],
   "7f5a37821edc1814": "Permitido",
@@ -12740,32 +12724,6 @@
   "02256f26e92f2669": "El nombre de host del certificado no coincide",
   "2e5bc6ed57b6d15a": "El certificado caducó o aún no es válido",
   "b876ee71d05a685c": "Demasiadas redirecciones",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Supaterm quitó ", ["count"], " carácter oculto. Lee el prompt antes de enviarlo."],
-        "other": [
-          "Supaterm quitó ",
-          ["count"],
-          " caracteres ocultos. Lee el prompt antes de enviarlo."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "Abrir en la app",
-  "60abb7032bfcfda5": "Abrir en la app de escritorio",
-  "38227f5b6b4c543f": "Abrir este prompt",
-  "167cf684e9d85641": "Se abre como borrador. No se ejecuta nada hasta que pulses Enviar.",
-  "cbc73ea0c2e9b6cb": "Abre uno de tus hilos.",
-  "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Repositorio ", ["repository"]],
-  "cd186c9e57ca07aa": ["Modelo ", ["model"]],
-  "74da45ffb53c3ab1": "Este prompt tenía caracteres ocultos; puede ser malicioso",
-  "2053d7c11214c657": "Continuar aquí",
-  "1462ebbe7ff622d9": "Obtener Supaterm",
-  "d2e48075c05360e5": "Recordar mi elección",
   "4b20f4873b1cf837": "Ninguna de tus máquinas puede iniciar ahora un hilo sin proyecto.",
   "d7f070d464f9b9e7": "Esta máquina no puede clonar desde un enlace. Actualiza Supaterm en ella o clona el repositorio desde la paleta de comandos.",
   "d15324f768b3e25e": "La clonación empezó, pero su proyecto no apareció.",
@@ -12785,6 +12743,20 @@
   "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supaterm quitó ", ["count"], " carácter oculto. Lee el prompt antes de enviarlo."],
+        "other": [
+          "Supaterm quitó ",
+          ["count"],
+          " caracteres ocultos. Lee el prompt antes de enviarlo."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt añadido desde un enlace",
   "eaf174bab9eb655f": "Léelo antes de enviarlo.",
   "41fe38af8bdc565f": "Prompt enlazado listo",
@@ -15139,7 +15111,6 @@
   "e7daed778fd4247a": [["label"], ": mostrar ", ["scopes"]],
   "0f789aa53e979191": "Revocando…",
   "54fce19c6292af03": "Confirmar revocación",
-  "04f729dd1a840032": "No se pudo copiar el enlace de la app alojada",
   "6c7942597907c88b": "No se pudo copiar la URL de emparejamiento",
   "d73be50d0ec65421": "No se pudo copiar el código de emparejamiento",
   "3485db010ff57d6d": "No se puede copiar al portapapeles",
@@ -15148,9 +15119,7 @@
   "21a479a4e2ae9e93": ["Enlace creado a las ", ["time"]],
   "9e63ae73ea8df3f1": "Ámbitos del enlace de emparejamiento",
   "dbe183a9dbab32db": "Mostrar enlace",
-  "ed2bb78baf496744": "Enlace de emparejamiento de la app alojada",
   "1beaf4a85c14844b": "Código de emparejamiento",
-  "e4492a691453dc80": "Aquí no se puede copiar al portapapeles. Abre o copia manualmente este enlace de la app alojada en el dispositivo que quieres conectar.",
   "433cae14fadad2c9": "Aquí no se puede copiar al portapapeles. Abre o copia manualmente esta URL de emparejamiento completa en el dispositivo que quieres conectar.",
   "d9f4dc4452ea2a59": "Aquí no se puede copiar al portapapeles. Copia manualmente este código en otro cliente.",
   "e3b779ad4005fa71": "Enlace de emparejamiento. Escanéalo para abrirlo en otro dispositivo",
@@ -15656,7 +15625,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Abre la app alojada, sin instalar nada",
   "a5352b78d2b927b7": "Dispositivos de la misma red",
   "bcc6fe6a75afe4c6": "Dispositivos de tu red privada",
   "ceeec3aac269c31b": "Accesible desde cualquier lugar",
@@ -18174,7 +18142,6 @@
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estable",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Última",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "ca169211b232a6c4": "Pregunta antes de cerrar terminales y detener sus procesos en ejecución.",
   "72c7fda6ae301e6d": "Con «Del sistema» se usa el idioma de tu navegador o sistema operativo.",

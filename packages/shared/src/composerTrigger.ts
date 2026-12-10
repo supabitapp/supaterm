@@ -1,5 +1,5 @@
 import { parseMarkdownFileLink } from "./markdownLinks.ts";
-import { trimMessageText } from "./model.ts";
+import { trimMessageText } from "./messageText.ts";
 
 export type ComposerTriggerKind =
   | "path"

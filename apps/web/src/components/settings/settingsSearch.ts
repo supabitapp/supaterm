@@ -1,4 +1,3 @@
-import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@supaterm/contracts";
@@ -66,7 +65,6 @@ export interface SettingsSearchItem {
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
-  readonly releaseChannelOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
@@ -248,7 +246,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Update track"),
     to: "/settings/about",
     searchTerms: [msg("release channel stable latest nightly prerelease")],
-    releaseChannelOnly: true,
+    desktopOnly: true,
   },
   {
     id: "telemetry-export",
@@ -1577,7 +1575,6 @@ export function settingsForThisPlatform(
     (item) =>
       isSettingsSectionAvailable(item.to) &&
       (isElectron || item.desktopOnly !== true) &&
-      (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );

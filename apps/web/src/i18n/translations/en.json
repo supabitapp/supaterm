@@ -8126,7 +8126,7 @@
   "9133f5853fb54758": "Link update interrupted.",
   "ee5d3169444bf0f9": "Failed to remove project",
   "d485924edc843cf7": "Could not start without a project",
-  "fe33af1e2475e4d0": "This setting is saved on a server, and the hosted app is not anchored to one. Change it from the desktop app or from the server's own address.",
+  "a8187531d30b91ec": "This setting is saved on a server, and this page is not anchored to one. Change it from the desktop app or from the server's own address.",
   "8df2dbefb38f01e9": "Setting not saved",
   "98fbae839ccbf26f": ["Could not save on ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "The save failed. Try reconnecting and saving again.",
@@ -12410,7 +12410,7 @@
   "840e06ffdd3fa9cf": "Pairing link",
   "2967736a89b0b62a": "Need a pairing link?",
   "e4e356c9ab4b3206": "On the computer with your code:",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Start Supaterm or run ",
     {
       "t": "code",
@@ -12431,8 +12431,7 @@
       "i": 3,
       "c": "supaterm tailscale login"
     },
-    ". A page on HTTPS, such as the hosted web app, needs the HTTPS address built-in Tailscale provides. For other ways to pair, run",
-    " ",
+    ". For other ways to pair, run ",
     {
       "t": "code",
       "i": 4,
@@ -12573,36 +12572,6 @@
   "02256f26e92f2669": "Certificate hostname mismatch",
   "2e5bc6ed57b6d15a": "Certificate is expired or not yet valid",
   "b876ee71d05a685c": "Too many redirects",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Supaterm removed ",
-          ["count"],
-          " hidden character. Read the prompt before you send it."
-        ],
-        "other": [
-          "Supaterm removed ",
-          ["count"],
-          " hidden characters. Read the prompt before you send it."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "Open in app",
-  "60abb7032bfcfda5": "Open in desktop app",
-  "38227f5b6b4c543f": "Open this prompt",
-  "167cf684e9d85641": "It opens as a draft. Nothing runs until you press Send.",
-  "cbc73ea0c2e9b6cb": "Opens one of your threads.",
-  "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Repository ", ["repository"]],
-  "cd186c9e57ca07aa": ["Model ", ["model"]],
-  "74da45ffb53c3ab1": "This prompt had hidden characters, it may be malicious",
-  "2053d7c11214c657": "Continue here",
-  "1462ebbe7ff622d9": "Get Supaterm",
-  "d2e48075c05360e5": "Remember my choice",
   "4b20f4873b1cf837": "None of your machines can start a thread without a project right now.",
   "d7f070d464f9b9e7": "This machine cannot clone from a link. Update Supaterm on it, or clone the repository from the command palette.",
   "d15324f768b3e25e": "The clone started, but its project did not appear.",
@@ -12622,6 +12591,24 @@
   "27642c7640321f3b": "Could not open the linked prompt",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Supaterm removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          "Supaterm removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt added from a link",
   "eaf174bab9eb655f": "Read it before you send.",
   "41fe38af8bdc565f": "Linked prompt ready",
@@ -14994,7 +14981,6 @@
   "e7daed778fd4247a": [["label"], ": show ", ["scopes"]],
   "0f789aa53e979191": "Revoking…",
   "54fce19c6292af03": "Confirm revoke",
-  "04f729dd1a840032": "Could not copy hosted app link",
   "6c7942597907c88b": "Could not copy pairing URL",
   "d73be50d0ec65421": "Could not copy pairing code",
   "3485db010ff57d6d": "Clipboard copy unavailable",
@@ -15003,9 +14989,7 @@
   "21a479a4e2ae9e93": ["Link created at ", ["time"]],
   "9e63ae73ea8df3f1": "Pairing link scopes",
   "dbe183a9dbab32db": "Show link",
-  "ed2bb78baf496744": "Hosted app pairing link",
   "1beaf4a85c14844b": "Pairing code",
-  "e4492a691453dc80": "Clipboard copy is unavailable here. Open or manually copy this hosted app link on the device you want to connect.",
   "433cae14fadad2c9": "Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.",
   "d9f4dc4452ea2a59": "Clipboard copy is unavailable here. Manually copy this code into another client.",
   "e3b779ad4005fa71": "Pairing link. Scan to open on another device",
@@ -15508,7 +15492,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Opens the hosted app, no install needed",
   "a5352b78d2b927b7": "Devices on the same network",
   "bcc6fe6a75afe4c6": "Devices on your private network",
   "ceeec3aac269c31b": "Reachable from anywhere",
@@ -17985,7 +17968,6 @@
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Latest",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "ca169211b232a6c4": "Ask before closing terminals and stopping their running processes.",
   "72c7fda6ae301e6d": "System default follows your browser or OS language.",
