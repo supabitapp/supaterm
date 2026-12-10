@@ -19204,7 +19204,7 @@
   "3483526c02430954": "Ignora o silêncio e o ruído de fundo antes de transcrever.",
   "668fb6a958fc31ba": "Remover palavras de preenchimento",
   "0d6a19b554e8592c": "Indisponível com o Apple Speech.",
-  "a72926e04273ad08": "Remove “hã” e “é…” das transcrições.",
+  "41e1e8471255d9a7": "Remove “hã” e “é…” das transcrições. Em inglês, também remove falsos começos e corrige a pontuação e os números.",
   "d1ea42d0cb13accf": "Dicionário",
   "855880dd1df18bb9": "Seu dicionário",
   "4aff6a945816a99f": "Nomes e termos para escrever do seu jeito, salvos neste dispositivo.",

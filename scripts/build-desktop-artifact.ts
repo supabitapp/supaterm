@@ -1016,8 +1016,23 @@ const NODE_HID_SOURCE_EXCLUSIONS = [
   "!**/node_modules/node-hid/build/**/*",
   "!**/node_modules/node-hid/binding.gyp",
 ] as const;
+// The speech cleanup tagger loads only the Node build and its threaded WASM runtime.
+const ONNX_RUNTIME_UNUSED_FILES = [
+  "**/node_modules/onnxruntime-web/dist/*.map",
+  "**/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{asyncify,jsep,jspi}.*",
+  "**/node_modules/onnxruntime-web/dist/ort.{all,bundle,jspi,wasm,webgl,webgpu}.*",
+  "**/node_modules/onnxruntime-web/dist/ort.{js,mjs,min.js,min.mjs,node.min.js}",
+  "**/node_modules/onnxruntime-web/lib/**/*",
+] as const;
+export const ONNX_RUNTIME_EXCLUSIONS = ONNX_RUNTIME_UNUSED_FILES.map((glob) => `!${glob}`);
+// Its worker threads import these by path, which Electron's asar redirect does not reach.
+export const ONNX_RUNTIME_UNPACK_GLOBS = [
+  "**/node_modules/onnxruntime-web/dist/{ort.node.min.mjs,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm}",
+  "**/node_modules/onnxruntime-common/**/*",
+] as const;
 export const MAC_FILE_EXCLUSIONS = [
   ...NODE_PTY_WINDOWS_EXCLUSIONS,
+  ...ONNX_RUNTIME_EXCLUSIONS,
   ...NODE_HID_SOURCE_EXCLUSIONS,
   "!**/node_modules/node-hid/prebuilds/HID-win32-*/**/*",
   "!**/node_modules/node-hid/prebuilds/HID-linux-*/**/*",
@@ -1029,6 +1044,7 @@ export const MAC_FILE_EXCLUSIONS = [
 export const LINUX_FILE_EXCLUSIONS = [
   ...NODE_PTY_WINDOWS_EXCLUSIONS,
   "!**/node_modules/node-pty/prebuilds/darwin-*/**/*",
+  ...ONNX_RUNTIME_EXCLUSIONS,
   ...NODE_HID_SOURCE_EXCLUSIONS,
   "!**/node_modules/node-hid/prebuilds/HID-*/**/*",
   "!**/node_modules/node-hid/prebuilds/HID_hidraw-linux-*-musl/**/*",
@@ -1086,6 +1102,7 @@ export const WINDOWS_SERVER_ASAR_RESOURCE = "server.asar";
 export const WINDOWS_NATIVE_ASAR_UNPACK_GLOB =
   "{**/*.node,**/*.dll,**/*.exe,**/*.so,**/*.so.*,**/*.dylib}";
 export const WINDOWS_SERVER_ASAR_UNPACK_GLOBS = [
+  ...ONNX_RUNTIME_UNPACK_GLOBS,
   "**/*.dll",
   "**/*.exe",
   "**/*.so",
@@ -1107,6 +1124,7 @@ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   "**/node_modules/node-pty/{build/Release,third_party}/conpty",
   "**/node_modules/node-pty/{build/Release,third_party}/conpty/**",
   "**/node_modules/node-pty/**/*.pdb",
+  ...ONNX_RUNTIME_UNUSED_FILES,
   "**/*.map",
 ] as const;
 
@@ -2598,6 +2616,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       : {
           asarUnpack: [
             "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
+            ...ONNX_RUNTIME_UNPACK_GLOBS,
             // Independent ZIP entries let the Mac updater reuse these assets across ASAR changes.
             ...(platform === "mac"
               ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}"]

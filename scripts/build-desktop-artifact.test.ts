@@ -27,6 +27,8 @@ import {
   DESKTOP_EXTRA_RESOURCES,
   LINUX_FILE_EXCLUSIONS,
   MAC_FILE_EXCLUSIONS,
+  ONNX_RUNTIME_EXCLUSIONS,
+  ONNX_RUNTIME_UNPACK_GLOBS,
   LinuxDesktopBuildPrerequisitesMissingError,
   packWindowsServerAsar,
   preflightLinuxDesktopBuild,
@@ -441,10 +443,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       // Native speech libraries load from disk, so they leave the archive on macOS and Linux.
       assert.deepStrictEqual(mac.asarUnpack, [
         "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
+        ...ONNX_RUNTIME_UNPACK_GLOBS,
         "apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}",
       ]);
       assert.deepStrictEqual(linux.asarUnpack, [
         "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
+        ...ONNX_RUNTIME_UNPACK_GLOBS,
       ]);
       assert.deepStrictEqual(win.asar, { smartUnpack: false });
       assert.deepStrictEqual(win.asarUnpack, [WINDOWS_NATIVE_ASAR_UNPACK_GLOB]);
@@ -523,6 +527,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.deepStrictEqual(MAC_FILE_EXCLUSIONS, [
       "!**/node_modules/node-pty/prebuilds/win32-*/**/*",
       "!**/node_modules/node-pty/third_party/conpty/**/*",
+      ...ONNX_RUNTIME_EXCLUSIONS,
       "!**/node_modules/node-hid/hidapi/**/*",
       "!**/node_modules/node-hid/src/**/*",
       "!**/node_modules/node-hid/build/**/*",
@@ -535,6 +540,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "!**/node_modules/node-pty/prebuilds/win32-*/**/*",
       "!**/node_modules/node-pty/third_party/conpty/**/*",
       "!**/node_modules/node-pty/prebuilds/darwin-*/**/*",
+      ...ONNX_RUNTIME_EXCLUSIONS,
       "!**/node_modules/node-hid/hidapi/**/*",
       "!**/node_modules/node-hid/src/**/*",
       "!**/node_modules/node-hid/build/**/*",

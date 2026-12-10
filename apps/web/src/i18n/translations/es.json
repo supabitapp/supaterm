@@ -19192,7 +19192,7 @@
   "3483526c02430954": "Omite los silencios y el ruido de fondo antes de transcribir.",
   "668fb6a958fc31ba": "Quitar muletillas",
   "0d6a19b554e8592c": "No disponible con Apple Speech.",
-  "a72926e04273ad08": "Elimina «eh» y «em» de las transcripciones.",
+  "41e1e8471255d9a7": "Elimina «eh» y «em» de las transcripciones. En inglés, también quita los arranques en falso y corrige la puntuación y los números.",
   "d1ea42d0cb13accf": "Diccionario",
   "855880dd1df18bb9": "Tu diccionario",
   "4aff6a945816a99f": "Nombres y términos que se escriben a tu manera, guardados en este dispositivo.",

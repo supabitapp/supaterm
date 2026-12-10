@@ -1852,7 +1852,7 @@ export function VoiceSettingsPanel() {
           description={
             destination.device
               ? gt`Not available with Apple Speech.`
-              : gt`Drop “um” and “uh” from transcripts.`
+              : gt`Drop “um” and “uh” from transcripts. English also loses false starts and gets punctuation and numbers fixed.`
           }
           control={
             <Switch

@@ -18985,7 +18985,7 @@
   "3483526c02430954": "Skip silence and background noise before transcribing.",
   "668fb6a958fc31ba": "Remove filler words",
   "0d6a19b554e8592c": "Not available with Apple Speech.",
-  "a72926e04273ad08": "Drop “um” and “uh” from transcripts.",
+  "41e1e8471255d9a7": "Drop “um” and “uh” from transcripts. English also loses false starts and gets punctuation and numbers fixed.",
   "d1ea42d0cb13accf": "Dictionary",
   "855880dd1df18bb9": "Your dictionary",
   "4aff6a945816a99f": "Names and terms to spell your way, saved on this device.",

@@ -11,6 +11,7 @@ import * as Exit from "effect/Exit";
 import * as PlatformError from "effect/PlatformError";
 import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@supaterm/contracts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SpeechCleanup from "./cleanup/SpeechCleanup.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 import { SILERO_VAD } from "./silero.ts";
@@ -109,6 +110,7 @@ const store = Layer.succeed(
 );
 const layer = SpeechService.layer.pipe(
   Layer.provide(store),
+  Layer.provide(SpeechCleanup.layerTest()),
   Layer.provideMerge(ServerSettings.layerTest({ speechModelId: "test-model" })),
   Layer.provide(NodeServices.layer),
 );

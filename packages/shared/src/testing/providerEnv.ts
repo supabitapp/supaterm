@@ -11,6 +11,8 @@ const KEPT_ENV = new Set([
   "SUPATERM_TRANSFER_BUDGET_SCENARIOS_PATH",
   // Opt-in: points the HtmlRender tests at a headless browser, which they skip without.
   "SUPATERM_TEST_HEADLESS_SHELL",
+  // Opt-in: points the speech cleanup parity tests at a downloaded model folder.
+  "SUPATERM_CLEANUP_MODEL_DIR",
 ]);
 
 if (process.env.SUPATERM_TEST_KEEP_PROVIDER_ENV !== "1") {

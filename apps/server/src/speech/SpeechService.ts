@@ -28,7 +28,7 @@ import {
   normalizeSpeechCustomWords,
   speechRecognitionWords,
 } from "./customWords.ts";
-import { removeSpeechFillerWords } from "./fillerWords.ts";
+import * as SpeechCleanup from "./cleanup/SpeechCleanup.ts";
 import {
   DEFAULT_SPEECH_MODEL_ID,
   effectiveSpeechLanguage,
@@ -179,6 +179,7 @@ const make = Effect.gen(function* () {
   const architecture = yield* HostProcess.Architecture;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const store = yield* SpeechModelStore.SpeechModelStore;
+  const cleanup = yield* SpeechCleanup.SpeechCleanup;
   const scope = yield* Effect.scope;
   const clock = yield* Clock.Clock;
   const now = () => clock.currentTimeMillisUnsafe();
@@ -555,18 +556,6 @@ const make = Effect.gen(function* () {
       : Effect.void,
   );
 
-  const finalizeTranscript = (
-    text: string,
-    options: SpeechTranscriptionOptions,
-    language: string | undefined,
-  ) => {
-    return (
-      options.speechRemoveFillerWords
-        ? removeSpeechFillerWords(text, language, options.speechCorrectionWord)
-        : text
-    ).trim();
-  };
-
   const prepareModel = readSettings("model preparation").pipe(
     Effect.flatMap((settings) =>
       exclusive(
@@ -625,6 +614,7 @@ const make = Effect.gen(function* () {
               options.speechTranslateToEnglish &&
               definition.supportsTranslation &&
               language !== "en";
+            yield* cleanup.prepare({ options, language: translateToEnglish ? "en" : language });
             const modelPath = yield* installedModelPath(definition);
             const loaded = yield* Effect.tryPromise({
               try: (signal) =>
@@ -696,11 +686,11 @@ const make = Effect.gen(function* () {
               vocabularyFor(inference).length > 0 ? [] : customWords,
               dictionary,
             );
-            return finalizeTranscript(
-              correct(result.text),
+            return yield* cleanup.finalize(correct(result.text), {
               options,
-              translateToEnglish ? "en" : language === "auto" ? undefined : language,
-            );
+              language: translateToEnglish ? "en" : language === "auto" ? undefined : language,
+              modelId: definition.id,
+            });
           }).pipe(
             Effect.ensuring(
               Effect.sync(() => {
@@ -769,6 +759,10 @@ const make = Effect.gen(function* () {
     const definition = selectedModel(settings);
     if (downloading?.modelId === definition.id) return yield* new SpeechBusyError({ operation });
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
+    yield* cleanup.prepare({
+      options,
+      language: options.speechTranslateToEnglish ? "en" : language,
+    });
     const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
     const customWords = dictionary.map(({ term }) => term);
     const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
@@ -895,12 +889,16 @@ const make = Effect.gen(function* () {
           throw cause;
         }
         finished = true;
-        return finalizeTranscript(
-          correct(text),
-          options,
-          translateToEnglish ? "en" : language === "auto" ? undefined : language,
-        );
-      }),
+        return correct(text);
+      }).pipe(
+        Effect.flatMap((text) =>
+          cleanup.finalize(text, {
+            options,
+            language: translateToEnglish ? "en" : language === "auto" ? undefined : language,
+            modelId: definition.id,
+          }),
+        ),
+      ),
     };
   });
 

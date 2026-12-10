@@ -29,6 +29,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   "@transcribe-cpp/",
   "koffi",
   "@koromix/",
+  // The cleanup tagger's worker imports its runtime and WASM files from disk.
+  "onnxruntime-",
   "@napi-rs/keyring",
   "node-gyp-build",
   "node-addon-api",
@@ -50,10 +52,33 @@ const CURSOR_RUNTIME_DEPENDENCIES = [
   "@fastify/busboy",
 ] as const;
 
+// onnxruntime-web's declared closure. Its Node build imports only onnxruntime-common.
+const ONNX_RUNTIME_DEPENDENCIES = [
+  "@protobufjs/aspromise",
+  "@protobufjs/base64",
+  "@protobufjs/codegen",
+  "@protobufjs/eventemitter",
+  "@protobufjs/fetch",
+  "@protobufjs/float",
+  "@protobufjs/inquire",
+  "@protobufjs/path",
+  "@protobufjs/pool",
+  "@protobufjs/utf8",
+  "@types/node",
+  "flatbuffers",
+  "guid-typescript",
+  "long",
+  "platform",
+  "protobufjs",
+  "undici-types",
+] as const;
+
 export function isRuntimeExternalCliDependency(id: string): boolean {
   return (
     CLI_RUNTIME_EXTERNAL_PREFIXES.some((prefix) => id.startsWith(prefix)) ||
-    CURSOR_RUNTIME_DEPENDENCIES.some((name) => id === name || id.startsWith(`${name}/`))
+    [...CURSOR_RUNTIME_DEPENDENCIES, ...ONNX_RUNTIME_DEPENDENCIES].some(
+      (name) => id === name || id.startsWith(`${name}/`),
+    )
   );
 }
 

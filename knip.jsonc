@@ -75,6 +75,7 @@
         "@effect/platform-node-shared",
         "@supaterm/web",
         "ffi-rs",
+        "onnxruntime-web",
         "transcribe-cpp",
       ],
     },

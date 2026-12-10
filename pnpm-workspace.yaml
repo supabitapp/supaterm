@@ -25,6 +25,8 @@ allowBuilds:
   # Ships N-API prebuilds; the install script would only fall back to node-gyp.
   node-hid: false
   node-pty: true
+  # onnxruntime-web's dependency; its install script only warns about a version-range scheme.
+  protobufjs: false
   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.23.tgz": true
   sharp: true
   utf-8-validate: false
