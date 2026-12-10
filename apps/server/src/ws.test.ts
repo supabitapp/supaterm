@@ -279,30 +279,50 @@ it.effect("sends relay changes without a duplicate initial advertisement", () =>
   }),
 );
 
-it.effect("resends the snapshot only when the tunnel endpoints change", () =>
+it.effect("resends the snapshot only when the tunnel or direct-path endpoints change", () =>
   Effect.gen(function* () {
     const endpoints = {
       address: relayAdvertisement.relayEndpoint,
       urls: ["ws://192.168.1.20:3773"],
     };
-    const events = yield* withLateConfig(
-      snapshotConfig({}),
-      Stream.empty,
-      {
-        resolveAvailableEditors: () => Effect.succeed([]),
-        resolveFileManagerRevealKind: () => Effect.undefined,
-      },
-      Stream.make(Option.none(), Option.some(endpoints), Option.some(endpoints), Option.none()),
-      { resolveTargets: () => Effect.succeed([]) },
-      { resolve: () => Effect.succeed([]) },
-      Effect.succeed("Test"),
-      Effect.succeedNone,
-    ).pipe(Stream.runCollect);
+    const paths = { address: relayAdvertisement.relayEndpoint, addrs: ["192.168.1.20:7843"] };
+    const late = (
+      tunnel: Parameters<typeof withLateConfig>[3],
+      irohEndpoints: NonNullable<Parameters<typeof withLateConfig>[8]>["irohEndpoints"],
+    ) =>
+      withLateConfig(
+        snapshotConfig({}),
+        Stream.empty,
+        {
+          resolveAvailableEditors: () => Effect.succeed([]),
+          resolveFileManagerRevealKind: () => Effect.undefined,
+        },
+        tunnel,
+        { resolveTargets: () => Effect.succeed([]) },
+        { resolve: () => Effect.succeed([]) },
+        Effect.succeed("Test"),
+        Effect.succeedNone,
+        { irohEndpoints },
+      ).pipe(
+        Stream.runCollect,
+        Effect.map((events) =>
+          Array.from(events).map((event) =>
+            event.type === "snapshot" ? event.config : event.type,
+          ),
+        ),
+      );
     assert.deepEqual(
-      Array.from(events).map((event) =>
-        event.type === "snapshot" ? event.config.tunnelEndpoints : event.type,
-      ),
+      (yield* late(
+        Stream.make(Option.none(), Option.some(endpoints), Option.some(endpoints), Option.none()),
+        Stream.empty,
+      )).map((config) => (typeof config === "string" ? config : config.tunnelEndpoints)),
       [endpoints, undefined],
+    );
+    assert.deepEqual(
+      (yield* late(Stream.empty, Stream.make(null, paths, { ...paths }, null))).map((config) =>
+        typeof config === "string" ? config : config.irohEndpoints,
+      ),
+      [paths, undefined],
     );
   }),
 );
@@ -1493,6 +1513,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(RelayAccess.RelayAccess)({
     advertisement: Effect.succeed({}),
     advertisements: Stream.empty,
+    irohEndpoint: Effect.succeed(null),
+    irohEndpoints: Stream.empty,
   }),
   Layer.mock(DirectTunnel.DirectTunnel)({
     advertisement: Effect.succeedNone,
