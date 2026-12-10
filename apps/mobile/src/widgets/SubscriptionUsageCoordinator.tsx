@@ -9,7 +9,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "../state/presentation";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
-import { useSubscriptionUsageWidgetInstalled } from "./subscriptionUsageWidgetPresence";
+import { useSubscriptionUsageWidgetInstalled } from "./widgetPresence";
 import { createWidgetTheme } from "./widgetTheme";
 import type { MessageResolver } from "../i18n/messages";
 

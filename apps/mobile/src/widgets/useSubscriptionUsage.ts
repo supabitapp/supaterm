@@ -9,8 +9,8 @@ import { appAtomRegistry } from "../state/atom-registry";
 import { environmentPresentations } from "../state/presentation";
 import { serverEnvironment } from "../state/server";
 import { environmentShell } from "../state/shell";
-import { installGatedSubscriptionUsageRefresh } from "./subscriptionUsageWidgetGate";
-import { subscriptionUsageWidgetPresence } from "./subscriptionUsageWidgetPresence";
+import { installGatedWidgetRefresh } from "./widgetRefreshGate";
+import { subscriptionUsageWidgetPresence } from "./widgetPresence";
 
 // A shell that failed never goes live, and its environment still needs fresh quotas.
 const shellDoneAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -24,7 +24,17 @@ const shellDoneAtom = Atom.family((environmentId: EnvironmentId) =>
  * Connected environments whose thread list has loaded. A refresh re-probes every provider on
  * the host, so on a cold start it waits until it cannot compete with the thread list.
  */
-const refreshableEnvironmentsAtom = Atom.make((get) =>
+/** Every connected environment has loaded its thread list, so a usage scan cannot compete with it. */
+export const environmentsSettledAtom = Atom.make((get) => {
+  const connected = [...get(environmentPresentations.presentationsAtom)].filter(
+    ([, presentation]) => presentation.connection.phase === "connected",
+  );
+  return (
+    connected.length > 0 && connected.every(([environmentId]) => get(shellDoneAtom(environmentId)))
+  );
+});
+
+export const refreshableEnvironmentsAtom = Atom.make((get) =>
   [...get(environmentPresentations.presentationsAtom)].flatMap(([environmentId, presentation]) =>
     presentation.connection.phase === "connected" && get(shellDoneAtom(environmentId))
       ? [environmentId]
@@ -38,7 +48,7 @@ const refreshableEnvironmentsAtom = Atom.make((get) =>
  * and a SubscriptionUsage home-screen widget is installed.
  */
 export function installSubscriptionUsageRefresh(): () => void {
-  return installGatedSubscriptionUsageRefresh({
+  return installGatedWidgetRefresh({
     isAppActive,
     isCatalogReady: () => appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady,
     getRefreshableEnvironments: () => appAtomRegistry.get(refreshableEnvironmentsAtom),

@@ -11,6 +11,7 @@ export interface WidgetPalette {
   secondary: string;
   track: string;
   danger: string;
+  heat: string[];
 }
 
 export interface WidgetTheme {
@@ -18,6 +19,8 @@ export interface WidgetTheme {
   light: WidgetPalette;
   dark: WidgetPalette;
 }
+
+const HEAT_ALPHA = [0.08, 0.25, 0.45, 0.7, 0.95];
 
 export function createWidgetTheme(
   mode: MobileThemeMode,
@@ -33,6 +36,12 @@ export function createWidgetTheme(
       variables["--color-card"],
     ),
     danger: variables["--color-danger-foreground"],
+    heat: HEAT_ALPHA.map((alpha) =>
+      flattenThemeColor(
+        themeColorWithAlpha(variables["--color-foreground"], alpha),
+        variables["--color-card"],
+      ),
+    ),
   });
   return { mode, light: palette(palettes.light), dark: palette(palettes.dark) };
 }

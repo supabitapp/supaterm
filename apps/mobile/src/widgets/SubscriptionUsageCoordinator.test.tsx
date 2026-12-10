@@ -69,7 +69,7 @@ vi.mock("./publishSubscriptionUsage", () => ({
   },
 }));
 
-vi.mock("./subscriptionUsageWidgetPresence", async () => {
+vi.mock("./widgetPresence", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
     useSubscriptionUsageWidgetInstalled: () =>
