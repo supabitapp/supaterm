@@ -21,6 +21,51 @@ export const RelayServerUrl = Schema.String.check(
   }),
 );
 
+export const DEFAULT_IROH_RELAY_URL = "https://iroh.supaterm.com/";
+export const DEFAULT_IROH_LOOKUP_URL = "https://pkarr.supaterm.com/pkarr";
+
+/** The relay joins its paths onto this URL, so a path always ends in a slash. */
+export function normalizeIrohRelayUrl(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+  if (url.search || url.hash) return null;
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}/`;
+}
+
+export const IrohRelayUrl = Schema.String.check(
+  Schema.isMaxLength(2048),
+  Schema.makeFilter((value: string) => normalizeIrohRelayUrl(value) === value, {
+    expected:
+      "an http: or https: relay URL ending in a slash, without credentials, query, or fragment",
+  }),
+);
+
+export const MAX_IROH_DIRECT_ADDRS = 16;
+
+/** Socket addresses a host can be reached at directly, such as `192.168.1.20:3773`. */
+export const IrohDirectAddrs = Schema.Array(Schema.String.check(Schema.isMaxLength(64))).check(
+  Schema.isMaxLength(MAX_IROH_DIRECT_ADDRS),
+);
+
+/**
+ * The relay a host runs the new transport on. A host that names its own legacy
+ * relay is never moved onto the default one: it switches when it names one.
+ */
+export function effectiveIrohRelayUrl(settings: {
+  readonly publicRelayUrl: string;
+  readonly irohRelayUrl?: string | undefined;
+}): string | null {
+  if (settings.irohRelayUrl !== undefined) return normalizeIrohRelayUrl(settings.irohRelayUrl);
+  return normalizeRelayServerUrl(settings.publicRelayUrl) === DEFAULT_PUBLIC_RELAY_URL
+    ? DEFAULT_IROH_RELAY_URL
+    : null;
+}
+
 export const RelayHostState = Schema.Literals([
   "off",
   "idle",
@@ -35,28 +80,41 @@ export const RelayHostStatus = Schema.Struct({
   state: RelayHostState,
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
+  /** Present once the host also answers on the new transport, through this relay. */
+  irohRelayUrl: Schema.optionalKey(Schema.String),
 });
 export type RelayHostStatus = typeof RelayHostStatus.Type;
 
 export const RelayConnectionInfo = Schema.Struct({
   relayEndpoint: Schema.String,
   relayUrl: Schema.String,
+  irohRelayUrl: Schema.optionalKey(Schema.String),
 });
 export type RelayConnectionInfo = typeof RelayConnectionInfo.Type;
 
-export function relayAdvertisementFrom(value: {
+interface RelayAdvertisementFields {
   readonly relayEndpoint?: string;
   readonly relayUrl?: string;
-}): RelayConnectionInfo | null {
-  return value.relayEndpoint === undefined || value.relayUrl === undefined
-    ? null
-    : { relayEndpoint: value.relayEndpoint, relayUrl: value.relayUrl };
+  readonly irohRelayUrl?: string;
 }
 
-export function withRelayAdvertisement<
-  T extends { readonly relayEndpoint?: string; readonly relayUrl?: string },
->(value: T, advertisement: RelayConnectionInfo | null) {
-  const { relayEndpoint: _endpoint, relayUrl: _url, ...rest } = value;
+export function relayAdvertisementFrom(
+  value: RelayAdvertisementFields,
+): RelayConnectionInfo | null {
+  return value.relayEndpoint === undefined || value.relayUrl === undefined
+    ? null
+    : {
+        relayEndpoint: value.relayEndpoint,
+        relayUrl: value.relayUrl,
+        ...(value.irohRelayUrl === undefined ? {} : { irohRelayUrl: value.irohRelayUrl }),
+      };
+}
+
+export function withRelayAdvertisement<T extends RelayAdvertisementFields>(
+  value: T,
+  advertisement: RelayConnectionInfo | null,
+) {
+  const { relayEndpoint: _endpoint, relayUrl: _url, irohRelayUrl: _iroh, ...rest } = value;
   return { ...rest, ...advertisement };
 }
 
@@ -108,6 +166,8 @@ export const RelayCompanionRequest = Schema.Struct({
   address: Schema.String.check(Schema.isMaxLength(256)),
   relayUrl: Schema.optionalKey(RelayServerUrl),
   directUrls: Schema.optionalKey(DirectTunnelUrls),
+  irohRelayUrl: Schema.optionalKey(IrohRelayUrl),
+  irohDirectAddrs: Schema.optionalKey(IrohDirectAddrs),
 });
 
 export const RelayCompanionReply = Schema.Struct({

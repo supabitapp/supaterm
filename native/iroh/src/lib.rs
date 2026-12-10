@@ -1,4 +1,5 @@
 pub mod doorway;
+pub mod ffi;
 pub mod guard;
 pub mod node;
 pub mod pair;
