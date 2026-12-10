@@ -41,7 +41,7 @@ export class IrohHelper extends Context.Service<
   }
 >()("supaterm/iroh/IrohHelper") {}
 
-export const make = Effect.fn("IrohHelper.make")(function* (
+const make = Effect.fn("IrohHelper.make")(function* (
   spawn: (binaryPath: string) => IrohHelperClient,
 ) {
   const binary = yield* IrohBinary.IrohBinary;
