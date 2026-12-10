@@ -78,6 +78,7 @@ vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => state.autoConnectAttempt }));
+vi.mock("../../lib/irohClient", () => ({ irohClient: undefined }));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {},
   whenRootNavigationReady: vi.fn(),
