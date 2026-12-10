@@ -45,8 +45,8 @@ function UsageHeatmap(
   const heatmap = props.heatmap;
   const small = family === "systemSmall";
   const large = family === "systemLarge" || family === "systemExtraLarge";
-  const cell = large ? 18 : small ? 6 : 11;
-  const gap = large ? 3 : 2;
+  const cell = large ? 18 : small ? 8 : 11;
+  const gap = large ? 3 : small ? 1.5 : 2;
   const container = [
     ...(props.url ? [widgetURL(props.url)] : []),
     ...(palette ? [environment("colorScheme", appearance)] : []),
