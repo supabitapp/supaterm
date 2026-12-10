@@ -130,9 +130,7 @@ function BackgroundWorkRow(props: {
   const row = (trailingSymbol: "chevron.right" | "chevron.up" | "chevron.down" | null) => (
     <View className="flex-row items-center gap-3 py-3.5">
       <SymbolView
-        name={
-          item.kind === "subagent" ? "person.2" : item.kind === "monitor" ? "clock" : "terminal"
-        }
+        name={item.kind === "subagent" ? "robot" : item.kind === "monitor" ? "clock" : "terminal"}
         size={15}
         tintColorClassName="accent-foreground-muted"
         type="monochrome"

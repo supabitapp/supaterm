@@ -937,7 +937,9 @@ function ThreadDetailBody(
     if (pendingBackgroundWork === null || contentPresentationKind !== "ready") return null;
     return {
       key: "background",
-      icon: pendingBackgroundWork.waiting ? "person.2" : "terminal",
+      icon: pendingBackgroundWork.items.some((item) => item.kind === "subagent")
+        ? "circle.dashed"
+        : "terminal",
       label: pendingBackgroundWork.title,
       accessibilityLabel: `${pendingBackgroundWork.title}: ${compactBackgroundWorkLabels(
         pendingBackgroundWork.items,

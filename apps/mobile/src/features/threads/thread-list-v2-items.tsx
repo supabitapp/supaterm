@@ -2300,7 +2300,7 @@ export function threadRowItemNode(
     case "subagents":
       return content.subagents > 0 ? (
         <View className="flex-row items-center gap-1">
-          <SymbolView name="person.2" size={12} tintColorClassName={tone.icon} />
+          <SymbolView name="robot" size={12} tintColorClassName={tone.icon} />
           <Text className={cn("font-mono text-xs", tone.text)}>{content.subagents}</Text>
         </View>
       ) : null;

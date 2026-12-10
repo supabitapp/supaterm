@@ -95,6 +95,7 @@ for (const [name, node] of Object.entries({
 }
 for (const [path, node] of [
   ["assets/icons/file-diff", icons.Diff],
+  ["assets/icons/bot", icons.Bot],
   ["modules/supaterm-native-controls/ios/Resources/Icons/pull-request", icons.GitPullRequest],
 ]) {
   const svg = iconSvg(node).replaceAll("currentColor", "#000000");
