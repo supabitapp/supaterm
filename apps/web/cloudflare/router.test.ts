@@ -7,12 +7,24 @@ import router from "./router";
 const pageScript = async (response: Response) =>
   /<script>([\s\S]*)<\/script>/.exec(await response.text())![1]!;
 
-const runPage = (script: string, href: string) => {
+const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+
+const runPage = (script: string, href: string, userAgent = DESKTOP) => {
   const anchor = { href: "" };
   const location = { href, replace: (to: string) => (location.replaced = to), replaced: "" };
-  new Function("document", "location", script)({ getElementById: () => anchor }, location);
+  new Function("document", "location", "navigator", script)(
+    { getElementById: () => anchor },
+    location,
+    { userAgent },
+  );
   return { anchor: anchor.href, replaced: location.replaced };
 };
+
+const PAIRING_LINK =
+  "https://app.supaterm.com/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%2F#token=pairing-token";
+const pairingPage = async () =>
+  pageScript(await router.fetch(new Request(PAIRING_LINK.split("#")[0]!)));
 
 describe("app.supaterm.com link forwarding", () => {
   it.each([
@@ -29,13 +41,15 @@ describe("app.supaterm.com link forwarding", () => {
     });
   });
 
-  it("hands a pairing link and its fragment token to the app", async () => {
-    const link =
-      "https://app.supaterm.com/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%2F#token=pairing-token";
-    const { replaced } = runPage(await pageScript(await router.fetch(new Request(link))), link);
+  it("hands a pairing link and its fragment token to the desktop app", async () => {
+    const { replaced } = runPage(await pairingPage(), PAIRING_LINK);
     expect(resolveRemotePairingTarget({ pairingUrl: readPairingAppLink(replaced)! })).toMatchObject(
       { credential: "pairing-token", httpBaseUrl: "https://desktop.tailnet.ts.net/" },
     );
+  });
+
+  it("leaves a pairing link on a phone for pasting into the app", async () => {
+    expect(runPage(await pairingPage(), PAIRING_LINK, PHONE)).toEqual({ anchor: "", replaced: "" });
   });
 
   it.each([
