@@ -668,6 +668,7 @@ describe("connection onboarding", () => {
           },
         });
         const layerGateway = layerRelayGateway({
+          usesIroh: true,
           open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
             dialed.push(iroh());
             return { prepare: async () => loopback, close: async () => {} };

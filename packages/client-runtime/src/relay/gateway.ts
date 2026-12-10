@@ -65,6 +65,11 @@ interface OwnedEndpoint {
 
 export function layer(input: {
   readonly available?: boolean;
+  /**
+   * Whether this client's doorways can use the new transport. Without it a
+   * route's marker is ignored, so a doorway is never reopened over one.
+   */
+  readonly usesIroh?: boolean;
   readonly open: (
     address: string,
     relayUrl: string,
@@ -90,7 +95,7 @@ export function layer(input: {
       ) => {
         if (relayUrl !== undefined) relayUrls.set(identity, relayUrl);
         if (direct !== undefined) directUrls.set(identity, direct);
-        if (iroh !== undefined) irohRoutes.set(identity, iroh);
+        if (iroh !== undefined && input.usesIroh) irohRoutes.set(identity, iroh);
       };
       const closing = new Map<string, Promise<void>>();
       const transports = new Map<string, RelayTransport>();

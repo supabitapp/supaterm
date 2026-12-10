@@ -12,6 +12,7 @@ export const layer = Layer.unwrap(
     const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;
     return RelayGateway.layer({
       available: desktop !== undefined || isRelayCompanion(),
+      usesIroh: true,
       fetch: (input, init) => globalThis.fetch(input, init),
       open: async (address, relayUrl, directUrls, report, iroh) => {
         const newTransport = () => {

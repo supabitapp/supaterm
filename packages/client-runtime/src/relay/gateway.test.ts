@@ -175,6 +175,7 @@ it.effect("opens another doorway only when the host's relay for the new transpor
       }).pipe(
         Effect.provide(
           layer({
+            usesIroh: true,
             fetch: async () => new Response("okay"),
             open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
               opened.push(iroh()?.relayUrl);
@@ -201,6 +202,32 @@ it.effect("opens another doorway only when the host's relay for the new transpor
       [true, undefined],
       [true, undefined],
     ]);
+  }),
+);
+
+it.effect("ignores a route's marker on a client whose doorways cannot use the new transport", () =>
+  Effect.gen(function* () {
+    const opened: Array<unknown> = [];
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const gateway = yield* RelayGateway;
+        const connect = (relayUrl: string) =>
+          Effect.promise(() => gateway.resolve(address, "wss://relay.example", [], { relayUrl }));
+        yield* connect("https://iroh-a.example/");
+        yield* connect("https://iroh-b.example/");
+      }).pipe(
+        Effect.provide(
+          layer({
+            fetch: async () => new Response("okay"),
+            open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+              opened.push(iroh());
+              return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
+            },
+          }),
+        ),
+      ),
+    );
+    expect(opened).toEqual([undefined]);
   }),
 );
 
