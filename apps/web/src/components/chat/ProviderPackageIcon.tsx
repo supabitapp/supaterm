@@ -6,7 +6,7 @@ import { cn } from "~/lib/utils";
 
 export function ProviderPackageIcon({
   icon,
-  monochrome = false,
+  monochrome,
   className,
   ...props
 }: {
