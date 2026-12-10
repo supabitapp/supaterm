@@ -5,6 +5,7 @@ import {
   accessibilityLabel,
   containerBackground,
   environment,
+  fixedSize,
   font,
   foregroundStyle,
   frame,
@@ -93,7 +94,12 @@ function Spending(
   const comparison = (lines: number) =>
     shown?.comparison ? (
       <Text
-        modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(lines)]}
+        modifiers={[
+          font({ textStyle: "caption2" }),
+          foregroundStyle(secondary),
+          lineLimit(lines),
+          fixedSize({ horizontal: false, vertical: true }),
+        ]}
       >
         {shown.comparison}
       </Text>
@@ -113,7 +119,13 @@ function Spending(
     >
       {caption(shown ? `${title} · ${shown.label}` : title)}
       {shown ? totalText(textStyle) : null}
-      {shown ? comparison(lines) : caption(notice)}
+      {shown ? (
+        comparison(lines)
+      ) : (
+        <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle(primary), lineLimit(3)]}>
+          {notice}
+        </Text>
+      )}
     </VStack>
   );
 
@@ -226,7 +238,7 @@ function Spending(
   return (
     <VStack alignment="leading" spacing={10} modifiers={container}>
       {header("largeTitle", 2)}
-      {bars(family === "systemExtraLarge" ? 120 : 88)}
+      {bars(family === "systemExtraLarge" ? 140 : 110)}
       <VStack alignment="leading" spacing={6}>
         {providers(5)}
       </VStack>
