@@ -595,7 +595,11 @@ function LiveActivityContent({
             role={announceFailure ? "img" : undefined}
             aria-label={announceFailure ? gt`Tool call failed` : undefined}
           >
-            {iconNode ?? (
+            {iconNode ? (
+              <span className={cn("flex", !highlighted && "opacity-70 light:brightness-60")}>
+                {iconNode}
+              </span>
+            ) : (
               <ToolActivityIconView
                 icon={toolIcon}
                 fallbackName={iconName}
