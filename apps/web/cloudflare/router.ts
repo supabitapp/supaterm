@@ -8,8 +8,8 @@ function promptLinkTarget(url: URL): string | null {
 }
 
 // A pairing token rides in the fragment, which never reaches this worker, so the page builds
-// the pairing app link from its own address. Mobile only pairs from Add environment, so phones
-// get the paste instructions instead of an app launch.
+// the pairing app link from its own address. Mobile pairs only from Add environment, so phones
+// open that screen for the user to paste the link.
 const openAppPage = (target: string | null) => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -20,9 +20,10 @@ const openAppPage = (target: string | null) => `<!doctype html>
 <p><a id="open" href="${SITE_URL}">Open in Supaterm</a> · <a href="${SITE_URL}download">Get Supaterm</a></p>
 ${target === null ? "<p>On a phone, paste this link into Add environment in the Supaterm app.</p>" : ""}
 <script>
-const target = ${JSON.stringify(target).replaceAll("<", "\\u003c")} ??
-  (/Android|iPhone|iPad/.test(navigator.userAgent) ? null : "supaterm://pair?pairingUrl=" + encodeURIComponent(location.href));
-if (target !== null) {
+const target = ${JSON.stringify(target).replaceAll("<", "\\u003c")} ?? "supaterm://pair?pairingUrl=" + encodeURIComponent(location.href);
+if (target.startsWith("supaterm://pair") && /Android|iPhone|iPad/.test(navigator.userAgent)) {
+  document.getElementById("open").href = "supaterm://connections/new";
+} else {
   document.getElementById("open").href = target;
   location.replace(target);
 }

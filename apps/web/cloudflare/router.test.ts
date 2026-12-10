@@ -48,8 +48,11 @@ describe("app.supaterm.com link forwarding", () => {
     );
   });
 
-  it("leaves a pairing link on a phone for pasting into the app", async () => {
-    expect(runPage(await pairingPage(), PAIRING_LINK, PHONE)).toEqual({ anchor: "", replaced: "" });
+  it("sends a phone to Add environment to paste the pairing link", async () => {
+    expect(runPage(await pairingPage(), PAIRING_LINK, PHONE)).toEqual({
+      anchor: "supaterm://connections/new",
+      replaced: "",
+    });
   });
 
   it.each([
