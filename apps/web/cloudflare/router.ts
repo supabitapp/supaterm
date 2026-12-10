@@ -1,7 +1,7 @@
 const SITE_URL = "https://supaterm.com/";
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
-export function promptLinkTarget(url: URL): string | null {
+function promptLinkTarget(url: URL): string | null {
   if (url.pathname === "/new" || url.pathname === "/new/") return `supaterm://new${url.search}`;
   const thread = url.searchParams.has("prompt") ? THREAD_PATH.exec(url.pathname) : null;
   return thread ? `supaterm://threads/${thread[1]}/${thread[2]}${url.search}` : null;

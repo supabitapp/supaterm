@@ -2,7 +2,6 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
-import { resolveDesktopPairingUrl } from "./pairingUrls";
 import { setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import type { PairingRouteHints } from "@supaterm/shared/remote";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
@@ -420,14 +419,6 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   } catch {}
 
   return `${endpoint.provider.id}:${endpoint.reachability}:${scheme}:${endpoint.label}`;
-}
-
-export function resolveAdvertisedEndpointPairingUrl(
-  endpoint: AdvertisedEndpoint,
-  credential: string,
-  hints: PairingRouteHints,
-): string {
-  return resolveDesktopPairingUrl(endpoint.httpBaseUrl, credential, hints);
 }
 
 export function resolveCurrentOriginPairingUrl(

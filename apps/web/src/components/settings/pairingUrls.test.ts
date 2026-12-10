@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId } from "@supaterm/contracts";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 
-import { resolveDesktopPairingUrl, resolvePairingShareValue } from "./pairingUrls";
+import { resolvePairingShareValue } from "./pairingUrls";
 
 describe("settings pairing URL helpers", () => {
   it.each(["supaterm://app", "file:///Applications/Supaterm/index.html"])(
@@ -54,21 +54,4 @@ describe("settings pairing URL helpers", () => {
       expect(result.value).toContain("#token=PAIRCODE");
     },
   );
-  it("carries the identity and routes in the pairing link", () => {
-    const hints = {
-      environmentId: EnvironmentId.make("machine"),
-      routes: ["https://machine.ts.net", "http://100.64.1.2:3773"],
-    };
-    const pairingUrl = resolveDesktopPairingUrl("https://public.test", "code", hints);
-    expect(resolveRemotePairingTarget({ pairingUrl })).toMatchObject({
-      environmentId: hints.environmentId,
-      routes: ["https://machine.ts.net/", "http://100.64.1.2:3773/"],
-    });
-  });
-
-  it("uses direct backend pairing URLs for HTTP endpoints", () => {
-    expect(resolveDesktopPairingUrl("http://192.168.1.44:3773", "PAIRCODE")).toBe(
-      "http://192.168.1.44:3773/pair#token=PAIRCODE",
-    );
-  });
 });

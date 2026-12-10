@@ -11,16 +11,8 @@ export function resolvePairingShareValue(
   if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:")
     return { value: credential, kind: "code" as const, qrShareable: false };
   return {
-    value: resolveDesktopPairingUrl(endpointUrl, credential, hints),
+    value: buildPairingUrl(endpointUrl, credential, hints),
     kind: "link" as const,
     qrShareable: !isLoopbackHostname(endpoint.hostname),
   };
-}
-
-export function resolveDesktopPairingUrl(
-  endpointUrl: string,
-  credential: string,
-  hints: PairingRouteHints = {},
-): string {
-  return buildPairingUrl(endpointUrl, credential, hints);
 }

@@ -15,7 +15,6 @@ import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
-import { resolveDesktopPairingUrl } from "./pairingUrls";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
 import {
   canRevokeOtherClients,
@@ -25,7 +24,6 @@ import {
   formatAccessTimestamp,
   selectPairingEndpoint,
   endpointDefaultPreferenceKey,
-  resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
   endpointShareHint,
 } from "./ConnectionsSettings.logic";
@@ -46,7 +44,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
-import type { PairingRouteHints } from "@supaterm/shared/remote";
+import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
@@ -221,7 +219,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const endpointPairingUrl = (() => {
     const endpoint = selectPairingEndpoint(endpoints, defaultEndpointKey);
     return endpoint && credential
-      ? resolveAdvertisedEndpointPairingUrl(endpoint, credential, pairingHints)
+      ? buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints)
       : null;
   })();
   const endpointCopyOptions = (() => {
@@ -238,7 +236,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       if (endpoint.status === "unavailable") {
         continue;
       }
-      const url = resolveAdvertisedEndpointPairingUrl(endpoint, credential, pairingHints);
+      const url = buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints);
       options.push({
         id: endpoint.id,
         preferenceKey: endpointDefaultPreferenceKey(endpoint),
@@ -253,7 +251,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const shareablePairingUrl =
     endpointPairingUrl ??
     (credential && endpointUrl != null && endpointUrl !== ""
-      ? resolveDesktopPairingUrl(endpointUrl, credential, pairingHints)
+      ? buildPairingUrl(endpointUrl, credential, pairingHints)
       : servedByEnvironment
         ? currentOriginPairingUrl
         : null);

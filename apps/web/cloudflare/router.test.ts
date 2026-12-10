@@ -2,7 +2,7 @@ import { promptLinkAppPath, promptLinkDeepLink } from "@supaterm/shared/promptLi
 import { readPairingAppLink, resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
-import router, { promptLinkTarget } from "./router";
+import router from "./router";
 
 const pageScript = async (response: Response) =>
   /<script>([\s\S]*)<\/script>/.exec(await response.text())![1]!;
@@ -21,7 +21,6 @@ describe("app.supaterm.com link forwarding", () => {
     "https://app.supaterm.com/env-1/thread-1?prompt=go",
   ])("opens %s in the app as the desktop would", async (link) => {
     const expected = promptLinkDeepLink(promptLinkAppPath(link)!);
-    expect(promptLinkTarget(new URL(link))).toBe(expected);
     const response = await router.fetch(new Request(link));
     expect(response.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
     expect(runPage(await pageScript(response), link)).toEqual({
