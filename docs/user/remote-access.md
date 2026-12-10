@@ -26,15 +26,16 @@ pair directly, or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-htt
 `supaterm` CLI from the same Supaterm release as the server.
 
 To pair without copying a link, use pairing words. In **Settings → Sharing & access**, choose
-**Pair with words**, or run this on the host:
+**Add device**, then **Get pairing words**, or run this on the host:
 
 ```bash
 supaterm pair --words
 ```
 
-The host shows four words for five minutes. Type them into **Add environment** in the desktop or
-mobile app on the other device. The words work once and grant what a pairing link created the same
-way would. They need Encrypted Relay, and a browser cannot use them.
+The host shows four words for five minutes. On the other device, open **Add environment** and type
+them where the pairing link goes in the desktop app, or into **Code** in the mobile app. The words
+work once and grant what a pairing link created the same way would. They need Encrypted Relay, and
+a browser cannot use them.
 
 If Encrypted Relay is off, enable it from the terminal before creating the link:
 

@@ -9,11 +9,8 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
-import {
-  PAIRING_WORDS_FAILURE_MESSAGES,
-  joinPairingWords,
-  pairingWordsIn,
-} from "../../connection/pairingWords";
+import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
+import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { m } from "../../i18n/messages";
 import { isImeComposing } from "../../lib/imeComposition";
 import { useAtomCommand } from "../../state/use-atom-command";

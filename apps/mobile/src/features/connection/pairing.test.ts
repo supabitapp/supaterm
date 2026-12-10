@@ -6,7 +6,22 @@ import {
   extractPairingUrlFromQrPayload,
   parsePairingUrl,
   pairingUrlForFields,
+  pairingWordsEntered,
 } from "./pairing";
+
+describe("pairingWordsEntered", () => {
+  it.each([
+    ["", " Amber lake fern moss ", "Amber lake fern moss"],
+    ["amber-lake-fern-moss", "", "amber-lake-fern-moss"],
+    ["192.168.1.20:3773", "amber lake fern moss", null],
+    ["amber lake fern moss", "PAIRCODE", null],
+    ["amber lake fern", "", null],
+    ["host.example", "", null],
+    ["", "3FQYDZX6DL98", null],
+  ])("reads address %j and code %j", (host, code, expected) => {
+    expect(pairingWordsEntered(host, code)).toBe(expected);
+  });
+});
 
 describe("buildPairingUrl", () => {
   it("uses HTTP for a schemeless IP address", () => {

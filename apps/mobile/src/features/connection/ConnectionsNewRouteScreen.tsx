@@ -1,4 +1,8 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import {
+  findPairingLink,
+  PAIRING_WORDS_FAILURE_MESSAGES,
+} from "@supaterm/client-runtime/pairingWords";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -21,7 +25,13 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
-import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  pairingUrlForFields,
+  extractPairingUrlFromQrPayload,
+  pairingWordsEntered,
+  parsePairingUrl,
+} from "./pairing";
+import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { autoConnectReport, devAutoConnectAttemptAtom, linkedPairingUrl } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
@@ -102,7 +112,9 @@ function PairingForm({
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
-  const connectDisabled = connecting || hostInput.trim().length === 0;
+  // Only a binary with the transport built in can find a host from its words.
+  const pairingWords = irohClient === undefined ? null : pairingWordsEntered(hostInput, codeInput);
+  const connectDisabled = connecting || (hostInput.trim().length === 0 && pairingWords === null);
 
   const currentAttemptRef = useRef<object | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- disowns the pairing still in flight when the form goes away
@@ -215,7 +227,28 @@ function PairingForm({
     }
   };
 
+  const joinWithWords = async (client: NonNullable<typeof irohClient>, words: string) => {
+    const attempt = {};
+    currentAttemptRef.current = attempt;
+    setOwnAttempt(true);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    const joined = await findPairingLink(client(), words);
+    if (currentAttemptRef.current !== attempt) return;
+    if (joined._tag === "Joined") {
+      await connectAndClose(joined.pairingUrl);
+      return;
+    }
+    setIsSubmitting(false);
+    setSubmitError(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  };
+
   const handleSubmit = async () => {
+    if (pairingWords !== null && irohClient !== undefined) {
+      await joinWithWords(irohClient, pairingWords);
+      return;
+    }
     await connectAndClose(
       pairingUrlForFields(
         hostInput,
@@ -314,7 +347,9 @@ function PairingForm({
               {pairingConnectionError ??
                 (linked
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
-                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+                  : irohClient === undefined
+                    ? gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`
+                    : gt`Enter an address and code, or type the four pairing words shown on the other computer into Code. The machine keeps its own provider credentials.`)}
             </Text>
           </View>
         </View>

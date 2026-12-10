@@ -224,6 +224,14 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Tickets",
   "883cb1fd1467ce6f": "Utilisation",
+  "a93be6d0bcad47aa": "Ce ne sont pas des mots d’appairage. Vérifiez chaque mot et réessayez.",
+  "cb023bef342d3eea": "Aucun ordinateur n’attend ces mots. Vérifiez-les ou obtenez de nouveaux mots sur l’autre ordinateur.",
+  "ffa42fd7886b93b3": "Ces mots ont déjà été utilisés. Obtenez de nouveaux mots sur l’autre ordinateur.",
+  "c6f6d5f8abffa2c1": "Ces mots ne permettent plus l’appairage. Obtenez de nouveaux mots sur l’autre ordinateur.",
+  "857a376f8b7a0695": "Les mots ne correspondaient pas. Obtenez de nouveaux mots sur l’autre ordinateur et réessayez.",
+  "59d1304cd5c9b4e4": "Impossible de joindre l’autre ordinateur ou le service qui le localise. Vérifiez que les deux sont en ligne, puis réessayez.",
+  "401f30c7c49d1cb3": "L’appairage avec ces mots a été annulé.",
+  "f6fbd8e8fa2d6815": "Cette app n’a pas pu effectuer l’appairage avec des mots. Utilisez plutôt un lien d’appairage.",
   "95b03400bf1e560d": "En attente de connexion",
   "9ec40be10697b223": "Configuration du worktree…",
   "3d7a303d3e2151e2": "Démarrage…",
@@ -6618,6 +6626,7 @@
     ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
+  "a1b5fab8a37e39c8": "Saisissez une adresse et un code, ou tapez dans Code les quatre mots d’appairage affichés sur l’autre ordinateur. La machine garde ses propres identifiants de fournisseur.",
   "7faad0b047fe4aa9": "Scanner un code QR",
   "8249a5452ab51c95": [
     "Scannez le code depuis ",

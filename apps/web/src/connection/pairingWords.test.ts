@@ -1,7 +1,6 @@
-import { DesktopPairingWordsFailure } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { PAIRING_WORDS_FAILURE_MESSAGES, joinPairingWords, pairingWordsIn } from "./pairingWords";
+import { joinPairingWords, pairingWordsIn } from "./pairingWords";
 
 const desktop = { joinPairingWords: async () => ({ _tag: "Joined", pairingUrl: "" }) as const };
 
@@ -32,14 +31,6 @@ describe("pairing words in a pairing link field", () => {
 });
 
 describe("pairing words failures", () => {
-  it("gives every reason a message of its own", () => {
-    const messages = DesktopPairingWordsFailure.literals.map(
-      (reason) => PAIRING_WORDS_FAILURE_MESSAGES[reason],
-    );
-    expect(messages.every((message) => message.length > 0)).toBe(true);
-    expect(new Set(messages).size).toBe(DesktopPairingWordsFailure.literals.length);
-  });
-
   it("reads a join that never reached the main process as this app's failure", async () => {
     const broken = { joinPairingWords: () => Promise.reject(new Error("no handler")) };
     expect(await joinPairingWords(broken, "amber-lake-fern-moss")).toEqual({

@@ -52,11 +52,8 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
-import {
-  PAIRING_WORDS_FAILURE_MESSAGES,
-  joinPairingWords,
-  pairingWordsIn,
-} from "~/connection/pairingWords";
+import { joinPairingWords, pairingWordsIn } from "~/connection/pairingWords";
+import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";

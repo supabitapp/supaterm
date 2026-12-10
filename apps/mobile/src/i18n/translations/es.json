@@ -212,6 +212,14 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Incidencias",
   "883cb1fd1467ce6f": "Uso",
+  "a93be6d0bcad47aa": "Esas no son palabras de emparejamiento. Revisa cada palabra e inténtalo de nuevo.",
+  "cb023bef342d3eea": "Ningún ordenador está esperando estas palabras. Revísalas u obtén palabras nuevas en el otro ordenador.",
+  "ffa42fd7886b93b3": "Estas palabras ya se usaron. Obtén palabras nuevas en el otro ordenador.",
+  "c6f6d5f8abffa2c1": "Estas palabras ya no admiten emparejamiento. Obtén palabras nuevas en el otro ordenador.",
+  "857a376f8b7a0695": "Las palabras no coincidieron. Obtén palabras nuevas en el otro ordenador e inténtalo de nuevo.",
+  "59d1304cd5c9b4e4": "No se pudo contactar con el otro ordenador ni con el servicio que lo localiza. Comprueba que ambos tengan conexión y vuelve a intentarlo.",
+  "401f30c7c49d1cb3": "Se canceló el emparejamiento con estas palabras.",
+  "f6fbd8e8fa2d6815": "Esta app no pudo emparejar con palabras. Usa un enlace de emparejamiento.",
   "95b03400bf1e560d": "Esperando la conexión",
   "9ec40be10697b223": "Configurando el worktree…",
   "3d7a303d3e2151e2": "Iniciando…",
@@ -6599,6 +6607,7 @@
     ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
+  "a1b5fab8a37e39c8": "Introduce una dirección y un código, o escribe en Código las cuatro palabras de emparejamiento que muestra el otro ordenador. La máquina conserva sus propias credenciales de proveedores.",
   "7faad0b047fe4aa9": "Escanear código QR",
   "8249a5452ab51c95": [
     "Escanea el código de ",

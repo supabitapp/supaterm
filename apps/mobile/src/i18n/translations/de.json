@@ -228,6 +228,14 @@
   "b6bcd5a674924f68": "Pull Requests",
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Nutzung",
+  "a93be6d0bcad47aa": "Das sind keine Kopplungswörter. Prüfe jedes Wort und versuche es erneut.",
+  "cb023bef342d3eea": "Kein Computer wartet auf diese Wörter. Prüfe sie oder hole dir auf dem anderen Computer neue Wörter.",
+  "ffa42fd7886b93b3": "Diese Wörter wurden bereits verwendet. Hole dir auf dem anderen Computer neue Wörter.",
+  "c6f6d5f8abffa2c1": "Mit diesen Wörtern kann nicht mehr gekoppelt werden. Hole dir auf dem anderen Computer neue Wörter.",
+  "857a376f8b7a0695": "Die Wörter stimmten nicht überein. Hole dir auf dem anderen Computer neue Wörter und versuche es erneut.",
+  "59d1304cd5c9b4e4": "Der andere Computer oder der Dienst, der ihn findet, war nicht erreichbar. Prüfe, ob beide online sind, und versuche es dann erneut.",
+  "401f30c7c49d1cb3": "Die Kopplung mit diesen Wörtern wurde abgebrochen.",
+  "f6fbd8e8fa2d6815": "Diese App konnte nicht mit Wörtern koppeln. Verwende stattdessen einen Kopplungslink.",
   "95b03400bf1e560d": "Warte auf Verbindung",
   "9ec40be10697b223": "Worktree wird eingerichtet…",
   "3d7a303d3e2151e2": "Wird gestartet…",
@@ -6634,6 +6642,7 @@
     " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
+  "a1b5fab8a37e39c8": "Gib eine Adresse und einen Code ein oder tippe die vier Kopplungswörter, die der andere Computer anzeigt, in das Feld „Code“. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "7faad0b047fe4aa9": "QR-Code scannen",
   "8249a5452ab51c95": [
     "Scanne den Code aus ",

@@ -210,6 +210,14 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Ärenden",
   "883cb1fd1467ce6f": "Användning",
+  "a93be6d0bcad47aa": "Det där är inga parkopplingsord. Kontrollera varje ord och försök igen.",
+  "cb023bef342d3eea": "Ingen dator väntar på de här orden. Kontrollera dem eller hämta nya ord på den andra datorn.",
+  "ffa42fd7886b93b3": "De här orden har redan använts. Hämta nya ord på den andra datorn.",
+  "c6f6d5f8abffa2c1": "De här orden går inte längre att parkoppla med. Hämta nya ord på den andra datorn.",
+  "857a376f8b7a0695": "Orden stämde inte. Hämta nya ord på den andra datorn och försök igen.",
+  "59d1304cd5c9b4e4": "Kunde inte nå den andra datorn eller tjänsten som hittar den. Kontrollera att båda är online och försök igen.",
+  "401f30c7c49d1cb3": "Parkopplingen med de här orden avbröts.",
+  "f6fbd8e8fa2d6815": "Den här appen kunde inte parkoppla med ord. Använd en parkopplingslänk i stället.",
   "95b03400bf1e560d": "Väntar på anslutning",
   "9ec40be10697b223": "Konfigurerar worktree…",
   "3d7a303d3e2151e2": "Startar…",
@@ -6571,6 +6579,7 @@
     ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
+  "a1b5fab8a37e39c8": "Ange en adress och en kod, eller skriv de fyra parkopplingsorden som visas på den andra datorn i Kod. Datorn behåller sina egna leverantörsuppgifter.",
   "7faad0b047fe4aa9": "Skanna QR-kod",
   "8249a5452ab51c95": [
     "Skanna koden från ",
