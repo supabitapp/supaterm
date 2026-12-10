@@ -262,11 +262,11 @@ export function usageReadAt(
       ? [{ id: environment.environmentId, summary: environment.summary }]
       : [],
   );
-  if (reported.length === 0 && environments.length > 0) return null;
   // A scan the merge dropped as a duplicate does not date the totals; one that found no spend does.
-  return reported.flatMap(({ id, summary }) =>
+  const readAt = reported.flatMap(({ id, summary }) =>
     contributing.has(id) || summary.buckets.length === 0 ? [Date.parse(summary.readAt)] : [],
   );
+  return readAt.length > 0 || environments.length === 0 ? readAt : null;
 }
 
 export function usageSpendingTimeline(snapshot: UsageSpendingSnapshot, now: number) {

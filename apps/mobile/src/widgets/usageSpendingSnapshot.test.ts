@@ -192,6 +192,9 @@ describe("usageReadAt", () => {
       usageReadAt([environment("old", { connected: true, readAt })], merged([], ["old"])),
     ).toBeNull();
     expect(usageReadAt([environment("asleep", { connected: false })], merged())).toBeNull();
+    expect(
+      usageReadAt([environment("dropped", { connected: true, readAt, spent: true })], merged()),
+    ).toBeNull();
     expect(usageReadAt([], merged())).toEqual([]);
   });
 });
