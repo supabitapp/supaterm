@@ -1,4 +1,6 @@
 export const SIDEBAR_EDGE_SWIPE_WIDTH = 24;
+/** How far UIKit's sidebar resize handle reaches into the content beside it. */
+export const SIDEBAR_RESIZE_GRAB_WIDTH = 24;
 const DISTANCE_FRACTION = 0.25;
 const RELEASE_VELOCITY = 500;
 const RETREAT_VELOCITY = 100;
