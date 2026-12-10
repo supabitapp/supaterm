@@ -1000,6 +1000,17 @@ export const ServerTunnelEndpoints = Schema.Struct({
 });
 export type ServerTunnelEndpoints = typeof ServerTunnelEndpoints.Type;
 
+/**
+ * Socket addresses the host can be reached at directly on the new transport,
+ * such as `192.168.1.20:3773`. A client that saved them can reach the host on a
+ * shared network or tailnet even when neither side can reach the relay.
+ */
+export const ServerIrohEndpoints = Schema.Struct({
+  address: TrimmedNonEmptyString,
+  addrs: ForwardCompatibleArray(Schema.String.check(Schema.isMaxLength(64))),
+});
+export type ServerIrohEndpoints = typeof ServerIrohEndpoints.Type;
+
 const ServerConfigSettings = Schema.Struct({
   ...ServerSettings.fields,
   autoDismissQuestions: Schema.optionalKey(Schema.Boolean),
@@ -1036,6 +1047,7 @@ export const ServerConfig = Schema.Struct({
    */
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
   tunnelEndpoints: Schema.optionalKey(ServerTunnelEndpoints),
+  irohEndpoints: Schema.optionalKey(ServerIrohEndpoints),
   observability: ServerObservability,
   settings: ServerConfigSettings,
   /** Present when an administrator's policy file manages this environment. */

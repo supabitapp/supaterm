@@ -102,6 +102,7 @@ import {
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
+  type ServerIrohEndpoints,
   type ServerTunnelEndpoints,
   type RelayConnectionInfo,
   relayAdvertisementFrom,
@@ -384,7 +385,10 @@ export const withLateConfig = <E, R>(
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
-  options?: { readonly discoveryDeltas?: boolean },
+  options?: {
+    readonly discoveryDeltas?: boolean;
+    readonly irohEndpoints?: Stream.Stream<ServerIrohEndpoints | null>;
+  },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
   // A settings change can rename the environment; its label rides along to the accumulator.
@@ -432,6 +436,9 @@ export const withLateConfig = <E, R>(
   const lateTunnelEndpoints = tunnelEndpoints.pipe(
     Stream.map((endpoints) => ({ type: "tunnelEndpointsResolved" as const, endpoints })),
   );
+  const lateIrohEndpoints = (options?.irohEndpoints ?? Stream.empty).pipe(
+    Stream.map((endpoints) => ({ type: "irohEndpointsResolved" as const, endpoints })),
+  );
 
   const lateRemoteOpenTargets = Stream.fromEffect(remoteOpenTargets.resolveTargets()).pipe(
     Stream.filter(
@@ -460,7 +467,7 @@ export const withLateConfig = <E, R>(
     Stream.merge(
       lateEditorConfig,
       Stream.merge(
-        lateTunnelEndpoints,
+        Stream.merge(lateTunnelEndpoints, lateIrohEndpoints),
         Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
       ),
     ),
@@ -494,6 +501,14 @@ export const withLateConfig = <E, R>(
               onNone: () => rest,
               onSome: (tunnelEndpoints) => ({ ...rest, tunnelEndpoints }),
             });
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "irohEndpointsResolved": {
+            const { irohEndpoints: previous, ...rest } = current;
+            if (JSON.stringify(previous ?? null) === JSON.stringify(event.endpoints))
+              return [current, []];
+            const next =
+              event.endpoints === null ? rest : { ...rest, irohEndpoints: event.endpoints };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "remoteOpenTargetsResolved": {
@@ -2318,6 +2333,10 @@ export const layerWsRpc = (
           ...Option.match(yield* directTunnel.advertisement, {
             onNone: () => ({}),
             onSome: (tunnelEndpoints) => ({ tunnelEndpoints }),
+          }),
+          ...Option.match(Option.fromNullishOr(yield* relayAccess.irohEndpoint), {
+            onNone: () => ({}),
+            onSome: (irohEndpoints) => ({ irohEndpoints }),
           }),
           observability: {
             logsDirectoryPath: config.logsDir,
@@ -4215,7 +4234,10 @@ export const layerWsRpc = (
                 { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
-                { discoveryDeltas: input.discoveryDeltas === true },
+                {
+                  discoveryDeltas: input.discoveryDeltas === true,
+                  irohEndpoints: relayAccess.irohEndpoints,
+                },
               );
               const events = Stream.concat(
                 rpcInitialItems([
