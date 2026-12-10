@@ -61,7 +61,11 @@ export function resolvePairingLinkRoutes(
     return { endpoints, pairingHints };
   return {
     endpoints: [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
-    pairingHints: { ...pairingHints, relayUrl: relay.relayUrl },
+    pairingHints: {
+      ...pairingHints,
+      relayUrl: relay.relayUrl,
+      ...(relay.irohRelayUrl === undefined ? {} : { irohRelayUrl: relay.irohRelayUrl }),
+    },
   };
 }
 import {

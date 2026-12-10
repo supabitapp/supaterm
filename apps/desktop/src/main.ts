@@ -64,6 +64,7 @@ import * as DesktopAppSettings from "./settings/DesktopAppSettings.ts";
 import * as DesktopPreReadyPlatform from "./app/DesktopPreReadyPlatform.ts";
 import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";
 import * as DesktopIrohHelper from "./relay/DesktopIrohHelper.ts";
+import * as DesktopPairingWords from "./relay/DesktopPairingWords.ts";
 import * as DesktopRelayGateway from "./relay/DesktopRelayGateway.ts";
 import * as DesktopSshEnvironment from "./ssh/DesktopSshEnvironment.ts";
 import * as DesktopSshPasswordPrompts from "./ssh/DesktopSshPasswordPrompts.ts";
@@ -225,7 +226,9 @@ const layerDesktopApplication = Layer.mergeAll(
   DesktopApplicationMenu.layer,
   DesktopLinuxUrlHandler.layer,
   DesktopCliCommand.layer,
-  DesktopRelayGateway.layer.pipe(Layer.provideMerge(DesktopIrohHelper.layer)),
+  Layer.merge(DesktopRelayGateway.layer, DesktopPairingWords.layer).pipe(
+    Layer.provideMerge(DesktopIrohHelper.layer),
+  ),
 ).pipe(
   Layer.provideMerge(layerDesktopWebLinks),
   Layer.provideMerge(layerDesktopSidePulse),

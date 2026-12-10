@@ -7,6 +7,7 @@ import {
   type AdvertisedEndpoint,
   type EnvironmentId,
   type RelayConnectionInfo,
+  type RelayPairingWords,
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
@@ -610,7 +611,9 @@ type AuthorizedClientsHeaderActionProps = {
   environmentId: EnvironmentId;
   triggerRef: RefObject<HTMLButtonElement | null>;
   relayEnabled: boolean;
+  pairingWordsAvailable: boolean;
   onPairingLinkCreated: (result: AuthPairingCredentialResult, relay?: RelayConnectionInfo) => void;
+  onPairingWordsCreated: (words: RelayPairingWords) => void;
   clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
   isRevokingOtherClients: boolean;
   onRevokeOtherClients: () => void;
@@ -623,7 +626,9 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
   environmentId,
   triggerRef,
   relayEnabled,
+  pairingWordsAvailable,
   onPairingLinkCreated,
+  onPairingWordsCreated,
   clientSessions,
   isRevokingOtherClients,
   onRevokeOtherClients,
@@ -665,8 +670,10 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
           environmentId={environmentId}
           triggerRef={triggerRef}
           relayEnabled={relayEnabled}
+          pairingWordsAvailable={pairingWordsAvailable}
           delegatableScopes={delegatableScopes}
           onPairingLinkCreated={onPairingLinkCreated}
+          onPairingWordsCreated={onPairingWordsCreated}
         />
       )}
     </div>

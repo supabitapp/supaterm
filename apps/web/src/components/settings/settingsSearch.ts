@@ -1349,6 +1349,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg(
         "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
       ),
+      msg("pairing words add device"),
     ],
   },
   {

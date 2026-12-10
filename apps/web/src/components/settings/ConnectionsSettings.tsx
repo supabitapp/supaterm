@@ -19,6 +19,7 @@ import {
   type DesktopWslState,
   type EnvironmentId,
   type RelayConnectionInfo,
+  type RelayPairingWords,
   allowsPreviewTunnel,
   resolveEnvironmentMachineKind,
 } from "@supaterm/contracts";
@@ -39,7 +40,7 @@ import {
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { resolvePairingShareValue } from "./pairingUrls";
+import { resolvePairingShareValue, type PairingShare } from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
@@ -357,7 +358,11 @@ function ConnectionsSettingsContent({
   const [createdPairingCredentials, setCreatedPairingCredentials] = useState<
     ReadonlyMap<string, CreatedPairingCredential>
   >(() => new Map());
-  const [createdPairingLinkId, setCreatedPairingLinkId] = useState<string | null>(null);
+  const [createdPairing, setCreatedPairing] = useState<
+    | { readonly _tag: "link"; readonly id: string }
+    | { readonly _tag: "words"; readonly words: RelayPairingWords }
+    | null
+  >(null);
   const pairingLinkTriggerRef = useRef<HTMLButtonElement | null>(null);
   const handlePairingLinkCreated = (
     created: AuthPairingCredentialResult,
@@ -370,8 +375,10 @@ function ConnectionsSettingsContent({
         relay,
       }),
     );
-    setCreatedPairingLinkId(created.id);
+    setCreatedPairing({ _tag: "link", id: created.id });
   };
+  const handlePairingWordsCreated = (words: RelayPairingWords) =>
+    setCreatedPairing({ _tag: "words", words });
   const [revokingDesktopPairingLinkId, setRevokingDesktopPairingLinkId] = useState<string | null>(
     null,
   );
@@ -804,6 +811,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const pairingHints = {
     environmentId: accessServerConfig?.environment.environmentId,
     relayUrl: relayStatus?.relayUrl,
+    irohRelayUrl: relayStatus?.irohRelayUrl,
     routes: [
       ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
         endpoint.status === "unavailable" ? [] : [endpoint.httpBaseUrl],
@@ -828,13 +836,21 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
   const createdPairingCredential =
-    createdPairingLinkId === null ? undefined : createdPairingCredentials.get(createdPairingLinkId);
+    createdPairing?._tag === "link" ? createdPairingCredentials.get(createdPairing.id) : undefined;
+  const createdPairingSubject =
+    createdPairing?._tag === "words"
+      ? createdPairing.words.subject
+      : createdPairingCredential?.subject;
   const createdPairingClientConnected =
-    createdPairingCredential?.subject !== undefined &&
+    createdPairingSubject !== undefined &&
     desktopClientSessions.some(
-      (session) => session.connected && session.subject === createdPairingCredential.subject,
+      (session) => session.connected && session.subject === createdPairingSubject,
     );
-  const createdPairingLinkShare = (() => {
+  const createdPairingShare = ((): PairingShare | null => {
+    if (createdPairing?._tag === "words") {
+      const { words, expiresAt } = createdPairing.words;
+      return { kind: "words", value: words, expiresAt };
+    }
     const created = createdPairingCredential;
     if (!created) return null;
     const routes = resolvePairingLinkRoutes(
@@ -1469,6 +1485,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     environmentId={accessEnvironmentId}
                     triggerRef={pairingLinkTriggerRef}
                     relayEnabled={relayActive}
+                    pairingWordsAvailable={relayActive && relayStatus?.irohRelayUrl !== undefined}
                     delegatableScopes={currentSessionScopes ?? []}
                     mcpEnvironment={
                       accessServerConfig?.environment.capabilities.mcpApprovalCodes === true
@@ -1476,6 +1493,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                         : null
                     }
                     onPairingLinkCreated={handlePairingLinkCreated}
+                    onPairingWordsCreated={handlePairingWordsCreated}
                     clientSessions={
                       canReadAccess &&
                       authAccessChanges.error === null &&
@@ -1508,11 +1526,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             </FoldedSettingsSection>
           ) : null}
           <PairingLinkCreatedDialog
-            key={createdPairingLinkId}
+            key={createdPairing?._tag === "words" ? createdPairing.words.id : createdPairing?.id}
             finalFocus={pairingLinkTriggerRef}
-            result={createdPairingLinkShare}
+            result={createdPairingShare}
             connected={createdPairingClientConnected}
-            onClose={() => setCreatedPairingLinkId(null)}
+            onClose={() => setCreatedPairing(null)}
           />
           <AlertDialog
             open={pendingDesktopServerExposureMode !== null && canManageLocalBackend}

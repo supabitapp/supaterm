@@ -40,7 +40,11 @@ vi.mock(import("~/state/server"), async (original) => ({
   primaryServerKeybindingsAtom: Atom.make([]) as never,
 }));
 
-import { EnvironmentId } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  type DesktopBridge,
+  type DesktopPairingWordsResult,
+} from "@supaterm/contracts";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
@@ -62,10 +66,10 @@ function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | 
   );
 }
 
-function setup() {
+function setup(bridge: Partial<DesktopBridge> = {}) {
   mocks.connectSshEnvironment.mockClear();
   mocks.connectPairing.mockClear();
-  return stubGlobal("desktopBridge", {});
+  return stubGlobal("desktopBridge", bridge);
 }
 
 const remoteCard = () => page.getByRole("button", { name: /Remote link/ });
@@ -117,6 +121,41 @@ describe("AddEnvironmentDialog", () => {
 
     await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
     expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
+      expectedEnvironmentId: vm,
+    });
+  });
+
+  it("pairs through the link its pairing words unlock, and says why words failed", async () => {
+    const joinPairingWords = vi
+      .fn<(words: string) => Promise<DesktopPairingWordsResult>>()
+      .mockResolvedValueOnce({ _tag: "Failed", reason: "used" })
+      .mockResolvedValueOnce({ _tag: "Joined", pairingUrl: "https://vm.example/pair#token=one" });
+    using _bridge = setup({ joinPairingWords });
+    const vm = EnvironmentId.make("vm");
+    await using _screen = await render(
+      <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
+    );
+    const add = page.getByRole("dialog").getByRole("button", { name: "Add environment" });
+
+    await userEvent.fill(
+      page.getByPlaceholder("http://192.168.1.100:7007"),
+      "Amber lake fern moss",
+    );
+    await expect.element(page.getByPlaceholder("PAIRCODE")).toBeDisabled();
+    await userEvent.click(add);
+    await expect
+      .element(page.getByRole("dialog").getByText(/These words were already used/))
+      .toBeInTheDocument();
+    expect(mocks.connectPairing).not.toHaveBeenCalled();
+
+    await userEvent.click(add);
+    await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
+    expect(joinPairingWords.mock.calls).toEqual([
+      ["amber-lake-fern-moss"],
+      ["amber-lake-fern-moss"],
+    ]);
+    expect(mocks.connectPairing.mock.calls[0]![0]).toEqual({
+      pairingUrl: "https://vm.example/pair#token=one",
       expectedEnvironmentId: vm,
     });
   });

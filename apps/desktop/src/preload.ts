@@ -183,6 +183,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     };
   },
   stopRelay: (address) => ipcRenderer.invoke(IpcChannels.STOP_RELAY_CHANNEL, address),
+  joinPairingWords: (words) => ipcRenderer.invoke(IpcChannels.JOIN_PAIRING_WORDS_CHANNEL, words),
+  cancelPairingWordsJoin: () => ipcRenderer.invoke(IpcChannels.CANCEL_PAIRING_WORDS_JOIN_CHANNEL),
   discoverSshHosts: () => ipcRenderer.invoke(IpcChannels.DISCOVER_SSH_HOSTS_CHANNEL),
   resolveSshHost: (alias) => ipcRenderer.invoke(IpcChannels.RESOLVE_SSH_HOST_CHANNEL, alias),
   ensureSshEnvironment: async (target, options) =>

@@ -160,6 +160,8 @@ export const RelayPairingWords = Schema.Struct({
   id: Schema.String,
   words: Schema.String,
   expiresAt: Schema.DateTimeUtc,
+  /** The subject the device that proves the words signs in as, as a pairing link reports it. */
+  subject: Schema.optionalKey(Schema.String),
 });
 export type RelayPairingWords = typeof RelayPairingWords.Type;
 

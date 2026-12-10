@@ -157,12 +157,8 @@ export const executeAuthenticatedEnvironmentHttpRequest = Effect.fn(
   );
 });
 
-/** Sends the request with this client's own credentials on the supervised environment. */
-export const executeConnectedEnvironmentHttpRequest = Effect.fn(
-  "clientRuntime.state.executeConnectedEnvironmentHttpRequest",
-)(function* <Group extends Parameters<typeof makeEnvironmentHttpApiGroupClient>[1], A, E, R>(
-  input: EnvironmentHttpRequestInput<Group, A, E, R>,
-) {
+/** This client's live connection to the supervised environment. */
+export const connectedEnvironment = Effect.gen(function* () {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
   if (Option.isNone(prepared)) {
@@ -171,5 +167,17 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
       cause: supervisor.target._tag,
     });
   }
-  return yield* executeAuthenticatedEnvironmentHttpRequest({ ...input, prepared: prepared.value });
+  return prepared.value;
+});
+
+/** Sends the request with this client's own credentials on the supervised environment. */
+export const executeConnectedEnvironmentHttpRequest = Effect.fn(
+  "clientRuntime.state.executeConnectedEnvironmentHttpRequest",
+)(function* <Group extends Parameters<typeof makeEnvironmentHttpApiGroupClient>[1], A, E, R>(
+  input: EnvironmentHttpRequestInput<Group, A, E, R>,
+) {
+  return yield* executeAuthenticatedEnvironmentHttpRequest({
+    ...input,
+    prepared: yield* connectedEnvironment,
+  });
 });

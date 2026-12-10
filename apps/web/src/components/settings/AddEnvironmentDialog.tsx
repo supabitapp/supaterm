@@ -52,6 +52,11 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
+import {
+  PAIRING_WORDS_FAILURE_MESSAGES,
+  joinPairingWords,
+  pairingWordsIn,
+} from "~/connection/pairingWords";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
@@ -130,6 +135,8 @@ export function AddEnvironmentDialog({
   const highlightedSshHostRef = useRef<DesktopDiscoveredSshHost | undefined>(undefined);
   const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(false);
   const savedBackendSessionRef = useRef(0);
+  const joiningWordsRef = useRef(false);
+  const pairingWords = pairingWordsIn(savedBackendForm.host, desktopBridge);
   const isSshDiscoveryActive = desktopBridge !== undefined && open && savedBackendMode === "ssh";
   const desktopSshHosts = useEnvironmentQuery(
     isSshDiscoveryActive ? desktopSshHostsStateAtom : null,
@@ -161,6 +168,7 @@ export function AddEnvironmentDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
+      if (joiningWordsRef.current) void desktopBridge?.cancelPairingWordsJoin();
       setSavedBackendMode("remote");
       setSavedBackendForm(emptyRemotePairingForm);
       setSavedBackendSshHost("");
@@ -223,17 +231,7 @@ export function AddEnvironmentDialog({
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const session = savedBackendSessionRef.current;
-    let remotePairingInput: ReturnType<typeof resolveRemotePairingForm>;
-    try {
-      remotePairingInput = resolveRemotePairingForm(
-        savedBackendForm,
-        prefill?.host === savedBackendForm.host.trim() ? prefill.relayUrl : undefined,
-      );
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Failed to add backend.`;
+    const reportFailure = (message: string) => {
       onErrorChange(message);
       toastManager.add(
         stackedThreadToast({
@@ -243,7 +241,38 @@ export function AddEnvironmentDialog({
         }),
       );
       setIsAddingSavedBackend(false);
-      return;
+    };
+    let remotePairingInput: Pick<
+      Parameters<typeof connectPairing>[0],
+      "pairingUrl" | "host" | "pairingCode"
+    >;
+    if (pairingWords !== null && desktopBridge) {
+      joiningWordsRef.current = true;
+      const joined = await joinPairingWords(desktopBridge, pairingWords);
+      joiningWordsRef.current = false;
+      if (session !== savedBackendSessionRef.current) {
+        setIsAddingSavedBackend(false);
+        return;
+      }
+      if (joined._tag === "Failed") {
+        reportFailure(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
+        return;
+      }
+      remotePairingInput = { pairingUrl: joined.pairingUrl };
+    } else {
+      try {
+        remotePairingInput = resolveRemotePairingForm(
+          savedBackendForm,
+          prefill?.host === savedBackendForm.host.trim() ? prefill.relayUrl : undefined,
+        );
+      } catch (error) {
+        reportFailure(
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`Failed to add backend.`,
+        );
+        return;
+      }
     }
 
     const expected = routeTarget ?? prefill;
@@ -254,18 +283,12 @@ export function AddEnvironmentDialog({
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        const message =
+        reportFailure(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`;
-        onErrorChange(message);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add backend`,
-            description: message,
-          }),
+            : gt`Failed to add backend.`,
         );
+        return;
       }
       setIsAddingSavedBackend(false);
       return;
@@ -441,14 +464,21 @@ export function AddEnvironmentDialog({
               setSavedBackendForm((form) => updateRemotePairingCode(form, value));
             }}
             placeholder={gt`PAIRCODE`}
-            disabled={isAddingSavedBackend}
+            disabled={isAddingSavedBackend || pairingWords !== null}
             spellCheck={false}
           />
         </label>
       </div>
       <div>
         <span className="mt-1 block text-2xs text-muted-foreground">
-          <T>Paste a full pairing URL here to fill both fields automatically.</T>
+          {desktopBridge ? (
+            <T>
+              Paste a full pairing URL here to fill both fields automatically, or enter the four
+              pairing words shown on the other computer.
+            </T>
+          ) : (
+            <T>Paste a full pairing URL here to fill both fields automatically.</T>
+          )}
         </span>
       </div>
     </div>
