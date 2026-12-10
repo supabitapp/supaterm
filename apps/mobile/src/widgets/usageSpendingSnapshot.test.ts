@@ -140,7 +140,7 @@ describe("usageReadAt", () => {
           environment("fast", { connected: true, readAt }),
           environment("slow", { connected: true }),
         ],
-        [EnvironmentId.make("fast")],
+        [],
       ),
     ).toBeNull();
   });
@@ -152,13 +152,21 @@ describe("usageReadAt", () => {
           environment("fast", { connected: true, readAt }),
           environment("asleep", { connected: false }),
         ],
-        [EnvironmentId.make("fast")],
+        [],
       ),
     ).toEqual([Date.parse(readAt)]);
   });
 
-  it("keeps the last totals when nothing contributed, such as an incompatible summary", () => {
-    expect(usageReadAt([environment("old", { connected: true, readAt })], [])).toBeNull();
+  it("publishes a host that spent nothing", () => {
+    expect(usageReadAt([environment("idle", { connected: true, readAt })], [])).toEqual([
+      Date.parse(readAt),
+    ]);
+  });
+
+  it("keeps the last totals when nothing compatible reported", () => {
+    expect(
+      usageReadAt([environment("old", { connected: true, readAt })], [EnvironmentId.make("old")]),
+    ).toBeNull();
     expect(usageReadAt([environment("asleep", { connected: false })], [])).toBeNull();
     expect(usageReadAt([], [])).toEqual([]);
   });

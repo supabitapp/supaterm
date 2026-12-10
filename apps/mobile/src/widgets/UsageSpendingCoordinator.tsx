@@ -10,7 +10,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useUsage } from "../state/usage";
 import { publishUsageSpending } from "./publishUsageSpending";
-import { refreshableEnvironmentsAtom } from "./useSubscriptionUsage";
+import { environmentsSettledAtom } from "./useSubscriptionUsage";
 import { usageWidgetWindowAtom } from "./usageSpendingRefresh";
 import {
   buildUsageSpendingSnapshot,
@@ -31,10 +31,15 @@ function UsageSpendingPublisher() {
   } = useAppearancePreferences();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const window = useAtomValue(usageWidgetWindowAtom);
-  // Like the refresh worker, wait for a loaded thread list before asking for a usage scan.
-  const ready = useAtomValue(refreshableEnvironmentsAtom).length > 0;
-  const { merged, selectedEnvironments } = useUsage(window, null, ready);
-  const readAt = usageReadAt(selectedEnvironments, merged.contributingEnvironments);
+  const { merged, selectedEnvironments } = useUsage(
+    window,
+    null,
+    useAtomValue(environmentsSettledAtom),
+  );
+  const readAt = usageReadAt(
+    selectedEnvironments,
+    merged.contractMismatches.map((mismatch) => mismatch.environmentId),
+  );
   const publishable = readAt !== null;
   // Usage re-derives on every presentation change; publishing only on new content spares WidgetKit reloads.
   const snapshot = JSON.stringify(

@@ -241,11 +241,11 @@ export function buildUsageSpendingSnapshot({
 
 /**
  * When each reporting environment last read usage, or null while a connected one is still loading
- * or none reported. Offline hosts never block, and the widgets keep their last totals meanwhile.
+ * or none reported a compatible summary. Offline hosts never block; the widgets keep their last totals.
  */
 export function usageReadAt(
   environments: readonly EnvironmentUsageStatus[],
-  contributing: readonly EnvironmentId[],
+  incompatible: readonly EnvironmentId[],
 ): number[] | null {
   if (
     environments.some(
@@ -256,7 +256,7 @@ export function usageReadAt(
     return null;
   }
   const readAt = environments.flatMap((environment) =>
-    environment.summary !== null && contributing.includes(environment.environmentId)
+    environment.summary !== null && !incompatible.includes(environment.environmentId)
       ? [Date.parse(environment.summary.readAt)]
       : [],
   );
