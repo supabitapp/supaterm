@@ -2,8 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import type { DesktopRelayViaChange } from "@supaterm/contracts";
 import { answersDescriptor, type IrohRoute } from "@supaterm/shared/iroh/chooser";
-import { openPreferredDoorway, type IrohDoorway } from "@supaterm/shared/iroh/doorway";
-import { irohEndpointIdOfRelayAddress } from "@supaterm/shared/iroh/protocol";
+import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
@@ -60,17 +59,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
     address: string,
     route: IrohRoute,
     report: (via: TunnelVia | undefined) => void,
-  ): Promise<IrohDoorway> => {
-    const endpointId = irohEndpointIdOfRelayAddress(address);
-    if (endpointId === null) throw new Error("Not a relay address");
-    const running = await runPromise(helper.start(route.relayUrl));
-    const dialed = await running.dial({ endpointId, ...route }, report);
-    let alive = true;
-    void running.exited.then(() => {
-      alive = false;
-    });
-    return { origin: dialed.origin, alive: () => alive, close: async () => dialed.close() };
-  };
+  ) => dialIrohDoorway(await runPromise(helper.start(route.relayUrl)), address, route, report);
   const pool = createLoopbackRelayPool({
     limit: 64,
     open: (address, relayUrl, directUrls, report, iroh) => {

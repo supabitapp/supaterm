@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { HttpClient, HttpRouter, HttpServer } from "effect/http";
 import WebSocket from "ws";
+import type { LoopbackRelayOptions } from "@supaterm/shared/relay/loopbackPool";
 import { RelayCompanion, RelayCompanionError } from "./RelayCompanion.ts";
 import { layer } from "./RelayCompanionHttp.ts";
 
@@ -155,11 +156,16 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       session: Effect.gen(function* () {
         yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
         return {
-          open: (address: string, relayUrl?: string, directUrls?: ReadonlyArray<string>) =>
+          open: (
+            address: string,
+            relayUrl?: string,
+            directUrls?: ReadonlyArray<string>,
+            options?: LoopbackRelayOptions,
+          ) =>
             address === failedIdentity
               ? Effect.fail(new RelayCompanionError({ operation: "open", cause: "Bind failed" }))
               : Effect.succeed(
-                  `http://127.0.0.1:4321/${relayUrl ?? "default"}${directUrls ? `#${directUrls}` : ""}`,
+                  `http://127.0.0.1:4321/${relayUrl ?? "default"}${directUrls ? `#${directUrls}` : ""}${options?.iroh ? `?${JSON.stringify(options)}` : ""}`,
                 ),
           close: () => Effect.void,
         };
@@ -192,6 +198,20 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       id: "3",
       origin: "http://127.0.0.1:4321/default#ws://192.168.1.20:3773,ws://100.64.0.7:3773",
     });
+    const marked = {
+      iroh: { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:7843"] },
+      connecting: true,
+    };
+    expect(
+      yield* exchange({
+        id: "4",
+        action: "open",
+        address,
+        irohRelayUrl: marked.iroh.relayUrl,
+        irohDirectAddrs: marked.iroh.directAddrs,
+        connecting: true,
+      }),
+    ).toEqual({ id: "4", origin: `http://127.0.0.1:4321/default?${JSON.stringify(marked)}` });
     const closed = NodeEvents.EventEmitter.once(socket, "close");
     socket.send("x".repeat(5000));
     yield* Effect.promise(() => closed);

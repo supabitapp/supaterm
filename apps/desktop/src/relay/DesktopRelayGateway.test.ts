@@ -29,7 +29,11 @@ function desktop(options: { readonly helper: boolean; readonly answers?: () => b
     close: () => {},
   }));
   const exit = Promise.withResolvers<void>();
-  const running: Pick<IrohHelperClient, "dial" | "exited"> = { dial, exited: exit.promise };
+  const running: Pick<IrohHelperClient, "dial" | "exited" | "start"> = {
+    dial,
+    exited: exit.promise,
+    start: async () => "started",
+  };
   const started: Array<string> = [];
   const layer = Layer.effect(
     RelayGateway.DesktopRelayGateway,

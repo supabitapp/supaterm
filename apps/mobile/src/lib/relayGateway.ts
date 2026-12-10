@@ -1,11 +1,7 @@
 import * as RelayGateway from "@supaterm/client-runtime/relay";
-import { answersDescriptor, type IrohRoute } from "@supaterm/shared/iroh/chooser";
-import { openPreferredDoorway, type IrohDoorway } from "@supaterm/shared/iroh/doorway";
-import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
-import {
-  irohEndpointIdOfRelayAddress,
-  relayStableLoopbackPort,
-} from "@supaterm/shared/iroh/protocol";
+import { answersDescriptor } from "@supaterm/shared/iroh/chooser";
+import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
+import { relayStableLoopbackPort } from "@supaterm/shared/iroh/protocol";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { directTunnelUrls } from "@supaterm/shared/relay/tunnel";
 import { irohClient } from "./irohClient";
@@ -13,29 +9,6 @@ import { irohClient } from "./irohClient";
 type Report = (via: RelayGateway.RelayTransport | undefined) => void;
 
 const answers = answersDescriptor((input, init) => globalThis.fetch(input, init));
-
-async function dialIroh(
-  client: () => IrohHelperClient,
-  address: string,
-  route: IrohRoute,
-  report: Report,
-): Promise<IrohDoorway> {
-  const endpointId = irohEndpointIdOfRelayAddress(address);
-  if (endpointId === null) throw new Error("Not a relay address");
-  // The app has one transport at a time, and a new one starts after the last was released.
-  const running = client();
-  await running.start(route.relayUrl);
-  const port = relayStableLoopbackPort(address);
-  const dialed = await running.dial(
-    { endpointId, ...route, ...(port === undefined ? {} : { port }) },
-    report,
-  );
-  let alive = true;
-  void running.exited.then(() => {
-    alive = false;
-  });
-  return { origin: dialed.origin, alive: () => alive, close: async () => dialed.close() };
-}
 
 export const layer = RelayGateway.layer({
   usesIroh: irohClient !== undefined,
@@ -73,7 +46,15 @@ export const layer = RelayGateway.layer({
       };
     }
     const doorway = await openPreferredDoorway({
-      iroh: (onVia) => dialIroh(client, address, iroh() ?? route, onVia),
+      // The app has one transport at a time, and a new one starts after the last was released.
+      iroh: (onVia) =>
+        dialIrohDoorway(
+          client(),
+          address,
+          iroh() ?? route,
+          onVia,
+          relayStableLoopbackPort(address),
+        ),
       legacy: async (onVia) => {
         const subscription = watchLegacy(onVia);
         const close = async () => {

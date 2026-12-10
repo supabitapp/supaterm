@@ -15,12 +15,13 @@ import type * as Scope from "effect/Scope";
 import {
   answersDescriptor,
   type IrohRoute,
-  openPreferringIroh,
   openUpgradingToIroh,
 } from "@supaterm/shared/iroh/chooser";
-import { irohEndpointIdOfRelayAddress } from "@supaterm/shared/iroh/protocol";
-import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
-import { createLoopbackRelayPool, type LoopbackRelay } from "@supaterm/shared/relay/loopbackPool";
+import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
+import {
+  createLoopbackRelayPool,
+  type LoopbackRelayOptions,
+} from "@supaterm/shared/relay/loopbackPool";
 import { openLoopbackRelay } from "@supaterm/shared/relay/tunnelNode";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 
@@ -37,7 +38,7 @@ export interface RelayCompanionSession {
     address: string,
     relayUrl?: string,
     directUrls?: ReadonlyArray<string>,
-    iroh?: IrohRoute,
+    options?: LoopbackRelayOptions,
   ) => Effect.Effect<string, RelayCompanionError>;
   readonly close: (address: string) => Effect.Effect<void, RelayCompanionError>;
 }
@@ -46,7 +47,7 @@ export class RelayCompanion extends Context.Service<
   RelayCompanion,
   {
     /**
-     * `iroh` says the caller knows this host answers on the new transport.
+     * `options.iroh` says the caller knows this host answers on the new transport.
      * Without it the companion asks the host itself, once, over the legacy one.
      */
     readonly open: (
@@ -54,7 +55,7 @@ export class RelayCompanion extends Context.Service<
       owner: string,
       relayUrl?: string,
       directUrls?: ReadonlyArray<string>,
-      iroh?: IrohRoute,
+      options?: LoopbackRelayOptions,
     ) => Effect.Effect<string, RelayCompanionError>;
     readonly close: (address: string, owner: string) => Effect.Effect<void, RelayCompanionError>;
     readonly session: Effect.Effect<RelayCompanionSession, never, Scope.Scope>;
@@ -90,16 +91,10 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
       const answers = answersDescriptor(fetch);
       const advertised = advertisedIrohRoute(fetch);
-      const routes = new Map<string, IrohRoute>();
-      const openIroh = async (address: string, route: IrohRoute): Promise<LoopbackRelay> => {
-        const endpointId = irohEndpointIdOfRelayAddress(address);
-        if (endpointId === null) throw new Error("Not a relay address");
-        const dial = await runPromise(helper.dial(endpointId, route));
-        return { origin: dial.origin, close: async () => dial.close() };
-      };
+      const learned = new Map<string, IrohRoute>();
       const pool = createLoopbackRelayPool({
         limit: 64,
-        open: async (address, relayUrl, directUrls) => {
+        open: async (address, relayUrl, directUrls, report, iroh) => {
           const legacy = () =>
             openLoopbackRelay(address, {
               relayUrl,
@@ -107,34 +102,34 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
               randomBytes: NodeCrypto.randomBytes,
               createSocket: (url) => new WebSocket(url),
             });
-          const known = routes.get(address);
-          if (known !== undefined)
-            return openPreferringIroh({ iroh: () => openIroh(address, known), legacy, answers });
-          const opened = await openUpgradingToIroh({
-            legacy,
-            advertised,
-            iroh: (route) => openIroh(address, route),
-            answers,
-          });
-          if (opened.route !== undefined) routes.set(address, opened.route);
+          const preferred = (route: IrohRoute) =>
+            openPreferredDoorway({
+              iroh: async () =>
+                dialIrohDoorway(await runPromise(helper.client), address, iroh() ?? route),
+              legacy,
+              answers,
+              report,
+            });
+          const known = iroh() ?? learned.get(address);
+          if (known !== undefined) return preferred(known);
+          const opened = await openUpgradingToIroh({ legacy, advertised, preferred });
+          if (opened.route !== undefined) learned.set(address, opened.route);
           return opened.relay;
         },
       });
       yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));
-      const open = Effect.fn("RelayCompanion.open")(
-        (
-          address: string,
-          owner: string,
-          relayUrl?: string,
-          directUrls?: ReadonlyArray<string>,
-          iroh?: IrohRoute,
-        ) =>
+      const open: RelayCompanion["Service"]["open"] = Effect.fn("RelayCompanion.open")(
+        (address, owner, relayUrl, directUrls, options) =>
           Effect.tryPromise({
-            try: (signal) => {
-              const identity = canonicalRelayAddress(address);
-              if (identity !== null && iroh !== undefined) routes.set(identity, iroh);
-              return pool.acquire(address, owner, relayUrl ?? defaultRelayUrl, directUrls, signal);
-            },
+            try: (signal) =>
+              pool.acquire(
+                address,
+                owner,
+                relayUrl ?? defaultRelayUrl,
+                directUrls,
+                signal,
+                options,
+              ),
             catch: (cause) => new RelayCompanionError({ operation: "open", cause }),
           }),
       );
@@ -150,13 +145,9 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
           Effect.promise(() => pool.releaseOwner(owner).catch(() => {})),
         );
         return {
-          open: (
-            address: string,
-            relayUrl?: string,
-            directUrls?: ReadonlyArray<string>,
-            iroh?: IrohRoute,
-          ) => open(address, owner, relayUrl, directUrls, iroh),
-          close: (address: string) => close(address, owner),
+          open: (address, relayUrl, directUrls, options) =>
+            open(address, owner, relayUrl, directUrls, options),
+          close: (address) => close(address, owner),
         } satisfies RelayCompanionSession;
       });
       return RelayCompanion.of({ open, close, session });

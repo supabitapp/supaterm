@@ -16,17 +16,11 @@ const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(IrohEvent))
 export function spawnIrohHelper(input: {
   readonly binaryPath: string;
   readonly log?: (line: string) => void;
-  readonly logFilter?: string;
 }): IrohHelperClient {
   return createIrohHelperClient(({ onEvent, onExit }) => {
-    const { SUPATERM_IROH_LOG: _inherited, ...environment } = process.env;
     const child = NodeChildProcess.spawn(input.binaryPath, [], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
-      env:
-        input.logFilter === undefined
-          ? environment
-          : { ...environment, SUPATERM_IROH_LOG: input.logFilter },
     });
     let exited = false;
     const exit = () => {

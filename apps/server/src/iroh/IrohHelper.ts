@@ -1,6 +1,4 @@
-import * as HostProcess from "@supaterm/shared/HostProcess";
-import type { IrohRoute } from "@supaterm/shared/iroh/chooser";
-import type { IrohDial, IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
+import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import { spawnIrohHelper } from "@supaterm/shared/iroh/helperProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -33,68 +31,37 @@ export class IrohHelper extends Context.Service<
   {
     /** The running helper. It starts on first use and is replaced after it exits. */
     readonly client: Effect.Effect<IrohHelperClient, IrohUnavailableError>;
-    /** Opens a loopback doorway to the host with this endpoint id. */
-    readonly dial: (
-      endpointId: string,
-      route: IrohRoute,
-    ) => Effect.Effect<IrohDial, IrohUnavailableError>;
   }
 >()("supaterm/iroh/IrohHelper") {}
-
-const make = Effect.fn("IrohHelper.make")(function* (
-  spawn: (binaryPath: string) => IrohHelperClient,
-) {
-  const binary = yield* IrohBinary.IrohBinary;
-  const lock = yield* Semaphore.make(1);
-  let current: IrohHelperClient | undefined;
-  yield* Effect.addFinalizer(() => Effect.sync(() => current?.stop()));
-
-  const client = Effect.gen(function* () {
-    if (current !== undefined) return current;
-    const resolution = yield* binary.resolve;
-    if (resolution._tag !== "Found") {
-      return yield* new IrohUnavailableError({
-        reason: resolution._tag === "Missing" ? "binary-missing" : "unsupported-platform",
-      });
-    }
-    const spawned = spawn(resolution.path);
-    void spawned.exited.then(() => {
-      if (current === spawned) current = undefined;
-    });
-    current = spawned;
-    return spawned;
-  }).pipe(lock.withPermit);
-
-  // The dialing endpoint makes its home on the relay of the first host it
-  // reaches, so it never talks to a relay nobody here chose.
-  const dial: IrohHelper["Service"]["dial"] = Effect.fn("IrohHelper.dial")(
-    function* (endpointId, route) {
-      const helper = yield* client;
-      return yield* Effect.tryPromise({
-        try: async () => {
-          await helper.start(route.relayUrl);
-          return helper.dial({ endpointId, ...route });
-        },
-        catch: (cause) => new IrohUnavailableError({ reason: "helper-failed", cause }),
-      });
-    },
-  );
-
-  return IrohHelper.of({ client, dial });
-});
 
 export const layer = Layer.effect(
   IrohHelper,
   Effect.gen(function* () {
-    const environment = yield* HostProcess.Environment;
-    const logFilter = environment.SUPATERM_IROH_LOG;
+    const binary = yield* IrohBinary.IrohBinary;
+    const lock = yield* Semaphore.make(1);
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
-    return yield* make((binaryPath) =>
-      spawnIrohHelper({
-        binaryPath,
-        ...(logFilter === undefined ? {} : { logFilter }),
+    let current: IrohHelperClient | undefined;
+    yield* Effect.addFinalizer(() => Effect.sync(() => current?.stop()));
+
+    const client = Effect.gen(function* () {
+      if (current !== undefined) return current;
+      const resolution = yield* binary.resolve;
+      if (resolution._tag !== "Found") {
+        return yield* new IrohUnavailableError({
+          reason: resolution._tag === "Missing" ? "binary-missing" : "unsupported-platform",
+        });
+      }
+      const spawned = spawnIrohHelper({
+        binaryPath: resolution.path,
         log: (line) => runFork(Effect.logDebug("Transport helper", { line })),
-      }),
-    );
+      });
+      void spawned.exited.then(() => {
+        if (current === spawned) current = undefined;
+      });
+      current = spawned;
+      return spawned;
+    }).pipe(lock.withPermit);
+
+    return IrohHelper.of({ client });
   }),
 ).pipe(Layer.provide(IrohBinary.layer));

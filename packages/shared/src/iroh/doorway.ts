@@ -1,6 +1,8 @@
 import type { LoopbackRelay } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
-import { openPreferringIroh } from "./chooser.ts";
+import { type IrohRoute, openPreferringIroh } from "./chooser.ts";
+import type { IrohHelperClient } from "./helperClient.ts";
+import { irohEndpointIdOfRelayAddress } from "./protocol.ts";
 
 type Transport = "iroh" | "legacy";
 type Report = (via: TunnelVia | undefined) => void;
@@ -8,6 +10,32 @@ type Report = (via: TunnelVia | undefined) => void;
 /** A doorway on the new transport dies with its helper. A dead one is opened again, not checked. */
 export interface IrohDoorway extends LoopbackRelay {
   readonly alive?: () => boolean;
+}
+
+/**
+ * Opens a doorway to the host at `address` through a running helper. The helper
+ * makes its home on the relay of the first host it reaches, so it never talks to
+ * a relay nobody here chose.
+ */
+export async function dialIrohDoorway(
+  running: IrohHelperClient,
+  address: string,
+  route: IrohRoute,
+  report?: Report,
+  port?: number,
+): Promise<IrohDoorway> {
+  const endpointId = irohEndpointIdOfRelayAddress(address);
+  if (endpointId === null) throw new Error("Not a relay address");
+  await running.start(route.relayUrl);
+  const dialed = await running.dial(
+    { endpointId, ...route, ...(port === undefined ? {} : { port }) },
+    report,
+  );
+  let alive = true;
+  void running.exited.then(() => {
+    alive = false;
+  });
+  return { origin: dialed.origin, alive: () => alive, close: async () => dialed.close() };
 }
 
 interface Door extends LoopbackRelay {
@@ -26,14 +54,7 @@ export async function openPreferredDoorway(input: {
   readonly legacy: (report: Report) => Promise<LoopbackRelay>;
   readonly answers: (origin: string) => Promise<boolean>;
   readonly report: Report;
-}): Promise<
-  LoopbackRelay & {
-    readonly refresh: () => Promise<void>;
-    /** False once the doorway in use is gone, as when its helper exited. The next `refresh` opens another. */
-    readonly alive: () => boolean;
-    readonly transport: () => "iroh" | "legacy" | undefined;
-  }
-> {
+}) {
   let current: Door | undefined;
   let choosing: Promise<void> | undefined;
   let origin = "";
@@ -96,6 +117,7 @@ export async function openPreferredDoorway(input: {
     get origin() {
       return origin;
     },
+    /** False once the doorway in use is gone, as when its helper exited. The next `refresh` opens another. */
     alive: () => current?.alive() ?? false,
     transport: () => current?.transport,
     refresh: async () => {

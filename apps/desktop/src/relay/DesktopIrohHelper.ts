@@ -1,6 +1,5 @@
 import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import { spawnIrohHelper } from "@supaterm/shared/iroh/helperProcess";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -73,7 +72,6 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const fileSystem = yield* FileSystem.FileSystem;
-    const logFilter = (yield* HostProcess.Environment).SUPATERM_IROH_LOG;
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const name = environment.platform === "win32" ? "supaterm-iroh.exe" : "supaterm-iroh";
     const bundled = environment.isPackaged
@@ -83,7 +81,6 @@ export const layer = Layer.effect(
     return yield* make(exists ? bundled : undefined, (binaryPath) =>
       spawnIrohHelper({
         binaryPath,
-        ...(logFilter === undefined ? {} : { logFilter }),
         log: (line) => runFork(Effect.logDebug("Transport helper", { line })),
       }),
     );
