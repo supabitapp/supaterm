@@ -47,7 +47,7 @@ import { isImageAttachment, type ChatImageAttachment } from "../../types";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { InlineConfirmButton } from "../InlineConfirm";
-import { trimMessageText } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";

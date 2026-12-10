@@ -1,4 +1,4 @@
-import { trimMessageText } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { useAtomValue } from "@effect/atom-react";
 import {
   makeQueuedRunEditStore,

@@ -83,7 +83,8 @@ import {
 } from "@supaterm/shared/toolOutput";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
-import { modelSelectionsEqual, trimMessageText } from "@supaterm/shared/model";
+import { modelSelectionsEqual } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { causeErrorTag } from "@supaterm/shared/observability";
 
 import {

@@ -33,8 +33,8 @@ Encode the prompt for a URL. In JavaScript, use `encodeURIComponent`.
 
 ## Open a link
 
-A link opens in the Supaterm desktop or mobile app. Without the app installed, the page links to
-the download page.
+On app.supaterm.com, the link shows the prompt first. Choose **Open in Supaterm** to open it in the
+desktop or mobile app, or **Get Supaterm** to install it.
 
 - **No `repo`**: the draft opens without a project, on the machine you used last.
 - **`repo`**: the draft opens in your most recently used project for that repository. A fork

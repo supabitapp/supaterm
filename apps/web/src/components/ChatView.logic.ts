@@ -61,11 +61,8 @@ import { terminalContextDisplayLabels } from "../lib/terminalContext";
 import { filterTerminalContextsWithText, type TerminalContextDraft } from "../lib/terminalContext";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import type { SetStateAction } from "react";
-import {
-  applyClaudePromptEffortPrefix,
-  resolvePromptInjectedEffort,
-  trimMessageText,
-} from "@supaterm/shared/model";
+import { applyClaudePromptEffortPrefix, resolvePromptInjectedEffort } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { getProviderModelCapabilities } from "../providerModels";
 import { sanitizeThreadErrorMessage } from "@supaterm/client-runtime/errors";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";

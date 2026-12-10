@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { trimMessageText } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import * as Dialog from "../components/ui/Dialog";
 import { startAcknowledgedThreadMessageCleanup } from "./acknowledgedThreadMessageCleanup";
 import type {

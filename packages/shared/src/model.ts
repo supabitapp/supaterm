@@ -11,6 +11,7 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { copySorted } from "./Array.ts";
+import { SLASH_COMMAND_PATTERN, trimMessageText } from "./messageText.ts";
 
 const DEFAULT_PROVIDER_DRIVER_KIND = ProviderDriverKind.make("codex");
 
@@ -589,19 +590,6 @@ export function resolvePromptInjectedEffort(
     }
   }
   return null;
-}
-
-// Command names allow any token without a second slash.
-const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
-
-/**
- * Before further lines, the first line's indentation belongs to the code or outline they form, so
- * only leading blank lines go. A slash command only runs at the very start, so it is never indented.
- */
-export function trimMessageText(text: string): string {
-  const trimmed = text.replace(/^\s*\n/u, "").trimEnd();
-  const body = trimmed.trimStart();
-  return trimmed.includes("\n") && !SLASH_COMMAND_PATTERN.test(body) ? trimmed : body;
 }
 
 export function applyClaudePromptEffortPrefix(

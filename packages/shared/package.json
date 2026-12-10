@@ -71,6 +71,10 @@
       "types": "./src/projectMonogram.ts",
       "import": "./src/projectMonogram.ts"
     },
+    "./messageText": {
+      "types": "./src/messageText.ts",
+      "import": "./src/messageText.ts"
+    },
     "./model": {
       "types": "./src/model.ts",
       "import": "./src/model.ts"

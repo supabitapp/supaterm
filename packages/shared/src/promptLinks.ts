@@ -1,4 +1,6 @@
-import { trimMessageText } from "./model.ts";
+// The app.supaterm.com Worker bundles this file without a workspace install, so its imports
+// must stay free of package dependencies.
+import { trimMessageText } from "./messageText.ts";
 import { parseUrl } from "./url.ts";
 
 /**

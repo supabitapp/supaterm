@@ -6,7 +6,7 @@ import {
   repositoryGroupingKeyOf,
   type ServerProvider,
 } from "@supaterm/contracts";
-import { trimMessageText } from "@supaterm/shared/model";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
