@@ -1029,6 +1029,7 @@ export const make = Effect.gen(function* () {
           reported: input.reported,
           relayAdvertisement: input.relayAdvertisement,
           tunnelEndpoints: input.tunnelEndpoints,
+          irohEndpoints: input.irohEndpoints,
           allowRelay,
           allowInsecure:
             typeof globalThis.location === "undefined" || globalThis.location.protocol !== "https:",

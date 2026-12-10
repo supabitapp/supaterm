@@ -1941,14 +1941,18 @@ it.effect(
     }),
 );
 
-it.effect("keeps the relay route's direct tunnel candidates in step with the live host", () =>
+it.effect("keeps what the relay route knows of its host in step with the live host", () =>
   Effect.gen(function* () {
     const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
     const urls = ["ws://192.168.1.10:3773"];
+    const irohRelayUrl = "https://iroh.test/";
+    const addrs = ["192.168.1.10:3773"];
+    const relay = { relayEndpoint, relayUrl: "wss://relay.test" };
     const advertised: ServerConfig = {
       ...LIVE_CONFIG,
-      environment: { ...LIVE_CONFIG.environment, relayEndpoint, relayUrl: "wss://relay.test" },
+      environment: { ...LIVE_CONFIG.environment, ...relay, irohRelayUrl },
       tunnelEndpoints: { address: relayEndpoint, urls },
+      irohEndpoints: { address: relayEndpoint, addrs },
     };
     const configs = yield* SubscriptionRef.make(advertised);
     const harness = yield* makeHarness(
@@ -1960,28 +1964,30 @@ it.effect("keeps the relay route's direct tunnel candidates in step with the liv
     yield* Effect.gen(function* () {
       const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
       yield* registry.start;
-      const relayTunnelUrls = SubscriptionRef.changes(registry.entries).pipe(
+      const learned = SubscriptionRef.changes(registry.entries).pipe(
         Stream.map((entries) =>
           connectionRoutes(entries.get(BEARER_TARGET.environmentId)!).flatMap((route) => {
             const profile = Option.getOrNull(route.profile);
             return profile?._tag === "BearerConnectionProfile" &&
               profile.httpBaseUrl === relayEndpoint
-              ? [profile.directTunnelUrls]
+              ? [[profile.directTunnelUrls, profile.irohRelayUrl, profile.irohDirectAddrs]]
               : [];
           }),
         ),
       );
-      const awaitTunnelUrls = (expected: ReadonlyArray<string> | undefined) =>
-        relayTunnelUrls.pipe(
+      const awaitLearned = (...expected: ReadonlyArray<unknown>) =>
+        learned.pipe(
           Stream.filter(
             (found) => found.length === 1 && JSON.stringify(found[0]) === JSON.stringify(expected),
           ),
           Stream.runHead,
         );
-      expect(Option.isSome(yield* awaitTunnelUrls(urls))).toBe(true);
-      const { tunnelEndpoints: _omitted, ...withdrawn } = advertised;
-      yield* SubscriptionRef.set(configs, withdrawn);
-      expect(Option.isSome(yield* awaitTunnelUrls(undefined))).toBe(true);
+      expect(Option.isSome(yield* awaitLearned(urls, irohRelayUrl, addrs))).toBe(true);
+      yield* SubscriptionRef.set(configs, {
+        ...LIVE_CONFIG,
+        environment: { ...LIVE_CONFIG.environment, ...relay },
+      });
+      expect(Option.isSome(yield* awaitLearned(undefined, undefined, undefined))).toBe(true);
     }).pipe(
       Effect.provide(harness.layer),
       Effect.provideService(RelayGateway, {
