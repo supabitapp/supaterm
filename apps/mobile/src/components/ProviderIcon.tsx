@@ -101,50 +101,45 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon = getProviderClient(props.provider)?.icon;
-  if (packageIcon && props.color !== undefined) {
-    return (
-      <Svg width={size} height={size} viewBox={packageIcon.viewBox} fill="none">
-        {packageIcon.paths.map((path) =>
-          path.fill ? null : (
-            <Path key={path.d} d={path.d} fillRule={path.fillRule} fill={props.color} />
-          ),
-        )}
-      </Svg>
-    );
-  }
   if (packageIcon) {
+    const tint = props.color;
+    const paths =
+      tint === undefined ? packageIcon.paths : packageIcon.paths.filter((path) => !path.fill);
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;
     return (
       <Svg width={size} height={size} viewBox={packageIcon.viewBox} fill="none">
-        <Defs>
-          {packageIcon.paths.map((path, index) =>
-            path.gradient ? (
-              <LinearGradient
-                key={path.d}
-                id={`${gradientId}-${index}`}
-                x1={path.gradient.x1}
-                y1={path.gradient.y1}
-                x2={path.gradient.x2}
-                y2={path.gradient.y2}
-                gradientUnits="userSpaceOnUse"
-              >
-                {path.gradient.stops.map((stop) => (
-                  <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-                ))}
-              </LinearGradient>
-            ) : null,
-          )}
-        </Defs>
-        {packageIcon.paths.map((path, index) => (
+        {tint === undefined ? (
+          <Defs>
+            {paths.map((path, index) =>
+              path.gradient ? (
+                <LinearGradient
+                  key={path.d}
+                  id={`${gradientId}-${index}`}
+                  x1={path.gradient.x1}
+                  y1={path.gradient.y1}
+                  x2={path.gradient.x2}
+                  y2={path.gradient.y2}
+                  gradientUnits="userSpaceOnUse"
+                >
+                  {path.gradient.stops.map((stop) => (
+                    <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+                  ))}
+                </LinearGradient>
+              ) : null,
+            )}
+          </Defs>
+        ) : null}
+        {paths.map((path, index) => (
           <Path
             key={path.d}
             d={path.d}
             fillRule={path.fillRule}
             fill={
-              path.gradient
+              tint ??
+              (path.gradient
                 ? `url(#${gradientId}-${index})`
-                : themeFill(path.fill ?? packageIcon.fill)
+                : themeFill(path.fill ?? packageIcon.fill))
             }
           />
         ))}

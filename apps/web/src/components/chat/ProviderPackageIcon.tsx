@@ -6,7 +6,7 @@ import { cn } from "~/lib/utils";
 
 export function ProviderPackageIcon({
   icon,
-  monochrome,
+  monochrome = false,
   className,
   ...props
 }: {
@@ -14,37 +14,27 @@ export function ProviderPackageIcon({
   readonly monochrome?: boolean | undefined;
 } & SVGProps<SVGSVGElement>) {
   const gradientId = useId();
-  if (monochrome) {
-    return (
-      <svg
-        {...props}
-        viewBox={icon.viewBox}
-        data-provider-package-icon
-        className={cn("fill-current", className)}
-      >
-        {icon.paths.map((path) =>
-          path.fill ? null : <path key={path.d} d={path.d} fillRule={path.fillRule} />,
-        )}
-      </svg>
-    );
-  }
+  const paths = monochrome ? icon.paths.filter((path) => !path.fill) : icon.paths;
+  const showGradients = !monochrome && paths.some((path) => path.gradient);
   return (
     <svg
       {...props}
       viewBox={icon.viewBox}
       fill="none"
       data-provider-package-icon
-      className={cn("fill-(--icon-light) dark:fill-(--icon-dark)", className)}
+      className={cn(
+        monochrome ? "fill-current" : "fill-(--icon-light) dark:fill-(--icon-dark)",
+        className,
+      )}
       style={
-        {
-          "--icon-light": icon.fill.light,
-          "--icon-dark": icon.fill.dark,
-        } as CSSProperties
+        monochrome
+          ? undefined
+          : ({ "--icon-light": icon.fill.light, "--icon-dark": icon.fill.dark } as CSSProperties)
       }
     >
-      {icon.paths.some((path) => path.gradient) ? (
+      {showGradients ? (
         <defs>
-          {icon.paths.map((path, index) =>
+          {paths.map((path, index) =>
             path.gradient ? (
               <linearGradient
                 key={path.d}
@@ -63,12 +53,12 @@ export function ProviderPackageIcon({
           )}
         </defs>
       ) : null}
-      {icon.paths.map((path, index) => (
+      {paths.map((path, index) => (
         <path
           key={path.d}
           d={path.d}
           fillRule={path.fillRule}
-          fill={path.gradient ? `url(#${gradientId}-${index})` : undefined}
+          fill={showGradients && path.gradient ? `url(#${gradientId}-${index})` : undefined}
           data-icon-detail={path.fill ? true : undefined}
           className={path.fill ? "fill-(--path-light) dark:fill-(--path-dark)" : undefined}
           style={

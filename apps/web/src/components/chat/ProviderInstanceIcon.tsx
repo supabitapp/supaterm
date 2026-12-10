@@ -1,4 +1,4 @@
-import { type CSSProperties, memo } from "react";
+import { type CSSProperties, memo, useId } from "react";
 
 import {
   normalizeProviderAccentColor,
@@ -10,6 +10,7 @@ import { ProviderDriverKind } from "@supaterm/contracts";
 import { AntigravityIcon, ClaudeAI, Icon, OpenAI } from "../Icons";
 
 import { cn } from "~/lib/utils";
+import { CurrentColorFilter } from "../CurrentColorFilter";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
@@ -72,6 +73,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   indicatorBackground?: string;
   monochrome?: boolean;
 }) {
+  const tintFilterId = useId();
   const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
@@ -102,8 +104,12 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
     >
       {isAcpRegistry ? (
         <AcpRegistryAgentIcon
-          className={cn("size-5 rounded-none bg-transparent", iconClassName)}
-          fallbackClassName="size-full"
+          className={cn(
+            "size-5 rounded-none bg-transparent",
+            props.monochrome && "text-current",
+            iconClassName,
+          )}
+          fallbackClassName={cn("size-full", props.monochrome && "fill-current dark:fill-current")}
           icon={acpRegistryIconUrl}
         />
       ) : packageIcon ? (
@@ -114,14 +120,14 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           aria-hidden
         />
       ) : Icon ? (
-        <Icon
-          className={cn(
-            "size-5 shrink-0",
-            props.monochrome && "fill-current grayscale",
-            iconClassName,
-          )}
-          aria-hidden
-        />
+        <>
+          {props.monochrome ? <CurrentColorFilter id={tintFilterId} /> : null}
+          <Icon
+            className={cn("size-5 shrink-0", iconClassName)}
+            style={props.monochrome ? { filter: `url(#${tintFilterId})` } : undefined}
+            aria-hidden
+          />
+        </>
       ) : (
         <span
           className={cn(
