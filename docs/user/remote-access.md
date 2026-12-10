@@ -25,6 +25,17 @@ The command activates the relay before printing the link. Pass `--no-relay` to
 pair directly, or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the
 `supaterm` CLI from the same Supaterm release as the server.
 
+To pair without copying a link, use pairing words. In **Settings → Sharing & access**, choose
+**Pair with words**, or run this on the host:
+
+```bash
+supaterm pair --words
+```
+
+The host shows four words for five minutes. Type them into **Add environment** in the desktop or
+mobile app on the other device. The words work once and grant what a pairing link created the same
+way would. They need Encrypted Relay, and a browser cannot use them.
+
 If Encrypted Relay is off, enable it from the terminal before creating the link:
 
 ```bash
@@ -32,7 +43,8 @@ supaterm settings set publicRelayEnabled true
 ```
 
 Use `supaterm settings set publicRelayUrl <relay-url>` when the host should use a
-different `ws://` or `wss://` relay service. Run `supaterm settings list` to see
+different `ws://` or `wss://` relay service. A host on its own relay service uses only that
+service until you also run an iroh relay and set `irohRelayUrl` to its `https://` address. Run `supaterm settings list` to see
 the supported settings and accepted values, or `supaterm settings get publicRelayEnabled` to
 check the effective value. On a machine with a
 [managed policy](./managed-policy.md#clients-and-the-encrypted-relay), the
@@ -54,11 +66,18 @@ and WebSockets use the same encrypted tunnel. A relay address must be paired
 inside the app; opening it as a website does not load Supaterm.
 
 The host and client encrypt the connection end to end. The relay forwards
-encrypted bytes, including HTTP requests. When the host has **Network access**
-on and both devices share a network or tailnet, a relay pairing connects to the
-host directly over the same encrypted connection and skips the relay. A relay
-pairing never connects over plain HTTP; pair with `supaterm pair --no-relay`
-when you want that.
+encrypted bytes, including HTTP requests. A relay pairing skips the relay and
+connects to the host directly, over the same encrypted connection, whenever the
+two devices can reach each other: on a shared network, on a tailnet both have
+joined, or across the internet when both networks allow it. **Network access**
+can stay off for this. A relay pairing never connects over plain HTTP; pair
+with `supaterm pair --no-relay` when you want that.
+
+To connect directly, the host tells a connecting device its network addresses
+before that device signs in. Anyone who has one of the host's relay pairing
+links, including a used one, can learn those addresses. They cannot sign in or
+read anything else. Turn **Encrypted Relay** off if the host's addresses must
+stay private.
 
 Pairing permissions and authorized client revocation work as they do for direct
 connections. Turning off **Encrypted Relay** closes relay connections; turning it
@@ -218,6 +237,8 @@ Supaterm can ask the Tailscale app on this machine to serve it over HTTPS on you
 Install Tailscale and sign in on this machine and on the device you connect from. In the desktop
 app, enable **Tailscale HTTPS** in **Settings → Sharing & access**. **Network access** can stay
 off; Tailscale reaches the backend on this machine. Turn it off there to remove that route.
+A relay pairing already uses your tailnet when both devices have joined it. Tailscale HTTPS is for
+browsers and for pairing without the relay.
 When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL
 localhost forwarding enabled.
 
