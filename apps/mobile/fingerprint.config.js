@@ -38,5 +38,11 @@ module.exports = {
       filePath: "../../native/apple-speech/AppleSpeechEngine.swift",
       reasons: ["appleSpeech"],
     },
+    // Expo hashes only a local module's android directory for Android, and these sit beside it.
+    {
+      type: "dir",
+      filePath: "modules/supaterm-iroh/Vendor/android",
+      reasons: ["supatermIroh"],
+    },
   ],
 };

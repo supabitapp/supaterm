@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["SupatermIrohModule"],
+    "podspecPath": "SupatermIroh.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.supatermiroh.SupatermIrohModule"]
+  }
+}

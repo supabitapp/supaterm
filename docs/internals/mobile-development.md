@@ -29,6 +29,17 @@ so an edit to a module's TypeScript is invisible to a running dev client until
 `mise exec -- vp i` re-syncs it, while Gradle and CocoaPods compile the worktree directory
 directly. A JavaScript change that "has no effect" on device is usually this.
 
+## Transport libraries
+
+The phone links prebuilt copies of [`native/iroh`](../../native/iroh), committed under
+`apps/mobile/modules/supaterm-iroh/Vendor`. Neither CocoaPods nor Gradle runs cargo, so a change
+under `native/iroh` (source, `Cargo.lock`, or the `mobile` profile) reaches the app only once
+[`build-native.sh`](../../apps/mobile/modules/supaterm-iroh/scripts/build-native.sh) is rerun and
+its output is committed with that change. Rerun it as well when the iOS deployment target or the
+Android `minSdkVersion` moves; the script pins both. It needs the Rust toolchain, Xcode, and an
+Android NDK, and takes `ios` or `android` to build one platform. The libraries are part of the
+native fingerprint, so a rebuild starts a new runtime version.
+
 ## Measuring renders
 
 [`render-counter.ts`](../../apps/mobile/src/features/development/render-counter.ts) counts the
