@@ -46,6 +46,7 @@ import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layou
 
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
+import { SidebarEdgeSwipe } from "./sidebar-edge-swipe";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
 import {
@@ -109,6 +110,8 @@ function ColumnScreen(props: {
   ) => void;
   readonly navigation: ViewProps["navigation"];
   readonly footer?: ReactNode;
+  /** The detail column's bottom page, where a swipe from its edge has no page to go back to. */
+  readonly sidebarSwipeWidth?: number;
 }) {
   const { descriptor } = props;
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -171,10 +174,15 @@ function ColumnScreen(props: {
                 (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
               }
             >
-              <NativePrimaryColumnContext value={primaryColumn}>
-                {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
-                <Fragment key={key}>{descriptor.render()}</Fragment>
-              </NativePrimaryColumnContext>
+              <SidebarEdgeSwipe
+                enabled={props.sidebarSwipeWidth !== undefined}
+                sidebarWidth={props.sidebarSwipeWidth ?? 0}
+              >
+                <NativePrimaryColumnContext value={primaryColumn}>
+                  {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
+                  <Fragment key={key}>{descriptor.render()}</Fragment>
+                </NativePrimaryColumnContext>
+              </SidebarEdgeSwipe>
             </ColumnContent>
             {props.footer}
           </NavigationRouteContext>
@@ -407,13 +415,15 @@ function WorkspaceColumns(
               <EmptyDetailHeader />
             </PaneContext>
             <ColumnContent column="empty-detail">
-              <WorkspaceEmptyDetail
-                tab={settingsOpen ? "settings" : selectedTab}
-                onStartNewTask={
-                  // The Duo's sidebar carries compose; iPad also offers the empty-state action.
-                  duoCompose ? undefined : openNewTask
-                }
-              />
+              <SidebarEdgeSwipe enabled sidebarWidth={primaryColumnWidth}>
+                <WorkspaceEmptyDetail
+                  tab={settingsOpen ? "settings" : selectedTab}
+                  onStartNewTask={
+                    // The Duo's sidebar carries compose; iPad also offers the empty-state action.
+                    duoCompose ? undefined : openNewTask
+                  }
+                />
+              </SidebarEdgeSwipe>
             </ColumnContent>
           </Stack.Screen>
           {screens.routes.map((route) => {
@@ -427,6 +437,9 @@ function WorkspaceColumns(
                 descriptor={descriptor}
                 attached={props.detail.some((current) => current.key === route.key)}
                 animatesPush={!shownPages.keys.has(route.key)}
+                sidebarSwipeWidth={
+                  route.key === props.detail[0]?.key ? primaryColumnWidth : undefined
+                }
                 onDismiss={handleNativeDismiss}
                 onAppearance={followAppearance}
                 navigation={props.navigation}
