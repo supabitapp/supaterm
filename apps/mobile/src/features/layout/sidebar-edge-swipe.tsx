@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./adaptive-workspace-context";
-import {
-  SIDEBAR_EDGE_SWIPE_WIDTH,
-  SIDEBAR_RESIZE_GRAB_WIDTH,
-  sidebarEdgeSwipeToggles,
-} from "./sidebar-edge-swipe.logic";
+import { sidebarEdgeSwipeToggles } from "./sidebar-edge-swipe.logic";
+
+const EDGE_SWIPE_WIDTH = 24;
+/** How far UIKit's sidebar resize handle reaches into the content beside it. */
+const RESIZE_GRAB_WIDTH = 24;
 
 function createEdgeSwipe(input: {
   readonly enabled: boolean;
@@ -20,8 +20,8 @@ function createEdgeSwipe(input: {
       .enabled(input.enabled)
       // Beside a visible sidebar, UIKit's resize handle owns the first points of the content.
       .hitSlop({
-        left: input.sidebarVisible ? -SIDEBAR_RESIZE_GRAB_WIDTH : 0,
-        width: SIDEBAR_EDGE_SWIPE_WIDTH,
+        left: input.sidebarVisible ? -RESIZE_GRAB_WIDTH : 0,
+        width: EDGE_SWIPE_WIDTH,
       })
       .activeOffsetX(input.sidebarVisible ? -10 : 10)
       .failOffsetY([-15, 15])
@@ -46,16 +46,16 @@ function createEdgeSwipe(input: {
  * past its resize handle hides it. UIKit's `presentsWithGesture` only covers an overlay sidebar.
  */
 export function SidebarEdgeSwipe(props: {
-  readonly enabled: boolean;
-  readonly sidebarWidth: number;
+  /** Without one, the column has a page to swipe back to instead. */
+  readonly sidebarWidth: number | undefined;
   readonly children: ReactNode;
 }) {
   const { layout, revealPrimarySidebar, setPrimarySidebarVisible } = useAdaptiveWorkspaceLayout();
   const { panes, sidebarToggleable } = useWorkspacePaneState();
   const pan = createEdgeSwipe({
-    enabled: props.enabled && sidebarToggleable && layout.variant !== "medium",
+    enabled: props.sidebarWidth !== undefined && sidebarToggleable && layout.variant !== "medium",
     sidebarVisible: panes.primarySidebarVisible,
-    sidebarWidth: props.sidebarWidth,
+    sidebarWidth: props.sidebarWidth ?? 0,
     setSidebarVisible: (visible) => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (visible) revealPrimarySidebar();

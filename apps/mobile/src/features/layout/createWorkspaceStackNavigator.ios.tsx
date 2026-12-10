@@ -174,10 +174,7 @@ function ColumnScreen(props: {
                 (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
               }
             >
-              <SidebarEdgeSwipe
-                enabled={props.sidebarSwipeWidth !== undefined}
-                sidebarWidth={props.sidebarSwipeWidth ?? 0}
-              >
+              <SidebarEdgeSwipe sidebarWidth={props.sidebarSwipeWidth}>
                 <NativePrimaryColumnContext value={primaryColumn}>
                   {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
                   <Fragment key={key}>{descriptor.render()}</Fragment>
@@ -415,7 +412,7 @@ function WorkspaceColumns(
               <EmptyDetailHeader />
             </PaneContext>
             <ColumnContent column="empty-detail">
-              <SidebarEdgeSwipe enabled sidebarWidth={primaryColumnWidth}>
+              <SidebarEdgeSwipe sidebarWidth={primaryColumnWidth}>
                 <WorkspaceEmptyDetail
                   tab={settingsOpen ? "settings" : selectedTab}
                   onStartNewTask={
