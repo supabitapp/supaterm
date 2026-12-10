@@ -980,6 +980,37 @@ export interface DesktopRelayViaChange {
   readonly via: "relay" | "direct" | null;
 }
 
+/**
+ * Why pairing words did not lead to a pairing link. `unavailable` is this app
+ * being unable to run the transport helper; the rest are the helper's own reasons.
+ */
+export const DesktopPairingWordsFailure = Schema.Literals([
+  "invalid-words",
+  "not-found",
+  "used",
+  "closed",
+  "mismatch",
+  "unreachable",
+  "cancelled",
+  "unavailable",
+]);
+export type DesktopPairingWordsFailure = typeof DesktopPairingWordsFailure.Type;
+
+export const DesktopPairingWordsResult = Schema.Union([
+  Schema.TaggedStruct("Joined", { pairingUrl: Schema.String }),
+  Schema.TaggedStruct("Failed", { reason: DesktopPairingWordsFailure }),
+]);
+export type DesktopPairingWordsResult = typeof DesktopPairingWordsResult.Type;
+
+/** What a relay doorway may use beyond the legacy relay. */
+export interface DesktopRelayStartOptions {
+  /** The relay the host answers the new transport on. Only set for a host known to speak it. */
+  readonly irohRelayUrl?: string;
+  readonly irohDirectAddrs?: ReadonlyArray<string>;
+  /** A new connection is about to open, so the doorway chooses its transport again. */
+  readonly connecting?: boolean;
+}
+
 export interface DesktopBridge {
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;
@@ -1034,9 +1065,14 @@ export interface DesktopBridge {
     address: string,
     relayUrl: string,
     directUrls?: ReadonlyArray<string>,
+    options?: DesktopRelayStartOptions,
   ) => Promise<string>;
   onRelayViaChanged: (listener: (change: DesktopRelayViaChange) => void) => () => void;
   stopRelay: (address: string) => Promise<void>;
+  /** Finds the host showing these pairing words and returns the pairing link they unlock. */
+  joinPairingWords: (words: string) => Promise<DesktopPairingWordsResult>;
+  /** Ends a join still looking for its host, which then fails as `cancelled`. */
+  cancelPairingWordsJoin: () => Promise<void>;
   discoverSshHosts: () => Promise<readonly DesktopDiscoveredSshHost[]>;
   resolveSshHost: (alias: string) => Promise<DesktopSshEnvironmentTarget>;
   ensureSshEnvironment: (

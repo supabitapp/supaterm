@@ -160,6 +160,8 @@ export const RelayPairingWords = Schema.Struct({
   id: Schema.String,
   words: Schema.String,
   expiresAt: Schema.DateTimeUtc,
+  /** The subject the device that proves the words signs in as, as a pairing link reports it. */
+  subject: Schema.optionalKey(Schema.String),
 });
 export type RelayPairingWords = typeof RelayPairingWords.Type;
 
@@ -177,6 +179,8 @@ export const RelayCompanionRequest = Schema.Struct({
   directUrls: Schema.optionalKey(DirectTunnelUrls),
   irohRelayUrl: Schema.optionalKey(IrohRelayUrl),
   irohDirectAddrs: Schema.optionalKey(IrohDirectAddrs),
+  /** A new connection is about to open, so a doorway that can change transport chooses again. */
+  connecting: Schema.optionalKey(Schema.Boolean),
 });
 
 export const RelayCompanionReply = Schema.Struct({

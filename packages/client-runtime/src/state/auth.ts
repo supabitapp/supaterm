@@ -6,18 +6,51 @@ import type {
   AuthRevokeClientSessionInput,
   AuthRevokePairingLinkInput,
 } from "@supaterm/contracts";
-import { WS_METHODS } from "@supaterm/contracts";
+import { RelayPreparationError, WS_METHODS } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
+import type { PreparedConnection } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { subscribe } from "../rpc/client.ts";
-import { executeConnectedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
+import {
+  connectedEnvironment,
+  executeAuthenticatedEnvironmentHttpRequest,
+  executeConnectedEnvironmentHttpRequest,
+} from "./environmentHttpAuth.ts";
 import { createEnvironmentCommand, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
 
 const ACCESS_REQUEST_TIMEOUT_MS = 8_000;
+// The host may first bring its relay up, then publish the words where a new device looks them up.
+const PAIRING_WORDS_TIMEOUT_MS = 45_000;
+
+const isRelayPreparationError = Schema.is(RelayPreparationError);
+
+/**
+ * Asks an environment for pairing words. When it has none to give, such as with
+ * its relay off, the failure is its own reason and not a failed request.
+ */
+export const fetchEnvironmentPairingWords = Effect.fn(
+  "clientRuntime.state.fetchEnvironmentPairingWords",
+)(function* (input: {
+  readonly prepared: PreparedConnection;
+  readonly payload: AuthCreatePairingCredentialInput;
+}) {
+  const answer = yield* executeAuthenticatedEnvironmentHttpRequest({
+    prepared: input.prepared,
+    group: "relay",
+    url: (urls) => urls.pairingWords(),
+    timeoutMs: PAIRING_WORDS_TIMEOUT_MS,
+    request: ({ client, headers }) =>
+      client
+        .pairingWords({ headers, payload: input.payload })
+        .pipe(Effect.catchTag("RelayPreparationError", Effect.succeed)),
+  });
+  return isRelayPreparationError(answer) ? yield* answer : answer;
+});
 
 export const EMPTY_AUTH_ACCESS_SNAPSHOT: AuthAccessSnapshot = {
   pairingLinks: [],
@@ -97,6 +130,13 @@ export function createAuthEnvironmentAtoms<R, E>(
           timeoutMs: ACCESS_REQUEST_TIMEOUT_MS,
           request: ({ client, headers }) => client.pairingCredential({ headers, payload: input }),
         }),
+    }),
+    createPairingWords: createEnvironmentCommand(runtime, {
+      label: "environment-data:server:relay-create-pairing-words",
+      execute: (payload: AuthCreatePairingCredentialInput) =>
+        connectedEnvironment.pipe(
+          Effect.flatMap((prepared) => fetchEnvironmentPairingWords({ prepared, payload })),
+        ),
     }),
     revokePairingLink: createEnvironmentCommand(runtime, {
       label: "environment-data:server:auth-revoke-pairing-link",

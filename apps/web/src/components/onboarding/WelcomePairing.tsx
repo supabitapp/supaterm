@@ -9,6 +9,12 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
+import {
+  PAIRING_WORDS_FAILURE_MESSAGES,
+  joinPairingWords,
+  pairingWordsIn,
+} from "../../connection/pairingWords";
+import { m } from "../../i18n/messages";
 import { isImeComposing } from "../../lib/imeComposition";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InstallSupatermCommands } from "../InstallSupatermCommands";
@@ -27,6 +33,7 @@ export function WelcomePairing({
 }) {
   const gt = useGT();
   const router = useRouter();
+  const desktopBridge = window.desktopBridge;
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
   const [pairingUrl, setPairingUrl] = useState("");
   const [isPairing, setIsPairing] = useState(false);
@@ -37,7 +44,18 @@ export function WelcomePairing({
     setIsPairing(true);
     setErrorMessage("");
     const pairedFrom = router.state.location.href;
-    const result = await connectPairingEnvironment({ pairingUrl: pairingUrl.trim() });
+    let link = pairingUrl.trim();
+    const words = pairingWordsIn(link, desktopBridge);
+    if (words !== null && desktopBridge) {
+      const joined = await joinPairingWords(desktopBridge, words);
+      if (joined._tag === "Failed") {
+        setIsPairing(false);
+        setErrorMessage(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
+        return;
+      }
+      link = joined.pairingUrl;
+    }
+    const result = await connectPairingEnvironment({ pairingUrl: link });
     setIsPairing(false);
     if (result._tag === "Success") {
       // Setup may be left mid-pairing, now that Settings opens during first run.
@@ -65,7 +83,7 @@ export function WelcomePairing({
                 className="block text-sm text-muted-foreground"
                 htmlFor="onboarding-pairing-url"
               >
-                <T>Pairing link</T>
+                {desktopBridge ? <T>Pairing link or pairing words</T> : <T>Pairing link</T>}
               </label>
               <Input
                 id="onboarding-pairing-url"
@@ -102,7 +120,11 @@ export function WelcomePairing({
                   className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className="size-3.5 group-data-panel-open:rotate-90" />
-                  <T>Need a pairing link?</T>
+                  {desktopBridge ? (
+                    <T>Need a pairing link or pairing words?</T>
+                  ) : (
+                    <T>Need a pairing link?</T>
+                  )}
                 </CollapsibleTrigger>
                 <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
                   {isPairing
@@ -123,6 +145,15 @@ export function WelcomePairing({
                     <code className="font-mono">supaterm pair --help</code>.
                   </T>
                 </p>
+                {desktopBridge ? (
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    <T>
+                      For four pairing words to type here instead, open Settings → Sharing & access
+                      there, choose Add device, then Get pairing words. This needs Encrypted Relay
+                      turned on there.
+                    </T>
+                  </p>
+                ) : null}
               </CollapsiblePanel>
             </Collapsible>
           </form>

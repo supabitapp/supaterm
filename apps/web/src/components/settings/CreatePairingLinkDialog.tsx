@@ -13,6 +13,7 @@ import {
   type AuthPairingCredentialResult,
   type EnvironmentId,
   type RelayConnectionInfo,
+  type RelayPairingWords,
 } from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
@@ -83,17 +84,22 @@ export function CreatePairingLinkDialog({
   environmentId,
   triggerRef,
   relayEnabled,
+  pairingWordsAvailable,
   delegatableScopes,
   onPairingLinkCreated,
+  onPairingWordsCreated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
   readonly relayEnabled: boolean;
+  /** Whether the environment answers on the transport a new device finds it on by its words. */
+  readonly pairingWordsAvailable: boolean;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly onPairingLinkCreated: (
     result: AuthPairingCredentialResult,
     relay?: RelayConnectionInfo,
   ) => void;
+  readonly onPairingWordsCreated: (words: RelayPairingWords) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -106,6 +112,9 @@ export function CreatePairingLinkDialog({
   const createPairingCredential = useAtomCommand(authEnvironment.createPairingCredential, {
     reportFailure: false,
   });
+  const createPairingWords = useAtomCommand(authEnvironment.createPairingWords, {
+    reportFailure: false,
+  });
   const canPrepareRelay = useAtomValue(
     serverEnvironment.prepareRelay.permissionAtom(environmentId),
   );
@@ -115,26 +124,54 @@ export function CreatePairingLinkDialog({
   const [label, setLabel] = useState("");
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
   const [customScopes, setCustomScopes] = useState<ReadonlyArray<AuthGrantScope>>([]);
-  const [stage, setStage] = useState<"idle" | "relay" | "creating">("idle");
+  const [stage, setStage] = useState<"idle" | "relay" | "creating" | "words">("idle");
   const pending = stage !== "idle";
   const selectedScopes = (preset === "custom" ? customScopes : PERMISSION_SCOPES[preset]).filter(
     (scope) => delegatableScopes.includes(scope),
   );
   const canCreate = selectedScopes.length > 0 && (!relayEnabled || canPrepareRelay);
-  const buttonLabel = {
-    idle: gt`Create link and QR code`,
-    relay: gt`Preparing connection…`,
-    creating: gt`Creating link…`,
-  }[stage];
+  const buttonLabel =
+    stage === "relay"
+      ? gt`Preparing connection…`
+      : stage === "creating"
+        ? gt`Creating link…`
+        : gt`Create link and QR code`;
+  const mayCreate = () =>
+    !pending &&
+    selectedScopes.length > 0 &&
+    readEnvironmentScope(environmentId, AuthAccessWriteScope) &&
+    selectedScopes.every((scope) => readEnvironmentScope(environmentId, scope));
+  const access = () => {
+    const trimmedLabel = label.trim();
+    return { ...(trimmedLabel ? { label: trimmedLabel } : {}), scopes: selectedScopes };
+  };
+
+  const createWords = async () => {
+    if (!mayCreate()) return;
+    setStage("words");
+    const created = await createPairingWords({ environmentId, input: access() });
+    setStage("idle");
+    if (created._tag === "Success") {
+      setOpen(false);
+      onPairingWordsCreated(created.value);
+      return;
+    }
+    if (isAtomCommandInterrupted(created)) return;
+    const error = squashAtomCommandFailure(created);
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Could not get pairing words`,
+        description:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`Try getting the words again.`,
+      }),
+    );
+  };
 
   const createLink = async () => {
-    if (
-      pending ||
-      selectedScopes.length === 0 ||
-      !readEnvironmentScope(environmentId, AuthAccessWriteScope) ||
-      !selectedScopes.every((scope) => readEnvironmentScope(environmentId, scope))
-    )
-      return;
+    if (!mayCreate()) return;
     setStage(relayEnabled ? "relay" : "creating");
     const result = await settlePromise(async () => {
       let relay: RelayConnectionInfo | undefined;
@@ -144,11 +181,7 @@ export function CreatePairingLinkDialog({
         relay = prepared.value;
       }
       setStage("creating");
-      const trimmedLabel = label.trim();
-      const created = await createPairingCredential({
-        environmentId,
-        input: { ...(trimmedLabel ? { label: trimmedLabel } : {}), scopes: selectedScopes },
-      });
+      const created = await createPairingCredential({ environmentId, input: access() });
       if (created._tag === "Failure") {
         if (isAtomCommandInterrupted(created)) return;
         throw squashAtomCommandFailure(created);
@@ -308,6 +341,23 @@ export function CreatePairingLinkDialog({
               </p>
             )}
           </div>
+          {pairingWordsAvailable ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
+              <p className="text-xs leading-5 text-muted-foreground">
+                <T>No way to send a link? Type four words on the other computer instead.</T>
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={pending || !canCreate}
+                aria-busy={stage === "words"}
+                onClick={() => void createWords()}
+              >
+                {stage === "words" ? <Spinner /> : null}
+                <T>Get pairing words</T>
+              </Button>
+            </div>
+          ) : null}
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button
@@ -326,7 +376,7 @@ export function CreatePairingLinkDialog({
             aria-busy={pending}
             onClick={() => void createLink()}
           >
-            {pending ? <Spinner /> : <LinkIcon aria-hidden />}
+            {stage === "relay" || stage === "creating" ? <Spinner /> : <LinkIcon aria-hidden />}
             <span aria-live="polite">{buttonLabel}</span>
           </Button>
         </DialogFooter>

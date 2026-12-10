@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { RelayGateway } from "@supaterm/client-runtime/relay";
-import type { DesktopRelayViaChange } from "@supaterm/contracts";
+import type { DesktopRelayStartOptions, DesktopRelayViaChange } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import { afterEach, vi } from "vite-plus/test";
 import { layer } from "./relayGateway.ts";
@@ -19,8 +19,12 @@ function stubDesktopBridge() {
   const listeners = new Set<(change: DesktopRelayViaChange) => void>();
   const bridge = {
     startRelay: vi.fn(
-      async (_address: string, _relayUrl: string, _directUrls?: ReadonlyArray<string>) =>
-        "http://127.0.0.1:4321",
+      async (
+        _address: string,
+        _relayUrl: string,
+        _directUrls?: ReadonlyArray<string>,
+        _options?: DesktopRelayStartOptions,
+      ) => "http://127.0.0.1:4321",
     ),
     stopRelay: vi.fn(async (_address: string) => {}),
     onRelayViaChanged: vi.fn((listener: (change: DesktopRelayViaChange) => void) => {
@@ -58,6 +62,28 @@ it.effect("restarts the desktop relay only when its direct candidates change", (
     ]);
     yield* Effect.promise(() => gateway.release(address));
     expect(bridge.stopRelay).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("asks the desktop again before each connection to a host on the new transport", () => {
+  const { bridge } = stubDesktopBridge();
+  const irohRelayUrl = "https://iroh.example/";
+  const irohDirectAddrs = ["192.168.1.20:3773"];
+  return Effect.gen(function* () {
+    const gateway = yield* RelayGateway;
+    const iroh = { relayUrl: irohRelayUrl, directAddrs: irohDirectAddrs };
+    bridge.startRelay.mockResolvedValueOnce("http://127.0.0.1:5001");
+    bridge.startRelay.mockResolvedValueOnce("http://127.0.0.1:5002");
+    const lease = gateway.lease(address, relayUrl, [LAN], iroh);
+    expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5001");
+    expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5001");
+    const connect = Effect.promise(() => gateway.resolve(address, relayUrl, [LAN], iroh));
+    expect(yield* connect).toBe("http://127.0.0.1:5002");
+    expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5002");
+    expect(bridge.startRelay.mock.calls).toEqual([
+      [address, relayUrl, [LAN], { irohRelayUrl, irohDirectAddrs }],
+      [address, relayUrl, [LAN], { irohRelayUrl, irohDirectAddrs, connecting: true }],
+    ]);
   }).pipe(Effect.provide(layer));
 });
 

@@ -150,6 +150,87 @@ it.effect("dials each host through its saved relay and moves when the relay chan
   }),
 );
 
+it.effect("opens another doorway only when the host's relay for the new transport changes", () =>
+  Effect.gen(function* () {
+    const RELAY = "wss://relay.example";
+    const A = "https://iroh-a.example/";
+    const B = "https://iroh-b.example/";
+    const addrs = ["192.168.1.20:3773"];
+    const opened: Array<string | undefined> = [];
+    const prepared: Array<readonly [connecting: boolean, addrs: unknown]> = [];
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const gateway = yield* RelayGateway;
+        const connect = (...iroh: [] | [{ relayUrl: string; directAddrs?: string[] } | null]) =>
+          Effect.promise(() => gateway.resolve(address, RELAY, [], ...iroh));
+        yield* connect(null);
+        yield* connect({ relayUrl: A });
+        yield* connect({ relayUrl: A, directAddrs: addrs });
+        yield* connect();
+        yield* Effect.promise(() => gateway.fetch(address + "api/one"));
+        const lease = gateway.lease(address, RELAY, []);
+        yield* Effect.promise(() => lease.prepare());
+        yield* connect({ relayUrl: B });
+        yield* connect(null);
+      }).pipe(
+        Effect.provide(
+          layer({
+            usesIroh: true,
+            fetch: async () => new Response("okay"),
+            open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+              opened.push(iroh()?.relayUrl);
+              return {
+                prepare: async (connecting) => {
+                  prepared.push([connecting === true, iroh()?.directAddrs]);
+                  return "http://127.0.0.1:3000";
+                },
+                close: async () => {},
+              };
+            },
+          }),
+        ),
+      ),
+    );
+    expect(opened).toEqual([undefined, A, B, undefined]);
+    expect(prepared).toEqual([
+      [true, undefined],
+      [true, undefined],
+      [true, addrs],
+      [true, addrs],
+      [false, addrs],
+      [false, addrs],
+      [true, undefined],
+      [true, undefined],
+    ]);
+  }),
+);
+
+it.effect("ignores a route's marker on a client whose doorways cannot use the new transport", () =>
+  Effect.gen(function* () {
+    const opened: Array<unknown> = [];
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const gateway = yield* RelayGateway;
+        const connect = (relayUrl: string) =>
+          Effect.promise(() => gateway.resolve(address, "wss://relay.example", [], { relayUrl }));
+        yield* connect("https://iroh-a.example/");
+        yield* connect("https://iroh-b.example/");
+      }).pipe(
+        Effect.provide(
+          layer({
+            fetch: async () => new Response("okay"),
+            open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+              opened.push(iroh());
+              return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
+            },
+          }),
+        ),
+      ),
+    );
+    expect(opened).toEqual([undefined]);
+  }),
+);
+
 it.effect("closes an abandoned lease even when its endpoint opens late", () =>
   Effect.gen(function* () {
     const opened = Promise.withResolvers<void>();

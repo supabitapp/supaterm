@@ -11,12 +11,12 @@ export interface IrohRoute {
  * answer in time. The two are tried in turn, never raced, so a legacy
  * connection always means old software or a failure.
  */
-export async function openPreferringIroh(input: {
-  readonly iroh: (() => Promise<LoopbackRelay>) | undefined;
-  readonly legacy: () => Promise<LoopbackRelay>;
+export async function openPreferringIroh<A extends LoopbackRelay = LoopbackRelay>(input: {
+  readonly iroh: (() => Promise<A>) | undefined;
+  readonly legacy: () => Promise<A>;
   readonly answers: (origin: string) => Promise<boolean>;
   readonly onFallback?: () => void;
-}): Promise<LoopbackRelay> {
+}): Promise<A> {
   if (input.iroh === undefined) return input.legacy();
   const opened = await input.iroh().catch(() => undefined);
   if (opened !== undefined) {

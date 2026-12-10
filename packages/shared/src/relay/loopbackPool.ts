@@ -1,9 +1,22 @@
+import type { IrohRoute } from "../iroh/chooser.ts";
 import { canonicalRelayAddress } from "./protocol.ts";
 import type { TunnelVia } from "./tunnel.ts";
 
 export interface LoopbackRelay {
   readonly origin: string;
   readonly close: () => Promise<void>;
+  /**
+   * Lets a doorway that can change transport choose again before a new
+   * connection opens through it. `origin` may differ afterwards.
+   */
+  readonly refresh?: () => Promise<void>;
+}
+
+export interface LoopbackRelayOptions {
+  /** How the host is reached on the new transport. Only set for a host known to speak it. */
+  readonly iroh?: IrohRoute | undefined;
+  /** A new connection is about to open through the doorway. */
+  readonly connecting?: boolean | undefined;
 }
 
 interface Lease {
@@ -16,6 +29,7 @@ interface Endpoint {
   readonly resource: Promise<LoopbackRelay>;
   readonly owners: Map<string, Lease>;
   directUrls: ReadonlyArray<string>;
+  iroh: IrohRoute | undefined;
   via: TunnelVia | undefined;
   closing?: Promise<void>;
 }
@@ -26,6 +40,7 @@ export function createLoopbackRelayPool(input: {
     relayUrl: string,
     directUrls: () => ReadonlyArray<string>,
     report: (via: TunnelVia | undefined) => void,
+    iroh: () => IrohRoute | undefined,
   ) => Promise<LoopbackRelay>;
   readonly limit: number;
   readonly onVia?: (address: string, via: TunnelVia | undefined) => void;
@@ -84,11 +99,13 @@ export function createLoopbackRelayPool(input: {
     relayUrl: string,
     directUrls?: ReadonlyArray<string>,
     signal?: AbortSignal,
+    options: LoopbackRelayOptions = {},
   ): Promise<string> => {
     const identity = canonical(address);
     signal?.throwIfAborted();
     if (disposed) throw new Error("Relay gateway is closed");
-    const key = JSON.stringify([identity, relayUrl]);
+    // A doorway dials the relays it opened with, so another relay is another doorway.
+    const key = JSON.stringify([identity, relayUrl, options.iroh?.relayUrl ?? null]);
     const saved = endpoints.get(key);
     let endpoint = saved;
     if (!endpoint || endpoint.closing) {
@@ -109,6 +126,7 @@ export function createLoopbackRelayPool(input: {
                 created.via = next;
                 publish(identity);
               },
+              () => created.iroh,
             );
           })
           .catch((error) => {
@@ -120,6 +138,7 @@ export function createLoopbackRelayPool(input: {
           }),
         owners: new Map(),
         directUrls: [],
+        iroh: options.iroh,
         via: undefined,
       };
       endpoints.set(key, created);
@@ -127,6 +146,7 @@ export function createLoopbackRelayPool(input: {
     }
     const selected = endpoint;
     if (directUrls) selected.directUrls = directUrls;
+    if (options.iroh) selected.iroh = options.iroh;
     const lease = selected.owners.get(owner) ?? { pending: 0, retained: false };
     selected.owners.set(owner, lease);
     lease.pending++;
@@ -145,6 +165,7 @@ export function createLoopbackRelayPool(input: {
     signal?.addEventListener("abort", cancel, { once: true });
     try {
       const resource = await selected.resource;
+      if (options.connecting) await resource.refresh?.();
       signal?.throwIfAborted();
       if (
         disposed ||
