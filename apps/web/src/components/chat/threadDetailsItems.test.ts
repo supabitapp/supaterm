@@ -4,18 +4,26 @@ import {
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
+  setThreadDetailsItem,
+  THREAD_DETAILS_ITEMS,
   withoutParentCheckoutItems,
 } from "./threadDetailsItems";
 
 describe("thread details items", () => {
   it.each([
-    { items: { usage: true }, usage: true },
-    { items: { usage: true, retired: false }, usage: true },
-  ])("resolves Usage limits from sparse overrides: %o", (row) => {
+    { items: { usage: true, repositories: false }, usage: true, gitActions: true },
+    {
+      items: { usage: true, retired: false, gitActions: false },
+      usage: true,
+      gitActions: false,
+    },
+  ])("resolves items from sparse overrides: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({ threadDetailsItems: row.items });
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.servers).toBe(true);
     expect(visibility.context).toBe(true);
+    expect(visibility.gitActions).toBe(row.gitActions);
+    expect(visibility.repositories).toBe(false);
   });
 
   it("leaves the parent checkout's controls out of a side chat's card", () => {
@@ -25,6 +33,21 @@ describe("thread details items", () => {
     expect(visibility).toMatchObject({ environment: false, branch: false });
     expect(visibility).toMatchObject({ openIn: true, context: true, sideChats: true });
   });
+
+  it.each([{}, { gitActions: false }])(
+    "keeps Repositories where it was when Git actions changes: %o",
+    (items) => {
+      const settings = { threadDetailsItems: items };
+      const before = resolveThreadDetailsVisibility(settings);
+      const gitActions = THREAD_DETAILS_ITEMS.find((item) => item.id === "gitActions")!;
+      const after = resolveThreadDetailsVisibility({
+        ...settings,
+        threadDetailsItems: setThreadDetailsItem(settings, gitActions, !before.gitActions),
+      });
+      expect(after.gitActions).toBe(!before.gitActions);
+      expect(after.repositories).toBe(before.repositories);
+    },
+  );
 
   it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {
     expect(

@@ -24,7 +24,7 @@ test(
     const breakdown = browser.locator('[data-slot="tooltip-popup"]');
     await changes.getByText("+1", { exact: true }).waitFor();
     await changesLabel.hover({ timeout: 15_000 });
-    await breakdown.getByText("Code", { exact: true }).waitFor();
+    await breakdown.getByText("Code", { exact: false }).waitFor();
 
     // Plain writes, not `git restore`: an index change could publish a clean status in between.
     await write("app.ts", "export {};\n");
@@ -37,9 +37,9 @@ test(
     await commit.waitFor({ state: "hidden" });
 
     await changesLabel.hover({ timeout: 15_000 });
-    await breakdown.getByText("Total", { exact: true }).waitFor();
+    await breakdown.getByText("Total", { exact: false }).waitFor();
     await app.screenshot("changes-after-replacing-file-edit");
-    await expect(breakdown.getByText("Docs", { exact: true })).toBeVisible();
-    await expect(breakdown.getByText("Code", { exact: true })).toBeHidden();
+    await expect(breakdown.getByText("Docs", { exact: false })).toBeVisible();
+    await expect(breakdown.getByText("Code", { exact: false })).toBeHidden();
   },
 );

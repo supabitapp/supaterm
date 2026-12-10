@@ -226,6 +226,7 @@ function quartileCutoffs(values: readonly number[]): readonly number[] {
 export function buildUsageCalendar(
   days: readonly string[],
   values: readonly number[],
+  locale?: string,
 ): UsageCalendar {
   const first = days[0];
   if (first === undefined) return { weeks: [], months: [], peak: null };
@@ -249,7 +250,15 @@ export function buildUsageCalendar(
     cells[slot % 7] = cell;
     if (value > (peak?.value ?? 0)) peak = cell;
     if (index === 0 || day.endsWith("-01")) {
-      months.push({ week, label: formatDayShort(day).split(" ")[0] ?? "" });
+      months.push({
+        week,
+        label:
+          locale === undefined
+            ? (formatDayShort(day).split(" ")[0] ?? "")
+            : dateTimeFormatter(locale, { timeZone: "UTC", month: "short" }).format(
+                Date.parse(`${day}T00:00:00Z`),
+              ),
+      });
     }
   }
   return {

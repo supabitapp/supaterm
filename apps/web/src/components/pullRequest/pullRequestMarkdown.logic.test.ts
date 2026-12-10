@@ -15,6 +15,7 @@ import {
   pullRequestMarkdownPlugins,
   remarkPullRequestAutolinks,
   splitPullRequestBody,
+  type PullRequestBodySegment,
 } from "./pullRequestMarkdown.logic";
 
 type Node = {
@@ -45,6 +46,32 @@ function links(markdown: string) {
   };
   visit(tree);
   return found;
+}
+
+function renderFootnotes(segment: PullRequestBodySegment) {
+  if (segment.kind !== "markdown") return { anchors: [], text: "", codes: 0 };
+  const processor = unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+    .use(pullRequestFootnotePlugins(undefined, segment.footnotes!))
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
+    .freeze();
+  const tree = processor.runSync(processor.parse(segment.text), segment.text) as HastRoot;
+  const anchors: Array<[unknown, unknown]> = [];
+  let text = "";
+  let codes = 0;
+  const visit = (node: HastRoot | Element) => {
+    for (const child of node.children) {
+      if (child.type === "text") text += child.value;
+      if (child.type !== "element") continue;
+      if (child.tagName === "a") anchors.push([child.properties.id, child.properties.href]);
+      if (child.tagName === "pre") codes += 1;
+      visit(child);
+    }
+  };
+  visit(tree);
+  return { anchors, text, codes };
 }
 
 describe("remarkPullRequestAutolinks", () => {
@@ -92,31 +119,7 @@ describe("splitPullRequestBody", () => {
       ["markdown", "omit-seeded"],
       ["markdown", "only"],
     ]);
-    const rendered = segments.map((segment) => {
-      if (segment.kind !== "markdown") return { anchors: [], text: "", codes: 0 };
-      const processor = unified()
-        .use(remarkParse)
-        .use(CHAT_MARKDOWN_REMARK_PLUGINS)
-        .use(pullRequestFootnotePlugins(undefined, segment.footnotes!))
-        .use(remarkRehype, { allowDangerousHtml: true })
-        .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
-        .freeze();
-      const tree = processor.runSync(processor.parse(segment.text), segment.text) as HastRoot;
-      const anchors: Array<[unknown, unknown]> = [];
-      let text = "";
-      let codes = 0;
-      const visit = (node: HastRoot | Element) => {
-        for (const child of node.children) {
-          if (child.type === "text") text += child.value;
-          if (child.type !== "element") continue;
-          if (child.tagName === "a") anchors.push([child.properties.id, child.properties.href]);
-          if (child.tagName === "pre") codes += 1;
-          visit(child);
-        }
-      };
-      visit(tree);
-      return { anchors, text, codes };
-    });
+    const rendered = segments.map(renderFootnotes);
     expect(rendered[0]!.anchors).toEqual([
       ["user-content-user-content-fnref-a", "#user-content-fn-a"],
     ]);
@@ -142,6 +145,46 @@ describe("splitPullRequestBody", () => {
     const offset =
       after?.kind === "markdown" ? after.sourceOffset + after.text.indexOf("Also") : -1;
     expect(offset).toBe(body.indexOf("Also"));
+  });
+
+  it("numbers a footnote cited in a media table cell where the cell sits", () => {
+    const table = ["<table>", "<tr><td>", "", "Before[^a]", "", "</td><td>", ""];
+    const video = ["https://example.com/after.mp4", "", "</td></tr>", "</table>", ""];
+    const body = [...table, ...video, "Then[^b].", "", "[^a]: First", "", "[^b]: Second"];
+    const segments = splitPullRequestBody(body.join("\n"));
+    const cell = segments[0]?.kind === "table" ? segments[0].rows[0]![0]!.segments[0]! : null;
+    expect(renderFootnotes(cell!)).toMatchObject({
+      anchors: [["user-content-user-content-fnref-a", "#user-content-fn-a"]],
+      text: expect.stringContaining("Before1"),
+    });
+    expect(renderFootnotes(segments[1]!)).toMatchObject({
+      anchors: [["user-content-user-content-fnref-b", "#user-content-fn-b"]],
+      text: expect.stringContaining("Then2."),
+    });
+    expect(renderFootnotes(segments[2]!).text).toMatch(/First.*Second/su);
+
+    const defined = splitPullRequestBody([...body, "", "[x]: https://example.com"].join("\n"));
+    const definedCell = defined[0]?.kind === "table" ? defined[0].rows[0]![0]!.segments[0]! : null;
+    expect(renderFootnotes(definedCell!).text).toContain("Before1");
+
+    const cellOnly = [...table, ...video, "[^a]: First"].join("\n");
+    expect(renderFootnotes(splitPullRequestBody(cellOnly).at(-1)!).text).toContain("First");
+
+    // GitHub reads a cell with no blank lines as raw HTML, so it cites nothing.
+    const raw = ["<table>", "<tr><td>Before[^a]</td><td>", "", ...video, "Then[^a] and[^b]."];
+    const rawCell = splitPullRequestBody(
+      [...raw, "", "[^a]: First", "", "[^b]: Second"].join("\n"),
+    );
+    expect(rawCell[0]?.kind === "table" && rawCell[0].rows[0]![0]!.segments[0]).toMatchObject({
+      text: "Before[^a]",
+    });
+    expect(renderFootnotes(rawCell[1]!)).toMatchObject({
+      anchors: [
+        ["user-content-user-content-fnref-a", "#user-content-fn-a"],
+        ["user-content-user-content-fnref-b", "#user-content-fn-b"],
+      ],
+      text: expect.stringContaining("Then1 and2."),
+    });
   });
 });
 

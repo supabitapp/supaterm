@@ -43,6 +43,7 @@ import * as Stream from "effect/Stream";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
 import * as McpProviderSession from "@supaterm/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
+import { SUPATERM_BROWSER_TOOL_INSTRUCTIONS } from "@supaterm/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@supaterm/provider-core/server/runtimeInstructions";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import {
@@ -366,6 +367,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
       let relaunchable = false;
       let nativeSessionId: string | undefined;
       let thread: OrchestrationV2ProviderThread | undefined;
+      let hasBrowserTools = false;
       let active: ActiveTurn | undefined;
 
       let lastProviderTurn: OrchestrationV2ProviderTurn | undefined;
@@ -2031,6 +2033,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                 createdAt,
                 updatedAt: createdAt,
               };
+          hasBrowserTools = mcpSession?.capabilities?.has("preview") === true;
           session = {
             ...session,
             model: result.session.modelId ?? args.modelSelection.model,
@@ -2211,12 +2214,14 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                 input: [
                   {
                     type: "text",
-                    text: buildRuntimeInstructions({
-                      harness: "Muse Code",
-                      model: session.model ?? undefined,
-                      reasoningEffort: effort,
-                      runtimePolicy: turnInput.runtimePolicy,
-                    }),
+                    text:
+                      buildRuntimeInstructions({
+                        harness: "Muse Code",
+                        model: session.model ?? undefined,
+                        reasoningEffort: effort,
+                        runtimePolicy: turnInput.runtimePolicy,
+                      }) +
+                      (hasBrowserTools ? `\n${SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
                   },
                   ...parts,
                 ],

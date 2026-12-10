@@ -154,11 +154,11 @@ independent from the shared Release App installation.
 
 ## Cloudflare hosting
 
-Cloudflare Workers serves the marketing site and hosted web client. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`.
+Cloudflare Workers serves the marketing site and hosted web client. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
 
 The release workflow builds static assets while desktop jobs run and uploads them as GitHub artifacts. Deployment starts only after the GitHub Release succeeds. Stable releases update `latest.app.supaterm.com`; nightly releases update `nightly.app.supaterm.com`.
 
-The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `docs/user/` and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
+The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `apps/docs`, `docs/user/`, and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
 
 `app.supaterm.com` routes requests to the selected channel. Visiting `/__supaterm/channel?channel=latest` or `/__supaterm/channel?channel=nightly` saves the `supaterm_web_channel` cookie and redirects to the app root. Builds receive the release version through `APP_VERSION` and the channel through `VITE_HOSTED_APP_CHANNEL`.
 
@@ -181,10 +181,9 @@ and pair a reachable server under Settings → Environments.
 
 - Workflow: `.github/workflows/release.yml`
 - Triggers:
-  - scheduled check of `main` every night at 08:08 UTC, just after midnight Pacific (`8 8 * * *`)
+  - scheduled check of `main` every night at 00:00 UTC (`0 0 * * *`)
   - manual `workflow_dispatch` with `channel=nightly`
 - Automatic nightlies require commits ahead of the latest published nightly, including manual nightlies.
-- To pause automatic nightlies, run `gh variable set PAUSE_NIGHTLY -b true -R supabitapp/supaterm`. Scheduled runs then skip. Stable, preview, and manual nightly runs are unaffected. Resume with `gh variable delete PAUSE_NIGHTLY -R supabitapp/supaterm`.
 - Manual nightlies bypass the change check. Nightly runs remain serialized. Automatic runs wait for an active nightly to finish, then skip commits already included in the latest nightly.
 - Runs the same desktop quality gates and artifact matrix as the tagged release flow.
 - Publishes a GitHub prerelease only:
@@ -247,9 +246,8 @@ A nightly install finds the newest nightly in up to three places.
   feed has no nightly. Installs that know the pointer do so only when the pointer also offers
   nothing new.
 
-The release workflow's `Check the update feed` job runs on every scheduled tick, unless
-`PAUSE_NIGHTLY` is set, and after every nightly. It waits in the same queue as nightlies and
-previews. It rewrites a missing or outdated pointer. Its last step fails when the first nightly
+The release workflow's `Check the update feed` job runs on every scheduled tick and after
+every nightly. It waits in the same queue as nightlies and previews. It rewrites a missing or outdated pointer. Its last step fails when the first nightly
 in the feed is not the newest one. The feed can lag a release published seconds earlier, so the
 job first reads it up to three more times, 30 seconds apart. A feed it could not read is only a
 warning: that says nothing about the tags, and the next tick reads it again.
@@ -263,10 +261,12 @@ anything users should not be offered stays a draft or uses one rolling tag, like
 
 To pull a bad nightly, delete its release and tag, then run
 `gh release delete-asset update-feed nightly.json`. Installs fall back to the feed until the next
-unpaused tick or manual nightly rewrites the pointer. Without that command, installs that know the
+scheduled tick or manual nightly rewrites the pointer. Without that command, installs that know the
 pointer report an update error until then. If npm's `nightly` dist-tag still names the pulled
 build, also move it to the last good one with `npm dist-tag add supaterm@<version> nightly`. The channel
-switch in Settings reads that tag and refuses an older desktop build.
+switch in Settings reads that tag and refuses an older desktop build. Land the fix or revert on `main`
+before the next scheduled tick, and cancel any queued nightly run, or the bad commit ships again
+under a new tag.
 
 ## Desktop auto-update notes
 

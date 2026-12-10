@@ -53,6 +53,7 @@ import { makeQueuedMessageMetadata } from "../lib/commandMetadata";
 import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
+  resolveThreadModelSelection,
 } from "../lib/modelOptions";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -328,14 +329,18 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
   const threadDraftSettings = useComposerDraftSettings(selectedThreadKey);
   const selectedThreadQueueCount = selectedThreadQueuedMessages.length;
   const selectedThread = selectedThreadShell;
-  const modelSelection = selectedDraft.modelSelection ?? selectedThread?.modelSelection ?? null;
   const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+  const threadModelSelection = selectedThread
+    ? resolveThreadModelSelection(serverConfig, selectedThread)
+    : null;
+  const modelSelection = selectedDraft.modelSelection ?? threadModelSelection;
   const pendingHandoff = resolvePendingHandoff(
     selectedThreadProjection?.projection,
     isModelSelectionUnavailable(serverConfig, modelSelection, selectedThread?.projectId ?? null)
       ? null
       : modelSelection,
     serverConfig?.providers ?? [],
+    threadDraftSettings.freshContext === true,
   );
   const runtimeMode = threadDraftSettings.runtimeMode ?? selectedThread?.runtimeMode ?? null;
   const canSwitchThreadProvider = threadAllowsProviderSwitch({
@@ -619,7 +624,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         commandId: CommandId.make(metadata.commandId),
         text: "",
         attachments: [],
-        modelSelection: draft.modelSelection ?? thread.modelSelection,
+        modelSelection:
+          draft.modelSelection ??
+          resolveThreadModelSelection(selectedEnvironmentRuntime?.serverConfig, thread),
         runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
         interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
         ...(dispatchMode === null ? {} : { dispatchMode }),
@@ -726,8 +733,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       return null;
     }
 
-    const modelSelection = draft.modelSelection ?? thread.modelSelection;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+    const modelSelection =
+      draft.modelSelection ?? resolveThreadModelSelection(serverConfig, thread);
     if (
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId)
@@ -879,8 +887,8 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     }
     const thread = selectedThreadShell;
     // Goal commands belong to the thread itself, not the model or modes picked in the draft.
-    const modelSelection = thread.modelSelection;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+    const modelSelection = resolveThreadModelSelection(serverConfig, thread);
     if (
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId)

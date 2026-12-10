@@ -25,6 +25,7 @@ import {
   type ReactNode,
 } from "react";
 import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -105,6 +106,8 @@ import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./T
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
+import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
@@ -114,7 +117,10 @@ import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@supaterm/client-runtime/state/project-grouping";
-import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import {
+  type EnvironmentProject,
+  SYNCING_SHOW_DELAY_MS,
+} from "@supaterm/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useAtomValue } from "@effect/atom-react";
@@ -123,7 +129,11 @@ import {
   visibilityParentKey,
 } from "@supaterm/client-runtime/state/threads";
 import { parseThreadKey } from "@supaterm/client-runtime/state/entities";
-import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import {
+  environmentThreadShells,
+  threadEnvironment,
+  unconfirmedEnvironmentAtom,
+} from "../../state/threads";
 import { useProjects, useQuietThreadShell, useThreadShell } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
@@ -179,6 +189,9 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
 }
 
 const RECONNECT_ERROR_DELAY_MS = 5_000;
+const NO_ENVIRONMENT_ATOM = Atom.make(false);
+const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
+const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
@@ -719,19 +732,27 @@ function ThreadRouteHeader(
   props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle"> & {
     readonly project: EnvironmentProject | null;
     readonly statusLabel: string | null;
+    readonly statusAccent: boolean;
     readonly environmentLabel: string | null;
     readonly originLabel: string | null;
   },
 ) {
   const projects = useProjects();
   const projectGroupingSettings = useMobileProjectGroupingSettings();
-  const { project, statusLabel, environmentLabel, originLabel, ...headerProps } = props;
+  const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
+    props;
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
   const subtitle =
     statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
-  return <ThreadHeader {...headerProps} subtitle={subtitle} />;
+  return (
+    <ThreadHeader
+      {...headerProps}
+      subtitle={subtitle}
+      subtitleAccent={statusLabel !== null && statusAccent}
+    />
+  );
 }
 
 function ThreadRouteContent(
@@ -746,6 +767,7 @@ function ThreadRouteContent(
   const { onReconnectEnvironment } = useRemoteConnections();
   const {
     selectedThread,
+    selectedThreadRef,
     selectedThreadCreation,
     selectedThreadProject,
     selectedEnvironmentConnection,
@@ -1083,6 +1105,9 @@ function ThreadRouteContent(
       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
+  const hasSubagents = useThreadHasSubagents(
+    props.inspectorPresentation || selectedThreadCreation !== null ? null : selectedThreadRef,
+  );
   const handleOpenGitInspector = () => {
     navigation.setParams({ inspector: undefined });
     setInspectorSelection({ routeThreadIdentity, mode: "git" });
@@ -1099,6 +1124,22 @@ function ThreadRouteContent(
     });
     showInspector();
   };
+  const handleOpenAgentsInspector = () => {
+    if (selectedThread === null) {
+      return;
+    }
+    navigation.setParams({ inspector: undefined });
+    setInspectorSelection({ routeThreadIdentity, mode: "agents" });
+    showInspector();
+  };
+  useHardwareKeyboardCommand(
+    props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
+    () => {
+      if (selectedThread === null || !navigation.isFocused()) return false;
+      handleOpenAgentsInspector();
+      return true;
+    },
+  );
   const handleSelectInspectorFile = (path: string) => {
     if (selectedThread === null) {
       return;
@@ -1116,6 +1157,14 @@ function ThreadRouteContent(
       route={{ params: { environmentId: environmentId!, threadId: threadId! } }}
     />
   );
+  const renderAgentsInspector = () =>
+    environmentId !== null && threadId !== null ? (
+      <ThreadAgentsInspectorWhileVisible
+        active={inspectorMode === "agents"}
+        environmentId={environmentId}
+        threadId={ThreadId.make(threadId)}
+      />
+    ) : null;
   const renderFilesInspector = () =>
     selectedThread !== null && selectedThreadCwd !== null ? (
       <InspectorSheetContext.Consumer>
@@ -1138,6 +1187,7 @@ function ThreadRouteContent(
     previewTarget ? (
       <ThreadInspectorPreviewWhileVisible
         target={previewTarget}
+        onBack={previewTarget.fromAgents ? handleOpenAgentsInspector : undefined}
         renderThread={(screen) => <ThreadRouteScreen {...screen} />}
         onClose={toggleAuxiliaryPane}
         onOpen={(inspector) => {
@@ -1149,7 +1199,12 @@ function ThreadRouteContent(
             toggleAuxiliaryPane();
             return;
           }
-          navigation.setParams({ inspector });
+          navigation.setParams({
+            inspector:
+              previewTarget.fromAgents && inspector.fromAgents === undefined
+                ? { ...inspector, fromAgents: true }
+                : inspector,
+          });
         }}
       />
     ) : null;
@@ -1170,6 +1225,7 @@ function ThreadRouteContent(
               : []),
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
+            { key: "agents", render: renderAgentsInspector },
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
         };
@@ -1537,21 +1593,37 @@ function ThreadRouteContent(
     },
     m,
   );
-  // A thread this client is creating has nothing older to sync.
+  const environmentUnconfirmed = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT_ATOM : unconfirmedEnvironmentAtom(environmentId),
+  );
+  const syncError = Option.isSome(selectedThreadDetailState.error);
+  // A thread this client is creating has nothing older to sync, and cached messages only sync on
+  // a connected host. One that reads live can still be behind while its socket has not answered
+  // since the app came back.
   const threadSyncLabel =
-    creationState === null
+    creationState === null &&
+    connectionStatusLabel === null &&
+    (routeConnectionState === "connected" || contentPresentation.kind !== "ready" || syncError)
       ? threadSyncStatusLabel(
-          selectedThreadDetailState.status,
+          environmentUnconfirmed && selectedThreadDetailState.status === "live"
+            ? "synchronizing"
+            : selectedThreadDetailState.status,
           contentPresentation.kind,
-          Option.isSome(selectedThreadDetailState.error),
+          syncError,
           m,
         )
       : null;
   // Transient states go in the header subtitle so the composer's status slot doesn't jump.
-  const threadStatusLabel = useDelayedStatus(
-    selectedThread === null ? "" : scopedThreadKey(selectedThread.environmentId, selectedThread.id),
-    connectionStatusLabel !== null ? connectionStatusLabel : threadSyncLabel,
-  );
+  const statusKey =
+    selectedThread === null ? "" : scopedThreadKey(selectedThread.environmentId, selectedThread.id);
+  const delayedConnectionLabel = useDelayedStatus(statusKey, connectionStatusLabel);
+  const delayedSyncLabel = useDelayedStatus(statusKey, threadSyncLabel, SYNCING_SHOW_DELAY_MS);
+  const threadStatusLabel = delayedConnectionLabel ?? delayedSyncLabel;
+  const syncingMessages =
+    delayedConnectionLabel === null &&
+    delayedSyncLabel !== null &&
+    contentPresentation.kind === "ready" &&
+    !syncError;
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
       title={selectedThread?.title ?? gt`Thread`}
@@ -1595,12 +1667,15 @@ function ThreadRouteContent(
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
+              statusAccent={syncingMessages}
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
               originLabel={headerOriginLabel}
               gitControls={threadGitControlProps}
               hasThreadCwd={selectedThreadCwd !== null}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              hasSubagents={hasSubagents}
+              onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
               pinnedMessages={pinnedMessages}
               onJumpToPinnedMessage={jumpToPinnedMessage}
@@ -1609,7 +1684,9 @@ function ThreadRouteContent(
         }
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
+        onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}
+        syncing={syncingMessages}
         screenTone={connectionTone(routeConnectionState, m)}
         connectionError={routeConnectionError}
         environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
@@ -1728,4 +1805,21 @@ export function FullscreenThreadRouteScreen(
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
   const { panes } = useWorkspacePaneState();
   return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+}
+
+/** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
+function ThreadAgentsInspectorWhileVisible(props: {
+  readonly active: boolean;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const { panes } = useWorkspacePaneState();
+  const closeInspectorSheet = use(InspectorSheetContext);
+  if (!props.active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
+  return (
+    <ThreadAgentsSheet
+      presentation="inspector"
+      route={{ params: { environmentId: props.environmentId, threadId: props.threadId } }}
+    />
+  );
 }

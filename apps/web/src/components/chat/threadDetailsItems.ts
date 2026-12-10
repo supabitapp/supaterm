@@ -9,6 +9,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
   { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
   { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
+  { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "changes",
     label: msg({ context: "thread details item: version control changes" })`Changes`,
@@ -42,13 +43,19 @@ export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boole
 type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<ClientSettings, "threadDetailsItems">;
 
+function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
+  return item.id === "repositories"
+    ? (settings.threadDetailsItems.gitActions ?? true)
+    : item.defaultVisible;
+}
+
 export function resolveThreadDetailsVisibility(
   settings: ThreadDetailsItemSettings,
 ): ThreadDetailsVisibility {
   return Object.fromEntries(
     THREAD_DETAILS_ITEMS.map((item) => [
       item.id,
-      settings.threadDetailsItems[item.id] ?? item.defaultVisible,
+      settings.threadDetailsItems[item.id] ?? defaultVisible(item, settings),
     ]),
   ) as Record<ThreadDetailsItemId, boolean>;
 }
@@ -70,7 +77,10 @@ export function setThreadDetailsItem(
   visible: boolean,
 ): ClientSettings["threadDetailsItems"] {
   const { [item.id]: _previous, ...rest } = settings.threadDetailsItems;
-  return visible === item.defaultVisible ? rest : { ...rest, [item.id]: visible };
+  const next = visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
+  return item.id === "gitActions" && rest.repositories === undefined
+    ? { ...next, repositories: settings.threadDetailsItems.gitActions ?? true }
+    : next;
 }
 
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {

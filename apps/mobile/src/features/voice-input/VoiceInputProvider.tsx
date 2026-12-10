@@ -166,11 +166,11 @@ const voiceInputAtom = Atom.make((get) => {
   let phase = session.getSnapshot().state.phase;
   const finishSubscription = session.subscribe(() => {
     const next = session.getSnapshot().state.phase;
-    // The audio session is released before transcription, so iOS plays this.
-    if ((phase === "transcribing" || phase === "sending") && next === "idle") {
+    const cue = voiceInputCue(phase, next);
+    if (cue === "error") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    else if (cue === "stop" || cue === "discard") {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    const cue = voiceInputCue(phase, next);
     if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);
     else if (cue && audioToken) cueAfterRecording = cue;
     phase = next;

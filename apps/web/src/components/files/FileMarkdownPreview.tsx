@@ -1,77 +1,17 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import type { Root } from "hast";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
+import { FOOTNOTE_REHYPE_PLUGINS, type FootnotesMode } from "./FileMarkdownPreview.logic";
 
-type FootnotesMode = "omit" | "omit-seeded" | "only";
-
-function isFootnotesSection(node: Root["children"][number]): boolean {
-  return (
-    node.type === "element" &&
-    node.tagName === "section" &&
-    node.properties.dataFootnotes !== undefined
-  );
+/** The folder a Markdown file's relative links and images resolve from. */
+export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
+  const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
+  return lastSeparator >= 0
+    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
+    : cwd;
 }
-
-function isFootnoteSeedParagraph(node: Root["children"][number]): boolean {
-  if (node.type !== "element" || node.tagName !== "p") return false;
-  let hasRef = false;
-  for (const child of node.children) {
-    if (child.type === "text") {
-      if (child.value.trim() !== "") return false;
-      continue;
-    }
-    if (
-      child.type === "element" &&
-      child.tagName === "sup" &&
-      child.children.length === 1 &&
-      child.children[0]?.type === "element" &&
-      child.children[0].tagName === "a" &&
-      child.children[0].properties.dataFootnoteRef !== undefined
-    ) {
-      hasRef = true;
-      continue;
-    }
-    return false;
-  }
-  return hasRef;
-}
-
-function applyFootnoteMode(hast: Root, mode: FootnotesMode) {
-  if (mode === "only") {
-    hast.children = hast.children.filter(isFootnotesSection);
-    return;
-  }
-  let droppedSeed = mode !== "omit-seeded";
-  const kept: Root["children"] = [];
-  for (const child of hast.children) {
-    if (isFootnotesSection(child)) continue;
-    if (!droppedSeed && isFootnoteSeedParagraph(child)) {
-      droppedSeed = true;
-      continue;
-    }
-    if (kept.length === 0 && child.type === "text" && child.value.trim() === "") continue;
-    kept.push(child);
-  }
-  while (kept.length > 0) {
-    const tail = kept.at(-1);
-    if (tail?.type === "text" && tail.value.trim() === "") kept.pop();
-    else break;
-  }
-  hast.children = kept;
-}
-
-function rehypeFootnoteMode(mode: FootnotesMode) {
-  return () => (tree: Root) => applyFootnoteMode(tree, mode);
-}
-
-const FOOTNOTE_REHYPE_PLUGINS = {
-  omit: [rehypeFootnoteMode("omit")],
-  "omit-seeded": [rehypeFootnoteMode("omit-seeded")],
-  only: [rehypeFootnoteMode("only")],
-};
 
 export function FileMarkdownPreview(props: {
   readonly cwd: string;
@@ -91,14 +31,7 @@ export function FileMarkdownPreview(props: {
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
 }) {
-  const lastSeparator = Math.max(
-    props.relativePath.lastIndexOf("/"),
-    props.relativePath.lastIndexOf("\\"),
-  );
-  const imageBaseDir =
-    lastSeparator >= 0
-      ? resolvePathLinkTarget(props.relativePath.slice(0, lastSeparator + 1), props.cwd)
-      : props.cwd;
+  const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
 
   return (
     <ChatMarkdown

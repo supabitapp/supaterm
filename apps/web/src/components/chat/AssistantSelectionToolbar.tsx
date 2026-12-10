@@ -4,7 +4,7 @@ import {
   type AssistantCitation,
   type ScopedThreadRef,
 } from "@supaterm/contracts";
-import { QuoteIcon } from "@supaterm/icons";
+import { MessagesSquareIcon, QuoteIcon } from "@supaterm/icons";
 import {
   htmlRenderClearSelectionMessage,
   htmlRenderSelectionActionMessage,
@@ -21,10 +21,12 @@ import {
 import {
   isSelectionRectVisible,
   observeSelectionActions,
-  resolveSelectionActionPosition,
-  type SelectionActionPoint,
+  resolveSelectionToolbarMaxWidth,
+  resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { Button } from "../ui/button";
+import { usePortalContainer } from "../ui/portal-container";
 import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import { usePresence } from "~/hooks/usePresence";
 import { EASE_DRAWER, EASE_IN, prefersReducedMotion } from "~/lib/motion";
@@ -47,6 +49,12 @@ type SelectionSource =
     };
 
 type ClipRect = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+function focusableAction(toolbar: HTMLElement | null) {
+  return toolbar && !toolbar.inert
+    ? toolbar.querySelector<HTMLButtonElement>("button:enabled")
+    : null;
+}
 
 /** The padding boxes of the ancestors from `from` up to `until` that clip their content. */
 function ancestorClips(from: Element | null, until: Element | null): ClipRect[] {
@@ -74,6 +82,7 @@ export function AssistantSelectionToolbar({
   viewport,
   threadRef,
   onCite,
+  onAskInSideChat,
 }: {
   ref?: Ref<AssistantSelectionToolbarHandle>;
   viewport: HTMLElement | null;
@@ -82,11 +91,16 @@ export function AssistantSelectionToolbar({
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor | undefined,
   ) => boolean;
+  /** Starts a side chat whose unsent draft cites the selection. */
+  onAskInSideChat?: (citation: AssistantCitation) => void;
 }) {
   const gt = useGT();
   const [selection, setSelection] = useState<{
     citation: AssistantCitation;
-    position: SelectionActionPoint;
+    placement: Pick<
+      Parameters<typeof resolveSelectionToolbarPosition>[0],
+      "bounds" | "selection" | "anchorLeft"
+    >;
     source: SelectionSource;
   } | null>(null);
   const renderReportRef = useRef<{
@@ -95,22 +109,20 @@ export function AssistantSelectionToolbar({
     selection: HtmlRenderSelection;
     collapse: (() => void) | undefined;
   } | null>(null);
-  const toolbarRef = useRef<HTMLButtonElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
   const presence = usePresence(selection);
   const presenceRef = presence.props.ref;
-  const setToolbar = (node: HTMLButtonElement | null) => {
-    toolbarRef.current = node;
-    presenceRef(node);
-  };
+  const setPresenceTarget = (node: HTMLButtonElement | null) => presenceRef(node);
   const shown = presence.value !== null;
+  const view = useOwnerWindow();
+  const portalContainer = usePortalContainer();
 
   useImperativeHandle(
     ref,
     () => ({
       reportRenderSelection(messageId, { frame, event, collapse }) {
         const actions = actionsRef.current;
-        const toolbar = toolbarRef.current;
         if (event._tag === "selected") {
           if (!actions) return;
           renderReportRef.current = { messageId, frame, selection: event.selection, collapse };
@@ -119,17 +131,16 @@ export function AssistantSelectionToolbar({
         }
         if (renderReportRef.current?.frame !== frame) return;
         if (event._tag === "focus-action") {
-          if (toolbar && !toolbar.disabled && !toolbar.inert)
-            toolbar.focus({ preventScroll: true });
+          focusableAction(toolbarRef.current)?.focus({ preventScroll: true });
           return;
         }
         // Focus moving to the action blurs the page, which clears its report. The quote stands.
-        if (document.activeElement === toolbar) return;
+        if (toolbarRef.current?.contains(view.document.activeElement)) return;
         renderReportRef.current = null;
         setSelection(null);
       },
     }),
-    [],
+    [view],
   );
 
   const offeredFrame =
@@ -145,29 +156,43 @@ export function AssistantSelectionToolbar({
     return () => page.postMessage(htmlRenderSelectionActionMessage(false), "*");
   }, [offeredFrame]);
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the toolbar DOM node and clamps its position inside the window before paint
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the toolbar DOM node and places it beside the selection before paint
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar || !selection) return;
-    // Layout size, not the rect, which the entrance scale shrinks.
-    toolbar.style.left = `${Math.max(8, Math.min(selection.position.x, window.innerWidth - toolbar.offsetWidth - 8))}px`;
-    toolbar.style.top = `${Math.max(8, Math.min(selection.position.y, window.innerHeight - toolbar.offsetHeight - 8))}px`;
-  }, [selection]);
+    const viewport = { width: view.innerWidth, height: view.innerHeight };
+    // Set before measuring: a narrow timeline wraps the actions, which changes the height, and
+    // an earlier position near the right edge would wrap them sooner. Layout size, not the rect,
+    // which the entrance scale shrinks.
+    toolbar.style.left = "0px";
+    toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
+    const position = resolveSelectionToolbarPosition({
+      ...selection.placement,
+      size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
+      viewport,
+    });
+    toolbar.style.left = `${position.x}px`;
+    toolbar.style.top = `${position.y}px`;
+  }, [selection, view]);
 
-  // The glass button animates itself: fading a parent would drop its backdrop
-  // blur. Timing matches POPUP_MOTION_CLASS.
+  // Each glass button animates itself: fading the toolbar would drop their backdrop blur. They
+  // share one timing, so presence waits on the first. Timing matches POPUP_MOTION_CLASS.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- runs the toolbar's Web Animations entrance or exit before paint and cancels it on cleanup
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!shown || !toolbar || prefersReducedMotion()) return;
     const hidden = { opacity: 0, scale: 0.98 };
-    const animation = presence.exiting
-      ? toolbar.animate(hidden, { duration: 100, easing: EASE_IN, fill: "forwards" })
-      : toolbar.animate([hidden, { opacity: 1, scale: 1 }], {
-          duration: 150,
-          easing: EASE_DRAWER,
-        });
-    return () => animation.cancel();
+    const animations = Array.from(toolbar.children, (action) =>
+      presence.exiting
+        ? action.animate(hidden, { duration: 100, easing: EASE_IN, fill: "forwards" })
+        : action.animate([hidden, { opacity: 1, scale: 1 }], {
+            duration: 150,
+            easing: EASE_DRAWER,
+          }),
+    );
+    return () => {
+      for (const animation of animations) animation.cancel();
+    };
   }, [shown, presence.exiting]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
@@ -180,7 +205,7 @@ export function AssistantSelectionToolbar({
       const reported = renderReportRef.current;
       if (!reported) return false;
       const { frame, messageId, collapse } = reported;
-      if (document.activeElement !== frame) {
+      if (view.document.activeElement !== frame) {
         renderReportRef.current = null;
         return false;
       }
@@ -205,7 +230,7 @@ export function AssistantSelectionToolbar({
         !selector ||
         !isSelectionRectVisible(inHost(reported.selection.bounds), [
           frameRect,
-          ...ancestorClips(frame.parentElement, inline ? viewport : document.body),
+          ...ancestorClips(frame.parentElement, inline ? viewport : view.document.body),
           ...(inline ? [viewportRect] : []),
         ])
       ) {
@@ -215,18 +240,17 @@ export function AssistantSelectionToolbar({
       setSelection({
         source: { _tag: "render", frame, collapse },
         citation: { version: 1, ...threadRef, messageId, ...selector },
-        position: resolveSelectionActionPosition({
+        placement: {
           bounds: inline ? viewportRect : frameRect,
-          selectionRect: inHost(reported.selection.rect),
-          pointer: null,
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-        }),
+          selection: inHost(reported.selection.rect),
+          anchorLeft: frameRect.left,
+        },
       });
       return true;
     };
-    const update = (pointer: SelectionActionPoint | null) => {
+    const update = () => {
       if (updateFromRender()) return;
-      const nativeSelection = window.getSelection();
+      const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
       if (!captured || !messageId) {
@@ -241,14 +265,14 @@ export function AssistantSelectionToolbar({
       }
       // A selection can cross blocks with different clipping ancestors.
       const common = captured.range.commonAncestorContainer;
-      const walker = document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
+      const walker = view.document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
       let node = common.nodeType === Node.TEXT_NODE ? common : walker.nextNode();
       let visible = false;
       for (; node && !visible; node = walker.nextNode()) {
         if (!captured.range.intersectsNode(node)) continue;
         if (node.parentElement && getComputedStyle(node.parentElement).userSelect === "none")
           continue;
-        const fragment = document.createRange();
+        const fragment = view.document.createRange();
         fragment.selectNodeContents(node);
         if (node === captured.range.startContainer) {
           fragment.setStart(node, captured.range.startOffset);
@@ -266,16 +290,6 @@ export function AssistantSelectionToolbar({
         clear();
         return;
       }
-      const rects = captured.range.getClientRects();
-      const pointerOnText =
-        pointer !== null &&
-        Array.from(rects).some(
-          (line) =>
-            pointer.x >= line.left - 8 &&
-            pointer.x <= line.right + 8 &&
-            pointer.y >= line.top - 8 &&
-            pointer.y <= line.bottom + 8,
-        );
       setSelection({
         source: {
           _tag: "document",
@@ -287,12 +301,12 @@ export function AssistantSelectionToolbar({
           messageId: MessageId.make(messageId),
           ...captured.selector,
         },
-        position: resolveSelectionActionPosition({
+        placement: {
           bounds: viewportRect,
-          selectionRect: rects.item(rects.length - 1) ?? rect,
-          pointer: pointerOnText ? pointer : null,
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-        }),
+          selection: rect,
+          // The message's own edge, so every selection in it shows the actions in one column.
+          anchorLeft: captured.source.getBoundingClientRect().left,
+        },
       });
     };
     const actions = observeSelectionActions({
@@ -310,14 +324,14 @@ export function AssistantSelectionToolbar({
       const scrolled = event.target;
       if (
         frame &&
-        scrolled instanceof Node &&
+        isElementOfAnyWindow(scrolled) &&
         scrolled.contains(frame) &&
         !viewport.contains(scrolled)
       ) {
         actions.scrolled();
       }
     };
-    document.addEventListener("scroll", onOuterScroll, true);
+    view.document.addEventListener("scroll", onOuterScroll, true);
     const focusActions = (event: KeyboardEvent) => {
       const toolbar = toolbarRef.current;
       if (
@@ -333,22 +347,23 @@ export function AssistantSelectionToolbar({
       ) {
         return;
       }
-      if (toolbar.disabled || toolbar.inert) return;
+      const action = focusableAction(toolbar);
+      if (!action) return;
       event.preventDefault();
       event.stopPropagation();
-      toolbar.focus({ preventScroll: true });
+      action.focus({ preventScroll: true });
     };
-    document.addEventListener("keydown", focusActions, true);
-    document.addEventListener("selectionchange", actions.selectionChanged);
+    view.document.addEventListener("keydown", focusActions, true);
+    view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
-      document.removeEventListener("scroll", onOuterScroll, true);
-      document.removeEventListener("keydown", focusActions, true);
-      document.removeEventListener("selectionchange", actions.selectionChanged);
+      view.document.removeEventListener("scroll", onOuterScroll, true);
+      view.document.removeEventListener("keydown", focusActions, true);
+      view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
       actionsRef.current = null;
       renderReportRef.current = null;
     };
-  }, [threadRef, viewport]);
+  }, [threadRef, view, viewport]);
 
   const shownSelection = presence.value;
   if (!shownSelection) return null;
@@ -360,33 +375,35 @@ export function AssistantSelectionToolbar({
     renderReportRef.current = null;
     setSelection(null);
   };
-  const cite = () => {
-    const anchor = source._tag === "document" ? source.anchor : undefined;
-    if (tooLong || !onCite(shownSelection.citation, anchor)) return false;
+  const release = () => {
     if (source._tag === "render") {
       source.frame.contentWindow?.postMessage(htmlRenderClearSelectionMessage(), "*");
       source.collapse?.();
     } else {
-      window.getSelection()?.removeAllRanges();
+      view.getSelection()?.removeAllRanges();
     }
     dismiss();
-    return true;
+  };
+  const cite = () => {
+    const anchor = source._tag === "document" ? source.anchor : undefined;
+    if (tooLong || !onCite(shownSelection.citation, anchor)) return;
+    release();
+  };
+  const askInSideChat = () => {
+    if (tooLong || !onAskInSideChat) return;
+    onAskInSideChat(shownSelection.citation);
+    release();
   };
   return createPortal(
-    <Button
-      ref={setToolbar}
-      type="button"
-      size="xs"
-      variant="glass"
-      disabled={tooLong}
+    <div
+      ref={toolbarRef}
+      role="toolbar"
+      aria-label={gt`Selection actions`}
       inert={presence.exiting}
-      aria-label={tooLong ? gt`Selection is too long to annotate` : gt`Add annotation in composer`}
       data-selection-action=""
       // The expanded view of a render is a media dialog, which sits above the timeline's layer.
-      className={cn("fixed max-w-[calc(100vw-1rem)] origin-top-left", expanded ? "z-[70]" : "z-50")}
-      style={{ left: shownSelection.position.x, top: shownSelection.position.y }}
+      className={cn("fixed flex flex-wrap gap-1", expanded ? "z-[70]" : "z-50")}
       onPointerDown={(event) => event.preventDefault()}
-      onClick={cite}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -395,9 +412,35 @@ export function AssistantSelectionToolbar({
         }
       }}
     >
-      <QuoteIcon aria-hidden="true" className="size-3.5" />
-      {tooLong ? gt`Shorten selection` : gt`Add annotation`}
-    </Button>,
-    document.body,
+      <Button
+        ref={setPresenceTarget}
+        type="button"
+        size="xs"
+        variant="glass"
+        disabled={tooLong}
+        aria-label={
+          tooLong ? gt`Selection is too long to annotate` : gt`Add annotation in composer`
+        }
+        className="origin-top-left"
+        onClick={cite}
+      >
+        <QuoteIcon aria-hidden="true" className="size-3.5" />
+        {tooLong ? gt`Shorten selection` : gt`Add annotation`}
+      </Button>
+      {onAskInSideChat ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="glass"
+          disabled={tooLong}
+          className="origin-top-left"
+          onClick={askInSideChat}
+        >
+          <MessagesSquareIcon aria-hidden="true" className="size-3.5" />
+          {gt`Ask in side chat`}
+        </Button>
+      ) : null}
+    </div>,
+    portalContainer ?? document.body,
   );
 }

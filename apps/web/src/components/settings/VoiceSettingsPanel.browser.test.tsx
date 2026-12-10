@@ -298,6 +298,7 @@ it("tests the selected model after download and preserves its transcript across 
           submitAfterDictation: () => {},
           send: async () => {},
           stop: async () => {},
+          bindRecording: () => ({ stop: async () => {}, cancel: () => {} }),
           cancel: () => {},
           skipPostProcessing: () => {},
         }),

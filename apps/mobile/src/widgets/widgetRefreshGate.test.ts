@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
 import {
   createWidgetPresenceTracker,
-  installGatedSubscriptionUsageRefresh,
-  resolveSubscriptionUsageWidgetInstalled,
-} from "./subscriptionUsageWidgetGate";
+  installGatedWidgetRefresh,
+  resolveWidgetInstalled,
+} from "./widgetRefreshGate";
 
-describe("resolveSubscriptionUsageWidgetInstalled", () => {
+describe("resolveWidgetInstalled", () => {
   it("returns false when ExpoWidgets is unavailable", async () => {
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: false,
         platform: "ios",
         checkIos: async () => true,
@@ -20,28 +20,28 @@ describe("resolveSubscriptionUsageWidgetInstalled", () => {
 
   it("uses native Android and iOS widget queries when present", async () => {
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "android",
         checkAndroid: () => false,
       }),
     ).toBe(false);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "android",
         checkAndroid: () => true,
       }),
     ).toBe(true);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "ios",
         checkIos: async () => false,
       }),
     ).toBe(false);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "ios",
         checkIos: async () => true,
@@ -51,19 +51,19 @@ describe("resolveSubscriptionUsageWidgetInstalled", () => {
 
   it("falls back to true on older native binaries without hasInstalledWidget or on probe failure", async () => {
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "ios",
       }),
     ).toBe(true);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "android",
       }),
     ).toBe(true);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "ios",
         checkIos: async () => {
@@ -72,7 +72,7 @@ describe("resolveSubscriptionUsageWidgetInstalled", () => {
       }),
     ).toBe(true);
     expect(
-      await resolveSubscriptionUsageWidgetInstalled({
+      await resolveWidgetInstalled({
         hasExpoWidgets: true,
         platform: "android",
         checkAndroid: () => {
@@ -83,7 +83,7 @@ describe("resolveSubscriptionUsageWidgetInstalled", () => {
   });
 });
 
-describe("installGatedSubscriptionUsageRefresh", () => {
+describe("installGatedWidgetRefresh", () => {
   it("skips provider refreshes and timers until a SubscriptionUsage widget is installed, then stops when removed", async () => {
     vi.useFakeTimers();
     try {
@@ -96,7 +96,7 @@ describe("installGatedSubscriptionUsageRefresh", () => {
       const refreshed: string[] = [];
 
       const tracker = createWidgetPresenceTracker(async () => widgetInstalled);
-      const dispose = installGatedSubscriptionUsageRefresh({
+      const dispose = installGatedWidgetRefresh({
         isAppActive: () => active,
         isCatalogReady: () => true,
         getRefreshableEnvironments: () => ["env-1", "env-2"],
@@ -209,7 +209,7 @@ describe("installGatedSubscriptionUsageRefresh", () => {
         }),
     );
 
-    const dispose = installGatedSubscriptionUsageRefresh({
+    const dispose = installGatedWidgetRefresh({
       isAppActive: () => active,
       isCatalogReady: () => true,
       getRefreshableEnvironments: () => ["env-1"],
@@ -288,7 +288,7 @@ describe("installGatedSubscriptionUsageRefresh", () => {
     const refreshed: string[] = [];
 
     const tracker = createWidgetPresenceTracker(async () => widgetInstalled);
-    const dispose = installGatedSubscriptionUsageRefresh({
+    const dispose = installGatedWidgetRefresh({
       isAppActive: () => active,
       isCatalogReady: () => true,
       getRefreshableEnvironments: () => ["env-1"],

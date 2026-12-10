@@ -78,6 +78,25 @@ describe("buildThreadPaletteItems", () => {
     expect(run).toHaveBeenCalledWith("snooze:hour");
   });
 
+  it("moves a thread between groups from the group submenu", async () => {
+    const { items, run } = paletteItems({
+      grouped: true,
+      groups: [{ id: "launch", name: "Launch" }],
+    });
+    const groups = items.find((item) => item.value === "action:thread:groups");
+    if (groups?.kind !== "submenu") throw new Error("Move to group should open a submenu");
+    const choices = groups.groups.flatMap((group) => group.items);
+
+    expect(choices.map((choice) => choice.title)).toEqual(["Launch", "New group…"]);
+    expect(items.find((item) => item.value === "action:thread:ungroup")?.title).toBe(
+      "Remove from group",
+    );
+    const launch = choices[0];
+    if (launch?.kind !== "action") throw new Error("A group should be an action");
+    await launch.run();
+    expect(run).toHaveBeenCalledWith("group:launch");
+  });
+
   it("keeps read-only connections to commands that do not change the thread", () => {
     const { items } = paletteItems({ canOperate: false });
     const enabled = items.filter((item) => !item.disabled).map((item) => item.title);

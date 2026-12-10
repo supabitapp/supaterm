@@ -45,7 +45,8 @@ import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
-import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
+import { PROVIDER_LABEL } from "./providerColors";
+import { useProviderColors, useUsageMixColors } from "./usageProviders";
 import { msg, T, useMessages, useGT, Var, plural, part, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

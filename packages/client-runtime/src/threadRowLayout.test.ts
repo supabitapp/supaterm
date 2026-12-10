@@ -35,6 +35,15 @@ describe("stored thread row layouts", () => {
     expect(layout.keepLines).toEqual([]);
     expect(resolveSidebarRowLayout(storedSidebarRowLayout(layout))).toEqual(layout);
   });
+
+  it("lets only the branch show as name only, and saves the choice", () => {
+    let layout = resolveSidebarRowLayout({});
+    layout = setSidebarRowTokenForm(layout, "branch", "name");
+    layout = setSidebarRowTokenForm(layout, "environment", "name");
+    const stored = storedSidebarRowLayout(layout);
+    expect(stored.bottom).toEqual(expect.arrayContaining(["branch:name", "environment:compact"]));
+    expect(resolveSidebarRowLayout(stored)).toEqual(layout);
+  });
 });
 
 // Mulberry32: seeded, so a failure reproduces from its iteration.
@@ -62,7 +71,8 @@ describe.each([
         const index = pick([0, 1, 3, Number.POSITIVE_INFINITY]);
         layout = pick([
           () => moveSidebarRowToken(layout, pick(keys), pick(LINES), index),
-          () => setSidebarRowTokenForm(layout, pick(keys), pick(["wide", "compact"] as const)),
+          () =>
+            setSidebarRowTokenForm(layout, pick(keys), pick(["wide", "compact", "name"] as const)),
           () => {
             // Both settings screens toggle both lines together.
             const kept = next() < 0.5;

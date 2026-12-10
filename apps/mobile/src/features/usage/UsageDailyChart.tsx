@@ -7,7 +7,8 @@ import { runOnJS, useSharedValue } from "react-native-reanimated";
 import Svg, { Line } from "react-native-svg";
 
 import type { UsageChartDay, UsageChartMetric } from "./usageChartData";
-import { PROVIDER_LABEL, useProviderColors } from "./usageProviders";
+import { PROVIDER_LABEL } from "./providerColors";
+import { useProviderColors } from "./usageProviders";
 import { useGT } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 

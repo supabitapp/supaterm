@@ -293,19 +293,21 @@ describe("serializeRenderedMarkdownFragment", () => {
     );
   });
 
-  it.each([["array[index]", "https://example.com"] as const])(
-    "keeps the link label and destination: %s",
-    (label, href) => {
-      const anchor = new FakeElement("A", [], { href }).append(new FakeText(label));
-      const container = new FakeElement("DIV").append(anchor);
-      const paragraph = userMarkdown.parse(serializeRenderedMarkdownFragment(asNode(container)))
-        .children[0];
-      if (paragraph?.type !== "paragraph") throw new Error("Expected a paragraph");
-      expect(paragraph.children).toMatchObject([
-        { type: "link", url: href, children: [{ type: "text", value: label }] },
-      ]);
-    },
-  );
+  it.each([
+    ["array[index]", "https://example.com"],
+    [String.raw`C:\work\[id]\page.tsx`, "https://example.com"],
+    ["C:/work/a]b", "https://example.com"],
+    ["C:]", "https://example.com"],
+  ] as const)("keeps the link label and destination: %s", (label, href) => {
+    const anchor = new FakeElement("A", [], { href }).append(new FakeText(label));
+    const container = new FakeElement("DIV").append(anchor);
+    const paragraph = userMarkdown.parse(serializeRenderedMarkdownFragment(asNode(container)))
+      .children[0];
+    if (paragraph?.type !== "paragraph") throw new Error("Expected a paragraph");
+    expect(paragraph.children).toMatchObject([
+      { type: "link", url: href, children: [{ type: "text", value: label }] },
+    ]);
+  });
 
   it("copies a command and the prose after it as shown, without code fences", () => {
     const container = new FakeElement("DIV").append(

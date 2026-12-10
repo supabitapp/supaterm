@@ -251,6 +251,11 @@ const RawWorkflowRunsSchema = Schema.Struct({
       name: Schema.optional(Schema.NullOr(Schema.String)),
       html_url: Schema.optional(Schema.NullOr(Schema.String)),
       status: Schema.optional(Schema.NullOr(Schema.String)),
+      conclusion: Schema.optional(Schema.NullOr(Schema.String)),
+      workflow_id: Schema.optional(Schema.NullOr(Schema.Int)),
+      event: Schema.optional(Schema.NullOr(Schema.String)),
+      run_number: Schema.optional(Schema.NullOr(Schema.Int)),
+      run_attempt: Schema.optional(Schema.NullOr(Schema.Int)),
     }),
   ),
 });
@@ -424,6 +429,13 @@ export interface GitHubWorkflowRunApproval {
   readonly id: number;
   readonly name: string;
   readonly url: string | null;
+}
+
+export interface GitHubHeadWorkflowRun {
+  readonly id: number;
+  readonly name: string;
+  readonly url: string | null;
+  readonly state: "queued" | "running" | "startup-failure";
 }
 
 export interface GitHubPullRequestHead {
@@ -1264,29 +1276,60 @@ export function decodeWorkflowRunsJson(
 }
 
 // Approval-gated runs (action_required) are read separately as action-required checks.
-const UNFINISHED_WORKFLOW_RUN_STATUSES = new Set([
-  "requested",
-  "queued",
-  "pending",
-  "waiting",
-  "in_progress",
+const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["state"]>([
+  ["requested", "queued"],
+  ["queued", "queued"],
+  ["pending", "running"],
+  ["waiting", "running"],
+  ["in_progress", "running"],
 ]);
 
-/** Workflow runs GitHub has not finished, which may have no check runs on the head yet. */
-export function decodeUnfinishedWorkflowRunsJson(
+/**
+ * Head runs that have not finished or failed to start, either of which can leave the head without
+ * check runs. A newer run of a workflow for the same pull requests replaces older ones, even one
+ * stuck queued; like `toCheckEntries`, runs of other events replace nothing.
+ */
+export function decodeHeadWorkflowRunsJson(
   raw: string,
-): Result.Result<ReadonlyArray<GitHubWorkflowRunApproval>, DecodeFailure> {
+): Result.Result<ReadonlyArray<GitHubHeadWorkflowRun>, DecodeFailure> {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
+  const lineageOf = (run: (typeof decoded.success.workflow_runs)[number]) =>
+    PULL_REQUEST_EVENTS.has(run.event ?? "")
+      ? `${run.workflow_id} ${run.event} ${(run.pull_requests ?? []).map((pr) => pr.number).join(",")}`
+      : null;
+  const newestRunNumber = new Map<string, number>();
+  for (const run of decoded.success.workflow_runs) {
+    const lineage = lineageOf(run);
+    if (lineage !== null && (run.run_number ?? 0) > (newestRunNumber.get(lineage) ?? 0)) {
+      newestRunNumber.set(lineage, run.run_number ?? 0);
+    }
+  }
   return Result.succeed(
-    decoded.success.workflow_runs
-      .filter((run) => UNFINISHED_WORKFLOW_RUN_STATUSES.has(run.status ?? ""))
-      .map((run) => ({
-        pullRequestNumbers: run.pull_requests?.map((pr) => pr.number) ?? [],
-        id: run.id,
-        name: trimmed(run.name) ?? `Workflow run ${run.id}`,
-        url: trimmed(run.html_url),
-      })),
+    decoded.success.workflow_runs.flatMap((run) => {
+      const lineage = lineageOf(run);
+      if (lineage !== null && (run.run_number ?? 0) < (newestRunNumber.get(lineage) ?? 0)) {
+        return [];
+      }
+      const state =
+        UNFINISHED_WORKFLOW_RUN_STATES.get(run.status ?? "") ??
+        (run.conclusion === "startup_failure" ? "startup-failure" : undefined);
+      const url = trimmed(run.html_url);
+      return state === undefined
+        ? []
+        : [
+            {
+              id: run.id,
+              name: trimmed(run.name) ?? `Workflow run ${run.id}`,
+              // A rerun keeps the run's ID, so its attempt tells it apart from the run before.
+              url:
+                url !== null && (run.run_attempt ?? 1) > 1
+                  ? `${url}/attempts/${run.run_attempt}`
+                  : url,
+              state,
+            },
+          ];
+    }),
   );
 }
 

@@ -1578,7 +1578,9 @@ function ComposerPromptEditorTiptapInner(
           if (event.key === "Enter") {
             // On Android and iOS ProseMirror replays Enter as a made-up event whose `code` is
             // always "Enter". Restore the real keydown's code: empty for a software keyboard.
-            if (!(event instanceof KeyboardEvent)) {
+            // A thread pop-out's keys are `KeyboardEvent`s of its own window.
+            const editorWindow = view.dom.ownerDocument.defaultView ?? window;
+            if (!(event instanceof editorWindow.KeyboardEvent)) {
               Object.assign(event, { code: lastKeydownCodeRef.current });
             }
             const instance = (view.dom as TiptapEditorHTMLElement).editor;
@@ -1753,13 +1755,13 @@ function ComposerPromptEditorTiptapInner(
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pauses native caret blinking after 15s idle in the focused editor DOM
   useEffect(() => {
-    if (editor) return installSteadyIdleCaret(editor);
+    if (editor && !editor.isDestroyed) return installSteadyIdleCaret(editor);
   }, [editor]);
 
   const resumeEditingFocusRef = useRef(false);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- preserves native selection focus across temporarily making the editor read-only for dictation
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (disabled && editor.isEditable) resumeEditingFocusRef.current = editor.view.hasFocus();
     editor.setEditable(!disabled);
     if (!resumeEditingFocusRef.current) return;
@@ -1790,7 +1792,7 @@ function ComposerPromptEditorTiptapInner(
   // `className`, so push the attributes here for those measurements to see them.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes DOM attributes into the ProseMirror view before layout measurements read them
   useLayoutEffect(() => {
-    if (!editor?.isInitialized) return;
+    if (!editor?.isInitialized || editor.isDestroyed) return;
     editor.view.setProps({ attributes: editorAttributes });
   }, [editor, editorAttributes]);
 
@@ -1857,7 +1859,7 @@ function ComposerPromptEditorTiptapInner(
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- writes the controlled value and cursor into the Tiptap document before paint
   useLayoutEffect(() => {
     latestValueRef.current = value;
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     // Switching threads swaps the draft in this same editor, which is far cheaper than rebuilding
     // it. A fresh state keeps undo from reaching back into the previous thread's draft.
     const previousDraftKey = appliedDraftKeyRef.current;
@@ -2003,7 +2005,7 @@ function ComposerPromptEditorTiptapInner(
   // Reconcile loaded or switched provider skills without rebuilding citation node views.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- replaces skill chip nodes in the Tiptap document when the provider skill list loads or changes
   useEffect(() => {
-    if (!editor || literalText) return;
+    if (!editor || editor.isDestroyed || literalText) return;
     const replacements = skillChipReplacements(editor.state.doc, (name) =>
       composerSkillMeta(skills, name),
     );
@@ -2012,12 +2014,12 @@ function ComposerPromptEditorTiptapInner(
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keeps the mounted editor's visible text anchored while its DOM width changes
   useLayoutEffect(() => {
-    if (editor) return preserveReadingPosition(editor.view.dom);
+    if (editor && !editor.isDestroyed) return preserveReadingPosition(editor.view.dom);
   }, [editor]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- restores ProseMirror focus and caret scroll when the keyed editor remounts, capturing focus on teardown
   useLayoutEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (restoreFocusRef.current) {
       restoreFocusRef.current = false;
       editor.view.focus();
@@ -2248,8 +2250,9 @@ function ComposerPromptEditorTiptapInner(
             />
             {isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
+                dir="auto"
                 className={cn(
-                  "pointer-events-none relative col-start-1 row-start-1 leading-relaxed text-placeholder",
+                  "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed text-placeholder",
                   placeholderClassName,
                 )}
               >
@@ -2263,7 +2266,7 @@ function ComposerPromptEditorTiptapInner(
                     onClick={placeholderAction.onSelect}
                   >
                     <span className="pointer-coarse:hidden">
-                      <Kbd>{placeholderAction.shortcut}</Kbd>
+                      <Kbd dir="ltr">{placeholderAction.shortcut}</Kbd>
                     </span>
                     <span
                       aria-hidden="true"

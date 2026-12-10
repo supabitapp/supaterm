@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect";
 import type {
   PullRequestActor,
   PullRequestCapabilities,
-  PullRequestCheck,
   PullRequestReaction,
   PullRequestViewerPermissions,
 } from "@supaterm/contracts";
@@ -24,12 +23,13 @@ import {
   type PullRequestProviderApi,
   type ProviderRepositoryRef,
 } from "@supaterm/source-control-core/server/PullRequestProvider";
-import type { GitHubCredentialSource } from "./GitHubCredentials.ts";
 import type {
   GitHubRepositoryAccess,
   GitHubViewerAccess,
+  GitHubHeadWorkflowRun,
   GitHubWorkflowRunApproval,
 } from "./gitHubPullRequestJson.ts";
+import { withMissingWorkflowChecks, withWorkflowApprovals } from "./gitHubWorkflowChecks.ts";
 import { definition } from "../shared/definition.ts";
 
 /**
@@ -151,20 +151,11 @@ function gitHubProviderFailure(
             : "failed",
       };
     case "GitHubApiNotFoundError":
-      return error.credential === undefined
-        ? { reason: "not-found" }
-        : { reason: "not-found", accessHint: REPOSITORY_ACCESS_HINTS[error.credential] };
+      return { reason: "not-found", accessHint: error.accessHint };
     default:
       return { reason: "failed" };
   }
 }
-
-const REPOSITORY_ACCESS_HINTS: Record<GitHubCredentialSource, string> = {
-  settings:
-    "Your saved GitHub token can't see it. Give it access, or change it in Settings → Source control & issues.",
-  env: "The server's environment token can't see it. Give it access, or unset it.",
-  gh: "Your gh login can't see it. Give it access, or save a token in Settings → Source control & issues.",
-};
 
 function withAvatar(
   actor: PullRequestActor | null,
@@ -177,77 +168,6 @@ function withAvatar(
   if (actor.avatarUrl !== null) return actor;
   const avatarUrl = avatarsByLogin.get(actor.login) ?? loginAvatarUrl(actor.login, host);
   return avatarUrl === null ? actor : { ...actor, avatarUrl };
-}
-
-const workflowRunIdOf = (url: string | null) =>
-  url?.match(/\/actions\/runs\/(\d+)(?:\/|$)/)?.[1] ?? null;
-
-function withWorkflowApprovals(
-  checks: ReadonlyArray<PullRequestCheck>,
-  runs: ReadonlyArray<GitHubWorkflowRunApproval>,
-  unavailable: boolean,
-): ReadonlyArray<PullRequestCheck> {
-  const representedRunIds = new Set<number>();
-  for (const check of checks) {
-    if (check.status !== "action-required" || check.url === null) continue;
-    const id = workflowRunIdOf(check.url);
-    if (id !== null) representedRunIds.add(Number(id));
-  }
-  const approvalChecks = runs.flatMap((run): ReadonlyArray<PullRequestCheck> =>
-    representedRunIds.has(run.id)
-      ? []
-      : [
-          {
-            name: run.name,
-            status: "action-required",
-            description: "A maintainer must approve this workflow before it can run.",
-            url: run.url,
-          },
-        ],
-  );
-  return [
-    ...checks,
-    ...approvalChecks,
-    ...(unavailable
-      ? [
-          {
-            name: "Workflow approval status",
-            status: "action-required" as const,
-            description: "GitHub could not determine whether workflows are awaiting approval.",
-            url: null,
-            placeholder: true,
-          },
-        ]
-      : []),
-  ];
-}
-
-// GitHub adds a run's check runs only as its jobs start, so a queued run can have none yet.
-function withUnfinishedWorkflowRuns(
-  checks: ReadonlyArray<PullRequestCheck>,
-  runs: ReadonlyArray<GitHubWorkflowRunApproval>,
-): ReadonlyArray<PullRequestCheck> {
-  const runningRunIds = new Set<number>();
-  for (const check of checks) {
-    if (check.status !== "pending" && check.status !== "action-required") continue;
-    const id = workflowRunIdOf(check.url);
-    if (id !== null) runningRunIds.add(Number(id));
-  }
-  return [
-    ...checks,
-    ...runs.flatMap((run): ReadonlyArray<PullRequestCheck> =>
-      runningRunIds.has(run.id)
-        ? []
-        : [
-            {
-              name: run.name,
-              status: "pending",
-              description: "This workflow run has not finished.",
-              url: run.url,
-            },
-          ],
-    ),
-  ];
 }
 
 /** App logins have no profile page; guessed avatar URLs 404. */
@@ -464,22 +384,22 @@ export const make = Effect.gen(function* () {
         ).pipe(
           Effect.zip(
             pullRequest.state !== "open" || pullRequest.headSha == null
-              ? Effect.succeed([] as ReadonlyArray<GitHubWorkflowRunApproval>)
-              : cli.listUnfinishedWorkflowRuns({ ...input, headSha: pullRequest.headSha }).pipe(
+              ? Effect.succeed<ReadonlyArray<GitHubHeadWorkflowRun> | null>([])
+              : cli.listHeadWorkflowRuns({ ...input, headSha: pullRequest.headSha }).pipe(
                   Effect.catchIf(
                     (error) =>
                       error._tag !== "GitHubApiRateLimitError" &&
                       error._tag !== "SourceControlRateLimitPausedError",
-                    () => Effect.succeed([] as ReadonlyArray<GitHubWorkflowRunApproval>),
+                    () => Effect.succeed(null),
                   ),
                 ),
             { concurrent: true },
           ),
-          Effect.map(([workflowApprovals, unfinishedRuns]) => ({
+          Effect.map(([workflowApprovals, headRuns]) => ({
             ...pullRequest,
             author: withAvatar(pullRequest.author, new Map(), input.host),
             checks: withWorkflowApprovals(
-              withUnfinishedWorkflowRuns(pullRequest.checks, unfinishedRuns),
+              withMissingWorkflowChecks(pullRequest.checks, headRuns),
               workflowApprovals.runs,
               workflowApprovals.unavailable,
             ),

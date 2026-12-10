@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ServerSelfUpdateError,
   ProviderInstanceId,
@@ -431,6 +432,44 @@ const makeConfigPersistenceHarness = Effect.fn("test.makeConfigPersistenceHarnes
 });
 
 describe("server state projection", () => {
+  it("turns thread groups on only for a server that has them", () => {
+    const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+      runStream: () => Stream.never,
+      followStream: () => Stream.never,
+      stateChanges: () => Stream.never,
+    } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+    const runtime = Atom.runtime(
+      Layer.mergeAll(
+        Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+        Layer.succeed(Persistence.EnvironmentCacheStore, {
+          loadServerConfig: () => Effect.succeedNone,
+        } as unknown as Persistence.EnvironmentCacheStore["Service"]),
+      ),
+    );
+    const withGroups = EnvironmentId.make("with-groups");
+    const optedOut = EnvironmentId.make("opted-out");
+    const configs = Atom.family((environmentId: EnvironmentId) =>
+      Atom.make<ServerConfig | null>({
+        ...CONFIG,
+        settings: { ...DEFAULT_SERVER_SETTINGS, threadGroupsEnabled: environmentId !== optedOut },
+        environment: {
+          ...CONFIG.environment,
+          capabilities: environmentId === TARGET.environmentId ? {} : { threadGroups: true },
+        },
+      }),
+    );
+    const atoms = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: configs });
+    const registry = AtomRegistry.make();
+    try {
+      expect(registry.get(atoms.threadGroupsEnabledAtom(withGroups))).toBe(true);
+      expect(registry.get(atoms.threadGroupsEnabledAtom(optedOut))).toBe(false);
+      // An older server's config decodes the setting's default, which is on.
+      expect(registry.get(atoms.threadGroupsEnabledAtom(TARGET.environmentId))).toBe(false);
+    } finally {
+      registry.dispose();
+    }
+  });
+
   it.effect("caches the lists a cwd snapshot loaded for a catalog digest", () =>
     Effect.gen(function* () {
       const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);

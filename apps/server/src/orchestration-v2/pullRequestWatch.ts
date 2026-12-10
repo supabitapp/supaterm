@@ -9,7 +9,7 @@ import * as DateTime from "effect/DateTime";
 
 /** Bounds consecutive comment-only wakes to stop bot reply loops; check, conflict, or push news resets it. */
 export const PULL_REQUEST_WATCH_WAKE_LIMIT = 10;
-/** How long a head may go without any check before the agent is told none reported. */
+/** How long a head may go without a started check before the agent is told. */
 export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 15 * 60_000;
 const LISTED_ITEMS = 10;
 const SNIPPET_LENGTH = 200;
@@ -26,6 +26,11 @@ export type PullRequestWatchChange =
   | { readonly kind: "checks-awaiting-approval"; readonly checks: ReadonlyArray<PullRequestCheck> }
   | { readonly kind: "remarks"; readonly remarks: ReadonlyArray<PullRequestComment> }
   | { readonly kind: "no-checks"; readonly minutes: number }
+  | {
+      readonly kind: "checks-not-started";
+      readonly minutes: number;
+      readonly checks: ReadonlyArray<PullRequestCheck>;
+    }
   | { readonly kind: "conflicting" }
   | { readonly kind: "needs-rebase" }
   | { readonly kind: "merge-queue-removed"; readonly reason: string | null };
@@ -35,6 +40,8 @@ export interface PullRequestWatchReport {
   readonly next: ThreadPullRequestWatch;
   readonly exhausted: boolean;
 }
+
+const notStartedKey = (check: PullRequestCheck) => check.url ?? check.name;
 
 const isFailedCheck = (check: PullRequestCheck) =>
   check.status === "failure" || check.status === "cancelled";
@@ -90,6 +97,16 @@ export function evaluatePullRequestWatch(
   const failed = checks.filter(isFailedCheck);
   const awaiting = checks.filter((check) => check.status === "action-required");
   const pending = checks.filter((check) => check.status === "pending").map((check) => check.name);
+  const notStarted = checks.filter((check) => check.notStarted === true);
+  const hasOtherPendingChecks = checks.some(
+    (check) => check.status === "pending" && check.notStarted !== true,
+  );
+  let notStartedAnnounced = (headMoved ? [] : (watch.notStartedAnnounced ?? [])).filter(
+    (key) => unread || notStarted.some((check) => notStartedKey(check) === key),
+  );
+  const unannounced = hasOtherPendingChecks
+    ? []
+    : notStarted.filter((check) => !notStartedAnnounced.includes(notStartedKey(check)));
   const newlyFailed = failed.filter((check) => !failedChecks.includes(check.name));
   // The baseline hides failures from before the watch, but CI running at the start can fail
   // before the first read.
@@ -134,7 +151,7 @@ export function evaluatePullRequestWatch(
     // Without this the agent keeps waiting for checks that already ran.
     if (reportsNewFailures) {
       changes.push(
-        pending.length === 0 && awaitingApproval.length === 0
+        !unread && pending.length === 0 && awaitingApproval.length === 0
           ? { kind: "checks-finished", failing: failed }
           : { kind: "checks-failed", failed: newlyFailed },
       );
@@ -143,7 +160,13 @@ export function evaluatePullRequestWatch(
       if (!checksBaseline) changes.push({ kind: "checks-awaiting-approval", checks: awaiting });
       approvalAnnounced = true;
     }
-    failedChecks = failed.map((check) => check.name);
+    // An incomplete read keeps failures it did not show, so they are not reported again.
+    failedChecks = [
+      ...failed.map((check) => check.name),
+      ...(unread
+        ? failedChecks.filter((name) => !checks.some((check) => check.name === name))
+        : []),
+    ];
   }
   const required = checks.filter((check) => check.required === true);
   const gate = required.length > 0 ? required : checks;
@@ -208,16 +231,33 @@ export function evaluatePullRequestWatch(
     headMoved || watch.awaitingBaseline === "all"
       ? DateTime.formatIso(DateTime.makeUnsafe(now))
       : (watch.checksAwaitedSince ?? null);
-  let checksAwaitedSince = checks.length > 0 ? null : awaitedBefore;
+  // Work that never started counts like no checks, as nothing else will report on the head.
+  // An incomplete read keeps a clock already running, since it may have missed the queued runs.
+  let checksAwaitedSince =
+    unannounced.length > 0
+      ? (awaitedBefore ?? DateTime.formatIso(DateTime.makeUnsafe(now)))
+      : checks.length === 0
+        ? awaitedBefore
+        : unread && !headMoved && !hasOtherPendingChecks
+          ? (watch.checksAwaitedSince ?? null)
+          : null;
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
-  if (!unread && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
-    if (detail.capabilities.checksAlwaysReport === true) {
-      changes.push({ kind: "no-checks", minutes: Math.round(awaitedMs / 60_000) });
+  // A run seen queued is news even when another read is unavailable, and a kept clock still ends.
+  if ((!unread || checks.length > 0) && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
+    const minutes = Math.round(awaitedMs / 60_000);
+    if (unannounced.length > 0) {
+      changes.push({ kind: "checks-not-started", minutes, checks: unannounced });
+      notStartedAnnounced = [...notStartedAnnounced, ...unannounced.map(notStartedKey)];
+      owedChecks = [...new Set([...owedChecks, ...unannounced.map((check) => check.name)])];
+    } else if (!unread && detail.capabilities.checksAlwaysReport === true) {
+      changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;
     checksPending = false;
   } else if (checksAwaitedSince !== null) {
     checksPending = true;
+  } else if (notStarted.length > 0 && !hasOtherPendingChecks) {
+    checksPending = false;
   }
 
   const own = (detail.viewer ?? detail.author?.login)?.toLowerCase();
@@ -292,13 +332,16 @@ export function evaluatePullRequestWatch(
       rebaseRequired,
       mergeQueueRemovalId,
       wakes,
-      // Only a read that cannot be trusted to show the checks leaves the baseline to the next one.
+      // Only a read that cannot be trusted to show the checks leaves the baseline to the next one,
+      // and a not-started notice told the agent what the checks are.
       ...(checksBaseline &&
+        !changes.some((change) => change.kind === "checks-not-started") &&
         (unread || (detail.headSha === undefined && checks.length === 0)) && {
           awaitingBaseline: "checks" as const,
         }),
       checksAwaitedSince,
       checksPending,
+      ...(notStartedAnnounced.length > 0 && { notStartedAnnounced }),
       ...(watch.until !== undefined && { until: watch.until }),
     },
     exhausted: commentsOnly && wakes >= PULL_REQUEST_WATCH_WAKE_LIMIT,
@@ -442,6 +485,11 @@ function changeLines(
       return [
         `- No checks have reported${context.commit} after ${change.minutes} minutes. None may be configured to run on this change.`,
       ];
+    case "checks-not-started":
+      return [
+        `- Nothing has run${context.commit} for ${change.minutes} minutes while these workflow runs stay queued without a started job, so GitHub may have dropped them. A new push or reopening the pull request starts new runs:`,
+        ...listed(change.checks, (check) => `  - ${check.name}${check.url ? ` ${check.url}` : ""}`),
+      ];
     case "needs-rebase":
       return [`- The branch requires a rebase onto ${context.baseBranch}.`];
     case "conflicting":
@@ -460,6 +508,7 @@ const SUMMARY: Record<PullRequestWatchChange["kind"], string> = {
   "checks-awaiting-approval": "checks await approval",
   remarks: "new comments",
   "no-checks": "no checks reported",
+  "checks-not-started": "checks not started",
   conflicting: "merge conflict",
   "needs-rebase": "rebase required",
   "merge-queue-removed": "removed from merge queue",

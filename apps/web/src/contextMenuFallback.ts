@@ -7,6 +7,7 @@ import {
   Clock,
   Columns,
   Copy,
+  ExternalLink,
   Folder,
   FolderPlus,
   FolderTree,
@@ -15,12 +16,14 @@ import {
   Hash,
   iconSvgElements,
   type IconNode,
+  ListTree,
   MailUnread,
   MessageSquare,
   MessageSquarePlus,
   Monitor,
   MessageSquareText,
   Pencil,
+  PictureInPicture,
   Pin,
   PinOff,
   RefreshCw,
@@ -28,6 +31,7 @@ import {
   TextSearch,
   Timer,
   Trash,
+  Unlink,
 } from "@supaterm/icons/nodes";
 import { msg } from "gt-react";
 import { m } from "./i18n/messages";
@@ -51,6 +55,7 @@ const ICONS: Readonly<Record<string, IconNode>> = {
   "folder-plus": FolderPlus,
   "git-branch": GitBranch,
   hash: Hash,
+  "list-tree": ListTree,
   "mail-open": MailUnread,
   globe: Globe,
   "message-square": MessageSquare,
@@ -61,9 +66,12 @@ const ICONS: Readonly<Record<string, IconNode>> = {
   "pin-off": PinOff,
   "refresh-cw": RefreshCw,
   settings: Settings,
+  "square-arrow-down-left": PictureInPicture,
+  "square-arrow-out-up-right": ExternalLink,
   "folder-tree": FolderTree,
   "text-search": TextSearch,
   trash: Trash,
+  ungroup: Unlink,
 };
 
 function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSVGElement | null {

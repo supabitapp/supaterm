@@ -43,6 +43,7 @@ import type {
 import {
   EnvironmentRequestInvalidError,
   AuthOrchestrationOperateScope,
+  AuthProvidersManageScope,
   ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -73,9 +74,11 @@ import { BackgroundThreadContext } from "./backgroundThread";
 import { createModelSelection, normalizeModelSlug } from "@supaterm/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@supaterm/shared/usageLimits";
 import {
+  lazy,
   memo,
   Fragment,
   type ReactNode,
+  Suspense,
   use,
   useEffect,
   useId,
@@ -314,6 +317,7 @@ import {
   suppressActiveComposerScrollGesture,
 } from "./composerScrollGesture";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 
@@ -358,6 +362,7 @@ import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 import {
   readEnvironmentScope,
   readPreparedConnection,
+  useEnvironmentScope,
   usePreparedConnection,
 } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
@@ -616,6 +621,12 @@ export interface ChatComposerProps {
   onExpandImage: (preview: ExpandedImagePreview) => void;
   onFileOpen: (attachment: ChatFileAttachment) => void;
 }
+
+const LazyComposerAddProviderDialog = lazy(() =>
+  import("./ComposerAddProviderDialog").then((module) => ({
+    default: module.ComposerAddProviderDialog,
+  })),
+);
 
 const NO_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const NO_PROVIDER_SLASH_COMMANDS: ServerProvider["slashCommands"] = [];
@@ -1102,6 +1113,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderEntry === undefined && multipleModelSelections === null;
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
   const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  // One object per open, so a late close from an earlier wizard cannot clear a newer one.
+  const [addProviderRequest, setAddProviderRequest] = useState<{
+    environmentId: EnvironmentId;
+  } | null>(null);
+  const openAddProvider = useStableCallback(() => setAddProviderRequest({ environmentId }));
+  // Called before the derivation below: a hook between it and its uses stops React Compiler
+  // from caching the mode options, and the footer then re-renders on every keystroke.
+  const managedPolicy = useManagedPolicy(environmentId);
+  // Same gate as Settings: a policy that allows no provider leaves nothing to add.
+  const canAddProvider =
+    canManageProviders && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const runtimeModeLimitsFor = runtimeModeLimitsTarget(
     environmentId,
     draftRuntimeModeLimitsInstance(selectedProviderEntry?.instanceId, multipleModelSelections),
@@ -1123,7 +1146,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? runtimeMode
     : (supportedRuntimeModeOptions[0]?.mode ?? runtimeMode);
   const runtimeModeCeiling = capRuntimeModeOptions(
-    useManagedPolicy(environmentId),
+    managedPolicy,
     supportedRuntimeModeOptions,
     runtimeMode,
     m,
@@ -1249,6 +1272,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const {
     isComposerFocused,
@@ -1321,7 +1345,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
     const onDesktopPasteAsText = () => {
       if (!isPaneInputOwner()) return;
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       const blocksPasteToFocus =
         activeElement instanceof Element &&
         activeElement.closest(
@@ -1335,14 +1359,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     };
     window.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", onBlur);
+    view.addEventListener("keydown", onKeyDown, true);
+    view.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("blur", onBlur);
+      view.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("blur", onBlur);
     };
-  }, [isPaneInputOwner]);
+  }, [isPaneInputOwner, view]);
 
   const composerSendState = deriveComposerSendState({
     prompt,
@@ -3049,13 +3073,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         windowRefocusInFlightRef.current = false;
       });
     };
-    window.addEventListener("focus", onWindowFocus);
+    view.addEventListener("focus", onWindowFocus);
     return () => {
-      window.removeEventListener("focus", onWindowFocus);
+      view.removeEventListener("focus", onWindowFocus);
       if (frame !== null) window.cancelAnimationFrame(frame);
       windowRefocusInFlightRef.current = false;
     };
-  }, [isComposerScrollCollapsed]);
+  }, [isComposerScrollCollapsed, view]);
 
   const finishScrollGesture = () => {
     if (composerScrollCollapseTimeoutRef.current !== null) {
@@ -3128,9 +3152,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setIsComposerScrollCollapsed(true);
     };
 
-    document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
+    view.document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
     return () => {
-      document.removeEventListener("wheel", handleTimelineWheel, true);
+      view.document.removeEventListener("wheel", handleTimelineWheel, true);
       finishScrollGestureStable();
     };
   }, [
@@ -3139,6 +3163,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     getTimelineScrollableNode,
     isTimelineAtLogicalEnd,
     setIsComposerScrollCollapsed,
+    view,
   ]);
 
   const restingHiddenBlockCount = composerControlsCollapsed
@@ -3177,6 +3202,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           restingControlsHaveLeadingContext
         }
         onOpenProviderSetup={onOpenProviderSetup}
+        onAddProvider={canAddProvider ? openAddProvider : undefined}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
         multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
@@ -3862,9 +3888,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const onWindowDragEnd = () => {
       setIsDragOverComposer(false);
     };
-    window.addEventListener("dragend", onWindowDragEnd);
-    return () => window.removeEventListener("dragend", onWindowDragEnd);
-  }, [isDragOverComposer]);
+    view.addEventListener("dragend", onWindowDragEnd);
+    return () => view.removeEventListener("dragend", onWindowDragEnd);
+  }, [isDragOverComposer, view]);
   const handleInterruptPrimaryAction = () => {
     void onInterrupt();
   };
@@ -3883,7 +3909,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       const composerSurface = composerSurfaceRef.current;
       const composerForm = composerFormRef.current;
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       if (isInsideRestingComposerControlScope(activeElement)) {
         return;
       }
@@ -4276,7 +4302,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
 
-  return (
+  const composerForm = (
     <form
       ref={composerFormRef}
       onSubmit={submitComposerStable}
@@ -4338,11 +4364,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ) {
           pendingPromptHistoryRef.current = null;
         }
-        if (
-          !(
-            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-          )
-        ) {
+        if (!(
+          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+        )) {
           onTypingGuardBlur();
         }
         scheduleComposerCollapseCheck();
@@ -4533,7 +4557,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   ) : showProviderUnavailable ? (
                     gt`Enable a provider in Settings`
                   ) : promptSuggestion !== null ? (
-                    promptSuggestion.text
+                    <span dir="auto" className="block truncate text-start">
+                      {promptSuggestion.text}
+                    </span>
                   ) : (
                     gt`Ask anything...`
                   )}
@@ -4940,5 +4966,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </div>
       </div>
     </form>
+  );
+  // Outside the form: React events bubble through portals into the composer's form handlers.
+  return (
+    <>
+      {composerForm}
+      {addProviderRequest ? (
+        <Suspense fallback={null}>
+          <LazyComposerAddProviderDialog
+            environmentId={addProviderRequest.environmentId}
+            onClose={() =>
+              setAddProviderRequest((current) => (current === addProviderRequest ? null : current))
+            }
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 });

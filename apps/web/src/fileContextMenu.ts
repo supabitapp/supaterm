@@ -183,6 +183,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
       input: {
         cwd: absolutePath,
         editor,
+        position: {},
         ...(reveal ? { reveal: true, acceptRevealTargetMissing: true } : {}),
       },
     });

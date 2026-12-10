@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+  SUPATERM_BROWSER_TOOL_INSTRUCTIONS,
   SUPATERM_DEVICE_TOOL_INSTRUCTIONS,
   SUPATERM_ORCHESTRATION_INSTRUCTIONS,
   supatermAcpPromptWithInstructions,
@@ -9,45 +10,66 @@ import {
 } from "./orchestrationInstructions.ts";
 
 describe("Supaterm device instructions", () => {
-  it("reach OpenCode and Cursor only when the session holds device access", () => {
-    assert.include(
-      supatermOrchestrationSystemPrompt(true, true),
-      SUPATERM_DEVICE_TOOL_INSTRUCTIONS,
-    );
-    assert.notInclude(supatermOrchestrationSystemPrompt(true, false), "## Supaterm devices");
-    assert.isUndefined(supatermOrchestrationSystemPrompt(false, true));
+  it.each([
+    ["device", "## Supaterm devices"],
+    ["browser", "## Supaterm browser"],
+  ] as const)(
+    "reach OpenCode and Cursor only when the session holds %s access",
+    (tool, heading) => {
+      const prompt = (input: {
+        readonly granted: boolean;
+        readonly orchestrationDelivered: boolean;
+        readonly delivered: boolean;
+      }) =>
+        supatermOrchestrationPrompt({
+          prompt: "Check the login screen.",
+          hasSupatermMcp: true,
+          hasDeviceTools: tool === "device" && input.granted,
+          hasBrowserTools: tool === "browser" && input.granted,
+          orchestrationDelivered: input.orchestrationDelivered,
+          deviceInstructionsDelivered: tool === "device" && input.delivered,
+          browserInstructionsDelivered: tool === "browser" && input.delivered,
+        });
+      const block =
+        tool === "device"
+          ? SUPATERM_DEVICE_TOOL_INSTRUCTIONS
+          : SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim();
+      assert.include(
+        supatermOrchestrationSystemPrompt(true, tool === "device", tool === "browser"),
+        block,
+      );
+      assert.notInclude(supatermOrchestrationSystemPrompt(true, false, false), heading);
+      assert.isUndefined(supatermOrchestrationSystemPrompt(false, true, true));
 
-    const firstRun = (hasDeviceTools: boolean) =>
-      supatermOrchestrationPrompt({
-        prompt: "Check the login screen.",
-        hasSupatermMcp: true,
-        hasDeviceTools,
-        orchestrationDelivered: false,
-        deviceInstructionsDelivered: false,
-      });
-    assert.include(firstRun(true), SUPATERM_DEVICE_TOOL_INSTRUCTIONS);
-    assert.notInclude(firstRun(false), "## Supaterm devices");
+      assert.include(
+        prompt({ granted: true, orchestrationDelivered: false, delivered: false }),
+        block,
+      );
+      assert.notInclude(
+        prompt({ granted: false, orchestrationDelivered: false, delivered: false }),
+        heading,
+      );
 
-    const laterRun = (deviceInstructionsDelivered: boolean) =>
-      supatermOrchestrationPrompt({
-        prompt: "Check the login screen.",
-        hasSupatermMcp: true,
-        hasDeviceTools: true,
-        orchestrationDelivered: true,
-        deviceInstructionsDelivered,
-      });
-    assert.include(laterRun(false), SUPATERM_DEVICE_TOOL_INSTRUCTIONS);
-    assert.notInclude(laterRun(false), SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim());
-    assert.equal(laterRun(true), "Check the login screen.");
+      const late = prompt({ granted: true, orchestrationDelivered: true, delivered: false });
+      assert.include(late, block);
+      assert.notInclude(late, SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim());
+      assert.equal(
+        prompt({ granted: true, orchestrationDelivered: true, delivered: true }),
+        "Check the login screen.",
+      );
+    },
+  );
 
-    // A provider's own guidance reaches a conversation that already had the rest.
+  it("send a provider's own guidance to a conversation that already had the rest", () => {
     const providerRun = (providerInstructionsDelivered: boolean) =>
       supatermOrchestrationPrompt({
         prompt: "Check the login screen.",
         hasSupatermMcp: true,
         hasDeviceTools: false,
+        hasBrowserTools: false,
         orchestrationDelivered: true,
         deviceInstructionsDelivered: false,
+        browserInstructionsDelivered: false,
         providerInstructions: "Mark awaited shells.",
         providerInstructionsDelivered,
       });
@@ -61,12 +83,34 @@ describe("Supaterm device instructions", () => {
       interactionMode: "default",
       hasSupatermMcp: true,
       hasDeviceTools: false,
+      hasBrowserTools: false,
     } as const;
     const withDevices = supatermAcpPromptWithInstructions({
       prompt: "Check the login screen.",
       state: { ...state, hasDeviceTools: true },
       previousState: state,
     });
+    for (const hasBrowserTools of [false, true]) {
+      const next = { ...state, hasBrowserTools };
+      const text = supatermAcpPromptWithInstructions({
+        prompt: "Hi.",
+        state: next,
+        previousState: state,
+      });
+      assert.equal(text.includes("## Supaterm browser"), hasBrowserTools);
+      assert.equal(
+        supatermAcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
+        "Again.",
+      );
+      assert.notInclude(
+        supatermAcpPromptWithInstructions({
+          prompt: "No browser.",
+          state,
+          previousState: { ...state, hasBrowserTools: true },
+        }),
+        "## Supaterm browser",
+      );
+    }
     assert.include(withDevices, SUPATERM_DEVICE_TOOL_INSTRUCTIONS);
     assert.equal(
       supatermAcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),

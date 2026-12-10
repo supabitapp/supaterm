@@ -302,6 +302,7 @@ import {
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
   resolveThreadFeedReflowAnchor,
+  resolveThreadWorkGroupInitialScroll,
   type ThreadFeedReflowAnchor,
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
@@ -449,6 +450,8 @@ export interface ThreadFeedPins {
 }
 
 export interface ThreadFeedProps {
+  /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
+  readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   readonly windowsHost?: boolean;
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
@@ -475,6 +478,8 @@ export interface ThreadFeedProps {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
   readonly anchorMessageId: MessageId | null;
+  /** Opens the feed at this row instead of its end, when the first render holds the row. */
+  readonly resumePosition?: ThreadWorkGroupScrollPosition;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
   readonly sendingWithKeyboard?: boolean;
@@ -3168,6 +3173,8 @@ function useThreadFeedPresentation(
   );
 }
 
+const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
+
 // A thread switch remounts the feed. Starting from the last split pane's size lays rows out once,
 // instead of at width 0 and again when the new feed's own layout reports the same width.
 let lastSplitViewport: { windowWidth: number; width: number; height: number } | null = null;
@@ -3867,6 +3874,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listAppearanceData = {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
+    syncing: props.syncing,
     setupDetailsOpen,
     formatMessageTime,
     worktreeSetup,
@@ -3965,6 +3973,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     workflowOpeningMessageId: workflowOpening?.messageId,
     setupAnchorIndex: worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
   });
+  // The list reads its initial scroll once, so later rows cannot move a feed that opened at its end.
+  const [resumeScroll] = useState(() =>
+    resolveThreadWorkGroupInitialScroll(groupedFeed, props.resumePosition),
+  );
+  // The position was read from the viewport's top, which the content inset covers.
+  const contentTopInsetOffset = usesNativeAutomaticInsets ? anchorTopInset : 0;
   // The empty↔filled key below remounts the list and resets its imperative
   // content-inset override. Seed each fresh instance as it attaches with the
   // current overlay height before the scroll integration's next reaction;
@@ -4488,6 +4502,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <Animated.View
       key={info.item.type === "work-toggle" ? info.item.groupId : info.item.id}
+      style={
+        props.syncing === true &&
+        info.item.type !== "pending-fold" &&
+        info.item.pendingMessage === undefined
+          ? SYNC_DIMMED_STYLE
+          : undefined
+      }
       entering={
         disclosureToggleSettling && !reduceMotion && !isKeyboardMotionSuppressed()
           ? THREAD_FEED_DISCLOSURE_ENTER_TRANSITION
@@ -4676,9 +4697,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             scrollToOverflowEnabled
             estimatedItemSize={180}
             alignItemsAtEnd
-            initialScrollAtEnd
+            {...(resumeScroll
+              ? {
+                  initialScrollIndex: {
+                    index: resumeScroll.index,
+                    viewOffset: resumeScroll.viewOffset - contentTopInsetOffset,
+                  },
+                }
+              : { initialScrollAtEnd: true })}
             onReady={() => {
               onListLoaded();
+              // A feed that opens at a row has no way to travel to its end, so it has landed.
+              if (resumeScroll) onListLanded();
               reportMetrics(true);
             }}
             onLayout={handleMetricsChange}

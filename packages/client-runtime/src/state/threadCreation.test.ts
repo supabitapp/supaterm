@@ -88,10 +88,15 @@ function makeHarness() {
 describe("optimistic thread creation", () => {
   it("shows a new worktree thread immediately without claiming a persisted message", async () => {
     const h = makeHarness();
-    const result = h.start();
+    const group = { id: "group-1", name: "Release" };
+    const result = h.start({
+      ...input,
+      bootstrap: { ...input.bootstrap, createThread: { ...input.bootstrap!.createThread!, group } },
+    });
     expect(h.command.run).toHaveBeenCalledOnce();
     expect(h.registry.get(h.sidebar)?.threads.at(-1)).toMatchObject({
       id: newThreadId,
+      group,
       title: "Build a dashboard",
       projectId: v2ThreadShell.projectId,
       modelSelection: v2ThreadShell.modelSelection,
@@ -240,12 +245,14 @@ describe("optimistic thread creation", () => {
       catalogValueAtom,
       connectionPhaseAtom,
       snapshotAtom: h.source,
+      threadGroupsEnabledAtom: () => Atom.make(true),
     });
     const sidebar = createEnvironmentThreadShellAtoms({
       catalogValueAtom,
       connectionPhaseAtom,
       snapshotAtom: h.creation.snapshotAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
+      threadGroupsEnabledAtom: () => Atom.make(true),
     });
     const projectList = sidebar.threadShellsForProjectRefsAtom([
       { environmentId, projectId: v2ThreadShell.projectId },

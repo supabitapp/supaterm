@@ -1,7 +1,9 @@
+import { countThreadSearchOccurrences } from "@supaterm/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   attachThreadFindTimeline,
+  findForMessageMatch,
   openThreadFind,
   setThreadFindQuery,
   useThreadFindStore,
@@ -39,5 +41,22 @@ describe("thread find store", () => {
       requestId: 2,
     });
     detach();
+  });
+});
+
+describe("findForMessageMatch", () => {
+  it("keeps the last word's decomposed accent in the find a phrase result opens", () => {
+    const find = findForMessageMatch({ snippet: "Le Cafe\u0301 ouvert" }, "le cafe");
+    expect(find.query).toBe("Le Cafe\u0301");
+    expect(countThreadSearchOccurrences("le cafeteria", find.query)).toBe(0);
+    const phrase = "First deploy the test build. Then deploy Café after approval.";
+    expect(findForMessageMatch({ snippet: phrase }, "deploy cafe").query).toBe("deploy Café");
+  });
+
+  it("opens on the whole word, not an earlier hit inside a word", () => {
+    for (const before of ["auto", "e\u0301"]) {
+      const find = findForMessageMatch({ snippet: `${before}resume, then Résumé` }, "resume");
+      expect(find.query).toBe("Résumé");
+    }
   });
 });

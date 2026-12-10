@@ -48,7 +48,8 @@ export function BrowserSurfaceSlot(props: {
     let lease = acquireBrowserSurface(tabId, fitSourceContent);
     // The sheet's layer lifts the webview above the sheet, but its overlays cannot leave the
     // sheet's stacking context, so they move next to the sheet.
-    const portal = element.closest('[data-slot="sheet-viewport"]')?.parentElement;
+    const sheet = element.closest('[data-slot="sheet-viewport"]');
+    const portal = sheet?.parentElement;
     // A split pane holds its sheet in a stacking context under the page, so they go past it.
     if (portal) setLifted(portal.parentElement === document.body ? portal : document.body);
     const update = () => {
@@ -93,8 +94,11 @@ export function BrowserSurfaceSlot(props: {
     const stopObserving = observeResize(observed, update);
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
+    // A sheet slides in with a transform, which moves the slot without resizing anything.
+    sheet?.addEventListener("transitionend", update);
     return () => {
       stopObserving();
+      sheet?.removeEventListener("transitionend", update);
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
       if (updateRef.current === update) updateRef.current = null;

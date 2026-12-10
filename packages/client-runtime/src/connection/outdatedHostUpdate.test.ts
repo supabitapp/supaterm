@@ -14,6 +14,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Socket from "effect/socket/Socket";
 
+import { resolveDirectBearerWebSocketConnection } from "../authorization/remote.ts";
 import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import {
@@ -63,10 +64,14 @@ class OutdatedHostSocket {
   readonly url: string;
   private readonly onUpdate: () => void;
 
-  constructor(url: string, onUpdate: () => void) {
+  constructor(url: string, onUpdate: () => void, authorized = true) {
     this.url = url;
     this.onUpdate = onUpdate;
     queueMicrotask(() => {
+      if (!authorized) {
+        this.emit({ type: "error" });
+        return;
+      }
       this.readyState = OutdatedHostSocket.OPEN;
       this.emit({ type: "open" });
     });
@@ -129,7 +134,7 @@ class OutdatedHostSocket {
 
 describe("updateOutdatedHost", () => {
   it.effect.each([false, true])(
-    "updates a protocol-1 host and resumes it (fallback route: %s)",
+    "updates a protocol-1 host over a bearer-authenticated socket and resumes it (fallback route: %s)",
     (useFallback) =>
       Effect.gen(function* () {
         const blocked = orchestrationProtocolCompatibilityError(descriptor(1, "0.0.45"));
@@ -216,7 +221,10 @@ describe("updateOutdatedHost", () => {
                   environmentId: TARGET.environmentId,
                   label: TARGET.label,
                   httpBaseUrl: origin,
-                  socketUrl: `${origin.replace(/^http/, "ws")}/ws?wsTicket=ticket`,
+                  ...resolveDirectBearerWebSocketConnection({
+                    wsBaseUrl: origin.replace(/^http/, "ws"),
+                    bearerToken: "paired-token",
+                  }),
                   httpAuthorization: null,
                   target: entry.target,
                 },
@@ -247,10 +255,18 @@ describe("updateOutdatedHost", () => {
               Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry),
               Layer.succeed(ConnectionResolver.ConnectionResolver, resolver),
               Layer.succeed(HttpClient.HttpClient, httpClient),
-              Layer.succeed(Socket.WebSocketConstructor, (url) => {
-                const socket = new OutdatedHostSocket(url, () => {
-                  served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
-                });
+              Layer.succeed(Socket.WebSocketConstructor, (url, options) => {
+                const authorized =
+                  typeof options === "object" &&
+                  !Array.isArray(options) &&
+                  options.headers?.authorization === "Bearer paired-token";
+                const socket = new OutdatedHostSocket(
+                  url,
+                  () => {
+                    served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
+                  },
+                  authorized,
+                );
                 sockets.push(socket);
                 return socket as unknown as globalThis.WebSocket;
               }),
@@ -269,7 +285,7 @@ describe("updateOutdatedHost", () => {
           useFallback ? [fallbackUrl, TARGET.httpBaseUrl] : [TARGET.httpBaseUrl],
         );
         expect(result.targetVersion).toBe("0.0.46");
-        expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+        expect(calls).toEqual(["compatibility:clear"]);
       }),
   );
 
@@ -366,7 +382,7 @@ describe("updateOutdatedHost", () => {
       ]);
       expect(stages).toEqual(["downloading", "resuming"]);
       expect(result.targetVersion).toBe("0.0.46");
-      expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+      expect(calls).toEqual(["compatibility:clear"]);
     }),
   );
 });

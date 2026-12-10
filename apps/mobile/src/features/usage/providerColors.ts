@@ -1,5 +1,16 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
 
+export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  grok: "Grok Build",
+  cursor: "Cursor",
+  opencode: "OpenCode",
+  antigravity: "Antigravity",
+  pi: "Pi",
+  muse: "Muse Code",
+};
+
 export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
   return {
     claude: "#d97757",

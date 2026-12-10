@@ -7,6 +7,7 @@ import type * as Exit from "effect/Exit";
 import * as ExitRuntime from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as References from "effect/References";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 import * as Schema from "effect/Schema";
@@ -17,7 +18,7 @@ import * as UrlParams from "effect/http/UrlParams";
 import { OtlpResource, OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import { makeAsyncRotatingFileSink } from "./logging.ts";
-import { ROUTINE_ATTRIBUTE } from "./routineSpan.ts";
+import { keepRoutineSample, ROUTINE_ATTRIBUTE, SLOW_ROUTINE_SPAN_NANOS } from "./routineSpan.ts";
 
 export const OtlpProtocol = Schema.Literals(["http/json", "http/protobuf"]);
 export type OtlpProtocol = typeof OtlpProtocol.Type;
@@ -616,7 +617,12 @@ function redactExitCredentials(exit: Exit.Exit<unknown, unknown>): Exit.Exit<unk
 
 export { routineSpan } from "./routineSpan.ts";
 
-const SLOW_ROUTINE_SPAN_NANOS = 10_000_000n;
+/** Runs real work that a routine context (such as the workflow engine) calls without the routine marker. */
+export const withoutRoutineSpans = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.updateService(effect, References.TracerSpanAnnotations, (annotations) => {
+    const { [ROUTINE_ATTRIBUTE]: _, ...rest } = annotations;
+    return rest;
+  });
 
 /** The local file tracer's routine sampling, for client spans that reach the trace file over OTLP. */
 export function isDroppableRoutineOtlpRecord(record: OtlpTraceRecord): boolean {
@@ -627,7 +633,7 @@ export function isDroppableRoutineOtlpRecord(record: OtlpTraceRecord): boolean {
     record.attributes["effect.fiber.interrupted"] !== true &&
     record.events.length === 0 &&
     record.durationMs < Number(SLOW_ROUTINE_SPAN_NANOS) / 1_000_000 &&
-    !record.spanId.endsWith("00")
+    !keepRoutineSample(record.spanId)
   );
 }
 
@@ -698,7 +704,7 @@ class LocalFileSpan implements Tracer.Span {
       ExitRuntime.isSuccess(exit) &&
       this.events.length === 0 &&
       endTime - this.status.startTime < SLOW_ROUTINE_SPAN_NANOS &&
-      !this.spanId.endsWith("00")
+      !keepRoutineSample(this.spanId)
     );
   }
 

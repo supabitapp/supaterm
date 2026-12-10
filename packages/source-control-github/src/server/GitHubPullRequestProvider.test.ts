@@ -390,7 +390,7 @@ describe("gitHubViewerPermissions", () => {
               comments: [],
               commits: [],
             }),
-          listUnfinishedWorkflowRuns: () => Effect.succeed([]),
+          listHeadWorkflowRuns: () => Effect.succeed([]),
           listWorkflowRunsRequiringApproval: () =>
             Effect.succeed([
               {
@@ -473,8 +473,21 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
       {
         name: "CI",
         status: "pending",
-        description: "This workflow run has not finished.",
+        description: "This workflow run has not started.",
         url: "https://github.com/acme/web/actions/runs/202",
+        notStarted: true,
+      },
+      {
+        name: "Deploy",
+        status: "pending",
+        description: "This workflow run has not finished.",
+        url: "https://github.com/acme/web/actions/runs/203",
+      },
+      {
+        name: "Size",
+        status: "failure",
+        description: "This workflow run failed to start.",
+        url: "https://github.com/acme/web/actions/runs/204",
       },
     ]);
   }).pipe(
@@ -484,19 +497,31 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
         getPullRequestDetail: () =>
           Effect.succeed({ ...openDetail, isCrossRepository: false, checks: sameRepositoryChecks }),
         // Run 201 is represented by its running job; run 202 is queued before any job exists.
-        listUnfinishedWorkflowRuns: () =>
+        listHeadWorkflowRuns: () =>
           Effect.succeed([
             {
-              pullRequestNumbers: [],
               id: 201,
               name: "Lint",
               url: "https://github.com/acme/web/actions/runs/201",
+              state: "running",
             },
             {
-              pullRequestNumbers: [],
               id: 202,
               name: "CI",
               url: "https://github.com/acme/web/actions/runs/202",
+              state: "queued",
+            },
+            {
+              id: 203,
+              name: "Deploy",
+              url: "https://github.com/acme/web/actions/runs/203",
+              state: "running",
+            },
+            {
+              id: 204,
+              name: "Size",
+              url: "https://github.com/acme/web/actions/runs/204",
+              state: "startup-failure",
             },
           ]),
         listWorkflowRunsRequiringApproval: () => Effect.succeed([]),

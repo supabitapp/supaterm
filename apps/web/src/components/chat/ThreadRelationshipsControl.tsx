@@ -11,7 +11,6 @@ import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/enviro
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
-  type RuntimeSubagent,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import { formatSubagentDisplayTitle } from "@supaterm/client-runtime/state/subagent-display";
 import { deriveProviderSubagentStatus } from "@supaterm/client-runtime/state/thread-execution";
@@ -28,7 +27,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import {
-  isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   AuthOrchestrationOperateScope,
   NodeId,
@@ -40,7 +38,6 @@ import {
   type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   type ThreadId,
-  isOrchestrationV2RunNotYetRunning,
 } from "@supaterm/contracts";
 import { groupBy } from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -56,6 +53,7 @@ import {
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { openSideThread } from "../../lib/sideThreadNavigation";
+import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
@@ -288,36 +286,6 @@ function LineageSubagentTooltip({
       childThread={child}
     />
   );
-}
-
-function currentSubagent<Agent extends RuntimeSubagent>(
-  agent: Agent | undefined,
-  childThread: OrchestrationV2ThreadShell | null | undefined,
-): Agent | undefined {
-  if (!agent || !childThread || isOrchestrationV2WorkActive(agent.status)) return agent;
-  const liveStatus =
-    childThread.activityRunStatus ?? (childThread.status === "queued" ? "queued" : null);
-  const newerRun =
-    childThread.latestRunRequestedAt &&
-    DateTime.toEpochMillis(childThread.latestRunRequestedAt) >
-      Date.parse(agent.completedAt ?? agent.startedAt ?? agent.updatedAt);
-  if (!liveStatus && !newerRun) return agent;
-  const status = liveStatus ?? childThread.status;
-  const startedAt = liveStatus ? childThread.activityRunStartedAt : childThread.latestRunStartedAt;
-  const completedAt = liveStatus ? null : childThread.latestRunCompletedAt;
-  return {
-    ...agent,
-    status: isOrchestrationV2RunNotYetRunning(status)
-      ? "pending"
-      : status === "rolled_back"
-        ? "interrupted"
-        : status,
-    startedAt: startedAt ? DateTime.formatIso(startedAt) : null,
-    completedAt: completedAt ? DateTime.formatIso(completedAt) : null,
-    progress: null,
-    result: null,
-    error: null,
-  };
 }
 
 /**
@@ -934,7 +902,7 @@ export function ThreadRelationshipsPanel(props: {
                     : workflowGroupsById.get(projectedAgent.id);
                 const agent = workflowGroup
                   ? projectedAgent
-                  : currentSubagent(projectedAgent, childThread);
+                  : (reconcileProjectedSubagent(projectedAgent, childThread) ?? undefined);
                 const canStop =
                   canOperateThread &&
                   agent &&

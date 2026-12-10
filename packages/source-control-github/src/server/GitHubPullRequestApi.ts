@@ -73,7 +73,7 @@ import {
   decodeCommitFilesJson,
   pullRequestChecksFromContexts,
   decodeWorkflowRunsJson,
-  decodeUnfinishedWorkflowRunsJson,
+  decodeHeadWorkflowRunsJson,
   type GitHubPullRequestCore,
   type GitHubPullRequestFileStat,
   type GitHubPullRequestWatchFingerprint,
@@ -124,6 +124,7 @@ import {
   type GitHubPullRequestStack,
   type GitHubReviewThreadComments,
   type GitHubRepositoryAccess,
+  type GitHubHeadWorkflowRun,
   type GitHubWorkflowRunApproval,
   type GitHubReviewThreadEntry,
   type GitHubReviewThreadPage,
@@ -625,13 +626,13 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly isCrossRepository: boolean;
     }) => Effect.Effect<ReadonlyArray<GitHubWorkflowRunApproval>, GitHubPullRequestApiError>;
 
-    /** The head's workflow runs that have not finished, the latest 100. */
-    readonly listUnfinishedWorkflowRuns: (input: {
+    /** Of the head's latest 100 workflow runs, the current ones not finished or failed to start. */
+    readonly listHeadWorkflowRuns: (input: {
       readonly cwd: string;
       readonly repository: string;
       readonly host: string;
       readonly headSha: string;
-    }) => Effect.Effect<ReadonlyArray<GitHubWorkflowRunApproval>, GitHubPullRequestApiError>;
+    }) => Effect.Effect<ReadonlyArray<GitHubHeadWorkflowRun>, GitHubPullRequestApiError>;
 
     readonly getPullRequestStack: (input: {
       readonly cwd: string;
@@ -1147,8 +1148,13 @@ export const make = Effect.gen(function* () {
     function* (input: { readonly cwd: string; readonly host: string }) {
       const unavailable = () => new GitHubViewerLoginUnavailableError({ cwd: input.cwd });
       const host = input.host.toLowerCase();
-      const { token, fingerprint: key } = yield* api.credential(host);
-      const credential = { host, token, credentialFingerprint: key };
+      const { token, fingerprint: key, source } = yield* api.credential(host);
+      const credential = {
+        host,
+        token,
+        credentialFingerprint: key,
+        ...(source === undefined ? {} : { source }),
+      };
       return yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           const lock = identityLocks.get(key) ?? { gate: Semaphore.makeUnsafe(1), users: 0 };
@@ -1213,13 +1219,16 @@ export const make = Effect.gen(function* () {
     use,
   ) =>
     captureVerifiedCredential(input).pipe(
-      Effect.flatMap(({ host, token, accountId, viewer, credentialFingerprint }) =>
+      Effect.flatMap(({ host, token, source, accountId, viewer, credentialFingerprint }) =>
         use({ accountId, viewer, credentialFingerprint }).pipe(
           Effect.provideService(SourceControlRateLimit.CredentialScope, credentialFingerprint),
           Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, {
             host,
             token,
             credentialFingerprint,
+            ...(source === undefined ? {} : { source }),
+            // Verified above, so a not-found under this pin can name the account exactly.
+            account: viewer,
           }),
         ),
       ),
@@ -1957,6 +1966,7 @@ export const make = Effect.gen(function* () {
                 host: input.host,
                 operation: input.operation,
                 githubErrors: GitHubGraphQlClient.describeErrors(error),
+                ...GitHubGraphQlClient.refusedCredential(error),
               })
             : readError(input.cwd, input.operation, error),
       ),
@@ -1994,6 +2004,7 @@ export const make = Effect.gen(function* () {
         return yield* new GitHubRequestPolicy.GitHubApiNotFoundError({
           host: input.host,
           operation: "getPullRequestSummary",
+          ...(result.repository == null ? {} : { repositoryVisible: true }),
         });
       }
       return toPullRequestSummary(pullRequest);
@@ -2199,7 +2210,7 @@ export const make = Effect.gen(function* () {
       // token changed mid-read does not split it.
       const host = normalizeHost(input.host);
       return api.credential(host).pipe(
-        Effect.flatMap(({ token, fingerprint, source }) =>
+        Effect.flatMap(({ token, fingerprint, source, account }) =>
           source === undefined
             ? listed
             : listed.pipe(
@@ -2208,6 +2219,7 @@ export const make = Effect.gen(function* () {
                   token,
                   credentialFingerprint: fingerprint,
                   source,
+                  ...(account === undefined ? {} : { account }),
                 }),
               ),
         ),
@@ -2344,19 +2356,17 @@ export const make = Effect.gen(function* () {
       },
     ),
     listWorkflowRunsRequiringApproval,
-    listUnfinishedWorkflowRuns: Effect.fn("GitHubPullRequestApi.listUnfinishedWorkflowRuns")(
-      function (input) {
-        const { owner, name } = parseRepositorySelector(input.repository);
-        // Read with every pull request detail, so revalidate it.
-        return revalidatedRestRead({
-          cwd: input.cwd,
-          host: input.host,
-          operation: "listUnfinishedWorkflowRuns",
-          path: `repos/${owner}/${name}/actions/runs?head_sha=${encodeURIComponent(input.headSha)}&per_page=100`,
-          decode: decodeUnfinishedWorkflowRunsJson,
-        });
-      },
-    ),
+    listHeadWorkflowRuns: Effect.fn("GitHubPullRequestApi.listHeadWorkflowRuns")(function (input) {
+      const { owner, name } = parseRepositorySelector(input.repository);
+      // Read with every pull request detail, so revalidate it.
+      return revalidatedRestRead({
+        cwd: input.cwd,
+        host: input.host,
+        operation: "listHeadWorkflowRuns",
+        path: `repos/${owner}/${name}/actions/runs?head_sha=${encodeURIComponent(input.headSha)}&per_page=100`,
+        decode: decodeHeadWorkflowRunsJson,
+      });
+    }),
 
     getPullRequestStack: Effect.fn("GitHubPullRequestApi.getPullRequestStack")(function (input) {
       const { owner, name } = parseRepositorySelector(input.repository);
@@ -3198,7 +3208,7 @@ export const make = Effect.gen(function* () {
               }),
               // Sign-in and rate-limit failures fail the call; the rest are this check's.
               Effect.catchTags({
-                GitHubApiNotFoundError: (error) => missingLog(check, jobId, error.message),
+                GitHubApiNotFoundError: (error) => missingLog(check, jobId, error.withinRepository),
                 GitHubApiResponseError: (error) => missingLog(check, jobId, error.message),
               }),
             );
@@ -3223,7 +3233,7 @@ export const make = Effect.gen(function* () {
               Effect.map((job) => ({ check, jobId, runId: job.run_id, detail: null })),
               Effect.catchTags({
                 GitHubApiNotFoundError: (error) =>
-                  Effect.succeed({ check, jobId, runId: null, detail: error.message }),
+                  Effect.succeed({ check, jobId, runId: null, detail: error.withinRepository }),
                 GitHubApiResponseError: (error) =>
                   Effect.succeed({ check, jobId, runId: null, detail: error.message }),
                 SchemaError: () => Effect.succeed({ check, jobId, runId: null, detail: NOT_A_JOB }),
@@ -3242,7 +3252,7 @@ export const make = Effect.gen(function* () {
         api.rest({ host: input.host, operation: "rerunChecks", method: "POST", path }).pipe(
           Effect.as<string | null>(null),
           Effect.catchTags({
-            GitHubApiNotFoundError: (error) => Effect.succeed(error.message),
+            GitHubApiNotFoundError: (error) => Effect.succeed(error.withinRepository),
             GitHubApiResponseError: (error) => Effect.succeed(error.message),
           }),
         );

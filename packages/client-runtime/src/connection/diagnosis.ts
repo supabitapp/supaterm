@@ -76,6 +76,12 @@ function headline(
       return resolve(msg("The relay did not answer in time"));
     case "relay-unreachable":
       return resolve(msg("This device can't reach the relay"));
+    case "session_expired":
+      return resolve(msg`This device's session on ${{ host }} expired`);
+    case "session_revoked":
+      return resolve(msg`This device's access to ${{ host }} was revoked`);
+    case "missing_credential":
+      return resolve(msg`Supaterm on ${{ host }} did not receive this device's sign-in`);
     case null:
       break;
   }
@@ -87,7 +93,10 @@ function headline(
     case "tunnel":
       return resolve(msg`The relay connection to ${{ host }} was interrupted`);
     case "server":
-      return failure?.reason === "authentication" || failure?.reason === "permission"
+      if (failure?.reason === "permission") {
+        return resolve(msg`This device does not have permission to access ${{ host }}`);
+      }
+      return failure?.reason === "authentication"
         ? resolve(msg`Supaterm on ${{ host }} did not accept this device`)
         : resolve(msg`Supaterm on ${{ host }} did not answer`);
   }
@@ -109,6 +118,24 @@ function steps(
       return [
         resolve(msg`Make sure ${{ host }} is awake, online, and running Supaterm.`),
         checkHost,
+      ];
+    case "session_expired":
+      return [
+        resolve(
+          msg`This device's session on ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "session_revoked":
+      return [
+        resolve(
+          msg`This device's access to ${{ host }} was revoked. Pair it again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "missing_credential":
+      return [
+        resolve(
+          msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
+        ),
       ];
     case "relay-busy":
     case "relay-timeout":

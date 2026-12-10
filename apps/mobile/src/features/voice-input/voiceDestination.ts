@@ -225,8 +225,10 @@ const speechAtom = <A, E>(
   id: EnvironmentId,
   read: (prepared: PreparedConnection) => Effect.Effect<A, E, HttpClient.HttpClient>,
   connectionAtom = voiceConnectionAtom,
+  refetchOn?: Atom.Atom<unknown>,
 ) =>
   Atom.make((get) => {
+    if (refetchOn) get(refetchOn);
     const prepared = get(connectionAtom(id));
     return prepared
       ? Effect.tryPromise({
@@ -243,8 +245,16 @@ const speechAtom = <A, E>(
 export const voiceSpeechStatusAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, getEnvironmentSpeechStatus),
 );
+// Settings updates keep unchanged fields by reference, so keys refetch only when a credential changes.
+const cloudSpeechCredentialsAtom = Atom.family((id: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(environmentPresentations.presentationAtom(id))?.serverConfig?.settings
+        .cloudSpeechCredentials,
+  ),
+);
 export const cloudVoiceKeysAtom = Atom.family((id: EnvironmentId) =>
-  speechAtom(id, getCloudSpeechKeys, cloudVoiceConnectionAtom),
+  speechAtom(id, getCloudSpeechKeys, cloudVoiceConnectionAtom, cloudSpeechCredentialsAtom(id)),
 );
 export const cloudVoiceModelsAtom = Atom.family((id: EnvironmentId | null) =>
   id === null

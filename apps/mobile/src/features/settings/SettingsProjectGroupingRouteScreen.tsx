@@ -2,8 +2,13 @@ import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-g
 import { useMobileThreadGrouping } from "../../state/thread-grouping";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import type { SidebarProjectGroupingMode } from "@supaterm/contracts";
+import {
+  AuthSettingsWriteScope,
+  isManagedSettingPath,
+  type SidebarProjectGroupingMode,
+} from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -12,9 +17,14 @@ import {
   resolveMobileProjectGroupingSettings,
 } from "../../state/project-grouping";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useEnvironments } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
+import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { NewThreadSettingsSection } from "./ThreadSettingsSections";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -91,7 +101,58 @@ export function SettingsProjectGroupingRouteScreen() {
           ))}
         </SettingsSection>
         <NewThreadSettingsSection />
+        <ThreadGroupsBetaSection />
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+/** One switch per connected machine that offers the beta, since each machine's own setting decides. */
+function ThreadGroupsBetaSection() {
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  const supported = environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities.threadGroups === true,
+  );
+  const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "threadGroupsEnabled beta update",
+    reportFailure: true,
+  });
+  if (supported.length === 0) return null;
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Beta: ${{ feature: gt`Thread groups` }}`}>
+        {supported.map((environment) => {
+          const policy = environment.serverConfig?.managedPolicy;
+          const managed = isManagedSettingPath(policy, "threadGroupsEnabled");
+          return (
+            <SettingsSwitchRow
+              key={environment.environmentId}
+              icon="square.grid.2x2"
+              label={environment.label}
+              {...(managed
+                ? {
+                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                  }
+                : {})}
+              value={environment.serverConfig?.settings.threadGroupsEnabled === true}
+              disabled={managed || !writable.has(environment.environmentId)}
+              onValueChange={(value) =>
+                void updateSettings({
+                  environmentId: environment.environmentId,
+                  input: { patch: { threadGroupsEnabled: value } },
+                })
+              }
+            />
+          );
+        })}
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">
+        {gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. Create and edit groups on web or desktop.`}
+      </Text>
+    </View>
   );
 }

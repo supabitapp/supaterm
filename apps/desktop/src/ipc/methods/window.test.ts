@@ -441,6 +441,7 @@ describe("input monitoring system settings", () => {
             }),
           openExternal: () => Effect.succeed(false),
           copyText: () => Effect.void,
+          showItemInFolder: () => Effect.void,
         }),
         Layer.succeed(MacPermissions.MacPermissions, {
           showHelper: (pane, _owner, isGranted) =>

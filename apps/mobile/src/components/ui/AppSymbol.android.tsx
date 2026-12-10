@@ -15,6 +15,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "arrow.right": IconNodes.ArrowRight,
   "arrow.left.arrow.right": IconNodes.ArrowRightLeft,
   "arrow.clockwise": IconNodes.RefreshCw,
+  "arrow.triangle.2.circlepath": IconNodes.RefreshCw,
   "arrow.down": IconNodes.ArrowDown,
   "arrow.down.circle": IconNodes.CircleArrowDown,
   "arrow.right.circle": IconNodes.CircleArrowRight,

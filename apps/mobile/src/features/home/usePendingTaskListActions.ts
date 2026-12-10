@@ -10,6 +10,7 @@ import { clearComposerDraftContent } from "../../state/use-composer-drafts";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   dispatchingQueuedMessageIdsAtom,
+  editingQueuedMessageIdsAtom,
   holdDeletingQueuedMessage,
   releaseDeletingQueuedMessage,
 } from "../../state/use-thread-outbox";
@@ -74,63 +75,60 @@ export function usePendingTaskListActions(
         );
         return;
       }
-      Dialog.alert(
-        m(msg("Delete pending task?")),
-        m(
+      const messageId = pendingTask.message.messageId;
+      if (!holdDeletingQueuedMessage(messageId)) {
+        if (appAtomRegistry.get(editingQueuedMessageIdsAtom)[messageId] === "deleting") return;
+        Dialog.alert(
+          m(msg("Pending task is open")),
+          m(msg("Close the pending task editor before deleting it.")),
+        );
+        return;
+      }
+      Dialog.confirm({
+        title: m(msg("Delete pending task?")),
+        message: m(
           msg`“${{ title: pendingTask.title }}” has not been sent yet and will be removed from the outbox.`,
         ),
-        [
-          { text: m(msg("Cancel")), style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: () => {
-              const messageId = pendingTask.message.messageId;
-              if (!holdDeletingQueuedMessage(messageId)) {
-                Dialog.alert(
-                  m(msg("Pending task is open")),
-                  m(msg("Close the pending task editor before deleting it.")),
-                );
-                return;
+        confirmText: m(msg({ context: "verb, deletes a pending task" })`Delete`),
+        destructive: true,
+        onCancel: () => releaseDeletingQueuedMessage(messageId, false),
+        onConfirm: () => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          void withThreadDismissal(
+            pendingTask.key,
+            async () => {
+              const removed = await removePendingThreadCreation(
+                pendingTask.message,
+                () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
+              );
+              releaseDeletingQueuedMessage(messageId, removed);
+              const route = navigation.getState()?.routes.at(-1);
+              if (
+                removed &&
+                route?.name === "Thread" &&
+                route.params &&
+                "environmentId" in route.params &&
+                "threadId" in route.params &&
+                route.params.environmentId === pendingTask.environmentId &&
+                route.params.threadId === pendingTask.message.threadId
+              ) {
+                if (navigation.canGoBack()) navigation.goBack();
+                else navigation.navigate("Home");
               }
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              void withThreadDismissal(
-                pendingTask.key,
-                async () => {
-                  const removed = await removePendingThreadCreation(
-                    pendingTask.message,
-                    () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
-                  );
-                  releaseDeletingQueuedMessage(messageId, removed);
-                  const route = navigation.getState()?.routes.at(-1);
-                  if (
-                    removed &&
-                    route?.name === "Thread" &&
-                    route.params &&
-                    "environmentId" in route.params &&
-                    "threadId" in route.params &&
-                    route.params.environmentId === pendingTask.environmentId &&
-                    route.params.threadId === pendingTask.message.threadId
-                  ) {
-                    if (navigation.canGoBack()) navigation.goBack();
-                    else navigation.navigate("Home");
-                  }
-                  return removed;
-                },
-                (result) => result,
-              ).catch((error) => {
-                releaseDeletingQueuedMessage(messageId, false);
-                Dialog.alert(
-                  m(msg("Could not delete pending task")),
-                  error instanceof Error
-                    ? error.message
-                    : m(msg("The pending task could not be removed.")),
-                );
-              });
+              return removed;
             },
-          },
-        ],
-      );
+            (result) => result,
+          ).catch((error) => {
+            releaseDeletingQueuedMessage(messageId, false);
+            Dialog.alert(
+              m(msg("Could not delete pending task")),
+              error instanceof Error
+                ? error.message
+                : m(msg("The pending task could not be removed.")),
+            );
+          });
+        },
+      });
     },
     [navigation],
   );

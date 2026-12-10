@@ -415,8 +415,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 }
 
-/* Paint find results without changing rendered markdown or copied text. */
-::highlight(supaterm-thread-find) {
+/* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
+   such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
+   feature sets only while it paints. */
+
+/* Paint find results without changing rendered markdown or copied text. File find has its own
+   names and marker, so it and thread find can be open at the same time. */
+[data-thread-find-highlights]::highlight(supaterm-thread-find),
+[data-thread-find-highlights] ::highlight(supaterm-thread-find),
+[data-file-find-highlights]::highlight(supaterm-file-find),
+[data-file-find-highlights] ::highlight(supaterm-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -426,7 +434,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 }
 
-::highlight(supaterm-thread-find-active) {
+[data-thread-find-highlights]::highlight(supaterm-thread-find-active),
+[data-thread-find-highlights] ::highlight(supaterm-thread-find-active),
+[data-file-find-highlights]::highlight(supaterm-file-find-active),
+[data-file-find-highlights] ::highlight(supaterm-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -666,14 +677,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 }
 
 @layer base {
-  ::highlight(supaterm-assistant-citation) {
+  /* The cited reply carries the marker and the animated opacity. */
+  [data-citation-highlighted]::highlight(supaterm-assistant-citation),
+  [data-citation-highlighted] ::highlight(supaterm-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
-  ::highlight(supaterm-assistant-citation-comment) {
+  :root[data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   * {
@@ -1980,7 +1993,7 @@ code,
   background: var(--muted);
   padding: 0.8rem 0.9rem;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--contrast-border) 78%, transparent) transparent;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .chat-markdown pre code {
@@ -1995,7 +2008,11 @@ code,
 
 .chat-markdown pre::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--contrast-border) 78%, transparent);
+  background: var(--app-scrollbar-thumb);
+}
+
+.chat-markdown pre::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {

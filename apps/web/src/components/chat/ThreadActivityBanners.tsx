@@ -11,6 +11,11 @@ import type {
 } from "@supaterm/contracts";
 import type { EnvironmentThreadShell, ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import {
+  sideThreadOpenIntentOf,
+  type SideThreadOpenIntent,
+} from "@supaterm/client-runtime/side-thread";
+import {
+  compactBackgroundWorkLabels,
   type PendingBackgroundWorkItem,
   presentPendingBackgroundWork,
   presentProviderGoal,
@@ -33,6 +38,7 @@ import {
 } from "@supaterm/icons";
 import { Fragment } from "react";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { isMacPlatform } from "~/lib/utils";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { InlineButton } from "../ui/button";
 import { PopoverTrigger } from "../ui/popover";
@@ -70,7 +76,11 @@ export function childInputNowItem(
     readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
     readonly parentAwaitingUser: boolean;
     // A task delegated to a linked environment lives there, not where the parent runs.
-    readonly onOpenThread: (threadId: ThreadId, environmentId: EnvironmentId) => void;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
@@ -93,7 +103,16 @@ export function childInputNowItem(
       <Fragment key={child.id}>
         {index > 0 ? " " : null}
         <span className="whitespace-nowrap">
-          <InlineButton tone="muted" onClick={() => onOpenThread(child.id, child.environmentId)}>
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              onOpenThread(
+                child.id,
+                child.environmentId,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
             {child.title}
           </InlineButton>
           {index < childThreadInputs.length - 1 ? "," : null}
@@ -101,7 +120,15 @@ export function childInputNowItem(
       </Fragment>
     )),
     actions: (
-      <InlineButton onClick={() => onOpenThread(first.id, first.environmentId)}>
+      <InlineButton
+        onClick={(event) =>
+          onOpenThread(
+            first.id,
+            first.environmentId,
+            sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+          )
+        }
+      >
         {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
       </InlineButton>
     ),
@@ -214,14 +241,19 @@ export function backgroundWorkNowItem(
     readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
     readonly turnItems: ThreadStructure["turnItems"];
     readonly outputHandle: BackgroundTaskOutputHandle;
-    readonly stopDisabled: boolean;
-    readonly stopping: boolean;
-    readonly onStop: () => Promise<void>;
-    readonly onOpenThread: (threadId: ThreadId) => void;
+    readonly stop: {
+      readonly status: "ready" | "unavailable" | "stopping";
+      readonly onStop: () => Promise<void>;
+    } | null;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId?: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
-  const { onOpenThread } = input;
+  const { onOpenThread, stop } = input;
   const presentation = presentPendingBackgroundWork(input.tasks, resolve);
   if (presentation === null) return null;
   const outputTarget = (item: PendingBackgroundWorkItem): BackgroundTaskOutputTarget => {
@@ -255,6 +287,10 @@ export function backgroundWorkNowItem(
   const newest = rows
     .filter((row) => row.activity)
     .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
+  const described = compactBackgroundWorkLabels(
+    rows.map((row) => ({ taskId: row.task.taskId, kind: row.task.kind, label: row })),
+    resolve,
+  );
   const onlyChildThreadId = only?.task.childThreadId;
   const startedAtMs = only?.startedAtMs ?? null;
   const titleAction: BackgroundWorkTitleAction | null = only?.task.hasOutput
@@ -291,10 +327,19 @@ export function backgroundWorkNowItem(
     title: <BackgroundWorkTitle title={presentation.title} action={titleAction} />,
     description: only
       ? only.activity
-      : rows.map((row, index) => {
+      : described.map(({ taskId, label: row }, index) => {
+          const separator = index < described.length - 1 ? "," : null;
+          if (typeof row === "string") {
+            return (
+              <Fragment key={taskId}>
+                {index > 0 ? " " : null}
+                {row}
+                {separator}
+              </Fragment>
+            );
+          }
           const item = row.task;
           const childThreadId = item.childThreadId;
-          const separator = index < rows.length - 1 ? "," : null;
           const activity = row === newest ? row.activity : null;
           const labelEnd = activity === null ? separator : ":";
           const link =
@@ -302,7 +347,13 @@ export function backgroundWorkNowItem(
               <InlineButton
                 tone="muted"
                 aria-label={resolve(msg`Open subagent ${{ label: item.label }}`)}
-                onClick={() => onOpenThread(childThreadId)}
+                onClick={(event) =>
+                  onOpenThread(
+                    childThreadId,
+                    undefined,
+                    sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+                  )
+                }
               >
                 {item.label}
               </InlineButton>
@@ -352,7 +403,16 @@ export function backgroundWorkNowItem(
           />
         )}
         {onlyChildThreadId !== undefined ? (
-          <InlineButton tone="muted" onClick={() => onOpenThread(onlyChildThreadId)}>
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              onOpenThread(
+                onlyChildThreadId,
+                undefined,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
             <T context="verb, opens the subagent thread">Open</T>
           </InlineButton>
         ) : only?.remoteChild !== undefined ? (
@@ -362,9 +422,15 @@ export function backgroundWorkNowItem(
             title={only.task.label}
           />
         ) : null}
-        <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-          {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
-        </InlineButton>
+        {stop === null ? null : (
+          <InlineButton disabled={stop.status !== "ready"} onClick={() => void stop.onStop()}>
+            {stop.status === "stopping" ? (
+              <T>Stopping...</T>
+            ) : (
+              <T context="verb, stops background work">Stop</T>
+            )}
+          </InlineButton>
+        )}
       </>
     ),
   };

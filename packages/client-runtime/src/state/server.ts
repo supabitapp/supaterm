@@ -1668,6 +1668,19 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:hidden-thread-tags:${environmentId}`),
     ),
   );
+  /**
+   * Whether the environment's Labs → Thread groups setting is on. Off until its config loads, and
+   * on a server without thread groups, whose config still decodes the setting's default.
+   */
+  const threadGroupsEnabledAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const config = get(configValueAtom(environmentId));
+      return (
+        config?.environment.capabilities.threadGroups === true &&
+        config.settings.threadGroupsEnabled
+      );
+    }).pipe(Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`)),
+  );
   const usagePricesAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const overrides = get(settingsValueAtom(environmentId))?.usagePriceOverrides ?? {};
@@ -1889,6 +1902,7 @@ export function createServerEnvironmentAtoms<R, E>(
     updateStateAtom,
     settingsValueAtom,
     hiddenThreadTagsAtom,
+    threadGroupsEnabledAtom,
     usageModelFilterAtom,
     providersValueAtom,
     prepareRelay: createEnvironmentRpcCommand(runtime, {

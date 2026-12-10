@@ -419,15 +419,20 @@ function ProjectDetail({
         projectRef,
         memberThreads.map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
       );
-      const projectDraftThread = draftStore.getDraftThreadByProjectRef(projectRef);
-      if (projectDraftThread && remainingMember) {
-        draftStore.setDraftThreadContext(projectDraftThread.draftId, {
-          projectRef: scopeProjectRef(remainingMember.environmentId, remainingMember.id),
-          environmentSelection: "manual",
-          loadBalancedEnvironmentId: null,
-        });
-      } else if (projectDraftThread) {
-        draftStore.clearDraftThread(projectDraftThread.draftId);
+      if (remainingMember) {
+        const remainingRef = scopeProjectRef(remainingMember.environmentId, remainingMember.id);
+        // A checkout can hold a group draft per thread group besides its ordinary draft.
+        for (
+          let draft = draftStore.getDraftThreadByProjectRef(projectRef);
+          draft;
+          draft = draftStore.getDraftThreadByProjectRef(projectRef)
+        ) {
+          draftStore.setDraftThreadContext(draft.draftId, {
+            projectRef: remainingRef,
+            environmentSelection: "manual",
+            loadBalancedEnvironmentId: null,
+          });
+        }
       }
       draftStore.clearProjectDraftThreadId(projectRef);
     }

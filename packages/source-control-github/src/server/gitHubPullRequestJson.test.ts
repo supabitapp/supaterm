@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildReviewSubmission,
+  decodeHeadWorkflowRunsJson,
   referenceSearchQuery,
   toRepositoryReferences,
   toPullRequestWatchFingerprint,
@@ -554,6 +555,58 @@ describe("pull request detail decoding", () => {
     ]) {
       expect(checksOf(rollup)).toEqual([[["check", "pending"]], "pending"]);
     }
+  });
+
+  it("keeps the head's current runs while they are unfinished or failed to start", () => {
+    const run = (
+      id: number,
+      workflow: number,
+      event: string,
+      status: string,
+      conclusion: string | null = null,
+      pullRequests: ReadonlyArray<number> = [],
+    ) => ({
+      id,
+      pull_requests: pullRequests.map((number) => ({ number })),
+      name: `Workflow ${workflow}`,
+      html_url: `https://github.com/acme/web/actions/runs/${id}`,
+      workflow_id: workflow,
+      run_number: id,
+      event,
+      status,
+      conclusion,
+    });
+    const runs = decodeHeadWorkflowRunsJson(
+      JSON.stringify({
+        workflow_runs: [
+          run(10, 1, "pull_request", "queued"),
+          run(11, 1, "pull_request", "completed", "success"),
+          run(12, 2, "pull_request", "queued"),
+          run(13, 3, "pull_request_target", "completed", "startup_failure"),
+          run(14, 4, "pull_request", "in_progress"),
+          run(15, 5, "push", "queued"),
+          run(16, 5, "push", "completed", "success"),
+          run(17, 6, "pull_request", "queued", null, [7]),
+          { ...run(19, 7, "pull_request", "queued"), run_attempt: 2 },
+          run(18, 6, "pull_request", "completed", "success", [8]),
+        ],
+      }),
+    );
+
+    expect(
+      Result.map(runs, (list) =>
+        list.map(({ id, state, url }) => [id, state, url?.split("/actions/")[1]]),
+      ),
+    ).toEqual(
+      Result.succeed([
+        [12, "queued", "runs/12"],
+        [13, "startup-failure", "runs/13"],
+        [14, "running", "runs/14"],
+        [15, "queued", "runs/15"],
+        [17, "queued", "runs/17"],
+        [19, "queued", "runs/19/attempts/2"],
+      ]),
+    );
   });
 
   it("drops a cancelled check whose workflow run was superseded by a newer run on the head", () => {

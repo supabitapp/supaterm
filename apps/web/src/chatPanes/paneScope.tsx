@@ -3,6 +3,7 @@ import { createContext, use, type ReactNode } from "react";
 
 import type { ComposerHandleRef } from "../composerHandleContext";
 import { useStableCallback } from "../hooks/useStableCallback";
+import { OwnerWindowContext } from "../lib/ownerWindow";
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";
 import { useChatPaneStore } from "./store";
 import { threadRouteLocation, type ThreadRouteTarget } from "../threadRoutes";
@@ -53,7 +54,10 @@ export function isPaneInputOwner(paneId: string | null): boolean {
 /** A stable check for listeners, read when the event arrives rather than when it was registered. */
 export function usePaneInputOwner(): () => boolean {
   const paneId = use(PaneScopeContext)?.paneId ?? null;
-  return useStableCallback(() => isPaneInputOwner(paneId));
+  const ownerWindow = use(OwnerWindowContext);
+  return useStableCallback(() =>
+    ownerWindow === null ? isPaneInputOwner(paneId) : ownerWindow.document.hasFocus(),
+  );
 }
 
 export function useIsPaneInputOwner(): boolean {

@@ -43,6 +43,7 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
+import { threadTitleMatchesQuery } from "@supaterm/client-runtime/state/thread-search";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -92,7 +93,6 @@ import {
   scheduleDraftErrors,
   scheduleFromDraft,
   scheduledTaskDefaultModel,
-  matchesDestinationQuery,
   scheduledTaskDestinationThreads,
   taskToDraft,
   toDateTimeLocalValue,
@@ -309,7 +309,7 @@ function ScheduledTaskDestination({
   });
   const items: ReadonlyArray<string> = [
     ...(query.trim() ? [] : [NEW_THREAD_DESTINATION]),
-    ...(threadId !== null && matchesDestinationQuery(currentLabel, query) ? [threadId] : []),
+    ...(threadId !== null && threadTitleMatchesQuery(currentLabel, query) ? [threadId] : []),
     ...threads.map((row) => row.id),
   ];
   const handleOpenChange = (next: boolean) => {

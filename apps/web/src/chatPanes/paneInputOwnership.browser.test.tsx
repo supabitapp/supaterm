@@ -4,6 +4,7 @@ import { act, render as renderUi, type Screen } from "../../test/render";
 import { describe, expect, it } from "vite-plus/test";
 
 import { useChatShortcuts } from "../components/chat/useChatShortcuts";
+import { OwnerWindowContext } from "../lib/ownerWindow";
 import { dispatchMenuAction, runCommand } from "../shortcuts/dispatcher";
 import { PaneScopeProvider, usePaneInputOwner } from "./paneScope";
 import { useChatPaneStore } from "./store";
@@ -92,6 +93,23 @@ describe("pane input ownership check", () => {
 
     await act(() => useChatPaneStore.getState().focus(first));
     expect(check!()).toBe(false);
+  });
+
+  it("gives a pop-out's chat input only while its window has focus", async () => {
+    await using _test = await setupTest();
+    let focused = false;
+    const popoutWindow = { document: { hasFocus: () => focused } } as unknown as Window;
+    const checks = new Set<() => boolean>();
+    await screen.rerender(
+      <OwnerWindowContext value={popoutWindow}>
+        <OwnershipCheck onRender={(check) => checks.add(check)} />
+      </OwnerWindowContext>,
+    );
+    const [check] = checks;
+    expect(check!()).toBe(false);
+
+    focused = true;
+    expect(check!()).toBe(true);
   });
 });
 

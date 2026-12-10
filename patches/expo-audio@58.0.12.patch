@@ -401,7 +401,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..040092bd069216bd7e55d923962e2c312111c71f 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..80bdae5179c67975623f7e2a4b0ba991ff4cf575 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {
@@ -475,7 +475,17 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..040092bd069216bd7e55d923962e2c31
        }
  #endif
  
-@@ -960,6 +976,7 @@ public class AudioModule: Module {
+@@ -911,6 +927,9 @@ public class AudioModule: Module {
+     } else {
+       try session.setCategory(category, options: sessionOptions)
+     }
++    #if os(iOS)
++    try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
++    #endif
+   }
+ 
+   private func canStartPlayback() -> Bool {
+@@ -960,6 +979,7 @@ public class AudioModule: Module {
      sessionQueue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
        guard let self,
          self.sessionIsActive,

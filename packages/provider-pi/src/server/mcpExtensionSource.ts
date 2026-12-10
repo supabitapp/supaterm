@@ -1,7 +1,12 @@
-import { SUPATERM_ORCHESTRATION_INSTRUCTIONS } from "@supaterm/provider-core/server/orchestrationInstructions";
+import {
+  SUPATERM_BROWSER_TOOL_INSTRUCTIONS,
+  SUPATERM_ORCHESTRATION_INSTRUCTIONS,
+} from "@supaterm/provider-core/server/orchestrationInstructions";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@supaterm/provider-core/server/runtimeInstructions";
 
 export const PI_SUPATERM_MCP_EXTENSION_FILENAME = "pi-supaterm-mcp-extension.ts";
+
+export const SUPATERM_MCP_BROWSER_TOOLS_ENV = "SUPATERM_MCP_BROWSER_TOOLS";
 
 export const SUPATERM_MCP_URL_ENV = "SUPATERM_MCP_URL";
 export const SUPATERM_MCP_BEARER_ENV = "SUPATERM_MCP_BEARER_TOKEN";
@@ -30,6 +35,8 @@ const TOKEN_ENV = ${JSON.stringify(SUPATERM_MCP_BEARER_ENV)};
 const RUNTIME_MODE_ENV = ${JSON.stringify(SUPATERM_PI_RUNTIME_MODE_ENV)};
 const EXTENSION_PATH_ENV = ${JSON.stringify(SUPATERM_PI_MCP_EXTENSION_PATH_ENV)};
 const WORKSPACE_INSTRUCTIONS_ENV = ${JSON.stringify(SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV)};
+const BROWSER_TOOLS_ENV = ${JSON.stringify(SUPATERM_MCP_BROWSER_TOOLS_ENV)};
+const BROWSER_INSTRUCTIONS = ${JSON.stringify(SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim())};
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim())};
 const PULL_REQUEST_LINKING_INSTRUCTIONS = ${JSON.stringify(PULL_REQUEST_LINKING_INSTRUCTIONS)};
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_SUPATERM_SERVICE_TIER_COMMAND)};
@@ -606,7 +613,7 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
     const workspace = env(WORKSPACE_INSTRUCTIONS_ENV);
-    const instructions = [ORCHESTRATION_INSTRUCTIONS, PULL_REQUEST_LINKING_INSTRUCTIONS, ...(workspace ? [workspace] : [])].join("\\n\\n");
+    const instructions = [ORCHESTRATION_INSTRUCTIONS, PULL_REQUEST_LINKING_INSTRUCTIONS, ...(env(BROWSER_TOOLS_ENV) === "1" ? [BROWSER_INSTRUCTIONS] : []), ...(workspace ? [workspace] : [])].join("\\n\\n");
     const sections = event.systemPromptOptions?.sections;
     if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {
       // A full prompt override bypasses Pi's later section rendering.

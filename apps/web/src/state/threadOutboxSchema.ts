@@ -14,6 +14,7 @@ import {
   PastedTextAttachmentSource,
   SpeechPostProcessingOptions,
   SpeechTranscriptionOptions,
+  ThreadGroup,
   ThreadId,
   UploadChatAttachment,
 } from "@supaterm/contracts";
@@ -30,6 +31,7 @@ const CreateThread = Schema.Struct({
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
+  group: Schema.optionalKey(ThreadGroup),
 });
 
 export const OutboxTurnInput = Schema.Struct({

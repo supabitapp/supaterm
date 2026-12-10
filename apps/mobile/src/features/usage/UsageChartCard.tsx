@@ -17,7 +17,8 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { UsageCalendarHeatmap } from "./UsageCalendarHeatmap";
 import { AVERAGE_LINE_COLOR, UsageDailyChart } from "./UsageDailyChart";
 import { buildChartDays, type UsageChartDay, type UsageChartMetric } from "./usageChartData";
-import { PROVIDER_LABEL, useProviderColors } from "./usageProviders";
+import { PROVIDER_LABEL } from "./providerColors";
+import { useProviderColors } from "./usageProviders";
 
 const CALENDAR_MIN_DAYS = 32;
 

@@ -7,7 +7,9 @@ import {
   previewDraggedInbox,
 } from "./Sidebar.list";
 import { makeThreadFixture } from "../test-fixtures";
-import { resolveSidebarDropTarget, sidebarListItemId } from "./Sidebar.logic";
+import { resolveSidebarDropTarget, sidebarListItemId, type SidebarSection } from "./Sidebar.logic";
+
+const noThreadGroups = { sections: new Set<SidebarSection>(), collapsed: new Set<string>() };
 
 it("keeps state on grouped rows and one shared Done shelf", () => {
   const environmentId = EnvironmentId.make("env");
@@ -26,6 +28,7 @@ it("keeps state on grouped rows and one shared Done shelf", () => {
     ],
     collapsedGroups: new Set(),
     routeThreadKey: null,
+    threadGroupLayout: noThreadGroups,
   });
   const items = buildSidebarListItems({
     hasThreads: true,
@@ -34,6 +37,7 @@ it("keeps state on grouped rows and one shared Done shelf", () => {
     done: [row("d")],
     showSnoozed: false,
     inboxItems,
+    threadGroupLayout: noThreadGroups,
   });
   expect(
     items.filter((item) => item.kind === "marker" && item.marker === "done-header"),
@@ -75,6 +79,7 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
     visibleWorking: [],
     projects: [],
     collapsedGroups: new Set<string>(),
+    threadGroupLayout: noThreadGroups,
   };
   expect(buildSidebarInboxItems({ ...input, routeThreadKey: null })).toEqual([
     { kind: "marker", marker: "working-header" },
@@ -118,6 +123,7 @@ it("collapses a group to its header and the open thread, and counts what it hide
       },
     ],
     routeThreadKey: "env:b",
+    threadGroupLayout: noThreadGroups,
   };
   const expanded = buildSidebarInboxItems({ ...input, collapsedGroups: new Set() });
   const collapsed = buildSidebarInboxItems({ ...input, collapsedGroups: new Set(["project:p"]) });
@@ -138,4 +144,58 @@ it("collapses a group to its header and the open thread, and counts what it hide
       collapsed.map((item) => (item.kind === "group" ? { ...item, count: 4 } : item)),
     ),
   );
+});
+
+it("lists a thread group under one heading per section, and folds its rows", () => {
+  const environmentId = EnvironmentId.make("env");
+  const launch = { id: "launch", name: "Launch" };
+  const row = (id: string, group?: typeof launch) =>
+    makeThreadFixture({ environmentId, id: ThreadId.make(id), ...(group ? { group } : {}) });
+  const layout = (collapsed: ReadonlySet<string>) => ({
+    sections: new Set<SidebarSection>(["pinned", "active"]),
+    collapsed,
+  });
+  const build = (collapsed: ReadonlySet<string>) =>
+    buildSidebarListItems({
+      hasThreads: true,
+      pinned: [row("p", launch)],
+      snoozed: [],
+      // Done lists no group headings here, so its grouped row stays a plain row.
+      done: [row("d", launch)],
+      showSnoozed: false,
+      inboxItems: buildSidebarInboxItems({
+        mode: "status",
+        // Members of a group list together under its heading, at its first member's place.
+        active: [row("a1", launch), row("b"), row("a2", launch)],
+        working: [],
+        visibleWorking: [],
+        projects: [],
+        collapsedGroups: new Set(),
+        routeThreadKey: null,
+        threadGroupLayout: layout(collapsed),
+      }),
+      threadGroupLayout: layout(collapsed),
+    }).filter((item) => item.kind !== "marker");
+  expect(build(new Set())).toEqual([
+    {
+      kind: "thread-group",
+      key: "thread-group:pinned:launch",
+      section: "pinned",
+      threadGroup: "launch",
+    },
+    { kind: "thread", key: "env:p", section: "pinned", threadGroup: "launch" },
+    {
+      kind: "thread-group",
+      key: "thread-group:active:launch",
+      section: "active",
+      threadGroup: "launch",
+    },
+    { kind: "thread", key: "env:a1", section: "active", threadGroup: "launch" },
+    { kind: "thread", key: "env:a2", section: "active", threadGroup: "launch" },
+    { kind: "thread", key: "env:b", section: "active" },
+    { kind: "thread", key: "env:d", section: "done" },
+  ]);
+  const folded = build(new Set(["launch"]));
+  expect(folded.filter((item) => item.kind === "thread" && item.hidden)).toHaveLength(3);
+  expect(sidebarListLayoutKey(folded)).not.toEqual(sidebarListLayoutKey(build(new Set())));
 });

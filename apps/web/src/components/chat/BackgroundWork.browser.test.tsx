@@ -74,9 +74,7 @@ it("opens each listed task from the background work line while a subagent report
       },
     ],
     outputHandle: PopoverCreateHandle<BackgroundTaskOutputTarget>(),
-    stopDisabled: false,
-    stopping: false,
-    onStop: async () => {},
+    stop: null,
     onOpenThread,
   });
   await using screen = await render(
@@ -88,7 +86,7 @@ it("opens each listed task from the background work line while a subagent report
   await expect.element(screen.getByRole("button", { name: "Details" })).not.toBeInTheDocument();
   expect(screen.container.textContent).toContain("Inspect: Reading files");
   await screen.getByRole("button", { name: "Open subagent Inspect" }).click();
-  expect(onOpenThread).toHaveBeenCalledWith(inspectThreadId);
+  expect(onOpenThread).toHaveBeenCalledWith(inspectThreadId, undefined, "primary");
   await screen.getByRole("button", { name: "vp run dev" }).click();
   await expect
     .element(page.getByRole("dialog").getByText("Command", { exact: true }))

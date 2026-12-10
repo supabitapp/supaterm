@@ -29,7 +29,7 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
   steadyNavigationThreadShellsAtom,
-  steadyShellsHoldingAtom,
+  steadyShellsHoldingEnvironmentIdsAtom,
   useLiveThreadRows,
 } from "../../state/threads";
 import { sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
@@ -206,7 +206,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const dropBusy = useAtomValue(threadDropBusyAtom);
   // Moves plan from the server's rows, so the sheet lists them as they come.
   useLiveThreadRows();
-  const holdingRows = useAtomValue(steadyShellsHoldingAtom);
+  const holdingEnvironmentIds = useAtomValue(steadyShellsHoldingEnvironmentIdsAtom);
   const { moveThread } = useThreadListActions();
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, done: false });
@@ -233,7 +233,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     return {
       pinned,
       // The inbox is ordered by time; show that order here too.
-      active: sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt),
+      active: sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads),
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       done: sortDoneThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
@@ -246,9 +246,13 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
         ordered: sections.pinned,
         allThreads: threads,
         section: "pinned",
-        reorderableEnvironmentIds: listEnvironments.reorderEnvironmentIds,
+        reorderableEnvironmentIds: new Set(
+          [...listEnvironments.reorderEnvironmentIds].filter(
+            (environmentId) => !holdingEnvironmentIds.has(environmentId),
+          ),
+        ),
       }),
-    [sections, threads, listEnvironments],
+    [sections, threads, listEnvironments, holdingEnvironmentIds],
   );
   const listedDone = sections.done.filter(olderDoneShelf.isListed);
   useOlderDoneShelfGrowth(olderDoneShelf, listedDone);
@@ -519,7 +523,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                               disabled={
                                 dropBusy ||
                                 pendingOrder !== null ||
-                                holdingRows ||
+                                holdingEnvironmentIds.has(thread.environmentId) ||
                                 !loaded ||
                                 !listEnvironments.reorderEnvironmentIds.has(thread.environmentId)
                               }

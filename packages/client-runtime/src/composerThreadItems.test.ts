@@ -177,5 +177,10 @@ describe("matchComposerEnvironmentItems", () => {
     ]);
     expect(match("lap")).toEqual([]);
     expect(match("")).toEqual([]);
+    const otherMachine = (label: string) => [
+      { environmentId: EnvironmentId.make("env-other"), label, machine: "laptop" as const },
+    ];
+    expect(match("ada's", new Map(), otherMachine("Ada’s MacBook Pro"))).toHaveLength(1);
+    expect(match("cafe", new Map(), otherMachine("Café Mac"))).toHaveLength(1);
   });
 });

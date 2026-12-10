@@ -19,6 +19,9 @@ import {
   type McpAppReference,
 } from "@supaterm/shared/mcpApp";
 import { ShrinkIcon } from "@supaterm/icons";
+import { sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
+import { parseThreadLinkHref, threadLinkCandidates } from "@supaterm/shared/threadLinks";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
 import { flushSync } from "react-dom";
 
@@ -30,6 +33,8 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
 import { cn, randomUUID } from "~/lib/utils";
+import { openSideThread } from "~/lib/sideThreadNavigation";
+import { readThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useTurnItemDetail } from "~/state/queries";
 import { mcpAppEnvironment } from "~/state/mcpApps";
@@ -38,6 +43,7 @@ import { observeResize } from "~/lib/observeResize";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { T, useGT, Var } from "gt-react";
+import { buildThreadRouteParams } from "~/threadRoutes";
 
 const fullscreenSupported =
   typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
@@ -165,8 +171,10 @@ export function McpAppFrame(props: {
     reportFailure: false,
   });
 
+  const navigate = useNavigate();
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
+    navigate,
     theme,
     width,
     props,
@@ -316,6 +324,24 @@ ${{ input: JSON.stringify(args, null, 2) }}`,
       openLink: async (url) => {
         if (document.activeElement !== frameRef.current || !navigator.userActivation?.isActive) {
           throw new McpAppHostRefusal({ message: "Links open only from a click in the app." });
+        }
+        const { environmentId } = readLive().props;
+        const link = parseThreadLinkHref(url);
+        if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
+          const candidates = threadLinkCandidates(link, environmentId);
+          const threadRef =
+            candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;
+          const { navigate } = readLive();
+          const pair = sideThreadPairOf(threadRef, readThreadShell(threadRef));
+          if (pair === null) {
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(threadRef),
+            });
+          } else {
+            openSideThread({ threadRef, intent: "primary", navigate, pair });
+          }
+          return;
         }
         window.open(url, "_blank", "noopener,noreferrer");
       },

@@ -777,6 +777,8 @@ export const OpenCodeDriver: ProviderDriver<
             ),
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
+      // On Windows a running server locks the executable the installer must replace.
+      beforeUpdate: openCode2Server.closeIdle,
       afterUpdate,
       orchestrationAdapter,
       textGeneration,

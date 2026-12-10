@@ -7,7 +7,7 @@ on:
       - "!v*-nightly.*"
       - "!v*-preview.*"
   schedule:
-    - cron: "8 8 * * *"
+    - cron: "0 0 * * *"
   workflow_dispatch:
     inputs:
       channel:
@@ -47,12 +47,9 @@ jobs:
   # triggering commit. Manual stable releases build the commit of the latest
   # published nightly, so stable only ever ships a build that nightly users
   # have already run. Automatic runs also check for new commits here.
-  # The PAUSE_NIGHTLY repository variable skips scheduled runs only; every later
-  # job needs this one, so a skip here skips the whole run. `update_feed` runs
-  # without it and checks the variable itself.
   resolve_commit:
     name: Resolve release commit
-    if: github.repository == 'supabitapp/supaterm' && (github.event_name != 'schedule' || vars.PAUSE_NIGHTLY != 'true')
+    if: github.repository == 'supabitapp/supaterm'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 5
     outputs:
@@ -920,12 +917,12 @@ jobs:
 
   # A nightly install finds updates in releases.atom, which holds the 10 newest git tags of any
   # kind, so a burst of other tags hides every nightly. The `update-feed` release is the fixed URL
-  # newer installs also read. Every unpaused scheduled tick and every nightly repairs it, then fails when
+  # newer installs also read. Every scheduled tick and every nightly repairs it, then fails when
   # the feed's first nightly is not the newest one. See docs/operations/release.md#update-feed.
   update_feed:
     name: Check the update feed
     needs: [preflight, release]
-    if: ${{ !cancelled() && github.repository == 'supabitapp/supaterm' && ((github.event_name == 'schedule' && vars.PAUSE_NIGHTLY != 'true') || needs.preflight.outputs.release_channel == 'nightly') }}
+    if: ${{ !cancelled() && github.repository == 'supabitapp/supaterm' && (github.event_name == 'schedule' || needs.preflight.outputs.release_channel == 'nightly') }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     permissions:

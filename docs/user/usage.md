@@ -193,6 +193,14 @@ Claude quotas. Tap it to open **Usage → Limits**; on Android this works while 
 the background, otherwise open the app from the launcher. On iOS, use **Edit Widget** to choose
 Session, Weekly, or both for each provider. Reopen Supaterm to refresh expired readings.
 
+## Spending widgets
+
+Add **Spending** to see what your agents cost and how that compares with the period before, split by
+provider. On iOS, use **Edit Widget** to total today, the last 7 days, or the last 30 days; Android
+shows today. Add **Usage heatmap** for daily spending across the last 90 days. Both show the cost
+from **Usage → Cost** for every environment that reports usage, and update while Supaterm is open.
+After midnight, Spending asks you to open Supaterm before it shows the new day.
+
 ## Keyboard shortcuts
 
 On web and desktop, open Usage from the command palette. While on Usage,
