@@ -11,14 +11,13 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 const DESKTOP = { userAgent: MAC, maxTouchPoints: 0 };
 
 const runPage = (script: string, href: string, navigator = DESKTOP) => {
-  const anchor = { href: "" };
+  const elements = new Map<string, Record<string, unknown>>();
+  const document = {
+    getElementById: (id: string) => elements.get(id) ?? elements.set(id, {}).get(id),
+  };
   const location = { href, replace: (to: string) => (location.replaced = to), replaced: "" };
-  new Function("document", "location", "navigator", script)(
-    { getElementById: () => anchor },
-    location,
-    navigator,
-  );
-  return { anchor: anchor.href, replaced: location.replaced };
+  new Function("document", "location", "navigator", script)(document, location, navigator);
+  return { anchor: elements.get("open")?.href, replaced: location.replaced };
 };
 
 const PAIRING_LINK =
