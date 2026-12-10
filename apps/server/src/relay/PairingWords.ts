@@ -76,7 +76,12 @@ const make = Effect.gen(function* () {
           Effect.flatMap((outcome) => (outcome === "paired" ? Effect.void : revoke)),
         ),
       );
-      return { id: issued.id, words: offer.words, expiresAt: issued.expiresAt };
+      return {
+        id: issued.id,
+        words: offer.words,
+        expiresAt: issued.expiresAt,
+        ...(issued.subject === undefined ? {} : { subject: issued.subject }),
+      };
     },
   );
 

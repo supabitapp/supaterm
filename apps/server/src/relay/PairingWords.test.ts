@@ -37,6 +37,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
           Effect.succeed({
             id: "link-1",
             credential: "3FQYDZX6DL98",
+            subject: "one-time-token:link-1",
             expiresAt: DateTime.add(now, { minutes: 5 }),
           }),
         revokePairingLink: (id) => Deferred.succeed(revoked, id),
@@ -74,7 +75,11 @@ it.effect("offers the pairing link behind the words and keeps it when they pair"
       Effect.flatMap((service) => service.create({})),
       Effect.provide(test.layer),
     );
-    expect(created).toMatchObject({ id: "link-1", words: "violin-garden-tiger-lamp" });
+    expect(created).toMatchObject({
+      id: "link-1",
+      words: "violin-garden-tiger-lamp",
+      subject: "one-time-token:link-1",
+    });
     expect(test.offered).toHaveLength(1);
     expect(test.offered[0]!.ttlMs).toBe(5 * 60_000);
     expect(resolveRemotePairingTarget({ pairingUrl: test.offered[0]!.payload })).toMatchObject({
