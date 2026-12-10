@@ -16,6 +16,11 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as NetService from "@supaterm/shared/Net";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import {
+  rustHelperExecutableName,
+  smokeTransportHelper,
+  TRANSPORT_HELPER,
+} from "./lib/rust-helpers.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
@@ -98,8 +103,15 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   const contentDir = path.join(scratch, root);
   const executable = path.join(contentDir, platform === "win32" ? "supaterm.exe" : "supaterm");
   const bundledLibatomic = path.join(contentDir, "lib/libatomic.so.1");
+  const transportHelper = path.join(
+    contentDir,
+    TRANSPORT_HELPER.directory,
+    `${platform}-${yield* HostProcess.Architecture}`,
+    rustHelperExecutableName(TRANSPORT_HELPER, platform === "win32"),
+  );
   for (const required of [
     executable,
+    transportHelper,
     path.join(contentDir, "client/index.html"),
     path.join(contentDir, "client/.vite/manifest.json"),
     ...(platform === "linux" ? [bundledLibatomic, `${bundledLibatomic}.LICENSE`] : []),
@@ -135,6 +147,8 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
       detail: `exit ${String(version.exitCode)}\n${version.stdout}${version.stderr}`,
     });
   }
+
+  yield* smokeTransportHelper(transportHelper);
 
   // The service launcher loads outside the embedded CLI; without SUPATERM_HOME it exits right away.
   const launcher = yield* runExecutable(executable, ["__service-launcher"], contentDir);
@@ -199,7 +213,7 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     });
   }
   yield* Effect.log(
-    `[cli-smoke] ${root}: --version and __service-launcher passed, and serve answered on ${String(port)}.`,
+    `[cli-smoke] ${root}: --version, the transport helper and __service-launcher passed, and serve answered on ${String(port)}.`,
   );
 });
 

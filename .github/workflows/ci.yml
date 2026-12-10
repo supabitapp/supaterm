@@ -376,8 +376,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           node apps/docs/scripts/stage.ts "$RUNNER_TEMP/site"
 
-  # Split out of Check and Test: both paid ~7-9s to install a Rust toolchain
-  # for checks that take under 3s, on the critical path of every PR.
+  # Split out of Check and Test: both paid to install a Rust toolchain they do
+  # not otherwise use, on the critical path of every PR.
   rust:
     name: Rust
     runs-on: depot-ubuntu-24.04-8
@@ -394,10 +394,14 @@ jobs:
           components: rustfmt
 
       - name: Check Rust formatting
-        run: cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
+        run: |
+          cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
+          cargo fmt --manifest-path native/iroh/Cargo.toml -- --check
 
-      - name: Test Rust crate
-        run: cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
+      - name: Test Rust crates
+        run: |
+          cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
+          cargo test --locked --lib --manifest-path native/iroh/Cargo.toml
 
   # The static analysis below needs a macOS runner, so gate it on the native
   # sources it actually lints instead of holding one on every push. Detection is

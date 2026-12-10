@@ -31,7 +31,7 @@ const EXTRA_OWNERS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
   [/^native\/browser-secret\//, ["@supaterm/desktop"]],
   [/^native\/libghostty-vt\//, ["@supaterm/web", "@supaterm/mobile"]],
 ];
-const RUST = /^native\/resource-monitor\//;
+const RUST = /^native\/(resource-monitor|iroh)\//;
 
 // Tests that read another package's files without declaring it. The scripts
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,
