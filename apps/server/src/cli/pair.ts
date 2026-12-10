@@ -183,6 +183,17 @@ export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotP
 
 const isDevServerNotProxiableError = Schema.is(DevServerNotProxiableError);
 
+export class PairWordsFlagError extends Schema.TaggedError<PairWordsFlagError>()(
+  "PairWordsFlagError",
+  { flag: Schema.Literals(["--tailscale", "--no-relay", "--ttl"]) },
+) {
+  override get message(): string {
+    return this.flag === "--ttl"
+      ? "Pairing words always last five minutes, so --ttl does not apply to --words."
+      : `Pairing words go through Encrypted Relay, so --words cannot be combined with ${this.flag}.`;
+  }
+}
+
 export class PublicRelayOffError extends Schema.TaggedError<PublicRelayOffError>()(
   "PublicRelayOffError",
   { settingsPath: Schema.String },
@@ -234,6 +245,22 @@ const formatPairOutput = (input: {
     `Token: ${input.token}`,
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     ...input.notes.flatMap((note) => ["", `Note: ${note}`]),
+    "",
+  ].join("\n");
+
+const formatPairWordsOutput = (input: {
+  readonly serverLabel: string;
+  readonly origin: string;
+  readonly words: string;
+  readonly expiresAt: DateTime.Utc;
+}): string =>
+  [
+    `Pairing with ${input.serverLabel} (${input.origin}).`,
+    "",
+    `Pairing words: ${input.words.replaceAll("-", " ")}`,
+    `Expires: ${DateTime.formatIso(input.expiresAt)}`,
+    "",
+    "Type these words in Add environment on the other device.",
     "",
   ].join("\n");
 
@@ -534,6 +561,42 @@ const prepareRelay = Effect.fn("pair.prepareRelay")(function* (
   );
 });
 
+// The running server owns the host endpoint, so it publishes the words; this
+// process only asks. The asking session holds every scope it hands on.
+const requestPairingWords = Effect.fn("pair.requestPairingWords")(function* (input: {
+  readonly target: DiscoveredPairTarget;
+  readonly config: ServerConfig.ServerConfig["Service"];
+  readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+  readonly label: Option.Option<string>;
+}) {
+  return yield* Effect.gen(function* () {
+    const auth = yield* EnvironmentAuth.EnvironmentAuth;
+    const client = yield* HttpApiClient.make(EnvironmentHttpApi, {
+      baseUrl: input.target.state.origin,
+    });
+    return yield* Effect.acquireUseRelease(
+      auth.issueSession({
+        scopes: [...new Set([AuthAccessWriteScope, ...input.scopes])],
+        ttl: Duration.seconds(60),
+        label: "supaterm pair words",
+      }),
+      (session) =>
+        client.relay.pairingWords({
+          headers: { authorization: `Bearer ${session.token}` },
+          payload: {
+            scopes: input.scopes,
+            label: Option.getOrElse(input.label, () => "supaterm pair"),
+          },
+        }),
+      (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore),
+    );
+  }).pipe(
+    Effect.provide(
+      EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(input.config))),
+    ),
+  );
+});
+
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
@@ -561,6 +624,13 @@ const noRelayFlag = Flag.Boolean("no-relay").pipe(
   Flag.withDefault(false),
 );
 
+const wordsFlag = Flag.Boolean("words").pipe(
+  Flag.withDescription(
+    "Show four pairing words instead of a link, for typing into Add environment on the other device. The words last five minutes and need Encrypted Relay.",
+  ),
+  Flag.withDefault(false),
+);
+
 const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
   Flag.withSchema(PortSchema),
   Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
@@ -575,6 +645,7 @@ export const pairCommand = Command.make("pair", {
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
   noRelay: noRelayFlag,
+  words: wordsFlag,
 }).pipe(
   Command.withDescription(
     "Mint a pairing token for a running Supaterm server and print it as a QR code.",
@@ -589,8 +660,38 @@ export const pairCommand = Command.make("pair", {
       yield* requireMatchingServerVersion(target.state);
       const config = yield* makePairServerConfig({ target, logLevel });
 
+      if (flags.words) {
+        if (!useRelay || Option.isSome(flags.ttl)) {
+          return yield* new PairWordsFlagError({
+            flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
+          });
+        }
+        const offered = yield* requestPairingWords({
+          target,
+          config,
+          scopes: flags.scopes,
+          label: flags.label,
+        }).pipe(
+          Effect.catchTags({
+            RelayPreparationError: (error) =>
+              error.reason === "off"
+                ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
+                : Effect.fail(error),
+          }),
+        );
+        return yield* Console.log(
+          formatPairWordsOutput({
+            serverLabel: target.descriptor.label,
+            origin: target.state.origin,
+            words: offered.words,
+            expiresAt: offered.expiresAt,
+          }),
+        );
+      }
+
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
+      let irohRelayUrl: string | undefined;
       let pairingBaseUrl: string;
       if (useRelay) {
         const prepared = yield* prepareRelay(target, config).pipe(
@@ -604,6 +705,7 @@ export const pairCommand = Command.make("pair", {
         );
         const { relayEndpoint } = prepared;
         relayUrl = prepared.relayUrl;
+        irohRelayUrl = prepared.irohRelayUrl;
         pairingBaseUrl = relayEndpoint;
         notes.push(`Paired clients show this host as Relay · ${relayName(relayEndpoint)}.`);
       } else if (flags.tailscale) {
@@ -644,6 +746,7 @@ export const pairCommand = Command.make("pair", {
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, {
         environmentId: target.descriptor.environmentId,
         relayUrl,
+        irohRelayUrl,
         routes: resolveBoundEndpoints({
           platform: yield* HostProcess.Platform,
           host: target.state.host,

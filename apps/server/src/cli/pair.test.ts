@@ -89,8 +89,15 @@ const isRelayPreparationError = Schema.is(RelayPreparationError);
 
 const withDescriptorServer = <A, E, R>(
   run: (origin: string) => Effect.Effect<A, E, R>,
-  relay?: { readonly relayEndpoint: string; readonly relayUrl: string } | RelayPreparationError,
+  relay?:
+    | {
+        readonly relayEndpoint: string;
+        readonly relayUrl: string;
+        readonly irohRelayUrl?: string;
+      }
+    | RelayPreparationError,
   host = "127.0.0.1",
+  wordsRequests: Array<unknown> = [],
 ) =>
   Effect.acquireUseRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
@@ -106,6 +113,25 @@ const withDescriptorServer = <A, E, R>(
         if (request.url === "/.well-known/supaterm/environment") {
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify(testDescriptor));
+          return;
+        }
+        if (request.url === "/api/relay/pairing-words") {
+          expect(request.headers.authorization).toMatch(/^Bearer /);
+          let body = "";
+          request.on("data", (chunk: Buffer) => {
+            body += chunk.toString("utf8");
+          });
+          request.on("end", () => {
+            wordsRequests.push(JSON.parse(body));
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                id: "link-1",
+                words: "violin-garden-tiger-lamp",
+                expiresAt: "2026-01-01T00:05:00.000Z",
+              }),
+            );
+          });
           return;
         }
         response.writeHead(404);
@@ -203,6 +229,7 @@ describe("supaterm pair", () => {
     const relay = {
       relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
       relayUrl: "wss://custom-relay.invalid",
+      irohRelayUrl: "https://iroh.supaterm.com/",
     };
     return withDescriptorServer(
       (origin) =>
@@ -220,12 +247,59 @@ describe("supaterm pair", () => {
           const output = yield* captureStdout(runCli(["pair", "--base-dir", baseDir]));
           assert.include(output, `Pairing URL: ${relay.relayEndpoint}pair#token=`);
           assert.include(output, `relay=${encodeURIComponent(relay.relayUrl)}`);
+          assert.include(output, "&iroh=&env=");
           const sessions = yield* captureStdout(
             runCli(["auth", "session", "list", "--base-dir", baseDir, "--json"]),
           );
           expect(JSON.parse(sessions)).toEqual([]);
         }),
       relay,
+    ).pipe(Effect.provide(NodeServices.layer));
+  });
+  it.effect("asks the running server for pairing words and prints them instead of a link", () => {
+    const requests: Array<unknown> = [];
+    return withDescriptorServer(
+      (origin) =>
+        provideCliTestLayers(
+          Effect.gen(function* () {
+            const baseDir = NodeFS.mkdtempSync(
+              NodePath.join(NodeOS.tmpdir(), "supaterm-pair-words-test-"),
+            );
+            yield* persistServerRuntimeState({
+              path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+              state: yield* makePersistedServerRuntimeState({
+                config: { host: "127.0.0.1", devUrl: undefined },
+                port: Number(new URL(origin).port),
+              }),
+            });
+            yield* runCli([
+              "pair",
+              "--words",
+              "--scope",
+              "orchestration:read",
+              "--base-dir",
+              baseDir,
+            ]);
+            const output = (yield* TestConsole.logLines).join("\n");
+            assert.include(output, "Pairing words: violin garden tiger lamp");
+            assert.notInclude(output, "Pairing URL:");
+            expect(requests).toEqual([{ scopes: ["orchestration:read"], label: "supaterm pair" }]);
+            for (const flag of ["--no-relay", "--tailscale"]) {
+              const error = yield* runCli(["pair", "--words", flag, "--base-dir", baseDir]).pipe(
+                Effect.flip,
+              );
+              expect(error).toMatchObject({ _tag: "PairWordsFlagError", flag });
+            }
+            expect(requests).toHaveLength(1);
+            const sessions = yield* captureStdout(
+              runCli(["auth", "session", "list", "--base-dir", baseDir, "--json"]),
+            );
+            expect(JSON.parse(sessions)).toEqual([]);
+          }),
+        ),
+      undefined,
+      "127.0.0.1",
+      requests,
     ).pipe(Effect.provide(NodeServices.layer));
   });
   it.effect.each(["off", "invalid-url", "superseded", "timeout", "unavailable"] as const)(
