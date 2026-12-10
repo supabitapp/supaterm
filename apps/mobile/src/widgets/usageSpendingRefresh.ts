@@ -19,7 +19,8 @@ export const usageWidgetWindowAtom = Atom.make(makeWindow(USAGE_WIDGET_DAYS)).pi
 
 function currentWindow() {
   const next = makeWindow(USAGE_WIDGET_DAYS);
-  if (next.untilDay !== appAtomRegistry.get(usageWidgetWindowAtom).untilDay) {
+  const current = appAtomRegistry.get(usageWidgetWindowAtom);
+  if (next.untilDay !== current.untilDay || next.timeZone !== current.timeZone) {
     appAtomRegistry.set(usageWidgetWindowAtom, next);
   }
   return appAtomRegistry.get(usageWidgetWindowAtom);

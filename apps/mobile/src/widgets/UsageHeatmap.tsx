@@ -45,10 +45,8 @@ function UsageHeatmap(
   const heatmap = props.heatmap;
   const small = family === "systemSmall";
   const large = family === "systemLarge" || family === "systemExtraLarge";
-  const cell = large ? 18 : small ? 10 : 11;
+  const cell = large ? 18 : small ? 6 : 11;
   const gap = large ? 3 : 2;
-  const weeks = heatmap ? heatmap.weeks.slice(small ? -9 : 0) : [];
-  const firstWeek = heatmap ? heatmap.weeks.length - weeks.length : 0;
   const container = [
     ...(props.url ? [widgetURL(props.url)] : []),
     ...(palette ? [environment("colorScheme", appearance)] : []),
@@ -86,13 +84,11 @@ function UsageHeatmap(
     );
   }
 
-  const months = heatmap.months
-    .map((month, index) => ({
-      label: month.label,
-      week: month.week - firstWeek,
-      end: (heatmap.months[index + 1]?.week ?? heatmap.weeks.length) - firstWeek,
-    }))
-    .filter((month) => month.week >= 0);
+  const months = heatmap.months.map((month, index) => ({
+    label: month.label,
+    week: month.week,
+    end: heatmap.months[index + 1]?.week ?? heatmap.weeks.length,
+  }));
   const monthRow = (
     <HStack spacing={0}>
       {months[0] && months[0].week > 0 ? (
@@ -122,7 +118,7 @@ function UsageHeatmap(
         accessibilityLabel(`${title}, ${heatmap.label}, ${heatmap.total}. ${heatmap.peak}`),
       ]}
     >
-      {weeks.map((week) => (
+      {heatmap.weeks.map((week) => (
         <VStack key={week[0]?.day} spacing={gap}>
           {week.map(({ day, level }) => (
             <RoundedRectangle

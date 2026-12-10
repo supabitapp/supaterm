@@ -29,9 +29,12 @@ function UsageSpendingPublisher() {
   const window = useAtomValue(usageWidgetWindowAtom);
   // Like the refresh worker, wait for a loaded thread list before asking for a usage scan.
   const ready = useAtomValue(refreshableEnvironmentsAtom).length > 0;
-  const { merged, selectedEnvironments, isPending } = useUsage(window, null, ready);
+  const { merged, selectedEnvironments, isPending, isPartial } = useUsage(window, null, ready);
+  const contributing = new Set(merged.contributingEnvironments);
   const readAt = selectedEnvironments.flatMap((environment) =>
-    environment.summary === null ? [] : [Date.parse(environment.summary.readAt)],
+    environment.summary !== null && contributing.has(environment.environmentId)
+      ? [Date.parse(environment.summary.readAt)]
+      : [],
   );
   // Usage re-derives on every presentation change; publishing only on new content spares WidgetKit reloads.
   const snapshot = JSON.stringify(
@@ -47,7 +50,7 @@ function UsageSpendingPublisher() {
   const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes spending and theme to the native home screen widgets
   useEffect(() => {
-    if (!catalog.isReady || !appearanceReady || isPending) return;
+    if (!catalog.isReady || !appearanceReady || isPending || isPartial) return;
     void Promise.resolve()
       .then(() =>
         publishUsageSpending({
@@ -62,6 +65,7 @@ function UsageSpendingPublisher() {
     catalog.isReady,
     appearanceReady,
     isPending,
+    isPartial,
     snapshot,
     themeMode,
     themeVariablesByAppearance,

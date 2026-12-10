@@ -168,7 +168,7 @@ function heatmapSummary(
   locale: string,
   resolve: MessageResolver,
 ): UsageHeatmapSummary {
-  const calendar = buildUsageCalendar(days, costs);
+  const calendar = buildUsageCalendar(days, costs, locale);
   const lead = calendar.weeks[0]?.findIndex((cell) => cell !== null) ?? 0;
   const total = sum(costs);
   const { peak } = calendar;

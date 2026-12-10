@@ -89,6 +89,12 @@ describe("usage calendar", () => {
       { week: 8, label: "Oct" },
       { week: 12, label: "Nov" },
     ]);
+    expect(buildUsageCalendar(quarter, [], "fr-FR").months.map((month) => month.label)).toEqual([
+      "août",
+      "sept.",
+      "oct.",
+      "nov.",
+    ]);
   });
 
   it("buckets nonzero days into quartile levels and keeps zero days at level 0", () => {
