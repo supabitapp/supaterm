@@ -62,6 +62,7 @@ export function ProviderStartingIcon(props: {
       acpRegistryIconUrl={presentation?.acpRegistryIconUrl}
       className="z-auto"
       iconClassName="size-4"
+      monochrome
     />
   );
 }

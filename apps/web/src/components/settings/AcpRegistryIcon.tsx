@@ -8,6 +8,7 @@ import {
 } from "@supaterm/contracts";
 
 import { cn } from "../../lib/utils";
+import { CurrentColorFilter } from "../CurrentColorFilter";
 import { ACPRegistryIcon } from "../Icons";
 
 const ACP_REGISTRY_ICON_CACHE = "supaterm-acp-registry-icons-v1";
@@ -129,14 +130,7 @@ export function AcpRegistryAgentIcon({
     >
       {/* Recolor alpha because external images cannot inherit currentColor; local SVG filters work despite
        * CDN mask CORS restrictions. */}
-      <svg aria-hidden className="pointer-events-none absolute size-0" focusable="false">
-        <defs>
-          <filter id={colorFilterId} colorInterpolationFilters="sRGB">
-            <feFlood floodColor="currentColor" />
-            <feComposite in2="SourceAlpha" operator="in" />
-          </filter>
-        </defs>
-      </svg>
+      <CurrentColorFilter id={colorFilterId} />
       {status !== "loaded" ? (
         <ACPRegistryIcon
           className={cn("size-4", fallbackClassName)}
