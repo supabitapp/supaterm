@@ -1,4 +1,5 @@
 import {
+  DEFAULT_IROH_RELAY_URL,
   DEFAULT_SERVER_SETTINGS,
   type ManagedPolicyDocument,
   type RelayHostStatus,
@@ -17,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as IrohHost from "../iroh/IrohHost.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import * as RelayAccess from "./RelayAccess.ts";
@@ -58,7 +60,25 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
         secrets.delete(name);
       }),
   });
+  const irohRuns = yield* Queue.unbounded<{
+    readonly relayUrl: string;
+    readonly report: (event: IrohHost.IrohHostEvent) => Effect.Effect<void>;
+    readonly stopped: Promise<void>;
+  }>();
+  const layerIroh = Layer.succeed(
+    IrohHost.IrohHost,
+    IrohHost.IrohHost.of({
+      run: ({ relayUrl, report }) =>
+        Effect.gen(function* () {
+          const stopped = Promise.withResolvers<void>();
+          yield* Queue.offer(irohRuns, { relayUrl, report, stopped: stopped.promise });
+          return yield* Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(stopped.resolve)));
+        }),
+      offerPairing: () => Effect.die("unused"),
+    }),
+  );
   const layer = RelayAccess.layer.pipe(
+    Layer.provide(layerIroh),
     Layer.provide(RelayIdentity.layer.pipe(Layer.provide(layerSecrets))),
     Layer.provide(
       Layer.mock(ServerSettingsService.ServerSettingsService, {
@@ -78,7 +98,7 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
     SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, publicRelayUrl })).pipe(
       Effect.flatMap((value) => PubSub.publish(changes, value)),
     );
-  return { settings, secrets, layer, setEnabled, setRelayUrl };
+  return { settings, secrets, layer, setEnabled, setRelayUrl, irohRuns };
 });
 const fixture = makeFixture();
 const awaitState = (service: RelayAccess.RelayAccess["Service"], state: RelayHostStatus["state"]) =>
@@ -160,6 +180,65 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
     yield* run;
     expect(startRelayTransport).toHaveBeenCalledTimes(4);
     expect(stopped).toHaveBeenCalledTimes(4);
+  }),
+);
+
+it.effect("advertises the new transport only while the host answers on it", () =>
+  Effect.gen(function* () {
+    const test = yield* fixture;
+    test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+    const stopped = vi.fn();
+    startRelayTransport.mockReturnValue(stopped);
+    yield* Effect.gen(function* () {
+      const service = yield* RelayAccess.RelayAccess;
+      yield* service.start;
+      const run = yield* Queue.take(test.irohRuns);
+      expect(run.relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+      const { relayEndpoint } = yield* service.advertisement;
+      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+
+      yield* run.report({ _tag: "Relay", connected: true });
+      yield* run.report({ _tag: "DirectAddrs", addrs: ["192.168.1.20:3773"] });
+      expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+      expect(yield* service.irohEndpoint).toEqual({
+        address: relayEndpoint,
+        addrs: ["192.168.1.20:3773"],
+      });
+      startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
+      yield* awaitState(service, "registered");
+      expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+
+      yield* run.report({ _tag: "Stopped" });
+      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+      expect(yield* service.irohEndpoint).toBeNull();
+
+      yield* run.report({ _tag: "Relay", connected: true });
+      yield* run.report({ _tag: "Duplicate" });
+      yield* awaitState(service, "superseded");
+      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+      expect(stopped).toHaveBeenCalledTimes(1);
+      yield* Effect.promise(() => run.stopped);
+    }).pipe(Effect.provide(test.layer), Effect.scoped);
+  }),
+);
+
+it.effect("leaves a host that names its own legacy relay off the default new relay", () =>
+  Effect.gen(function* () {
+    const test = yield* fixture;
+    test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+    startRelayTransport.mockReturnValue(vi.fn());
+    yield* SubscriptionRef.update(test.settings, (value) => ({
+      ...value,
+      publicRelayUrl: "wss://relay.example",
+    }));
+    yield* Effect.gen(function* () {
+      const service = yield* RelayAccess.RelayAccess;
+      yield* service.start;
+      yield* awaitState(service, "connecting");
+      expect(yield* Queue.size(test.irohRuns)).toBe(0);
+      yield* test.setRelayUrl("wss://relay.supaterm.com");
+      expect((yield* Queue.take(test.irohRuns)).relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+    }).pipe(Effect.provide(test.layer), Effect.scoped);
   }),
 );
 

@@ -5,6 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as ServerConfig from "../config.ts";
 import * as IrohHelper from "./IrohHelper.ts";
 import * as IrohIngress from "./IrohIngress.ts";
 
@@ -30,7 +31,6 @@ export class IrohHost extends Context.Service<
     readonly run: (input: {
       readonly secret: Uint8Array;
       readonly relayUrl: string;
-      readonly port: number;
       readonly report: (event: IrohHostEvent) => Effect.Effect<void>;
     }) => Effect.Effect<void>;
     readonly offerPairing: (
@@ -40,6 +40,7 @@ export class IrohHost extends Context.Service<
 >()("supaterm/iroh/IrohHost") {}
 
 const make = Effect.gen(function* () {
+  const config = yield* ServerConfig.ServerConfig;
   const helper = yield* IrohHelper.IrohHelper;
   const ingress = yield* IrohIngress.IrohIngress;
 
@@ -62,7 +63,7 @@ const make = Effect.gen(function* () {
             secretKey: Buffer.from(input.secret).toString("hex"),
             relayUrl: input.relayUrl,
             ingress: endpoint,
-            bindPort: input.port,
+            bindPort: config.port,
           },
           {
             onRelay: (state) =>

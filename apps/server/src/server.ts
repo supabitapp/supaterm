@@ -169,6 +169,9 @@ import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as DirectTunnelHttp from "./relay/DirectTunnelHttp.ts";
 import * as RelayHttp from "./relay/RelayHttp.ts";
+import * as IrohHelper from "./iroh/IrohHelper.ts";
+import * as IrohHost from "./iroh/IrohHost.ts";
+import * as IrohIngress from "./iroh/IrohIngress.ts";
 import * as RelayIdentity from "./relay/RelayIdentity.ts";
 import * as RelayIngress from "./relay/RelayIngress.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
@@ -352,6 +355,7 @@ const layerHttpServer = Layer.unwrap(
       },
     ).pipe(
       Layer.provideMerge(RelayIngress.layerFromServer(server)),
+      Layer.provideMerge(IrohIngress.layerFromServer(server)),
       Layer.provideMerge(TailnetIngress.layerFromServer(server)),
       Layer.merge(layerSpawner),
       Layer.merge(layerFileSystem),
@@ -537,6 +541,7 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
 // One identity instance, so a direct tunnel advertisement sees the identity that
 // Encrypted Relay creates when it is first turned on.
 const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
+  Layer.provide(IrohHost.layer.pipe(Layer.provide(IrohHelper.layer))),
   Layer.provideMerge(TailnetNode.layer),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
