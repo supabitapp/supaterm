@@ -36,10 +36,7 @@ function UsageSpendingPublisher() {
     null,
     useAtomValue(environmentsSettledAtom),
   );
-  const readAt = usageReadAt(
-    selectedEnvironments,
-    merged.contractMismatches.map((mismatch) => mismatch.environmentId),
-  );
+  const readAt = usageReadAt(selectedEnvironments, merged);
   const publishable = readAt !== null;
   // Usage re-derives on every presentation change; publishing only on new content spares WidgetKit reloads.
   const snapshot = JSON.stringify(

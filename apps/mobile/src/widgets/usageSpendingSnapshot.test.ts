@@ -120,7 +120,7 @@ describe("buildUsageSpendingSnapshot", () => {
 describe("usageReadAt", () => {
   const environment = (
     id: string,
-    state: { connected: boolean; readAt?: string; error?: string },
+    state: { connected: boolean; readAt?: string; spent?: boolean },
   ): EnvironmentUsageStatus => ({
     environmentId: EnvironmentId.make(id),
     label: id,
@@ -128,19 +128,31 @@ describe("usageReadAt", () => {
     isConnected: state.connected,
     canReadDiagnostics: true,
     accessRequests: [],
-    error: state.error ?? null,
-    summary: state.readAt === undefined ? null : ({ readAt: state.readAt } as UsageSummary),
+    error: null,
+    summary:
+      state.readAt === undefined
+        ? null
+        : ({ readAt: state.readAt, buckets: state.spent ? [{}] : [] } as unknown as UsageSummary),
+  });
+  const merged = (contributing: string[] = [], incompatible: string[] = []) => ({
+    contributingEnvironments: contributing.map((id) => EnvironmentId.make(id)),
+    contractMismatches: incompatible.map((id) => ({
+      environmentId: EnvironmentId.make(id),
+      direction: "serverBehind" as const,
+      contractVersion: 1,
+    })),
   });
   const readAt = "2026-12-06T15:00:00.000Z";
+  const earlier = "2026-12-06T09:00:00.000Z";
 
   it("waits while a connected environment has not reported", () => {
     expect(
       usageReadAt(
         [
-          environment("fast", { connected: true, readAt }),
+          environment("fast", { connected: true, readAt, spent: true }),
           environment("slow", { connected: true }),
         ],
-        [],
+        merged(["fast"]),
       ),
     ).toBeNull();
   });
@@ -149,25 +161,37 @@ describe("usageReadAt", () => {
     expect(
       usageReadAt(
         [
-          environment("fast", { connected: true, readAt }),
+          environment("fast", { connected: true, readAt, spent: true }),
           environment("asleep", { connected: false }),
         ],
-        [],
+        merged(["fast"]),
       ),
     ).toEqual([Date.parse(readAt)]);
   });
 
   it("publishes a host that spent nothing", () => {
-    expect(usageReadAt([environment("idle", { connected: true, readAt })], [])).toEqual([
+    expect(usageReadAt([environment("idle", { connected: true, readAt })], merged())).toEqual([
       Date.parse(readAt),
     ]);
   });
 
+  it("does not date the totals by a scan the merge dropped as a duplicate", () => {
+    expect(
+      usageReadAt(
+        [
+          environment("fresh", { connected: true, readAt, spent: true }),
+          environment("duplicate", { connected: true, readAt: earlier, spent: true }),
+        ],
+        merged(["fresh"]),
+      ),
+    ).toEqual([Date.parse(readAt)]);
+  });
+
   it("keeps the last totals when nothing compatible reported", () => {
     expect(
-      usageReadAt([environment("old", { connected: true, readAt })], [EnvironmentId.make("old")]),
+      usageReadAt([environment("old", { connected: true, readAt })], merged([], ["old"])),
     ).toBeNull();
-    expect(usageReadAt([environment("asleep", { connected: false })], [])).toBeNull();
-    expect(usageReadAt([], [])).toEqual([]);
+    expect(usageReadAt([environment("asleep", { connected: false })], merged())).toBeNull();
+    expect(usageReadAt([], merged())).toEqual([]);
   });
 });

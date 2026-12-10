@@ -1,6 +1,6 @@
-import type { EnvironmentId, UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts";
 import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
-import type { DailyTotals } from "@supaterm/shared/usageMerge";
+import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
 import { msg } from "gt-react-native";
 
 import { PROVIDER_LABEL, providerColors } from "../features/usage/providerColors";
@@ -245,7 +245,7 @@ export function buildUsageSpendingSnapshot({
  */
 export function usageReadAt(
   environments: readonly EnvironmentUsageStatus[],
-  incompatible: readonly EnvironmentId[],
+  merged: Pick<MergedUsage, "contractMismatches" | "contributingEnvironments">,
 ): number[] | null {
   if (
     environments.some(
@@ -255,12 +255,18 @@ export function usageReadAt(
   ) {
     return null;
   }
-  const readAt = environments.flatMap((environment) =>
-    environment.summary !== null && !incompatible.includes(environment.environmentId)
-      ? [Date.parse(environment.summary.readAt)]
+  const incompatible = new Set(merged.contractMismatches.map((mismatch) => mismatch.environmentId));
+  const contributing = new Set(merged.contributingEnvironments);
+  const reported = environments.flatMap((environment) =>
+    environment.summary !== null && !incompatible.has(environment.environmentId)
+      ? [{ id: environment.environmentId, summary: environment.summary }]
       : [],
   );
-  return readAt.length > 0 || environments.length === 0 ? readAt : null;
+  if (reported.length === 0 && environments.length > 0) return null;
+  // A scan the merge dropped as a duplicate does not date the totals; one that found no spend does.
+  return reported.flatMap(({ id, summary }) =>
+    contributing.has(id) || summary.buckets.length === 0 ? [Date.parse(summary.readAt)] : [],
+  );
 }
 
 export function usageSpendingTimeline(snapshot: UsageSpendingSnapshot, now: number) {
