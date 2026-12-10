@@ -38,6 +38,7 @@ const SETTABLE_SETTINGS = {
   },
   publicRelayEnabled: BOOLEAN_SETTING,
   publicRelayUrl: { kind: "string", expected: "a ws:// or wss:// URL" },
+  irohRelayUrl: { kind: "string", expected: 'an http:// or https:// URL, or "" for the default' },
   responseStreamingMode: { kind: "string", expected: ResponseStreamingMode.literals.join(" | ") },
   enableProviderUpdateChecks: BOOLEAN_SETTING,
   nextPromptSuggestionsEnabled: BOOLEAN_SETTING,

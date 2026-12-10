@@ -60,7 +60,7 @@ export function effectiveIrohRelayUrl(settings: {
   readonly publicRelayUrl: string;
   readonly irohRelayUrl?: string | undefined;
 }): string | null {
-  if (settings.irohRelayUrl !== undefined) return normalizeIrohRelayUrl(settings.irohRelayUrl);
+  if (settings.irohRelayUrl) return normalizeIrohRelayUrl(settings.irohRelayUrl);
   return normalizeRelayServerUrl(settings.publicRelayUrl) === DEFAULT_PUBLIC_RELAY_URL
     ? DEFAULT_IROH_RELAY_URL
     : null;

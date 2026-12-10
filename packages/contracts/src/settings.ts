@@ -62,7 +62,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import { DEFAULT_PUBLIC_RELAY_URL, RelayServerUrl } from "./relay.ts";
+import { DEFAULT_PUBLIC_RELAY_URL, IrohRelayUrl, RelayServerUrl } from "./relay.ts";
 import {
   CloudSpeechModelId,
   SpeechAcceleration,
@@ -1304,6 +1304,8 @@ export const ServerSettings = Schema.Struct({
   publicRelayUrl: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PUBLIC_RELAY_URL)),
   ),
+  /** The relay for the new transport. Empty means the default one, unless the legacy relay is custom. */
+  irohRelayUrl: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   providerModelPreferences: ProviderModelPreferences.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -1859,6 +1861,7 @@ export const ServerSettingsPatch = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   publicRelayEnabled: Schema.optionalKey(Schema.Boolean),
   publicRelayUrl: Schema.optionalKey(RelayServerUrl),
+  irohRelayUrl: Schema.optionalKey(Schema.Union([Schema.Literal(""), IrohRelayUrl])),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

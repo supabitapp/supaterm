@@ -38,6 +38,11 @@ it.each([
     expected: "https://iroh.example/",
   },
   {
+    name: "an empty new relay URL means the host has not named one",
+    settings: { publicRelayUrl: "wss://relay.example", irohRelayUrl: "" },
+    expected: null,
+  },
+  {
     name: "a new relay URL that does not parse turns the transport off",
     settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL, irohRelayUrl: "nope" },
     expected: null,

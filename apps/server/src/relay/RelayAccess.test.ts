@@ -98,7 +98,11 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
     SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, publicRelayUrl })).pipe(
       Effect.flatMap((value) => PubSub.publish(changes, value)),
     );
-  return { settings, secrets, layer, setEnabled, setRelayUrl, irohRuns };
+  const setIrohRelayUrl = (irohRelayUrl: string) =>
+    SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, irohRelayUrl })).pipe(
+      Effect.flatMap((value) => PubSub.publish(changes, value)),
+    );
+  return { settings, secrets, layer, setEnabled, setRelayUrl, setIrohRelayUrl, irohRuns };
 });
 const fixture = makeFixture();
 const awaitState = (service: RelayAccess.RelayAccess["Service"], state: RelayHostStatus["state"]) =>
@@ -222,24 +226,31 @@ it.effect("advertises the new transport only while the host answers on it", () =
   }),
 );
 
-it.effect("leaves a host that names its own legacy relay off the default new relay", () =>
-  Effect.gen(function* () {
-    const test = yield* fixture;
-    test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
-    startRelayTransport.mockReturnValue(vi.fn());
-    yield* SubscriptionRef.update(test.settings, (value) => ({
-      ...value,
-      publicRelayUrl: "wss://relay.example",
-    }));
-    yield* Effect.gen(function* () {
-      const service = yield* RelayAccess.RelayAccess;
-      yield* service.start;
-      yield* awaitState(service, "connecting");
-      expect(yield* Queue.size(test.irohRuns)).toBe(0);
-      yield* test.setRelayUrl("wss://relay.supaterm.com");
-      expect((yield* Queue.take(test.irohRuns)).relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
-    }).pipe(Effect.provide(test.layer), Effect.scoped);
-  }),
+it.effect(
+  "leaves a host that names its own legacy relay off the new transport until it names a relay for it",
+  () =>
+    Effect.gen(function* () {
+      const test = yield* fixture;
+      test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+      startRelayTransport.mockReturnValue(vi.fn());
+      yield* SubscriptionRef.update(test.settings, (value) => ({
+        ...value,
+        publicRelayUrl: "wss://relay.example",
+      }));
+      yield* Effect.gen(function* () {
+        const service = yield* RelayAccess.RelayAccess;
+        yield* service.start;
+        yield* awaitState(service, "connecting");
+        expect(yield* Queue.size(test.irohRuns)).toBe(0);
+        yield* test.setIrohRelayUrl("https://iroh.example");
+        const own = yield* Queue.take(test.irohRuns);
+        expect(own.relayUrl).toBe("https://iroh.example/");
+        yield* test.setIrohRelayUrl("");
+        yield* Effect.promise(() => own.stopped);
+        yield* test.setRelayUrl("wss://relay.supaterm.com");
+        expect((yield* Queue.take(test.irohRuns)).relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+      }).pipe(Effect.provide(test.layer), Effect.scoped);
+    }),
 );
 
 it.effect("fails preparation when disabled and ignores callbacks from the old transport", () =>
