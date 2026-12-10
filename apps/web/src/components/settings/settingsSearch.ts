@@ -1302,21 +1302,11 @@ const SETTINGS_SEARCH_ITEMS = [
     localBackendManagementOnly: true,
   },
   {
-    id: "built-in-tailscale",
-    title: msg("Built-in Tailscale"),
-    to: "/settings/access",
-    searchTerms: [
-      msg(
-        "tailscale tailnet magicdns ts.net https certificate remote vpn serve over tailscale sign in sign out limit access machine name key expiry approve",
-      ),
-    ],
-  },
-  {
     id: "tailscale-https",
-    title: msg("Tailscale app HTTPS"),
+    title: msg("Tailscale HTTPS"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("tailscale serve magicdns endpoint remote secure network older")],
+    searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
   },

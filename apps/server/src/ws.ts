@@ -1,5 +1,4 @@
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import { OrchestrationDispatchCommandError } from "@supaterm/contracts";
@@ -382,7 +381,7 @@ export const withLateConfig = <E, R>(
   launcher: EditorDiscovery,
   tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
   remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
-  directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve" | "changes">,
+  directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
   options?: { readonly discoveryDeltas?: boolean },
@@ -441,10 +440,10 @@ export const withLateConfig = <E, R>(
     Stream.map((targets) => ({ type: "remoteOpenTargetsResolved" as const, targets })),
   );
 
-  const lateDirectEndpoints = Stream.concat(
-    Stream.fromEffect(directEndpoints.resolve()).pipe(Stream.catchCause(() => Stream.empty)),
-    directEndpoints.changes,
-  ).pipe(Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })));
+  const lateDirectEndpoints = Stream.fromEffect(directEndpoints.resolve()).pipe(
+    Stream.catchCause(() => Stream.empty),
+    Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
+  );
 
   // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
   const lateScratchRoot =
@@ -1992,7 +1991,6 @@ export const layerWsRpc = (
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
       const relayAccess = yield* RelayAccess.RelayAccess;
-      const tailnetNode = yield* TailnetNode.TailnetNode;
       const directTunnel = yield* DirectTunnel.DirectTunnel;
       const rpcClientIds = yield* Ref.make(new Set<RpcClientId>());
       yield* Effect.addFinalizer(() =>
@@ -4214,7 +4212,7 @@ export const layerWsRpc = (
                 },
                 directTunnel.advertisements,
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
-                { resolve: () => directDiscovery.settled, changes: directEndpoints.changes },
+                { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
                 { discoveryDeltas: input.discoveryDeltas === true },
@@ -4312,9 +4310,6 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.subscribeRelayStatus]: (_input) => relayAccess.status,
         [WS_METHODS.prepareRelay]: (_input) => relayAccess.prepare,
-        [WS_METHODS.subscribeTailnetStatus]: (_input) => tailnetNode.changes,
-        [WS_METHODS.tailnetLogin]: (_input) => tailnetNode.login,
-        [WS_METHODS.tailnetLogout]: (_input) => tailnetNode.logout,
         [WS_METHODS.subscribeResourceTelemetry]: (_input) =>
           Stream.unwrap(
             Effect.map(resourceTelemetry.subscribe, ({ latest, changes }) =>

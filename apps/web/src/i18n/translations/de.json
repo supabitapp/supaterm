@@ -3440,95 +3440,6 @@
   "db435cff553147fd": "Versionskontrollaktion wird ausgeführt",
   "958ec4f90d68fdc9": "Die Versionskontrollaktion ist fehlgeschlagen.",
   "826ca2fdfddfd546": [["hook"], " wird ausgeführt..."],
-  "131cefea39903ca5": "Wird für die Tailscale-Adresse verwendet. Bei aktiviertem HTTPS erscheint der Name in öffentlichen Zertifikatsprotokollen.",
-  "43a04a59055341a3": "Jedes Gerät, das die Zugriffsregeln deines Tailnets erlauben, kann sich verbinden.",
-  "b19118ec4c3f2c60": "Nur Geräte, die beim Tailscale-Konto dieses Rechners angemeldet sind, können sich verbinden.",
-  "3cf52c8e953d8282": [
-    "Nur Geräte, die als ",
-    ["login"],
-    " angemeldet sind, können sich verbinden."
-  ],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem weiteren Konto angemeldet sind, können sich verbinden.",
-        "other": [
-          "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem weiteren Konto angemeldet sind, können sich verbinden."
-        ],
-        "other": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Angemeldet als ", ["login"]],
-  "19b12c745ca2e167": ["Getaggt mit ", ["tags"]],
-  "cc9a6bf28149c4a2": "Anmeldung abgelaufen. Melde dich erneut an.",
-  "168dd7466d9048ef": "Die Anmeldung läuft innerhalb eines Tages ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tag ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ],
-        "other": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tagen ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "HTTPS-Zertifikat wird abgerufen…",
-  "355b026bcf2ce590": "HTTPS-Zertifikate sind für dieses Tailnet deaktiviert.",
-  "c1873780c36e7810": "HTTPS-Zertifikat konnte nicht abgerufen werden.",
-  "a01c4c4fcdde923f": ["HTTPS-Zertifikat konnte nicht abgerufen werden. ", ["error"]],
-  "5d40a856e76af325": "Integriertes Tailscale wird auf diesem System nicht unterstützt.",
-  "252eca8ac1604c4b": "Integriertes Tailscale ist in diesem Build nicht enthalten.",
-  "43453b69cf373ff5": "Die Richtlinie deiner Organisation erlaubt kein integriertes Tailscale.",
-  "484cfded6eec9632": "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App.",
-  "6d5b2fe91abb057f": [
-    "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App, über den Steuerungsserver unter ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Tailscale wird geprüft…",
-  "2972f2817ea47c52": "Verbinde…",
-  "28d35ea546152627": ["Tritt deinem Tailnet als ", ["hostname"], " bei."],
-  "2da10feda785e931": "Nicht angemeldet",
-  "af6dc096a2a499a5": "Melde dich mit dem Tailscale-Konto an, dem dieser Rechner gehören soll.",
-  "d6cc08524015978e": "Wartet auf Genehmigung",
-  "dbe8f510ff99eb6d": "Ein Tailnet-Admin muss diesen Rechner in Tailscale genehmigen.",
-  "af046d049cf42e63": "In Tailscale genehmigen",
-  "411f446b6dc15e5a": "Tailscale gestoppt",
-  "1b6b2b6439898301": [["message"], " Neuer Versuch in Kürze."],
-  "36f396c04444d931": "Bei Tailscale angemeldet",
-  "e11702bf22d5f266": "Schlüsselablauf in Tailscale deaktivieren",
   "693b52d94887fcc3": "Für die Spracheingabe ist Mikrofonzugriff erforderlich. Erlaube den Zugriff in den Browser- oder Systemeinstellungen und versuche es erneut.",
   "32797e6594b78e39": "Die Sprachtranskription wird noch abgeschlossen. Versuche es gleich noch einmal.",
   "e0296e22375fb2af": "Die Sprachtranskription ist für diese Sprache nicht verfügbar.",
@@ -6366,11 +6277,6 @@
   "69154433587763c0": "Keine passenden Aktionen.",
   "90c3a382ecefa0ce": "Keine passenden Befehle, Projekte oder Threads.",
   "55d9530a0a1374e0": ["Einstellungen · ", ["section"]],
-  "a61cc33b8549a7fd": "Die Zwischenablage-API ist beim Kopieren der Tailscale-Adresse nicht verfügbar.",
-  "e592451625185cfe": "Die Tailscale-Adresse konnte nicht in die Zwischenablage kopiert werden.",
-  "66a59fadce04aa07": "Integriertes Tailscale einrichten",
-  "ee3eb9e6a6de2cdb": "Tailscale-Adresse kopieren",
-  "62505d9c7563d2bb": "Integriertes Tailscale deaktivieren",
   "0462710704f77d56": "System",
   "4aba6b8ab9dc0484": "Hell",
   "cfa1cbe98de1978a": "Dunkel",
@@ -7403,11 +7309,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "Integriertes Tailscale braucht deine Anmeldung",
-  "e06704f85c607daa": [["machine"], " ist nicht in deinem Tailnet, bis du dich anmeldest."],
-  "bcc010f511c1b212": [["machine"], " in Tailscale genehmigen"],
-  "b26f0426e3b5b10b": "Sobald ein Tailnet-Admin zustimmt, können andere Geräte darauf zugreifen.",
-  "4fd503109750d0b8": "Integriertes Tailscale gestoppt",
   "d1b8dfbb0e55b996": "Terminalgröße ändern",
   "4f55be1fe16f685e": "Auf einem anderen Rechner, daher kann der Agent dieses Rechners es nicht lesen. Entferne es oder wechsle zum Senden zurück.",
   "287aa63eb28478c2": "Thread nicht mehr verfügbar",
@@ -12695,29 +12596,23 @@
   "840e06ffdd3fa9cf": "Kopplungslink",
   "2967736a89b0b62a": "Brauchst du einen Kopplungslink?",
   "e4e356c9ab4b3206": "Auf dem Computer mit deinem Code:",
-  "f5f9340a96ecd2ec": [
-    "Starte dort Supaterm oder führe ",
+  "4f5fd40a778ea875": [
+    "Starte dort zuerst Supaterm oder führe ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " aus, schalte dann integriertes Tailscale mit ",
+    " aus. ",
     {
       "t": "code",
       "i": 2,
-      "c": "supaterm tailscale on"
+      "c": "--tailscale"
     },
-    " ein und melde dich mit ",
+    " richtet über die Tailscale-App auf diesem Computer eine HTTPS-Adresse ein. Weitere Kopplungswege zeigt ",
     {
       "t": "code",
       "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    " an. Weitere Kopplungswege zeigt ",
-    {
-      "t": "code",
-      "i": 4,
       "c": "supaterm pair --help"
     },
     "."
@@ -15418,33 +15313,6 @@
     },
     " fehlgeschlagen"
   ],
-  "1c01718fc8c3102f": "Gib einen Rechnernamen ein.",
-  "2c502c832301720e": "Verwende bis zu 63 Kleinbuchstaben, Ziffern und Bindestriche, beginnend und endend mit einem Buchstaben oder einer Ziffer.",
-  "097f6d1d9774d7e2": "Tailscale-Adresse konnte nicht kopiert werden",
-  "69e850bc8495df77": "Die Tailscale-Anmeldung konnte nicht gestartet werden. Versuche es erneut.",
-  "39fb143e9f7bf0c4": "Tailscale hat einen Anmeldelink zurückgegeben, der keine Webadresse ist.",
-  "a6c08131d92eca17": "Die Tailscale-Anmeldeseite konnte nicht geöffnet werden.",
-  "a5b3012ef44108d3": "Von Tailscale abmelden?\nDieser Rechner verlässt dein Tailnet. Geräte, die seine Tailscale-Adresse verwenden, verlieren den Zugriff, bis du dich erneut anmeldest.",
-  "8dc452b8a4b7e1bd": "Abmeldung von Tailscale fehlgeschlagen",
-  "5d047ae09301946e": "Tailscale wird geöffnet…",
-  "ac874acde58780a4": "Anmelden…",
-  "84bec377cba08727": "Über Tailscale bereitstellen",
-  "05a2e4113c4eef54": "Über integriertes Tailscale bereitstellen",
-  "89d36bf2b54a408b": "Adresse",
-  "7fe54dd8bc668354": "Zugriff auf dein Tailscale-Konto beschränken",
-  "8e01195f42f8c543": [["login"], " entfernen"],
-  "8ab686b0701fe032": [
-    "Diesen Rechner in ",
-    ["next"],
-    " umbenennen?\nIntegriertes Tailscale startet mit einer neuen Adresse neu. Gespeicherte Routen, die ",
-    ["value"],
-    " verwenden, funktionieren nicht mehr."
-  ],
-  "d9b307729a2ddeaf": "Rechnername",
-  "8ff72613e2fd6d07": "Tailscale-Rechnername",
-  "1d3935102f67b5c4": "Abmelden…",
-  "1fa7d6aff72985d2": "Schließe die Anmeldung in deinem Browser ab. Diese Seite aktualisiert sich von selbst.",
-  "2564ad7209e769ba": "Aktiviere sie in Tailscale",
   "cfbbe439fd61d6dd": "Zu verbindendes ChatGPT-Konto",
   "b0f535667fb1e651": "ChatGPT neu verbinden",
   "0060cf3253f851c6": "Melde dich bei OpenAI mit dem Konto an, das du hier wählst.",
@@ -15668,9 +15536,7 @@
   "23f769dd2971059d": "Jetzt erneut versuchen",
   "0d67a123a8dd869d": "Diagnosedaten kopieren",
   "6d8afa770f773281": "Direkte Route hinzufügen",
-  "50551f3fb177e730": "Integriertes Tailscale",
-  "697954b34261c8b4": "Erreichbar von Geräten im selben Tailnet.",
-  "ff3137377a6bfa93": "Ältere Option. Nutzt die Tailscale-App auf diesem Rechner, um dieses Backend unter einer MagicDNS-HTTPS-URL bereitzustellen.",
+  "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
   "38cc679082d85ede": "Tailscale HTTPS ist nicht verfügbar. Prüfe, ob Tailscale läuft und sein Befehl funktioniert, und starte dann Supaterm neu.",
   "7435b85fbb6eabfe": ["Update ", ["version"], " wird heruntergeladen"],
   "ebe3d7c09c1fc470": ["Update ", ["version"], " heruntergeladen"],
@@ -15983,6 +15849,7 @@
   "98ad492cf7de6f11": "Entfernte Rechner mit Simulatoren oder Emulatoren, per SSH erreichbar.",
   "70980e627b153a5c": "Keine Gerätehosts",
   "b755b94fc0dfe47d": "Verbindung wird geprüft…",
+  "2972f2817ea47c52": "Verbinde…",
   "bee7c0fd09934c8f": "Verbindungen werden geprüft",
   "99ca190864cd79b2": "Verbindung nicht geprüft",
   "d6d0656ed6bf356d": "Verbindungen werden geprüft…",
@@ -17667,6 +17534,7 @@
   "add9fe899cdbb545": "Verbinde dich mit dieser Umgebung, um sie umzubenennen.",
   "d734ec025f671cd8": "Aktualisiere Supaterm in dieser Umgebung, um sie umzubenennen.",
   "700b92882aab335d": "Umgebung konnte nicht umbenannt werden.",
+  "d9b307729a2ddeaf": "Rechnername",
   "7a5b4572ef7aeae7": "Umgebung umbenennen",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " Min."],
@@ -19591,9 +19459,8 @@
   "071a5e1661e08bcc": "remote ende-zu-ende-verschlüsselt tunnel kopplung begleit-app",
   "58a065da212cdd50": "Netzwerkzugriff",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https zertifikat remote vpn serve über tailscale bereitstellen anmelden abmelden zugriff beschränken rechnername schlüsselablauf genehmigen integriert",
-  "67bc7e205557a0f3": "HTTPS über die Tailscale-App",
-  "23ff53285542f0ef": "tailscale serve magicdns endpunkt remote sicher netzwerk älter",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns endpunkt remote sicher netzwerk",
   "da569a02e37e8e7a": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externe Agenten chatgpt claude codex gehostet Bot oauth Server Adresse kopieren",
@@ -20761,6 +20628,7 @@
   "7f9c23dc74e9ee87": "Inaktiv",
   "eb46582feb985e3c": "Arbeitet",
   "7841eb6719285ed3": "Ungelesen",
+  "d6cc08524015978e": "Wartet auf Genehmigung",
   "bd04d5c8f0addf99": "Wartet auf deine Antwort",
   "b78dcc05f338ee4c": "Fehler",
   "ced63b45ce2a86b3": "Thread nicht verfügbar",

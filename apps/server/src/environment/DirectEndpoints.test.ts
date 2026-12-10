@@ -30,7 +30,6 @@ vi.mock("node:os", async (importOriginal) => {
 import * as ServerConfig from "../config.ts";
 import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
-import * as TailnetNode from "../tailnet/TailnetNode.ts";
 import { resolveBoundEndpoints } from "./DirectEndpoints.ts";
 
 const INTERFACES: ReturnType<typeof NodeOS.networkInterfaces> = {
@@ -214,7 +213,7 @@ const serveProbeResponse = (request: HttpClientRequest.HttpClientRequest, status
     new Response(status === 200 ? SUPATERM_DESCRIPTOR_BODY : null, { status }),
   );
 
-const layerServeConfig = (host = "127.0.0.1", tailnet = TailnetNode.layerOff) =>
+const layerServeConfig = (host = "127.0.0.1") =>
   Layer.effect(
     ServerConfig.ServerConfig,
     Effect.map(ServerConfig.ServerConfig, (config) => ({
@@ -227,7 +226,6 @@ const layerServeConfig = (host = "127.0.0.1", tailnet = TailnetNode.layerOff) =>
   ).pipe(
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-direct-" })),
     Layer.provide(NodeServices.layer),
-    Layer.merge(tailnet),
     Layer.merge(
       Layer.succeed(ServerEnvironment.ServerEnvironment, {
         getEnvironmentId: Effect.succeed(EnvironmentId.make("serve-test")),
@@ -397,46 +395,5 @@ describe("DirectEndpoints Tailscale Serve", () => {
         yield* Deferred.succeed(finishOlderResolveBridge, undefined);
         expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);
       }),
-  );
-});
-
-describe("DirectEndpoints built-in Tailscale", () => {
-  const running = (https: "ready" | "provisioning" | "unavailable") =>
-    TailnetNode.layerStatic({
-      state: "running",
-      dnsName: "supaterm-mbp.tail1234.ts.net",
-      addresses: ["100.101.102.103"],
-      owner: { type: "user", login: "alice@example.com", displayName: "Alice" },
-      https,
-      keyExpiry: null,
-      health: [],
-    });
-  const resolveAvailable = (https: "ready" | "provisioning" | "unavailable") =>
-    Effect.flatMap(DirectEndpoints.DirectEndpoints, (service) => service.resolveAvailable()).pipe(
-      Effect.provide(
-        DirectEndpoints.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              layerServeConfig("127.0.0.1", running(https)),
-              NodeFileSystem.layer,
-              layerTailscaleUp,
-              Layer.succeed(
-                HttpClient.HttpClient,
-                HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 502))),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-  effectIt.effect("lists the node's HTTPS name only once its certificate is ready", () =>
-    Effect.gen(function* () {
-      expect(yield* resolveAvailable("ready")).toEqual([
-        { kind: "tailnet", httpBaseUrl: "https://supaterm-mbp.tail1234.ts.net/" },
-      ]);
-      expect(yield* resolveAvailable("provisioning")).toEqual([]);
-      expect(yield* resolveAvailable("unavailable")).toEqual([]);
-    }),
   );
 });

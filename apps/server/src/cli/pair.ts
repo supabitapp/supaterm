@@ -6,7 +6,6 @@
 import {
   type AuthEnvironmentScope,
   AuthStandardClientScopes,
-  AuthAccessReadScope,
   AuthAccessWriteScope,
   EnvironmentHttpApi,
   ExecutionEnvironmentDescriptor,
@@ -383,7 +382,6 @@ const makePairServerConfig = Effect.fn(function* (input: {
     desktopBrowserControlFd: undefined,
     desktopTelemetryControlFd: undefined,
     resourceMonitorPath: undefined,
-    tailnetPath: undefined,
     autoBootstrapProjectFromCwd: false,
     logWebSocketEvents: false,
     tailscaleServeEnabled: false,
@@ -536,32 +534,6 @@ const prepareRelay = Effect.fn("pair.prepareRelay")(function* (
   );
 });
 
-const builtInTailnetBaseUrl = Effect.fn("pair.builtInTailnetBaseUrl")(function* (
-  target: DiscoveredPairTarget,
-  config: ServerConfig.ServerConfig["Service"],
-) {
-  if (target.state.devUrl !== undefined) return Option.none<string>();
-  return yield* Effect.gen(function* () {
-    const auth = yield* EnvironmentAuth.EnvironmentAuth;
-    const client = yield* HttpApiClient.make(EnvironmentHttpApi, { baseUrl: target.state.origin });
-    const status = yield* Effect.acquireUseRelease(
-      auth.issueSession({
-        scopes: [AuthAccessReadScope],
-        ttl: Duration.seconds(30),
-        label: "supaterm pair tailnet lookup",
-      }),
-      (session) => client.tailnet.status({ headers: { authorization: `Bearer ${session.token}` } }),
-      (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore),
-    );
-    return status.state === "running" && status.https === "ready"
-      ? Option.some(`https://${status.dnsName}/`)
-      : Option.none<string>();
-  }).pipe(
-    Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
-    Effect.orElseSucceed(() => Option.none<string>()),
-  );
-});
-
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
@@ -577,7 +549,7 @@ const labelFlag = Flag.String("label").pipe(
 
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDescription(
-    "Pair through the tailnet URL: built-in Tailscale when it is signed in with HTTPS, otherwise Tailscale Serve.",
+    "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
   ),
   Flag.withDefault(false),
 );
@@ -643,24 +615,17 @@ export const pairCommand = Command.make("pair", {
             "so Tailscale Serve cannot be turned on",
           );
         }
-        const builtIn = yield* builtInTailnetBaseUrl(target, config);
-        if (Option.isSome(builtIn)) {
-          pairingBaseUrl = builtIn.value;
-        } else {
-          const resolved = yield* resolveTailscalePairingBase({
-            target,
-            servePort: flags.tailscaleServePort,
-          });
-          pairingBaseUrl = resolved.baseUrl;
-          notes.push(...resolved.notes);
-        }
+        const resolved = yield* resolveTailscalePairingBase({
+          target,
+          servePort: flags.tailscaleServePort,
+        });
+        pairingBaseUrl = resolved.baseUrl;
+        notes.push(...resolved.notes);
       } else {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state);
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
-            target.state.devUrl === undefined
-              ? "This URL is only reachable from this machine. Restart the server with a reachable --host, or turn on built-in Tailscale with `supaterm tailscale on` and re-run with --tailscale."
-              : "This URL is only reachable from this machine. Restart the server with a reachable --host.",
+            "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
           );
         }
         if (target.variant === "dev" && target.state.devUrl === undefined) {

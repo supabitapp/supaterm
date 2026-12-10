@@ -162,16 +162,14 @@ describe("resolveTailscaleHttpsRow", () => {
 
   it("offers setup before Tailscale has reported a MagicDNS name", () => {
     expect(resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: false })).toEqual({
-      description:
-        "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
+      description: "Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.",
       status: null,
     });
   });
 
   it("reports unavailable HTTPS when Serve is on but no MagicDNS name is reported", () => {
     expect(resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: true })).toEqual({
-      description:
-        "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
+      description: "Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.",
       status:
         "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
     });
@@ -207,8 +205,6 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: "remote-reachable", directEndpoints: undefined, expected: true },
     { authPolicy: "loopback-browser", directEndpoints: undefined, expected: false },
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
-    { authPolicy: "desktop-managed-local", directEndpoints: [], expected: false },
-    { authPolicy: "desktop-managed-local", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
   });

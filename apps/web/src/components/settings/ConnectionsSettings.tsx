@@ -36,9 +36,7 @@ import {
   PublicRelaySettings,
   usePublicRelayStatus,
 } from "./PublicRelaySettings";
-import { BuiltInTailscaleSettings } from "./BuiltInTailscaleSettings";
 import { SettingsDisclosure } from "./SettingsDisclosure";
-import { useTailnetView } from "./useTailnetView";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { resolvePairingShareValue } from "./pairingUrls";
@@ -48,7 +46,6 @@ import {
   isWslSettingsRowVisible,
   resolveAccessEnvironmentId,
   resolveLocalVersionStatusLabel,
-  createBuiltInTailnetPairingEndpoint,
   createRelayPairingEndpoint,
   resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
@@ -799,19 +796,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const relayEndpointUrl =
     relayStatus?.state === "registered" ? relayStatus.relayEndpoint : undefined;
   const relayEndpoint = relayEndpointUrl ? createRelayPairingEndpoint(relayEndpointUrl) : null;
-  // Tailscale Serve advertises the same endpoint kind, so the node's own status names its address.
-  const builtInTailnetView = useTailnetView(accessEnvironmentId)?.view;
-  const builtInTailnetUrl =
-    builtInTailnetView?.kind === "running" && builtInTailnetView.https === "ready"
-      ? `https://${builtInTailnetView.dnsName}/`
-      : undefined;
-  const builtInTailnetEndpoint = builtInTailnetUrl
-    ? createBuiltInTailnetPairingEndpoint(builtInTailnetUrl, m)
-    : null;
   const visibleDesktopAdvertisedEndpoints = [
     ...visibleDesktopNetworkAdvertisedEndpoints,
     ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
-    ...(builtInTailnetEndpoint ? [builtInTailnetEndpoint] : []),
     ...(relayEndpoint ? [relayEndpoint] : []),
   ];
   const pairingHints = {
@@ -833,7 +820,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     selectPairingEndpoint(
       [
         ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
-        ...(builtInTailnetEndpoint ? [builtInTailnetEndpoint] : []),
         ...(relayEndpoint ? [relayEndpoint] : []),
       ],
       defaultAdvertisedEndpointKey,
@@ -1467,8 +1453,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               />
             ) : null}
           </SettingsSection>
-
-          {canReadAccess ? <BuiltInTailscaleSettings environmentId={accessEnvironmentId} /> : null}
 
           {canReadAccess || canWriteAccess ? (
             <FoldedSettingsSection

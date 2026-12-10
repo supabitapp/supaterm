@@ -22,9 +22,8 @@ supaterm pair
 ```
 
 The command activates the relay before printing the link. Pass `--no-relay` to
-pair directly, or `--tailscale` to pair through [built-in Tailscale](#built-in-tailscale) or,
-when that is off, [Tailscale app HTTPS](#tailscale-app-https). Run the `supaterm` CLI from the
-same Supaterm release as the server.
+pair directly, or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the
+`supaterm` CLI from the same Supaterm release as the server.
 
 If Encrypted Relay is off, enable it from the terminal before creating the link:
 
@@ -213,73 +212,12 @@ machine even when all are busy and prefers machines with spare capacity. If no u
 resource readings are available, machine preferences determine the selection. A machine
 set to **Manual only** remains excluded. Mobile keeps its manual environment selection.
 
-### Built-in Tailscale
+### Tailscale HTTPS
 
-Supaterm can join your tailnet itself, so the machine running it doesn't need
-the Tailscale app. It appears in your tailnet as its own device, named
-`supaterm-<machine>` unless you choose another name.
-
-1. Open **Settings → Sharing & access → Built-in Tailscale** for the machine you
-   want to reach, check **Machine name**, and turn on **Serve over Tailscale**.
-2. Choose **Sign in…** and sign in with the account the machine should belong to.
-   If your tailnet requires device approval, approve it in the Tailscale admin
-   console.
-3. On your phone or another computer, sign in to the Tailscale app with an account
-   that can reach this machine, then pair it with a pairing link as usual. The
-   **Address** row shows where to find it, such as
-   `https://supaterm-machine.tailnet.ts.net/`.
-
-Devices you connect from still need the Tailscale app. Pairing still decides what
-each device can do; Tailscale only decides who can reach the machine. **Limit
-access to your Tailscale account** is on by default, so only that account can
-reach the machine. Turn it off to let your tailnet's access rules decide. To let
-other accounts in too, add their logins to `tailnet.allowedLogins` in the server's
-`settings.json`; **Limit access** lists them, and you can remove them there.
-
-To use your own control server, such as Headscale, run
-`supaterm tailscale on --control-url <url>`. Run it with `--control-url ""` to go
-back to Tailscale's.
-
-HTTPS needs MagicDNS and HTTPS certificates turned on for your tailnet; see
-[Tailscale's HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates).
-Turning them on publishes the machine's name in public certificate logs. Without
-them, apps paired through the Encrypted Relay can still connect directly over the
-tailnet, but browsers can't.
-
-Tailscale app HTTPS, an older option, is gone. A route it or an older
-`supaterm pair --tailscale` added stays in the Tailscale app until you remove it with
-`tailscale serve reset`.
-
-Turning **Serve over Tailscale** off keeps the sign-in for next time. **Sign out…**
-removes this machine's sign-in. Renaming the machine gives it a new address, so
-routes saved under the old name stop working.
-
-Tailscale signs a machine out when its key expires, every 180 days by default. To
-keep this machine signed in, choose **Turn off key expiry in Tailscale**, find the
-machine on the Machines page, and choose **Disable key expiry**. Only a tailnet
-admin can do that. Supaterm also tells you when built-in Tailscale needs you to
-sign in, is waiting for an admin to approve the machine, or has stopped. It shows
-the alert in the app, and as a system notification too when notifications are on
-for threads.
-
-On a machine with a [managed policy](./managed-policy.md#clients-and-the-encrypted-relay),
-built-in Tailscale runs only when the policy allows remote clients, and the policy
-can lock any of these settings.
-
-From a terminal:
-
-```bash
-supaterm tailscale on --hostname studio
-supaterm tailscale login
-supaterm tailscale status
-```
-
-### Tailscale app HTTPS
-
-This older option uses the Tailscale app already installed on this machine.
-Join both devices to the same tailnet. In the desktop app, enable **Tailscale
-app HTTPS** in **Settings → Sharing & access**. **Network access** can stay off; Tailscale
-reaches the backend on this machine. Turn it off there to remove that route.
+Supaterm can ask the Tailscale app on this machine to serve it over HTTPS on your tailnet.
+Install Tailscale and sign in on this machine and on the device you connect from. In the desktop
+app, enable **Tailscale HTTPS** in **Settings → Sharing & access**. **Network access** can stay
+off; Tailscale reaches the backend on this machine. Turn it off there to remove that route.
 When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL
 localhost forwarding enabled.
 
@@ -312,6 +250,10 @@ tailscale serve --https=443 --set-path=/ off
 
 If that port is already in use, choose another with
 `--tailscale-serve-port`. See `supaterm pair --help` for other pairing options.
+
+Built-in Tailscale, which joined the tailnet without the Tailscale app, is gone. Use Tailscale
+HTTPS instead, and remove the old `supaterm-<machine>` device from the Machines page of the
+Tailscale admin console.
 
 ### Pairing links in a browser
 

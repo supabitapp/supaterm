@@ -43,6 +43,9 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
+            // Written for built-in Tailscale, which is gone; the rest of the policy still applies.
+            "tailnet.enabled": { value: false, locked: true },
+            "tailnet.hostname": { value: "studio", locked: false },
           },
         }),
       );

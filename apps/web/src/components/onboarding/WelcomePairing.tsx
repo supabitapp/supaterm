@@ -117,11 +117,10 @@ export function WelcomePairing({
                 <InstallSupatermCommands command="supaterm pair --tailscale" className="mt-2" />
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   <T>
-                    Start Supaterm or run <code className="font-mono">supaterm serve</code> there,
-                    then turn on built-in Tailscale with{" "}
-                    <code className="font-mono">supaterm tailscale on</code> and sign in with{" "}
-                    <code className="font-mono">supaterm tailscale login</code>. For other ways to
-                    pair, run <code className="font-mono">supaterm pair --help</code>.
+                    Start Supaterm or run <code className="font-mono">supaterm serve</code> there
+                    first. <code className="font-mono">--tailscale</code> sets up an HTTPS address
+                    through the Tailscale app on that computer. For other ways to pair, run{" "}
+                    <code className="font-mono">supaterm pair --help</code>.
                   </T>
                 </p>
               </CollapsiblePanel>

@@ -3,7 +3,7 @@
  * Only bound addresses are listed: a loopback-only server lists none, because its loopback
  * address means a different machine to every client.
  */
-import type { ServerDirectEndpoint, TailnetStatus } from "@supaterm/contracts";
+import type { ServerDirectEndpoint } from "@supaterm/contracts";
 import {
   buildTailscaleHttpsBaseUrl,
   probeTailscaleHttpsEndpoint,
@@ -17,7 +17,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
@@ -33,7 +32,6 @@ import {
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
-import * as TailnetNode from "../tailnet/TailnetNode.ts";
 import { isLoopbackHost } from "../startupAccess.ts";
 
 type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
@@ -49,7 +47,6 @@ export class DirectEndpoints extends Context.Service<
   {
     readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
-    readonly changes: Stream.Stream<ReadonlyArray<ServerDirectEndpoint>>;
   }
 >()("supaterm/environment/DirectEndpoints") {}
 
@@ -126,12 +123,6 @@ export function resolveBoundEndpoints(input: {
   }));
 }
 
-function tailnetDirectEndpoint(status: TailnetStatus): ServerDirectEndpoint | undefined {
-  return status.state === "running" && status.https === "ready"
-    ? { kind: "tailnet", httpBaseUrl: `https://${status.dnsName}/` }
-    : undefined;
-}
-
 const SYSFS_NET = "/sys/class/net";
 
 /**
@@ -182,7 +173,6 @@ export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const fileSystem = yield* FileSystem.FileSystem;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
-  const tailnet = yield* TailnetNode.TailnetNode;
 
   const servedEndpoint = yield* Ref.make<Option.Option<string>>(Option.none());
   let boundCaptureSeq = 0;
@@ -208,18 +198,13 @@ export const make = Effect.gen(function* () {
     });
     const servedUrl = yield* Ref.get(servedEndpoint);
     // Order by interface capture time so a slower bridge check cannot regress a newer sample.
-    const bounded =
+    const endpoints =
       latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
         ? latestBoundCapture.endpoints
         : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
-    const available = Option.isSome(servedUrl)
-      ? [...bounded, { kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
-      : bounded;
-    const builtIn = tailnetDirectEndpoint(yield* tailnet.current);
-    return builtIn === undefined ||
-      available.some((endpoint) => endpoint.httpBaseUrl === builtIn.httpBaseUrl)
-      ? available
-      : [...available, builtIn];
+    return Option.isSome(servedUrl)
+      ? [...endpoints, { kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
+      : endpoints;
   });
 
   const resolve = Effect.gen(function* () {
@@ -255,11 +240,6 @@ export const make = Effect.gen(function* () {
     resolve: Effect.fn("DirectEndpoints.resolve")(function () {
       return resolve;
     }),
-    changes: tailnet.changes.pipe(
-      Stream.map(tailnetDirectEndpoint),
-      Stream.changesWith((left, right) => left?.httpBaseUrl === right?.httpBaseUrl),
-      Stream.mapEffect(() => resolveAvailable()),
-    ),
   });
 });
 
