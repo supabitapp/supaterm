@@ -93,7 +93,8 @@ quiet there, so anything that must reach a host as the app backgrounds is sent
 from the AppState event, not behind a timer.
 
 Native tunnels ([iOS](../../apps/mobile/modules/supaterm-relay-tunnel/Sources/RelayTunnelCore/RelayTunnel.swift),
-[Android](../../apps/mobile/modules/supaterm-relay-tunnel/android/src/main/java/expo/modules/supatermrelaytunnel/core/NativeTunnel.kt))
+[Android](../../apps/mobile/modules/supaterm-relay-tunnel/android/src/main/java/expo/modules/supatermrelaytunnel/core/NativeTunnel.kt),
+and the [helper's doorway](../../native/iroh/src/doorway.rs))
 never retry on their own. A relay attempt that fails before its session is up
 answers every waiting loopback request with a 5xx carrying `X-Supaterm-Relay-Error`,
 and requests in the next two seconds get the same answer without dialing. After

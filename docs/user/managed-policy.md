@@ -195,6 +195,10 @@ To keep everyone on your own relay service instead, lock its address in `setting
 Lock `publicRelayEnabled` too if users should not turn the relay off. New pairing links carry the
 locked relay address to the devices that pair with them.
 
+A server that names its own `publicRelayUrl` stays on that relay service alone. To move it to the
+newer relay transport, run an iroh relay of your own and lock `irohRelayUrl` to its `https://`
+address the same way. It is never moved to Supaterm's relay.
+
 ### Worktree layout commands
 
 With `"worktreeLayoutCommands": false`, Supaterm skips the project's declared removal command and restores missing thread folders as plain checkouts. Starting a new worktree that requires a layout command fails. This setting also applies to commands a person has previously approved.
