@@ -8313,7 +8313,7 @@
   "9133f5853fb54758": "Aktualisierung der Verknüpfung unterbrochen.",
   "ee5d3169444bf0f9": "Projekt konnte nicht entfernt werden",
   "d485924edc843cf7": "Konnte nicht ohne Projekt starten",
-  "fe33af1e2475e4d0": "Diese Einstellung wird auf einem Server gespeichert, und die gehostete App ist an keinen gebunden. Ändere sie in der Desktop-App oder über die eigene Adresse des Servers.",
+  "a8187531d30b91ec": "Diese Einstellung wird auf einem Server gespeichert, und diese Seite ist an keinen gebunden. Ändere sie in der Desktop-App oder über die eigene Adresse des Servers.",
   "8df2dbefb38f01e9": "Einstellung nicht gespeichert",
   "98fbae839ccbf26f": ["Konnte nicht auf ", ["label"], " gespeichert werden: ", ["error"]],
   "b17960a16cc445b4": "Das Speichern ist fehlgeschlagen. Verbinde dich neu und speichere erneut.",
@@ -12695,31 +12695,15 @@
   "840e06ffdd3fa9cf": "Kopplungslink",
   "2967736a89b0b62a": "Brauchst du einen Kopplungslink?",
   "e4e356c9ab4b3206": "Auf dem Computer mit deinem Code:",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Starte dort Supaterm oder führe ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "supaterm serve"
-    },
+    { "t": "code", "i": 1, "c": "supaterm serve" },
     " aus, schalte dann integriertes Tailscale mit ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm tailscale on"
-    },
+    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
     " ein und melde dich mit ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    " an. Eine HTTPS-Seite, etwa die gehostete Web-App, braucht die HTTPS-Adresse von integriertem Tailscale. Weitere Kopplungswege zeigt ",
-    {
-      "t": "code",
-      "i": 4,
-      "c": "supaterm pair --help"
-    },
+    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    " an. Weitere Kopplungswege zeigt ",
+    { "t": "code", "i": 4, "c": "supaterm pair --help" },
     "."
   ],
   "7f5a37821edc1814": "Erlaubt",
@@ -12855,36 +12839,6 @@
   "02256f26e92f2669": "Hostname des Zertifikats stimmt nicht überein",
   "2e5bc6ed57b6d15a": "Das Zertifikat ist abgelaufen oder noch nicht gültig",
   "b876ee71d05a685c": "Zu viele Weiterleitungen",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Supaterm hat ",
-          ["count"],
-          " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
-        ],
-        "other": [
-          "Supaterm hat ",
-          ["count"],
-          " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "In der App öffnen",
-  "60abb7032bfcfda5": "In der Desktop-App öffnen",
-  "38227f5b6b4c543f": "Diesen Prompt öffnen",
-  "167cf684e9d85641": "Er öffnet sich als Entwurf. Nichts läuft, bevor du auf Senden drückst.",
-  "cbc73ea0c2e9b6cb": "Öffnet einen deiner Threads.",
-  "368639f5fb5b6e49": ["Pull Request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Repository ", ["repository"]],
-  "cd186c9e57ca07aa": ["Modell ", ["model"]],
-  "74da45ffb53c3ab1": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
-  "2053d7c11214c657": "Hier fortfahren",
-  "1462ebbe7ff622d9": "Supaterm holen",
-  "d2e48075c05360e5": "Meine Auswahl merken",
   "4b20f4873b1cf837": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
   "d7f070d464f9b9e7": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere Supaterm darauf oder klone das Repository über die Befehlspalette.",
   "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
@@ -12904,6 +12858,24 @@
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Supaterm hat ",
+          ["count"],
+          " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
+        ],
+        "other": [
+          "Supaterm hat ",
+          ["count"],
+          " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt aus einem Link hinzugefügt",
   "eaf174bab9eb655f": "Lies ihn, bevor du sendest.",
   "41fe38af8bdc565f": "Verlinkter Prompt bereit",
@@ -15183,7 +15155,6 @@
   "e7daed778fd4247a": [["label"], ": ", ["scopes"], " anzeigen"],
   "0f789aa53e979191": "Wird widerrufen…",
   "54fce19c6292af03": "Widerruf bestätigen",
-  "04f729dd1a840032": "Link zur gehosteten App konnte nicht kopiert werden",
   "6c7942597907c88b": "Kopplungs-URL konnte nicht kopiert werden",
   "d73be50d0ec65421": "Kopplungscode konnte nicht kopiert werden",
   "3485db010ff57d6d": "Kopieren in die Zwischenablage nicht verfügbar",
@@ -15192,9 +15163,7 @@
   "21a479a4e2ae9e93": ["Link erstellt um ", ["time"]],
   "9e63ae73ea8df3f1": "Berechtigungen des Kopplungslinks",
   "dbe183a9dbab32db": "Link anzeigen",
-  "ed2bb78baf496744": "Kopplungslink der gehosteten App",
   "1beaf4a85c14844b": "Kopplungscode",
-  "e4492a691453dc80": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Öffne diesen Link zur gehosteten App auf dem Gerät, das du verbinden möchtest, oder kopiere ihn manuell.",
   "433cae14fadad2c9": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Öffne diese vollständige Kopplungs-URL auf dem Gerät, das du verbinden möchtest, oder kopiere sie manuell.",
   "d9f4dc4452ea2a59": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Kopiere diesen Code manuell in einen anderen Client.",
   "e3b779ad4005fa71": "Kopplungslink. Scannen, um ihn auf einem anderen Gerät zu öffnen",
@@ -15709,7 +15678,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Öffnet die gehostete App, keine Installation nötig",
   "a5352b78d2b927b7": "Geräte im selben Netzwerk",
   "bcc6fe6a75afe4c6": "Geräte in deinem privaten Netzwerk",
   "ceeec3aac269c31b": "Von überall erreichbar",
@@ -18207,7 +18175,6 @@
   "e39a57514be028e9": "Prüfen",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Neueste",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "ca169211b232a6c4": "Nachfragen, bevor Terminals geschlossen und ihre laufenden Prozesse gestoppt werden.",
   "72c7fda6ae301e6d": "Systemstandard folgt der Sprache deines Browsers oder Betriebssystems.",

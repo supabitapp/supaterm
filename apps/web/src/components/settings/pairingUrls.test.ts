@@ -1,12 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId } from "@supaterm/contracts";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 
-import {
-  resolveDesktopPairingUrl,
-  resolveHostedPairingUrl,
-  resolvePairingShareValue,
-} from "./pairingUrls";
+import { resolveDesktopPairingUrl, resolvePairingShareValue } from "./pairingUrls";
 
 describe("settings pairing URL helpers", () => {
   it.each(["supaterm://app", "file:///Applications/Supaterm/index.html"])(
@@ -19,8 +15,8 @@ describe("settings pairing URL helpers", () => {
       });
     },
   );
-  it("keeps incompatible HTTPS endpoints on the direct pairing route", () => {
-    const result = resolvePairingShareValue("PAIRCODE", "https://private-host.invalid", {}, false);
+  it("links HTTPS endpoints to their own pairing route", () => {
+    const result = resolvePairingShareValue("PAIRCODE", "https://private-host.invalid");
     expect(result.value).toBe("https://private-host.invalid/pair#token=PAIRCODE");
     expect(result.qrShareable).toBe(true);
   });
@@ -58,37 +54,21 @@ describe("settings pairing URL helpers", () => {
       expect(result.value).toContain("#token=PAIRCODE");
     },
   );
-  it("carries the same identity and routes through direct and hosted links", () => {
+  it("carries the identity and routes in the pairing link", () => {
     const hints = {
       environmentId: EnvironmentId.make("machine"),
       routes: ["https://machine.ts.net", "http://100.64.1.2:3773"],
     };
-    for (const pairingUrl of [
-      resolveDesktopPairingUrl("https://public.test", "code", hints),
-      resolveHostedPairingUrl("https://public.test", "code", hints),
-    ]) {
-      expect(resolveRemotePairingTarget({ pairingUrl: pairingUrl! })).toMatchObject({
-        environmentId: hints.environmentId,
-        routes: ["https://machine.ts.net/", "http://100.64.1.2:3773/"],
-      });
-    }
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
+    const pairingUrl = resolveDesktopPairingUrl("https://public.test", "code", hints);
+    expect(resolveRemotePairingTarget({ pairingUrl })).toMatchObject({
+      environmentId: hints.environmentId,
+      routes: ["https://machine.ts.net/", "http://100.64.1.2:3773/"],
+    });
   });
 
   it("uses direct backend pairing URLs for HTTP endpoints", () => {
-    expect(resolveHostedPairingUrl("http://192.168.1.44:3773", "PAIRCODE")).toBeNull();
     expect(resolveDesktopPairingUrl("http://192.168.1.44:3773", "PAIRCODE")).toBe(
       "http://192.168.1.44:3773/pair#token=PAIRCODE",
-    );
-  });
-
-  it("uses hosted pairing URLs for HTTPS endpoints", () => {
-    vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.supaterm.com");
-
-    expect(resolveHostedPairingUrl("https://host.tailnet.example.ts.net:3773", "PAIRCODE")).toBe(
-      "https://preview.supaterm.com/pair?host=https%3A%2F%2Fhost.tailnet.example.ts.net%3A3773#token=PAIRCODE",
     );
   });
 });

@@ -13,14 +13,13 @@ and select **Open**. It scans the environment shown there and opens the full pro
 another environment in Settings to import from it.
 
 The page sets up one computer. In a browser with no computer connected yet, such
-as the hosted web app, it first asks for a pairing link.
+as the [local companion](./remote-access.md#pair-through-the-encrypted-relay), it first asks for a
+pairing link.
 [Install the CLI](./install.md#command-line) on the computer you want to use,
 start Supaterm or run `supaterm serve` there, and turn on
 [built-in Tailscale](./remote-access.md#built-in-tailscale) with `supaterm tailscale on`
 and `supaterm tailscale login`. Then run `supaterm pair --tailscale` and paste the
-link. A browser on HTTPS, such as the hosted web app, needs the HTTPS address
-built-in Tailscale provides; see [Hosted web app](./remote-access.md#hosted-web-app)
-for other ways to connect. The page then sets up that computer. To add more computers later, use
+link. The page then sets up that computer. To add more computers later, use
 **Settings → Environments**.
 
 If Supaterm cannot confirm the workspace during startup, it shows

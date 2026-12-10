@@ -46,8 +46,8 @@ import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
-import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
-import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
+import { hasHostedPairingRequest } from "../hostedPairing";
+import { isRelayCompanion } from "../lib/relayCompanion";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { primaryServerWelcomeAtom } from "../state/server";
@@ -75,7 +75,7 @@ export const Route = createRootRoute({
       };
     }
 
-    if (isLocalEnvironmentDisabled() || isHostedStaticApp(new URL(window.location.href))) {
+    if (isLocalEnvironmentDisabled() || isRelayCompanion()) {
       return {
         authGateState: {
           status: "hosted-static",
@@ -149,9 +149,6 @@ function RootRouteBranch() {
   const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
   // A sync IPC read; the setting only changes across a relaunch.
   const [localEnvironmentDisabled] = useState(isLocalEnvironmentDisabled);
-  const hostedPromptLinkLanding = useHostedPromptLinkLanding(
-    authGateState.status === "hosted-static",
-  );
   const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
   if (pathname === "/welcome" && !returningFromWelcome) {
     setReturningFromWelcome(true);
@@ -159,12 +156,6 @@ function RootRouteBranch() {
 
   if (pathname === "/pair" || pathname === "/connect-agent") {
     return <Outlet />;
-  }
-
-  // Ahead of first-run onboarding, which would otherwise send a new visitor to the Welcome
-  // page and lose the link.
-  if (hostedPromptLinkLanding !== null) {
-    return hostedPromptLinkLanding;
   }
 
   const isWelcome = pathname === "/welcome";
@@ -235,7 +226,7 @@ function RootRouteBranch() {
           {primaryEnvironmentAuthenticated ? (
             <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
           ) : null}
-          {/* Hosted Nightly is "hosted-static", not authenticated, and needs it too. */}
+          {/* The relay companion is "hosted-static", not authenticated, and needs it too. */}
           {appShell}
         </FirstRunGate>
       )}

@@ -8277,7 +8277,7 @@
   "9133f5853fb54758": "Atualização do vínculo interrompida.",
   "ee5d3169444bf0f9": "Falha ao remover o projeto",
   "d485924edc843cf7": "Não foi possível começar sem projeto",
-  "fe33af1e2475e4d0": "Esta configuração é salva em um servidor, e o app hospedado não está ligado a nenhum. Altere-a pelo app para desktop ou pelo endereço do próprio servidor.",
+  "a8187531d30b91ec": "Esta configuração é salva em um servidor, e esta página não está ligada a nenhum. Altere-a pelo app para desktop ou pelo endereço do próprio servidor.",
   "8df2dbefb38f01e9": "Configuração não salva",
   "98fbae839ccbf26f": ["Não foi possível salvar em ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falha ao salvar. Tente reconectar e salvar novamente.",
@@ -12607,31 +12607,15 @@
   "840e06ffdd3fa9cf": "Link de pareamento",
   "2967736a89b0b62a": "Precisa de um link de pareamento?",
   "e4e356c9ab4b3206": "No computador com o seu código:",
-  "abbed8291dc2fbdd": [
+  "f5f9340a96ecd2ec": [
     "Inicie o Supaterm ou execute ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "supaterm serve"
-    },
+    { "t": "code", "i": 1, "c": "supaterm serve" },
     " lá, depois ative o Tailscale integrado com ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm tailscale on"
-    },
+    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
     " e entre com ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    ". Uma página em HTTPS, como o web app hospedado, precisa do endereço HTTPS fornecido pelo Tailscale integrado. Para outras formas de parear, execute ",
-    {
-      "t": "code",
-      "i": 4,
-      "c": "supaterm pair --help"
-    },
+    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    ". Para outras formas de parear, execute ",
+    { "t": "code", "i": 4, "c": "supaterm pair --help" },
     "."
   ],
   "7f5a37821edc1814": "Permitido",
@@ -12767,36 +12751,6 @@
   "02256f26e92f2669": "O nome do host não corresponde ao certificado",
   "2e5bc6ed57b6d15a": "O certificado expirou ou ainda não é válido",
   "b876ee71d05a685c": "Redirecionamentos demais",
-  "9dcb1e0a9b2b0b96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "O Supaterm removeu ",
-          ["count"],
-          " caractere oculto. Leia o prompt antes de enviá-lo."
-        ],
-        "other": [
-          "O Supaterm removeu ",
-          ["count"],
-          " caracteres ocultos. Leia o prompt antes de enviá-lo."
-        ]
-      }
-    ]
-  ],
-  "0dbc4480080a386e": "Abrir no app",
-  "60abb7032bfcfda5": "Abrir no app para desktop",
-  "38227f5b6b4c543f": "Abrir este prompt",
-  "167cf684e9d85641": "Ele abre como rascunho. Nada roda até você pressionar Enviar.",
-  "cbc73ea0c2e9b6cb": "Abre uma das suas threads.",
-  "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
-  "b70691c3397cbb6f": ["Repositório ", ["repository"]],
-  "cd186c9e57ca07aa": ["Modelo ", ["model"]],
-  "74da45ffb53c3ab1": "Este prompt tinha caracteres ocultos e pode ser malicioso",
-  "2053d7c11214c657": "Continuar aqui",
-  "1462ebbe7ff622d9": "Obter o Supaterm",
-  "d2e48075c05360e5": "Lembrar minha escolha",
   "4b20f4873b1cf837": "Nenhuma das suas máquinas pode iniciar uma thread sem projeto agora.",
   "d7f070d464f9b9e7": "Esta máquina não pode clonar a partir de um link. Atualize o Supaterm nela ou clone o repositório pela paleta de comandos.",
   "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
@@ -12816,6 +12770,24 @@
   "27642c7640321f3b": "Não foi possível abrir o prompt do link",
   "261991dd979b4b5a": "Não foi possível copiar o link do prompt",
   "c677c4eeee78cf78": "Este prompt tinha caracteres ocultos e pode ser malicioso",
+  "9dcb1e0a9b2b0b96": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "O Supaterm removeu ",
+          ["count"],
+          " caractere oculto. Leia o prompt antes de enviá-lo."
+        ],
+        "other": [
+          "O Supaterm removeu ",
+          ["count"],
+          " caracteres ocultos. Leia o prompt antes de enviá-lo."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt adicionado a partir de um link",
   "eaf174bab9eb655f": "Leia antes de enviar.",
   "41fe38af8bdc565f": "Prompt do link pronto",
@@ -15167,7 +15139,6 @@
   "e7daed778fd4247a": [["label"], ": mostrar ", ["scopes"]],
   "0f789aa53e979191": "Revogando…",
   "54fce19c6292af03": "Confirmar revogação",
-  "04f729dd1a840032": "Não foi possível copiar o link do app hospedado",
   "6c7942597907c88b": "Não foi possível copiar a URL de pareamento",
   "d73be50d0ec65421": "Não foi possível copiar o código de pareamento",
   "3485db010ff57d6d": "Cópia para a área de transferência indisponível",
@@ -15176,9 +15147,7 @@
   "21a479a4e2ae9e93": ["Link criado às ", ["time"]],
   "9e63ae73ea8df3f1": "Escopos do link de pareamento",
   "dbe183a9dbab32db": "Mostrar link",
-  "ed2bb78baf496744": "Link de pareamento do app hospedado",
   "1beaf4a85c14844b": "Código de pareamento",
-  "e4492a691453dc80": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente este link do app hospedado no dispositivo que você quer conectar.",
   "433cae14fadad2c9": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente esta URL de pareamento completa no dispositivo que você quer conectar.",
   "d9f4dc4452ea2a59": "Não é possível copiar para a área de transferência aqui. Copie manualmente este código em outro cliente.",
   "e3b779ad4005fa71": "Link de pareamento. Escaneie para abrir em outro dispositivo",
@@ -15684,7 +15653,6 @@
       }
     ]
   ],
-  "4ee96a892dc0c0d9": "Abre o app hospedado, sem instalação",
   "a5352b78d2b927b7": "Dispositivos na mesma rede",
   "bcc6fe6a75afe4c6": "Dispositivos na sua rede privada",
   "ceeec3aac269c31b": "Acessível de qualquer lugar",
@@ -18184,7 +18152,6 @@
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estável",
   "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Mais recente",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "ca169211b232a6c4": "Pergunta antes de fechar terminais e parar os processos em execução.",
   "72c7fda6ae301e6d": "\"Padrão do sistema\" usa o idioma do navegador ou do sistema operacional.",

@@ -3,7 +3,7 @@
 License notices are generated independently for the client that ships them:
 
 - The web build emits `third-party-licenses.json` beside `index.html`. The Settings page loads that
-  static file, so the same artifact works in hosted web, the client bundled with `npx supaterm`, and
+  static file, so the same artifact works in the client bundled with `npx supaterm`, the relay companion, and
   desktop.
 - The mobile Metro config generates an ignored virtual module before each development, native, or
   over-the-air JavaScript bundle. Mobile loads and decodes that module only when a license screen

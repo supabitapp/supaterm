@@ -1,13 +1,13 @@
-import { DEFAULT_HOSTED_APP_URL } from "./remote.ts";
 import { trimMessageText } from "./model.ts";
 import { parseUrl } from "./url.ts";
 
 /**
  * A prompt link only fills a draft, since it may come from a stranger, and cannot pick a
- * runtime mode, branch, or worktree. Shared links are https on the hosted app because that is
- * what Twitter and GitHub make clickable; `supaterm://` carries the same paths, such as
- * `/new?prompt=…&repo=owner/name`, into desktop and mobile.
+ * runtime mode, branch, or worktree. Shared links are https because that is what Twitter and
+ * GitHub make clickable; that origin only forwards them to `supaterm://`, which carries the same
+ * paths, such as `/new?prompt=…&repo=owner/name`, into desktop and mobile.
  */
+const PROMPT_LINK_ORIGIN = "https://app.supaterm.com";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
@@ -225,9 +225,8 @@ export function buildNewThreadLink(input: {
   readonly repository?: PromptLinkRepository | null;
   readonly provider?: string | null;
   readonly model?: string | null;
-  readonly origin?: string;
 }): string {
-  const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
+  const url = new URL("/new", PROMPT_LINK_ORIGIN);
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
     const { host, path, url: repositoryUrl } = input.repository;
@@ -241,10 +240,7 @@ export function buildNewThreadLink(input: {
 const APP_SCHEME = /^supaterm(?:-[a-z]+)?:$/;
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
-export function promptLinkAppPath(
-  value: string,
-  hostedAppUrl: string = DEFAULT_HOSTED_APP_URL,
-): string | null {
+export function promptLinkAppPath(value: string): string | null {
   const url = parseUrl(value);
   if (!url) return null;
   if (APP_SCHEME.test(url.protocol)) {
@@ -254,7 +250,7 @@ export function promptLinkAppPath(
     const thread = url.host === "threads" ? THREAD_PATH.exec(url.pathname) : null;
     return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
   }
-  if (url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
+  if (url.origin !== PROMPT_LINK_ORIGIN) return null;
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
   const thread = url.searchParams.has("prompt") ? THREAD_PATH.exec(url.pathname) : null;
   return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;

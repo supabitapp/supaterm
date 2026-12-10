@@ -273,18 +273,13 @@ supaterm tailscale login
 supaterm tailscale status
 ```
 
-### Hosted web app
+### Pairing links in a browser
 
-A web app served over HTTPS needs an HTTPS endpoint for direct connections. It connects directly
-to your server; a hosted pairing link does not make an unreachable backend
-reachable or convert HTTP to HTTPS. Opening a hosted pairing link shows the
-server address and asks you to confirm before adding it.
-
-For an Encrypted Relay connection in a browser, use the [local companion](#pair-through-the-encrypted-relay).
-
-For a plain HTTP LAN endpoint, use the direct pairing URL in a browser that can
-open it, or pair from the desktop app. On mobile, an IP address entered without a
-scheme uses HTTP, so include `https://` when your server uses HTTPS.
+A pairing link opens the server's own web app, so the browser must reach that address. For an
+Encrypted Relay connection in a browser, use the [local companion](#pair-through-the-encrypted-relay).
+Older `app.supaterm.com/pair` links open the desktop app instead. On mobile, paste them into
+**Add environment**. An IP address entered there without a scheme uses HTTP, so include `https://`
+when your server uses HTTPS.
 
 ## Desktop-managed SSH
 

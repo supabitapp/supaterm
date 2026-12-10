@@ -95,7 +95,7 @@ describe("resolveWelcomeTarget", () => {
       ...input,
     });
 
-  it("asks hosted web for a pairing link, then sets up the computer its link names", () => {
+  it("asks the relay companion for a pairing link, then sets up the computer its link names", () => {
     expect(target({ catalogReady: false })).toEqual({ _tag: "loading" });
     expect(target({})).toEqual({ _tag: "pair" });
     // A reload keeps the link, so setup stays on the paired computer until it starts.
