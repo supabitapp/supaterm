@@ -778,7 +778,6 @@ export interface PendingBackgroundWorkItem {
 export interface PendingBackgroundWorkPresentation {
   readonly title: string;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
-  readonly waiting: boolean;
 }
 
 function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
@@ -891,7 +890,7 @@ export function presentPendingBackgroundWork(
         ? resolve(msg`Waiting · ${{ label: only.label }}`)
         : resolve(msg`Running · ${{ label: only.label }}`)
       : backgroundWorkSingleTitle(only.kind, waiting, resolve);
-    return { title, items, waiting };
+    return { title, items };
   }
   const counts = new Map<BackgroundWorkKind, number>();
   for (const item of items) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
@@ -902,7 +901,6 @@ export function presentPendingBackgroundWork(
   return {
     title: waiting ? resolve(msg`Waiting on ${{ groups }}`) : resolve(msg`Running ${{ groups }}`),
     items,
-    waiting,
   };
 }
 
