@@ -201,7 +201,7 @@ async fn listen(
                     attempts.spawn(prove(incoming, code.clone(), endpoint.id()));
                 }
                 Some(incoming) => incoming.refuse(),
-                None => return,
+                None => break Some(Err(OfferEnd::Unavailable)),
             },
             Some(attempt) = attempts.join_next() => match attempt {
                 Ok(Ok(proven)) => break Some(Ok(proven)),
