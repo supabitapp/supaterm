@@ -22,8 +22,9 @@ supaterm pair
 ```
 
 The command activates the relay before printing the link. Pass `--no-relay` to
-pair directly, or `--tailscale` to pair through [built-in Tailscale](#built-in-tailscale).
-Run the `supaterm` CLI from the same Supaterm release as the server.
+pair directly, or `--tailscale` to pair through [built-in Tailscale](#built-in-tailscale) or,
+when that is off, [Tailscale app HTTPS](#tailscale-app-https). Run the `supaterm` CLI from the
+same Supaterm release as the server.
 
 If Encrypted Relay is off, enable it from the terminal before creating the link:
 
@@ -272,6 +273,45 @@ supaterm tailscale on --hostname studio
 supaterm tailscale login
 supaterm tailscale status
 ```
+
+### Tailscale app HTTPS
+
+This older option uses the Tailscale app already installed on this machine.
+Join both devices to the same tailnet. In the desktop app, enable **Tailscale
+app HTTPS** in **Settings → Sharing & access**. **Network access** can stay off; Tailscale
+reaches the backend on this machine. Turn it off there to remove that route.
+When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL
+localhost forwarding enabled.
+
+Your tailnet needs MagicDNS and HTTPS certificates enabled; see
+[Tailscale's HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates).
+On Linux, Supaterm also needs permission to manage Tailscale; see
+[operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)
+for non-root users. If any of these is missing, Supaterm still starts but can't
+add the HTTPS route.
+
+To start a command-line server with Tailscale HTTPS:
+
+```bash
+supaterm serve --tailscale-serve
+```
+
+For an already-running server:
+
+```bash
+supaterm pair --tailscale
+```
+
+The pairing link uses an address such as `https://machine.tailnet.ts.net/`.
+The mapping created by `pair --tailscale` persists across restarts. Remove its
+default-port mapping with:
+
+```bash
+tailscale serve --https=443 --set-path=/ off
+```
+
+If that port is already in use, choose another with
+`--tailscale-serve-port`. See `supaterm pair --help` for other pairing options.
 
 ### Pairing links in a browser
 

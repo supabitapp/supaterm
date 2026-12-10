@@ -1312,6 +1312,15 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "tailscale-https",
+    title: msg("Tailscale app HTTPS"),
+    to: "/settings/access",
+    targetId: "connections-environment",
+    searchTerms: [msg("tailscale serve magicdns endpoint remote secure network older")],
+    desktopOnly: true,
+    localBackendManagementOnly: true,
+  },
+  {
     id: "wsl-backend",
     title: msg("WSL backend"),
     to: "/settings/access",

@@ -36,6 +36,7 @@ it.effect("binds only the loopback address it approved when remote clients are n
       ManagedLimits.checkServerReachability(policy, {
         authPolicy: webAuthPolicy(host),
         host,
+        tailscaleServeEnabled: false,
       });
     // Node listens on every interface for an empty host, and a name resolves through DNS.
     for (const host of ["", "127.office.example", "127.0.0.1e0", "0.0.0.0"]) {
@@ -55,11 +56,33 @@ it.effect("binds only the loopback address it approved when remote clients are n
   }),
 );
 
+it.effect("refuses Tailscale Serve when remote clients are not allowed", () =>
+  Effect.gen(function* () {
+    const error = yield* ManagedLimits.checkServerReachability(desktopAndLocal, {
+      authPolicy: "loopback-browser",
+      host: undefined,
+      tailscaleServeEnabled: true,
+    }).pipe(Effect.flip);
+    assert.include(error.message, "Tailscale Serve");
+    // Supaterm counts a Serve-enabled server as remote-reachable; the refusal still names Serve.
+    const remote = yield* ManagedLimits.checkServerReachability(desktopAndLocal, {
+      authPolicy: "remote-reachable",
+      host: undefined,
+      tailscaleServeEnabled: true,
+    }).pipe(Effect.flip);
+    assert.equal(
+      remote.message,
+      "Example Corp's policy does not allow remote clients, so Tailscale Serve cannot be turned on.",
+    );
+  }),
+);
+
 it.effect("refuses an auth policy the clients list leaves out", () =>
   Effect.gen(function* () {
     const error = yield* ManagedLimits.checkServerReachability(policy({ clients: ["desktop"] }), {
       authPolicy: "loopback-browser",
       host: undefined,
+      tailscaleServeEnabled: false,
     }).pipe(Effect.flip);
     assert.equal(error.message, "Example Corp's policy does not allow browsers on this machine.");
   }),
@@ -70,6 +93,7 @@ it.effect("refuses unsafe-no-auth under any policy file, even one without limits
     const error = yield* ManagedLimits.checkServerReachability(policy(), {
       authPolicy: "unsafe-no-auth",
       host: undefined,
+      tailscaleServeEnabled: false,
     }).pipe(Effect.flip);
     assert.include(error.message, "without authentication");
     assert.isTrue(ManagedLimits.allowsAuthPolicy({ document: undefined }, "unsafe-no-auth"));
@@ -80,6 +104,7 @@ it.effect("allows the clients the policy lists", () =>
   ManagedLimits.checkServerReachability(policy({ clients: ["remote"] }), {
     authPolicy: "remote-reachable",
     host: "0.0.0.0",
+    tailscaleServeEnabled: true,
   }),
 );
 

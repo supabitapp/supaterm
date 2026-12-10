@@ -1,4 +1,4 @@
-import type { DesktopWslState } from "@supaterm/contracts";
+import type { AdvertisedEndpoint, DesktopWslState } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import {
@@ -8,6 +8,7 @@ import {
   selectQrEndpointOption,
   togglePairingScopeSelection,
   resolvePairingLinkRoutes,
+  resolveTailscaleHttpsRow,
   createRelayPairingEndpoint,
 } from "./ConnectionsSettings.logic";
 
@@ -87,6 +88,21 @@ describe("isWslSettingsRowVisible", () => {
   });
 });
 
+function makeEndpoint(overrides: Partial<AdvertisedEndpoint>): AdvertisedEndpoint {
+  return {
+    id: "desktop-lan:http://192.168.1.42:4780",
+    label: "Local network",
+    provider: { id: "desktop-core", label: "Desktop", kind: "core", isAddon: false },
+    httpBaseUrl: "http://192.168.1.42:4780",
+    wsBaseUrl: "ws://192.168.1.42:4780",
+    reachability: "lan",
+    compatibility: { hostedHttpsApp: "unknown", desktopApp: "compatible" },
+    source: "desktop-core",
+    status: "available",
+    ...overrides,
+  };
+}
+
 describe("selectQrEndpointOption", () => {
   const options = [
     {
@@ -134,6 +150,55 @@ it("uses current routing when the relay server changes after link creation", () 
     resolvePairingLinkRoutes([], {}, prepared, { ...settings, publicRelayEnabled: false })
       .endpoints,
   ).toEqual([]);
+});
+
+describe("resolveTailscaleHttpsRow", () => {
+  const endpoint = makeEndpoint({
+    id: "tailscale-magicdns:https://machine.tailnet.ts.net",
+    label: "Tailscale HTTPS",
+    httpBaseUrl: "https://machine.tailnet.ts.net",
+    reachability: "private-network",
+  });
+
+  it("offers setup before Tailscale has reported a MagicDNS name", () => {
+    expect(resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: false })).toEqual({
+      description:
+        "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
+      status: null,
+    });
+  });
+
+  it("reports unavailable HTTPS when Serve is on but no MagicDNS name is reported", () => {
+    expect(resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: true })).toEqual({
+      description:
+        "Older option. Uses the Tailscale app on this machine to serve this backend at a MagicDNS HTTPS URL.",
+      status:
+        "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
+    });
+  });
+
+  it("shows the command error and clears it when HTTPS is disabled", () => {
+    const error = "tailscale status exited with code 1.";
+    expect(resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: true, error }).status).toBe(
+      error,
+    );
+    expect(
+      resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: false, error }).status,
+    ).toBeNull();
+  });
+
+  it("shows the URL and flags it when this machine cannot reach it", () => {
+    expect(
+      resolveTailscaleHttpsRow({
+        endpoint: { ...endpoint, status: "unavailable" },
+        serveEnabled: true,
+      }),
+    ).toEqual({
+      description: endpoint.httpBaseUrl,
+      status:
+        "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
+    });
+  });
 });
 
 describe("isServerNetworkAccessible", () => {
