@@ -18,14 +18,16 @@ const STYLE = `
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--fg);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 main{width:100%;max-width:440px;padding:28px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 16px 40px -16px rgb(0 0 0/.16)}
 .brand{display:flex;align-items:center;gap:8px;margin-bottom:28px;font-size:15px;font-weight:600}
-.brand img{border-radius:6px}
-h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
-p{margin:6px 0 0;color:var(--muted)}
+.brand img{border-radius:6px;user-select:none}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+p{margin:6px 0 0;color:var(--muted);text-wrap:pretty}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.button{display:inline-flex;align-items:center;height:36px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--fg);font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
-.button:hover{background:var(--hover)}
+.button{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--fg);font:inherit;font-weight:500;text-decoration:none;cursor:pointer;transition-property:background-color,transform;transition-duration:150ms;transition-timing-function:ease-out}
+.button:active{transform:scale(.97)}
+@media (hover:hover){.button:hover{background:var(--hover)}}
 .primary,.primary:hover{background:var(--primary);color:var(--primary-fg)}
 [hidden]{display:none}
+@media (pointer:coarse),(max-width:480px){.actions{flex-direction:column}.button{height:44px}}
 `;
 
 const openAppPage = (target: string | null) => `<!doctype html>
