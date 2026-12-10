@@ -401,7 +401,7 @@ jobs:
       - name: Test Rust crates
         run: |
           cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
-          cargo test --locked --lib --manifest-path native/iroh/Cargo.toml
+          cargo test --locked --lib --test stdio --manifest-path native/iroh/Cargo.toml
 
   # The static analysis below needs a macOS runner, so gate it on the native
   # sources it actually lints instead of holding one on every push. Detection is

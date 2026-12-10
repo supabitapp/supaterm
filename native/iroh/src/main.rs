@@ -24,6 +24,8 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::FAILURE;
     };
     runtime.block_on(serve());
+    // The read of stdin holds a blocking thread a plain drop would wait on.
+    runtime.shutdown_background();
     std::process::ExitCode::SUCCESS
 }
 
