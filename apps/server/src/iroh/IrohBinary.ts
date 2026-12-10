@@ -40,6 +40,9 @@ const make = Effect.gen(function* () {
           path.resolve(import.meta.dirname, "iroh", key, name),
           path.resolve(import.meta.dirname, "iroh", name),
           path.resolve(import.meta.dirname, "../iroh", name),
+          // A desktop package runs the server from <resources>/{app,server}.asar/apps/server/dist
+          // and keeps the helper outside the archive, in <resources>/iroh.
+          path.resolve(import.meta.dirname, "../../../../iroh", name),
           path.resolve(import.meta.dirname, "../../../../native/iroh/target/release", name),
           path.resolve(import.meta.dirname, "../../../native/iroh/target/release", name),
         ];
