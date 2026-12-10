@@ -28,13 +28,6 @@ function iosIcon(icon: AppSymbolName) {
   return typeof icon === "string" ? icon : icon.ios;
 }
 
-const BOT_ICON = require("../../../assets/icons/bot.png");
-
-function iosButtonIcon(icon: AppSymbolName) {
-  const name = iosIcon(icon);
-  return name === "robot" ? ({ type: "image", source: BOT_ICON, tinted: true } as const) : name;
-}
-
 type MailMenu = NonNullable<HeaderBarButtonMailSearchToolbarItem["filterMenu"]>;
 function mailMenuItems(items: ReadonlyArray<AppBarMenuItem>): MailMenu["items"] {
   return items.map((item) =>
@@ -275,7 +268,7 @@ export function AppBar(props: AppBarProps) {
               <ScreenHeaderButton
                 key={action.accessibilityLabel}
                 {...action}
-                icon={iosButtonIcon(action.icon)}
+                icon={iosIcon(action.icon)}
                 separateBackground={action.separateBackground ?? true}
               />
             ),

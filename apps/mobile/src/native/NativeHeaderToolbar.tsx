@@ -47,7 +47,10 @@ type NativeStackOptionsWithToolbar = NativeStackNavigationOptions & {
   unstable_headerToolbarItems?: () => NativeToolbarItem[];
 };
 
+const BOT_ICON = require("../../assets/icons/bot.png");
+
 function iconFromProp(icon: unknown): NativeStackHeaderIcon | undefined {
+  if (icon === "robot") return { type: "image", source: BOT_ICON, tinted: true };
   if (typeof icon === "string") return { type: "sfSymbol", name: icon as never };
   if (
     typeof icon === "object" &&
