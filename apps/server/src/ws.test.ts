@@ -288,7 +288,7 @@ it.effect("resends the snapshot only when the tunnel or direct-path endpoints ch
     const paths = { address: relayAdvertisement.relayEndpoint, addrs: ["192.168.1.20:7843"] };
     const late = (
       tunnel: Parameters<typeof withLateConfig>[3],
-      irohEndpoints: NonNullable<Parameters<typeof withLateConfig>[8]>["irohEndpoints"],
+      irohEndpoints: Stream.Stream<typeof paths | null>,
     ) =>
       withLateConfig(
         snapshotConfig({}),
