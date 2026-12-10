@@ -7,7 +7,7 @@ import {
 } from "./lib/foundation-fast-refresh";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
-import { requireNativeModule } from "expo";
+import { requireNativeModule, requireOptionalNativeModule } from "expo";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -237,6 +237,12 @@ disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.ho
   for (const dispose of appServiceDisposers) dispose();
 });
 
+// Binaries built before the launch bolt lack this method, and must still hide the splash.
+const launchBolt =
+  Platform.OS === "ios"
+    ? requireOptionalNativeModule<{ settleLaunchBolt?(): Promise<void> }>("SupatermNativeControls")
+    : null;
+
 // Cached shells are local reads that end in a fraction of this time; the limit keeps a failed
 // read, or a list that does not lay out, from holding the splash screen.
 const SPLASH_WAIT_MS = 1_500;
@@ -267,13 +273,7 @@ function SplashScreenCoordinator() {
     if (!canHide || hidden.current) return;
     hidden.current = true;
     settleLaunchSplashHomeRows();
-    const boltSettled =
-      Platform.OS === "ios"
-        ? requireNativeModule<{ settleLaunchBolt(): Promise<void> }>(
-            "SupatermNativeControls",
-          ).settleLaunchBolt()
-        : Promise.resolve();
-    void boltSettled.finally(() => SplashScreen.hide());
+    void (launchBolt?.settleLaunchBolt?.() ?? Promise.resolve()).finally(() => SplashScreen.hide());
   }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
 
   return null;

@@ -1,4 +1,5 @@
 import ExpoModulesCore
+internal import React
 import UIKit
 
 public final class SupatermLaunchBoltSubscriber: ExpoAppDelegateSubscriber {
@@ -22,11 +23,12 @@ final class SupatermLaunchBolt {
 
   func think(on rootView: UIView) {
     guard layers.isEmpty, !UIAccessibility.isReduceMotionEnabled,
-          rootView.responds(to: NSSelectorFromString("loadingView")),
-          let loadingView = rootView.value(forKey: "loadingView") as? UIView
+          let loadingView = (rootView as? RCTSurfaceHostingProxyRootView)?.loadingView
     else { return }
     loadingView.layoutIfNeeded()
-    guard let icon = Self.imageView(in: loadingView), icon.bounds.width > 0 else { return }
+    guard let icon = loadingView.subviews.lazy.compactMap({ $0 as? UIImageView }).first,
+          icon.bounds.width > 0
+    else { return }
 
     let art = SupatermLaunchBoltArt.self
     let size = icon.bounds.width
@@ -57,12 +59,14 @@ final class SupatermLaunchBolt {
       let layer = CALayer()
       layer.frame = cell(Double(led.column), Double(led.row))
       layer.backgroundColor = UIColor.black.cgColor
+      layer.opacity = dim[0].floatValue
       let spark = CAKeyframeAnimation(keyPath: "opacity")
       spark.values = dim
       spark.keyTimes = keyTimes
       spark.duration = led.cycle
       spark.timeOffset = led.start * led.cycle
       spark.repeatCount = .infinity
+      spark.isRemovedOnCompletion = false
       layer.add(spark, forKey: "spark")
       leds.addSublayer(layer)
     }
@@ -74,7 +78,6 @@ final class SupatermLaunchBolt {
     }
   }
 
-  /// Lights the bolt back up, then calls `done`.
   func settle(_ done: @escaping () -> Void) {
     guard !layers.isEmpty else { return done() }
     let settling = layers
@@ -103,7 +106,6 @@ final class SupatermLaunchBolt {
     layer.add(fade, forKey: "fade")
   }
 
-  /// Hues that fall along the diagonal, moving one turn down it every hue period.
   private static func rainbow(step: CGFloat, covering area: CGSize) -> CALayer {
     let turns = ceil((max(area.width, area.height) + step) / step)
     let stops = Int(turns) * 6
@@ -120,12 +122,8 @@ final class SupatermLaunchBolt {
     flow.toValue = NSValue(cgSize: CGSize(width: step, height: step))
     flow.duration = SupatermLaunchBoltArt.huePeriod
     flow.repeatCount = .infinity
+    flow.isRemovedOnCompletion = false
     gradient.add(flow, forKey: "flow")
     return gradient
-  }
-
-  private static func imageView(in view: UIView) -> UIImageView? {
-    if let image = view as? UIImageView { return image }
-    return view.subviews.lazy.compactMap { imageView(in: $0) }.first
   }
 }

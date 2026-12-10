@@ -41,11 +41,12 @@ export const sparkRate = (column: number, row: number) => 1.5 + hash(row, column
 /** Where a thinking LED starts in its spark cycle, in radians. */
 export const sparkPhase = (column: number, row: number) => hash(column, row) * 6.28;
 
+/** A thinking LED's light `radians` into its spark cycle: dim, with one brief spark. */
+export const sparkLevel = (radians: number) => 0.22 + 0.78 * Math.max(0, Math.sin(radians)) ** 12;
+
 /** A thinking LED idles dim and sparks at its own pace, `t` seconds in. */
-export const thinkingLevel = (column: number, row: number, t: number) => {
-  const spark = Math.max(0, Math.sin(t * sparkRate(column, row) + sparkPhase(column, row))) ** 12;
-  return 0.22 + 0.78 * spark;
-};
+export const thinkingLevel = (column: number, row: number, t: number) =>
+  sparkLevel(t * sparkRate(column, row) + sparkPhase(column, row));
 
 /**
  * The thinking bolt on a launching app icon. A rainbow runs down the bolt, one turn of hue per
