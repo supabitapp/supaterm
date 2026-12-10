@@ -4,18 +4,22 @@ import type * as NodeNet from "node:net";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { expect, it } from "vite-plus/test";
 
-import { type IrohHint, openDualRelay } from "./DualRelay.ts";
+import { IROH_PATIENCE_MS, IROH_RETRY_MS, type IrohHint, openDualRelay } from "./DualRelay.ts";
 
 const IROH_RELAY = "https://iroh.example";
 
+type Answer = object | "silent" | "offline";
+
 /** A listener that names itself to every request, and answers the descriptor as `describe` says. */
-async function listen(name: string, describe?: () => object | "silent") {
+async function listen(name: string, describe: () => Answer) {
   const hosts: Array<string | undefined> = [];
   const server = NodeHttp.createServer((request, response) => {
-    hosts.push(request.headers.host);
     if (request.url !== "/.well-known/supaterm/environment") return void response.end(name);
-    const descriptor = describe?.() ?? {};
-    if (descriptor !== "silent") response.end(JSON.stringify(descriptor));
+    hosts.push(request.headers.host);
+    const answer = describe();
+    if (answer === "silent") return;
+    if (answer === "offline") response.statusCode = 503;
+    response.end(JSON.stringify(answer));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -38,34 +42,50 @@ const reach = (origin: string) =>
     }).on("error", () => resolve("refused"));
   });
 
+/** A list whose reader can wait for it to reach a length. */
+function awaited<Item>() {
+  const items: Array<Item> = [];
+  const waiting: Array<() => void> = [];
+  return {
+    items,
+    push: (item: Item) => {
+      items.push(item);
+      for (const wake of waiting.splice(0)) wake();
+    },
+    reach: async (count: number) => {
+      while (items.length < count) await new Promise<void>((resolve) => waiting.push(resolve));
+      return items;
+    },
+  };
+}
+
 async function open(options: {
   readonly remembered: IrohHint;
-  readonly advertised?: () => object | "silent";
+  /** What the host says of itself when asked over the relay. */
+  readonly advertised?: () => Answer;
+  /** How the host answers when asked over iroh. */
+  readonly overIroh?: () => Answer;
   readonly irohOff?: boolean;
 }) {
   const stack = new AsyncDisposableStack();
-  const relay = stack.use(await listen("relay", options.advertised));
-  const iroh = stack.use(await listen("iroh"));
-  const timers = new Set<() => void>();
-  const timing: Array<() => void> = [];
-  const dialed: Array<{ relayUrl: string; authority: string; closed: boolean }> = [];
-  const dialing: Array<() => void> = [];
+  const relay = stack.use(await listen("relay", options.advertised ?? (() => ({}))));
+  const iroh = stack.use(await listen("iroh", options.overIroh ?? (() => ({}))));
+  const timers = awaited<{ readonly milliseconds: number; readonly fire: () => void }>();
+  const dialed = awaited<{ relayUrl: string; authority: string; closed: boolean }>();
+  const carried = awaited<"iroh" | "relay">();
   const remembered: Array<string | null> = [];
-  const reported: Array<TunnelVia | undefined> = [];
-  let connect: (via: TunnelVia | undefined) => void = () => undefined;
-  let connectRelay: (via: TunnelVia | undefined) => void = () => undefined;
-  const carried: Array<"iroh" | "relay"> = [];
+  let reportIroh: (via: TunnelVia | undefined) => void = () => undefined;
+  let reportRelay: (via: TunnelVia | undefined) => void = () => undefined;
   const dual = await openDualRelay({
     relay: async (_authority, report) => {
-      connectRelay = report;
+      reportRelay = report;
       return { origin: `http://127.0.0.1:${relay.port}`, close: async () => {} };
     },
     iroh: async (relayUrl, authority, report) => {
       if (options.irohOff) throw new Error("iroh is off");
       const dial = { relayUrl, authority, closed: false };
+      reportIroh = report;
       dialed.push(dial);
-      connect = report;
-      dialing.shift()?.();
       return {
         port: () => iroh.port,
         close: async () => {
@@ -75,12 +95,11 @@ async function open(options: {
     },
     remembered: options.remembered,
     remember: (hint) => remembered.push(hint),
-    report: (via) => reported.push(via),
-    onCarrier: (carrier) => carried.push(carrier),
-    after: (_milliseconds, callback) => {
-      timers.add(callback);
-      timing.shift()?.();
-      return () => timers.delete(callback);
+    report: () => undefined,
+    onCarrier: carried.push,
+    after: (milliseconds, fire) => {
+      timers.push({ milliseconds, fire });
+      return () => undefined;
     },
   });
   stack.defer(() => dual.close());
@@ -88,50 +107,53 @@ async function open(options: {
     origin: dual.origin,
     authority: new URL(dual.origin).host,
     relay,
+    iroh,
     dialed,
-    remembered,
-    reported,
     carried,
-    connect: (via: TunnelVia | undefined) => connect(via),
-    connectRelay: (via: TunnelVia | undefined) => connectRelay(via),
-    /** Resolves once iroh has been dialed `count` times. */
-    dials: async (count: number) => {
-      while (dialed.length < count) await new Promise<void>((resolve) => dialing.push(resolve));
-      return dialed;
-    },
-    /** Fires the timer a wait is running on, once there is one. */
-    runOutOfPatience: async () => {
-      while (timers.size === 0) await new Promise<void>((resolve) => timing.push(resolve));
-      for (const timer of timers) timer();
+    remembered,
+    reportIroh: (via: TunnelVia | undefined) => reportIroh(via),
+    reportRelay: (via: TunnelVia | undefined) => reportRelay(via),
+    /** Lets the next wait of this length run out, once it has started. */
+    expire: async (milliseconds: number) => {
+      for (let seen = 0; ; seen += 1) {
+        const timer = (await timers.reach(seen + 1))[seen]!;
+        if (timer.milliseconds !== milliseconds) continue;
+        timers.items.splice(0, seen + 1);
+        return timer.fire();
+      }
     },
     close: () => dual.close(),
     [Symbol.asyncDispose]: () => stack.disposeAsync(),
   };
 }
 
-it("asks a new host, then carries each connection over iroh while it is connected", async () => {
+it("carries connections over iroh once the host answers there, and over the relay when it stops", async () => {
+  let overIroh: Answer = {};
   await using dual = await open({
     remembered: undefined,
     advertised: () => ({ irohRelayUrl: IROH_RELAY }),
+    overIroh: () => overIroh,
   });
-  const first = reach(dual.origin);
-  expect(await dual.dials(1)).toEqual([
+  expect(await reach(dual.origin)).toBe("iroh");
+  expect(dual.dialed.items).toEqual([
     { relayUrl: IROH_RELAY, authority: dual.authority, closed: false },
   ]);
-  dual.connect("direct");
-  expect(await first).toBe("iroh");
   expect(dual.remembered).toEqual([IROH_RELAY]);
-  expect(dual.relay.hosts).toEqual([dual.authority]);
-  expect(dual.reported.at(-1)).toBe("direct");
+  expect([dual.relay.hosts, dual.iroh.hosts]).toEqual([[dual.authority], [dual.authority]]);
 
-  dual.connect(undefined);
+  overIroh = "offline";
+  dual.reportIroh("direct");
+  dual.reportIroh(undefined);
   expect(await reach(dual.origin)).toBe("relay");
-  dual.connect("relay");
+
+  overIroh = {};
+  await dual.expire(IROH_RETRY_MS);
+  expect(await reach(dual.origin)).toBe("relay");
+  expect(await dual.carried.reach(3)).toEqual(["iroh", "relay", "iroh"]);
   expect(await reach(dual.origin)).toBe("iroh");
-  expect(dual.carried).toEqual(["iroh", "relay", "iroh"]);
 
   await dual.close();
-  expect(dual.dialed[0]?.closed).toBe(true);
+  expect(dual.dialed.items[0]?.closed).toBe(true);
   expect(await reach(dual.origin)).toBe("refused");
 });
 
@@ -139,36 +161,30 @@ it("reaches a host that is not on iroh over the relay, and asks again when it co
   let advertised = {};
   await using dual = await open({ remembered: undefined, advertised: () => advertised });
   expect(await reach(dual.origin)).toBe("relay");
-  expect(dual.dialed).toEqual([]);
+  expect(dual.dialed.items).toEqual([]);
   expect(dual.remembered).toEqual([null]);
 
   advertised = { irohRelayUrl: IROH_RELAY };
-  dual.connectRelay("relay");
-  await dual.dials(1);
-  dual.connect("direct");
+  dual.reportRelay("relay");
+  await dual.carried.reach(1);
   expect(await reach(dual.origin)).toBe("iroh");
   expect(dual.remembered).toEqual([null, IROH_RELAY]);
 });
 
-it("stops holding connections for iroh once its patience runs out, and uses it when it arrives", async () => {
+it("stops holding connections for a host that is slow to answer over iroh", async () => {
   await using dual = await open({
     remembered: undefined,
     advertised: () => ({ irohRelayUrl: IROH_RELAY }),
+    overIroh: () => "silent",
   });
   const first = reach(dual.origin);
-  await dual.dials(1);
-  await dual.runOutOfPatience();
+  await dual.expire(IROH_PATIENCE_MS);
   expect(await first).toBe("relay");
-  dual.connect("relay");
-  expect(await reach(dual.origin)).toBe("iroh");
 });
 
 it("dials what an earlier connection learned before the host answers again", async () => {
   await using dual = await open({ remembered: IROH_RELAY, advertised: () => "silent" });
-  const first = reach(dual.origin);
-  await dual.dials(1);
-  dual.connect("direct");
-  expect(await first).toBe("iroh");
+  expect(await reach(dual.origin)).toBe("iroh");
 });
 
 it("follows a host that moved to another iroh relay", async () => {
@@ -176,7 +192,7 @@ it("follows a host that moved to another iroh relay", async () => {
     remembered: IROH_RELAY,
     advertised: () => ({ irohRelayUrl: "https://iroh.moved.example" }),
   });
-  expect((await dual.dials(2)).map(({ relayUrl, closed }) => [relayUrl, closed])).toEqual([
+  expect((await dual.dialed.reach(2)).map(({ relayUrl, closed }) => [relayUrl, closed])).toEqual([
     [IROH_RELAY, true],
     ["https://iroh.moved.example", false],
   ]);

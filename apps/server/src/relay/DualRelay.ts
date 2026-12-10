@@ -7,9 +7,12 @@ import { after } from "@supaterm/shared/relay/timer";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 
 const DESCRIPTOR_PATH = "/.well-known/supaterm/environment";
-const PROBE_PATIENCE_MS = 3_000;
+const RELAY_ASK_MS = 3_000;
+// The helper spends five seconds on a host it cannot find before it answers that it is offline.
+const IROH_ASK_MS = 6_000;
 // A first iroh connection takes about a second. Past this, connections stop waiting for it.
-const IROH_PATIENCE_MS = 2_500;
+export const IROH_PATIENCE_MS = 2_500;
+export const IROH_RETRY_MS = 30_000;
 
 type Report = (via: TunnelVia | undefined) => void;
 
@@ -39,13 +42,25 @@ interface IrohRoute {
   readonly relayUrl: string;
   /** Absent while the carrier is still opening. */
   carrier?: IrohCarrier;
+  via: TunnelVia | undefined;
+  /** Whether the host last answered a request sent over iroh. Only then do connections use it. */
+  works: boolean;
+  asking?: Promise<void>;
+  /** Set after iroh failed, so a host it cannot reach is not asked on every connection. */
+  resting: boolean;
 }
 
-/** Asks the host, through the relay carrier, which iroh relay it answers on. */
-const askHost = (port: number, authority: string, wait: typeof after) =>
+/** Asks the host, through the carrier on `port`, which iroh relay it answers on. */
+const askHost = (port: number, authority: string, patience: number, wait: typeof after) =>
   new Promise<IrohHint>((resolve) => {
     const request = NodeHttp.get(
-      { host: "127.0.0.1", port, path: DESCRIPTOR_PATH, headers: { host: authority } },
+      {
+        host: "127.0.0.1",
+        port,
+        path: DESCRIPTOR_PATH,
+        headers: { host: authority },
+        agent: false,
+      },
       (response) => {
         const chunks: Array<Buffer> = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -65,7 +80,7 @@ const askHost = (port: number, authority: string, wait: typeof after) =>
         });
       },
     );
-    const cancel = wait(PROBE_PATIENCE_MS, () => settle(undefined));
+    const cancel = wait(patience, () => settle(undefined));
     const settle = (hint: IrohHint) => {
       cancel();
       request.destroy();
@@ -75,27 +90,26 @@ const askHost = (port: number, authority: string, wait: typeof after) =>
   });
 
 /**
- * One loopback origin for a host that both carriers stand behind. Each connection goes over iroh
- * while iroh is connected and over the relay otherwise, so a host that leaves iroh, or never
- * joined it, stays reachable. The host says which iroh relay it answers on, and is asked through
- * the relay carrier.
+ * One loopback origin for a host, with both carriers behind it. A connection goes over iroh only
+ * while the host has answered a request sent that way, and over the relay otherwise. The helper
+ * dials on demand, so a request is the proof, not the helper's connection state.
  */
 export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRelay> {
   const wait = input.after ?? after;
   const sockets = new Set<NodeNet.Socket>();
-  const waiting = new Set<() => void>();
   let closed = false;
   let carrying: "iroh" | "relay" = "relay";
-  let asking: Promise<IrohHint> | undefined;
+  let learning: Promise<IrohHint> | undefined;
   let relayVia: TunnelVia | undefined;
-  let irohVia: TunnelVia | undefined;
+  let relayPort: number | undefined;
   let iroh: IrohRoute | undefined;
   let changes = Promise.resolve();
   let settled = Promise.resolve();
 
+  const irohPort = () => (iroh?.works ? iroh.carrier?.port() : undefined);
   const publish = () => {
-    input.report(irohVia ?? relayVia);
-    const next = irohVia === undefined ? "relay" : "iroh";
+    const next = irohPort() === undefined ? "relay" : "iroh";
+    input.report(next === "iroh" ? (iroh?.via ?? relayVia) : relayVia);
     if (next === carrying) return;
     carrying = next;
     input.onCarrier?.(next);
@@ -106,12 +120,11 @@ export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRela
     socket.once("close", () => sockets.delete(socket));
   };
 
-  let relayPort: number | undefined;
-  const target = () => (irohVia === undefined ? undefined : iroh?.carrier?.port()) ?? relayPort;
   const server = NodeNet.createServer({ allowHalfOpen: true, noDelay: true }, (client) => {
     track(client);
     void settled.then(() => {
-      const port = target();
+      if (iroh !== undefined && !iroh.works) void askOverIroh(iroh);
+      const port = irohPort() ?? relayPort;
       if (client.destroyed || port === undefined) return client.destroy();
       const carrier = NodeNet.connect({
         port,
@@ -132,23 +145,46 @@ export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRela
   });
   const authority = `127.0.0.1:${(server.address() as NodeNet.AddressInfo).port}`;
 
+  /** Sends the host a request over iroh, unless one is out or iroh just failed. */
+  const askOverIroh = (route: IrohRoute) => {
+    const port = route.carrier?.port();
+    if (port === undefined || route.resting) return route.asking;
+    route.asking ??= askHost(port, authority, IROH_ASK_MS, wait).then((answer) => {
+      delete route.asking;
+      if (iroh !== route) return;
+      route.works = answer !== undefined;
+      if (!route.works) {
+        route.resting = true;
+        wait(IROH_RETRY_MS, () => {
+          route.resting = false;
+        });
+      }
+      publish();
+    });
+    return route.asking;
+  };
+
   const follow = (hint: string | null) => {
     changes = changes.then(async () => {
       if (hint === (iroh?.relayUrl ?? null)) return;
       const previous = iroh;
       iroh = undefined;
-      irohVia = undefined;
       publish();
       await previous?.carrier?.close();
       if (hint === null || closed) return;
-      const next: IrohRoute = { relayUrl: hint };
+      const next: IrohRoute = { relayUrl: hint, via: undefined, works: false, resting: false };
       iroh = next;
       const carrier = await input
         .iroh(hint, authority, (via) => {
           if (iroh !== next) return;
-          irohVia = via;
+          const dropped = next.via !== undefined && via === undefined;
+          next.via = via;
+          if (dropped) {
+            // Whatever ended the connection may have ended iroh for this host, so it proves itself again.
+            next.works = false;
+            void askOverIroh(next);
+          }
           publish();
-          for (const wake of waiting) wake();
         })
         .catch(() => undefined);
       if (carrier === undefined) {
@@ -156,21 +192,22 @@ export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRela
         return;
       }
       next.carrier = carrier;
+      void askOverIroh(next);
     });
     return changes;
   };
   const learn = () => {
-    asking ??= (async () => {
+    learning ??= (async () => {
       if (relayPort === undefined) return undefined;
-      const hint = await askHost(relayPort, authority, wait);
+      const hint = await askHost(relayPort, authority, RELAY_ASK_MS, wait);
       if (hint === undefined || closed) return undefined;
       input.remember(hint);
       await follow(hint);
       return hint;
     })().finally(() => {
-      asking = undefined;
+      learning = undefined;
     });
-    return asking;
+    return learning;
   };
 
   const relay = await input
@@ -187,16 +224,15 @@ export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRela
     });
   relayPort = Number(new URL(relay.origin).port);
 
-  const untilIrohConnects = () =>
+  const untilIrohAnswers = () =>
     new Promise<void>((resolve) => {
-      if (irohVia !== undefined || iroh?.carrier === undefined) return resolve();
-      const done = () => {
+      const asking = iroh?.asking;
+      if (asking === undefined) return resolve();
+      const cancel = wait(IROH_PATIENCE_MS, resolve);
+      void asking.then(() => {
         cancel();
-        waiting.delete(done);
         resolve();
-      };
-      const cancel = wait(IROH_PATIENCE_MS, done);
-      waiting.add(done);
+      });
     });
 
   settled = (async () => {
@@ -207,14 +243,13 @@ export async function openDualRelay(input: DualRelayInput): Promise<LoopbackRela
       await follow(input.remembered);
       void learn();
     }
-    await untilIrohConnects();
+    await untilIrohAnswers();
   })().catch(() => undefined);
 
   return {
     origin: `http://${authority}`,
     close: async () => {
       closed = true;
-      for (const wake of waiting) wake();
       server.close();
       for (const socket of sockets) socket.destroy();
       await Promise.all([relay.close(), follow(null)]);

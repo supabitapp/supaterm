@@ -31,6 +31,7 @@ import {
 } from "./protocol.ts";
 
 const RELAY_QUIC_PORT = 7842;
+const OPEN_TIMEOUT = Duration.seconds(15);
 // The helper gives up on its own first: ten seconds to find the device, thirty to prove the code.
 const CLAIM_TIMEOUT = Duration.seconds(60);
 const MAX_RESTART_DELAY_MS = 60_000;
@@ -77,6 +78,7 @@ export interface IrohGateway {
 
 interface Gateway extends IrohTarget {
   forwardTo: number | undefined;
+  readonly listening: Deferred.Deferred<void>;
   readonly report: (via: TunnelVia | undefined) => void;
 }
 
@@ -104,8 +106,9 @@ export class IrohNode extends Context.Service<
     readonly serve: (host: IrohHostConfig) => Effect.Effect<void>;
     readonly unserve: Effect.Effect<void>;
     /**
-     * Keeps a path to `target` open until the scope closes, and reports how it is connected. The
-     * helper checks each connection names `target.authority`, so the caller owns that address.
+     * Listens for connections to carry to `target` until the scope closes, and reports how it is
+     * connected. The helper dials when a connection first needs it, and checks each one names
+     * `target.authority`, so the caller owns that address.
      */
     readonly open: (
       target: IrohTarget,
@@ -305,6 +308,7 @@ export const make = Effect.gen(function* () {
               const origin = event.gateway.origin;
               return Effect.sync(() => {
                 gateway.forwardTo = Number(new URL(origin).port);
+                Deferred.doneUnsafe(gateway.listening, Effect.void);
               });
             }
             case "connected": {
@@ -433,9 +437,20 @@ export const make = Effect.gen(function* () {
     report: (via: TunnelVia | undefined) => void,
   ) {
     if (yield* isOff) return yield* new IrohGatewayError();
-    const gateway: Gateway = { ...target, forwardTo: undefined, report };
+    const gateway: Gateway = {
+      ...target,
+      forwardTo: undefined,
+      listening: yield* Deferred.make<void>(),
+      report,
+    };
     yield* hold(gateways, NodeCrypto.randomUUID(), gateway, openCommand);
     yield* ensureStarted;
+    yield* Deferred.await(gateway.listening).pipe(
+      Effect.timeoutOrElse({
+        duration: OPEN_TIMEOUT,
+        orElse: () => Effect.fail(new IrohGatewayError()),
+      }),
+    );
     return { port: () => gateway.forwardTo } satisfies IrohGateway;
   });
 

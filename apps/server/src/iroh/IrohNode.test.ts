@@ -81,10 +81,11 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
         expect(yield* Queue.take(first.commands)).toEqual(started);
 
         const reports = yield* Queue.unbounded<string | undefined>();
-        const gateway = yield* node.open(target, (via) => Queue.offerUnsafe(reports, via));
+        const opening = yield* node
+          .open(target, (via) => Queue.offerUnsafe(reports, via))
+          .pipe(Effect.forkScoped);
         const opened = yield* Queue.take(first.commands);
         expect(opened).toMatchObject({ type: "open", ...target });
-        expect(gateway.port()).toBeUndefined();
         const id = opened.type === "open" ? opened.id : "";
         const listening = (port: number) => ({
           version: 1,
@@ -99,6 +100,7 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
           gateway: { state: "connected", via },
         });
         yield* emit(first, listening(5200));
+        const gateway = yield* Fiber.join(opening);
         yield* emit(first, connected("direct"));
         expect(yield* Queue.take(reports)).toBe("direct");
         expect(gateway.port()).toBe(5200);
@@ -140,7 +142,7 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
       const { node, spawned } = yield* setup(Option.some(RELAY), { SUPATERM_IROH_DIRECT: "0" });
       const closing = yield* Effect.scoped(
         Effect.gen(function* () {
-          yield* node.open(target, () => undefined);
+          const opening = yield* node.open(target, () => undefined).pipe(Effect.forkScoped);
           const helper = yield* Queue.take(spawned);
           yield* emit(helper, { version: 1, type: "hello" });
           expect(yield* Queue.take(helper.commands)).toMatchObject({
@@ -149,7 +151,15 @@ it.layer(NodeServices.layer)("IrohNode", (it) => {
             host: null,
           });
           const opened = yield* Queue.take(helper.commands);
-          return { helper, id: opened.type === "open" ? opened.id : "" };
+          const id = opened.type === "open" ? opened.id : "";
+          yield* emit(helper, {
+            version: 1,
+            type: "gateway",
+            id,
+            gateway: { state: "listening", origin: "http://127.0.0.1:5200" },
+          });
+          yield* Fiber.join(opening);
+          return { helper, id };
         }),
       );
       expect(yield* Queue.take(closing.helper.commands)).toEqual({

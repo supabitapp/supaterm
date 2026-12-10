@@ -61,24 +61,35 @@ reordering and learned-address changes preserve it.
 
 [`supaterm-iroh`](../../native/iroh) is a helper process that carries the relay
 tunnel over [iroh](https://iroh.computer): a direct QUIC path where hole
-punching works, our own iroh relay otherwise. It is off unless
-`SUPATERM_IROH_RELAY_URL` names that relay. A relay address stays the identity:
-its Ed25519 key is the iroh endpoint id, so pairing links and saved connections
-do not change shape.
+punching works, an iroh relay otherwise. A machine uses it while its
+`irohRelayUrl` setting names a relay and the helper is present. A relay address
+stays the identity: its Ed25519 key is the iroh endpoint id, so pairing links
+and saved connections do not change shape.
 
-- **Turning it on is not a fallback chain.** The host registers on both the
-  relay and iroh, but a companion with iroh on dials iroh only, so it cannot
-  reach a host that has it off.
+- **The relay stays underneath.** A host answers on both, and says which iroh
+  relay it is on in its descriptor.
+  [`DualRelay`](../../apps/server/src/relay/DualRelay.ts) gives each host one
+  loopback address with both carriers behind it, asks the host through the
+  relay, and sends a connection over iroh only while the host has answered a
+  request sent that way. A host that never joined iroh, or left it, is reached
+  over the relay. It asks again when the host's relay connection comes back,
+  which is how a host that was just updated is noticed.
+- **A connection is not proof.** The helper dials when a request first needs it,
+  and the host closes a connection that carries no stream for a minute. Waiting
+  for the helper to report a connection therefore waits forever, and a dropped
+  one says nothing about whether iroh still works.
 - **A tunnelled connection must never look local.** The helper hands each
   connection to a private loopback listener, behind a per-listener secret, and
   [`IrohIngress`](../../apps/server/src/iroh/IrohIngress.ts) marks the socket
   with the real peer before the HTTP server sees it. Without the mark the
   request arrives from `127.0.0.1` and skips the
   [`RelayIngress`](../../apps/server/src/relay/RelayIngress.ts) path guard.
-- **The server owns the client's loopback address, not the helper.**
-  [`IrohNode`](../../apps/server/src/iroh/IrohNode.ts) listens and forwards to
-  whichever helper is alive. A helper-owned port is free between a crash and the
-  restart, and a browser keeps sending its bearer token to it.
+- **The server owns the client's loopback address, not the helper.** A
+  helper-owned port is free between a crash and the restart, and a browser keeps
+  sending its bearer token to it.
+- **A device reaches a host on another iroh relay than its own**, so the two
+  settings need not match. Secret words are the exception: they cannot say
+  which relay to meet on, so both devices must use the same one.
 - **Secret words find and prove, they are not the credential.** A
   [pairing code](../../native/iroh/src/pair.rs) derives the meeting point and
   authenticates one exchange of the ordinary pairing link. The first proof to

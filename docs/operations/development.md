@@ -154,18 +154,20 @@ reloads by itself. The license manifest is not generated in this mode. `--built`
 
 #### iroh tunnel
 
-The iroh path is off by default and its helper is not packaged yet. To try it:
+iroh is off by default and its helper is not packaged yet. To try it, build the helper and name a
+relay on each machine:
 
 ```sh
 cargo build --release --manifest-path native/iroh/Cargo.toml
-SUPATERM_IROH_RELAY_URL=https://<iroh relay> vp run dev
-SUPATERM_IROH_RELAY_URL=https://<iroh relay> node apps/server/src/bin.ts relay-client
+node apps/server/src/bin.ts settings set irohRelayUrl https://<iroh relay>
 ```
 
-Both ends need the variable: the host to accept iroh connections and offer secret words, the
-companion to dial and look the words up. `SUPATERM_IROH_PATH` points at a helper built elsewhere,
-`SUPATERM_IROH_DIRECT=0` forces every connection through the relay, and `SUPATERM_IROH_VERBOSE=1`
-writes the helper's iroh logs to the server log at debug level. See [Remote architecture](../internals/remote.md#iroh-carries-the-relay-tunnel-when-configured).
+A host with the setting also answers on iroh. `relay-client` reads the same setting on the machine
+it runs on, and moves each host to iroh once that host answers there. Restart a running server
+after changing the setting. `SUPATERM_IROH_PATH` points at a helper built elsewhere,
+`SUPATERM_IROH_DIRECT=0` forces every connection through the iroh relay, and
+`SUPATERM_IROH_VERBOSE=1` writes the helper's iroh logs to the server log at debug level. See
+[Remote architecture](../internals/remote.md#iroh-carries-the-relay-tunnel-when-configured).
 
 #### Reusable dev credential
 
