@@ -127,7 +127,10 @@ pub async fn bind_host(
             .secret_key(secret.clone())
             .alpns(alpns.clone())
     };
-    if let Some(port) = port {
+    // Windows shows a firewall prompt for a UDP socket bound to a chosen port and
+    // none for one the system picks. It blocks unsolicited packets either way
+    // until the user allows the program, so a stable port buys nothing there.
+    if let Some(port) = port.filter(|_| !cfg!(windows)) {
         let fixed = base()
             .clear_ip_transports()
             .bind_addr(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)))
