@@ -51,6 +51,12 @@ describe("app.supaterm.com link forwarding", () => {
       "Opens one of your threads.",
       "supaterm://threads/env-1/thread-1?prompt=go",
     ],
+    [
+      "https://app.supaterm.com/newton/thread-1?prompt=go",
+      "go",
+      "Opens one of your threads.",
+      "supaterm://threads/newton/thread-1?prompt=go",
+    ],
   ])("shows %s before opening it in the app", async (link, prompt, details, open) => {
     expect(await page(link)).toMatchObject({ title: "Open this prompt", prompt, details, open });
   });

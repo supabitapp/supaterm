@@ -47,7 +47,7 @@ function promptPage(url: URL): Page | null {
   const appPath = promptLinkAppPath(`${APP_LINK_ORIGIN}${url.pathname}${url.search}`);
   if (appPath === null) return null;
   const target = promptLinkDeepLink(appPath);
-  if (!appPath.startsWith("/new")) {
+  if (new URL(appPath, APP_LINK_ORIGIN).pathname !== "/new") {
     const prompt = parseThreadLinkPrompt(url.search);
     return prompt.ok
       ? { kind: "prompt", target, prompt: prompt.value, details: "Opens one of your threads." }
