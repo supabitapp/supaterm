@@ -34,6 +34,12 @@ export class IrohJoinError extends Schema.TaggedError<IrohJoinError>()("IrohJoin
   }
 }
 
+const isJoinError = Schema.is(IrohJoinError);
+
+/** Why joining with pairing words failed. Anything the helper did not name is this app failing to run it. */
+export const irohJoinFailureOf = (cause: unknown): IrohJoinFailure | "unavailable" =>
+  isJoinError(cause) ? cause.reason : "unavailable";
+
 export interface IrohDial {
   readonly origin: string;
   readonly close: () => void;

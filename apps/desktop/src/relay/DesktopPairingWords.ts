@@ -1,14 +1,12 @@
 import {
   DEFAULT_IROH_LOOKUP_URL,
   DEFAULT_IROH_RELAY_URL,
-  type DesktopPairingWordsFailure,
   type DesktopPairingWordsResult,
 } from "@supaterm/contracts";
-import { IrohJoinError, type IrohJoin } from "@supaterm/shared/iroh/helperClient";
+import { irohJoinFailureOf, type IrohJoin } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 
 import { DesktopIrohHelper } from "./DesktopIrohHelper.ts";
 
@@ -24,12 +22,6 @@ export class DesktopPairingWords extends Context.Service<
   }
 >()("@supaterm/desktop/relay/DesktopPairingWords") {}
 
-const isJoinError = Schema.is(IrohJoinError);
-
-/** The helper names why the words failed. Anything else is this app failing to run the helper. */
-export const pairingWordsFailure = (cause: unknown): DesktopPairingWordsFailure =>
-  isJoinError(cause) ? cause.reason : "unavailable";
-
 const make = Effect.gen(function* () {
   const helper = yield* DesktopIrohHelper;
   let current: IrohJoin | undefined;
@@ -42,12 +34,12 @@ const make = Effect.gen(function* () {
       yield* cancel;
       const running = yield* helper
         .start(DEFAULT_IROH_RELAY_URL)
-        .pipe(Effect.mapError(pairingWordsFailure));
+        .pipe(Effect.mapError(irohJoinFailureOf));
       const joining = running.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
       current = joining;
       const pairingUrl = yield* Effect.tryPromise({
         try: () => joining.payload,
-        catch: pairingWordsFailure,
+        catch: irohJoinFailureOf,
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {

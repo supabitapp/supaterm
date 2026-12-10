@@ -103,6 +103,19 @@ describe("openPreferredDoorway", () => {
     });
   });
 
+  it("opens again for its first connection when the helper died before it was used", async () => {
+    const { host, opened, open } = harness({ irohAnswers: true });
+    const doorway = await open();
+    expect([doorway.alive(), doorway.transport()]).toEqual([true, "iroh"]);
+    host.helperAlive = false;
+    expect(doorway.alive()).toBe(false);
+    await doorway.refresh();
+    expect({ origin: doorway.origin, opened }).toEqual({
+      origin: "iroh-2",
+      opened: ["iroh-1", "iroh-2"],
+    });
+  });
+
   it("serves the connection it was opened for with the choice it just made", async () => {
     const { host, opened, checked, open } = harness({ irohAnswers: false });
     const doorway = await open();

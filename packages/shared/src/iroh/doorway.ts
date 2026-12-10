@@ -26,7 +26,14 @@ export async function openPreferredDoorway(input: {
   readonly legacy: (report: Report) => Promise<LoopbackRelay>;
   readonly answers: (origin: string) => Promise<boolean>;
   readonly report: Report;
-}): Promise<LoopbackRelay & { readonly refresh: () => Promise<void> }> {
+}): Promise<
+  LoopbackRelay & {
+    readonly refresh: () => Promise<void>;
+    /** False once the doorway in use is gone, as when its helper exited. The next `refresh` opens another. */
+    readonly alive: () => boolean;
+    readonly transport: () => "iroh" | "legacy" | undefined;
+  }
+> {
   let current: Door | undefined;
   let choosing: Promise<void> | undefined;
   let origin = "";
@@ -89,9 +96,11 @@ export async function openPreferredDoorway(input: {
     get origin() {
       return origin;
     },
+    alive: () => current?.alive() ?? false,
+    transport: () => current?.transport,
     refresh: async () => {
       if (closed) throw new Error("Relay doorway closed");
-      if (!unused || choosing !== undefined) await chooseOnce();
+      if (!unused || choosing !== undefined || current?.alive() !== true) await chooseOnce();
       unused = false;
     },
     close: async () => {
