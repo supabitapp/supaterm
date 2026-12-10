@@ -1,10 +1,11 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { EnvironmentId, UsageProviderKind } from "@supaterm/contracts";
 import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
 import type { DailyTotals } from "@supaterm/shared/usageMerge";
 import { msg } from "gt-react-native";
 
 import { PROVIDER_LABEL, providerColors } from "../features/usage/providerColors";
 import { m, type MessageResolver } from "../i18n/messages";
+import type { EnvironmentUsageStatus } from "../state/usage";
 import type { WidgetTheme } from "./widgetTheme";
 
 export const USAGE_WIDGET_DAYS = 90;
@@ -236,6 +237,30 @@ export function buildUsageSpendingSnapshot({
     periods: { today: summary("today"), week: summary("week"), month: summary("month") },
     heatmap: heatmapSummary(days, costs, locale, resolve),
   };
+}
+
+/**
+ * When each reporting environment last read usage, or null while a connected one is still loading
+ * or none reported. Offline hosts never block, and the widgets keep their last totals meanwhile.
+ */
+export function usageReadAt(
+  environments: readonly EnvironmentUsageStatus[],
+  contributing: readonly EnvironmentId[],
+): number[] | null {
+  if (
+    environments.some(
+      (environment) =>
+        environment.isConnected && environment.summary === null && environment.error === null,
+    )
+  ) {
+    return null;
+  }
+  const readAt = environments.flatMap((environment) =>
+    environment.summary !== null && contributing.includes(environment.environmentId)
+      ? [Date.parse(environment.summary.readAt)]
+      : [],
+  );
+  return readAt.length > 0 || environments.length === 0 ? readAt : null;
 }
 
 export function usageSpendingTimeline(snapshot: UsageSpendingSnapshot, now: number) {

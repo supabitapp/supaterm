@@ -1,9 +1,14 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import { EnvironmentId, type UsageProviderKind, type UsageSummary } from "@supaterm/contracts";
 import { enumerateDays } from "@supaterm/shared/usageFormat";
 import type { DailyTotals } from "@supaterm/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildUsageSpendingSnapshot, usageSpendingTimeline } from "./usageSpendingSnapshot";
+import type { EnvironmentUsageStatus } from "../state/usage";
+import {
+  buildUsageSpendingSnapshot,
+  usageReadAt,
+  usageSpendingTimeline,
+} from "./usageSpendingSnapshot";
 
 const days = enumerateDays("2026-09-08", "2026-12-06");
 const now = new Date(2026, 11, 6, 15, 30).getTime();
@@ -109,5 +114,52 @@ describe("buildUsageSpendingSnapshot", () => {
       now,
       new Date(2026, 11, 7).getTime(),
     ]);
+  });
+});
+
+describe("usageReadAt", () => {
+  const environment = (
+    id: string,
+    state: { connected: boolean; readAt?: string; error?: string },
+  ): EnvironmentUsageStatus => ({
+    environmentId: EnvironmentId.make(id),
+    label: id,
+    isPending: false,
+    isConnected: state.connected,
+    canReadDiagnostics: true,
+    accessRequests: [],
+    error: state.error ?? null,
+    summary: state.readAt === undefined ? null : ({ readAt: state.readAt } as UsageSummary),
+  });
+  const readAt = "2026-12-06T15:00:00.000Z";
+
+  it("waits while a connected environment has not reported", () => {
+    expect(
+      usageReadAt(
+        [
+          environment("fast", { connected: true, readAt }),
+          environment("slow", { connected: true }),
+        ],
+        [EnvironmentId.make("fast")],
+      ),
+    ).toBeNull();
+  });
+
+  it("publishes reporting environments while offline ones stay unanswered", () => {
+    expect(
+      usageReadAt(
+        [
+          environment("fast", { connected: true, readAt }),
+          environment("asleep", { connected: false }),
+        ],
+        [EnvironmentId.make("fast")],
+      ),
+    ).toEqual([Date.parse(readAt)]);
+  });
+
+  it("keeps the last totals when nothing contributed, such as an incompatible summary", () => {
+    expect(usageReadAt([environment("old", { connected: true, readAt })], [])).toBeNull();
+    expect(usageReadAt([environment("asleep", { connected: false })], [])).toBeNull();
+    expect(usageReadAt([], [])).toEqual([]);
   });
 });
