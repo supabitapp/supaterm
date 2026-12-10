@@ -59,6 +59,9 @@ public final class SupatermNativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    AsyncFunction("settleLaunchBolt") { (promise: Promise) in
+      SupatermLaunchBolt.shared.settle { promise.resolve() }
+    }.runOnQueue(.main)
     AsyncFunction("presentVideo") { (url: URL, title: String, sourceIdentifier: String, identifier: String, promise: Promise) in
       try self.presentVideo(
         url: url,

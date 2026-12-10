@@ -1,4 +1,4 @@
-import { BOLT_CELLS, thinkingLevel } from "@supaterm/shared/boltFace";
+import { BOLT_CELLS, LAUNCH_ICON_THINKING, thinkingLevel } from "@supaterm/shared/boltFace";
 
 import { LAUNCH_ICON_LEDS } from "./LaunchIconLeds.generated.ts";
 
@@ -11,17 +11,13 @@ const falloff = (distanceSquared: number) => Math.exp(-distanceSquared / (2 * SP
 // Glow a full pitch from every LED, out in the screen's bloom, follows the bolt as a whole.
 const MEAN_WEIGHT = falloff(1);
 
-// While thinking, a rainbow runs down the bolt: one turn of hue per period,
-// spread over this many cells along the diagonal.
-const HUE_PERIOD_SECONDS = 2.4;
-const HUE_WAVELENGTH_CELLS = 14;
-// At Dock size the studio's dim thinking face reads as an unlit icon, so LEDs
-// dim only this share of the way, and the rainbow is this much more saturated
-// than a plain turn of the bolt's own hue.
-const DIMMING = 0.4;
+// The rainbow is this much more saturated than a plain turn of the bolt's own hue.
 const SATURATION = 2;
 const hueAt = (column: number, row: number, t: number) =>
-  2 * Math.PI * (t / HUE_PERIOD_SECONDS - (column + row) / HUE_WAVELENGTH_CELLS);
+  2 *
+  Math.PI *
+  (t / LAUNCH_ICON_THINKING.huePeriodSeconds -
+    (column + row) / LAUNCH_ICON_THINKING.hueWavelengthCells);
 
 // CSS's hue-rotate(θ) is LUMA + cos θ · COS + sin θ · SIN, row-major over RGB,
 // and saturate(s) after it scales the COS and SIN terms by s. Both keep
@@ -101,7 +97,7 @@ export function makeLaunchIconFrames(
       let meanCosine = 0;
       let meanSine = 0;
       BOLT_CELLS.forEach(([c, r], index) => {
-        const level = 1 - (1 - thinkingLevel(c, r, t)) * DIMMING * (1 - glow);
+        const level = 1 - (1 - thinkingLevel(c, r, t)) * LAUNCH_ICON_THINKING.dimming * (1 - glow);
         const hue = hueAt(c, r, t);
         const cosine = level * (glow + (1 - glow) * SATURATION * Math.cos(hue));
         const sine = level * (1 - glow) * SATURATION * Math.sin(hue);

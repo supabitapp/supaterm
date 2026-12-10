@@ -35,9 +35,25 @@ export const hash = (x: number, y: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
+/** How fast a thinking LED sparks, in radians a second. */
+export const sparkRate = (column: number, row: number) => 1.5 + hash(row, column) * 2.5;
+
+/** Where a thinking LED starts in its spark cycle, in radians. */
+export const sparkPhase = (column: number, row: number) => hash(column, row) * 6.28;
+
 /** A thinking LED idles dim and sparks at its own pace, `t` seconds in. */
 export const thinkingLevel = (column: number, row: number, t: number) => {
-  const spark =
-    Math.max(0, Math.sin(t * (1.5 + hash(row, column) * 2.5) + hash(column, row) * 6.28)) ** 12;
+  const spark = Math.max(0, Math.sin(t * sparkRate(column, row) + sparkPhase(column, row))) ** 12;
   return 0.22 + 0.78 * spark;
 };
+
+/**
+ * The thinking bolt on a launching app icon. A rainbow runs down the bolt, one turn of hue per
+ * period over this many cells along the diagonal. At icon size the studio's dim thinking face
+ * reads as an unlit icon, so LEDs dim only this share of the way.
+ */
+export const LAUNCH_ICON_THINKING = {
+  huePeriodSeconds: 2.4,
+  hueWavelengthCells: 14,
+  dimming: 0.4,
+} as const;

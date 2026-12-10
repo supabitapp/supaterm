@@ -5,7 +5,8 @@
     "appDelegateSubscribers": [
       "SupatermWorkspaceOrientationSubscriber",
       "SupatermMenuDismissTouchGateSubscriber",
-      "SupatermBackgroundGraceSubscriber"
+      "SupatermBackgroundGraceSubscriber",
+      "SupatermLaunchBoltSubscriber"
     ]
   },
   "android": {
