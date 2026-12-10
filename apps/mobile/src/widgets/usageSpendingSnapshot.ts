@@ -55,7 +55,6 @@ export interface UsageSpendingSnapshot {
 }
 
 const PERIOD_DAYS: Record<SpendingPeriod, number> = { today: 1, week: 7, month: 30 };
-const BAR_DAYS: Record<SpendingPeriod, number> = { today: 7, week: 7, month: 30 };
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
@@ -135,17 +134,15 @@ function periodSummary(
       providerCosts.set(provider, (providerCosts.get(provider) ?? 0) + totals.costUsd);
     }
   }
-  const bars = costs.slice(-BAR_DAYS[period]);
-  const barDays = days.slice(-BAR_DAYS[period]);
+  const barCount = Math.max(7, length);
+  const bars = costs.slice(-barCount);
+  const barDays = days.slice(-barCount);
   const busiest = Math.max(...bars);
   const formattedTotal = formatUsd(total, locale);
   return {
     ...periodText(period, formattedTotal, resolve),
     total: formattedTotal,
-    comparison:
-      previous.length === length
-        ? comparisonText(period, total - sum(previous), locale, resolve)
-        : "",
+    comparison: comparisonText(period, total - sum(previous), locale, resolve),
     bars: bars.map((cost, index) => ({
       day: barDays[index] ?? "",
       value: busiest > 0 ? cost / busiest : 0,
