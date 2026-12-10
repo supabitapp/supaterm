@@ -1,0 +1,24 @@
+// @effect-diagnostics nodeBuiltinImport:off - marks the Node sockets a tunnel ingress hands to the HTTP server.
+import * as NodeNet from "node:net";
+import type { TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
+
+const peerKey = Symbol("supaterm.tunnelPeer");
+
+/**
+ * Tunneled bytes reach the HTTP server on a loopback socket. The socket takes
+ * its peer's address so nothing downstream treats the remote client as local.
+ */
+export function markTunnelSocket(socket: NodeNet.Socket, peer: TunnelPeer): void {
+  const remoteAddress = peer.transport === "relay" ? "relay" : peer.remoteAddress;
+  const remoteFamily =
+    peer.transport === "relay" ? "relay" : NodeNet.isIPv6(remoteAddress) ? "IPv6" : "IPv4";
+  Object.defineProperty(socket, peerKey, { value: peer });
+  Object.defineProperty(socket, "remoteAddress", { value: remoteAddress });
+  Object.defineProperty(socket, "remoteFamily", { value: remoteFamily });
+  Object.defineProperty(socket, "remotePort", { value: 0 });
+}
+
+export function tunnelPeerOfSocket(socket: unknown): TunnelPeer | undefined {
+  if (!(socket instanceof NodeNet.Socket) || !Object.hasOwn(socket, peerKey)) return undefined;
+  return (socket as unknown as Record<typeof peerKey, TunnelPeer>)[peerKey];
+}
