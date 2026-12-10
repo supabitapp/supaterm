@@ -31,7 +31,10 @@ import {
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
-import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
+import {
+  ONNX_RUNTIME_DIST_FILES,
+  selectCliRuntimeExternalDependencies,
+} from "./lib/cli-external-packages.ts";
 import { codesignArgs, MacSigningConfig } from "./lib/mac-signing.ts";
 import { signWithJsign } from "./lib/windows-jsign.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
@@ -219,6 +222,12 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).filter(
     (entry) => entry !== platformKey,
   );
+  const onnxDist = "node_modules/onnxruntime-web/dist";
+  const unusedOnnxFiles = (yield* fs
+    .readDirectory(path.join(input.stageDir, onnxDist))
+    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).filter(
+    (entry) => !ONNX_RUNTIME_DIST_FILES.some((file) => file === entry),
+  );
   for (const entry of [
     "package.json",
     "pnpm-workspace.yaml",
@@ -229,6 +238,8 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     "node_modules/.pnpm-workspace-state-v1.json",
     "node_modules/.bin",
     ...foreignPrebuilds.map((entry) => `node_modules/node-pty/prebuilds/${entry}`),
+    ...unusedOnnxFiles.map((entry) => `${onnxDist}/${entry}`),
+    "node_modules/onnxruntime-web/lib",
   ]) {
     yield* fs.remove(path.join(input.stageDir, entry), { recursive: true, force: true });
   }

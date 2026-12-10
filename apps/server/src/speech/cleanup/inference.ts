@@ -53,7 +53,10 @@ export type CleanupInference = {
   readonly close: () => Promise<void>;
 };
 
-export function openCleanupInference(modelPath: string): Promise<CleanupInference> {
+export function openCleanupInference(
+  modelPath: string,
+  onExit: () => void,
+): Promise<CleanupInference> {
   const worker = new NodeWorkerThreads.Worker(workerSource, {
     eval: true,
     workerData: {
@@ -119,6 +122,7 @@ export function openCleanupInference(modelPath: string): Promise<CleanupInferenc
     worker.on("exit", () => {
       fail(new Error("The cleanup model stopped."));
       reject(failure);
+      onExit();
     });
   });
 }

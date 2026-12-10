@@ -79,14 +79,19 @@ export type SpeechCleanupRequest = {
   readonly modelId: string | undefined;
 };
 
-/** Words the tagger must never remove: the person's vocabulary, hints and correction cue. */
-const keptWords = (options: SpeechTranscriptionOptions) => [
-  ...speechRecognitionWords(
-    options.speechHints,
-    options.speechCustomWords.map(({ term }) => term),
-  ),
-  ...(options.speechCorrectionWord?.trim() ? [options.speechCorrectionWord] : []),
-];
+/** The person's own spellings may join split words; hints and the correction cue are only kept. */
+type CleanupWords = { readonly spellings: readonly string[]; readonly kept: readonly string[] };
+
+const cleanupWords = (options: SpeechTranscriptionOptions): CleanupWords => {
+  const spellings = options.speechCustomWords.map(({ term }) => term);
+  return {
+    spellings,
+    kept: [
+      ...speechRecognitionWords(options.speechHints, spellings),
+      ...(options.speechCorrectionWord?.trim() ? [options.speechCorrectionWord] : []),
+    ],
+  };
+};
 
 export class SpeechCleanup extends Context.Service<
   SpeechCleanup,
@@ -101,11 +106,7 @@ export class SpeechCleanup extends Context.Service<
   }
 >()("supaterm/speech/cleanup/SpeechCleanup") {}
 
-type Tagger = (
-  text: string,
-  asr: Asr,
-  keep: readonly string[],
-) => Effect.Effect<Option.Option<string>>;
+type Tagger = (text: string, asr: Asr, words: CleanupWords) => Effect.Effect<Option.Option<string>>;
 
 const finalizeWith = (tagger: Tagger) =>
   Effect.fn("SpeechCleanup.finalize")(function* (
@@ -115,7 +116,7 @@ const finalizeWith = (tagger: Tagger) =>
     if (!options.speechRemoveFillerWords) return text.trim();
     const cleaned =
       cleansLanguage(language) && /\S/u.test(text)
-        ? yield* tagger(text, cleanupAsrFamily(modelId), keptWords(options))
+        ? yield* tagger(text, cleanupAsrFamily(modelId), cleanupWords(options))
         : Option.none<string>();
     return Option.getOrElse(cleaned, () =>
       removeSpeechFillerWords(text, language, options.speechCorrectionWord),
@@ -245,9 +246,14 @@ const make = Effect.gen(function* () {
 
   const loadModel = (): Promise<Loaded> => {
     if (loading) return loading;
+    const forget = () => {
+      if (loading !== current) return;
+      loading = undefined;
+      loaded = false;
+    };
     const current = Effect.runPromiseWith(services)(readModelFiles).then(async (files) => {
       const runtime = makeCleanupRuntime(files);
-      const inference = await openCleanupInference(file(ARTIFACT.files.model));
+      const inference = await openCleanupInference(file(ARTIFACT.files.model), forget);
       try {
         await runtime.score(inference, [WARM_UP], "qwen3", AbortSignal.timeout(10_000));
       } catch (error) {
@@ -258,9 +264,7 @@ const make = Effect.gen(function* () {
       return { runtime, inference };
     });
     loading = current;
-    current.catch(() => {
-      if (loading === current) loading = undefined;
-    });
+    current.catch(forget);
     return current;
   };
 
@@ -298,7 +302,7 @@ const make = Effect.gen(function* () {
   const clean = Effect.fn("SpeechCleanup.clean")(function* (
     text: string,
     asr: Asr,
-    keep: readonly string[],
+    words: CleanupWords,
   ) {
     if (!(yield* isInstalled)) {
       yield* startInstall;
@@ -313,8 +317,8 @@ const make = Effect.gen(function* () {
           {
             asr,
             config: model.runtime.config,
-            terms: protectedTerms(keep),
-            compounds: CompoundVocabulary.of(keep),
+            terms: protectedTerms(words.kept),
+            compounds: CompoundVocabulary.of(words.spellings),
           },
           (lines) => model.runtime.score(model.inference, lines, asr, signal),
         );

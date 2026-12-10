@@ -2,7 +2,8 @@
 import { atomize } from "./atoms.ts";
 import type { Asr, RuntimeConfig } from "./config.ts";
 import { decodeLine, type Logits } from "./decode.ts";
-import { type CompoundVocabulary, finishCleanup } from "./post.ts";
+import { normalizeDeveloperTokens } from "./developerTokens.ts";
+import { alignEmailHandles, type CompoundVocabulary, normalizeMixedDotEmails } from "./post.ts";
 import type { ProtectedTerms } from "./safety.ts";
 
 export type TranscriptCleanup = {
@@ -38,5 +39,5 @@ export async function cleanTranscript(
     );
     return cleanup.compounds.join(rendered);
   });
-  return finishCleanup(cleaned.join("\n"));
+  return normalizeDeveloperTokens(alignEmailHandles(normalizeMixedDotEmails(cleaned.join("\n"))));
 }

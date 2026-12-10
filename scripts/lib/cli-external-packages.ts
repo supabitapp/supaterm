@@ -52,6 +52,13 @@ const CURSOR_RUNTIME_DEPENDENCIES = [
   "@fastify/busboy",
 ] as const;
 
+/** The only onnxruntime-web files the cleanup tagger loads; packagers drop the other builds. */
+export const ONNX_RUNTIME_DIST_FILES = [
+  "ort.node.min.mjs",
+  "ort-wasm-simd-threaded.mjs",
+  "ort-wasm-simd-threaded.wasm",
+] as const;
+
 // onnxruntime-web's declared closure. Its Node build imports only onnxruntime-common.
 const ONNX_RUNTIME_DEPENDENCIES = [
   "@protobufjs/aspromise",

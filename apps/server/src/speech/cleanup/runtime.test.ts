@@ -15,7 +15,7 @@ it.skipIf(!folder)("the published model cleans dictation through the ONNX worker
     tokenizer: read("tokenizer.json"),
     runtime: read("runtime.json"),
   });
-  const inference = await openCleanupInference(`${folder}/cleanup_tagger_v3.int8.onnx`);
+  const inference = await openCleanupInference(`${folder}/cleanup_tagger_v3.int8.onnx`, () => {});
   try {
     const keep = ["useState", "CloudSync"];
     const clean = (text: string) =>

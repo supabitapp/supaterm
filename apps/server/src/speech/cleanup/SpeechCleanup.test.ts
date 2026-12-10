@@ -17,15 +17,15 @@ const finalize = (
   request: Partial<SpeechCleanup.SpeechCleanupRequest>,
   answer: Option.Option<string> = Option.some("So we ship it."),
 ) => {
-  const asked: Array<{ asr: string; keep: readonly string[] }> = [];
+  const asked: Array<{ asr: string; words: object }> = [];
   return SpeechCleanup.SpeechCleanup.use((cleanup) =>
     cleanup.finalize(` ${said} `, { options, language: "en", modelId: undefined, ...request }),
   ).pipe(
     Effect.map((text) => ({ text, asked })),
     Effect.provide(
-      SpeechCleanup.layerTest((_text, asr, keep) =>
+      SpeechCleanup.layerTest((_text, asr, words) =>
         Effect.sync(() => {
-          asked.push({ asr, keep });
+          asked.push({ asr, words });
           return answer;
         }),
       ),
@@ -39,7 +39,12 @@ it.effect("cleans English with the tagger, keeping the person's words", () =>
       modelId: "handy-computer/parakeet-unified-en-0.6b-gguf",
     });
     expect(text).toBe("So we ship it.");
-    expect(asked).toEqual([{ asr: "parakeet", keep: ["Supaterm", "kubectl", "scratch that"] }]);
+    expect(asked).toEqual([
+      {
+        asr: "parakeet",
+        words: { spellings: ["kubectl"], kept: ["Supaterm", "kubectl", "scratch that"] },
+      },
+    ]);
     expect((yield* finalize({ language: "en-GB", modelId: "x/Qwen3-ASR" })).asked[0]?.asr).toBe(
       "qwen3",
     );
