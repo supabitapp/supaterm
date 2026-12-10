@@ -18,17 +18,6 @@ export function usageProviderKind(driver: string): UsageProviderKind | null {
   return PROVIDER_ORDER.find((kind) => kind === driver) ?? null;
 }
 
-export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  grok: "Grok Build",
-  cursor: "Cursor",
-  opencode: "OpenCode",
-  antigravity: "Antigravity",
-  pi: "Pi",
-  muse: "Muse Code",
-};
-
 export function useProviderColors(): Record<UsageProviderKind, string> {
   return providerColors(useAppearancePreferences().themeAppearance);
 }

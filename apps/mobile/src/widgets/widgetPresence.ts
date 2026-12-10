@@ -1,12 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
-import {
-  createWidgetPresenceTracker,
-  resolveSubscriptionUsageWidgetInstalled,
-} from "./subscriptionUsageWidgetGate";
-
-const SUBSCRIPTION_USAGE_WIDGET_NAME = "SubscriptionUsage";
+import { createWidgetPresenceTracker, resolveWidgetInstalled } from "./widgetRefreshGate";
 
 interface AndroidWidgetExpiryNativeModule {
   readonly hasInstalledWidget?: (name: string) => boolean;
@@ -16,7 +11,7 @@ interface IosNativeControlsWidgetModule {
   readonly hasInstalledWidget?: (kind: string) => Promise<boolean>;
 }
 
-async function checkSubscriptionUsageWidgetInstalled(): Promise<boolean> {
+async function checkAnyWidgetInstalled(names: readonly string[]): Promise<boolean> {
   // Load expo lazily so Node/Vitest unit suites importing useSubscriptionUsage do not evaluate Expo's RN setup.
   let requireOptionalNativeModule: (<T = unknown>(moduleName: string) => T | null) | undefined;
   try {
@@ -33,33 +28,46 @@ async function checkSubscriptionUsageWidgetInstalled(): Promise<boolean> {
     Platform.OS === "ios"
       ? requireOptionalNativeModule<IosNativeControlsWidgetModule>("SupatermNativeControls")
       : null;
-  const hasAndroidCheck = typeof androidModule?.hasInstalledWidget === "function";
-  const hasIosCheck = typeof iosModule?.hasInstalledWidget === "function";
-  return resolveSubscriptionUsageWidgetInstalled({
+  return resolveWidgetInstalled({
     hasExpoWidgets,
     platform: Platform.OS,
-    ...(hasAndroidCheck && androidModule !== null
+    ...(typeof androidModule?.hasInstalledWidget === "function"
       ? {
           checkAndroid: () =>
-            androidModule.hasInstalledWidget?.(SUBSCRIPTION_USAGE_WIDGET_NAME) ?? true,
+            names.some((name) => androidModule.hasInstalledWidget?.(name) ?? true),
         }
       : {}),
-    ...(hasIosCheck && iosModule !== null
+    ...(typeof iosModule?.hasInstalledWidget === "function"
       ? {
-          checkIos: () =>
-            iosModule.hasInstalledWidget?.(SUBSCRIPTION_USAGE_WIDGET_NAME) ?? Promise.resolve(true),
+          checkIos: async () =>
+            (
+              await Promise.all(
+                names.map((name) => iosModule.hasInstalledWidget?.(name) ?? Promise.resolve(true)),
+              )
+            ).includes(true),
         }
       : {}),
   });
 }
 
-export const subscriptionUsageWidgetPresence = createWidgetPresenceTracker(
-  checkSubscriptionUsageWidgetInstalled,
+export const subscriptionUsageWidgetPresence = createWidgetPresenceTracker(() =>
+  checkAnyWidgetInstalled(["SubscriptionUsage"]),
+);
+
+export const usageSpendingWidgetPresence = createWidgetPresenceTracker(() =>
+  checkAnyWidgetInstalled(["Spending", "UsageHeatmap"]),
 );
 
 export function useSubscriptionUsageWidgetInstalled(): boolean {
   return useSyncExternalStore(
     subscriptionUsageWidgetPresence.subscribe,
     subscriptionUsageWidgetPresence.getSnapshot,
+  );
+}
+
+export function useUsageSpendingWidgetInstalled(): boolean {
+  return useSyncExternalStore(
+    usageSpendingWidgetPresence.subscribe,
+    usageSpendingWidgetPresence.getSnapshot,
   );
 }

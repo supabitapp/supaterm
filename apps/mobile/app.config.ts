@@ -187,6 +187,65 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
           initialLayout: "./src/widgets/SubscriptionUsage.android.tsx",
         },
       },
+      {
+        name: "Spending",
+        displayName: "Spending",
+        description: "What your agents cost today, this week, or this month.",
+        ios: {
+          configuration: {
+            title: "Spending",
+            description: "Choose the period the widget totals.",
+            parameters: {
+              period: {
+                title: "Period",
+                type: "enum",
+                default: "today",
+                values: [
+                  { name: "Today", value: "today" },
+                  { name: "Last 7 days", value: "week" },
+                  { name: "Last 30 days", value: "month" },
+                ],
+              },
+            },
+          },
+          supportedFamilies: [
+            "systemSmall",
+            "systemMedium",
+            "systemLarge",
+            "systemExtraLarge",
+            "accessoryRectangular",
+            "accessoryInline",
+          ],
+        },
+        android: {
+          minWidth: 180,
+          minHeight: 110,
+          minResizeWidth: 140,
+          minResizeHeight: 110,
+          targetCellWidth: 2,
+          targetCellHeight: 2,
+          resizeMode: "both",
+          initialLayout: "./src/widgets/Spending.android.tsx",
+        },
+      },
+      {
+        name: "UsageHeatmap",
+        displayName: "Usage heatmap",
+        description: "Daily spending across the last 90 days.",
+        ios: {
+          supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "systemExtraLarge"],
+        },
+        android: {
+          minWidth: 250,
+          minHeight: 150,
+          minResizeWidth: 180,
+          minResizeHeight: 130,
+          targetCellWidth: 4,
+          targetCellHeight: 2,
+          resizeMode: "both",
+          initialLayout: "./src/widgets/UsageHeatmap.android.tsx",
+        },
+      },
     ],
   },
 ];

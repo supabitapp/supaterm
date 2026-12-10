@@ -11,7 +11,7 @@ const fixture = vi.hoisted(() => ({
   refreshed: [] as string[],
 }));
 
-vi.mock("./subscriptionUsageWidgetPresence", () => ({
+vi.mock("./widgetPresence", () => ({
   subscriptionUsageWidgetPresence: {
     getSnapshot: () => fixture.widgetInstalled,
     subscribe: (listener: () => void) => {

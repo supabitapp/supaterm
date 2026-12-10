@@ -73,6 +73,8 @@ import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
+import { installUsageSpendingRefresh } from "./widgets/usageSpendingRefresh";
+import { UsageSpendingCoordinator } from "./widgets/UsageSpendingCoordinator";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
@@ -221,6 +223,7 @@ const appServiceDisposers = [
   }),
   installAppearanceRuntime(),
   installSubscriptionUsageRefresh(),
+  installUsageSpendingRefresh(),
   installThreadOutboxDelivery(),
   installOfflineEnvironmentMemory(),
   installComposerAttachmentUploads(),
@@ -297,6 +300,7 @@ function AppContent() {
     <>
       <SplashScreenCoordinator />
       <SubscriptionUsageCoordinator />
+      <UsageSpendingCoordinator />
       <GestureHandlerRootView className="flex-1" onTouchStart={disarmInlineConfirmsOnTouch}>
         <KeyboardProvider statusBarTranslucent>
           <SafeAreaProvider>
