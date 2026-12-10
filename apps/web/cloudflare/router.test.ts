@@ -7,16 +7,16 @@ import router from "./router";
 const pageScript = async (response: Response) =>
   /<script>([\s\S]*)<\/script>/.exec(await response.text())![1]!;
 
-const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
-const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+const DESKTOP = { userAgent: MAC, maxTouchPoints: 0 };
 
-const runPage = (script: string, href: string, userAgent = DESKTOP) => {
+const runPage = (script: string, href: string, navigator = DESKTOP) => {
   const anchor = { href: "" };
   const location = { href, replace: (to: string) => (location.replaced = to), replaced: "" };
   new Function("document", "location", "navigator", script)(
     { getElementById: () => anchor },
     location,
-    { userAgent },
+    navigator,
   );
   return { anchor: anchor.href, replaced: location.replaced };
 };
@@ -48,12 +48,19 @@ describe("app.supaterm.com link forwarding", () => {
     );
   });
 
-  it("sends a phone to Add environment to paste the pairing link", async () => {
-    expect(runPage(await pairingPage(), PAIRING_LINK, PHONE)).toEqual({
-      anchor: "supaterm://connections/new",
-      replaced: "",
-    });
-  });
+  it.each([
+    ["an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5],
+    ["an Android phone", "Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5],
+    ["an iPad asking for desktop sites", MAC, 5],
+  ])(
+    "sends %s to Add environment to paste the pairing link",
+    async (_, userAgent, maxTouchPoints) => {
+      expect(runPage(await pairingPage(), PAIRING_LINK, { userAgent, maxTouchPoints })).toEqual({
+        anchor: "supaterm://connections/new",
+        replaced: "",
+      });
+    },
+  );
 
   it.each([
     "https://app.supaterm.com/",

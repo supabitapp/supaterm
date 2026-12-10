@@ -9,7 +9,8 @@ function promptLinkTarget(url: URL): string | null {
 
 // A pairing token rides in the fragment, which never reaches this worker, so the page builds
 // the pairing app link from its own address. Mobile pairs only from Add environment, so phones
-// open that screen for the user to paste the link.
+// open that screen for the user to paste the link. iPadOS Safari reports a Mac user agent, so
+// touch support tells it apart.
 const openAppPage = (target: string | null) => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -21,7 +22,9 @@ const openAppPage = (target: string | null) => `<!doctype html>
 ${target === null ? "<p>On a phone, paste this link into Add environment in the Supaterm app.</p>" : ""}
 <script>
 const target = ${JSON.stringify(target).replaceAll("<", "\\u003c")} ?? "supaterm://pair?pairingUrl=" + encodeURIComponent(location.href);
-if (target.startsWith("supaterm://pair") && /Android|iPhone|iPad/.test(navigator.userAgent)) {
+const ua = navigator.userAgent;
+const phone = /Android|iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+if (target.startsWith("supaterm://pair") && phone) {
   document.getElementById("open").href = "supaterm://connections/new";
 } else {
   document.getElementById("open").href = target;
