@@ -189,6 +189,18 @@ async fn exchange(origin: &str, request: &str) -> String {
     response
 }
 
+// packages/shared/src/iroh/protocol.test.ts pins the same seed to the same ID, so
+// the address a client saved and the endpoint a host runs cannot drift apart.
+#[test]
+fn a_seed_gives_the_endpoint_id_a_relay_address_carries() {
+    let seed: Vec<u8> = (0u8..32).collect();
+    let key = crate::node::parse_secret_key(&hex(&seed)).unwrap();
+    assert_eq!(
+        key.public().to_string(),
+        "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();

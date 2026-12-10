@@ -56,6 +56,18 @@ build_ios() {
   done
   rm -rf "${framework}"
   xcodebuild -create-xcframework "${slices[@]}" -output "${framework}" >/dev/null
+  # xcodebuild lists the slices in no fixed order, and the list is part of the native fingerprint.
+  xcrun python3 -I - "${framework}/Info.plist" <<'PY'
+import plistlib
+import sys
+
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    info = plistlib.load(handle)
+info["AvailableLibraries"].sort(key=lambda library: library["LibraryIdentifier"])
+with open(path, "wb") as handle:
+    plistlib.dump(info, handle)
+PY
 }
 
 find_ndk() {
