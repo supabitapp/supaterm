@@ -43,7 +43,7 @@ export function ThreadHeader(props: {
   if (props.hasSubagents && props.onOpenAgentsInspector) {
     actions.push({
       accessibilityLabel: gt`Agents`,
-      icon: "person.2",
+      icon: "robot",
       selected: agentsVisible,
       separateBackground: false,
       onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
