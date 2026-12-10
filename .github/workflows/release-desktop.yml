@@ -187,6 +187,18 @@ jobs:
           path: native/resource-monitor/target/${{ inputs.rust_target }}/release/supaterm-resource-monitor${{ inputs.platform == 'win' && '.exe' || '' }}
           key: resource-monitor-${{ inputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
 
+      # The key covers this workflow because it pins the toolchain that builds
+      # the helper. A stable release runs this workflow from the default branch
+      # on the latest nightly's commit, which can predate native/iroh; the
+      # helper's steps check for the crate so that such a commit still builds.
+      - &cache_transport_helper
+        name: Cache transport helper
+        id: transport_helper_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/iroh/target/${{ inputs.rust_target }}/release/supaterm-iroh${{ inputs.platform == 'win' && '.exe' || '' }}
+          key: transport-helper-${{ inputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
       # checks an archive found here against the SHA-256 pinned in those toolset
@@ -201,12 +213,16 @@ jobs:
             ~/.cache/electron-builder/7zip@*/7zip-linux-*.tar.gz
           key: electron-builder-linux-tools-${{ inputs.arch }}-${{ hashFiles('node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/linux.js', 'node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/7zip.js') }}
 
-      - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+      # cargo-xwin takes llvm-lib, which archives the transport helper's C
+      # objects, from the llvm-tools component.
+      - &setup_rust
+        name: Setup Rust
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: stable
           targets: ${{ inputs.rust_target }}
+          components: ${{ inputs.platform == 'win' && 'llvm-tools' || '' }}
 
       - &align_versions
         name: Align package versions to release version
@@ -235,7 +251,7 @@ jobs:
 
       - &install_cargo_xwin
         name: Install cargo-xwin
-        if: inputs.platform == 'win' && steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        if: inputs.platform == 'win' && (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true')
         uses: taiki-e/install-action@5488ac5a951645ce95062214902ac4b6bc1a1037 # v2
         with:
           tool: cargo-xwin@0.23.1
@@ -245,6 +261,55 @@ jobs:
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
         shell: bash
         run: cargo ${{ inputs.platform == 'win' && 'xwin build' || 'build' }} --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${INPUTS_RUST_TARGET}"
+
+      # The transport helper is the first Windows helper with C sources, which
+      # cargo-xwin compiles with the runner's clang.
+      - &install_clang
+        name: Install clang
+        if: inputs.platform == 'win' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: command -v clang || { sudo apt-get update && sudo apt-get install -y clang; }
+
+      # ring compiles its Windows ARM64 sources with plain clang whatever the
+      # configured compiler, so that target needs cargo-xwin's clang mode. The
+      # mode links a repackaged MSVC sysroot in place of the Microsoft packages
+      # xwin downloads, and fetches that project's newest release unverified.
+      # This seeds cargo-xwin's cache with a pinned, checksummed release, and
+      # only the parts an ARM64 build reads. Change the date and the SHA-256
+      # together.
+      - &seed_windows_arm64_sysroot
+        name: Download Windows ARM64 sysroot
+        if: inputs.rust_target == 'aarch64-pc-windows-msvc' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          SYSROOT_URL: https://github.com/trcrsired/windows-msvc-sysroot/releases/download/2026-11-06/windows-msvc-sysroot.tar.xz
+          SYSROOT_SHA256: 563baf83e7dd48569b83fa104936d9d8819cc8db905e29c541b951e1eeaf2913
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/windows-msvc-sysroot.tar.xz"
+          sysroot="${XDG_CACHE_HOME:-$HOME/.cache}/cargo-xwin/windows-msvc-sysroot"
+          curl -fsSL --retry 5 --retry-all-errors -o "$archive" "$SYSROOT_URL"
+          echo "$SYSROOT_SHA256  $archive" | sha256sum -c -
+          rm -rf "$sysroot"
+          mkdir -p "$sysroot"
+          tar -xJf "$archive" -C "$sysroot" windows-msvc-sysroot/include windows-msvc-sysroot/lib/aarch64-unknown-windows-msvc
+          rm "$archive"
+          printf '%s' "$SYSROOT_URL" > "$sysroot/DONE"
+
+      - &build_transport_helper
+        name: Build transport helper
+        if: hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          build=(build)
+          if [[ "${INPUTS_PLATFORM}" == "win" ]]; then
+            build=(xwin build)
+            if [[ "${INPUTS_RUST_TARGET}" == "aarch64-pc-windows-msvc" ]]; then
+              build+=(--cross-compiler clang)
+            fi
+          fi
+          cargo "${build[@]}" --locked --release --manifest-path native/iroh/Cargo.toml --bin supaterm-iroh --target "${INPUTS_RUST_TARGET}"
 
       # Off Windows, scripts/lib/windows-jsign.ts signs through jsign instead of
       # the TrustedSigning PowerShell module.
@@ -387,6 +452,8 @@ jobs:
         shell: bash
         env:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
+          SUPATERM_DESKTOP_REUSE_RUST_HELPERS: true
+          # Commits from before the transport helper read this name.
           SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR: true
           SUPATERM_DESKTOP_UNTRUSTED_BUNDLE: ${{ inputs.untrusted_bundle }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -605,19 +672,16 @@ jobs:
       - *download_dependency_verification
       - *install_dependencies
       - *cache_resource_monitor
-
-      - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable
-          targets: ${{ inputs.rust_target }}
-
+      - *cache_transport_helper
+      - *setup_rust
       - *align_versions
       - *download_js_bundle
       - *restore_web_asset_manifest
       - *install_cargo_xwin
       - *build_resource_monitor
+      - *install_clang
+      - *seed_windows_arm64_sysroot
+      - *build_transport_helper
       - *install_jsign
 
       # The CLI archive ships apps/server/dist/client. The desktop build brands
