@@ -164,8 +164,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       IpcChannels.SET_CONNECTION_CATALOG_CHANNEL,
       sshTunnelClaim === undefined ? catalog : { catalog, sshTunnelClaim },
     ),
-  startRelay: (address, relayUrl, directUrls) =>
+  startRelay: (address, relayUrl, directUrls, options) =>
     ipcRenderer.invoke(IpcChannels.START_RELAY_CHANNEL, {
+      ...options,
       address,
       relayUrl,
       ...(directUrls === undefined ? {} : { directUrls }),

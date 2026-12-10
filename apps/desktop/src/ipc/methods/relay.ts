@@ -1,4 +1,9 @@
-import { DirectTunnelUrls, RelayServerUrl } from "@supaterm/contracts";
+import {
+  DirectTunnelUrls,
+  IrohDirectAddrs,
+  IrohRelayUrl,
+  RelayServerUrl,
+} from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
@@ -12,10 +17,30 @@ export const startRelay = DesktopIpc.makeIpcMethod({
     address: Schema.String,
     relayUrl: RelayServerUrl,
     directUrls: Schema.optionalKey(DirectTunnelUrls),
+    irohRelayUrl: Schema.optionalKey(IrohRelayUrl),
+    irohDirectAddrs: Schema.optionalKey(IrohDirectAddrs),
+    connecting: Schema.optionalKey(Schema.Boolean),
   }),
   result: Schema.String,
-  handler: Effect.fn("desktop.ipc.relay.start")(function* ({ address, relayUrl, directUrls }) {
-    return yield* (yield* DesktopRelayGateway).start(address, relayUrl, directUrls);
+  handler: Effect.fn("desktop.ipc.relay.start")(function* (input) {
+    return yield* (yield* DesktopRelayGateway).start(
+      input.address,
+      input.relayUrl,
+      input.directUrls,
+      {
+        ...(input.irohRelayUrl === undefined
+          ? {}
+          : {
+              iroh: {
+                relayUrl: input.irohRelayUrl,
+                ...(input.irohDirectAddrs === undefined
+                  ? {}
+                  : { directAddrs: input.irohDirectAddrs }),
+              },
+            }),
+        ...(input.connecting === undefined ? {} : { connecting: input.connecting }),
+      },
+    );
   }),
 });
 export const stopRelay = DesktopIpc.makeIpcMethod({

@@ -3,7 +3,7 @@ import {
   RELAY_COMPANION_REQUEST_LIMIT,
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
-import { RelayCompanionReply } from "@supaterm/contracts";
+import { RelayCompanionReply, type RelayCompanionRequest } from "@supaterm/contracts";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";
 
@@ -93,15 +93,23 @@ export function createRelayCompanionControl() {
       input: string,
       relayUrl?: string,
       directUrls?: ReadonlyArray<string>,
+      // The companion decides whether it can use the new transport, and which
+      // transport a connection that is about to open gets.
+      newTransport: Pick<
+        typeof RelayCompanionRequest.Type,
+        "irohRelayUrl" | "irohDirectAddrs" | "connecting"
+      > = {},
     ) {
       if (disposed) throw new Error("The local relay companion is closed.");
       const address = canonicalRelayAddress(input);
       if (!address) throw new Error("Not a relay address");
       const queued = [...pending.values()].some((request) => request.address === address);
-      const direct = JSON.stringify(directUrls ?? []);
+      const { connecting, ...route } = newTransport;
+      const direct = JSON.stringify([directUrls ?? [], route]);
       if (
         action === "open" &&
         !queued &&
+        !connecting &&
         origins.has(address) &&
         (directUrls === undefined || candidates.get(address) === direct)
       )
@@ -130,7 +138,9 @@ export function createRelayCompanionControl() {
           (opened) => {
             if (pending.get(id) !== request) return;
             if (action === "open" && directUrls !== undefined) candidates.set(address, direct);
-            opened.send(JSON.stringify({ id, action, address, relayUrl, directUrls }));
+            opened.send(
+              JSON.stringify({ id, action, address, relayUrl, directUrls, ...newTransport }),
+            );
           },
           () => {},
         );

@@ -980,6 +980,15 @@ export interface DesktopRelayViaChange {
   readonly via: "relay" | "direct" | null;
 }
 
+/** What a relay doorway may use beyond the legacy relay. */
+export interface DesktopRelayStartOptions {
+  /** The relay the host answers the new transport on. Only set for a host known to speak it. */
+  readonly irohRelayUrl?: string;
+  readonly irohDirectAddrs?: ReadonlyArray<string>;
+  /** A new connection is about to open, so the doorway chooses its transport again. */
+  readonly connecting?: boolean;
+}
+
 export interface DesktopBridge {
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;
@@ -1034,6 +1043,7 @@ export interface DesktopBridge {
     address: string,
     relayUrl: string,
     directUrls?: ReadonlyArray<string>,
+    options?: DesktopRelayStartOptions,
   ) => Promise<string>;
   onRelayViaChanged: (listener: (change: DesktopRelayViaChange) => void) => () => void;
   stopRelay: (address: string) => Promise<void>;

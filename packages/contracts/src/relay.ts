@@ -177,6 +177,8 @@ export const RelayCompanionRequest = Schema.Struct({
   directUrls: Schema.optionalKey(DirectTunnelUrls),
   irohRelayUrl: Schema.optionalKey(IrohRelayUrl),
   irohDirectAddrs: Schema.optionalKey(IrohDirectAddrs),
+  /** A new connection is about to open, so a doorway that can change transport chooses again. */
+  connecting: Schema.optionalKey(Schema.Boolean),
 });
 
 export const RelayCompanionReply = Schema.Struct({

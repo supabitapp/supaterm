@@ -165,3 +165,55 @@ it("publishes each address's transport until its endpoint closes", async () => {
   }
   expect(published.at(-1)).toEqual([otherAddress, undefined]);
 });
+
+it("keeps one doorway per relay for the new transport, and only a new connection re-chooses it", async () => {
+  const irohA = "https://iroh-a.example/";
+  const irohB = "https://iroh-b.example/";
+  const doorways: Array<{ relayUrl: string | undefined; addrs: () => unknown; refreshed: number }> =
+    [];
+  const pool = createLoopbackRelayPool({
+    limit: 4,
+    open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+      const doorway = {
+        relayUrl: iroh()?.relayUrl,
+        addrs: () => iroh()?.directAddrs,
+        refreshed: 0,
+      };
+      const index = doorways.push(doorway);
+      return {
+        get origin() {
+          return `http://127.0.0.1:${40000 + index}/${doorway.refreshed}`;
+        },
+        ...(doorway.relayUrl === undefined
+          ? {}
+          : {
+              refresh: async () => {
+                doorway.refreshed++;
+              },
+            }),
+        close: async () => {},
+      };
+    },
+  });
+  const acquire = (iroh?: { relayUrl: string; directAddrs?: string[] }, connecting = false) =>
+    pool.acquire(address, "tab", relayA, undefined, undefined, { iroh, connecting });
+  try {
+    const legacy = await acquire();
+    const marked = await acquire({ relayUrl: irohA });
+    expect(marked).not.toBe(legacy);
+    const moved = { relayUrl: irohA, directAddrs: ["10.0.0.2:3773"] };
+    expect(await acquire(moved)).toBe(marked);
+    expect(await acquire({ relayUrl: irohB })).not.toBe(marked);
+    expect(await acquire(undefined, true)).toBe(legacy);
+    expect(await acquire(moved, true)).toBe("http://127.0.0.1:40002/1");
+    expect(
+      doorways.map(({ relayUrl, addrs, refreshed }) => [relayUrl, addrs(), refreshed]),
+    ).toEqual([
+      [undefined, undefined, 0],
+      [irohA, moved.directAddrs, 1],
+      [irohB, undefined, 0],
+    ]);
+  } finally {
+    await pool.dispose();
+  }
+});
