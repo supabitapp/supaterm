@@ -140,7 +140,7 @@ const make = Effect.gen(function* () {
   let loaded = false;
   let unloadFiber: Fiber.Fiber<void> | undefined;
 
-  const failure = (detail: string) => (cause: unknown) => new SpeechCleanupError({ detail, cause });
+  const failure = (detail: string, cause?: unknown) => new SpeechCleanupError({ detail, cause });
 
   const isInstalled = fs.readFileString(file(PIN)).pipe(
     Effect.map((pin) => pin === ARTIFACT.sha256),
@@ -175,7 +175,7 @@ const make = Effect.gen(function* () {
     archivePath: string,
     destination: string,
   ) {
-    const archive = yield* openZipArchive(archivePath, (detail, cause) => failure(detail)(cause));
+    const archive = yield* openZipArchive(archivePath, failure);
     const wanted = new Set<string>(Object.values(ARTIFACT.files));
     const found = new Set<string>();
     let unpacked = 0;
@@ -195,7 +195,7 @@ const make = Effect.gen(function* () {
         const readable = yield* archive.streamEntry(entry);
         yield* EffectNodeStream.fromReadable<Uint8Array, SpeechCleanupError>({
           evaluate: () => readable,
-          onError: failure("Could not unpack the cleanup model."),
+          onError: (cause) => failure("Could not unpack the cleanup model.", cause),
         }).pipe(Stream.run(fs.sink(path.join(destination, name), { flag: "wx", mode: 0o600 })));
       }).pipe(Effect.scoped);
     }
@@ -319,16 +319,19 @@ const make = Effect.gen(function* () {
           (lines) => model.runtime.score(model.inference, lines, asr, signal),
         );
       },
-      catch: failure("The cleanup model could not answer."),
+      catch: (cause) => failure("The cleanup model could not answer.", cause),
     }).pipe(
-      Effect.timeoutOption(budget),
-      Effect.tapError((error) =>
-        Effect.logWarning("Speech cleanup kept the transcript as heard", error.detail),
+      Effect.timeoutOrElse({
+        duration: budget,
+        orElse: () => Effect.fail(failure(`The cleanup took longer than ${budget} ms.`)),
+      }),
+      Effect.asSome,
+      Effect.catch((error) =>
+        Effect.logWarning("Speech cleanup kept the transcript as heard", error.detail).pipe(
+          Effect.as(Option.none<string>()),
+        ),
       ),
-      Effect.orElseSucceed(() => Option.none<string>()),
     );
-    if (Option.isNone(cleaned))
-      yield* Effect.logInfo("Speech cleanup kept the transcript as heard", { budgetMs: budget });
     yield* scheduleUnload;
     return cleaned;
   });
