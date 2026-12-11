@@ -16,7 +16,7 @@ class IconInputsStaleError extends Schema.TaggedError<IconInputsStaleError>()(
   {},
 ) {
   override get message(): string {
-    return `The bolt computer or the icon's appearance changed since the icons were last rendered. Run \`vp run icons:export\` on macOS and commit the result (${ICON_INPUTS_STAMP}).`;
+    return `The icon's artwork or appearance changed since the icons were last rendered. Run \`vp run icons:export\` on macOS and commit the result (${ICON_INPUTS_STAMP}).`;
   }
 }
 

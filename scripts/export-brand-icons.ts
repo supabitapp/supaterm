@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import sharp from "sharp";
 
 import { generateAndroidIcons } from "./lib/android-icons.ts";
 import { BRAND_ASSET_PATHS, ICON_DOCUMENT } from "./lib/brand-assets.ts";
@@ -558,7 +559,12 @@ const renderIcon = Effect.fn("iconExport.renderIcon")(function* (
         }),
     ),
   );
-  const buffer = Buffer.from(contents);
+  // Glass layers make Icon Composer write 16 bits per channel, which nearly triples the file.
+  const buffer = yield* Effect.tryPromise({
+    try: () => sharp(contents).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer(),
+    catch: (cause) =>
+      new IconExportRenditionError({ sourcePath, outputPath, expectedSize: size, cause }),
+  });
   const dimensions = yield* Effect.try({
     try: () => readPngDimensions(buffer),
     catch: (cause) =>
