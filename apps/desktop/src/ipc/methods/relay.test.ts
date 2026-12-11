@@ -17,15 +17,15 @@ it.effect("starts a relay only with well-formed details, at most eight direct ca
         return "http://127.0.0.1:4321";
       }),
   });
-  const irohRelayUrl = "https://iroh.example/";
-  const irohDirectAddrs = ["192.168.1.20:3773"];
+  const relay = "https://iroh.example/";
+  const iroh = { relayUrl: relay, directAddrs: ["192.168.1.20:3773"] };
   return Effect.gen(function* () {
     expect(yield* startRelay.handler({ address, relayUrl, directUrls: direct })).toBe(
       "http://127.0.0.1:4321",
     );
     expect(yield* startRelay.handler({ address, relayUrl })).toBe("http://127.0.0.1:4321");
-    yield* startRelay.handler({ address, relayUrl, irohRelayUrl, irohDirectAddrs });
-    yield* startRelay.handler({ address, relayUrl, irohRelayUrl, connecting: true });
+    yield* startRelay.handler({ address, relayUrl, iroh });
+    yield* startRelay.handler({ address, relayUrl, iroh: { relayUrl: relay }, connecting: true });
     for (const malformed of [
       { directUrls: [...direct, "ws://10.0.0.9:3773"] },
       { directUrls: ["http://10.0.0.1:3773"] },
@@ -33,9 +33,10 @@ it.effect("starts a relay only with well-formed details, at most eight direct ca
       { directUrls: ["ws://10.0.0.1:3773/"] },
       { directUrls: ["ws://10.0.0.1:3773?token=1"] },
       { directUrls: "ws://10.0.0.1:3773" },
-      { irohRelayUrl: "wss://iroh.example/" },
-      { irohRelayUrl: "https://user:secret@iroh.example/" },
-      { irohRelayUrl, irohDirectAddrs: Array.from({ length: 17 }, () => "10.0.0.1:3773") },
+      { iroh: { relayUrl: "wss://iroh.example/" } },
+      { iroh: { relayUrl: "https://user:secret@iroh.example/" } },
+      { iroh: { ...iroh, directAddrs: Array.from({ length: 17 }, () => "10.0.0.1:3773") } },
+      { iroh: { directAddrs: iroh.directAddrs } },
     ]) {
       const result = yield* startRelay
         .handler({ address, relayUrl, ...malformed })
@@ -45,8 +46,8 @@ it.effect("starts a relay only with well-formed details, at most eight direct ca
     expect(started).toEqual([
       [direct, {}],
       [undefined, {}],
-      [undefined, { iroh: { relayUrl: irohRelayUrl, directAddrs: irohDirectAddrs } }],
-      [undefined, { iroh: { relayUrl: irohRelayUrl }, connecting: true }],
+      [undefined, { iroh }],
+      [undefined, { iroh: { relayUrl: relay }, connecting: true }],
     ]);
   }).pipe(Effect.provide(gateway));
 });

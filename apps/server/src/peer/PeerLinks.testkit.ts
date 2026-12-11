@@ -33,6 +33,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
@@ -232,7 +233,7 @@ export const layerLinkingEnvironment = <E = never>(
     Layer.provide(
       Layer.mergeAll(
         FetchHttpClient.layer,
-        RelayCompanion.layer(),
+        RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
         ManagedPolicy.layerTest(policy),
       ),
     ),

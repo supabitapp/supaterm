@@ -1,10 +1,10 @@
 import { expect, it } from "@effect/vitest";
+import { IrohJoinFailure } from "@supaterm/contracts";
 import {
   IrohHelperError,
   IrohJoinError,
   type IrohHelperClient,
 } from "@supaterm/shared/iroh/helperClient";
-import { IrohJoinFailure } from "@supaterm/shared/iroh/protocol";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";

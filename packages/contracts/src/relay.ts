@@ -52,6 +52,23 @@ export const IrohDirectAddrs = Schema.Array(Schema.String.check(Schema.isMaxLeng
   Schema.isMaxLength(MAX_IROH_DIRECT_ADDRS),
 );
 
+export const IrohRoute = Schema.Struct({
+  relayUrl: IrohRelayUrl,
+  directAddrs: Schema.optionalKey(IrohDirectAddrs),
+});
+export type IrohRoute = typeof IrohRoute.Type;
+
+export const IrohJoinFailure = Schema.Literals([
+  "invalid-words",
+  "not-found",
+  "used",
+  "closed",
+  "mismatch",
+  "unreachable",
+  "cancelled",
+]);
+export type IrohJoinFailure = typeof IrohJoinFailure.Type;
+
 /**
  * The relay a host runs the new transport on. A host that names its own legacy
  * relay is never moved onto the default one: it switches when it names one.
@@ -177,8 +194,7 @@ export const RelayCompanionRequest = Schema.Struct({
   address: Schema.String.check(Schema.isMaxLength(256)),
   relayUrl: Schema.optionalKey(RelayServerUrl),
   directUrls: Schema.optionalKey(DirectTunnelUrls),
-  irohRelayUrl: Schema.optionalKey(IrohRelayUrl),
-  irohDirectAddrs: Schema.optionalKey(IrohDirectAddrs),
+  iroh: Schema.optionalKey(IrohRoute),
   /** A new connection is about to open, so a doorway that can change transport chooses again. */
   connecting: Schema.optionalKey(Schema.Boolean),
 });

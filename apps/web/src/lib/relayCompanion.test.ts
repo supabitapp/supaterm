@@ -236,7 +236,9 @@ it("forwards direct candidates and reopens a prepared environment only when they
 it("names the new transport to the companion and asks again before each connection", async () => {
   const { control, socket } = await connectedControl();
   const lan = ["ws://192.168.1.20:3773"];
-  const route = { irohRelayUrl: "https://iroh.example/", irohDirectAddrs: ["192.168.1.20:3773"] };
+  const route = {
+    iroh: { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] },
+  };
   const first = socket.nextRequest();
   const opening = control.request("open", identity(2), undefined, lan, route);
   const request = await first;

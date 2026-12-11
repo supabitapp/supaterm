@@ -95,10 +95,7 @@ export function createRelayCompanionControl() {
       directUrls?: ReadonlyArray<string>,
       // The companion decides whether it can use the new transport, and which
       // transport a connection that is about to open gets.
-      newTransport: Pick<
-        typeof RelayCompanionRequest.Type,
-        "irohRelayUrl" | "irohDirectAddrs" | "connecting"
-      > = {},
+      newTransport: Pick<typeof RelayCompanionRequest.Type, "iroh" | "connecting"> = {},
     ) {
       if (disposed) throw new Error("The local relay companion is closed.");
       const address = canonicalRelayAddress(input);

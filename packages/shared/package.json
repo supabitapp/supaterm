@@ -655,6 +655,10 @@
       "types": "./src/iroh/chooser.ts",
       "import": "./src/iroh/chooser.ts"
     },
+    "./iroh/dial": {
+      "types": "./src/iroh/dial.ts",
+      "import": "./src/iroh/dial.ts"
+    },
     "./iroh/doorway": {
       "types": "./src/iroh/doorway.ts",
       "import": "./src/iroh/doorway.ts"

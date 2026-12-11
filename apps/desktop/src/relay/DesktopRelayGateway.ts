@@ -1,8 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off - native loopback endpoint for Electron's HTTP loaders; the doorway's check is promise code shared with clients that have no Effect runtime.
 import * as NodeCrypto from "node:crypto";
-import type { DesktopRelayViaChange } from "@supaterm/contracts";
-import { answersDescriptor, type IrohRoute } from "@supaterm/shared/iroh/chooser";
-import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
+import type { DesktopRelayViaChange, IrohRoute } from "@supaterm/contracts";
+import { answersDescriptor } from "@supaterm/shared/iroh/chooser";
+import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
+import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,

@@ -1970,7 +1970,7 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
             const profile = Option.getOrNull(route.profile);
             return profile?._tag === "BearerConnectionProfile" &&
               profile.httpBaseUrl === relayEndpoint
-              ? [[profile.directTunnelUrls, profile.irohRelayUrl, profile.irohDirectAddrs]]
+              ? [[profile.directTunnelUrls, profile.iroh]]
               : [];
           }),
         ),
@@ -1982,12 +1982,14 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
           ),
           Stream.runHead,
         );
-      expect(Option.isSome(yield* awaitLearned(urls, irohRelayUrl, addrs))).toBe(true);
+      expect(
+        Option.isSome(yield* awaitLearned(urls, { relayUrl: irohRelayUrl, directAddrs: addrs })),
+      ).toBe(true);
       yield* SubscriptionRef.set(configs, {
         ...LIVE_CONFIG,
         environment: { ...LIVE_CONFIG.environment, ...relay },
       });
-      expect(Option.isSome(yield* awaitLearned(undefined, undefined, undefined))).toBe(true);
+      expect(Option.isSome(yield* awaitLearned(undefined, undefined))).toBe(true);
     }).pipe(
       Effect.provide(harness.layer),
       Effect.provideService(RelayGateway, {

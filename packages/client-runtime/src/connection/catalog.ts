@@ -39,10 +39,16 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
     relayUrl: Schema.optionalKey(Schema.String),
     /** A relay route's direct tunnel candidates, from the host's `tunnelEndpoints`. */
     directTunnelUrls: Schema.optionalKey(Schema.Array(Schema.String)),
-    /** The relay a relay route's host answers the new transport on. Its presence says the host speaks it. */
-    irohRelayUrl: Schema.optionalKey(Schema.String),
-    /** The host's direct socket addresses on the new transport, from its `irohEndpoints`. */
-    irohDirectAddrs: Schema.optionalKey(Schema.Array(Schema.String)),
+    /**
+     * How a relay route's host is reached on the new transport. Its presence says the host
+     * speaks it; the addresses come from the host's `irohEndpoints`.
+     */
+    iroh: Schema.optionalKey(
+      Schema.Struct({
+        relayUrl: Schema.String,
+        directAddrs: Schema.optionalKey(Schema.Array(Schema.String)),
+      }),
+    ),
   },
 ) {}
 

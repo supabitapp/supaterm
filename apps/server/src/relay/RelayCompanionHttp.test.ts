@@ -207,9 +207,7 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
         id: "4",
         action: "open",
         address,
-        irohRelayUrl: marked.iroh.relayUrl,
-        irohDirectAddrs: marked.iroh.directAddrs,
-        connecting: true,
+        ...marked,
       }),
     ).toEqual({ id: "4", origin: `http://127.0.0.1:4321/default?${JSON.stringify(marked)}` });
     const closed = NodeEvents.EventEmitter.once(socket, "close");

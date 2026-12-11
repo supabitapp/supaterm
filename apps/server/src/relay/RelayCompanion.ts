@@ -1,23 +1,19 @@
 // @effect-diagnostics nodeBuiltinImport:off - client-side loopback gateway adapts native TCP loaders.
 import * as NodeCrypto from "node:crypto";
-import {
-  DEFAULT_PUBLIC_RELAY_URL,
-  ExecutionEnvironmentDescriptor,
-  normalizeIrohRelayUrl,
-} from "@supaterm/contracts";
+import { DEFAULT_PUBLIC_RELAY_URL, type IrohRoute } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import { FetchHttpClient } from "effect/http";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import {
+  advertisedIrohRoute,
   answersDescriptor,
-  type IrohRoute,
   openUpgradingToIroh,
 } from "@supaterm/shared/iroh/chooser";
-import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
+import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
+import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
@@ -61,26 +57,6 @@ export class RelayCompanion extends Context.Service<
     readonly session: Effect.Effect<RelayCompanionSession, never, Scope.Scope>;
   }
 >()("supaterm/relay/RelayCompanion") {}
-
-const decodeDescriptor = Schema.decodeUnknownOption(ExecutionEnvironmentDescriptor);
-
-const advertisedIrohRoute =
-  (fetch: typeof globalThis.fetch) =>
-  async (origin: string): Promise<IrohRoute | undefined> => {
-    const response = await fetch(`${origin}/.well-known/supaterm/environment`, {
-      signal: AbortSignal.timeout(4_000),
-      cache: "no-store",
-    });
-    if (!response.ok) return undefined;
-    const relayUrl = Option.match(decodeDescriptor(await response.json()), {
-      onNone: () => null,
-      onSome: (descriptor) =>
-        descriptor.irohRelayUrl === undefined
-          ? null
-          : normalizeIrohRelayUrl(descriptor.irohRelayUrl),
-    });
-    return relayUrl === null ? undefined : { relayUrl };
-  };
 
 export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
   return Layer.effect(
@@ -150,5 +126,5 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
       });
       return RelayCompanion.of({ open, close, session });
     }),
-  ).pipe(Layer.provide(IrohHelper.layer));
+  );
 }

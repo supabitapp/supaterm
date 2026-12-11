@@ -1,6 +1,7 @@
 import * as RelayGateway from "@supaterm/client-runtime/relay";
 import { answersDescriptor } from "@supaterm/shared/iroh/chooser";
-import { dialIrohDoorway, openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
+import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
+import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import { relayStableLoopbackPort } from "@supaterm/shared/iroh/protocol";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { directTunnelUrls } from "@supaterm/shared/relay/tunnel";

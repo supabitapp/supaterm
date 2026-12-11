@@ -188,7 +188,7 @@ export const preparePairingRegistration = Effect.fn(
         ...(target.relayUrl !== undefined && registrationHttpBaseUrl === target.httpBaseUrl
           ? { relayUrl: target.relayUrl }
           : {}),
-        ...(irohRelayUrl === undefined ? {} : { irohRelayUrl }),
+        ...(irohRelayUrl === undefined ? {} : { iroh: { relayUrl: irohRelayUrl } }),
       }),
     };
     // A link may claim any saved environment's id. Only a saved route proves the identity, so
@@ -385,7 +385,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     });
   }
   const connectionId = entry.target.connectionId;
-  const { relayUrl, directTunnelUrls, irohRelayUrl, irohDirectAddrs } = entry.profile.value;
+  const { relayUrl, directTunnelUrls, iroh } = entry.profile.value;
   const sameAddress = httpBaseUrl === entry.profile.value.httpBaseUrl;
   return new BearerConnectionRegistration({
     target: new BearerConnectionTarget({
@@ -401,8 +401,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
       wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
       ...(relayUrl !== undefined && sameAddress ? { relayUrl } : {}),
       ...(directTunnelUrls !== undefined && sameAddress ? { directTunnelUrls } : {}),
-      ...(irohRelayUrl !== undefined && sameAddress ? { irohRelayUrl } : {}),
-      ...(irohDirectAddrs !== undefined && sameAddress ? { irohDirectAddrs } : {}),
+      ...(iroh !== undefined && sameAddress ? { iroh } : {}),
     }),
     credential: credential.value,
   });

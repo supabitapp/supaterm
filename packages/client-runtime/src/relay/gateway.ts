@@ -1,5 +1,4 @@
-import { DEFAULT_PUBLIC_RELAY_URL } from "@supaterm/contracts";
-import type { IrohRoute } from "@supaterm/shared/iroh/chooser";
+import { DEFAULT_PUBLIC_RELAY_URL, type IrohRoute } from "@supaterm/contracts";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

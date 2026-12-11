@@ -67,11 +67,9 @@ it.effect("restarts the desktop relay only when its direct candidates change", (
 
 it.effect("asks the desktop again before each connection to a host on the new transport", () => {
   const { bridge } = stubDesktopBridge();
-  const irohRelayUrl = "https://iroh.example/";
-  const irohDirectAddrs = ["192.168.1.20:3773"];
+  const iroh = { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] };
   return Effect.gen(function* () {
     const gateway = yield* RelayGateway;
-    const iroh = { relayUrl: irohRelayUrl, directAddrs: irohDirectAddrs };
     bridge.startRelay.mockResolvedValueOnce("http://127.0.0.1:5001");
     bridge.startRelay.mockResolvedValueOnce("http://127.0.0.1:5002");
     const lease = gateway.lease(address, relayUrl, [LAN], iroh);
@@ -81,8 +79,8 @@ it.effect("asks the desktop again before each connection to a host on the new tr
     expect(yield* connect).toBe("http://127.0.0.1:5002");
     expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5002");
     expect(bridge.startRelay.mock.calls).toEqual([
-      [address, relayUrl, [LAN], { irohRelayUrl, irohDirectAddrs }],
-      [address, relayUrl, [LAN], { irohRelayUrl, irohDirectAddrs, connecting: true }],
+      [address, relayUrl, [LAN], { iroh }],
+      [address, relayUrl, [LAN], { iroh, connecting: true }],
     ]);
   }).pipe(Effect.provide(layer));
 });

@@ -1,4 +1,4 @@
-import type { IrohRoute } from "../iroh/chooser.ts";
+import type { IrohRoute } from "@supaterm/contracts";
 import { canonicalRelayAddress } from "./protocol.ts";
 import type { TunnelVia } from "./tunnel.ts";
 

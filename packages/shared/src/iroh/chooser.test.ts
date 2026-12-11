@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { openPreferringIroh, openUpgradingToIroh } from "./chooser.ts";
+import { advertisedIrohRoute, openPreferringIroh, openUpgradingToIroh } from "./chooser.ts";
 
 const relay = (origin: string, closed: Array<string>) => ({
   origin,
@@ -118,5 +118,50 @@ describe("openUpgradingToIroh", () => {
     expect(refreshed).toEqual(["preferred"]);
     await doorway.close();
     expect(closed).toEqual(["legacy", "preferred"]);
+  });
+});
+
+describe("advertisedIrohRoute", () => {
+  const descriptor = {
+    environmentId: "environment-1",
+    label: "Desk",
+    platform: { os: "darwin", arch: "arm64" },
+    serverVersion: "1.0.0",
+    orchestrationProtocolVersion: 1,
+    capabilities: {},
+  };
+  it.each([
+    {
+      host: "names a relay for the new transport",
+      reply: Response.json({ ...descriptor, irohRelayUrl: "https://iroh.example" }),
+      expected: { relayUrl: "https://iroh.example/" },
+    },
+    { host: "names none", reply: Response.json(descriptor), expected: undefined },
+    {
+      host: "names one that is not a relay URL",
+      reply: Response.json({ ...descriptor, irohRelayUrl: "wss://iroh.example" }),
+      expected: undefined,
+    },
+    {
+      host: "answers with something else",
+      reply: Response.json({ irohRelayUrl: "https://iroh.example/" }),
+      expected: undefined,
+    },
+    {
+      host: "refuses",
+      reply: Response.json(
+        { ...descriptor, irohRelayUrl: "https://iroh.example/" },
+        { status: 503 },
+      ),
+      expected: undefined,
+    },
+  ])("reads the route of a host that $host", async ({ reply, expected }) => {
+    const asked: Array<string> = [];
+    const advertised = advertisedIrohRoute(async (input) => {
+      asked.push(String(input));
+      return reply;
+    });
+    expect(await advertised("http://127.0.0.1:4000")).toEqual(expected);
+    expect(asked).toEqual(["http://127.0.0.1:4000/.well-known/supaterm/environment"]);
   });
 });

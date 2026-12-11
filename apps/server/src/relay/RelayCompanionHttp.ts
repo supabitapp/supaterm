@@ -65,15 +65,7 @@ export function layer(staticDir: string) {
                 input.action === "open"
                   ? session
                       .open(input.address, input.relayUrl, input.directUrls, {
-                        iroh:
-                          input.irohRelayUrl === undefined
-                            ? undefined
-                            : {
-                                relayUrl: input.irohRelayUrl,
-                                ...(input.irohDirectAddrs === undefined
-                                  ? {}
-                                  : { directAddrs: input.irohDirectAddrs }),
-                              },
+                        iroh: input.iroh,
                         connecting: input.connecting,
                       })
                       .pipe(Effect.map((origin) => ({ id: input.id, origin })))

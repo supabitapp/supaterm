@@ -541,7 +541,7 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
 // One identity instance, so a direct tunnel advertisement sees the identity that
 // Encrypted Relay creates when it is first turned on.
 const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
-  Layer.provideMerge(IrohHost.layer.pipe(Layer.provide(IrohHelper.layer))),
+  Layer.provideMerge(IrohHost.layer),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
   Layer.provide(ManagedPolicy.layer),
@@ -1052,6 +1052,8 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(FetchHttpClient.layer),
       Layer.provide(VcsProcess.layer),
       Layer.provideMerge(AgentScopeLive.layer),
+      // One transport helper process, shared by the host and by the links to other environments.
+      Layer.provide(IrohHelper.layer),
       Layer.provideMerge(layerPlatformServices),
       Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),
     );

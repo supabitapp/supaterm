@@ -636,8 +636,10 @@ describe("new transport marker", () => {
     );
 
   it("reads a saved marker that is not a relay URL as no marker", () => {
-    expect(irohRouteOf({ irohRelayUrl: "not a url", irohDirectAddrs: ["10.0.0.2:7"] })).toBeNull();
-    expect(irohRouteOf({ irohRelayUrl: "https://iroh.example" })).toEqual({
+    expect(
+      irohRouteOf({ iroh: { relayUrl: "not a url", directAddrs: ["10.0.0.2:7"] } }),
+    ).toBeNull();
+    expect(irohRouteOf({ iroh: { relayUrl: "https://iroh.example" } })).toEqual({
       relayUrl: "https://iroh.example/",
     });
   });

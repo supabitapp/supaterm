@@ -13,12 +13,12 @@ import {
   type DesktopSshEnvironmentTarget,
   type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
+  type IrohRoute,
   type RelayConnectionInfo,
   type ServerConfig,
   type ServerIrohEndpoints,
   type ServerTunnelEndpoints,
 } from "@supaterm/contracts";
-import type { IrohRoute } from "@supaterm/shared/iroh/chooser";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -403,18 +403,11 @@ function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefin
 type ValidatedRelayAdvertisement = ReturnType<typeof validatedRelayAdvertisement>;
 
 /** How a saved relay route reaches its host on the new transport; null when the host is not known to speak it. */
-export function irohRouteOf(
-  profile: Pick<BearerConnectionProfile, "irohRelayUrl" | "irohDirectAddrs">,
-): IrohRoute | null {
+export function irohRouteOf({ iroh }: Pick<BearerConnectionProfile, "iroh">): IrohRoute | null {
   // A saved marker that does not read as a relay URL is no marker: the route stays on the
   // legacy transport, which needs nothing from it.
-  const relayUrl =
-    profile.irohRelayUrl === undefined ? null : normalizeIrohRelayUrl(profile.irohRelayUrl);
-  if (relayUrl === null) return null;
-  return {
-    relayUrl,
-    ...(profile.irohDirectAddrs === undefined ? {} : { directAddrs: profile.irohDirectAddrs }),
-  };
+  const relayUrl = iroh === undefined ? null : normalizeIrohRelayUrl(iroh.relayUrl);
+  return relayUrl === null ? null : { ...iroh, relayUrl };
 }
 
 /** The marker a route paired at `httpBaseUrl` starts with, from what its host just said about itself. */
@@ -623,30 +616,31 @@ function withIrohRoute(
   if (profile?._tag !== "BearerConnectionProfile") return route;
   const identity = relayIdentity(profile.httpBaseUrl);
   if (identity === null) return route;
-  const irohRelayUrl =
+  const { iroh: saved, ...fields } = profile;
+  const relayUrl =
     relay === undefined
-      ? profile.irohRelayUrl
+      ? saved?.relayUrl
       : relay !== null && relay.relayEndpoint === identity
         ? relay.irohRelayUrl
         : undefined;
-  const saved = profile.irohDirectAddrs ?? [];
-  const addrs =
-    irohRelayUrl === undefined || endpoints === null
+  const savedAddrs = saved?.directAddrs ?? [];
+  const directAddrs =
+    relayUrl === undefined || endpoints === null
       ? []
       : endpoints === undefined
-        ? saved
+        ? savedAddrs
         : relayIdentity(endpoints.address) === identity
           ? endpoints.addrs.slice(0, MAX_IROH_DIRECT_ADDRS)
           : [];
-  if (irohRelayUrl === profile.irohRelayUrl && sameList(saved, addrs)) return route;
-  const { irohRelayUrl: _marker, irohDirectAddrs: _addrs, ...fields } = profile;
+  if (relayUrl === saved?.relayUrl && sameList(savedAddrs, directAddrs)) return route;
   return {
     target: route.target,
     profile: Option.some(
       new BearerConnectionProfile({
         ...fields,
-        ...(irohRelayUrl === undefined ? {} : { irohRelayUrl }),
-        ...(addrs.length === 0 ? {} : { irohDirectAddrs: addrs }),
+        ...(relayUrl === undefined
+          ? {}
+          : { iroh: { relayUrl, ...(directAddrs.length === 0 ? {} : { directAddrs }) } }),
       }),
     ),
   };

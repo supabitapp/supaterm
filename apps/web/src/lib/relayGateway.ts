@@ -15,15 +15,6 @@ export const layer = Layer.unwrap(
       usesIroh: true,
       fetch: (input, init) => globalThis.fetch(input, init),
       open: async (address, relayUrl, directUrls, report, iroh) => {
-        const newTransport = () => {
-          const route = iroh();
-          return route === undefined
-            ? undefined
-            : {
-                irohRelayUrl: route.relayUrl,
-                ...(route.directAddrs === undefined ? {} : { irohDirectAddrs: route.directAddrs }),
-              };
-        };
         if (desktop) {
           const { startRelay, stopRelay } = desktop;
           const identity = canonicalRelayAddress(address);
@@ -42,8 +33,8 @@ export const layer = Layer.unwrap(
             prepare: (connecting) => {
               if (closed) return Promise.reject(new Error("Relay endpoint closed"));
               const urls = directTunnelUrls(directUrls(), relayUrl);
-              const route = newTransport();
-              const candidates = JSON.stringify([urls, route?.irohDirectAddrs ?? []]);
+              const route = iroh();
+              const candidates = JSON.stringify([urls, route?.directAddrs ?? []]);
               const choosing = connecting === true && route !== undefined;
               if (started === undefined || started.candidates !== candidates || choosing) {
                 const current = {
@@ -52,7 +43,7 @@ export const layer = Layer.unwrap(
                     route === undefined
                       ? startRelay(address, relayUrl, urls)
                       : startRelay(address, relayUrl, urls, {
-                          ...route,
+                          iroh: route,
                           ...(choosing ? { connecting: true } : {}),
                         }),
                 };
@@ -76,13 +67,16 @@ export const layer = Layer.unwrap(
             "Run supaterm relay-client locally to connect this browser through the relay.",
           );
         const prepare = async (connecting?: boolean) => {
-          const route = newTransport();
+          const route = iroh();
           const resolved = await companion.request(
             "open",
             address,
             relayUrl,
             directTunnelUrls(directUrls(), relayUrl),
-            connecting ? { ...route, connecting } : route,
+            {
+              ...(route === undefined ? {} : { iroh: route }),
+              ...(connecting ? { connecting } : {}),
+            },
           );
           if (!resolved) throw new Error("The companion did not return a relay origin.");
           const origin = new URL(resolved);

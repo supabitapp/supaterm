@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import { CliError, Command, Flag } from "effect/cli";
 import { HttpRouter } from "effect/http";
 import * as ServerConfig from "../config.ts";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
 import * as RelayCompanionHttp from "../relay/RelayCompanionHttp.ts";
 
@@ -28,6 +29,7 @@ export const relayClientCommand = Command.make("relay-client", {
         disableLogger: true,
       }).pipe(
         Layer.provide(RelayCompanion.layer()),
+        Layer.provide(IrohHelper.layer),
         Layer.provide(
           NodeHttpServer.layer(() => NodeHttp.createServer(), {
             port,

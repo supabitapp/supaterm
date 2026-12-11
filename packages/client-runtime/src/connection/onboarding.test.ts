@@ -692,7 +692,9 @@ describe("connection onboarding", () => {
         }).pipe(Effect.provide(layerGateway));
         expect(dialed).toEqual([{ relayUrl: DEFAULT_IROH_RELAY_URL }]);
         expect(registration.profile.httpBaseUrl).toBe(RELAY_ADDRESS);
-        expect(registration.profile.irohRelayUrl).toBe(advertised);
+        expect(registration.profile.iroh).toEqual(
+          advertised === undefined ? undefined : { relayUrl: advertised },
+        );
       }),
   );
 
@@ -1386,8 +1388,7 @@ describe("connection onboarding", () => {
       const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
       const relayUrl = "wss://relay.example.test";
       const newTransport = {
-        irohRelayUrl: DEFAULT_IROH_RELAY_URL,
-        irohDirectAddrs: ["192.168.1.20:3773"],
+        iroh: { relayUrl: DEFAULT_IROH_RELAY_URL, directAddrs: ["192.168.1.20:3773"] },
       };
       const registration = yield* prepareBearerConnectionUpdate({
         input: {

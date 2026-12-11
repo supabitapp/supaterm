@@ -1,7 +1,7 @@
+import { IrohJoinFailure } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import {
   IROH_HELPER_PROTOCOL_VERSION,
-  IrohJoinFailure,
   type IrohCommand,
   type IrohEvent,
   type IrohOfferOutcome,

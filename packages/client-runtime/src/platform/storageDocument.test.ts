@@ -101,22 +101,15 @@ describe("ConnectionCatalogDocument", () => {
       wsBaseUrl: `wss://${host}.relay.supaterm.alt/`,
       relayUrl: "wss://relay-a.example",
     });
-    const marked = new BearerConnectionProfile({
-      ...previous,
-      irohRelayUrl: "https://iroh.example/",
-      irohDirectAddrs: ["192.168.1.20:3773"],
-    });
+    const iroh = { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] };
+    const marked = new BearerConnectionProfile({ ...previous, iroh });
     const stored = (profile: BearerConnectionProfile) =>
       JSON.parse(JSON.stringify({ ...EMPTY_CONNECTION_CATALOG_DOCUMENT, profiles: [profile] }));
     expect(decodeCatalogDocument(stored(previous)).profiles).toEqual([previous]);
     expect(decodeCatalogDocument(stored(marked)).profiles).toEqual([marked]);
     // The previous version reads this version's profile the way this one reads a
     // field it has never heard of: everything it knows, untouched.
-    expect(stored(marked).profiles[0]).toEqual({
-      ...stored(previous).profiles[0],
-      irohRelayUrl: "https://iroh.example/",
-      irohDirectAddrs: ["192.168.1.20:3773"],
-    });
+    expect(stored(marked).profiles[0]).toEqual({ ...stored(previous).profiles[0], iroh });
     const fromNewer = stored(previous);
     fromNewer.profiles[0].addedByANewerVersion = { any: "shape" };
     expect(decodeCatalogDocument(fromNewer).profiles).toEqual([previous]);

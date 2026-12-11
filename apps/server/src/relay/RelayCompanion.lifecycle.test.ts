@@ -8,6 +8,7 @@ import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { beforeEach, vi } from "vite-plus/test";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as RelayCompanion from "./RelayCompanion.ts";
 
 const { openLoopbackRelay } = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const address = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.al
 const companionLayer = () =>
   RelayCompanion.layer().pipe(
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline")))),
+    Layer.provide(IrohHelper.layer),
     Layer.provide(NodeServices.layer),
   );
 beforeEach(() => openLoopbackRelay.mockReset());

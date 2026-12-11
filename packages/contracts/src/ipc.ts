@@ -12,6 +12,7 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import { IrohJoinFailure, type IrohRoute } from "./relay.ts";
 import type { ClientSettings } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
@@ -985,13 +986,7 @@ export interface DesktopRelayViaChange {
  * being unable to run the transport helper; the rest are the helper's own reasons.
  */
 export const DesktopPairingWordsFailure = Schema.Literals([
-  "invalid-words",
-  "not-found",
-  "used",
-  "closed",
-  "mismatch",
-  "unreachable",
-  "cancelled",
+  ...IrohJoinFailure.literals,
   "unavailable",
 ]);
 export type DesktopPairingWordsFailure = typeof DesktopPairingWordsFailure.Type;
@@ -1004,9 +999,8 @@ export type DesktopPairingWordsResult = typeof DesktopPairingWordsResult.Type;
 
 /** What a relay doorway may use beyond the legacy relay. */
 export interface DesktopRelayStartOptions {
-  /** The relay the host answers the new transport on. Only set for a host known to speak it. */
-  readonly irohRelayUrl?: string;
-  readonly irohDirectAddrs?: ReadonlyArray<string>;
+  /** How the host is reached on the new transport. Only set for a host known to speak it. */
+  readonly iroh?: IrohRoute;
   /** A new connection is about to open, so the doorway chooses its transport again. */
   readonly connecting?: boolean;
 }

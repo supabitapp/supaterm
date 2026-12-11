@@ -1,4 +1,5 @@
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { IrohJoinFailure } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import { parseRelayAddress, relayEndpointId } from "../relay/protocol.ts";
 
@@ -9,17 +10,6 @@ export type IrohVia = typeof IrohVia.Type;
 
 export const IrohOfferOutcome = Schema.Literals(["paired", "burned", "expired", "cancelled"]);
 export type IrohOfferOutcome = typeof IrohOfferOutcome.Type;
-
-export const IrohJoinFailure = Schema.Literals([
-  "invalid-words",
-  "not-found",
-  "used",
-  "closed",
-  "mismatch",
-  "unreachable",
-  "cancelled",
-]);
-export type IrohJoinFailure = typeof IrohJoinFailure.Type;
 
 export const IrohEvent = Schema.Union([
   Schema.Struct({

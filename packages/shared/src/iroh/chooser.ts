@@ -1,9 +1,11 @@
+import {
+  ExecutionEnvironmentDescriptor,
+  normalizeIrohRelayUrl,
+  type IrohRoute,
+} from "@supaterm/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type { LoopbackRelay } from "../relay/loopbackPool.ts";
-
-export interface IrohRoute {
-  readonly relayUrl: string;
-  readonly directAddrs?: ReadonlyArray<string>;
-}
 
 /**
  * Opens the doorway to a host over the new transport when the host is known
@@ -69,15 +71,36 @@ export async function openUpgradingToIroh(input: {
 }
 
 const DESCRIPTOR_PATH = "/.well-known/supaterm/environment";
+const DESCRIPTOR_BUDGET_MS = 4_000;
+
+const askDescriptor = (fetch: typeof globalThis.fetch, origin: string, budgetMs: number) =>
+  fetch(`${origin}${DESCRIPTOR_PATH}`, {
+    signal: AbortSignal.timeout(budgetMs),
+    cache: "no-store",
+  });
 
 /** Whether the host behind a doorway answers its public descriptor within the budget. */
 export const answersDescriptor =
-  (fetch: typeof globalThis.fetch, budgetMs = 4_000) =>
+  (fetch: typeof globalThis.fetch, budgetMs = DESCRIPTOR_BUDGET_MS) =>
   async (origin: string): Promise<boolean> => {
-    const response = await fetch(`${origin}${DESCRIPTOR_PATH}`, {
-      signal: AbortSignal.timeout(budgetMs),
-      cache: "no-store",
-    });
+    const response = await askDescriptor(fetch, origin, budgetMs);
     await response.body?.cancel().catch(() => {});
     return response.ok;
+  };
+
+const decodeDescriptor = Schema.decodeUnknownOption(ExecutionEnvironmentDescriptor);
+
+export const advertisedIrohRoute =
+  (fetch: typeof globalThis.fetch) =>
+  async (origin: string): Promise<IrohRoute | undefined> => {
+    const response = await askDescriptor(fetch, origin, DESCRIPTOR_BUDGET_MS);
+    if (!response.ok) return undefined;
+    const relayUrl = Option.match(decodeDescriptor(await response.json()), {
+      onNone: () => null,
+      onSome: (descriptor) =>
+        descriptor.irohRelayUrl === undefined
+          ? null
+          : normalizeIrohRelayUrl(descriptor.irohRelayUrl),
+    });
+    return relayUrl === null ? undefined : { relayUrl };
   };

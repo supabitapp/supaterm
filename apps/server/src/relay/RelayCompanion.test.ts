@@ -7,12 +7,14 @@ import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import { RelayCompanion, layer } from "./RelayCompanion.ts";
 const address = relayHttpBaseUrl(relayPublicKey(NodeCrypto.randomBytes(32)));
 // Nothing answers behind these doorways, so the host is never asked what it speaks.
 const companionLayer = () =>
   layer().pipe(
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline")))),
+    Layer.provide(IrohHelper.layer),
     Layer.provide(NodeServices.layer),
   );
 const reachable = (origin: string) =>

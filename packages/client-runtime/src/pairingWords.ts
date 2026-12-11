@@ -1,6 +1,9 @@
-import { DEFAULT_IROH_LOOKUP_URL, DEFAULT_IROH_RELAY_URL } from "@supaterm/contracts";
+import {
+  DEFAULT_IROH_LOOKUP_URL,
+  DEFAULT_IROH_RELAY_URL,
+  type IrohJoinFailure,
+} from "@supaterm/contracts";
 import { irohJoinFailureOf, type IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
-import type { IrohJoinFailure } from "@supaterm/shared/iroh/protocol";
 import { msg } from "gt-i18n";
 
 type PairingWordsFailure = IrohJoinFailure | "unavailable";
