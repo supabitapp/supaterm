@@ -160,6 +160,27 @@ const config: ShowcaseConfig = {
       },
     },
     {
+      id: "iphone-duo-open",
+      platform: "ios",
+      simulator: "Supaterm Showcase iPhone Duo open",
+      frame: "iphone-duo",
+      simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+      appearance: "dark",
+      theme: DEFAULT_SHOWCASE_THEME,
+      orientation: "landscape",
+      // The folded pose freezes on terminal and review: https://github.com/supabitapp/supaterm/issues/903
+      fold: "open",
+      scenes: STORE_SCENES,
+      storeAsset: {
+        store: "apple",
+        directory: "apple/iphone-duo-open",
+        width: 2853,
+        height: 2007,
+        minimumUploadCount: 1,
+        maximumUploadCount: 10,
+      },
+    },
+    {
       id: "ipad-13",
       platform: "ios",
       simulator: "iPad Pro 13-inch (M5)",

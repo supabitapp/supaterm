@@ -22,15 +22,29 @@ export async function prepareMobileStoreAssets(
   const output = NodePath.join(input.outputRoot, input.platform);
   const assets = [];
   for (const device of config.devices.filter((device) => device.platform === input.platform)) {
+    const deviceDirectory = NodePath.join(
+      input.screenshotRoot,
+      device.storeAsset.directory,
+      "dark",
+      "supaterm",
+    );
+    // A build captures with its own commit's config, which can predate a device added since.
+    const captured = await NodeFSP.stat(deviceDirectory).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+    if (!captured) {
+      NodeProcess.stdout.write(
+        `Skipping ${device.id}: the build captured no screenshots for it.\n`,
+      );
+      continue;
+    }
     validateStoreAssetCount(device.storeAsset, device.scenes.length, true);
     for (const [index, scene] of device.scenes.entries()) {
-      const source = NodePath.join(
-        input.screenshotRoot,
-        device.storeAsset.directory,
-        "dark",
-        "supaterm",
-        `${scene}.png`,
-      );
+      const source = NodePath.join(deviceDirectory, `${scene}.png`);
       const data = await NodeFSP.readFile(source);
       validateStoreAsset(device.storeAsset, data);
       const filename = `${String(index + 1).padStart(2, "0")}_${scene}_${device.id}.png`;
@@ -40,6 +54,9 @@ export async function prepareMobileStoreAssets(
           : NodePath.join(output, "en-US", "images", device.storeAsset.screenshotType);
       assets.push({ destination: NodePath.join(directory, filename), data });
     }
+  }
+  if (assets.length === 0) {
+    throw new Error(`No ${input.platform} screenshots found in ${input.screenshotRoot}.`);
   }
   await NodeFSP.rm(output, { recursive: true, force: true });
   for (const asset of assets) {

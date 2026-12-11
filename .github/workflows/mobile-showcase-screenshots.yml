@@ -64,7 +64,7 @@ jobs:
   ios-build:
     name: Build iOS showcase app
     if: inputs.platform == 'all' || inputs.platform == 'ios'
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: 60
     # The fingerprint evaluates app.config.ts, so it must see the build's environment.
     env:
@@ -152,7 +152,7 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
@@ -183,6 +183,34 @@ jobs:
 
       - name: Expose foldable simulator controls
         run: echo "AGENT_DEVICE_PATH=$PWD/scripts/node_modules/.bin/agent-device" >> "$GITHUB_ENV"
+
+      # A fresh macOS VM swaps its iOS runtime images shortly after boot, and
+      # booting during the swap takes CoreSimulatorService down mid-boot.
+      - name: Wait for iOS simulator runtimes to settle
+        shell: bash
+        run: |
+          last=""
+          stable=0
+          for _ in $(seq 120); do
+            if runtimes="$(xcrun simctl runtime list -j)"; then
+              ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
+              current="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
+              ready="$(jq -r "$ios"' | length > 0 and all(.state == "Ready")' <<< "$runtimes")"
+              if [ "$current" != "$last" ]; then
+                echo "$(date -u +%H:%M:%S) iOS runtimes: ${current:-none}"
+                last="$current"
+                stable=0
+              elif [ "$ready" = true ]; then
+                stable=$((stable + 1))
+                if [ "$stable" -ge 12 ]; then
+                  exit 0
+                fi
+              fi
+            fi
+            sleep 5
+          done
+          xcrun simctl runtime list
+          exit 1
 
       - name: Download iOS showcase app
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -1117,7 +1117,9 @@ async function captureIos(
     await ensureIosFullScreenAppsMode(simulator.udid);
   }
   if (capture.device.fold) {
-    const command = NodeProcess.env.AGENT_DEVICE_PATH ?? "agent-device";
+    const command =
+      NodeProcess.env.AGENT_DEVICE_PATH ??
+      NodePath.join(REPO_ROOT, "scripts/node_modules/.bin/agent-device");
     const target = [
       "--platform",
       "ios",
@@ -1126,6 +1128,12 @@ async function captureIos(
       "--session",
       `showcase-${simulator.udid}`,
     ];
+    // agent-device reads the panel table with a 5s devicectl timeout, which a cold CoreDevice misses.
+    await runCommand(
+      "xcrun",
+      ["devicectl", "device", "info", "displays", "--device", simulator.udid],
+      { timeout: 120_000 },
+    );
     await runCommand(command, ["open", ...target]);
     try {
       await runCommand(command, ["fold", capture.device.fold, ...target]);
