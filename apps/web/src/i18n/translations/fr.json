@@ -18745,15 +18745,11 @@
   "d75c4b76767de124": "Les anciens liens de capture ne s’ouvrent plus.",
   "2c7c50c2fa083703": "Supprimer les anciens journaux archivés",
   "bbf55c43d0ce51fd": "Les journaux actuels sont conservés.",
-  "de770505be25f1ff": "Dossier",
-  "ada7b9a4d96959d2": "Fil",
-  "3c0300c97b7abfeb": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " : rien à nettoyer."
-  ],
+  "1add17103370b955": [["environment"], " : rien à nettoyer."],
+  "2e1895f008ecea45": "Résultats de la dernière exécution",
+  "4b04287ac6db9eb8": "Élément",
+  "9c8fdb31830f492c": "Machine",
+  "fdc0519fd8296b16": "Taille",
   "9e2be427e443b069": "Hériter",
   "d292627e33bc2cc2": "Personnalisé",
   "a899361f5deb3476": "Tous les fichiers locaux",
