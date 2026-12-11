@@ -1,0 +1,10 @@
+name: supaterm-infra
+description: Supaterm's hosted infrastructure
+main: src/index.ts
+runtime:
+  name: nodejs
+  options:
+    typescript: false
+    packagemanager: pnpm
+backend:
+  url: s3://supaterm-pulumi-state-477013660939?region=eu-north-1

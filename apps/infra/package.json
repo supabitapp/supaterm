@@ -1,0 +1,16 @@
+{
+  "name": "@supaterm/infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@pulumi/aws": "7.56.0",
+    "@pulumi/command": "1.3.0",
+    "@pulumi/pulumi": "3.280.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
