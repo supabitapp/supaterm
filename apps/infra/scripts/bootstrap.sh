@@ -7,6 +7,8 @@ account="$(aws sts get-caller-identity --query Account --output text)"
 bucket="supaterm-pulumi-state-$account"
 oidc_host=token.actions.githubusercontent.com
 oidc_arn="arn:aws:iam::$account:oidc-provider/$oidc_host"
+subject_prefix="$(gh api "repos/$repo/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty')"
+subject_prefix="${subject_prefix:-repo:$repo}"
 
 if ! aws s3api head-bucket --bucket "$bucket" --region "$region" >/dev/null 2>&1; then
   aws s3api create-bucket --bucket "$bucket" --region "$region" \
@@ -23,7 +25,7 @@ fi
 trust() {
   local subjects="" subject
   for subject in "$@"; do
-    subjects+="${subjects:+, }\"repo:$repo:$subject\""
+    subjects+="${subjects:+, }\"$subject_prefix:$subject\""
   done
   cat <<JSON
 {
