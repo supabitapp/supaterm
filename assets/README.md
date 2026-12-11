@@ -4,7 +4,7 @@ The app icon is the bolt from the marketing site's [studio](https://supaterm.com
 
 The export draws the matrix in headless Chromium as two Icon Composer layers per channel, the unlit matrix with the bolt's glow and the bolt's LEDs as a glass layer above it, and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
 
-The same command regenerates every tracked icon: macOS, iOS, Android, Linux, Windows, web, marketing, and the icons embedded in installer and store artwork. Run `vp run icons:check` to detect stale outputs without modifying files.
+The same command regenerates every tracked icon: macOS, iOS, Android, Linux, Windows, web, and the icons embedded in installer and store artwork. The marketing site keeps the bolt computer as its brand, so its favicons and `apps/marketing/src/assets/icon*.webp` are not generated. Run `vp run icons:check` to detect stale outputs without modifying files.
 
 The export also records a digest of its sources in `icon-inputs.sha256`: every file the icon module bundles, and `icon.json`. CI and `vp run check:changed` run `vp run icons:check-inputs`, which needs neither Xcode nor Chromium and fails when those sources have changed since the last export, so a studio change cannot leave the committed icons behind. Any edit to those files trips it, including comment-only edits; rerun the export and commit the result.
 
