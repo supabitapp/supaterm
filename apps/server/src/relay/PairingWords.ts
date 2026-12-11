@@ -10,7 +10,9 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
 import type * as ManagedLimits from "../policy/managedLimits.ts";
@@ -31,7 +33,8 @@ export class PairingWords extends Context.Service<
     /**
      * Issues a pairing link and shows it to nobody: the host hands it to the
      * device that proves the returned words. The link is revoked as soon as
-     * the words end any other way, so a guess never leaves a usable token.
+     * the words end any other way, so a guess never leaves a usable token, and
+     * the words stop as soon as the link is revoked.
      */
     readonly create: (
       input: AuthCreatePairingCredentialInput,
@@ -47,6 +50,7 @@ export class PairingWords extends Context.Service<
 
 const make = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
+  const links = yield* PairingGrantStore.PairingGrantStore;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const host = yield* IrohHost.IrohHost;
   const relay = yield* RelayAccess.RelayAccess;
@@ -71,11 +75,15 @@ const make = Effect.gen(function* () {
           Effect.tapError(() => revoke),
           Effect.mapError((cause) => new PairingWordsOfferError({ cause })),
         );
-      runFork(
-        Effect.promise(() => offer.outcome).pipe(
-          Effect.flatMap((outcome) => (outcome === "paired" ? Effect.void : revoke)),
-        ),
+      const ended = Effect.promise(() => offer.outcome).pipe(
+        Effect.flatMap((outcome) => (outcome === "paired" ? Effect.void : revoke)),
       );
+      const linkGone = links.streamChanges.pipe(
+        Stream.filter((change) => change.type === "pairingLinkRemoved" && change.id === issued.id),
+        Stream.runHead,
+        Effect.andThen(Effect.sync(offer.cancel)),
+      );
+      runFork(Effect.raceFirst(ended, linkGone));
       return {
         id: issued.id,
         words: offer.words,

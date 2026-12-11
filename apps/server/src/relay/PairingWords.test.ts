@@ -6,7 +6,10 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Stream from "effect/Stream";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
@@ -19,6 +22,9 @@ const environmentId = EnvironmentId.make("5ac8b8ea-d13c-4aff-9fe3-19fec293989d")
 const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails = false) {
   const offered: Array<{ readonly payload: string; readonly ttlMs: number }> = [];
   const revoked = yield* Deferred.make<string>();
+  const cancelled = yield* Deferred.make<void>();
+  const links = yield* PubSub.unbounded<PairingGrantStore.BootstrapCredentialChange>();
+  const watching = yield* Deferred.make<void>();
   const outcome = Promise.withResolvers<IrohOfferOutcome>();
   const now = yield* DateTime.now;
   const layer = PairingWords.layer.pipe(
@@ -44,6 +50,16 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
       }),
     ),
     Layer.provide(
+      Layer.mock(PairingGrantStore.PairingGrantStore, {
+        streamChanges: Stream.unwrap(
+          PubSub.subscribe(links).pipe(
+            Effect.tap(() => Deferred.succeed(watching, undefined)),
+            Effect.map(Stream.fromSubscription),
+          ),
+        ),
+      }),
+    ),
+    Layer.provide(
       Layer.mock(ServerEnvironment.ServerEnvironment, {
         getEnvironmentId: Effect.succeed(environmentId),
       }),
@@ -58,13 +74,13 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
                 return {
                   words: "violin-garden-tiger-lamp",
                   outcome: outcome.promise,
-                  cancel: () => {},
+                  cancel: () => Deferred.doneUnsafe(cancelled, Effect.void),
                 };
               }),
       }),
     ),
   );
-  return { layer, offered, revoked, outcome };
+  return { layer, offered, revoked, cancelled, links, watching, outcome };
 });
 
 it.effect("offers the pairing link behind the words and keeps it when they pair", () =>
@@ -106,6 +122,21 @@ it.effect.each(["burned", "expired", "cancelled"] as const)(
       test.outcome.resolve(ended);
       expect(yield* Deferred.await(test.revoked)).toBe("link-1");
     }),
+);
+
+it.effect("stops the words when their pairing link is revoked", () =>
+  Effect.gen(function* () {
+    const test = yield* makeFixture();
+    yield* PairingWords.PairingWords.pipe(
+      Effect.flatMap((service) => service.create({})),
+      Effect.provide(test.layer),
+    );
+    yield* Deferred.await(test.watching);
+    yield* PubSub.publish(test.links, { type: "pairingLinkRemoved", id: "another-link" });
+    expect(yield* Deferred.isDone(test.cancelled)).toBe(false);
+    yield* PubSub.publish(test.links, { type: "pairingLinkRemoved", id: "link-1" });
+    yield* Deferred.await(test.cancelled);
+  }),
 );
 
 it.effect("revokes the pairing link when the words cannot be published", () =>
