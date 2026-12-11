@@ -99,7 +99,7 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   using _listener = {
     [Symbol.dispose]: () => document.removeEventListener("keydown", countEscape),
   };
-  await search.fill("theme");
+  await search.fill("zzz");
   await userEvent.keyboard("{Tab}");
   await expect.element(page.getByRole("button", { name: "Clear settings search" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");

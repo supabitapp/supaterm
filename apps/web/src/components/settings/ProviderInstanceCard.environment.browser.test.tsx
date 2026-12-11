@@ -139,7 +139,7 @@ describe("ProviderEnvironmentSection external settings writes", () => {
       screen.getByRole("textbox", { name: "Environment variable name 1" }),
       "GAMMA",
     );
-    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
     await userEvent.type(screen.getByLabelText("Environment variable value 1"), "X");
     await screen.rerender(
       <ProviderEnvironmentSection

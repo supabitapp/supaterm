@@ -357,7 +357,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
       assert.deepStrictEqual(copied.retired, []);
       assert.deepStrictEqual(
         copied.threads.map((row) => row.thread_id),
-        ["done-thread", "fork-thread", "stopped-thread"],
+        ["archived-root", "done-thread", "fork-thread", "listed-fork", "stopped-thread"],
       );
     }),
   );

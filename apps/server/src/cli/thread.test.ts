@@ -176,7 +176,7 @@ it.effect("list shows that a thread is waiting for an answer, not only that it i
       runtimeMode: "full-access",
       interactionMode: "default",
       linkedPullRequest: null,
-      settled: false,
+      done: false,
       doneAt: null,
       snoozed: false,
       snoozedUntil: null,

@@ -903,6 +903,7 @@ const make = Effect.gen(function* () {
           defaultRuntimeMode: "approval-required",
           sidebarAutoMarkDoneAfterDays: null,
           sidebarAutoMarkDoneOnMerge: false,
+          promptSuggestionsEnabled: false,
           publicRelayEnabled:
             metadata._tag === "Success" && metadata.value.publicRelayEnabled === true,
         };
