@@ -47,7 +47,7 @@ export const fetchEnvironmentPairingWords = Effect.fn(
     request: ({ client, headers }) =>
       client
         .pairingWords({ headers, payload: input.payload })
-        .pipe(Effect.catchTag("RelayPreparationError", Effect.succeed)),
+        .pipe(Effect.catchTags({ RelayPreparationError: (error) => Effect.succeed(error) })),
   });
   return isRelayPreparationError(answer) ? yield* answer : answer;
 });
