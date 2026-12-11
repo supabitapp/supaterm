@@ -1,4 +1,4 @@
-import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL, type IrohRelayUrls } from "@supaterm/contracts";
 import type { IrohOffer } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -30,7 +30,7 @@ export class IrohHost extends Context.Service<
      */
     readonly run: (input: {
       readonly secret: Uint8Array;
-      readonly relayUrl: string;
+      readonly relayUrls: IrohRelayUrls;
       readonly report: (event: IrohHostEvent) => Effect.Effect<void>;
     }) => Effect.Effect<void>;
     /** Publishes pairing words that hand `payload` to whoever proves them within `ttlMs`. */
@@ -63,7 +63,7 @@ const make = Effect.gen(function* () {
         client.startHost(
           {
             secretKey: Buffer.from(input.secret).toString("hex"),
-            relayUrl: input.relayUrl,
+            relayUrls: input.relayUrls,
             ingress: endpoint,
             bindPort: config.port,
           },

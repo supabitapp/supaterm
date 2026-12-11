@@ -10,6 +10,7 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
+import { IrohRelayUrls } from "./relay.ts";
 import { SourceControlProviderKind } from "./sourceControl.ts";
 
 export const ORCHESTRATION_PROTOCOL_VERSION = 2;
@@ -240,8 +241,8 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   databaseMigration: Schema.optionalKey(Schema.Int),
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
-  /** The relay this host answers the new transport on. Absent when it does not. */
-  irohRelayUrl: Schema.optionalKey(Schema.String),
+  /** The relays this host answers the new transport on. Absent when it does not. */
+  irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;

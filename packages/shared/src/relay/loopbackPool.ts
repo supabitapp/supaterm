@@ -107,8 +107,8 @@ export function createLoopbackRelayPool(input: {
     const identity = canonical(address);
     signal?.throwIfAborted();
     if (disposed) throw new Error("Relay gateway is closed");
-    // A doorway dials the relays it opened with, so another relay is another doorway.
-    const key = JSON.stringify([identity, relayUrl, options.iroh?.relayUrl ?? null]);
+    // A doorway dials the relays it opened with, so other relays are another doorway.
+    const key = JSON.stringify([identity, relayUrl, options.iroh?.relayUrls ?? null]);
     const saved = endpoints.get(key);
     let endpoint = saved;
     if (!endpoint || endpoint.closing) {

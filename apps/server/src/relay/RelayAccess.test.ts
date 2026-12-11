@@ -1,5 +1,5 @@
 import {
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   DEFAULT_SERVER_SETTINGS,
   type ManagedPolicyDocument,
   type RelayHostStatus,
@@ -61,17 +61,17 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
       }),
   });
   const irohRuns = yield* Queue.unbounded<{
-    readonly relayUrl: string;
+    readonly relayUrls: ReadonlyArray<string>;
     readonly report: (event: IrohHost.IrohHostEvent) => Effect.Effect<void>;
     readonly stopped: Promise<void>;
   }>();
   const layerIroh = Layer.succeed(
     IrohHost.IrohHost,
     IrohHost.IrohHost.of({
-      run: ({ relayUrl, report }) =>
+      run: ({ relayUrls, report }) =>
         Effect.gen(function* () {
           const stopped = Promise.withResolvers<void>();
-          yield* Queue.offer(irohRuns, { relayUrl, report, stopped: stopped.promise });
+          yield* Queue.offer(irohRuns, { relayUrls, report, stopped: stopped.promise });
           return yield* Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(stopped.resolve)));
         }),
       offerPairing: () => Effect.die("unused"),
@@ -98,11 +98,11 @@ const makeFixture = Effect.fn("RelayAccessTest.fixture")(function* (
     SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, publicRelayUrl })).pipe(
       Effect.flatMap((value) => PubSub.publish(changes, value)),
     );
-  const setIrohRelayUrl = (irohRelayUrl: string) =>
-    SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, irohRelayUrl })).pipe(
+  const setIrohRelayUrls = (irohRelayUrls: ReadonlyArray<string>) =>
+    SubscriptionRef.updateAndGet(settings, (value) => ({ ...value, irohRelayUrls })).pipe(
       Effect.flatMap((value) => PubSub.publish(changes, value)),
     );
-  return { settings, secrets, layer, setEnabled, setRelayUrl, setIrohRelayUrl, irohRuns };
+  return { settings, secrets, layer, setEnabled, setRelayUrl, setIrohRelayUrls, irohRuns };
 });
 const fixture = makeFixture();
 const awaitState = (service: RelayAccess.RelayAccess["Service"], state: RelayHostStatus["state"]) =>
@@ -199,23 +199,23 @@ it.effect.each(["legacy", "new"] as const)(
         const service = yield* RelayAccess.RelayAccess;
         yield* service.start;
         const run = yield* Queue.take(test.irohRuns);
-        expect(run.relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        expect(run.relayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
         const { relayEndpoint } = yield* service.advertisement;
-        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
 
         yield* run.report({ _tag: "Relay", connected: true });
         yield* run.report({ _tag: "DirectAddrs", addrs: ["192.168.1.20:3773"] });
-        expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        expect((yield* service.advertisement).irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
         expect(yield* service.irohEndpoint).toEqual({
           address: relayEndpoint,
           addrs: ["192.168.1.20:3773"],
         });
         startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
         yield* awaitState(service, "registered");
-        expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        expect((yield* service.advertisement).irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
 
         yield* run.report({ _tag: "Stopped" });
-        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
         expect(yield* service.irohEndpoint).toBeNull();
 
         yield* run.report({ _tag: "Relay", connected: true });
@@ -223,21 +223,21 @@ it.effect.each(["legacy", "new"] as const)(
         if (superseded === "legacy") legacy?.onStatus?.("superseded");
         else yield* run.report({ _tag: "Duplicate" });
         yield* awaitState(service, "superseded");
-        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
         expect(yield* service.irohEndpoint).toBeNull();
         expect(stopped).toHaveBeenCalledTimes(1);
         yield* Effect.promise(() => run.stopped);
 
         legacy?.onStatus?.("registered");
         yield* run.report({ _tag: "Relay", connected: true });
-        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
         expect((yield* service.prepare.pipe(Effect.flip)).reason).toBe("superseded");
       }).pipe(Effect.provide(test.layer), Effect.scoped);
     }),
 );
 
 it.effect(
-  "leaves a host that names its own legacy relay off the new transport until it names a relay for it",
+  "leaves a host that names its own legacy relay off the new transport until it names relays for it",
   () =>
     Effect.gen(function* () {
       const test = yield* fixture;
@@ -252,13 +252,15 @@ it.effect(
         yield* service.start;
         yield* awaitState(service, "connecting");
         expect(yield* Queue.size(test.irohRuns)).toBe(0);
-        yield* test.setIrohRelayUrl("https://iroh.example");
+        yield* test.setIrohRelayUrls(["https://iroh.example", "https://other.example"]);
         const own = yield* Queue.take(test.irohRuns);
-        expect(own.relayUrl).toBe("https://iroh.example/");
-        yield* test.setIrohRelayUrl("");
+        expect(own.relayUrls).toEqual(["https://iroh.example/", "https://other.example/"]);
+        yield* test.setIrohRelayUrls(["https://iroh.example/", "https://other.example/"]);
+        expect(yield* Queue.size(test.irohRuns)).toBe(0);
+        yield* test.setIrohRelayUrls([]);
         yield* Effect.promise(() => own.stopped);
         yield* test.setRelayUrl("wss://relay.supaterm.com");
-        expect((yield* Queue.take(test.irohRuns)).relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        expect((yield* Queue.take(test.irohRuns)).relayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
       }).pipe(Effect.provide(test.layer), Effect.scoped);
     }),
 );

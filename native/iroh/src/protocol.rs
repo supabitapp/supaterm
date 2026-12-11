@@ -6,11 +6,11 @@ pub const PROTOCOL_VERSION: u32 = 1;
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum Command {
     #[serde(rename = "start")]
-    Start { relay_url: String },
+    Start { relay_urls: Vec<String> },
     #[serde(rename = "host.start")]
     HostStart {
         secret_key: String,
-        relay_url: String,
+        relay_urls: Vec<String>,
         ingress: Ingress,
         #[serde(default)]
         bind_port: Option<u16>,
@@ -21,7 +21,7 @@ pub enum Command {
     DialOpen {
         id: String,
         endpoint_id: String,
-        relay_url: String,
+        relay_urls: Vec<String>,
         #[serde(default)]
         direct_addrs: Vec<String>,
         /// A loopback port to listen on when it is free, so the origin stays
@@ -156,32 +156,28 @@ mod tests {
     #[test]
     fn commands_decode_from_the_wire_names() {
         let command: Command = serde_json::from_str(
-            r#"{"type":"dial.open","id":"a","endpointId":"00","relayUrl":"https://r/","directAddrs":["10.0.0.2:5"]}"#,
+            r#"{"type":"dial.open","id":"a","endpointId":"00","relayUrls":["https://r/","https://s/"],"directAddrs":["10.0.0.2:5"]}"#,
         )
         .unwrap();
         match command {
             Command::DialOpen {
                 id,
                 endpoint_id,
-                relay_url,
+                relay_urls,
                 direct_addrs,
                 port,
             } => {
                 assert_eq!(port, None);
+                assert_eq!(relay_urls, ["https://r/", "https://s/"]);
                 assert_eq!(
-                    (
-                        id.as_str(),
-                        endpoint_id.as_str(),
-                        relay_url.as_str(),
-                        direct_addrs.len()
-                    ),
-                    ("a", "00", "https://r/", 1)
+                    (id.as_str(), endpoint_id.as_str(), direct_addrs.len()),
+                    ("a", "00", 1)
                 );
             }
             other => panic!("unexpected {other:?}"),
         }
         let host: Command = serde_json::from_str(
-            r#"{"type":"host.start","secretKey":"ab","relayUrl":"https://r/","ingress":{"address":"127.0.0.1:1","secret":"s"}}"#,
+            r#"{"type":"host.start","secretKey":"ab","relayUrls":["https://r/"],"ingress":{"address":"127.0.0.1:1","secret":"s"}}"#,
         )
         .unwrap();
         assert!(matches!(

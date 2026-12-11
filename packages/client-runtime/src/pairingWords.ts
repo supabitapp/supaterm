@@ -1,6 +1,6 @@
 import {
   DEFAULT_IROH_LOOKUP_URL,
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   type IrohJoinFailure,
 } from "@supaterm/contracts";
 import { irohJoinFailureOf, type IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
@@ -26,7 +26,7 @@ export const PAIRING_WORDS_FAILURE_MESSAGES: Record<PairingWordsFailure, string>
 /** Finds the host showing `words` and returns the pairing link they unlock. */
 export async function findPairingLink(client: IrohHelperClient, words: string) {
   try {
-    await client.start(DEFAULT_IROH_RELAY_URL);
+    await client.start(DEFAULT_IROH_RELAY_URLS);
     const joining = client.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
     return { _tag: "Joined", pairingUrl: await joining.payload } as const;
   } catch (cause) {

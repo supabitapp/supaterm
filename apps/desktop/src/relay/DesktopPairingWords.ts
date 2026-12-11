@@ -1,6 +1,6 @@
 import {
   DEFAULT_IROH_LOOKUP_URL,
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   type DesktopPairingWordsResult,
 } from "@supaterm/contracts";
 import { irohJoinFailureOf, type IrohJoin } from "@supaterm/shared/iroh/helperClient";
@@ -33,7 +33,7 @@ const make = Effect.gen(function* () {
     function* (words: string) {
       yield* cancel;
       const running = yield* helper
-        .start(DEFAULT_IROH_RELAY_URL)
+        .start(DEFAULT_IROH_RELAY_URLS)
         .pipe(Effect.mapError(irohJoinFailureOf));
       const joining = running.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
       current = joining;

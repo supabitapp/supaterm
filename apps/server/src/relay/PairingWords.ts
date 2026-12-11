@@ -67,7 +67,7 @@ const make = Effect.gen(function* () {
           payload: buildPairingUrl(prepared.relayEndpoint, issued.credential, {
             environmentId: yield* environment.getEnvironmentId,
             relayUrl: prepared.relayUrl,
-            irohRelayUrl: prepared.irohRelayUrl,
+            irohRelayUrls: prepared.irohRelayUrls,
           }),
           ttlMs: Math.max(1, Duration.toMillis(DateTime.distance(now, issued.expiresAt))),
         })

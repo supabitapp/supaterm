@@ -46,14 +46,14 @@ it.effect("starts the helper on first use, shares it, and replaces it after it e
     const { spawned, spawn } = processes();
     const helper = yield* DesktopIrohHelper.make("/app/iroh/supaterm-iroh", spawn);
     expect([helper.available, spawned.length]).toEqual([true, 0]);
-    const first = yield* helper.start("https://a.example/");
-    expect(yield* helper.start("https://b.example/")).toBe(first);
+    const first = yield* helper.start(["https://a.example/"]);
+    expect(yield* helper.start(["https://b.example/"])).toBe(first);
     spawned[0]!.exit();
     yield* Effect.promise(() => first.exited);
-    expect(yield* helper.start("https://b.example/")).not.toBe(first);
+    expect(yield* helper.start(["https://b.example/"])).not.toBe(first);
     expect(spawned.map(({ commands }) => commands)).toEqual([
-      [{ type: "start", relayUrl: "https://a.example/" }],
-      [{ type: "start", relayUrl: "https://b.example/" }],
+      [{ type: "start", relayUrls: ["https://a.example/"] }],
+      [{ type: "start", relayUrls: ["https://b.example/"] }],
     ]);
   }).pipe(Effect.provide(powerMonitor)),
 );
@@ -62,10 +62,10 @@ it.effect("stops a helper that cannot start and spawns another on the next use",
   Effect.gen(function* () {
     const { spawned, spawn } = processes({ refuseFirstStart: true });
     const helper = yield* DesktopIrohHelper.make("/app/iroh/supaterm-iroh", spawn);
-    const failed = yield* helper.start("https://a.example/").pipe(Effect.flip);
+    const failed = yield* helper.start(["https://a.example/"]).pipe(Effect.flip);
     expect(failed.reason).toBe("helper-failed");
     expect(spawned[0]!.commands.at(-1)).toEqual({ type: "stop" });
-    yield* helper.start("https://a.example/");
+    yield* helper.start(["https://a.example/"]);
     expect(spawned).toHaveLength(2);
   }).pipe(Effect.provide(powerMonitor)),
 );
@@ -74,7 +74,7 @@ it.effect("has no helper to offer when the build ships no binary", () =>
   Effect.gen(function* () {
     const { spawned, spawn } = processes();
     const helper = yield* DesktopIrohHelper.make(undefined, spawn);
-    const failed = yield* helper.start("https://a.example/").pipe(Effect.flip);
+    const failed = yield* helper.start(["https://a.example/"]).pipe(Effect.flip);
     expect([helper.available, failed.reason, spawned.length]).toEqual([false, "binary-missing", 0]);
   }).pipe(Effect.provide(powerMonitor)),
 );
@@ -85,7 +85,7 @@ it.effect("tells a running helper that the machine woke on what may be another n
     const { spawned, spawn } = processes();
     const helper = yield* DesktopIrohHelper.make("/app/iroh/supaterm-iroh", spawn);
     for (const listener of wake) listener();
-    yield* helper.start("https://a.example/");
+    yield* helper.start(["https://a.example/"]);
     for (const listener of wake) listener();
     expect(spawned[0]!.commands.map(({ type }) => type)).toEqual(["start", "network.change"]);
   }).pipe(Effect.provide(layer));

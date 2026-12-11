@@ -11,7 +11,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointAddr, EndpointId, RelayUrl,
+    Endpoint, EndpointId,
     endpoint::{ApplicationClose, Connection, ConnectionError},
 };
 use thiserror::Error;
@@ -26,7 +26,10 @@ use self::{
     rendezvous::{Client, Lookup, Record, now_seconds},
 };
 use crate::{
-    node::{CLOSE_BUSY, CLOSE_MISMATCH, CLOSE_OK, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, close},
+    node::{
+        self, CLOSE_BUSY, CLOSE_MISMATCH, CLOSE_OK, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, Relays,
+        close,
+    },
     protocol::{JoinFailure, OfferOutcome},
 };
 
@@ -83,7 +86,7 @@ impl Offer {
     /// finds nothing can take that as final.
     pub async fn publish(
         endpoint: &Endpoint,
-        relay: RelayUrl,
+        relays: Relays,
         lookup_url: &str,
         payload: String,
     ) -> Result<(Arc<Self>, oneshot::Receiver<OfferOutcome>), PairError> {
@@ -95,7 +98,7 @@ impl Offer {
         let client = Client::new(lookup_url, endpoint)?;
         let id = endpoint.id();
         client
-            .publish(&lookup, &Record::Waiting { id, relay })
+            .publish(&lookup, &Record::Waiting { id, relays })
             .await?;
         let (sender, receiver) = oneshot::channel();
         Ok((
@@ -215,9 +218,9 @@ async fn attempt(
     words: &PairingWords,
     lookup: &EndpointKey,
     host: EndpointId,
-    relay: RelayUrl,
+    relays: &Relays,
 ) -> Result<String, Attempt> {
-    let addr = EndpointAddr::new(host).with_relay_url(relay);
+    let addr = node::endpoint_addr(host, relays, &[]);
     let conn = match tokio::time::timeout(DIAL_TIMEOUT, endpoint.connect(addr, PAIR_ALPN)).await {
         Ok(Ok(conn)) => conn,
         _ => return Err(Attempt::Failed(JoinFailure::Unreachable)),
@@ -290,8 +293,8 @@ pub async fn join(
             }
         }
         match found {
-            Some((lookup, Record::Waiting { id, relay })) => {
-                match attempt(endpoint, &words, &lookup, id, relay).await {
+            Some((lookup, Record::Waiting { id, relays })) => {
+                match attempt(endpoint, &words, &lookup, id, &relays).await {
                     Ok(payload) => return Ok(payload),
                     Err(Attempt::Busy) if Instant::now() < deadline => {
                         tokio::time::sleep(BUSY_RETRY).await;

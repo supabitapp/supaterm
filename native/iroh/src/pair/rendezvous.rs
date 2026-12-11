@@ -1,13 +1,14 @@
 use std::time::Duration;
 
 use iroh::{
-    Endpoint, EndpointId, RelayUrl, SecretKey,
+    Endpoint, EndpointId, SecretKey,
     address_lookup::{PkarrError, PkarrRelayClient},
     endpoint_info::{EndpointInfo, UserData},
 };
 use iroh_dns::pkarr::{SignedPacket, Timestamp};
 
 use super::{PairError, code::PairingWords, proof::EndpointKey};
+use crate::node::Relays;
 
 // No `=`: iroh reads a TXT attribute only up to its second one.
 const PREFIX: &str = "supaterm-pair:";
@@ -42,7 +43,7 @@ impl Lookup {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Record {
-    Waiting { id: EndpointId, relay: RelayUrl },
+    Waiting { id: EndpointId, relays: Relays },
     Used,
     Closed,
 }
@@ -51,8 +52,11 @@ impl Record {
     fn sign(&self, lookup: &Lookup) -> Result<SignedPacket, PairError> {
         let mut info = EndpointInfo::new(lookup.secret.public());
         let state = match self {
-            Self::Waiting { id, relay } => {
-                info = info.with_relay_url(relay.clone());
+            Self::Waiting { id, relays } => {
+                info = relays
+                    .iter()
+                    .cloned()
+                    .fold(info, EndpointInfo::with_relay_url);
                 id.to_string()
             }
             Self::Used => USED.to_owned(),
@@ -79,12 +83,9 @@ impl Record {
             id => {
                 let id = crate::node::parse_endpoint_id(id)
                     .map_err(|_| PairError::Lookup("bad endpoint id in record".into()))?;
-                let relay = info
-                    .relay_urls()
-                    .next()
-                    .cloned()
-                    .ok_or_else(|| PairError::Lookup("record names no relay".into()))?;
-                Ok(Self::Waiting { id, relay })
+                let relays = Relays::new(info.relay_urls().cloned())
+                    .map_err(|_| PairError::Lookup("record names no relay".into()))?;
+                Ok(Self::Waiting { id, relays })
             }
         }
     }
@@ -216,15 +217,13 @@ mod tests {
     async fn records_survive_signing_and_carry_no_addresses() {
         let lookup = lookup().await;
         let id = SecretKey::from_bytes(&[7; 32]).public();
-        let relay: RelayUrl = "https://relay.example/".parse().unwrap();
-        for record in [
-            Record::Waiting {
-                id,
-                relay: relay.clone(),
-            },
-            Record::Used,
-            Record::Closed,
-        ] {
+        // The longest list packages/contracts/src/relay.ts accepts: eight relays of 80 characters.
+        let longest: Vec<String> = (0..8)
+            .map(|n| format!("https://r{n}.example/{}/", "p".repeat(60)))
+            .collect();
+        assert!(longest.iter().all(|url| url.len() == 80));
+        let relays = Relays::parse(&longest).unwrap();
+        for record in [Record::Waiting { id, relays }, Record::Used, Record::Closed] {
             let packet = record.sign(&lookup).unwrap();
             assert_eq!(Record::parse(&packet).unwrap(), record);
             let info = EndpointInfo::from_pkarr_signed_packet(&packet).unwrap();

@@ -7,12 +7,12 @@ import {
 import {
   DEFAULT_PUBLIC_RELAY_URL,
   MAX_IROH_DIRECT_ADDRS,
-  normalizeIrohRelayUrl,
   normalizeRelayServerUrl,
   relayAdvertisementFrom,
   type DesktopSshEnvironmentTarget,
   type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
+  type IrohRelayUrls,
   type IrohRoute,
   type RelayConnectionInfo,
   type ServerConfig,
@@ -172,7 +172,7 @@ export function pairingFallbackRoutes(
     const url = routeUrl(route);
     if (url === null || url.origin === linkOrigin || fallbacks.has(url.origin)) continue;
     const profile = Option.getOrNull(route.profile);
-    const iroh = profile?._tag === "BearerConnectionProfile" ? irohRouteOf(profile) : null;
+    const iroh = profile?._tag === "BearerConnectionProfile" ? profile.iroh : undefined;
     fallbacks.set(url.origin, {
       httpBaseUrl: url.href,
       ...(profile?._tag === "BearerConnectionProfile"
@@ -181,7 +181,7 @@ export function pairingFallbackRoutes(
             ...(profile.directTunnelUrls === undefined
               ? {}
               : { directTunnelUrls: profile.directTunnelUrls }),
-            ...(iroh === null ? {} : { iroh }),
+            ...(iroh === undefined ? {} : { iroh }),
           }
         : {}),
     });
@@ -354,8 +354,9 @@ export const relayPathIsDirect = (via: RelayVia | undefined) =>
   via === "direct" || via === "iroh-direct";
 
 /**
- * For a relay route, the relay it is on: `via` is its doorway's path. Without
- * one, it is the relay the next connection tries first.
+ * For a relay route, a relay it uses: the legacy one when `via` says its doorway
+ * is on it, otherwise the first the route names for the new transport. A dial
+ * names them all, so the host may be at home on another.
  */
 export function connectionRouteAddress(route: ConnectionRoute, via?: RelayVia): string | null {
   if (route.target._tag === "SshConnectionTarget") {
@@ -367,7 +368,7 @@ export function connectionRouteAddress(route: ConnectionRoute, via?: RelayVia): 
     if (profile?._tag !== "BearerConnectionProfile") return DEFAULT_PUBLIC_RELAY_URL;
     const legacy = profile.relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
     if (via === "relay" || via === "direct") return legacy;
-    return irohRouteOf(profile)?.relayUrl.replace(/\/$/, "") ?? legacy;
+    return profile.iroh?.relayUrls[0].replace(/\/$/, "") ?? legacy;
   }
   return routeHttpBaseUrl(route);
 }
@@ -395,17 +396,14 @@ export function advertisedConnectionRoutes(
 
 export type ConnectionRouteAdvertisements = ReturnType<typeof advertisedConnectionRoutes>;
 
-// An unreadable relay for the new transport reads as none: the legacy transport still reaches
-// the host, where an unreadable legacy relay leaves nothing to connect with.
 function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefined) {
   if (value === undefined || value === null) return value;
   try {
     const relayEndpoint = canonicalRelayAddress(value.relayEndpoint);
     const relayUrl = normalizeRelayServerUrl(value.relayUrl);
     if (relayEndpoint === null || relayUrl === null) return undefined;
-    const irohRelayUrl =
-      value.irohRelayUrl === undefined ? null : normalizeIrohRelayUrl(value.irohRelayUrl);
-    return { relayEndpoint, relayUrl, ...(irohRelayUrl === null ? {} : { irohRelayUrl }) };
+    const { irohRelayUrls } = value;
+    return { relayEndpoint, relayUrl, ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }) };
   } catch {
     return undefined;
   }
@@ -413,22 +411,14 @@ function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefin
 
 type ValidatedRelayAdvertisement = ReturnType<typeof validatedRelayAdvertisement>;
 
-/** How a saved relay route reaches its host on the new transport; null when the host is not known to speak it. */
-export function irohRouteOf({ iroh }: Pick<BearerConnectionProfile, "iroh">): IrohRoute | null {
-  // A saved marker that does not read as a relay URL is no marker: the route stays on the
-  // legacy transport, which needs nothing from it.
-  const relayUrl = iroh === undefined ? null : normalizeIrohRelayUrl(iroh.relayUrl);
-  return relayUrl === null ? null : { ...iroh, relayUrl };
-}
-
 /** The marker a route paired at `httpBaseUrl` starts with, from what its host just said about itself. */
-export function advertisedIrohRelayUrl(
+export function advertisedIrohRelayUrls(
   httpBaseUrl: string,
-  descriptor: Pick<ExecutionEnvironmentDescriptor, "relayEndpoint" | "relayUrl" | "irohRelayUrl">,
-): string | undefined {
+  descriptor: Pick<ExecutionEnvironmentDescriptor, "relayEndpoint" | "relayUrl" | "irohRelayUrls">,
+): IrohRelayUrls | undefined {
   const identity = relayIdentity(httpBaseUrl);
   const relay = validatedRelayAdvertisement(relayAdvertisementFrom(descriptor));
-  return identity !== null && relay?.relayEndpoint === identity ? relay.irohRelayUrl : undefined;
+  return identity !== null && relay?.relayEndpoint === identity ? relay.irohRelayUrls : undefined;
 }
 
 const advertisedRouteKey = (url: string) => canonicalRelayAddress(url) ?? url.replace(/\/+$/, "");
@@ -628,30 +618,31 @@ function withIrohRoute(
   const identity = relayIdentity(profile.httpBaseUrl);
   if (identity === null) return route;
   const { iroh: saved, ...fields } = profile;
-  const relayUrl =
+  const relayUrls =
     relay === undefined
-      ? saved?.relayUrl
+      ? saved?.relayUrls
       : relay !== null && relay.relayEndpoint === identity
-        ? relay.irohRelayUrl
+        ? relay.irohRelayUrls
         : undefined;
   const savedAddrs = saved?.directAddrs ?? [];
   const directAddrs =
-    relayUrl === undefined || endpoints === null
+    relayUrls === undefined || endpoints === null
       ? []
       : endpoints === undefined
         ? savedAddrs
         : relayIdentity(endpoints.address) === identity
           ? endpoints.addrs.slice(0, MAX_IROH_DIRECT_ADDRS)
           : [];
-  if (relayUrl === saved?.relayUrl && sameList(savedAddrs, directAddrs)) return route;
+  if (sameList(relayUrls ?? [], saved?.relayUrls ?? []) && sameList(savedAddrs, directAddrs))
+    return route;
   return {
     target: route.target,
     profile: Option.some(
       new BearerConnectionProfile({
         ...fields,
-        ...(relayUrl === undefined
+        ...(relayUrls === undefined
           ? {}
-          : { iroh: { relayUrl, ...(directAddrs.length === 0 ? {} : { directAddrs }) } }),
+          : { iroh: { relayUrls, ...(directAddrs.length === 0 ? {} : { directAddrs }) } }),
       }),
     ),
   };

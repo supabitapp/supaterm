@@ -33,7 +33,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
         prepareIroh: Effect.succeed({
           relayEndpoint,
           relayUrl: "wss://relay.supaterm.com",
-          irohRelayUrl: "https://iroh.supaterm.com/",
+          irohRelayUrls: ["https://iroh.supaterm.com/"] as const,
         }),
       }),
     ),
@@ -101,7 +101,7 @@ it.effect("offers the pairing link behind the words and keeps it when they pair"
       credential: "3FQYDZX6DL98",
       httpBaseUrl: relayEndpoint,
       environmentId,
-      irohRelayUrl: "https://iroh.supaterm.com/",
+      irohRelayUrls: ["https://iroh.supaterm.com/"],
     });
     test.outcome.resolve("paired");
     yield* Effect.promise(() => test.outcome.promise);

@@ -35,7 +35,7 @@ import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import {
-  advertisedIrohRelayUrl,
+  advertisedIrohRelayUrls,
   connectionRouteId,
   connectionRoutes,
   credentialAllowsAddress,
@@ -158,7 +158,7 @@ export const preparePairingRegistration = Effect.fn(
     const reached = yield* reachPairingServer({
       httpBaseUrl: target.httpBaseUrl,
       relayUrl: target.relayUrl,
-      irohRelayUrl: target.irohRelayUrl,
+      irohRelayUrls: target.irohRelayUrls,
       expectedEnvironmentId: expected,
       fallback: pairingFallbackRoutes(entries, target.httpBaseUrl, expected),
       routes: target.routes ?? [],
@@ -172,7 +172,7 @@ export const preparePairingRegistration = Effect.fn(
       registrationHttpBaseUrl,
     );
     // The host just answered, so its descriptor outranks the hint the link was made with.
-    const irohRelayUrl = advertisedIrohRelayUrl(registrationHttpBaseUrl, descriptor);
+    const irohRelayUrls = advertisedIrohRelayUrls(registrationHttpBaseUrl, descriptor);
     const route = {
       target: new BearerConnectionTarget({
         environmentId: descriptor.environmentId,
@@ -188,7 +188,7 @@ export const preparePairingRegistration = Effect.fn(
         ...(target.relayUrl !== undefined && registrationHttpBaseUrl === target.httpBaseUrl
           ? { relayUrl: target.relayUrl }
           : {}),
-        ...(irohRelayUrl === undefined ? {} : { iroh: { relayUrl: irohRelayUrl } }),
+        ...(irohRelayUrls === undefined ? {} : { iroh: { relayUrls: irohRelayUrls } }),
       }),
     };
     // A link may claim any saved environment's id. Only a saved route proves the identity, so

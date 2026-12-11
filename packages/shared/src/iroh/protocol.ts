@@ -61,11 +61,11 @@ export const IrohEvent = Schema.Union([
 export type IrohEvent = typeof IrohEvent.Type;
 
 export type IrohCommand =
-  | { readonly type: "start"; readonly relayUrl: string }
+  | { readonly type: "start"; readonly relayUrls: ReadonlyArray<string> }
   | {
       readonly type: "host.start";
       readonly secretKey: string;
-      readonly relayUrl: string;
+      readonly relayUrls: ReadonlyArray<string>;
       readonly ingress: { readonly address: string; readonly secret: string };
       readonly bindPort?: number;
     }
@@ -74,7 +74,7 @@ export type IrohCommand =
       readonly type: "dial.open";
       readonly id: string;
       readonly endpointId: string;
-      readonly relayUrl: string;
+      readonly relayUrls: ReadonlyArray<string>;
       readonly directAddrs?: ReadonlyArray<string>;
       /** A loopback port to listen on when it is free, so the origin survives a restart. */
       readonly port?: number;

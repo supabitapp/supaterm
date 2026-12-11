@@ -811,7 +811,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const pairingHints = {
     environmentId: accessServerConfig?.environment.environmentId,
     relayUrl: relayStatus?.relayUrl,
-    irohRelayUrl: relayStatus?.irohRelayUrl,
+    irohRelayUrls: relayStatus?.irohRelayUrls,
     routes: [
       ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
         endpoint.status === "unavailable" ? [] : [endpoint.httpBaseUrl],
@@ -1485,7 +1485,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     environmentId={accessEnvironmentId}
                     triggerRef={pairingLinkTriggerRef}
                     relayEnabled={relayActive}
-                    pairingWordsAvailable={relayActive && relayStatus?.irohRelayUrl !== undefined}
+                    pairingWordsAvailable={relayActive && relayStatus?.irohRelayUrls !== undefined}
                     delegatableScopes={currentSessionScopes ?? []}
                     mcpEnvironment={
                       accessServerConfig?.environment.capabilities.mcpApprovalCodes === true

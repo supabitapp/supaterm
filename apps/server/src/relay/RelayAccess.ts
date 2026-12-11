@@ -1,8 +1,9 @@
 import {
-  effectiveIrohRelayUrl,
+  effectiveIrohRelayUrls,
   normalizeRelayServerUrl,
   relayAdvertisementFrom,
   RelayPreparationError,
+  type IrohRelayUrls,
   type RelayConnectionInfo,
   type RelayHostStatus,
   type ServerIrohEndpoints,
@@ -29,29 +30,29 @@ import { type RelayHostState as TransportState, startRelayTransport } from "./tr
 
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
-export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrl: string };
+export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls };
 
 type IrohState =
   | { readonly _tag: "Off" }
   | {
       readonly _tag: "Starting" | "Up";
       readonly address: string;
-      readonly relayUrl: string;
+      readonly relayUrls: IrohRelayUrls;
       readonly addrs: ReadonlyArray<string> | null;
     };
 
 /** One host on two transports. Each writes its own half, and every reader derives from both. */
 interface HostState {
-  readonly legacy: Omit<RelayHostStatus, "irohRelayUrl">;
+  readonly legacy: Omit<RelayHostStatus, "irohRelayUrls">;
   readonly iroh: IrohState;
 }
 
 const OFF: HostState = { legacy: { state: "off" }, iroh: { _tag: "Off" } };
 
-// The new transport is advertised only while its relay connection is up, so a
+// The new transport is advertised only while a relay connection is up, so a
 // client never prefers a transport the host cannot answer on.
 const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus =>
-  iroh._tag === "Up" ? { ...legacy, irohRelayUrl: iroh.relayUrl } : legacy;
+  iroh._tag === "Up" ? { ...legacy, irohRelayUrls: iroh.relayUrls } : legacy;
 
 const irohEndpointsOf = ({ iroh }: HostState): ServerIrohEndpoints | null =>
   iroh._tag === "Off" || iroh.addrs === null ? null : { address: iroh.address, addrs: iroh.addrs };
@@ -60,13 +61,13 @@ const irohAfter = (
   iroh: IrohState,
   event: Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>,
   address: string,
-  relayUrl: string,
+  relayUrls: IrohRelayUrls,
 ): IrohState => {
   if (event._tag === "Stopped") return { _tag: "Off" };
   const addrs = iroh._tag === "Off" ? null : iroh.addrs;
   return event._tag === "Relay"
-    ? { _tag: event.connected ? "Up" : "Starting", address, relayUrl, addrs }
-    : { _tag: iroh._tag === "Up" ? "Up" : "Starting", address, relayUrl, addrs: event.addrs };
+    ? { _tag: event.connected ? "Up" : "Starting", address, relayUrls, addrs }
+    : { _tag: iroh._tag === "Up" ? "Up" : "Starting", address, relayUrls, addrs: event.addrs };
 };
 
 export class RelayAccess extends Context.Service<
@@ -79,7 +80,7 @@ export class RelayAccess extends Context.Service<
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
     readonly advertisement: Effect.Effect<
-      Pick<RelayHostStatus, "relayEndpoint" | "relayUrl" | "irohRelayUrl">
+      Pick<RelayHostStatus, "relayEndpoint" | "relayUrl" | "irohRelayUrls">
     >;
     /** Addresses a paired client may try directly, once the host answers on the new transport. */
     readonly irohEndpoints: Stream.Stream<ServerIrohEndpoints | null>;
@@ -106,7 +107,7 @@ const make = Effect.gen(function* () {
   let running:
     | {
         readonly relayUrl: string;
-        readonly irohRelayUrl: string | null;
+        readonly irohRelayUrls: IrohRelayUrls | null;
         readonly generation: object;
         readonly stopLegacy: () => void;
         /** Ends the new transport's run and waits until it has let go of the helper's host. */
@@ -170,14 +171,14 @@ const make = Effect.gen(function* () {
     event: IrohHost.IrohHostEvent,
     address: string,
     relayUrl: string,
-    irohRelayUrl: string,
+    irohRelayUrls: IrohRelayUrls,
     generation: object,
   ) {
     if (running?.generation !== generation) return;
     if (event._tag === "Duplicate") return yield* supersede(running, address, relayUrl);
     yield* SubscriptionRef.update(state, ({ legacy, iroh }) => ({
       legacy,
-      iroh: irohAfter(iroh, event, address, irohRelayUrl),
+      iroh: irohAfter(iroh, event, address, irohRelayUrls),
     }));
   }, lock.withPermit);
   const reconcile = Effect.fn("RelayAccess.reconcile")(
@@ -185,11 +186,11 @@ const make = Effect.gen(function* () {
       if (disposed) return yield* new RelayPreparationError({ reason: "unavailable" });
       const value = yield* settings.getSettings;
       const relayUrl = isEnabled(value) ? normalizeRelayServerUrl(value.publicRelayUrl) : null;
-      const irohRelayUrl = isEnabled(value) ? effectiveIrohRelayUrl(value) : null;
+      const irohRelayUrls = isEnabled(value) ? effectiveIrohRelayUrls(value) : null;
       if (
         running !== undefined &&
         running.relayUrl === relayUrl &&
-        running.irohRelayUrl === irohRelayUrl
+        Equal.equals(running.irohRelayUrls, irohRelayUrls)
       )
         return;
       // The old run lets go of the helper's host before the next one takes it.
@@ -209,18 +210,18 @@ const make = Effect.gen(function* () {
         onStatus: (legacy) => report(legacy, address, relayUrl, generation),
       });
       const iroh =
-        irohRelayUrl === null
+        irohRelayUrls === null
           ? undefined
           : runFork(
               irohHost.run({
                 secret,
-                relayUrl: irohRelayUrl,
-                report: (event) => reportIroh(event, address, relayUrl, irohRelayUrl, generation),
+                relayUrls: irohRelayUrls,
+                report: (event) => reportIroh(event, address, relayUrl, irohRelayUrls, generation),
               }),
             );
       running = {
         relayUrl,
-        irohRelayUrl,
+        irohRelayUrls,
         generation,
         stopLegacy,
         stopIroh: iroh === undefined ? Effect.void : Fiber.interrupt(iroh),
@@ -228,9 +229,9 @@ const make = Effect.gen(function* () {
       yield* SubscriptionRef.set(state, {
         legacy: { state: "connecting", relayEndpoint: address, relayUrl },
         iroh:
-          irohRelayUrl === null
+          irohRelayUrls === null
             ? { _tag: "Off" }
-            : { _tag: "Starting", address, relayUrl: irohRelayUrl, addrs: null },
+            : { _tag: "Starting", address, relayUrls: irohRelayUrls, addrs: null },
       });
     },
     lock.withPermit,
@@ -288,10 +289,10 @@ const make = Effect.gen(function* () {
     const prepared = Option.isSome(settled)
       ? relayAdvertisementFrom(statusOf(settled.value))
       : null;
-    const irohRelayUrl = prepared?.irohRelayUrl;
-    if (prepared === null || irohRelayUrl === undefined)
+    const irohRelayUrls = prepared?.irohRelayUrls;
+    if (prepared === null || irohRelayUrls === undefined)
       return yield* new RelayPreparationError({ reason: "unavailable" });
-    return { ...prepared, irohRelayUrl };
+    return { ...prepared, irohRelayUrls };
   });
   const start = Effect.gen(function* () {
     if (started) return;

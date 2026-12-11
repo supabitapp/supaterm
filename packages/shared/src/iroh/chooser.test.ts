@@ -58,7 +58,7 @@ describe("openPreferringIroh", () => {
 });
 
 describe("openUpgradingToIroh", () => {
-  const route = { relayUrl: "https://iroh.example/" };
+  const route = { relayUrls: ["https://iroh.example/"] as const };
   it.each([
     {
       name: "hands a host that advertises the new transport to the preferred doorway",
@@ -132,25 +132,28 @@ describe("advertisedIrohRoute", () => {
   };
   it.each([
     {
-      host: "names a relay for the new transport",
-      reply: Response.json({ ...descriptor, irohRelayUrl: "https://iroh.example" }),
-      expected: { relayUrl: "https://iroh.example/" },
+      host: "names relays for the new transport",
+      reply: Response.json({
+        ...descriptor,
+        irohRelayUrls: ["https://iroh.example/", "https://other.example/"],
+      }),
+      expected: { relayUrls: ["https://iroh.example/", "https://other.example/"] },
     },
     { host: "names none", reply: Response.json(descriptor), expected: undefined },
     {
       host: "names one that is not a relay URL",
-      reply: Response.json({ ...descriptor, irohRelayUrl: "wss://iroh.example" }),
+      reply: Response.json({ ...descriptor, irohRelayUrls: ["wss://iroh.example"] }),
       expected: undefined,
     },
     {
       host: "answers with something else",
-      reply: Response.json({ irohRelayUrl: "https://iroh.example/" }),
+      reply: Response.json({ irohRelayUrls: ["https://iroh.example/"] }),
       expected: undefined,
     },
     {
       host: "refuses",
       reply: Response.json(
-        { ...descriptor, irohRelayUrl: "https://iroh.example/" },
+        { ...descriptor, irohRelayUrls: ["https://iroh.example/"] },
         { status: 503 },
       ),
       expected: undefined,

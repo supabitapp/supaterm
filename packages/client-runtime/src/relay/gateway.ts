@@ -1,8 +1,9 @@
-import { DEFAULT_PUBLIC_RELAY_URL, type IrohRoute } from "@supaterm/contracts";
+import { DEFAULT_PUBLIC_RELAY_URL, type IrohRelayUrls, type IrohRoute } from "@supaterm/contracts";
 import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { ConnectionTransientError } from "../connection/model.ts";
@@ -57,7 +58,7 @@ export class RelayGateway extends Context.Service<
 
 interface OwnedEndpoint {
   readonly relayUrl: string;
-  readonly irohRelayUrl: string | undefined;
+  readonly irohRelayUrls: IrohRelayUrls | undefined;
   readonly endpoint: Promise<RelayClientEndpoint>;
   retained: boolean;
   leases: number;
@@ -133,14 +134,14 @@ export function layer(input: {
       };
       const endpoint = (identity: string) => {
         const relayUrl = relayUrls.get(identity) ?? DEFAULT_PUBLIC_RELAY_URL;
-        const irohRelayUrl = irohRoutes.get(identity)?.relayUrl;
+        const irohRelayUrls = irohRoutes.get(identity)?.relayUrls;
         const existing = endpoints.get(identity);
-        if (existing?.relayUrl === relayUrl && existing.irohRelayUrl === irohRelayUrl)
+        if (existing?.relayUrl === relayUrl && Equal.equals(existing.irohRelayUrls, irohRelayUrls))
           return existing;
         if (existing) void release(identity);
         const created: OwnedEndpoint = {
           relayUrl,
-          irohRelayUrl,
+          irohRelayUrls,
           retained: false,
           leases: 0,
           endpoint: Promise.resolve(closing.get(identity)).then(() => {

@@ -238,18 +238,18 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
 
   return {
     exited: exit.promise,
-    /** Starts the dialing endpoint. Safe to call again; the first relay URL wins. */
-    start: (relayUrl: string): Promise<string> =>
+    /** Starts the dialing endpoint. Safe to call again; the first relays win. */
+    start: (relayUrls: ReadonlyArray<string>): Promise<string> =>
       (started ??= call<string>(
         (pending) => {
           startPending = pending;
         },
-        { type: "start", relayUrl },
+        { type: "start", relayUrls },
       )),
     dial: (
       target: {
         readonly endpointId: string;
-        readonly relayUrl: string;
+        readonly relayUrls: ReadonlyArray<string>;
         readonly directAddrs?: ReadonlyArray<string>;
         readonly port?: number;
       },
@@ -260,7 +260,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         type: "dial.open",
         id,
         endpointId: target.endpointId,
-        relayUrl: target.relayUrl,
+        relayUrls: target.relayUrls,
         ...(target.directAddrs?.length ? { directAddrs: target.directAddrs } : {}),
         ...(target.port === undefined ? {} : { port: target.port }),
       });
@@ -268,7 +268,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
     startHost: (
       config: {
         readonly secretKey: string;
-        readonly relayUrl: string;
+        readonly relayUrls: ReadonlyArray<string>;
         readonly ingress: { readonly address: string; readonly secret: string };
         readonly bindPort?: number;
       },

@@ -81,9 +81,19 @@ both for the same identity.
   the new transport first and the legacy one second. The two are never raced,
   so a legacy connection from a current client means an old host or a failed
   attempt. That count decides when the legacy relay can go.
-- **The advertisement follows the connection.** A host lists `irohRelayUrl`
+- **The advertisement follows the connection.** A host lists `irohRelayUrls`
   only while the helper holds its relay connection, and a client clears its
-  marker when a connected host stops listing it.
+  marker when a connected host stops listing them.
+- **A host has several relays and is at home on one.** iroh keeps an endpoint
+  connected to the fastest relay in its list and moves it when another is much
+  faster or that one stops answering. A relay forwards only to endpoints
+  connected to it, so a client that asked the old home would hear nothing. A
+  saved route therefore carries the host's whole list and a dial names every
+  relay in it ([`node.rs`](../../native/iroh/src/node.rs)), which needs no
+  lookup service at dial time. The probe for a second machine on the same key
+  asks each relay for the same reason. Two copies at home on different relays
+  both stay reachable, so there the one that started first gives way and the
+  two never stop each other.
 - **Host addresses go out before authentication.** iroh sends an endpoint's
   candidate addresses during connection setup, before any hook the application
   runs, and has no switch per connection. Anyone holding a relay address, which

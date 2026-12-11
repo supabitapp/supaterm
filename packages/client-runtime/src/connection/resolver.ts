@@ -42,7 +42,7 @@ import {
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { resolveRelayOrigin } from "../relay/gateway.ts";
 import { deriveWsBaseUrl } from "../environment/endpoint.ts";
-import { credentialConnectionId, irohRouteOf } from "./routes.ts";
+import { credentialConnectionId } from "./routes.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 
@@ -154,7 +154,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       profile.httpBaseUrl,
       profile.relayUrl,
       profile.directTunnelUrls ?? [],
-      irohRouteOf(profile),
+      profile.iroh ?? null,
     );
     const authorized = yield* remote.authorizeBearer({
       expectedEnvironmentId: target.environmentId,

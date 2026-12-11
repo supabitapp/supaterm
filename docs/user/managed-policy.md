@@ -196,8 +196,9 @@ Lock `publicRelayEnabled` too if users should not turn the relay off. New pairin
 locked relay address to the devices that pair with them.
 
 A server that names its own `publicRelayUrl` stays on that relay service alone. To move it to the
-newer relay transport, run an iroh relay of your own and lock `irohRelayUrl` to its `https://`
-address the same way. It is never moved to Supaterm's relay.
+newer relay transport, run an iroh relay of your own and lock `irohRelayUrls` to a list holding its
+`https://` address the same way. The list can name several relays. The server is never moved to
+Supaterm's relay.
 
 ### Worktree layout commands
 

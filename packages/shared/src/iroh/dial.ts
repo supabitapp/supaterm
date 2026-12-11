@@ -11,7 +11,7 @@ export interface IrohDoorway extends LoopbackRelay {
 
 /**
  * Opens a doorway to the host at `address` through a running helper. The helper
- * makes its home on the relay of the first host it reaches, so it never talks to
+ * makes its home on a relay of the first host it reaches, so it never talks to
  * a relay nobody here chose.
  */
 export async function dialIrohDoorway(
@@ -23,7 +23,7 @@ export async function dialIrohDoorway(
 ): Promise<IrohDoorway> {
   const endpointId = irohEndpointIdOfRelayAddress(address);
   if (endpointId === null) throw new Error("Not a relay address");
-  await running.start(route.relayUrl);
+  await running.start(route.relayUrls);
   const dialed = await running.dial(
     { endpointId, ...route, ...(port === undefined ? {} : { port }) },
     report,

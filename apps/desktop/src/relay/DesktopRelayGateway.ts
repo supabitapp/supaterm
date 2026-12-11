@@ -61,7 +61,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
     address: string,
     route: IrohRoute,
     report: (via: TunnelVia | undefined) => void,
-  ) => dialIrohDoorway(await runPromise(helper.start(route.relayUrl)), address, route, report);
+  ) => dialIrohDoorway(await runPromise(helper.start(route.relayUrls)), address, route, report);
   const pool = createLoopbackRelayPool({
     limit: 64,
     open: (address, relayUrl, directUrls, report, iroh) => {

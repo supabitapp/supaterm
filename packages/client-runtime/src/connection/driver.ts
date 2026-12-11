@@ -24,7 +24,6 @@ import {
   connectionRouteKind,
   connectionRouteId,
   connectionRoutes,
-  irohRouteOf,
   routeEntry,
   routeHttpBaseUrl,
   routeKeepsItsHost,
@@ -173,7 +172,7 @@ export const leaseRouteOrigin = (route: ConnectionRoute, httpBaseUrl: string) =>
     httpBaseUrl,
     bearer?.relayUrl,
     bearer === undefined ? undefined : (bearer.directTunnelUrls ?? []),
-    bearer === undefined ? undefined : irohRouteOf(bearer),
+    bearer === undefined ? undefined : (bearer.iroh ?? null),
   ).pipe(Effect.map(({ origin }) => origin));
 };
 

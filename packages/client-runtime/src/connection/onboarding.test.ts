@@ -1,6 +1,6 @@
 import {
   AuthStandardClientScopes,
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
   type AuthEnvironmentScope,
@@ -104,7 +104,7 @@ function pairingServer(options?: {
   readonly relay?: {
     readonly relayEndpoint: string;
     readonly relayUrl: string;
-    readonly irohRelayUrl?: string;
+    readonly irohRelayUrls?: ReadonlyArray<string>;
   };
 }): Server {
   const grantScopes = options?.grantScopes ?? AuthStandardClientScopes;
@@ -652,7 +652,7 @@ describe("connection onboarding", () => {
   );
 
   it.effect.each([
-    { host: "still answers on it", advertised: DEFAULT_IROH_RELAY_URL },
+    { host: "still answers on it", advertised: DEFAULT_IROH_RELAY_URLS },
     { host: "stopped answering on it", advertised: undefined },
   ])(
     "reaches a relay link over the new transport it names and saves the marker of a host that $host",
@@ -664,7 +664,7 @@ describe("connection onboarding", () => {
           relay: {
             relayEndpoint: RELAY_ADDRESS,
             relayUrl: DEFAULT_PUBLIC_RELAY_URL,
-            ...(advertised === undefined ? {} : { irohRelayUrl: advertised }),
+            ...(advertised === undefined ? {} : { irohRelayUrls: advertised }),
           },
         });
         const layerGateway = layerRelayGateway({
@@ -680,7 +680,7 @@ describe("connection onboarding", () => {
           return yield* preparePairingRegistration(
             {
               pairingUrl: buildPairingUrl(RELAY_ADDRESS, "pairing-token", {
-                irohRelayUrl: DEFAULT_IROH_RELAY_URL,
+                irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
               }),
             },
             NO_SAVED_ENVIRONMENTS,
@@ -690,10 +690,10 @@ describe("connection onboarding", () => {
             ),
           );
         }).pipe(Effect.provide(layerGateway));
-        expect(dialed).toEqual([{ relayUrl: DEFAULT_IROH_RELAY_URL }]);
+        expect(dialed).toEqual([{ relayUrls: DEFAULT_IROH_RELAY_URLS }]);
         expect(registration.profile.httpBaseUrl).toBe(RELAY_ADDRESS);
         expect(registration.profile.iroh).toEqual(
-          advertised === undefined ? undefined : { relayUrl: advertised },
+          advertised === undefined ? undefined : { relayUrls: advertised },
         );
       }),
   );
@@ -1388,7 +1388,7 @@ describe("connection onboarding", () => {
       const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
       const relayUrl = "wss://relay.example.test";
       const newTransport = {
-        iroh: { relayUrl: DEFAULT_IROH_RELAY_URL, directAddrs: ["192.168.1.20:3773"] },
+        iroh: { relayUrls: DEFAULT_IROH_RELAY_URLS, directAddrs: ["192.168.1.20:3773"] },
       };
       const registration = yield* prepareBearerConnectionUpdate({
         input: {

@@ -1,8 +1,4 @@
-import {
-  ExecutionEnvironmentDescriptor,
-  normalizeIrohRelayUrl,
-  type IrohRoute,
-} from "@supaterm/contracts";
+import { ExecutionEnvironmentDescriptor, type IrohRoute } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { LoopbackRelay } from "../relay/loopbackPool.ts";
@@ -95,12 +91,6 @@ export const advertisedIrohRoute =
   async (origin: string): Promise<IrohRoute | undefined> => {
     const response = await askDescriptor(fetch, origin, DESCRIPTOR_BUDGET_MS);
     if (!response.ok) return undefined;
-    const relayUrl = Option.match(decodeDescriptor(await response.json()), {
-      onNone: () => null,
-      onSome: (descriptor) =>
-        descriptor.irohRelayUrl === undefined
-          ? null
-          : normalizeIrohRelayUrl(descriptor.irohRelayUrl),
-    });
-    return relayUrl === null ? undefined : { relayUrl };
+    const relayUrls = Option.getOrUndefined(decodeDescriptor(await response.json()))?.irohRelayUrls;
+    return relayUrls === undefined ? undefined : { relayUrls };
   };

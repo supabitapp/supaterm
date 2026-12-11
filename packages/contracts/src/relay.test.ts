@@ -1,9 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import {
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   DEFAULT_PUBLIC_RELAY_URL,
-  effectiveIrohRelayUrl,
+  effectiveIrohRelayUrls,
+  MAX_IROH_RELAY_URLS,
   normalizeIrohRelayUrl,
+  normalizeIrohRelayUrls,
   relayAdvertisementFrom,
   withRelayAdvertisement,
 } from "./relay.ts";
@@ -17,15 +19,30 @@ it.each([
   ["https://relay.example/?a=1", null],
   ["https://relay.example/#x", null],
   ["relay.example", null],
+  [`https://relay.example/${"p".repeat(57)}`, `https://relay.example/${"p".repeat(57)}/`],
+  [`https://relay.example/${"p".repeat(58)}`, null],
 ])("normalizes the relay URL %s", (input, expected) => {
   expect(normalizeIrohRelayUrl(input)).toBe(expected);
 });
 
 it.each([
+  [
+    ["https://a.example", "https://b.example/"],
+    ["https://a.example/", "https://b.example/"],
+  ],
+  [["https://a.example", "https://a.example/"], ["https://a.example/"]],
+  [[], null],
+  [["https://a.example", "nope"], null],
+  [Array.from({ length: MAX_IROH_RELAY_URLS + 1 }, (_, n) => `https://r${n}.example`), null],
+])("normalizes the relay list %j", (input, expected) => {
+  expect(normalizeIrohRelayUrls(input)).toEqual(expected);
+});
+
+it.each([
   {
-    name: "a host on the default legacy relay uses the default new relay",
+    name: "a host on the default legacy relay uses the default new relays",
     settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL },
-    expected: DEFAULT_IROH_RELAY_URL,
+    expected: DEFAULT_IROH_RELAY_URLS,
   },
   {
     name: "a host that names its own legacy relay is not moved",
@@ -33,28 +50,31 @@ it.each([
     expected: null,
   },
   {
-    name: "a host that names its own new relay uses it, whatever its legacy relay",
-    settings: { publicRelayUrl: "wss://relay.example", irohRelayUrl: "https://iroh.example" },
-    expected: "https://iroh.example/",
+    name: "a host that names its own new relays uses them, whatever its legacy relay",
+    settings: {
+      publicRelayUrl: "wss://relay.example",
+      irohRelayUrls: ["https://iroh.example", "https://other.example"],
+    },
+    expected: ["https://iroh.example/", "https://other.example/"],
   },
   {
-    name: "an empty new relay URL means the host has not named one",
-    settings: { publicRelayUrl: "wss://relay.example", irohRelayUrl: "" },
+    name: "an empty list of new relays means the host has not named any",
+    settings: { publicRelayUrl: "wss://relay.example", irohRelayUrls: [] },
     expected: null,
   },
   {
     name: "a new relay URL that does not parse turns the transport off",
-    settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL, irohRelayUrl: "nope" },
+    settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL, irohRelayUrls: ["nope"] },
     expected: null,
   },
 ])("$name", ({ settings, expected }) => {
-  expect(effectiveIrohRelayUrl(settings)).toBe(expected);
+  expect(effectiveIrohRelayUrls(settings)).toEqual(expected);
 });
 
 it("carries the new relay in an advertisement only while the host answers on it", () => {
   const legacy = { relayEndpoint: "https://a.b.relay.supaterm.alt/", relayUrl: "wss://r" };
   expect(relayAdvertisementFrom(legacy)).toEqual(legacy);
-  const both = { ...legacy, irohRelayUrl: DEFAULT_IROH_RELAY_URL };
+  const both = { ...legacy, irohRelayUrls: DEFAULT_IROH_RELAY_URLS };
   expect(relayAdvertisementFrom(both)).toEqual(both);
   expect(withRelayAdvertisement({ id: "env", ...both }, legacy)).toEqual({ id: "env", ...legacy });
   expect(withRelayAdvertisement({ id: "env", ...both }, null)).toEqual({ id: "env" });

@@ -4,7 +4,7 @@ vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 
 import { sharedIrohClient, type IrohNativeModule } from "./irohClient";
 
-const relayUrl = "https://relay.example/";
+const relayUrls = ["https://relay.example/"];
 
 function setup() {
   const listeners = new Map<string, Set<(event: never) => void>>();
@@ -46,26 +46,26 @@ function setup() {
 describe("sharedIrohClient", () => {
   it("sends commands to its native session and hears only that session's events", async () => {
     const { client, sent, event } = setup();
-    const started = client().start(relayUrl);
+    const started = client().start(relayUrls);
     event(2, JSON.stringify({ type: "ready", endpointId: "another session" }));
     event(1, JSON.stringify({ type: "added.by.a.newer.library" }));
     event(1, "not json");
     event(1, JSON.stringify({ type: "ready", endpointId: "aa" }));
     expect(await started).toBe("aa");
 
-    const dial = client().dial({ endpointId: "bb", relayUrl });
+    const dial = client().dial({ endpointId: "bb", relayUrls });
     event(1, JSON.stringify({ type: "dial.ready", id: "1", origin: "http://127.0.0.1:7" }));
     expect((await dial).origin).toBe("http://127.0.0.1:7");
     expect(sent).toEqual([
-      [1, { type: "start", relayUrl }],
-      [1, { type: "dial.open", id: "1", endpointId: "bb", relayUrl }],
+      [1, { type: "start", relayUrls }],
+      [1, { type: "dial.open", id: "1", endpointId: "bb", relayUrls }],
     ]);
   });
 
   it("replaces the client once the native side ends its session", async () => {
     const { client, sent, stopped, event, exit, listening } = setup();
     const first = client();
-    const dial = first.dial({ endpointId: "bb", relayUrl });
+    const dial = first.dial({ endpointId: "bb", relayUrls });
     exit(2);
     expect(client()).toBe(first);
 
@@ -77,11 +77,11 @@ describe("sharedIrohClient", () => {
 
     const second = client();
     expect(second).not.toBe(first);
-    const started = second.start(relayUrl);
+    const started = second.start(relayUrls);
     event(1, JSON.stringify({ type: "ready", endpointId: "the ended session" }));
     event(2, JSON.stringify({ type: "ready", endpointId: "cc" }));
     expect(await started).toBe("cc");
-    expect(sent.at(-1)).toEqual([2, { type: "start", relayUrl }]);
+    expect(sent.at(-1)).toEqual([2, { type: "start", relayUrls }]);
   });
 
   it("stops its native session when the client is stopped", async () => {
@@ -101,7 +101,7 @@ describe("sharedIrohClient", () => {
     refuse(true);
     const dead = client();
     await dead.exited;
-    await expect(dead.start(relayUrl)).rejects.toThrow("exited");
+    await expect(dead.start(relayUrls)).rejects.toThrow("exited");
     expect(sent).toEqual([]);
     expect(listening()).toBe(0);
 

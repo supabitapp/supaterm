@@ -67,7 +67,10 @@ it.effect("restarts the desktop relay only when its direct candidates change", (
 
 it.effect("asks the desktop again before each connection to a host on the new transport", () => {
   const { bridge } = stubDesktopBridge();
-  const iroh = { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] };
+  const iroh = {
+    relayUrls: ["https://iroh.example/"],
+    directAddrs: ["192.168.1.20:3773"],
+  } as const;
   return Effect.gen(function* () {
     const gateway = yield* RelayGateway;
     bridge.startRelay.mockResolvedValueOnce("http://127.0.0.1:5001");

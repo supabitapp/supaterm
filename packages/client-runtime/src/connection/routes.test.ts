@@ -1,5 +1,5 @@
 import {
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
   MAX_IROH_DIRECT_ADDRS,
@@ -17,7 +17,7 @@ import {
 } from "./index.ts";
 import {
   advertisedConnectionRoutes,
-  advertisedIrohRelayUrl,
+  advertisedIrohRelayUrls,
   credentialAllowsAddress,
   credentialConnectionId,
   connectionRouteAddress,
@@ -27,7 +27,6 @@ import {
   connectionRoutes,
   entryWithRoutes,
   insertRoute,
-  irohRouteOf,
   isLearned,
   mergeLearnedRoutes,
   pairingFallbackRoutes,
@@ -301,7 +300,7 @@ describe("relay route advertisements", () => {
         profile: Option.some(
           new BearerConnectionProfile({
             ...Option.getOrThrow(saved.profile),
-            iroh: { relayUrl: "https://iroh.example/" },
+            iroh: { relayUrls: ["https://iroh.example/"] },
           }),
         ),
       };
@@ -645,12 +644,12 @@ describe("new transport marker", () => {
   const PAIRED = route(relayEndpoint, "relay");
   const entry = entryWithRoutes(baseEntry, [active, PAIRED]);
   const otherHost = `https://${"33".repeat(16)}.${"44".repeat(16)}.relay.supaterm.alt/`;
-  const speaksIroh = { ...relayAdvertisement, irohRelayUrl: DEFAULT_IROH_RELAY_URL };
+  const speaksIroh = { ...relayAdvertisement, irohRelayUrls: DEFAULT_IROH_RELAY_URLS };
   const addrs = ["192.168.1.20:3773", "100.101.102.103:3773"];
   const iroh = (routes: ReadonlyArray<ConnectionRoute> | null) =>
     routes?.map((item) => {
       const profile = Option.getOrThrow(item.profile);
-      return profile._tag === "BearerConnectionProfile" ? irohRouteOf(profile) : null;
+      return profile._tag === "BearerConnectionProfile" ? (profile.iroh ?? null) : null;
     }) ?? null;
   const marked = (overrides: Parameters<typeof learnRelay>[0] = {}) =>
     entryWithRoutes(
@@ -658,41 +657,37 @@ describe("new transport marker", () => {
       learnRelay({ entry, relayAdvertisement: speaksIroh, ...overrides })!,
     );
 
-  it("reads a saved marker that is not a relay URL as no marker", () => {
-    expect(
-      irohRouteOf({ iroh: { relayUrl: "not a url", directAddrs: ["10.0.0.2:7"] } }),
-    ).toBeNull();
-    expect(irohRouteOf({ iroh: { relayUrl: "https://iroh.example" } })).toEqual({
-      relayUrl: "https://iroh.example/",
-    });
-  });
-
   it("marks the paired and the learned relay route alike, changing nothing else about them", () => {
     const routes = learnRelay({ entry, relayAdvertisement: speaksIroh })!;
-    expect(iroh(routes)).toEqual([null, { relayUrl: DEFAULT_IROH_RELAY_URL }]);
+    expect(iroh(routes)).toEqual([null, { relayUrls: DEFAULT_IROH_RELAY_URLS }]);
     expect(routes.map((item) => item.target)).toEqual([active.target, PAIRED.target]);
     expect(routes.map((item) => Option.getOrThrow(item.profile))).toMatchObject(
       [active, PAIRED].map((item) => ({ ...Option.getOrThrow(item.profile) })),
     );
     expect(iroh(learnRelay({ relayAdvertisement: speaksIroh }))).toEqual([
       null,
-      { relayUrl: DEFAULT_IROH_RELAY_URL },
+      { relayUrls: DEFAULT_IROH_RELAY_URLS },
     ]);
     expect(learnRelay({ entry: marked(), relayAdvertisement: speaksIroh })).toBeNull();
   });
 
-  it("follows the host to another relay for the new transport", () => {
-    const moved = learnRelay({
+  it("follows the host to other relays for the new transport", () => {
+    const relays = [...DEFAULT_IROH_RELAY_URLS, "https://iroh.example.test/"] as const;
+    const more = learnRelay({
       entry: marked(),
-      relayAdvertisement: { ...speaksIroh, irohRelayUrl: "https://iroh.example.test" },
+      relayAdvertisement: { ...speaksIroh, irohRelayUrls: relays },
+    })!;
+    expect(iroh(more)).toEqual([null, { relayUrls: relays }]);
+    const moved = learnRelay({
+      entry: entryWithRoutes(baseEntry, more),
+      relayAdvertisement: { ...speaksIroh, irohRelayUrls: ["https://iroh.example.test/"] },
     });
-    expect(iroh(moved)).toEqual([null, { relayUrl: "https://iroh.example.test/" }]);
+    expect(iroh(moved)).toEqual([null, { relayUrls: ["https://iroh.example.test/"] }]);
   });
 
   it.each([
     ["no longer advertises the new transport", relayAdvertisement],
     ["turned its relay off", null],
-    ["advertises an unusable relay for it", { ...speaksIroh, irohRelayUrl: "wss://iroh.test" }],
   ])("clears the marker once the connected host %s", (_case, advertisement) => {
     expect(iroh(learnRelay({ entry: marked(), relayAdvertisement: advertisement }))).toEqual([
       null,
@@ -710,7 +705,7 @@ describe("new transport marker", () => {
       relayEndpoint,
       otherHost,
     ]);
-    expect(iroh(moved)).toEqual([null, null, { relayUrl: DEFAULT_IROH_RELAY_URL }]);
+    expect(iroh(moved)).toEqual([null, null, { relayUrls: DEFAULT_IROH_RELAY_URLS }]);
   });
 
   it.each([
@@ -725,7 +720,7 @@ describe("new transport marker", () => {
     const saved = marked({ irohEndpoints: endpoints });
     expect(iroh(connectionRoutes(saved))).toEqual([
       null,
-      { relayUrl: DEFAULT_IROH_RELAY_URL, directAddrs: addrs },
+      { relayUrls: DEFAULT_IROH_RELAY_URLS, directAddrs: addrs },
     ]);
     const again = { entry: saved, relayAdvertisement: speaksIroh };
     expect(learnRelay({ ...again, irohEndpoints: endpoints })).toBeNull();
@@ -733,7 +728,7 @@ describe("new transport marker", () => {
     for (const irohEndpoints of [null, { address: otherHost, addrs }]) {
       expect(iroh(learnRelay({ ...again, irohEndpoints }))).toEqual([
         null,
-        { relayUrl: DEFAULT_IROH_RELAY_URL },
+        { relayUrls: DEFAULT_IROH_RELAY_URLS },
       ]);
     }
     expect(
@@ -759,10 +754,10 @@ describe("new transport marker", () => {
   });
 
   it("starts a route paired at a relay address with the marker its host just reported", () => {
-    expect(advertisedIrohRelayUrl(relayEndpoint, speaksIroh)).toBe(DEFAULT_IROH_RELAY_URL);
-    expect(advertisedIrohRelayUrl(relayEndpoint, relayAdvertisement)).toBeUndefined();
-    expect(advertisedIrohRelayUrl(otherHost, speaksIroh)).toBeUndefined();
-    expect(advertisedIrohRelayUrl("https://desk.example.com/", speaksIroh)).toBeUndefined();
+    expect(advertisedIrohRelayUrls(relayEndpoint, speaksIroh)).toEqual(DEFAULT_IROH_RELAY_URLS);
+    expect(advertisedIrohRelayUrls(relayEndpoint, relayAdvertisement)).toBeUndefined();
+    expect(advertisedIrohRelayUrls(otherHost, speaksIroh)).toBeUndefined();
+    expect(advertisedIrohRelayUrls("https://desk.example.com/", speaksIroh)).toBeUndefined();
   });
 
   it("offers the new transport when pairing falls back to a marked route", () => {
@@ -774,7 +769,7 @@ describe("new transport marker", () => {
       )?.routes,
     ).toEqual([
       { httpBaseUrl: "http://192.168.1.20:4389/" },
-      { httpBaseUrl: relayEndpoint, iroh: { relayUrl: DEFAULT_IROH_RELAY_URL } },
+      { httpBaseUrl: relayEndpoint, iroh: { relayUrls: DEFAULT_IROH_RELAY_URLS } },
     ]);
   });
 });

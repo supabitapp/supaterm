@@ -35,18 +35,18 @@ function harness() {
 describe("createIrohHelperClient", () => {
   it("pairs each answer with the call that asked for it", async () => {
     const { client, sent, emit } = harness();
-    const started = client.start("https://relay.example/");
-    expect(client.start("https://other.example/")).toBe(started);
+    const started = client.start(["https://relay.example/"]);
+    expect(client.start(["https://other.example/"])).toBe(started);
     emit({ type: "ready", endpointId: "aa" });
     expect(await started).toBe("aa");
 
     const vias: Array<string | undefined> = [];
-    const first = client.dial({ endpointId: "bb", relayUrl: "https://relay.example/" }, (via) =>
+    const first = client.dial({ endpointId: "bb", relayUrls: ["https://relay.example/"] }, (via) =>
       vias.push(via),
     );
     const second = client.dial({
       endpointId: "cc",
-      relayUrl: "https://relay.example/",
+      relayUrls: ["https://relay.example/"],
       directAddrs: ["10.0.0.2:7"],
     });
     emit({ type: "dial.ready", id: "id-2", origin: "http://127.0.0.1:2" });
@@ -63,13 +63,13 @@ describe("createIrohHelperClient", () => {
     (await first).close();
     (await first).close();
     expect(sent).toEqual([
-      { type: "start", relayUrl: "https://relay.example/" },
-      { type: "dial.open", id: "id-1", endpointId: "bb", relayUrl: "https://relay.example/" },
+      { type: "start", relayUrls: ["https://relay.example/"] },
+      { type: "dial.open", id: "id-1", endpointId: "bb", relayUrls: ["https://relay.example/"] },
       {
         type: "dial.open",
         id: "id-2",
         endpointId: "cc",
-        relayUrl: "https://relay.example/",
+        relayUrls: ["https://relay.example/"],
         directAddrs: ["10.0.0.2:7"],
       },
       { type: "dial.close", id: "id-1" },
@@ -101,22 +101,22 @@ describe("createIrohHelperClient", () => {
 
   it("fails a call the helper refused and every open call when the helper exits", async () => {
     const { client, emit, exit } = harness();
-    const refused = client.dial({ endpointId: "zz", relayUrl: "https://relay.example/" });
+    const refused = client.dial({ endpointId: "zz", relayUrls: ["https://relay.example/"] });
     emit({ type: "error", id: "id-1", command: "dial.open", message: "invalid endpoint id" });
     await expect(refused).rejects.toThrow("dial.open: invalid endpoint id");
 
     const vias: Array<string | undefined> = ["relay"];
-    const open = client.dial({ endpointId: "aa", relayUrl: "https://relay.example/" }, (via) =>
+    const open = client.dial({ endpointId: "aa", relayUrls: ["https://relay.example/"] }, (via) =>
       vias.push(via),
     );
     emit({ type: "dial.ready", id: "id-2", origin: "http://127.0.0.1:1" });
     await open;
-    const pending = client.dial({ endpointId: "bb", relayUrl: "https://relay.example/" });
+    const pending = client.dial({ endpointId: "bb", relayUrls: ["https://relay.example/"] });
     const joining = client.join({ words: "a b c d", lookupUrl: "u" });
     exit();
     await expect(pending).rejects.toBeInstanceOf(IrohHelperError);
     await expect(joining.payload).rejects.toBeInstanceOf(IrohHelperError);
-    await expect(client.dial({ endpointId: "cc", relayUrl: "r" })).rejects.toBeInstanceOf(
+    await expect(client.dial({ endpointId: "cc", relayUrls: ["r"] })).rejects.toBeInstanceOf(
       IrohHelperError,
     );
     expect(vias).toEqual(["relay", undefined]);
@@ -125,7 +125,7 @@ describe("createIrohHelperClient", () => {
 
   it("refuses a helper that speaks another protocol version", async () => {
     const { client, emit, closed } = harness();
-    const started = client.start("https://relay.example/");
+    const started = client.start(["https://relay.example/"]);
     emit({ type: "hello", protocol: 99, version: "9.9.9" });
     await expect(started).rejects.toThrow("Unsupported helper protocol 99");
     expect(closed()).toBe(true);

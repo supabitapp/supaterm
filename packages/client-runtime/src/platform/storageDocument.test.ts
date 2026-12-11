@@ -101,7 +101,10 @@ describe("ConnectionCatalogDocument", () => {
       wsBaseUrl: `wss://${host}.relay.supaterm.alt/`,
       relayUrl: "wss://relay-a.example",
     });
-    const iroh = { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] };
+    const iroh = {
+      relayUrls: ["https://iroh.example/"],
+      directAddrs: ["192.168.1.20:3773"],
+    } as const;
     const marked = new BearerConnectionProfile({ ...previous, iroh });
     const stored = (profile: BearerConnectionProfile) =>
       JSON.parse(JSON.stringify({ ...EMPTY_CONNECTION_CATALOG_DOCUMENT, profiles: [profile] }));
@@ -113,6 +116,11 @@ describe("ConnectionCatalogDocument", () => {
     const fromNewer = stored(previous);
     fromNewer.profiles[0].addedByANewerVersion = { any: "shape" };
     expect(decodeCatalogDocument(fromNewer).profiles).toEqual([previous]);
+    const reshaped = stored(marked);
+    reshaped.profiles[0].iroh = { relayUrl: "https://iroh.example/" };
+    const [unmarked] = decodeCatalogDocument(reshaped).profiles;
+    expect(unmarked).toEqual(previous);
+    expect(unmarked).not.toHaveProperty("iroh");
   });
 
   it("moves relay profiles saved under the legacy suffix to the current address", () => {

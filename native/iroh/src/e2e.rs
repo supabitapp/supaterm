@@ -136,24 +136,41 @@ fn hex(bytes: &[u8]) -> String {
     data_encoding::HEXLOWER.encode(bytes)
 }
 
-async fn host(relay: &RelayUrl, seed: [u8; 32], ingress: &Ingress) -> (Helper, String) {
+fn urls(relays: &[&RelayUrl]) -> Vec<String> {
+    relays.iter().map(|relay| relay.to_string()).collect()
+}
+
+/// Starts a host on these relays. The last value is the relay it made its home.
+async fn host_on(
+    relays: &[&RelayUrl],
+    seed: [u8; 32],
+    ingress: &Ingress,
+) -> (Helper, String, String) {
     let mut helper = Helper::spawn();
     helper.send(json!({
         "type": "host.start",
         "secretKey": hex(&seed),
-        "relayUrl": relay.to_string(),
+        "relayUrls": urls(relays),
         "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
     }));
     let ready = helper.next("host.ready").await;
     let id = ready["endpointId"].as_str().unwrap().to_owned();
     assert_eq!(id, SecretKey::from_bytes(&seed).public().to_string());
-    helper.next("host.relay").await;
+    let home = helper.next("host.relay").await["url"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (helper, id, home)
+}
+
+async fn host(relay: &RelayUrl, seed: [u8; 32], ingress: &Ingress) -> (Helper, String) {
+    let (helper, id, _) = host_on(&[relay], seed, ingress).await;
     (helper, id)
 }
 
 async fn client(relay: &RelayUrl) -> (Helper, String) {
     let mut helper = Helper::spawn();
-    helper.send(json!({ "type": "start", "relayUrl": relay.to_string() }));
+    helper.send(json!({ "type": "start", "relayUrls": urls(&[relay]) }));
     let id = helper.next("ready").await["endpointId"]
         .as_str()
         .unwrap()
@@ -161,12 +178,12 @@ async fn client(relay: &RelayUrl) -> (Helper, String) {
     (helper, id)
 }
 
-async fn dial(helper: &mut Helper, relay: &RelayUrl, host: &str) -> String {
+async fn dial(helper: &mut Helper, relays: &[&RelayUrl], host: &str) -> String {
     helper.send(json!({
         "type": "dial.open",
         "id": "dial",
         "endpointId": host,
-        "relayUrl": relay.to_string(),
+        "relayUrls": urls(relays),
         "directAddrs": ["an address saved by a newer build"],
     }));
     helper.next("dial.ready").await["origin"]
@@ -208,7 +225,7 @@ async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client()
     let mut ingress = ingress().await;
     let (_host, host_id) = host(&relay, [11; 32], &ingress).await;
     let (mut client, client_id) = client(&relay).await;
-    let origin = dial(&mut client, &relay, &host_id).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
 
     let response = exchange(
         &origin,
@@ -231,12 +248,26 @@ async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client()
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_host_is_reached_on_whichever_named_relay_it_made_its_home() {
+    let (_map, elsewhere, _first) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, home, _second) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (_host, host_id) = host(&home, [18; 32], &ingress).await;
+    for named in [[&elsewhere, &home], [&home, &elsewhere]] {
+        let (mut client, _) = client(&elsewhere).await;
+        let origin = dial(&mut client, &named, &host_id).await;
+        let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_request_for_another_host_never_leaves_the_machine() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let mut ingress = ingress().await;
     let (_host, host_id) = host(&relay, [12; 32], &ingress).await;
     let (mut client, _) = client(&relay).await;
-    let origin = dial(&mut client, &relay, &host_id).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
 
     let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n").await;
     assert!(response.is_empty());
@@ -249,7 +280,7 @@ async fn an_upgraded_connection_carries_bytes_both_ways() {
     let ingress = ingress().await;
     let (_host, host_id) = host(&relay, [13; 32], &ingress).await;
     let (mut client, _) = client(&relay).await;
-    let origin = dial(&mut client, &relay, &host_id).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
 
     let authority = origin.strip_prefix("http://").unwrap();
     let mut socket = TcpStream::connect(authority).await.unwrap();
@@ -303,7 +334,7 @@ async fn a_doorway_keeps_its_port_when_asked_and_moves_when_it_is_taken() {
             "type": "dial.open",
             "id": id,
             "endpointId": host,
-            "relayUrl": relay.to_string(),
+            "relayUrls": urls(&[&relay]),
             "port": port,
         }));
         let origin = client.next("dial.ready").await["origin"]
@@ -322,7 +353,7 @@ async fn an_offline_host_answers_503_and_says_why() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let (mut client, _) = client(&relay).await;
     let absent = SecretKey::from_bytes(&[14; 32]).public().to_string();
-    let origin = dial(&mut client, &relay, &absent).await;
+    let origin = dial(&mut client, &[&relay], &absent).await;
 
     let request = "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n";
     let first = exchange(&origin, request).await;
@@ -456,4 +487,19 @@ async fn the_older_of_two_hosts_sharing_a_key_is_told() {
     older.next("host.duplicate").await;
     let quiet = tokio::time::timeout(Duration::from_secs(3), newer.next("host.duplicate")).await;
     assert!(quiet.is_err(), "the newer host was told too");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_is_told_of_a_newer_copy_at_home_on_another_of_its_relays() {
+    let (_map, first, _a) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, second, _b) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut older, _, home) = host_on(&[&first, &second], [19; 32], &ingress).await;
+    let other = if home == first.to_string() {
+        &second
+    } else {
+        &first
+    };
+    let (_newer, _) = host(other, [19; 32], &ingress).await;
+    older.next("host.duplicate").await;
 }

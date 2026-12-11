@@ -1,5 +1,5 @@
 import {
-  DEFAULT_IROH_RELAY_URL,
+  DEFAULT_IROH_RELAY_URLS,
   DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
 } from "@supaterm/contracts";
@@ -95,7 +95,7 @@ describe("pull request routing trust across routes", () => {
       relayAdvertisement: {
         relayEndpoint: address,
         relayUrl: DEFAULT_PUBLIC_RELAY_URL,
-        irohRelayUrl: DEFAULT_IROH_RELAY_URL,
+        irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
       },
       irohEndpoints: { address, addrs: ["192.168.1.20:3773"] },
       allowRelay: true,

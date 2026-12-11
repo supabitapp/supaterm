@@ -45,7 +45,9 @@ supaterm settings set publicRelayEnabled true
 
 Use `supaterm settings set publicRelayUrl <relay-url>` when the host should use a
 different `ws://` or `wss://` relay service. A host on its own relay service uses only that
-service until you also run an iroh relay and set `irohRelayUrl` to its `https://` address. Run `supaterm settings list` to see
+service until you also run an iroh relay and set `irohRelayUrls` to its `https://` address. When you run
+more than one, list their addresses separated by commas. Paired devices find the host on any of them, so
+it stays reachable while one relay is down. Run `supaterm settings list` to see
 the supported settings and accepted values, or `supaterm settings get publicRelayEnabled` to
 check the effective value. On a machine with a
 [managed policy](./managed-policy.md#clients-and-the-encrypted-relay), the

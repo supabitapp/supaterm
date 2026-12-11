@@ -25,13 +25,16 @@ it("shares the confirmed relay route before its status subscription arrives", ()
   expect(url.origin).toBe(new URL(relay.relayEndpoint).origin);
   expect(new URLSearchParams(url.hash.slice(1)).get("relay")).toBe(relay.relayUrl);
   expect(new URLSearchParams(url.hash.slice(1)).has("iroh")).toBe(false);
-  const speaksIroh = { ...relay, irohRelayUrl: "https://iroh.invalid/" };
+  const speaksIroh = {
+    ...relay,
+    irohRelayUrls: ["https://iroh.invalid/", "https://b.invalid/"],
+  } as const;
   const marked = resolvePairingLinkRoutes([], {}, speaksIroh, settings).pairingHints;
   expect(
     resolveRemotePairingTarget({
       pairingUrl: buildPairingUrl(endpoint.httpBaseUrl, "test-credential", marked),
-    }).irohRelayUrl,
-  ).toBe(speaksIroh.irohRelayUrl);
+    }).irohRelayUrls,
+  ).toEqual(speaksIroh.irohRelayUrls);
   expect(resolvePairingLinkRoutes(endpoints, {}, relay, settings).endpoints).toHaveLength(1);
   expect(resolvePairingLinkRoutes([], {}, undefined, settings).endpoints).toEqual([]);
 });

@@ -9,6 +9,7 @@ import {
   AuthAccessWriteScope,
   EnvironmentHttpApi,
   ExecutionEnvironmentDescriptor,
+  type IrohRelayUrls,
   PortSchema,
 } from "@supaterm/contracts";
 import { buildPairingUrl } from "@supaterm/shared/remote";
@@ -673,7 +674,7 @@ export const pairCommand = Command.make("pair", {
 
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
-      let irohRelayUrl: string | undefined;
+      let irohRelayUrls: IrohRelayUrls | undefined;
       let pairingBaseUrl: string;
       if (useRelay) {
         const prepared = yield* askServer(
@@ -696,7 +697,7 @@ export const pairCommand = Command.make("pair", {
         );
         const { relayEndpoint } = prepared;
         relayUrl = prepared.relayUrl;
-        irohRelayUrl = prepared.irohRelayUrl;
+        irohRelayUrls = prepared.irohRelayUrls;
         pairingBaseUrl = relayEndpoint;
         notes.push(`Paired clients show this host as Relay · ${relayName(relayEndpoint)}.`);
       } else if (flags.tailscale) {
@@ -737,7 +738,7 @@ export const pairCommand = Command.make("pair", {
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, {
         environmentId: target.descriptor.environmentId,
         relayUrl,
-        irohRelayUrl,
+        irohRelayUrls,
         routes: resolveBoundEndpoints({
           platform: yield* HostProcess.Platform,
           host: target.state.host,

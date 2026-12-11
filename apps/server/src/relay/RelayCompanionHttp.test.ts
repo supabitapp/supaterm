@@ -199,7 +199,7 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       origin: "http://127.0.0.1:4321/default#ws://192.168.1.20:3773,ws://100.64.0.7:3773",
     });
     const marked = {
-      iroh: { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:7843"] },
+      iroh: { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:7843"] },
       connecting: true,
     };
     expect(

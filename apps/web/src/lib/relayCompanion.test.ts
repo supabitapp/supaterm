@@ -237,8 +237,8 @@ it("names the new transport to the companion and asks again before each connecti
   const { control, socket } = await connectedControl();
   const lan = ["ws://192.168.1.20:3773"];
   const route = {
-    iroh: { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] },
-  };
+    iroh: { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:3773"] },
+  } as const;
   const first = socket.nextRequest();
   const opening = control.request("open", identity(2), undefined, lan, route);
   const request = await first;

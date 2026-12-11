@@ -93,7 +93,7 @@ const withDescriptorServer = <A, E, R>(
     | {
         readonly relayEndpoint: string;
         readonly relayUrl: string;
-        readonly irohRelayUrl?: string;
+        readonly irohRelayUrls?: ReadonlyArray<string>;
       }
     | RelayPreparationError,
   host = "127.0.0.1",
@@ -227,7 +227,7 @@ describe("supaterm pair", () => {
     const relay = {
       relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
       relayUrl: "wss://custom-relay.invalid",
-      irohRelayUrl: "https://iroh.supaterm.com/",
+      irohRelayUrls: ["https://iroh.supaterm.com/"],
     };
     return withDescriptorServer(
       (origin) =>

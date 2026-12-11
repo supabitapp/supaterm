@@ -5,12 +5,12 @@ use std::{
     time::Duration,
 };
 
-use iroh::{Endpoint, RelayUrl, Watcher};
+use iroh::{Endpoint, Watcher};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
     doorway::{self, Doorway},
-    node::{self, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, PROBE_ALPN, TUNNEL_ALPN, close},
+    node::{self, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close},
     pair::{self, Offer},
     probe,
     protocol::{Command, Event, Ingress, JoinFailure, OfferOutcome, PROTOCOL_VERSION, RelayState},
@@ -33,7 +33,7 @@ type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 struct Host {
     endpoint: Endpoint,
-    relay: RelayUrl,
+    relays: Relays,
     offer: OfferSlot,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -59,14 +59,14 @@ impl Host {
         lookup_url: String,
         ttl: Duration,
     ) -> impl Future<Output = ()> + use<> {
-        let (endpoint, relay, slot) = (
+        let (endpoint, relays, slot) = (
             self.endpoint.clone(),
-            self.relay.clone(),
+            self.relays.clone(),
             self.offer.clone(),
         );
         async move {
             let published = tokio::select! {
-                published = Offer::publish(&endpoint, relay, &lookup_url, payload) => {
+                published = Offer::publish(&endpoint, relays, &lookup_url, payload) => {
                     published.map_err(|error| error.to_string())
                 }
                 _ = endpoint.closed() => Err("the host stopped".to_owned()),
@@ -176,12 +176,11 @@ impl Runtime {
 
     async fn handle(&mut self, command: Command) -> Result<(), Failure> {
         match command {
-            Command::Start { relay_url } => {
+            Command::Start { relay_urls } => {
                 if self.client.is_some() {
                     return Err("already started".into());
                 }
-                let relay = node::parse_relay_url(&relay_url)?;
-                let endpoint = node::bind_client(relay).await?;
+                let endpoint = node::bind_client(&Relays::parse(&relay_urls)?).await?;
                 (self.emit)(Event::Ready {
                     endpoint_id: endpoint.id().to_string(),
                 });
@@ -189,11 +188,11 @@ impl Runtime {
             }
             Command::HostStart {
                 secret_key,
-                relay_url,
+                relay_urls,
                 ingress,
                 bind_port,
             } => {
-                self.start_host(secret_key, relay_url, ingress, bind_port)
+                self.start_host(secret_key, relay_urls, ingress, bind_port)
                     .await?
             }
             Command::HostStop => {
@@ -205,14 +204,14 @@ impl Runtime {
             Command::DialOpen {
                 id,
                 endpoint_id,
-                relay_url,
+                relay_urls,
                 direct_addrs,
                 port,
             } => {
                 let endpoint = self.client()?.clone();
                 let target = node::endpoint_addr(
                     node::parse_endpoint_id(&endpoint_id)?,
-                    node::parse_relay_url(&relay_url)?,
+                    &Relays::parse(&relay_urls)?,
                     &direct_addrs,
                 );
                 let emit = self.emit.clone();
@@ -294,12 +293,12 @@ impl Runtime {
     async fn start_host(
         &mut self,
         secret_key: String,
-        relay_url: String,
+        relay_urls: Vec<String>,
         ingress: Ingress,
         bind_port: Option<u16>,
     ) -> Result<(), Failure> {
         let secret = node::parse_secret_key(&secret_key)?;
-        let relay = node::parse_relay_url(&relay_url)?;
+        let relays = Relays::parse(&relay_urls)?;
         let address: SocketAddr = ingress
             .address
             .parse()
@@ -307,24 +306,24 @@ impl Runtime {
         if !address.ip().is_loopback() {
             return Err("the ingress must be a loopback address".into());
         }
-        let nonce = probe::nonce().ok_or("no system randomness")?;
+        let stamp = probe::stamp().ok_or("no system clock or randomness")?;
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
-        let endpoint = node::bind_host(relay.clone(), secret, host_alpns(false), bind_port).await?;
+        let endpoint = node::bind_host(&relays, secret, host_alpns(false), bind_port).await?;
         let target = Arc::new(IngressTarget {
             address,
             secret: ingress.secret,
         });
         let offer: OfferSlot = Arc::default();
         let tasks = vec![
-            tokio::spawn(accept(endpoint.clone(), target, offer.clone(), nonce)),
+            tokio::spawn(accept(endpoint.clone(), target, offer.clone(), stamp)),
             tokio::spawn(report_relay(endpoint.clone(), self.emit.clone())),
             tokio::spawn(report_addrs(endpoint.clone(), self.emit.clone())),
             tokio::spawn(watch_duplicates(
                 endpoint.clone(),
-                relay.clone(),
-                nonce,
+                relays.clone(),
+                stamp,
                 self.emit.clone(),
             )),
         ];
@@ -333,7 +332,7 @@ impl Runtime {
         });
         self.host = Some(Host {
             endpoint,
-            relay,
+            relays,
             offer,
             tasks,
         });
@@ -366,7 +365,7 @@ async fn accept(
     endpoint: Endpoint,
     ingress: Arc<IngressTarget>,
     offer: OfferSlot,
-    nonce: probe::Nonce,
+    stamp: probe::Stamp,
 ) {
     let handshakes = Arc::new(tokio::sync::Semaphore::new(MAX_HANDSHAKES));
     let tunnels = Arc::new(tokio::sync::Semaphore::new(MAX_TUNNELS));
@@ -402,7 +401,7 @@ async fn accept(
                 }
                 // A probe or a pairing attempt is short and comes from anyone, so
                 // it holds its handshake slot until it ends.
-                PROBE_ALPN => probe::answer(conn, nonce).await,
+                PROBE_ALPN => probe::answer(conn, stamp).await,
                 PAIR_ALPN => {
                     let current = offer
                         .lock()
@@ -465,12 +464,18 @@ async fn report_addrs(endpoint: Endpoint, emit: Emit) {
     }
 }
 
-async fn watch_duplicates(endpoint: Endpoint, relay: RelayUrl, nonce: probe::Nonce, emit: Emit) {
+/// A copy of this host's key can be at home on another of its relays, where the
+/// relay this host uses would never route to it. So every relay is asked.
+async fn watch_duplicates(endpoint: Endpoint, relays: Relays, stamp: probe::Stamp, emit: Emit) {
     endpoint.online().await;
     loop {
-        if probe::held_by_another(relay.clone(), endpoint.id(), nonce).await == Some(true) {
-            emit(Event::HostDuplicate);
-            return;
+        let home = endpoint.addr().relay_urls().next().cloned();
+        for relay in relays.iter() {
+            let answered = probe::answering(relay.clone(), endpoint.id(), stamp).await;
+            if answered.is_some_and(|copy| probe::gives_way(copy, home.as_ref() == Some(relay))) {
+                emit(Event::HostDuplicate);
+                return;
+            }
         }
         tokio::time::sleep(PROBE_EVERY).await;
     }

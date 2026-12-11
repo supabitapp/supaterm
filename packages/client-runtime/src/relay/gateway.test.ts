@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
-import { layer, RelayGateway, type RelayTransport } from "./gateway.ts";
+import { layer, RelayGateway, type RelayIrohRoute, type RelayTransport } from "./gateway.ts";
 
 const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(19)));
 it.effect("reuses one endpoint, refreshes preparation and closes on runtime disposal", () =>
@@ -150,27 +150,27 @@ it.effect("dials each host through its saved relay and moves when the relay chan
   }),
 );
 
-it.effect("opens another doorway only when the host's relay for the new transport changes", () =>
+it.effect("opens another doorway only when the host's relays for the new transport change", () =>
   Effect.gen(function* () {
     const RELAY = "wss://relay.example";
     const A = "https://iroh-a.example/";
     const B = "https://iroh-b.example/";
     const addrs = ["192.168.1.20:3773"];
-    const opened: Array<string | undefined> = [];
+    const opened: Array<ReadonlyArray<string> | undefined> = [];
     const prepared: Array<readonly [connecting: boolean, addrs: unknown]> = [];
     yield* Effect.scoped(
       Effect.gen(function* () {
         const gateway = yield* RelayGateway;
-        const connect = (...iroh: [] | [{ relayUrl: string; directAddrs?: string[] } | null]) =>
+        const connect = (...iroh: [] | [RelayIrohRoute]) =>
           Effect.promise(() => gateway.resolve(address, RELAY, [], ...iroh));
         yield* connect(null);
-        yield* connect({ relayUrl: A });
-        yield* connect({ relayUrl: A, directAddrs: addrs });
+        yield* connect({ relayUrls: [A] });
+        yield* connect({ relayUrls: [A], directAddrs: addrs });
         yield* connect();
         yield* Effect.promise(() => gateway.fetch(address + "api/one"));
         const lease = gateway.lease(address, RELAY, []);
         yield* Effect.promise(() => lease.prepare());
-        yield* connect({ relayUrl: B });
+        yield* connect({ relayUrls: [A, B] });
         yield* connect(null);
       }).pipe(
         Effect.provide(
@@ -178,7 +178,7 @@ it.effect("opens another doorway only when the host's relay for the new transpor
             usesIroh: true,
             fetch: async () => new Response("okay"),
             open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
-              opened.push(iroh()?.relayUrl);
+              opened.push(iroh()?.relayUrls);
               return {
                 prepare: async (connecting) => {
                   prepared.push([connecting === true, iroh()?.directAddrs]);
@@ -191,7 +191,7 @@ it.effect("opens another doorway only when the host's relay for the new transpor
         ),
       ),
     );
-    expect(opened).toEqual([undefined, A, B, undefined]);
+    expect(opened).toEqual([undefined, [A], [A, B], undefined]);
     expect(prepared).toEqual([
       [true, undefined],
       [true, undefined],
@@ -212,7 +212,9 @@ it.effect("ignores a route's marker on a client whose doorways cannot use the ne
       Effect.gen(function* () {
         const gateway = yield* RelayGateway;
         const connect = (relayUrl: string) =>
-          Effect.promise(() => gateway.resolve(address, "wss://relay.example", [], { relayUrl }));
+          Effect.promise(() =>
+            gateway.resolve(address, "wss://relay.example", [], { relayUrls: [relayUrl] }),
+          );
         yield* connect("https://iroh-a.example/");
         yield* connect("https://iroh-b.example/");
       }).pipe(

@@ -1945,12 +1945,12 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
   Effect.gen(function* () {
     const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
     const urls = ["ws://192.168.1.10:3773"];
-    const irohRelayUrl = "https://iroh.test/";
+    const irohRelayUrls = ["https://iroh.test/", "https://other.test/"] as const;
     const addrs = ["192.168.1.10:3773"];
     const relay = { relayEndpoint, relayUrl: "wss://relay.test" };
     const advertised: ServerConfig = {
       ...LIVE_CONFIG,
-      environment: { ...LIVE_CONFIG.environment, ...relay, irohRelayUrl },
+      environment: { ...LIVE_CONFIG.environment, ...relay, irohRelayUrls },
       tunnelEndpoints: { address: relayEndpoint, urls },
       irohEndpoints: { address: relayEndpoint, addrs },
     };
@@ -1983,7 +1983,7 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
           Stream.runHead,
         );
       expect(
-        Option.isSome(yield* awaitLearned(urls, { relayUrl: irohRelayUrl, directAddrs: addrs })),
+        Option.isSome(yield* awaitLearned(urls, { relayUrls: irohRelayUrls, directAddrs: addrs })),
       ).toBe(true);
       yield* SubscriptionRef.set(configs, {
         ...LIVE_CONFIG,

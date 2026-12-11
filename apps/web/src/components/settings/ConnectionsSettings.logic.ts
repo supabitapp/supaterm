@@ -64,7 +64,7 @@ export function resolvePairingLinkRoutes(
     pairingHints: {
       ...pairingHints,
       relayUrl: relay.relayUrl,
-      ...(relay.irohRelayUrl === undefined ? {} : { irohRelayUrl: relay.irohRelayUrl }),
+      ...(relay.irohRelayUrls === undefined ? {} : { irohRelayUrls: relay.irohRelayUrls }),
     },
   };
 }

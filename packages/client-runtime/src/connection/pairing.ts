@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId, IrohRelayUrls } from "@supaterm/contracts";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -61,7 +61,7 @@ export const reachPairingServer = Effect.fn("clientRuntime.connection.pairing.re
     readonly httpBaseUrl: string;
     readonly relayUrl?: string | undefined;
     /** The link's own word on the new transport. Without it, what is already known about the address stands. */
-    readonly irohRelayUrl?: string | undefined;
+    readonly irohRelayUrls?: IrohRelayUrls | undefined;
     readonly expectedEnvironmentId: EnvironmentId | undefined;
     readonly fallback: PairingFallback | null;
     readonly routes: ReadonlyArray<string>;
@@ -94,7 +94,7 @@ export const reachPairingServer = Effect.fn("clientRuntime.connection.pairing.re
       input.expectedEnvironmentId,
       input.relayUrl,
       undefined,
-      input.irohRelayUrl === undefined ? undefined : { relayUrl: input.irohRelayUrl },
+      input.irohRelayUrls === undefined ? undefined : { relayUrls: input.irohRelayUrls },
     );
     if (candidates.size === 0) return yield* linkedAddress;
     const linked = yield* Effect.forkScoped(linkedAddress);

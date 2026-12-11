@@ -18,7 +18,10 @@ vi.mock("@supaterm/shared/relay/tunnelNode", () => ({ openLoopbackRelay }));
 
 const address = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
 const RELAY_URL = "wss://relay.example";
-const IROH = { relayUrl: "https://iroh.example/", directAddrs: ["192.168.1.20:3773"] };
+const IROH = {
+  relayUrls: ["https://iroh.example/", "https://other.example/"],
+  directAddrs: ["192.168.1.20:3773"],
+} as const;
 const HELPER_ORIGIN = "http://127.0.0.1:5000";
 beforeEach(() => openLoopbackRelay.mockReset());
 
@@ -34,7 +37,7 @@ function desktop(options: { readonly helper: boolean }) {
     exited: exit.promise,
     start: async () => "started",
   };
-  const started: Array<string> = [];
+  const started: Array<ReadonlyArray<string>> = [];
   const layer = Layer.effect(
     RelayGateway.DesktopRelayGateway,
     RelayGateway.make(async () => true),
@@ -42,10 +45,10 @@ function desktop(options: { readonly helper: boolean }) {
     Layer.provide(
       Layer.succeed(DesktopIrohHelper, {
         available: options.helper,
-        start: (relayUrl) =>
+        start: (relayUrls) =>
           options.helper
             ? Effect.sync(() => {
-                started.push(relayUrl);
+                started.push(relayUrls);
                 return running as IrohHelperClient;
               })
             : Effect.fail(new DesktopIrohHelperError({ reason: "binary-missing" })),
@@ -239,7 +242,7 @@ it.effect("dials a host known to speak the new transport through the helper firs
     const changes: Array<DesktopRelayViaChange> = [];
     yield* gateway.subscribe((change) => Effect.sync(() => changes.push(change)));
     expect(yield* gateway.start(address, RELAY_URL, [], { iroh: IROH })).toBe(HELPER_ORIGIN);
-    expect(started).toEqual([IROH.relayUrl]);
+    expect(started).toEqual([IROH.relayUrls]);
     expect(dial.mock.calls[0]![0]).toEqual({
       endpointId: `${"11".repeat(16)}${"22".repeat(16)}`,
       ...IROH,

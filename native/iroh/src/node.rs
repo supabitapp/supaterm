@@ -4,7 +4,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey,
+    Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr,
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
 use thiserror::Error;
@@ -29,6 +29,8 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 pub enum NodeError {
     #[error("invalid relay URL")]
     InvalidRelayUrl,
+    #[error("no relay URL")]
+    NoRelay,
     #[error("invalid endpoint id")]
     InvalidEndpointId,
     #[error("invalid secret key")]
@@ -37,8 +39,27 @@ pub enum NodeError {
     Bind(String),
 }
 
-pub fn parse_relay_url(value: &str) -> Result<RelayUrl, NodeError> {
-    value.parse().map_err(|_| NodeError::InvalidRelayUrl)
+/// The relays a host can be found on. Never empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Relays(Vec<RelayUrl>);
+
+impl Relays {
+    pub fn new(urls: impl IntoIterator<Item = RelayUrl>) -> Result<Self, NodeError> {
+        let relays: Vec<RelayUrl> = urls.into_iter().collect();
+        if relays.is_empty() {
+            return Err(NodeError::NoRelay);
+        }
+        Ok(Self(relays))
+    }
+
+    pub fn parse(values: &[String]) -> Result<Self, NodeError> {
+        let urls: Result<Vec<RelayUrl>, _> = values.iter().map(|value| value.parse()).collect();
+        Self::new(urls.map_err(|_| NodeError::InvalidRelayUrl)?)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &RelayUrl> {
+        self.0.iter()
+    }
 }
 
 fn decode_key(value: &str) -> Option<[u8; 32]> {
@@ -61,15 +82,14 @@ pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
         .ok_or(NodeError::InvalidSecretKey)
 }
 
-/// A saved address that no longer parses is left out. The relay still finds the host.
-pub fn endpoint_addr(id: EndpointId, relay: RelayUrl, direct: &[String]) -> EndpointAddr {
-    direct
+/// A saved address that no longer parses is left out. A relay still finds the host.
+pub fn endpoint_addr(id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
+    let relays = relays.iter().cloned().map(TransportAddr::Relay);
+    let direct = direct
         .iter()
         .filter_map(|value| value.parse::<SocketAddr>().ok())
-        .fold(
-            EndpointAddr::new(id).with_relay_url(relay),
-            EndpointAddr::with_ip_addr,
-        )
+        .map(TransportAddr::Ip);
+    EndpointAddr::from_parts(id, relays.chain(direct))
 }
 
 fn transport() -> QuicTransportConfig {
@@ -83,17 +103,17 @@ fn transport() -> QuicTransportConfig {
         .build()
 }
 
-fn builder(relay: RelayUrl) -> iroh::endpoint::Builder {
+fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builder {
     let builder = Endpoint::builder(presets::Minimal)
-        .relay_mode(RelayMode::custom([relay]))
+        .relay_mode(RelayMode::custom(relays))
         .transport_config(transport());
     #[cfg(test)]
     let builder = builder.ca_tls_config(iroh::tls::CaTlsConfig::insecure_skip_verify());
     builder
 }
 
-pub async fn bind_client(relay: RelayUrl) -> Result<Endpoint, NodeError> {
-    builder(relay)
+pub async fn bind_client(relays: &Relays) -> Result<Endpoint, NodeError> {
+    builder(relays.iter().cloned())
         .bind()
         .await
         .map_err(|e| NodeError::Bind(e.to_string()))
@@ -102,7 +122,7 @@ pub async fn bind_client(relay: RelayUrl) -> Result<Endpoint, NodeError> {
 /// An endpoint that only ever talks through the relay. It has no addresses of
 /// its own to give out and cannot reach a peer by one.
 pub async fn bind_relay_only(relay: RelayUrl) -> Result<Endpoint, NodeError> {
-    builder(relay)
+    builder([relay])
         .clear_ip_transports()
         .bind()
         .await
@@ -110,13 +130,13 @@ pub async fn bind_relay_only(relay: RelayUrl) -> Result<Endpoint, NodeError> {
 }
 
 pub async fn bind_host(
-    relay: RelayUrl,
+    relays: &Relays,
     secret: SecretKey,
     alpns: Vec<Vec<u8>>,
     port: Option<u16>,
 ) -> Result<Endpoint, NodeError> {
     let base = || {
-        builder(relay.clone())
+        builder(relays.iter().cloned())
             .secret_key(secret.clone())
             .alpns(alpns.clone())
     };
