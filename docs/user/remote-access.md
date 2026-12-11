@@ -74,6 +74,10 @@ joined, or across the internet when both networks allow it. **Network access**
 can stay off for this. A relay pairing never connects over plain HTTP; pair
 with `supaterm pair --no-relay` when you want that.
 
+A phone reaches a host on the same Wi-Fi directly only when Supaterm has the
+phone's local network permission. Without it the connection stays on the relay,
+which works and is slower.
+
 To connect directly, the host tells a connecting device its network addresses
 before that device signs in. Anyone who has one of the host's relay pairing
 links, including a used one, can learn those addresses. They cannot sign in or

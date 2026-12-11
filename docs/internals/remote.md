@@ -99,6 +99,11 @@ both for the same identity.
   [`auth/utils.ts`](../../apps/server/src/auth/utils.ts) and skip the relay
   path guard. The mark, not the address, decides both: a client on the same
   machine has a loopback address of its own.
+- **A phone without the local network permission stays on the relay.** With
+  `ACCESS_LOCAL_NETWORK` denied on Android 17, a phone on the host's own Wi-Fi
+  never left the relay path (measured), and nothing reported why: the system
+  drops the app's packets to LAN addresses. iOS gates LAN traffic behind its own
+  local network permission; that case is not measured.
 - **Windows hosts take no fixed UDP port.** Windows shows its firewall prompt
   for a UDP socket bound to a chosen port and none for one the system picks
   (measured on Windows Server 2025). Other hosts bind the server's port number,
