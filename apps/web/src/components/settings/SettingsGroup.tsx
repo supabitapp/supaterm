@@ -18,7 +18,7 @@ export function SettingsGroup({
       className={cn(
         "relative overflow-visible text-foreground",
         variant === "grouped"
-          ? "rounded-xl border border-border/60 bg-card/40 shadow-xs/5"
+          ? "rounded-xl border border-border/60 bg-card/40 shadow-xs/5 in-data-settings-page-scroll:border-transparent in-data-settings-page-scroll:bg-foreground/[0.035] in-data-settings-page-scroll:shadow-none dark:in-data-settings-page-scroll:bg-foreground/5"
           : "space-y-1",
         variant === "grouped" &&
           divided &&

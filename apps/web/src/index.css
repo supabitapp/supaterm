@@ -743,7 +743,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 
   [data-settings-page-scroll] div.settings-search-target-pulse,
-  [data-settings-page-scroll] section.settings-search-target-pulse > div:first-child {
+  [data-settings-page-scroll]
+    section.settings-search-target-pulse
+    > :is(div:first-child, [data-settings-scroll-target]) {
     animation: settings-search-target-pulse 650ms ease-in-out 2;
     border-radius: 0.75rem;
   }
