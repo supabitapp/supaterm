@@ -363,6 +363,23 @@ describe("outbox attachment capture", () => {
     expect(transport.uploaded).toHaveBeenCalledWith({ environmentId, images: [recovered] });
   });
 
+  it("sends a file too large to send inline through its finished upload, without its bytes", () => {
+    const large: ComposerFileAttachment = {
+      ...file,
+      id: "large-file",
+      sizeBytes: 60 * 1024 * 1024,
+    };
+    const uploaded = { ...large, id: "server-large" };
+    transport.uploaded.mockReturnValueOnce([uploaded]);
+    expect(captureOutboxAttachments(environmentId, [large])).toEqual([
+      expect.objectContaining({ id: large.id, bytes: null, uploaded }),
+    ]);
+    transport.uploaded.mockReturnValueOnce(null);
+    expect(() => captureOutboxAttachments(environmentId, [large])).toThrow(
+      "Wait for 'notes.txt' to finish uploading before sending.",
+    );
+  });
+
   it("asks for the attachment again when neither bytes nor an upload remain", () => {
     transport.uploaded.mockReturnValueOnce(null);
     expect(() => captureOutboxAttachments(environmentId, [recovered])).toThrow(

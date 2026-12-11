@@ -1,6 +1,7 @@
 import {
   ChatAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type EnvironmentId,
   type OrchestrationMessageContext,
 } from "@supaterm/contracts";
@@ -45,24 +46,30 @@ function threadOutboxEditAttachments(entry: PendingThreadTurn) {
   ];
 }
 
-/** The outbox owns its own bytes; an attachment without them must already be uploaded. */
+/**
+ * The outbox owns its own bytes; an attachment without them must already be uploaded. A file too
+ * large to send inline goes only through its finished upload, so the outbox never copies it.
+ */
 export function captureOutboxAttachments(
   environmentId: EnvironmentId,
   attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>,
 ) {
   return attachments.map((attachment): typeof OutboxAttachment.Type => {
+    const large = attachment.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES;
     const uploaded =
-      attachment.file === null
+      attachment.file === null || large
         ? getUploadedAttachments({ environmentId, images: [attachment] })?.[0]
         : undefined;
     if (attachment.file === null && uploaded === undefined)
       throw new Error(`Attach '${attachment.name}' again before sending.`);
+    if (uploaded === undefined && large)
+      throw new Error(`Wait for '${attachment.name}' to finish uploading before sending.`);
     const common = {
       id: attachment.id,
       name: attachment.name,
       mimeType: attachment.mimeType,
       sizeBytes: attachment.sizeBytes,
-      bytes: attachment.file,
+      bytes: large ? null : attachment.file,
       ...(uploaded ? { uploaded } : {}),
     };
     return attachment.type === "file"
