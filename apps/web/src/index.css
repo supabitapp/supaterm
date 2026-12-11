@@ -1548,6 +1548,11 @@ body {
   --window-corner-bottom-radius: 16px;
 }
 
+[data-window-fullscreen="true"] {
+  --window-corner-top-radius: 0px;
+  --window-corner-bottom-radius: 0px;
+}
+
 @media (display-mode: fullscreen) {
   :root {
     --window-corner-top-radius: 0px;

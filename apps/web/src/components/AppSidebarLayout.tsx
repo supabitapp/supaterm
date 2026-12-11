@@ -324,11 +324,9 @@ export function AppSidebarLayout({
     readWindowFullscreen,
   );
   const windowControlsInsetStyle = (
-    !isMacosDesktop
-      ? {}
-      : isWindowFullscreen
-        ? { "--window-corner-top-radius": "0px", "--window-corner-bottom-radius": "0px" }
-        : { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
+    isMacosDesktop && !isWindowFullscreen
+      ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
+      : {}
   ) as CSSProperties;
   const sidebarProviderStyle = {
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
@@ -340,6 +338,7 @@ export function AppSidebarLayout({
       <SidebarProvider
         className="h-dvh! min-h-0!"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
+        data-window-fullscreen={isWindowFullscreen}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >

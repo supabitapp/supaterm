@@ -2,13 +2,9 @@ import { useSyncExternalStore } from "react";
 
 import { isElectron } from "~/env";
 
-import { isMacPlatform, isWindowsPlatform } from "./utils";
+import { isMacPlatform } from "./utils";
 
 const WCO_CLASS_NAME = "wco";
-const ELECTRON_CLASS_NAME = "electron";
-const ELECTRON_WINDOWS_CLASS_NAME = "electron-windows";
-const ELECTRON_MACOS_CLASS_NAME = "electron-macos";
-const MACOS_BROWSER_CLASS_NAME = "macos-browser";
 // macOS has no overlay API; traffic lights stay inside this topbar at every zoom level.
 const MACOS_TITLEBAR_HEIGHT = 52;
 
@@ -76,23 +72,4 @@ function getNativeTitlebarHeight(): number {
 
 export function useNativeTitlebarHeight(): number {
   return useSyncExternalStore(subscribeTitlebarArea, getNativeTitlebarHeight, () => 0);
-}
-
-function getPlatformClassNames(platform: string): readonly string[] {
-  if (!isElectron) return isMacPlatform(platform) ? [MACOS_BROWSER_CLASS_NAME] : [];
-  if (isWindowsPlatform(platform)) return [ELECTRON_CLASS_NAME, ELECTRON_WINDOWS_CLASS_NAME];
-  if (isMacPlatform(platform)) return [ELECTRON_CLASS_NAME, ELECTRON_MACOS_CLASS_NAME];
-  return [ELECTRON_CLASS_NAME];
-}
-
-export function syncDocumentPlatformClasses(platform: string): () => void {
-  if (typeof document === "undefined") {
-    return () => {};
-  }
-
-  const classNames = getPlatformClassNames(platform);
-  document.documentElement.classList.add(...classNames);
-  return () => {
-    document.documentElement.classList.remove(...classNames);
-  };
 }
