@@ -208,7 +208,10 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
           className="max-h-full w-full max-w-[640px] self-center px-3"
           style={{ paddingBottom: Math.max(insets.bottom, 12) }}
         >
-          <View className="min-h-0 shrink gap-3 rounded-[28px] bg-card p-3">
+          <View
+            accessibilityViewIsModal
+            className="min-h-0 shrink gap-3 rounded-[28px] bg-card p-3"
+          >
             <View className="flex-row items-center gap-2 pl-2">
               <Text
                 accessibilityRole="header"

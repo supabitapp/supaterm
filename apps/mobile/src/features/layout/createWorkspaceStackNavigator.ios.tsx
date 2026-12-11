@@ -590,9 +590,10 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
                 // Before iOS 26 the JS columns wrap this whole navigator in the content pane.
                 render: () => (
                   <PaneContext value={null}>
-                    {descriptor.options.presentation === "transparentModal" ? (
+                    {descriptor.options.presentation === "transparentModal" &&
+                    group.length === 1 ? (
                       // An overlay is one see-through screen; a card stack would paint it opaque.
-                      props.descriptors[visibleRoute.key]!.render()
+                      descriptor.render()
                     ) : (
                       <V5CardStackView
                         {...props}
