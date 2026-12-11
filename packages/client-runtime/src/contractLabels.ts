@@ -169,6 +169,8 @@ function managedCapabilityDeniedMessage(
       return resolve(
         msg`${{ organization }}'s policy does not allow project worktree layout commands.`,
       );
+    case "linkedEnvironments":
+      return resolve(msg`${{ organization }}'s policy does not allow linked environments.`);
   }
 }
 

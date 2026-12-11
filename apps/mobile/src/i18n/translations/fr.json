@@ -53,6 +53,11 @@
     ["organization"],
     " n’autorise pas les commandes de disposition des worktrees des projets."
   ],
+  "8c98e3bc48894bde": [
+    "La politique de ",
+    ["organization"],
+    " n’autorise pas les environnements liés."
+  ],
   "d7bdf02787f3c1b2": [
     "La politique de votre organisation n’autorise pas le fournisseur ",
     ["label"],
@@ -192,6 +197,13 @@
   "8e4409d2062d8f3d": "Impossible d’obtenir un code d’appairage là-bas",
   "123b603bb41f3798": "Association impossible",
   "778771cda9fabf61": "une machine",
+  "0f383e3376d7de0b": ["Vérification de l’accès sur ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " est désactivé dans cette app."],
+  "99cddd640ca89e9f": "Activez-le pour associer sans code d’appairage.",
+  "36f90da0385c22bf": ["Connexion à ", ["target"], "…"],
+  "9a0dec0467a9d35e": ["Impossible de se connecter à ", ["target"], "."],
+  "60292c791930e468": [["target"], " n’est pas en ligne dans Supaterm."],
+  "b6b86f452d3b17ce": "Lancez Supaterm dessus, puis reconnectez-vous pour associer sans code d’appairage.",
   "3286abe604774ebb": "En attente d’une réponse dans le fil d’origine",
   "c2214771bde36125": "Machine associée",
   "2cf067643b7be5e5": [["target"], " associé"],
@@ -3546,7 +3558,6 @@
   "8596c2ed86e11334": "Réponse du flux vocal non valide.",
   "f821e2d5a7b9f13b": "La connexion vocale s’est fermée. Veuillez enregistrer à nouveau.",
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
-  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
@@ -5347,6 +5358,7 @@
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Ticket",
   "419f0d628cf40808": "Branche",
   "bbb46141e6b2842e": "ID ou lien",
   "8a8dc67f9810133b": [["name"], " (configuration, une fois terminé)"],
@@ -9226,6 +9238,8 @@
   "2db0c95613f59c24": "App",
   "5f373b95acbc4eff": "Choisir un environnement",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Afficher la consommation",
+  "9fb5b0ab2b41bf4d": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
   "07c08d8848b6b769": ["Libérer ", ["size"]],
   "3a006fac1ccf309d": "Vider les caches",
   "e71312b4146fa272": "Caches des environnements",
@@ -9561,6 +9575,7 @@
   "cc181225a24c3e9a": ["Date, ", ["date"]],
   "65acb2ad23d2a8eb": "Date",
   "c5e83111413c49b7": "Minutes entre les exécutions",
+  "c582e63ceef6b938": "Script de contrôle (facultatif)",
   "c1f15438a2629bc7": "Activée",
   "6fd2a4b4beb6fdc4": "Tâche activée",
   "bfea440b9c1f4c9d": "Enregistrer les modifications",
@@ -9582,6 +9597,7 @@
   "c191069dded46bcc": "Cet environnement est déconnecté. Reconnectez-le avant d’enregistrer.",
   "0e2233fb297f7c07": "Les intervalles doivent être d’au moins 1 minute. Modifiez cet intervalle avant d’enregistrer.",
   "5910fee0e62286fd": "Cette tâche s’exécutait auparavant plus d’une fois par minute. L’enregistrement nécessite un intervalle d’au moins 1 minute.",
+  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "831c6136a8c83755": "L’heure suit le fuseau horaire de l’environnement, qui peut différer de celui de votre téléphone.",
   "adae883fd7189da7": "Chargement des tâches…",
   "3c2bc9e956ca3e16": [
@@ -9917,6 +9933,14 @@
   "caa4239f05c2ba2c": "routes",
   "90e1ef609e516583": "environnements associés",
   "a9030c9eba6d00fd": "associer une machine",
+  "1eeeba74738311e6": "afficher la consommation",
+  "c574c9ec59fa6145": "limites d’utilisation",
+  "772245fdd12318ab": "barres d’utilisation",
+  "71c594e13438765f": "sens des barres",
+  "24c14f913d529100": "utilisé",
+  "5850f79d2878dffd": "restant",
+  "60c30249e2f08911": "quota",
+  "d3763974939986f2": "pourcentage",
   "188778c40233720d": "thème",
   "43d902dbe42420e5": "mode sombre",
   "5f26aef235acd5f7": "mode clair",
@@ -9990,7 +10014,6 @@
   "0fc836785113031d": "marquer-terminé-automatiquement",
   "33e408bae9e1a5dc": "marquer comme terminé",
   "fdd539ba2fe4dd04": "report",
-  "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
   "4fa5f8de74277060": "comportement des fils",
   "d2d5df2ec7baf1cd": "titres des fils",
@@ -10250,8 +10273,15 @@
   "3aea27773d2ebc38": "Autre adresse…",
   "299defa04a3b0fa0": "Associez une machine que cette app ne connaît pas, par son adresse https ou Tailscale.",
   "d2a1bf41151c3ed6": "Collez le code",
+  "ed38905fcb789a13": [
+    "Votre session sur ",
+    ["targetName"],
+    " ne peut pas créer de codes d’appairage."
+  ],
   "27c5912abdd81aef": "Utiliser ce lien",
   "b99a1372e730f8ce": "Associer",
+  "3736b4f57bef5d72": "Activer",
+  "1ea17acfdb86b419": "Utiliser plutôt un code d’appairage",
   "f5416717675d12c3": "Associé",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
@@ -10649,17 +10679,16 @@
   "ca39ab0f2a233cb4": "Posez des questions sur « ce fil » sans rien y ajouter. Il continue de travailler pendant ce temps.",
   "d7dcf0b25c358a36": "Message de discussion annexe",
   "41eefa9664feb838": "Poser une question annexe",
-  "82da957e7e4f0b27": "Impossible d’arrêter le workflow",
-  "00dc6c25d399e444": "Impossible d’arrêter l’agent",
-  "6de8e51516a62beb": ["Arrêt du workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Arrêter le workflow ", ["label"]],
-  "c601a451642efad7": ["Arrêt de l’agent ", ["label"]],
-  "30fce0881e60f363": ["Arrêter l’agent ", ["label"]],
-  "2cbc00fbd0a5f4eb": "Arrêter le workflow ?",
-  "db2eeccf47a34fa3": "Arrêter l’agent ?",
-  "70bba14fec24ad1c": ["Tous les agents en cours dans ", ["label"], " s’arrêtent."],
-  "fac83bd7643624dd": ["Arrêter ", ["label"], " ?"],
-  "dbdf2bf688ab29ef": "Arrêter",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en cours"],
+        "other": [["count"], " en cours"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Agent géré par le fournisseur. Son travail apparaît dans la transcription.",
   "c7994fc1a287a51f": ["S’exécute sur ", ["label"], ". Connectez-vous-y pour ouvrir son fil."],
   "80c7d5ba3fa1bc47": "Ouvre le fil de cet agent",
@@ -10701,6 +10730,7 @@
   "13f7bdd4cffdd47c": "Modèle indisponible. Ouvrez les paramètres du modèle.",
   "7761fa9716fb211b": "Le texte collé est trop long pour ce message",
   "9b670a4e1fb62e4a": "Retirez du texte ou une pièce jointe, puis collez à nouveau.",
+  "771962ef67527f6f": "Espace pour utiliser",
   "c19358bac32e58e8": "Cette connexion ne peut pas contrôler cette tâche. Vous pouvez toujours modifier votre brouillon.",
   "9c285087ff3b7120": "Modifier la tâche",
   "2269639b96d04225": "Impossible de démarrer la tâche",
@@ -10993,7 +11023,6 @@
   "59663bc2895bd020": "Fil introuvable",
   "25d88defe97b83fd": "Activez-le pour ouvrir ce fil.",
   "c7e754bdace59255": ["Il a peut-être été supprimé ou n’est pas sur ", ["environment"], "."],
-  "3736b4f57bef5d72": "Activer",
   "867fcf71df86d4e0": ["Connexion à ", ["environment"]],
   "004a7c346792b455": ["Impossible de joindre ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "Le fil s’ouvrira dès la connexion.",
@@ -11009,6 +11038,9 @@
   "6dc6e15aee107fc5": ["Depuis ", ["origin"]],
   "41205c2f80ac7c09": "Impossible de reprendre le fil",
   "d775066d1e25943a": "Impossible de restaurer le brouillon",
+  "db2eeccf47a34fa3": "Arrêter l’agent ?",
+  "fac83bd7643624dd": ["Arrêter ", ["label"], " ?"],
+  "dbdf2bf688ab29ef": "Arrêter",
   "aaefb2f83f151149": "Par défaut",
   "0487e070e5500e83": "Ancien",
   "d034ec1ac1e1d7ae": "Masqué",
@@ -11508,6 +11540,14 @@
   "4f605ca23f5b9a99": "Impossible de modifier le suivi",
   "5559824bac3fd40f": "Discussion annexe lancée",
   "c9f0cc76f4a0bda8": "Elle s’ouvrira depuis son fil dès qu’elle arrivera sur cet appareil.",
+  "82da957e7e4f0b27": "Impossible d’arrêter le workflow",
+  "00dc6c25d399e444": "Impossible d’arrêter l’agent",
+  "6de8e51516a62beb": ["Arrêt du workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Arrêter le workflow ", ["label"]],
+  "c601a451642efad7": ["Arrêt de l’agent ", ["label"]],
+  "30fce0881e60f363": ["Arrêter l’agent ", ["label"]],
+  "2cbc00fbd0a5f4eb": "Arrêter le workflow ?",
+  "70bba14fec24ad1c": ["Tous les agents en cours dans ", ["label"], " s’arrêtent."],
   "c9be494877701d18": "Configuration du worktree annulée",
   "82be4cf064746ea6": "Échec de la configuration du worktree",
   "593ab30020cdb089": "Le script de configuration a échoué",
@@ -11592,6 +11632,18 @@
   "552e139c0166cffe": "Dans le rythme",
   "e9a32d3bc6c4b17d": "En dessous du rythme",
   "b6ce3d3b43671157": "Compte",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % utilisé"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant"
+  ],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % restant"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -11605,6 +11657,52 @@
     " % de la fenêtre restant"
   ],
   "94cdb67e3a37baf6": "Afficher les détails du compte",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % utilisé, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédit de réinitialisation en réserve"],
+        "other": [["credits"], " crédits de réinitialisation en réserve"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % utilisé, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % utilisé, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédit de réinitialisation en réserve"],
+        "other": [["credits"], " crédits de réinitialisation en réserve"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -11657,6 +11755,21 @@
   "d0fa717d49d42313": "Masquer l’e-mail du compte",
   "9028c87074e02483": "Afficher l’e-mail du compte",
   "fb2fe827fc0ce688": "Connecté",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "utilisés"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -11680,6 +11793,13 @@
     " n’a pas pu actualiser les limites. Affichage des dernières valeurs connues."
   ],
   "726ece0c7139ce8a": "Ce compte ne signale plus de limites dans les environnements sélectionnés.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% utilisés"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11694,6 +11814,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Rythme régulier : ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % utilisé à ce stade"
   ],
   "d0c561575b60fb4c": [
     "Rythme régulier : ",

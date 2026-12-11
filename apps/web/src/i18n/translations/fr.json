@@ -53,6 +53,11 @@
     ["organization"],
     " n’autorise pas les commandes de disposition des worktrees des projets."
   ],
+  "8c98e3bc48894bde": [
+    "La politique de ",
+    ["organization"],
+    " n’autorise pas les environnements liés."
+  ],
   "d7bdf02787f3c1b2": [
     "La politique de votre organisation n’autorise pas le fournisseur ",
     ["label"],
@@ -192,6 +197,13 @@
   "8e4409d2062d8f3d": "Impossible d’obtenir un code d’appairage là-bas",
   "123b603bb41f3798": "Association impossible",
   "778771cda9fabf61": "une machine",
+  "0f383e3376d7de0b": ["Vérification de l’accès sur ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " est désactivé dans cette app."],
+  "99cddd640ca89e9f": "Activez-le pour associer sans code d’appairage.",
+  "36f90da0385c22bf": ["Connexion à ", ["target"], "…"],
+  "9a0dec0467a9d35e": ["Impossible de se connecter à ", ["target"], "."],
+  "60292c791930e468": [["target"], " n’est pas en ligne dans Supaterm."],
+  "b6b86f452d3b17ce": "Lancez Supaterm dessus, puis reconnectez-vous pour associer sans code d’appairage.",
   "3286abe604774ebb": "En attente d’une réponse dans le fil d’origine",
   "c2214771bde36125": "Machine associée",
   "2cf067643b7be5e5": [["target"], " associé"],
@@ -3546,7 +3558,6 @@
   "8596c2ed86e11334": "Réponse du flux vocal non valide.",
   "f821e2d5a7b9f13b": "La connexion vocale s’est fermée. Veuillez enregistrer à nouveau.",
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
-  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
@@ -5347,6 +5358,7 @@
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Ticket",
   "419f0d628cf40808": "Branche",
   "bbb46141e6b2842e": "ID ou lien",
   "8a8dc67f9810133b": [["name"], " (configuration, une fois terminé)"],
@@ -6217,8 +6229,6 @@
   "a9438e42ca668fde": "Terminal précédent",
   "1e4799a24780496c": "Copier le lien du prompt",
   "e7c030ee935e6eff": "Copier le lien du prompt avec le dépôt et le modèle",
-  "39314babd17a059d": "Copier le lien de la PR",
-  "646a8bc95b317f8c": "Copier le fil",
   "c6e9ad8bc6eb72a4": "Forker le fil",
   "709c7350c8808911": "Lancer une discussion annexe",
   "a9d175e987c826db": "Associer une pull request au fil",
@@ -6361,6 +6371,7 @@
   "f923e3ed6cf7fd31": "Reporter le fil",
   "f4ecc5ed11eeb789": "Marquer le fil comme non lu",
   "1c5a19e8bf7d174d": "Copier le chemin de l’espace de travail",
+  "646a8bc95b317f8c": "Copier le fil",
   "90b4f7b247511d54": "Copier l’ID du fil",
   "db54c53b467c8bd7": "Supprimer le fil",
   "6443f220f6574402": ["Aperçu de ", ["path"]],
@@ -7168,6 +7179,7 @@
   "b45794e76c7f37f1": ["Panneau de l’espace de travail : ", ["title"]],
   "d9175a848697d7aa": "Panneau de l’espace de travail",
   "e11629372e332e53": "Ajouter une surface au panneau",
+  "b7d923328bbaa631": ["Ajouter une surface au panneau (", ["shortcut"], ")"],
   "eb2279b8e7b7659f": "Faire défiler les onglets du panneau",
   "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
   "325de97987514769": "Faire défiler les onglets vers la droite",
@@ -7445,6 +7457,18 @@
   "0e2f68b7c6915c72": "Ouvrir Environnements",
   "3e597ec938e7551b": "Vous :",
   "a1fbf2422c588292": "Agent :",
+  "231c9f85d96ddef0": ["Ticket ", ["key"], " : ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Ticket ", ["key"], " : ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ticket lié"],
+        "other": [["count"], " tickets liés"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -7865,6 +7889,7 @@
   "bbc5a6605d82655d": [["status"], " : ", ["title"]],
   "9ffc2b5860b3aaa4": "échec de l’envoi",
   "5b472f57107b9a40": "joindre à nouveau",
+  "663b7ebb68c09c16": ["Relancer l’envoi de ", ["name"]],
   "6ab65beb9ec9bbb5": ["Vidéo d’aperçu jointe, ", ["name"], ", ", ["size"]],
   "6e47058eabb1f3f2": ["Fichier joint, ", ["name"], ", ", ["size"]],
   "9026f76bd6864dd6": [
@@ -7969,6 +7994,7 @@
   "6fe02f72ebeedc56": "Configurer",
   "1a1f6c37865a03ce": "Compiler",
   "b4126ac8b7bff51c": "Déboguer",
+  "a58c31c2faf929f3": "Script introuvable.",
   "d24bd290598ff8dc": "Cette connexion ne peut pas modifier les actions du projet.",
   "63e94a56d1d6fda2": "Cette connexion ne peut pas modifier les raccourcis clavier.",
   "23aec268bfdb8bfa": "Le nom est obligatoire.",
@@ -8445,10 +8471,97 @@
       }
     ]
   ],
-  "7bd8c69e96c39d0f": "L’API Presse-papiers n’est pas disponible pour copier le lien de la pull request.",
-  "094eb44f1a7fd0a1": "Impossible de copier le lien de la pull request dans le presse-papiers.",
+  "0105dde41a49394c": [
+    "L’API Presse-papiers n’est pas disponible pour copier le lien de la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "."
+  ],
+  "107f6f2346d8a602": [
+    "Impossible de copier le lien de la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " dans le presse-papiers."
+  ],
+  "ade31d8f3cd4a6ba": [
+    "Copier le lien ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "de la demande de changement",
+        "mr": "de la MR",
+        "other": "de la PR"
+      }
+    ]
+  ],
+  "c1326b53eb15df5e": [
+    "Lien ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "de la demande de changement",
+        "mr": "de la MR",
+        "other": "de la PR"
+      }
+    ],
+    " copié"
+  ],
+  "0132728080519974": [
+    "Impossible de copier le lien de la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
   "4bb536911ff6387f": "L’API Presse-papiers n’est pas disponible pour copier le fil.",
   "c9a0425e19eb9812": "Impossible de copier le fil dans le presse-papiers.",
+  "48bc18e9f974edac": "L’API Presse-papiers n’est pas disponible pour copier le chemin du fichier.",
+  "368555ae3a707e23": "Impossible de copier le chemin du fichier dans le presse-papiers.",
+  "11e0375b8134ab22": "Chemin du fichier copié",
+  "b8cf40695721fb68": "Impossible de copier le chemin du fichier",
+  "2eb72a7acdbc040b": "L'API du presse-papiers est indisponible lors de la copie de l'URL du navigateur.",
+  "1ea98fb1513b6a6b": "Impossible de copier l'URL du navigateur dans le presse-papiers.",
+  "59cd571af059f811": "Copier l'URL du navigateur",
+  "c0f31b9d40b4aa85": "URL du navigateur copiée",
+  "d5b4e63a37c269b0": "Impossible de copier l'URL du navigateur",
+  "b05ae817465ddd3d": "L'API du presse-papiers est indisponible lors de la copie du lien du ticket.",
+  "8b6b2e00da0850df": "Impossible de copier le lien du ticket dans le presse-papiers.",
+  "00db45070352eb0e": "Copier le lien du ticket",
+  "c1239f4991e5cfc4": "Lien du ticket copié",
+  "6e4585dde54a2de5": "Impossible de copier le lien du ticket",
+  "05194d9cc16021dc": "L'API du presse-papiers est indisponible lors de la copie du chemin du dossier.",
+  "d5e3da8fe4351191": "Impossible de copier le chemin du dossier dans le presse-papiers.",
+  "bffc0568e5a8a02f": "Copier le chemin du dossier",
+  "0a764ad416af5d9f": "Chemin du dossier copié",
+  "8b7fe7c0b46f87af": "Impossible de copier le chemin du dossier",
+  "105692901fd804b5": "L'API du presse-papiers est indisponible lors de la copie du SHA du commit.",
+  "6073fdce618424d0": "Impossible de copier le SHA du commit dans le presse-papiers.",
+  "2c3e0ec0fbb00819": "Copier le SHA du commit",
+  "a045b52b2f442f74": "SHA du commit copié",
+  "04e228d8ab05eeb2": "Impossible de copier le SHA du commit",
+  "7bd8c69e96c39d0f": "L’API Presse-papiers n’est pas disponible pour copier le lien de la pull request.",
+  "094eb44f1a7fd0a1": "Impossible de copier le lien de la pull request dans le presse-papiers.",
   "7f7093c3dd4d29db": "Ce fichier a changé depuis le chargement du diff. Actualisez le diff pour le développer.",
   "faeae1a4eb3f9ca2": "Format de diff non pris en charge. Affichage du patch brut.",
   "75e52cedfdbdcedd": "Échec de l’analyse du patch. Affichage du patch brut.",
@@ -8842,6 +8955,8 @@
       }
     ]
   ],
+  "22061727f95c9104": "Script de contrôle",
+  "fd57ce952a2aa416": "facultatif",
   "4e15e440ba9dc3f5": "Dépôts",
   "298ff7a5cf4e2568": "Indisponible",
   "e5ba045957d50f0e": "Aucun fil trouvé.",
@@ -8862,8 +8977,9 @@
   "aceef99b454c3fd2": "Exécuter à",
   "b2a3f1c61fee18b0": "le",
   "8f7f869e710944f8": "Utilise le fuseau horaire de l’environnement.",
-  "0835c108d19201de": "Exécuter sur",
+  "b2c855fe7aff25cf": "Exécuter sur",
   "c252355a8f2e8f2d": "Exécuter toutes les",
+  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "a64cd4ce499fb678": "Activé",
   "aec521ad03f9c881": "Les automatisations en pause ne s’exécutent pas automatiquement. « Exécuter maintenant » fonctionne toujours.",
   "ac25d21a9043084d": "Enregistrer l’automatisation",
@@ -9131,7 +9247,6 @@
   "3276283a85b605cb": "Image jointe",
   "2b42c1091a72572f": "La pièce jointe du brouillon risque de ne pas être conservée",
   "92628396c558d315": "Préparation",
-  "663b7ebb68c09c16": ["Relancer l’envoi de ", ["name"]],
   "ca2186d929e928bc": ["Retirer ", ["name"]],
   "144142ac0ee6dd52": ["Lire ", ["name"]],
   "d02690dfa6033e39": "Joindre à nouveau",
@@ -9485,6 +9600,14 @@
     " aucune adresse joignable par une autre machine. Saisissez son adresse https ou Tailscale."
   ],
   "7ebb23e6bf9b19e8": "Code d’appairage",
+  "fa895ba7c209a3e5": [
+    "Votre session sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ne peut pas créer de codes d’appairage."
+  ],
   "328711cef53afae8": [
     "Créez un lien sur ",
     {
@@ -9543,7 +9666,6 @@
   "1b701d046029f013": "Impossible d’ouvrir le fichier dans le navigateur",
   "e302f2ff8b95e12b": "Échec de la copie du chemin relatif",
   "62464c2e857ca14f": "Échec de la copie du chemin complet",
-  "b0f0eb1ac68d5dc8": "API Presse-papiers indisponible.",
   "c0da2587fc795ced": "Aperçu du média",
   "ca22903258f8a238": "Ouvrir dans le navigateur intégré",
   "46377bad527326ed": "Télécharger",
@@ -10091,7 +10213,6 @@
   ],
   "8c85cb0d975e766c": "Fork du fil…",
   "72ec35b50113e31d": "Forker le fil",
-  "35e3215e8ad8e268": ["Ticket ", ["key"], " : ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -10616,6 +10737,7 @@
   "070389481f9e36c9": "Envoi de la pièce jointe",
   "26f6de51334196e1": ["Aperçu de ", ["label"]],
   "5c2603b05a2d3421": ["Télécharger ", ["label"]],
+  "a23adc330fb9a3a3": "Afficher moins",
   "ff8499f923b0d7d6": "Fil déplacé depuis",
   "f58539dda26ef3a3": "Fil déplacé",
   "bec2ae5558e973aa": "depuis une autre machine",
@@ -10891,7 +11013,6 @@
   "664e063ad59d3538": "Paramètres vocaux",
   "822ad2526e8f464c": "Commencer la dictée",
   "92e49aaf78e105ee": ["Workflow démarré : ", ["title"]],
-  "a23adc330fb9a3a3": "Afficher moins",
   "44ac2acedecb3119": "Afficher le script complet",
   "24eea689f67a94a3": "Workflow démarré",
   "0064c9cb5e658322": "ignorée",
@@ -11077,6 +11198,7 @@
   "9b670a4e1fb62e4a": "Retirez du texte ou une pièce jointe, puis collez à nouveau.",
   "76818662686601b1": "Le texte collé est trop long pour être joint",
   "8c71758430c45dfe": "Réduisez le contenu du presse-papiers ou enregistrez un extrait plus court dans un fichier.",
+  "422734bb99eac85f": ["Vous pouvez joindre jusqu’à ", ["max"], " fichiers par message."],
   "ae7c801438d57a3c": ["« ", ["name"], " » n’a pas pu être lu comme une image."],
   "e6fe89c225496515": [
     "'",
@@ -11088,7 +11210,6 @@
     ["name"],
     " » est trop volumineux pour être joint, même après compression."
   ],
-  "422734bb99eac85f": ["Vous pouvez joindre jusqu’à ", ["max"], " fichiers par message."],
   "d4e09351930b6f94": ["'", ["name"], "' est vide ou illisible."],
   "d9f5bf8eeef91a04": [
     "Retirer ",
@@ -11152,6 +11273,8 @@
   "5608ecc50b01947d": "Les machines mises de côté ne peuvent pas aller dans une réponse",
   "ef4cb923bcc27e45": "Les fichiers mis de côté appartiennent à un autre environnement",
   "accf62d0df299c53": "Restaurez ce prompt dans l’environnement qui a reçu ses fichiers.",
+  "3a642798c6a63f6d": "Les mentions de threads mises de côté appartiennent à un autre environnement",
+  "766a05f89d701f65": "Restaurez ce prompt dans un environnement qui peut lire ces threads.",
   "0fd73b26bb7d56d5": "Restaurez ce prompt une fois ses images enregistrées.",
   "ba7c2c6a906261d5": "Le prompt restauré peut réapparaître dans la réserve",
   "8cab6f88570418eb": "Le stockage du navigateur a refusé la mise à jour ; cette entrée pourrait donc encore être là après un rechargement.",
@@ -11251,7 +11374,6 @@
   "1000b45bd0874a08": "Réessayez pour récupérer le dépôt.",
   "64a465553433ba09": "Retirer le projet",
   "403ea72058c9e917": "Réessayer",
-  "a58c31c2faf929f3": "Script introuvable.",
   "ba23dd67ab86b83e": ["Action « ", ["name"], " » supprimée"],
   "a2a2f8a1295648e2": "Inconnue",
   "5fb57d41f6b19fc6": "Impossible de supprimer l’action",
@@ -12303,8 +12425,6 @@
   "adf5b34fa8c2558e": "Impossible d’enregistrer la vidéo",
   "2bf54d619b02857b": "Impossible de copier l’image",
   "8e895f4bf587d789": "Impossible de terminer l’action sur le média",
-  "48bc18e9f974edac": "L’API Presse-papiers n’est pas disponible pour copier le chemin du fichier.",
-  "368555ae3a707e23": "Impossible de copier le chemin du fichier dans le presse-papiers.",
   "1e881dda0ba6c531": "L’API Presse-papiers n’est pas disponible pour copier l’URL.",
   "bcc11c0a63bb6a3c": "Impossible de copier l’URL dans le presse-papiers.",
   "ae26a6644424c579": "Préparation du téléchargement de l’image…",
@@ -12633,13 +12753,29 @@
   "e4e356c9ab4b3206": "Sur l’ordinateur qui contient votre code :",
   "f5f9340a96ecd2ec": [
     "Lancez Supaterm ou exécutez ",
-    { "t": "code", "i": 1, "c": "supaterm serve" },
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm serve"
+    },
     " sur cette machine, puis activez Tailscale intégré avec ",
-    { "t": "code", "i": 2, "c": "supaterm tailscale on" },
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm tailscale on"
+    },
     " et connectez-vous avec ",
-    { "t": "code", "i": 3, "c": "supaterm tailscale login" },
+    {
+      "t": "code",
+      "i": 3,
+      "c": "supaterm tailscale login"
+    },
     ". Pour d’autres méthodes d’appairage, exécutez ",
-    { "t": "code", "i": 4, "c": "supaterm pair --help" },
+    {
+      "t": "code",
+      "i": 4,
+      "c": "supaterm pair --help"
+    },
     "."
   ],
   "7f5a37821edc1814": "Autorisé",
@@ -12739,6 +12875,7 @@
   "fd70fd2901ce4695": "Joindre au chat",
   "f5c8b08a9b00899b": "Impossible de copier le chemin de la capture d’écran",
   "a46a40ee11ab130e": "Impossible de copier le chemin de l’enregistrement",
+  "b0f0eb1ac68d5dc8": "API Presse-papiers indisponible.",
   "18e5707fbb0bbd10": "Impossible de copier la capture d’écran",
   "409b7b3fddc75973": "Impossible d’arrêter l’enregistrement",
   "cb25da6e6a0ee47f": "Impossible de démarrer l’enregistrement",
@@ -12835,18 +12972,6 @@
   "3e9fb9975ff69652": "Les branches et worktrees locaux ne sont pas modifiés",
   "c2e811b93797242e": [["branch"], " dans ", ["repository"]],
   "0c29d9cc83d6b7a4": "Impossible d’enregistrer l’accès des mainteneurs",
-  "0132728080519974": [
-    "Impossible de copier le lien de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
   "df7748381aa2e73b": [
     "Impossible de copier le numéro de la ",
     [
@@ -13902,6 +14027,7 @@
   "4a0fe16bbac8d9cf": "Ajouter une réaction",
   "0a1e46afca4b6be6": "Rouvrir",
   "fa70d2a49fb3a393": "Résoudre",
+  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
   "704006c1c712ddb9": "Abandonner ce commentaire",
   "7df673527a70fc21": [
     [
@@ -14563,32 +14689,6 @@
   "fa32ec58bd3d6125": "Tous les serveurs",
   "adb95d3bb4905033": "Trier les pull requests",
   "096c369a6b22480b": "Trier",
-  "0105dde41a49394c": [
-    "L’API Presse-papiers n’est pas disponible pour copier le lien de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "107f6f2346d8a602": [
-    "Impossible de copier le lien de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " dans le presse-papiers."
-  ],
   "78ed532fd774df56": "Charger plus de pull requests",
   "406cdde8249ecb16": "Affinez votre recherche pour trouver plus de pull requests.",
   "8101d1c902969bf7": "Impossible de charger les pull requests",
@@ -15157,6 +15257,10 @@
   ],
   "4f10e7a23b9185ea": "Désarchiver",
   "89d35f96068fbc93": "Effacer la sélection",
+  "6926af8ef81aa40a": "Application de bureau",
+  "e29138233134f2b1": "Mobile",
+  "b496347fa0c25ab7": "Tablette",
+  "cf351d5d12aa11e4": "Bot",
   "71b051cc106b540c": [
     [
       "count",
@@ -15186,6 +15290,7 @@
   "7be25196e9882bfd": "Révoquer ce lien d’appairage",
   "4e588d0e254219e5": "Cliquez à nouveau pour révoquer ce lien. Il ne pourra plus servir à l’appairage.",
   "09ba343962484e0f": "Point de terminaison utilisé par le QR code et l’URL d’appairage",
+  "a04b8b310b86dada": "Copier uniquement le code",
   "dd89d1ad1667ec1e": ["Connecté depuis ", ["duration"]],
   "923433741e1c10a2": "Connecté",
   "4c036a30f07c7caf": ["Dernière connexion à ", ["time"]],
@@ -15207,7 +15312,6 @@
   "c70997735272aa6c": "Copiez le jeton et appairez-vous depuis un autre client avec l’hôte joignable de ce backend.",
   "13488d9b83ff07dc": "Partager",
   "5adbfd44f824ee4e": "Joindre cette machine via",
-  "8da0cf9e4d783da6": "Copier uniquement le code",
   "ee9a4237b04b3cf5": "Pas de QR code pour ce point de terminaison. Un autre appareil qui scannerait un lien de loopback s’appellerait lui-même ; copiez plutôt l’URL pour l’utiliser sur cette machine.",
   "415be9664d98e332": "Cet appareil",
   "da544f4e9f22555d": "Ajouter un appareil",
@@ -15946,6 +16050,7 @@
   "0b94a344e96fcd76": "Déjà disponible localement",
   "6f07262f55e55748": "Connecté",
   "d0ff3301635f91ab": "Afficher l’erreur",
+  "2a2a42b92a143046": "Cet hôte d’appareils n’existe plus.",
   "22ae7f418a124cfb": "Enregistrer l’hôte",
   "a0316834dba0cee2": "Hôtes d’appareils non enregistrés sur tous les environnements",
   "1fa14cc049b3d8bc": ["Impossible de mettre à jour ", ["environments"], "."],
@@ -16691,7 +16796,7 @@
   "b5bff551bd7a6858": "Zone de saisie : démarrer ou terminer la dictée",
   "2f33fd4ba878579a": "File d’attente : envoyer le premier message en attente",
   "f86dc7ceaa1160a9": "File d’attente : modifier le dernier message en attente",
-  "e0d3d1518b158237": "Pull request : copier le lien ou le fil",
+  "10f133661b6c6ca9": "Copier le lien : Panneau droit ou fil",
   "7becdc6f3255bcdb": "Barre latérale : afficher/masquer",
   "1f7a97cb2d7aeefd": "Navigation : précédent",
   "c772c85d5f2f8eea": "Navigation : suivant",
@@ -16839,6 +16944,7 @@
   "3aea27773d2ebc38": "Autre adresse…",
   "9cab5bd6475291cf": "Vérifier cette adresse",
   "03ce9bea5f88ddbd": "Cette app ne peut pas confirmer qu’il s’agit de l’une de vos machines. Le code d’appairage que vous collez y est envoyé.",
+  "906ff163a619191c": "Utiliser plutôt un code d’appairage",
   "30b696434167411f": "Associé",
   "80bbda74ee500b82": "Machine",
   "613383a88d730855": "Associer plusieurs environnements",
@@ -18065,6 +18171,7 @@
   "a0e2f0f6d62630a3": "Mélange du thème",
   "7be755d463d8e89c": "Couleurs du diff",
   "4289aa2fe13992f5": "Langue",
+  "c3a48b9bbe9004ae": "Afficher la consommation",
   "3ac964c639e5b2de": "Format de l’heure",
   "6a994710fa6038b8": "Notifications dans l’app",
   "a604e45a0379bb93": "Regroupement des fils",
@@ -18122,6 +18229,7 @@
   "2b42a6f8702cb50c": "la confirmation avant de fermer un terminal",
   "b9f28d29b2d048d5": "Confirmer la fermeture des terminaux",
   "5800d26cbadde60a": "Affichage",
+  "adb4495ad10d3d7a": "le sens des barres de limite d’utilisation",
   "2a01e35f7bd517f9": "la langue",
   "efd58f92664aa033": "le format de l’heure",
   "f2450e56e5c042ec": "Format de l’horodatage",
@@ -18194,9 +18302,9 @@
   "376f903ba19189aa": "Rédige les titres des fils et les autres textes générés.",
   "847e59265b417310": "le modèle de génération de texte",
   "05747a6c1e5a21d8": "Modèle de génération de texte non enregistré",
-  "0f581da0083c744f": "Après une réponse de Claude ou de Codex, suggère ce que vous pourriez envoyer ensuite. Appuyez sur Tab pour l’utiliser. Les fils des autres fournisseurs n’ont pas de suggestions.",
-  "bb425b66e1b438f2": "les suggestions de prompt suivant",
-  "8782b3642e2d3d52": "Suggestions de prompt suivant",
+  "1fdf38562bbcf86e": "Affiche un prochain message suggéré dans la zone de saisie vide après un tour Claude ou Codex. Tab l’utilise. Chaque suggestion est une requête en cache supplémentaire sur votre forfait. Nécessite Codex 0.165+. Les fils Claude se mettent à jour au redémarrage.",
+  "ddb4bb20c35a84d8": "la suggestion du prochain prompt",
+  "ab8c13ed56c1c28b": "Suggérer le prochain prompt",
   "d3cb8c2e53aa7680": "le streaming des réponses",
   "474db3fce8eb73f9": "Mises à jour",
   "d26b3b9f8b540a62": "la vérification des mises à jour des fournisseurs",
@@ -18220,6 +18328,7 @@
   "3476687eaa175b32": "Nightly",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
   "ca169211b232a6c4": "Demander avant de fermer des terminaux et d’arrêter leurs processus en cours.",
+  "3c6389b97a0c96f7": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
   "72c7fda6ae301e6d": "L’option Système suit la langue de votre navigateur ou de votre OS.",
   "62f8a7774dc1ffb7": "File d’attente",
   "c711b55bc1500f08": "Réorienter",
@@ -18325,6 +18434,26 @@
   "a9d12fc831bed0a8": "Quantité",
   "fb81ab8ccef840ae": "Augmenter",
   "dfaf91038762f8cb": "Unité",
+  "1da20f6040c60f86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "heure",
+        "other": "heures"
+      }
+    ]
+  ],
+  "4982cc81f15d2b83": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "jour",
+        "other": "jours"
+      }
+    ]
+  ],
   "14c0cbf099871015": "Dans",
   "449d7c48b8113f6a": "Aujourd’hui",
   "469ccff3173ec636": "Lundi",
@@ -19334,6 +19463,7 @@
     ["choiceId"],
     " » est utilisé deux fois."
   ],
+  "ab997b43212e2afa": "Cet hôte d’appareils n’existe plus.",
   "7d2a93d7aab29b08": [
     "Jusqu’à ",
     [
@@ -19477,6 +19607,7 @@
   "0c4d2d7a98d21e38": "demander avant fil second clic action en ligne",
   "897996e9c77ad677": "demander avant fil historique de discussion",
   "21f4bccd8e6872b9": "demander avant supprimer arrêter processus shell console historique",
+  "c63e9a5eafa16acb": "utilisation limites barres sens utilisé restant quota pourcentage",
   "5ac8ffe5a0115823": "langue traduction locale english anglais deutsch allemand español espagnol français french português portugais brasil brésilien chinois 中文 japonais 日本語 coréen 한국어 russe русский suédois swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "horodatage horloge locale système navigateur os 12 heures 24 heures",
   "2446344cc0192553": "titres de fils générés gestion de versions contenu fournisseur par défaut",
@@ -19499,7 +19630,7 @@
   "52acf53fb73c5091": "tester micro audio lecture boucle enregistrer niveau d’entrée",
   "5d7351a5d05c8872": "Tester le modèle",
   "4ee4305040332225": "tester voix parole modèle transcription reconnaissance",
-  "43cbf1a049f24410": "prompt suivant réponse suggérée texte fantôme éditeur prédire tab saisie automatique relance",
+  "d2f2aa0fd4e21fc9": "tab complete autocomplétion complétion prédire prochain prompt message claude codex texte fantôme",
   "638e14382e89a758": "sous-agent discussion annexe fil associé clic panneau droit panneau latéral vue principale commande ctrl clic du milieu",
   "dc537c6650e2c7b3": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
@@ -19783,17 +19914,6 @@
   "615d2fdc0a93bb24": "Réveillé",
   "0a5ad5a705e64c32": "Prêt",
   "915c92ecde05b381": "En attente",
-  "231c9f85d96ddef0": ["Ticket ", ["key"], " : ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " ticket lié"],
-        "other": [["count"], " tickets liés"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Épinglés",
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
   "2e39e8c8279662d7": "Réveiller le fil maintenant",
@@ -20328,6 +20448,25 @@
   "4a026afae5f2ff86": "Rien à réinitialiser pour le moment.",
   "31f9b9adac633168": "Plus aucun crédit de réinitialisation.",
   "24b652dda26e8062": "Ce crédit a déjà été utilisé.",
+  "e0baa87d79ec7ed5": [["label"], " : ", ["used"], " % utilisé, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
+  "cdf3d054142d3cdc": [
+    ["label"],
+    " : ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant, ",
+    ["resetsIn"]
+  ],
+  "10751469b037b920": [
+    ["label"],
+    " : ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant"
+  ],
   "db30cb90467b0d08": [["label"], " : ", ["remaining"], " % restant, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], " : ", ["remaining"], " % restant"],
   "c87fc6747c147890": [
@@ -20347,6 +20486,8 @@
     ["timeLeft"],
     " % de la fenêtre restant"
   ],
+  "1ce8ed8a85af072d": [["used"], " % utilisé · ", ["timeLeft"], " % de la fenêtre restant"],
+  "0f31682a17c49180": [["used"], " % utilisé"],
   "6977df3fb154ad9c": [["remaining"], " % restant · ", ["timeLeft"], " % de la fenêtre restant"],
   "b7d2b3e87fd73e81": [["remaining"], " % restant"],
   "8916271b7399914a": ["Réinitialisation ", ["resetsAt"], " · ", ["resetsIn"]],
@@ -20358,18 +20499,22 @@
   "41f3328940bf1211": ["Compte ", ["initials"]],
   "21fbd82ecb2862c7": "Forfait",
   "2c5ad3233c3687d6": "Connecté",
+  "1d28859f957f9a4b": "Utilisé",
   "b542cf2e60ab1a0a": "Restant",
   "d842db45f35ec58e": "Réinitialisation",
   "e686e0ac1986b577": "Rythme régulier",
+  "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"],
   "9915572f1f5d2fac": [["timeLeft"], " % restant à ce stade"],
   "1c882890d60a10ff": "Restaure",
   "978ddc74c8ebe025": ["+", ["percent"], " % du quota"],
   "1d276746d73a51bd": "Utilisation du crédit de réinitialisation…",
+  "aaece382549a115a": [["name"], " : ", ["used"], " % utilisé"],
   "06ec0d8964fa64d8": [["name"], " : ", ["remaining"], " % restant"],
   "95937b8d260b6a03": [["timeLeft"], " % de la fenêtre restant"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Plafond de 0 $",
   "809a44f7d19a7a67": "Gérer l’utilisation",
+  "8df7cab528d61531": "utilisés",
   "a00e74aaa421c524": "restant",
   "79dc57b3b1a40f91": [
     {
@@ -20391,8 +20536,8 @@
       "v": "v"
     }
   ],
+  "d515f1579ed20c82": "Supaterm ne peut pas afficher les limites des connexions ChatGPT. Consultez votre utilisation dans ChatGPT ou utilisez une connexion par abonnement Codex CLI pour voir les limites ici.",
   "8bd6f07136317c8f": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
-  "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
   "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
   "f22f04439026c7a9": "Tokens",

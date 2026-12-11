@@ -442,6 +442,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     !hasContent && !showStopAction && queuedEdit === null && onResumeQueue !== null;
   const suggestedPrompt = props.suggestedPrompt ?? null;
   const showSuggestionAction = !hasContent && queuedEdit === null && suggestedPrompt !== null;
+  const offersSuggestedPrompt =
+    draftMessage.length === 0 && queuedEdit === null && suggestedPrompt !== null;
   const applySuggestedPrompt = () => {
     if (suggestedPrompt === null) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1098,7 +1100,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 skills={composerMenu.skills}
                 selection={composerMenu.selection}
                 onChangeText={(text) => {
-                  if (!isSubmissionLocked) props.onChangeDraftMessage(text);
+                  if (isSubmissionLocked) return;
+                  if (offersSuggestedPrompt && text === " ") {
+                    applySuggestedPrompt();
+                    return;
+                  }
+                  props.onChangeDraftMessage(text);
                 }}
                 onSelectionChange={composerMenu.onSelectionChange}
                 onPasteImages={(uris) => {
@@ -1178,6 +1185,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   insertPaste();
                 }}
                 placeholder={props.placeholder}
+                placeholderHint={isExpanded && offersSuggestedPrompt ? gt`Space to use` : undefined}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
                 onSubmit={(alternate) =>

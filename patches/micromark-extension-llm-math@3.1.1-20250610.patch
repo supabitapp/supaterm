@@ -228,6 +228,15 @@ diff --git a/dev/lib/math-tex-flow.js b/dev/lib/math-tex-flow.js
      effects.exit('mathFlow')
      return ok(code)
    }
+@@ -284,7 +295,7 @@
+      * @type {State}
+      */
+     function beforeSequenceClose(code) {
+-      if (code === null) {
++      if (code !== codes.backslash) {
+         return nok(code)
+       }
+ 
 @@ -331,6 +342,7 @@
      function afterSequenceClose(code) {
        if (code === codes.eof || markdownLineEnding(code)) {

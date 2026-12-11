@@ -270,7 +270,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
         ),
       ),
       Scope.provide(routeScope),
-      Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : Scope.close(routeScope, exit))),
+      Effect.onError((cause) => Scope.close(routeScope, Exit.failCause(cause))),
       Effect.result,
     );
     if (result._tag === "Success") return Option.some({ ...result.success, refusedRouteIds });

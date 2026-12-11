@@ -1,7 +1,15 @@
 import type { LinkedPrompt } from "@supaterm/shared/promptLinks";
 
-import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  composerDraftHasUserContent,
+  composerTargetKey,
+  type ComposerThreadTarget,
+  resolveComposerDraftKey,
+  useComposerDraftStore,
+} from "~/composerDraftStore";
+import { discardComposerDraftContent } from "~/lib/discardComposerDraft";
 
+import { countPreparingComposerImages } from "../chat/preparingComposerImages";
 import { toastManager } from "../ui/toast";
 import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
@@ -38,8 +46,19 @@ export function placeLinkedPrompt(
       description: [m(msg("Read it before you send.")), ...notes].join(" "),
     });
   };
-  const existing = useComposerDraftStore.getState().getComposerDraft(target)?.prompt ?? "";
-  if (existing.trim().length === 0 || existing === prompt.text) {
+  const store = useComposerDraftStore.getState();
+  const draft = store.getComposerDraft(target);
+  const existing = draft?.prompt ?? "";
+  // Same keys discardComposerDraftContent cancels: the composer may key them by the draft id.
+  const draftKey = resolveComposerDraftKey(store, target);
+  const preparingImages =
+    countPreparingComposerImages(composerTargetKey(target)) +
+    (draftKey === null ? 0 : countPreparingComposerImages(draftKey));
+  if (
+    (existing.trim().length === 0 || existing === prompt.text) &&
+    !composerDraftHasUserContent(draft && { ...draft, prompt: "" }) &&
+    preparingImages === 0
+  ) {
     place();
     return;
   }
@@ -52,6 +71,7 @@ export function placeLinkedPrompt(
       children: m(msg("Replace draft")),
       onClick: () => {
         toastManager.close(id);
+        discardComposerDraftContent(target);
         place();
       },
     },

@@ -11,6 +11,7 @@ const machine = (name: string, overrides: Partial<LinkableMachine> = {}): Linkab
   machine: "server",
   connected: true,
   linked: false,
+  saved: null,
   urls: [`https://${name}.example.ts.net`, `http://100.64.0.1:3773`],
   ...overrides,
 });

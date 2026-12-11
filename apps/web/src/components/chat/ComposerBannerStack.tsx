@@ -103,7 +103,8 @@ export function NoticeText({
       // Ignore the space taken by the details button itself so it cannot
       // sustain its own overflow after the text would otherwise fit.
       const recoveredWidth = detailsRef.current ? detailsRef.current.offsetWidth + 4 : 0;
-      const hidden = getComputedStyle(text).position === "absolute";
+      const hidden =
+        getComputedStyle(text).position === "absolute" && Boolean(text.textContent?.trim());
       const overflowing =
         hidden ||
         [text, ...text.querySelectorAll("*")].some((element) => {

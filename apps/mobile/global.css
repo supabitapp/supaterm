@@ -12,6 +12,7 @@
     @variant android {
       --font-sans: "sans-serif";
       --font-medium: "sans-serif";
+      --supaterm-font-semibold: "sans-serif-medium";
       --font-bold: "sans-serif";
       --font-mono: "JetBrainsMono";
     }
@@ -22,6 +23,7 @@
 @theme {
   --font-sans: "System";
   --font-medium: "System";
+  --supaterm-font-semibold: "System";
   --font-bold: "System";
   --font-mono: "JetBrainsMono-Regular";
 
@@ -47,9 +49,19 @@
 }
 
 /* ─── Custom utilities ──────────────────────────────────────────────── */
+@utility font-supaterm-regular {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
 @utility font-supaterm-medium {
   font-family: var(--font-medium);
   font-weight: 500;
+}
+
+@utility font-supaterm-semibold {
+  font-family: var(--supaterm-font-semibold);
+  font-weight: 600;
 }
 
 @utility font-supaterm-bold {

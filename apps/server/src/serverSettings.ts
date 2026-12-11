@@ -542,6 +542,15 @@ function readInstanceBinaryPaths(file: unknown): unknown {
   return { ...file, providerInstances };
 }
 
+/** Files written before the rename keep the setting under `nextPromptSuggestionsEnabled`. */
+function readLegacyPromptSuggestions(file: unknown): unknown {
+  if (!Predicate.isObject(file) || !("nextPromptSuggestionsEnabled" in file)) return file;
+  const { nextPromptSuggestionsEnabled, ...rest } = file;
+  return "promptSuggestionsEnabled" in rest
+    ? rest
+    : { ...rest, promptSuggestionsEnabled: nextPromptSuggestionsEnabled };
+}
+
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
 
 const decodeSettingsFile = (
@@ -552,7 +561,9 @@ const decodeSettingsFile = (
   return Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        managed.withDefaults(
+          readLegacyPromptSuggestions(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        ),
       );
 };
 

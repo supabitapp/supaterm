@@ -40,6 +40,7 @@ import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { observeResize } from "./lib/observeResize";
 import { startI18n } from "./i18n/runtime";
+import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import {
   syncDocumentElectronPlatformClasses,
   syncDocumentWindowControlsOverlayClass,
@@ -234,6 +235,7 @@ export function startAppServices(): AppRouter {
   }
   syncOverlayScrollbarsClass();
 
+  syncDocumentPinchZoomAttribute();
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();
 

@@ -457,6 +457,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Render math`]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
+    ...(settings.usageLimitsShowUsed ? [gt`Show usage consumed`] : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt`Time format`]
       : []),
@@ -644,6 +645,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
+      usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
@@ -976,6 +978,38 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="display" title={gt`Display`}>
+        <SettingsRow
+          {...searchableSetting("usage-limits-show-used")}
+          description={
+            <T>
+              Fill usage limit bars from 0% to 100% used instead of draining the remaining
+              allowance.
+            </T>
+          }
+          resetAction={
+            settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed ? (
+              <SettingResetButton
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`usage limit bar direction`}
+                onClick={() =>
+                  updateSettings({
+                    usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.usageLimitsShowUsed}
+              onCheckedChange={(checked) =>
+                updateSettings({ usageLimitsShowUsed: Boolean(checked) })
+              }
+              aria-label={gt`Show usage consumed`}
+            />
+          }
+        />
         <SettingsRow
           {...searchableSetting("language")}
           description={<T>System default follows your browser or OS language.</T>}
@@ -1616,6 +1650,7 @@ export function ThreadsSettingsPanel() {
   const environmentId = environment?.environmentId ?? null;
   const hasServerTargets = connectedEnvironments.length > 0;
   const mixedResponseStreamingMode = useScopedSettingsMixed(["responseStreamingMode"]);
+  const mixedPromptSuggestions = useScopedSettingsMixed(["promptSuggestionsEnabled"]);
   const providersByEnvironment = useEnvironmentProviders();
   const serverProviders =
     (environment?.serverConfig
@@ -1995,20 +2030,18 @@ export function ThreadsSettingsPanel() {
         />
         <SettingsRow
           serverScoped
-          settingKeys={["nextPromptSuggestionsEnabled"]}
-          {...searchableSetting("next-prompt-suggestions")}
-          description={gt`After Claude or Codex replies, suggests what you might send next. Press Tab to use it. Threads on other providers get no suggestions.`}
+          settingKeys={["promptSuggestionsEnabled"]}
+          {...searchableSetting("prompt-suggestions")}
+          description={gt`Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.`}
           resetAction={
-            settings.nextPromptSuggestionsEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.nextPromptSuggestionsEnabled ? (
+            mixedPromptSuggestions ||
+            settings.promptSuggestionsEnabled !==
+              DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled ? (
               <SettingResetButton
-                label={gt({
-                  context: "setting name in a reset button label",
-                })`Next prompt suggestions`}
+                label={gt({ context: "setting name in a reset button label" })`suggest next prompt`}
                 onClick={() =>
                   updateSettings({
-                    nextPromptSuggestionsEnabled:
-                      DEFAULT_UNIFIED_SETTINGS.nextPromptSuggestionsEnabled,
+                    promptSuggestionsEnabled: DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled,
                   })
                 }
               />
@@ -2016,12 +2049,12 @@ export function ThreadsSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              settingKeys={["nextPromptSuggestionsEnabled"]}
-              checked={settings.nextPromptSuggestionsEnabled}
+              settingKeys={["promptSuggestionsEnabled"]}
+              checked={settings.promptSuggestionsEnabled}
               onCheckedChange={(checked) =>
-                updateSettings({ nextPromptSuggestionsEnabled: Boolean(checked) })
+                updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
               }
-              aria-label={gt`Next prompt suggestions`}
+              aria-label={gt`Suggest next prompt`}
             />
           }
         />

@@ -111,7 +111,10 @@ const fromStatus = (status: number, code: string | undefined, label: string) => 
     return new PeerLinkThreadReadError({
       reason: "rejected",
       label,
-      message: `${label} refused the read. Its link may have been revoked there; link it again.`,
+      message:
+        code === "linked_environments_off"
+          ? `${label} has linked environments turned off. If it runs an older Supaterm version, update it or turn them on in its Settings → Labs.`
+          : `${label} refused the read. Its link may have been revoked there; link it again.`,
     });
   }
   return unreachable(label, `HTTP ${status}`);

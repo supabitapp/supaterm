@@ -6,6 +6,7 @@ import {
 } from "@supaterm/shared/pullRequestAnchor";
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
 import type { Nodes as MdastNodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import remarkGfm from "remark-gfm";
@@ -598,9 +599,14 @@ export function groupPullRequestTimelineConversations(
   return rows;
 }
 
-/** Marker-only bodies are empty; otherwise retain text, including fenced HTML comments. */
+/**
+ * Marker-only bodies are empty; otherwise retain text, including fenced HTML comments. Leading
+ * spaces stay: four of them open an indented code block, as on the host.
+ */
 export function visibleBody(body: string): string | null {
-  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0 ? null : body.trim();
+  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0
+    ? null
+    : body.replace(/^\s*\n/u, "").trimEnd();
 }
 
 function commentTimelineEvent(comment: PullRequestComment): PullRequestTimelineEvent {
@@ -807,10 +813,13 @@ const EXCERPT_PHRASING: ReadonlySet<string> = new Set([
 ]);
 
 /** The words of a markdown body, without markup, HTML or images, for a short preview. */
-function markdownExcerpt(body: string): string | null {
+function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
   const words: string[] = [];
   const visit = (node: MdastNodes) => {
-    if (node.type === "text" || node.type === "inlineCode") words.push(node.value);
+    if (node.type === "text") {
+      words.push(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
+    }
+    if (node.type === "inlineCode") words.push(node.value);
     if (node.type === "break" || node.type === "image" || node.type === "imageReference") {
       words.push(" ");
     }
@@ -871,7 +880,11 @@ export function pullRequestLinkSubject(
     author: found.author,
     createdAt: found.createdAt,
     reviewState: comment?.reviewState ?? null,
-    excerpt: markdownExcerpt(found.body),
+    // The comment renders GitHub's emoji shortcodes, so its excerpt does too.
+    excerpt: markdownExcerpt(
+      found.body,
+      sourceControlClients.parseChangeRequestUrl(url)?.definition.kind === "github",
+    ),
   };
 }
 

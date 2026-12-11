@@ -219,6 +219,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
+  it.effect.each([
+    { raw: '{ "nextPromptSuggestionsEnabled": false }', enabled: false },
+    {
+      raw: '{ "nextPromptSuggestionsEnabled": false, "promptSuggestionsEnabled": true }',
+      enabled: true,
+    },
+  ])("reads prompt suggestions saved under the former name from $raw", ({ raw, enabled }) =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(config.settingsPath, raw);
+
+      assert.equal((yield* service.getSettings).promptSuggestionsEnabled, enabled);
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1763,6 +1780,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.equal(settings.usageHistoryRetentionDays, "unlimited");
       assert.isFalse(settings.enablePreviewTunnel);
       assert.isFalse(settings.enableAgentBrowserAccess);
+      assert.isFalse(settings.promptSuggestionsEnabled);
       assert.equal(settings.defaultRuntimeMode, "approval-required");
       assert.deepEqual(settings.projectSettingsOverrides, {});
 

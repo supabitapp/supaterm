@@ -24,6 +24,13 @@ describe("splitForMiddleTruncate", () => {
     });
   });
 
+  it("never starts the tail on a Myanmar vowel sign split off its letter", () => {
+    expect(splitForMiddleTruncate("ဈေးဆိုင် အရောင်းစာရင်း", 8)).toEqual({
+      head: "ဈေးဆိုင် အ",
+      tail: "ရောင်းစာရင်း",
+    });
+  });
+
   it("leaves short values whole", () => {
     expect(splitForMiddleTruncate("main")).toBeNull();
   });

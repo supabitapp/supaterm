@@ -42,12 +42,12 @@ import { ComposerContextLabel } from "../ComposerContextLabel";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { useSortedProjectGroups } from "../CommandPaletteLookups";
+import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
 import {
   Combobox,
   ComboboxTrigger,
   ComboboxPopup,
   ComboboxSearchInput,
-  ComboboxList,
   ComboboxItem,
   ComboboxEmpty,
 } from "../ui/combobox";
@@ -123,7 +123,7 @@ export function DraftProjectPicker({
   const composerRef = useComposerHandleContext();
   const composerMenuProps = useComposerMenuProps();
   const pickerRef = useRef<HTMLDivElement>(null);
-  const highlightedPickerValueRef = useRef<string | null>(null);
+  const combobox = useVirtualizedCombobox();
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
 
   const activeProjectGroup =
@@ -269,6 +269,12 @@ export function DraftProjectPicker({
         .toSorted((left, right) => left.score - right.score)
         .map((result) => result.item)
     : pickerItems;
+  const pickerItemByValue = new Map(pickerItems.map((item) => [item.value, item] as const));
+  const pickerValues = pickerItems.map((item) => item.value);
+  const filteredPickerValues = filteredPickerItems.map((item) => item.value);
+  const selectedPickerValue = isScratchDraft ? NO_PROJECT_VALUE : activeProjectKey;
+  const selectedPickerIndex = pickerValues.indexOf(selectedPickerValue);
+  const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
   const selectPickerItem = (item: (typeof pickerItems)[number]) => {
     if (item.value === "add-project") {
       openAddProject();
@@ -324,28 +330,28 @@ export function DraftProjectPicker({
   return (
     <div ref={pickerRef} className="flex min-w-0" data-composer-context-control>
       <Combobox
-        items={pickerItems}
-        filteredItems={filteredPickerItems}
+        items={pickerValues}
+        filteredItems={filteredPickerValues}
         filter={null}
-        itemToStringLabel={(item) => item.label}
-        itemToStringValue={(item) => item.value}
+        itemToStringLabel={(value) => pickerItemByValue.get(value)?.label ?? value}
         autoHighlight
-        value={
-          pickerItems.find(
-            (item) => item.value === (isScratchDraft ? NO_PROJECT_VALUE : activeProjectKey),
-          ) ?? null
-        }
-        onValueChange={(item) => {
+        virtualized
+        value={selectedPickerIndex < 0 ? null : selectedPickerValue}
+        onValueChange={(value) => {
+          const item = value === null ? undefined : pickerItemByValue.get(value);
           if (!item) return;
           selectPickerItem(item);
         }}
         open={projectMenuOpen}
-        onItemHighlighted={(item) => {
-          highlightedPickerValueRef.current = item?.value ?? null;
+        onItemHighlighted={(value, eventDetails) => {
+          combobox.onItemHighlighted(projectMenuOpen, value, eventDetails);
         }}
         onOpenChange={(open) => {
           setProjectMenuOpen(open);
-          if (!open) setProjectQuery("");
+          if (!open) {
+            setProjectQuery("");
+            combobox.clearHighlight();
+          }
         }}
       >
         <Tooltip>
@@ -382,7 +388,7 @@ export function DraftProjectPicker({
             <T>Select project</T>
           </TooltipPopup>
         </Tooltip>
-        <ComboboxPopup side="top" align="start" {...composerMenuProps}>
+        <ComboboxPopup side="top" align="start" className="w-72" {...composerMenuProps}>
           <ComboboxSearchInput
             autoFocus
             aria-label={gt`Search projects`}
@@ -390,7 +396,7 @@ export function DraftProjectPicker({
             value={projectQuery}
             onChange={(event) => setProjectQuery(event.target.value)}
             onKeyDown={(event) => {
-              const highlighted = highlightedPickerValueRef.current;
+              const highlighted = combobox.getHighlightedKey();
               const group = highlighted ? projectEntryByKey.get(highlighted)?.group : undefined;
               if (
                 !group ||
@@ -407,18 +413,32 @@ export function DraftProjectPicker({
           <ComboboxEmpty>
             <T>No projects found.</T>
           </ComboboxEmpty>
-          <ComboboxList>
-            {(item: (typeof pickerItems)[number]) => {
-              const entry = projectEntryByKey.get(item.value);
+          <VirtualizedComboboxList
+            items={filteredPickerValues}
+            controller={combobox}
+            extraData={{ projectJumpLabels, pinShortcutLabel }}
+            initialSelectedIndex={selectedPickerIndex}
+            searchQuery={projectQuery}
+            renderItem={(value, index) => {
+              const item = pickerItemByValue.get(value);
+              if (!item) return null;
+              const entry = projectEntryByKey.get(value);
               return (
-                <ComboboxItem key={item.value} value={item}>
+                <ComboboxItem
+                  key={value}
+                  index={index}
+                  aria-posinset={index + 1}
+                  aria-setsize={filteredPickerValues.length}
+                  value={value}
+                >
                   {entry ? (
                     <ProjectFavicon
                       project={entry.group}
                       fallbackProjects={groupIconFallbacks(entry.group.memberProjects, entry.group)}
                       className="size-4 shrink-0"
+                      defer
                     />
-                  ) : item.value === NO_PROJECT_VALUE ? (
+                  ) : value === NO_PROJECT_VALUE ? (
                     <MessageSquareMoreIcon className="size-4 shrink-0" />
                   ) : (
                     <FolderPlusIcon className="size-4 shrink-0" />
@@ -428,7 +448,7 @@ export function DraftProjectPicker({
                     <ProjectPinButton
                       name={entry.group.displayName}
                       pinned={entry.group.pinned}
-                      shortcutLabel={shortcutLabelForCommand(keybindings, "thread.pin")}
+                      shortcutLabel={pinShortcutLabel}
                       onToggle={() => toggleProjectGroupPin(entry.group)}
                     />
                   ) : null}
@@ -440,7 +460,7 @@ export function DraftProjectPicker({
                 </ComboboxItem>
               );
             }}
-          </ComboboxList>
+          />
         </ComboboxPopup>
       </Combobox>
     </div>

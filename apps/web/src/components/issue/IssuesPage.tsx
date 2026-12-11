@@ -101,7 +101,9 @@ import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/c
 import { SidebarInset, useMobileSidebarSheetMounted } from "~/components/ui/sidebar";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { isElectron } from "~/env";
+import { useActiveCopyReferenceReader } from "~/hooks/useActiveCopyReferenceTarget";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
+import { copyActiveReference } from "~/lib/copyThreadReference";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { cn } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
@@ -547,6 +549,13 @@ export function IssuesPage() {
   const toggleRightPanelMaximized = () => {
     if (rightPanelState.isOpen) setMaximized((value) => !value);
   };
+  const readActiveCopyTarget = useActiveCopyReferenceReader({
+    panelRef: rightPanelRef,
+    fallbackEnvironmentId: panelEnvironmentId,
+    fallbackIssueUrl: panelListEntry?.url ?? null,
+    thread: null,
+  });
+
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
 
   const closeActiveSurfaceFromShortcut = useEffectEvent((repeat: boolean) => {
@@ -556,6 +565,11 @@ export function IssuesPage() {
   const toggleRightPanelFromShortcut = useEffectEvent((repeat: boolean) => {
     if (panelSurface === null) return false;
     if (!repeat) toggleRightPanel();
+  });
+  const copyActiveReferenceFromShortcut = useEffectEvent((repeat: boolean) => {
+    const target = readActiveCopyTarget();
+    if (target === null) return false;
+    if (!repeat) void copyActiveReference(target, { notifySuccess: true });
   });
   const toggleRightPanelMaximizedFromShortcut = useEffectEvent((repeat: boolean) => {
     if (!rightPanelState.isOpen) return false;
@@ -574,6 +588,7 @@ export function IssuesPage() {
           "rightPanel.toggle": ({ repeat }) => toggleRightPanelFromShortcut(repeat),
           "rightPanel.toggleMaximized": ({ repeat }) =>
             toggleRightPanelMaximizedFromShortcut(repeat),
+          "thread.copyReference": ({ repeat }) => copyActiveReferenceFromShortcut(repeat),
         },
         { when: () => !isCommandPaletteOpen(), context: () => panelShortcutContext() },
       ),

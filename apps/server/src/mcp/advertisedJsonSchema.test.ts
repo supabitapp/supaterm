@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { Tool } from "effect/ai";
 
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 
@@ -63,6 +64,30 @@ it("advertises only string enum values, which Gemini requires", () => {
   collect(advertisedJsonSchema(ThemeToolkit.tools.supaterm_theme_set));
 
   expect(enumValues.filter((value) => typeof value !== "string")).toEqual([]);
+});
+
+it("advertises instanceId as a required string wherever an agent picks a model", () => {
+  for (const [tool, key] of [
+    [ProjectToolkit.tools.supaterm_thread_launch, "modelSelection"],
+    [ThreadToolkit.tools.supaterm_thread_configure, "modelSelection"],
+    [ProjectToolkit.tools.supaterm_project_create, "defaultModelSelection"],
+    [ProjectToolkit.tools.supaterm_project_update, "defaultModelSelection"],
+  ] as const) {
+    const schema = advertisedJsonSchema(tool) as { properties: Record<string, unknown> };
+    const selection = schema.properties[key];
+    expect(selection, tool.name).toMatchObject({
+      properties: { instanceId: { type: "string" }, model: { type: "string" } },
+      required: ["instanceId", "model"],
+    });
+    expect(selection, tool.name).not.toHaveProperty("properties.provider");
+
+    const fields: Record<string, Schema.Codec<unknown, unknown>> = tool.parametersSchema.fields;
+    const decode = Schema.decodeUnknownSync(Schema.toCodecJson(fields[key]!));
+    expect(decode({ instanceId: "codex", model: "gpt-6-astra" }), tool.name).toEqual({
+      instanceId: "codex",
+      model: "gpt-6-astra",
+    });
+  }
 });
 
 it("advertises null for supaterm_queue beforeRunId, which moves a queued message to the end", () => {

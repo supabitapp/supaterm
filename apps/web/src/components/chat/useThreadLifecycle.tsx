@@ -308,13 +308,19 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeThreadKey !== null && restoringBranchThreadKeys.has(activeThreadKey);
   const [revealedBranchMismatchKey, setRevealedBranchMismatchKey] = useState<string | null>(null);
   const [, setBranchMismatchDismissTick] = useState(0);
-  const composerHasDraftContent = useComposerDraftStore((store) =>
-    composerDraftHasUserContent(store.getComposerDraft(composerDraftTarget)),
-  );
   const nowMinute = useNowMinute();
   const activeBranchMismatchKey = branchMismatchKey(
     activeThread?.id ?? null,
     localCheckoutBranchMismatch,
+  );
+  const needsDraftContentForMismatch =
+    localCheckoutBranchMismatch !== null &&
+    !isBranchMismatchDismissedForSession(activeBranchMismatchKey) &&
+    revealedBranchMismatchKey !== activeBranchMismatchKey;
+  const composerHasDraftContent = useComposerDraftStore((store) =>
+    needsDraftContentForMismatch
+      ? composerDraftHasUserContent(store.getComposerDraft(composerDraftTarget))
+      : false,
   );
   const showBranchMismatchBanner = shouldShowBranchMismatchBanner({
     hasMismatch: localCheckoutBranchMismatch !== null,

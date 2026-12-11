@@ -3,6 +3,7 @@ import {
   type AuthSessionId,
   AuthStandardClientScopes,
   EnvironmentHttpApi,
+  managedCapabilityDenial,
   type PeerLinkClientPairingCredential,
   type PeerLinkClientPairingInput,
   type PeerLinkClientPairingRequest,
@@ -88,10 +89,14 @@ const makeIssuer = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
   const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
+  const disabled = managedCapabilityDenial(managedPolicy, "linkedEnvironments");
 
   const issue: PeerClientPairingIssuer["Service"]["issue"] = Effect.fn(
     "PeerClientPairingIssuer.issue",
   )(function* (caller, request) {
+    if (disabled !== undefined) {
+      return yield* new PeerClientPairingRefused({ reason: "policy", message: disabled });
+    }
     // A full-access link's agents already run as this machine's user and could run
     // `supaterm auth pairing create` themselves, so minting here adds no power. Any lower link would
     // gain more than it holds, and so would one an administrator's ceiling holds below full access.
@@ -168,6 +173,9 @@ const make = Effect.gen(function* () {
     sessionId: AuthSessionId,
     payload: (clientLabel: string) => PeerLinkClientPairingRequest,
   ) {
+    if (links.disabled !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: links.disabled });
+    }
     const stored = yield* links.get(input.environmentId);
     if (Option.isNone(stored)) {
       return yield* new PeerLinkError({

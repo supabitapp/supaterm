@@ -57,6 +57,11 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
+  "8c98e3bc48894bde": [
+    "Die Richtlinie von ",
+    ["organization"],
+    " erlaubt keine verknüpften Umgebungen."
+  ],
   "d7bdf02787f3c1b2": [
     "Die Richtlinie deiner Organisation erlaubt den Anbieter ",
     ["label"],
@@ -196,6 +201,13 @@
   "8e4409d2062d8f3d": "Dort konnte kein Kopplungscode erstellt werden",
   "123b603bb41f3798": "Verknüpfen fehlgeschlagen",
   "778771cda9fabf61": "einen Rechner",
+  "0f383e3376d7de0b": ["Zugriff auf ", ["target"], " wird geprüft…"],
+  "375a5129f8602c27": [["target"], " ist in dieser App ausgeschaltet."],
+  "99cddd640ca89e9f": "Einschalten, um ohne Kopplungscode zu verknüpfen.",
+  "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
+  "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
+  "60292c791930e468": [["target"], " ist in Supaterm nicht online."],
+  "b6b86f452d3b17ce": "Starte Supaterm dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "3286abe604774ebb": "Wartet auf eine Antwort im ursprünglichen Thread",
   "c2214771bde36125": "Rechner verknüpft",
   "2cf067643b7be5e5": [["target"], " verknüpft"],
@@ -3552,7 +3564,6 @@
   "8596c2ed86e11334": "Ungültige Antwort des Sprachstreams.",
   "f821e2d5a7b9f13b": "Die Sprachverbindung wurde getrennt. Bitte nimm erneut auf.",
   "08a665e9d68c0120": "Verbindung zur Live-Transkription fehlgeschlagen.",
-  "83d4b58f3b272668": "Sprachaufnahmen sind auf fünf Minuten begrenzt.",
   "e5dd1bc7e06d05c5": "Mikrofonaudio konnte nicht gesendet werden.",
   "2aa7bc5b038bc9b2": "Die Live-Transkription konnte nicht abgeschlossen werden.",
   "35bce3e0c031e2f9": "Komprimieren des Kontexts fehlgeschlagen",
@@ -5377,6 +5388,7 @@
   "69643c4709fff61e": [["hours"], " Std. ", ["minutes"], " Min. ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " Std. ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "419f0d628cf40808": "Branch",
   "bbb46141e6b2842e": "ID oder Link",
   "8a8dc67f9810133b": [["name"], " (Setup, bei Erledigt)"],
@@ -9203,6 +9215,8 @@
   "2db0c95613f59c24": "App",
   "5f373b95acbc4eff": "Umgebung wählen",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
+  "9fb5b0ab2b41bf4d": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
   "07c08d8848b6b769": [["size"], " leeren"],
   "3a006fac1ccf309d": "Caches leeren",
   "e71312b4146fa272": "Umgebungs-Caches",
@@ -9536,6 +9550,7 @@
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "65acb2ad23d2a8eb": "Datum",
   "c5e83111413c49b7": "Minuten zwischen Ausführungen",
+  "c582e63ceef6b938": "Gate-Skript (optional)",
   "c1f15438a2629bc7": "Aktiviert",
   "6fd2a4b4beb6fdc4": "Aufgabe aktiviert",
   "bfea440b9c1f4c9d": "Änderungen speichern",
@@ -9557,6 +9572,7 @@
   "c191069dded46bcc": "Diese Umgebung ist getrennt. Verbinde sie erneut, bevor du speicherst.",
   "0e2233fb297f7c07": "Intervalle müssen mindestens 1 Minute betragen. Passe dieses Intervall vor dem Speichern an.",
   "5910fee0e62286fd": "Diese Aufgabe lief bisher mehr als einmal pro Minute. Zum Speichern ist ein Intervall von mindestens 1 Minute nötig.",
+  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
   "831c6136a8c83755": "Die Uhrzeit verwendet die Zeitzone der Umgebung, die von der deines Smartphones abweichen kann.",
   "adae883fd7189da7": "Aufgaben werden geladen…",
   "3c2bc9e956ca3e16": [
@@ -9893,6 +9909,14 @@
   "caa4239f05c2ba2c": "routen",
   "90e1ef609e516583": "verknüpfte umgebungen",
   "a9030c9eba6d00fd": "rechner verknüpfen",
+  "1eeeba74738311e6": "verbrauchte nutzung anzeigen",
+  "c574c9ec59fa6145": "nutzungslimits",
+  "772245fdd12318ab": "nutzungsbalken",
+  "71c594e13438765f": "balkenrichtung",
+  "24c14f913d529100": "verbraucht",
+  "5850f79d2878dffd": "übrig",
+  "60c30249e2f08911": "kontingent",
+  "d3763974939986f2": "prozent",
   "188778c40233720d": "design",
   "43d902dbe42420e5": "dunkler modus",
   "5f26aef235acd5f7": "heller modus",
@@ -9966,7 +9990,6 @@
   "0fc836785113031d": "automatisch-als-fertig-markieren",
   "33e408bae9e1a5dc": "als fertig markieren",
   "fdd539ba2fe4dd04": "zurückstellen",
-  "c574c9ec59fa6145": "nutzungslimits",
   "0fd8b9a4441ca901": "automatisch fortsetzen",
   "4fa5f8de74277060": "thread-verhalten",
   "d2d5df2ec7baf1cd": "thread-titel",
@@ -10226,8 +10249,15 @@
   "3aea27773d2ebc38": "Andere Adresse…",
   "299defa04a3b0fa0": "Verknüpfe einen Rechner, den diese App nicht kennt, über seine https- oder Tailscale-Adresse.",
   "d2a1bf41151c3ed6": "Code einfügen",
+  "ed38905fcb789a13": [
+    "Deine Sitzung auf ",
+    ["targetName"],
+    " kann keine Kopplungscodes erstellen."
+  ],
   "27c5912abdd81aef": "Diesen Link verwenden",
   "b99a1372e730f8ce": "Verknüpfen",
+  "3736b4f57bef5d72": "Einschalten",
+  "1ea17acfdb86b419": "Stattdessen einen Kopplungscode verwenden",
   "f5416717675d12c3": "Verknüpft",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "a5df4321e1820773": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
@@ -10625,17 +10655,16 @@
   "ca39ab0f2a233cb4": "Frag zu „diesem Thread“, ohne etwas hinzuzufügen. Er arbeitet weiter, während du fragst.",
   "d7dcf0b25c358a36": "Nebenchat-Nachricht",
   "41eefa9664feb838": "Eine Nebenfrage stellen",
-  "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
-  "00dc6c25d399e444": "Agent konnte nicht gestoppt werden",
-  "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
-  "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
-  "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],
-  "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
-  "2cbc00fbd0a5f4eb": "Workflow stoppen?",
-  "db2eeccf47a34fa3": "Agent stoppen?",
-  "70bba14fec24ad1c": ["Alle laufenden Agenten in ", ["label"], " werden gestoppt."],
-  "fac83bd7643624dd": [["label"], " stoppen?"],
-  "dbdf2bf688ab29ef": "Stoppen",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " läuft"],
+        "other": [["count"], " laufen"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Vom Anbieter verwalteter Agent. Seine Arbeit erscheint im Transkript.",
   "c7994fc1a287a51f": ["Läuft auf ", ["label"], ". Verbinde dich damit, um den Thread zu öffnen."],
   "80c7d5ba3fa1bc47": "Öffnet den Thread dieses Agenten",
@@ -10680,6 +10709,7 @@
   "13f7bdd4cffdd47c": "Modell nicht verfügbar. Modelleinstellungen öffnen.",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
+  "771962ef67527f6f": "Leertaste zum Übernehmen",
   "c19358bac32e58e8": "Diese Verbindung kann diese Aufgabe nicht steuern. Du kannst deinen Entwurf weiterhin bearbeiten.",
   "9c285087ff3b7120": "Aufgabe bearbeiten",
   "2269639b96d04225": "Aufgabe konnte nicht gestartet werden",
@@ -10980,7 +11010,6 @@
   "59663bc2895bd020": "Thread nicht gefunden",
   "25d88defe97b83fd": "Schalte sie ein, um diesen Thread zu öffnen.",
   "c7e754bdace59255": ["Er wurde vielleicht gelöscht oder ist nicht auf ", ["environment"], "."],
-  "3736b4f57bef5d72": "Einschalten",
   "867fcf71df86d4e0": ["Verbindung zu ", ["environment"], " wird hergestellt"],
   "004a7c346792b455": [["environment"], " nicht erreichbar"],
   "b0ef7fe4b1bf4c1d": "Der Thread wird geöffnet, sobald die Verbindung steht.",
@@ -10996,6 +11025,9 @@
   "6dc6e15aee107fc5": ["Von ", ["origin"]],
   "41205c2f80ac7c09": "Thread konnte nicht fortgesetzt werden",
   "d775066d1e25943a": "Entwurf konnte nicht wiederhergestellt werden",
+  "db2eeccf47a34fa3": "Agent stoppen?",
+  "fac83bd7643624dd": [["label"], " stoppen?"],
+  "dbdf2bf688ab29ef": "Stoppen",
   "aaefb2f83f151149": "Standard",
   "0487e070e5500e83": "Veraltet",
   "d034ec1ac1e1d7ae": "Ausgeblendet",
@@ -11495,6 +11527,14 @@
   "4f605ca23f5b9a99": "Beobachten konnte nicht geändert werden",
   "5559824bac3fd40f": "Nebenchat gestartet",
   "c9f0cc76f4a0bda8": "Er lässt sich über seinen Thread öffnen, sobald er dieses Gerät erreicht.",
+  "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
+  "00dc6c25d399e444": "Agent konnte nicht gestoppt werden",
+  "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
+  "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
+  "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],
+  "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
+  "2cbc00fbd0a5f4eb": "Workflow stoppen?",
+  "70bba14fec24ad1c": ["Alle laufenden Agenten in ", ["label"], " werden gestoppt."],
   "c9be494877701d18": "Worktree-Einrichtung abgebrochen",
   "82be4cf064746ea6": "Worktree-Einrichtung fehlgeschlagen",
   "593ab30020cdb089": "Setup-Skript fehlgeschlagen",
@@ -11579,6 +11619,18 @@
   "552e139c0166cffe": "Im Tempo",
   "e9a32d3bc6c4b17d": "Unter dem Tempo",
   "b6ce3d3b43671157": "Konto",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % verbraucht"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % verbraucht, ",
+    ["timeLeft"],
+    " % des Zeitfensters übrig"
+  ],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -11592,6 +11644,52 @@
     " % des Zeitfensters übrig"
   ],
   "94cdb67e3a37baf6": "Kontodetails anzeigen",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % verbraucht, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " Reset-Guthaben angespart"],
+        "other": [["credits"], " Reset-Guthaben angespart"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % verbraucht, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % verbraucht, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " Reset-Guthaben angespart"],
+        "other": [["credits"], " Reset-Guthaben angespart"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -11644,6 +11742,21 @@
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "fb2fe827fc0ce688": "Angemeldet",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "verbraucht"
+  ],
   "15e5138588b1ae1d": [
     "noch",
     " ",
@@ -11667,6 +11780,13 @@
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
   ],
   "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% verbraucht"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11681,6 +11801,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Gleichmäßiges Tempo: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % sollten jetzt verbraucht sein"
   ],
   "d0c561575b60fb4c": [
     "Gleichmäßiges Tempo: ",

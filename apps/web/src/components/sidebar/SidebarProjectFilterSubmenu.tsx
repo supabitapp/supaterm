@@ -116,7 +116,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
               >
                 <span className="flex items-center gap-2">
                   {project ? (
-                    <ProjectFavicon project={project} className="size-4 shrink-0" />
+                    <ProjectFavicon project={project} className="size-4 shrink-0" defer />
                   ) : (
                     // Menu items pull svgs in by 2px; favicons aren't svgs, so this one opts out to line up.
                     <FolderIcon className="mx-0! size-4 shrink-0" />

@@ -94,6 +94,11 @@ function readDestinationWorkspace(
   );
 }
 
+// The base a new worktree starts from follows the draft to another machine when it exists there.
+function worktreeBase(draft: DraftSessionState) {
+  return draft.envMode === "worktree" && draft.worktreePath === null ? draft.branch : null;
+}
+
 function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) {
   return (
     draft.environmentId !== projectRef.environmentId || draft.projectId !== projectRef.projectId
@@ -219,6 +224,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
   };
+  const readWorktreeBaseStable = useStableCallback(readWorktreeBase);
   const refreshBeforeSend = () => {
     if (
       !automaticEnvironment ||
@@ -354,26 +360,48 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     );
     if (!target?.projectId) return;
     const projectRef = scopeProjectRef(target.environmentId, target.projectId);
+    const base = worktreeBase(draftThread);
     carryFanoutSelections(draftThread, target.environmentId);
     setDraftThreadContext(draftId, {
       projectRef,
       environmentSelection: "auto",
       loadBalancedEnvironmentId: target.environmentId,
+      ...(base === null ? {} : { branch: base }),
     });
     if (changesProject(draftThread, projectRef)) {
       const current = {
         envMode: draftThread.envMode,
         startFromOrigin: draftThread.startFromOrigin,
       };
+      const workspace = readDestinationWorkspace(draftThread, projectRef);
       trackPendingWorkspaceDefault(
         draftId,
         projectRef,
         current,
-        readDestinationWorkspace(draftThread, projectRef).then((workspace) => ({
-          ...current,
-          ...workspace,
-        })),
+        workspace.then((resolved) => ({ ...current, ...resolved })),
       );
+      if (base !== null) {
+        // The base stays only while the destination keeps the draft a worktree and has the branch.
+        void Promise.all([workspace, readWorktreeBaseStable(projectRef, base)]).then(
+          ([resolvedWorkspace, resolvedBase]) => {
+            const latest = getDraftSession(draftId);
+            if (
+              latest?.environmentId !== projectRef.environmentId ||
+              latest.projectId !== projectRef.projectId ||
+              latest.environmentSelection !== "auto" ||
+              latest.worktreePath !== null ||
+              latest.branch !== base
+            )
+              return;
+            const branch =
+              (resolvedWorkspace.envMode ?? draftThread.envMode) !== "worktree"
+                ? null
+                : (resolvedBase ?? base);
+            if (branch !== base)
+              setDraftThreadContext(draftId, { environmentSelection: "auto", branch });
+          },
+        );
+      }
     }
   }, [
     needsLoadBalancing,
@@ -385,6 +413,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     getDraftSession,
     logicalProjectEnvironments,
     setDraftThreadContext,
+    readWorktreeBaseStable,
   ]);
   const onAutoEnvironment = () => {
     if (envLocked || !draftId || sendInFlightRef.current) return;
@@ -407,10 +436,11 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     refreshLoadBalancing(
       logicalProjectEnvironments.map((environment) => environment.environmentId),
     );
+    const draft = getDraftSession(draftId);
     setDraftThreadContext(draftId, {
       environmentSelection: "auto",
       loadBalancedEnvironmentId: null,
-      branch: null,
+      branch: draft ? worktreeBase(draft) : null,
       worktreePath: null,
     });
   };
@@ -484,7 +514,11 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
               request.controller.signal,
               controller.signal,
             );
-      const defaultWorkspace = await workspaceRead.finally(unsubscribe);
+      const base = worktreeBase(draft);
+      const [defaultWorkspace, resolvedBase] = await Promise.all([
+        workspaceRead.finally(unsubscribe),
+        base === null ? null : readWorktreeBase(projectRef, base),
+      ]);
       const currentDraft = readSwitchingDraft();
       if (!currentDraft) return;
       const destination = findDestination(readProjects());
@@ -501,7 +535,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (controller.signal.aborted || destination.workspaceRoot !== workspaceRoot) {
         return retarget(destination, triagePrompt);
       }
-      const workspace =
+      const workspace: Partial<Pick<DraftSessionState, "envMode" | "startFromOrigin">> =
         currentDraft.workspaceExplicit || currentDraft.worktreePath !== null
           ? {}
           : defaultWorkspace;
@@ -512,13 +546,25 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         if (nextPrompt !== prompt) setPrompt(draftId, nextPrompt);
       }
       const moved = changesProject(currentDraft, projectRef);
+      const keptBase =
+        moved &&
+        resolvedBase !== null &&
+        (workspace.envMode ?? currentDraft.envMode) === "worktree" &&
+        worktreeBase(currentDraft) === base
+          ? { branch: resolvedBase }
+          : {};
       carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
           projectRef,
           draftId,
-          { environmentSelection: "manual", loadBalancedEnvironmentId: null, ...workspace },
+          {
+            environmentSelection: "manual",
+            loadBalancedEnvironmentId: null,
+            ...workspace,
+            ...keptBase,
+          },
         );
       } else {
         setDraftThreadContext(draftId, {
@@ -526,6 +572,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
           ...workspace,
+          ...keptBase,
         });
       }
       if (moved) seedDraftModelSelection(draftId, projectRef);

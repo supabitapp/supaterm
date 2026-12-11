@@ -31,6 +31,7 @@ import { SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { toastManager } from "../ui/toast";
 import {
+  deviceHostRemoved,
   groupDeviceHosts,
   updateDeviceHosts,
   type DeviceHostEnvironment,
@@ -66,7 +67,11 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     hosts: environment.serverConfig?.settings.deviceHosts ?? [],
   }));
   const groupedHosts = groupDeviceHosts(hostEnvironments);
-  const save = async (host: SshDeviceHostConfig, remove = false, original = host) => {
+  const save = async (
+    host: SshDeviceHostConfig,
+    remove = false,
+    original?: SshDeviceHostConfig,
+  ) => {
     if (!props.environmentId || projectScope) return;
     setBusy(true);
     const results = await Promise.allSettled(
@@ -203,9 +208,20 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
                 key={editing.id}
                 host={editing}
                 isNew={originalHost === null}
+                removed={
+                  originalHost !== null &&
+                  deviceHostRemoved(
+                    connectedEnvironments.flatMap((environment) =>
+                      environment.serverConfig
+                        ? [environment.serverConfig.settings.deviceHosts]
+                        : [],
+                    ),
+                    originalHost,
+                  )
+                }
                 targets={targets}
                 busy={busy}
-                onSave={(host) => void save(host, false, originalHost ?? host)}
+                onSave={(host) => void save(host, false, originalHost ?? undefined)}
                 onClose={() => setEditing(null)}
               />
             ) : null}

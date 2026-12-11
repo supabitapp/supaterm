@@ -15,7 +15,11 @@ import {
 import { isLocalLoopbackHost, isTailnetHost } from "@supaterm/shared/hostClassification";
 import * as Option from "effect/Option";
 
-import type { EnvironmentPresentation } from "./connection/presentation.ts";
+import {
+  connectionErrorText,
+  type EnvironmentConnectionPresentation,
+  type EnvironmentPresentation,
+} from "./connection/presentation.ts";
 import { errorDisplayMessage } from "./errors/translatable.ts";
 import { connectionRouteKind, connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
 import { mFallback, msg } from "gt-i18n";
@@ -24,16 +28,18 @@ import type { M } from "gt-i18n";
 export type LinkRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "link_request" }>;
 
 /**
- * Whether an environment supports links to the user's other machines. Older servers also gate
- * them behind a switch; current ones always report it on.
+ * Whether an environment supports links to the user's other machines and no managed policy turns
+ * them off. Older servers also gate them behind a switch; current ones always report it on.
  */
 export const supportsPeerLinks = (
-  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+  config: Pick<ServerConfig, "environment" | "settings" | "managedPolicy"> | null | undefined,
 ): boolean =>
-  config?.environment.capabilities.peerLinks === true && config.settings.linkedEnvironmentsEnabled;
+  config?.environment.capabilities.peerLinks === true &&
+  config.settings.linkedEnvironmentsEnabled &&
+  config.managedPolicy?.limits?.linkedEnvironments !== false;
 
 export const supportsThreadHandoff = (
-  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+  config: Pick<ServerConfig, "environment" | "settings" | "managedPolicy"> | null | undefined,
 ): boolean => config?.environment.capabilities.threadImport === true && supportsPeerLinks(config);
 
 /** Whether an environment can get a pairing code for a new link from a machine it links to. */
@@ -123,6 +129,11 @@ export interface LinkableMachine {
   readonly connected: boolean;
   /** Whether the thread's environment already has a link to it. */
   readonly linked: boolean;
+  /** This client's saved connection to it; null when it has none (Supaterm Connect only, link-through). */
+  readonly saved: {
+    readonly enabled: boolean;
+    readonly connection: EnvironmentConnectionPresentation;
+  } | null;
   /**
    * Where the client knows it answers and a server may link it, most preferred first: the
    * addresses it reports, then its saved routes, its Encrypted Relay address among them. The
@@ -195,6 +206,7 @@ export function linkableMachine(
     machine: resolveEnvironmentMachineKind(environment.serverConfig),
     connected: environment.connection.phase === "connected",
     linked,
+    saved: { enabled: environment.entry.enabled, connection: environment.connection },
     urls: [...new Set([...reported, ...saved])].filter(isLinkableUrl),
     ...(relayUrl === undefined ? {} : { relayUrl }),
   };
@@ -328,6 +340,132 @@ export function linkRequestTarget(
     ...(machine?.relayUrl === undefined ? {} : { relayUrl: machine.relayUrl }),
     linked: machine?.linked ?? false,
   };
+}
+
+/** Whether this client's session on a machine may create pairing codes there. */
+export type LinkMintAccess = "granted" | "denied" | "pending";
+
+/**
+ * How a link gets its pairing code. `mint`: this client creates it. `checking`: connected, still
+ * asking the machine what this session may do. `unavailable`: a saved machine this client is not
+ * connected to, so it cannot create one yet. `manual`: the user pastes one.
+ */
+export type LinkPairing =
+  | { readonly kind: "mint" }
+  | { readonly kind: "checking" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: "disabled" | "connecting" | "failed" | "offline";
+    }
+  | { readonly kind: "manual"; readonly denied: boolean };
+
+/** What decides how a link gets its pairing code. */
+export interface LinkPairingInput {
+  /** The picked machine, or undefined for an address or a machine not in the list. */
+  readonly machine: Pick<LinkableMachine, "saved"> | undefined;
+  readonly needsAddress: boolean;
+  readonly prepared: boolean;
+  readonly access: LinkMintAccess;
+  /** Creating a code failed while connected; ignored while the machine is unavailable. */
+  readonly mintFailed: boolean;
+  /** A code is typed for this target. */
+  readonly pasted: boolean;
+  /** The user asked to paste a code for this target. */
+  readonly pasteChosen: boolean;
+}
+
+/**
+ * Codes are created only on a saved machine at this client's own addresses: anything can
+ * answer as that machine at an address typed in, so that one gets a code the user fetched.
+ * A code typed for the target is always used; asking to paste one counts only until minting can.
+ */
+export function linkPairing(input: LinkPairingInput): LinkPairing {
+  const pairing = automaticPairing(input);
+  return pairing.kind !== "manual" &&
+    (input.pasted || (input.pasteChosen && pairing.kind !== "mint"))
+    ? { kind: "manual", denied: false }
+    : pairing;
+}
+
+/**
+ * The choices a link dialog drops as its saved machine comes and goes: a failed code once the
+ * machine is unavailable, so it tries again once back, and a choice to paste once codes can be
+ * created again, so a later outage offers Reconnect.
+ */
+export function staleLinkChoices(input: LinkPairingInput): {
+  readonly mintFailed: boolean;
+  readonly pasteChosen: boolean;
+} {
+  const pairing = automaticPairing(input);
+  return {
+    mintFailed: input.mintFailed && pairing.kind === "unavailable",
+    pasteChosen: input.pasteChosen && pairing.kind === "mint",
+  };
+}
+
+// A saved machine's outage shows even without an address for it; once connected, a typed
+// address still gets a pasted code.
+const automaticPairing = (input: LinkPairingInput): LinkPairing => {
+  const saved = input.machine?.saved ?? null;
+  if (saved === null) return { kind: "manual", denied: false };
+  if (!saved.enabled) return { kind: "unavailable", reason: "disabled" };
+  const { connection } = saved;
+  if (connection.phase !== "connected") {
+    return {
+      kind: "unavailable",
+      reason:
+        connection.phase === "connecting"
+          ? "connecting"
+          : connection.phase === "error" || connection.phase === "unsupported"
+            ? "failed"
+            : "offline",
+    };
+  }
+  if (input.needsAddress || input.mintFailed) return { kind: "manual", denied: false };
+  if (!input.prepared || input.access === "pending") return { kind: "checking" };
+  return input.access === "granted" ? { kind: "mint" } : { kind: "manual", denied: true };
+};
+
+/** What a link dialog says about a saved machine it cannot create a code on yet. */
+export function linkPairingNotice(
+  pairing: Extract<LinkPairing, { kind: "checking" | "unavailable" }>,
+  machine: Pick<LinkableMachine, "label" | "saved">,
+  resolve: M = mFallback,
+): { readonly title: string; readonly detail: string | null; readonly reconnect: boolean } {
+  const target = machine.label;
+  const error =
+    machine.saved === null ? null : connectionErrorText(machine.saved.connection, resolve);
+  if (pairing.kind === "checking") {
+    return {
+      title: resolve(msg`Checking access on ${{ target }}…`),
+      detail: null,
+      reconnect: false,
+    };
+  }
+  switch (pairing.reason) {
+    case "disabled":
+      return {
+        title: resolve(msg`${{ target }} is turned off in this app.`),
+        detail: resolve(msg("Turn it on to link without a pairing code.")),
+        reconnect: true,
+      };
+    case "connecting":
+      return { title: resolve(msg`Connecting to ${{ target }}…`), detail: null, reconnect: false };
+    case "failed":
+      return {
+        title: resolve(msg`Could not connect to ${{ target }}.`),
+        detail: error,
+        reconnect: true,
+      };
+    case "offline":
+      return {
+        title: resolve(msg`${{ target }} is not online in Supaterm.`),
+        detail: resolve(
+          msg("Start Supaterm there, then reconnect to link without a pairing code."),
+        ),
+        reconnect: true,
+      };
+  }
 }
 
 /** What a link request card shows: the actions while pending, otherwise a one-line outcome. */

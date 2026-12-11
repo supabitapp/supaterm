@@ -189,7 +189,7 @@ export interface BitbucketPullRequest {
   readonly reviews: ReadonlyArray<PullRequestComment>;
 }
 
-function toActor(raw: Schema.Schema.Type<typeof RawUserSchema> | null | undefined) {
+function toActor(raw: typeof RawUserSchema.Type | null | undefined) {
   const login = trimmed(raw?.nickname) ?? trimmed(raw?.display_name);
   return login === null
     ? null
@@ -200,7 +200,7 @@ function toActor(raw: Schema.Schema.Type<typeof RawUserSchema> | null | undefine
       };
 }
 
-function toState(raw: Schema.Schema.Type<typeof RawPullRequestSchema>): PullRequestState {
+function toState(raw: typeof RawPullRequestSchema.Type): PullRequestState {
   switch (raw.state?.trim().toUpperCase()) {
     case "MERGED":
       return "merged";
@@ -227,9 +227,7 @@ function toBuildStatus(value: string | null | undefined): PullRequestCheckStatus
   }
 }
 
-function toReviews(
-  raw: Schema.Schema.Type<typeof RawPullRequestSchema>,
-): ReadonlyArray<PullRequestComment> {
+function toReviews(raw: typeof RawPullRequestSchema.Type): ReadonlyArray<PullRequestComment> {
   return (raw.participants ?? []).flatMap((participant): ReadonlyArray<PullRequestComment> => {
     const author = toActor(participant.user);
     const votedAt = trimmed(participant.participated_on);
@@ -251,7 +249,7 @@ function toReviews(
   });
 }
 
-function toPullRequest(raw: Schema.Schema.Type<typeof RawPullRequestSchema>): BitbucketPullRequest {
+function toPullRequest(raw: typeof RawPullRequestSchema.Type): BitbucketPullRequest {
   const reviewers = (raw.reviewers ?? []).flatMap((reviewer) => {
     const actor = toActor(reviewer);
     return actor === null ? [] : [actor];
@@ -383,7 +381,7 @@ export function decodeWorkspaceMembersJson(
   return Result.succeed({ items, next: trimmed(decoded.success.next) });
 }
 
-export type BitbucketRawComment = Schema.Schema.Type<typeof RawCommentSchema>;
+export type BitbucketRawComment = typeof RawCommentSchema.Type;
 
 export interface BitbucketComments {
   readonly comments: ReadonlyArray<PullRequestComment>;
@@ -399,7 +397,7 @@ export function buildReviewThreads(
   comments: ReadonlyArray<BitbucketRawComment>,
 ): ReadonlyArray<PullRequestReviewThread> {
   const byId = new Map(comments.map((comment) => [comment.id, comment]));
-  const rootOf = (comment: Schema.Schema.Type<typeof RawCommentSchema>) => {
+  const rootOf = (comment: typeof RawCommentSchema.Type) => {
     let current = comment;
     for (let step = 0; step < byId.size; step += 1) {
       const parent = current.parent === null ? undefined : byId.get(current.parent?.id ?? -1);
@@ -410,7 +408,7 @@ export function buildReviewThreads(
   };
 
   const threads = new Map<number, PullRequestReviewThread>();
-  const replies = new Map<number, Array<Schema.Schema.Type<typeof RawCommentSchema>>>();
+  const replies = new Map<number, Array<typeof RawCommentSchema.Type>>();
   for (const comment of comments) {
     const root = rootOf(comment);
     const inline = root.inline;

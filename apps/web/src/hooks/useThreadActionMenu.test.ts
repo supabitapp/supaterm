@@ -35,7 +35,9 @@ function recordEffect(action: string) {
   state.completed.resolve();
 }
 
-vi.mock("../components/customSnoozeDialogStore", () => ({ requestCustomSnooze: vi.fn() }));
+vi.mock("../components/customSnoozeDialogStore", () => ({
+  requestCustomSnooze: async () => ({ snoozedUntil: "2099-01-02T00:00:00Z" }),
+}));
 vi.mock("../components/ThreadGroupDialog", () => ({
   joinableGroups: () => [],
   openThreadGroupDialog: vi.fn(),
@@ -120,6 +122,8 @@ vi.mock("../components/Sidebar.snooze", () => ({
   resolveSnoozePresets: () => [
     { id: "hour", label: "In 1 hour", whenLabel: "3 PM", snoozedUntil: "2099-01-01T00:00:00Z" },
   ],
+  pickSnoozePreset: (presets: ReadonlyArray<{ readonly id: string }>, id: string) =>
+    presets.find((preset) => preset.id === id),
   snoozeWakeDescription: () => "later",
 }));
 vi.mock("./useCopyToClipboard", () => ({
@@ -162,6 +166,7 @@ vi.mock("./useThreadActions", () => ({
     ),
 }));
 
+import { registerMarkDoneAndAdvance, registerSnoozeAndAdvance } from "../markDoneAndAdvance";
 import { useThreadActionMenu } from "./useThreadActionMenu";
 
 const target = {
@@ -203,5 +208,61 @@ describe("thread menu copy", () => {
     createMenu().openMenu(position);
     await state.completed.promise;
     expect(state.effects).toEqual(["copy:/secondary"]);
+  });
+});
+
+describe("thread menu mark done", () => {
+  it("marks done through the sidebar so it can move to the next thread", async () => {
+    state.granted.add("secondary");
+    const markedDone: unknown[] = [];
+    const unregister = registerMarkDoneAndAdvance((threadRef) => {
+      markedDone.push(threadRef);
+      recordEffect("mark-done-and-advance");
+    });
+    state.show.mockResolvedValue("mark-done");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    unregister();
+    expect(state.effects).toEqual(["mark-done-and-advance"]);
+    expect(markedDone).toEqual([target]);
+  });
+
+  it("marks done in place when no sidebar is mounted", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("mark-done");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.effects).toEqual(["markThreadDone"]);
+  });
+});
+
+describe("thread menu snooze", () => {
+  it.each([
+    ["snooze:hour", "2099-01-01T00:00:00Z"],
+    ["snooze:custom", "2099-01-02T00:00:00Z"],
+  ] as const)(
+    "%s snoozes through the sidebar so it can move to the next thread",
+    async (action, snoozedUntil) => {
+      state.granted.add("secondary");
+      const snoozed: unknown[] = [];
+      const unregister = registerSnoozeAndAdvance((threadRef, choice) => {
+        snoozed.push([threadRef, choice.snoozedUntil]);
+        recordEffect("snooze-and-advance");
+      });
+      state.show.mockResolvedValue(action);
+      createMenu().openMenu(position);
+      await state.completed.promise;
+      unregister();
+      expect(state.effects).toEqual(["snooze-and-advance"]);
+      expect(snoozed).toEqual([[target, snoozedUntil]]);
+    },
+  );
+
+  it("snoozes in place when no sidebar is mounted", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("snooze:hour");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.effects).toEqual(["snoozeThread"]);
   });
 });

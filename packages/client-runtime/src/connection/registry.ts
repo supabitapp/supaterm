@@ -939,50 +939,48 @@ export const make = Effect.gen(function* () {
   const removeLocked = Effect.fn("EnvironmentRegistry.removeLocked")(function* (
     environmentId: EnvironmentId,
   ) {
-    return yield* Effect.gen(function* () {
-      if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
-        return yield* new PlatformEnvironmentRemovalError({
-          environmentId,
-        });
-      }
-      const entry = yield* getEntry(environmentId);
-      yield* pullRequestRoutingPermissions.forget(environmentId);
-      yield* registrations.remove(entry.target);
-      yield* Ref.update(persistedEnvironmentIds, (current) => {
-        const next = new Set(current);
-        next.delete(environmentId);
-        return next;
+    if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
+      return yield* new PlatformEnvironmentRemovalError({
+        environmentId,
       });
-      yield* Ref.update(pinnedEnvironmentIds, (current) => {
-        if (!current.has(environmentId)) return current;
-        const next = new Set(current);
-        next.delete(environmentId);
-        return next;
-      });
-      yield* closeServiceScope(environmentId);
-      yield* SubscriptionRef.update(entries, (current) => {
-        const next = new Map(current);
-        next.delete(environmentId);
-        return next;
-      });
-      yield* Effect.all(
-        [
-          cache.clear(environmentId).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Could not clear cached environment data after removal.", {
-                environmentId,
-                error,
-              }),
-            ),
-          ),
-          ownedDataCleanup.clear(environmentId),
-        ],
-        { concurrency: "unbounded", discard: true },
-      );
-
-      for (const route of connectionRoutes(entry))
-        yield* releaseRouteTransports(route, environmentId);
+    }
+    const entry = yield* getEntry(environmentId);
+    yield* pullRequestRoutingPermissions.forget(environmentId);
+    yield* registrations.remove(entry.target);
+    yield* Ref.update(persistedEnvironmentIds, (current) => {
+      const next = new Set(current);
+      next.delete(environmentId);
+      return next;
     });
+    yield* Ref.update(pinnedEnvironmentIds, (current) => {
+      if (!current.has(environmentId)) return current;
+      const next = new Set(current);
+      next.delete(environmentId);
+      return next;
+    });
+    yield* SubscriptionRef.update(entries, (current) => {
+      const next = new Map(current);
+      next.delete(environmentId);
+      return next;
+    });
+    yield* closeServiceScope(environmentId);
+    yield* Effect.all(
+      [
+        cache.clear(environmentId).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("Could not clear cached environment data after removal.", {
+              environmentId,
+              error,
+            }),
+          ),
+        ),
+        ownedDataCleanup.clear(environmentId),
+      ],
+      { concurrency: "unbounded", discard: true },
+    );
+
+    for (const route of connectionRoutes(entry))
+      yield* releaseRouteTransports(route, environmentId);
   });
 
   const remove = Effect.fn("EnvironmentRegistry.remove")(function* (environmentId: EnvironmentId) {

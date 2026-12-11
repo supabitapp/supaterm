@@ -11,8 +11,11 @@ import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
+  type LinkPairingInput,
   linkLabels,
+  linkPairing,
   linkRequestFailureMessage,
+  staleLinkChoices,
 } from "@supaterm/client-runtime/link-request";
 import {
   AuthAccessReadScope,
@@ -49,6 +52,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
+  useEnvironmentScopeDenied,
   usePreparedConnection,
 } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -71,7 +75,7 @@ import { cn } from "../../lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { LinkAccessPicker } from "./LinkAccessPicker";
-import { LinkAddressWarning, LinkMachineSelect } from "./LinkMachineSelect";
+import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMachineSelect";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -373,6 +377,7 @@ export function LinkEnvironmentDialog({
               connected: false,
               ...(route.relayUrl === undefined ? {} : { relayUrl: route.relayUrl }),
               linked: false,
+              saved: null,
               urls: route.urls,
             },
           ],
@@ -380,7 +385,10 @@ export function LinkEnvironmentDialog({
   ];
   const [choice, setChoice] = useState<string | null>(prefill?.choice ?? null);
   const [address, setAddress] = useState(prefill?.address ?? "");
-  const [pairingCode, setPairingCode] = useState("");
+  // Kept with the target it was pasted for, so it never goes to another machine or address.
+  const [pasted, setPasted] = useState({ key: "", code: "" });
+  // The target the user chose to paste a code for while this app could not create one.
+  const [manualFor, setManualFor] = useState<string | null>(null);
   const [access, setAccess] = useState<AuthMcpClientAccess>("approval-required");
   const [busy, setBusy] = useState(false);
   const [mintFailed, setMintFailed] = useState<ReadonlySet<EnvironmentId>>(new Set());
@@ -406,17 +414,36 @@ export function LinkEnvironmentDialog({
   const prefilledExpected = prefilledAddress ? (prefill?.expected ?? null) : null;
   const machine = machines.find((candidate) => candidate.environmentId === selected) ?? null;
   const targetId = machine?.environmentId ?? null;
-  const connected = usePreparedConnection(targetId);
+  const prepared = usePreparedConnection(targetId);
   const mayMint = useEnvironmentScope(targetId, AuthAccessWriteScope);
+  const mintDenied = useEnvironmentScopeDenied(targetId, AuthAccessWriteScope);
+  // A picked machine that left the list has no address here either.
   const needsAddress = selected !== null && (machine === null || machine.urls.length === 0);
-  const canMint =
-    targetId !== null &&
-    !needsAddress &&
-    Option.isSome(connected) &&
-    mayMint &&
-    !mintFailed.has(targetId);
-  const throughCandidate =
-    prefilledThrough ?? (targetId === null || canMint ? null : (routes.get(targetId) ?? null));
+  const targetKey = `${selected ?? ""}\n${needsAddress ? address.trim() : ""}`;
+  const pairingCode = pasted.key === targetKey ? pasted.code : "";
+  const failedHere = targetId !== null && mintFailed.has(targetId);
+  const pairingInput = {
+    machine: machine ?? undefined,
+    needsAddress,
+    prepared: Option.isSome(prepared),
+    access: mayMint ? "granted" : mintDenied ? "denied" : "pending",
+    mintFailed: failedHere,
+    pasted: pairingCode.trim().length > 0,
+    pasteChosen: manualFor === targetKey,
+  } satisfies LinkPairingInput;
+  const pairing = linkPairing(pairingInput);
+  // Dropped during render, keyed off the machine's own state rather than the form shown.
+  const stale = staleLinkChoices(pairingInput);
+  if (stale.mintFailed) {
+    setMintFailed((failed) => new Set([...failed].filter((id) => id !== targetId)));
+  }
+  if (stale.pasteChosen) setManualFor(null);
+  const canMint = pairing.kind === "mint";
+  // Minting with this client's own session there comes first: it needs no third machine. A pasted
+  // code wins over a route, even one that shows up after the paste.
+  const throughCandidate = pairingInput.pasted
+    ? null
+    : (prefilledThrough ?? (targetId === null || canMint ? null : (routes.get(targetId) ?? null)));
   const via = useEnvironment(throughCandidate?.viaEnvironmentId ?? null);
   const mayPairThrough = useAtomValue(
     peerLinkEnvironment.pairLink.permissionAtom(
@@ -433,6 +460,10 @@ export function LinkEnvironmentDialog({
     !throughFailed.has(throughCandidate.environmentId)
       ? throughCandidate
       : null;
+  const waiting =
+    through === null && (pairing.kind === "checking" || pairing.kind === "unavailable")
+      ? pairing
+      : null;
   const linkBack = useLinkBackOffers(environmentId, targetId === null ? [] : [targetId], open);
   const backOffer = linkBack.offerFor(targetId);
   const ready =
@@ -445,7 +476,8 @@ export function LinkEnvironmentDialog({
     if (!next) {
       setChoice(prefill?.choice ?? null);
       setAddress(prefill?.address ?? "");
-      setPairingCode("");
+      setPasted({ key: "", code: "" });
+      setManualFor(null);
       setAccess("approval-required");
       setMintFailed(new Set());
       setThroughFailed(new Set());
@@ -668,14 +700,22 @@ export function LinkEnvironmentDialog({
             {needsAddress && through === null && address.trim() ? (
               <LinkAddressWarning address={address} />
             ) : null}
-            {selected === null || canMint || through !== null ? null : (
+            {selected === null || canMint || through !== null ? null : waiting !== null &&
+              machine !== null ? (
+              <LinkPairingWait
+                machine={machine}
+                pairing={waiting}
+                disabled={busy}
+                onUseCode={() => setManualFor(targetKey)}
+              />
+            ) : (
               <label className="block space-y-1.5">
                 <span className="block text-xs font-medium text-foreground">
                   <T>Pairing code</T>
                 </span>
                 <Input
                   value={pairingCode}
-                  onChange={(event) => setPairingCode(event.target.value)}
+                  onChange={(event) => setPasted({ key: targetKey, code: event.target.value })}
                   placeholder={
                     machine === null
                       ? gt`From Sharing & access there, or supaterm pair`
@@ -686,6 +726,13 @@ export function LinkEnvironmentDialog({
                   nativeInput
                   spellCheck={false}
                 />
+                {machine !== null && pairing.kind === "manual" && pairing.denied ? (
+                  <span className="block text-xs text-muted-foreground">
+                    <T>
+                      Your session on <Var>{machine.label}</Var> cannot create pairing codes.
+                    </T>
+                  </span>
+                ) : null}
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>

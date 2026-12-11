@@ -225,6 +225,15 @@ export function resolveWorktreeBaseBranch(input: {
   return (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.current))?.name ?? null;
 }
 
+/** A remote base resolves on any machine, so it keeps Auto balance. Any other branch exists only
+ * on this machine and pins it. */
+export function resolveEnvironmentSelectionAfterBranchChange(input: {
+  remoteBase: boolean;
+  current: "auto" | "manual" | undefined;
+}): "auto" | "manual" {
+  return input.remoteBase ? (input.current ?? "auto") : "manual";
+}
+
 export function resolveBranchToolbarValue(input: {
   envMode: EnvMode;
   activeWorktreePath: string | null;

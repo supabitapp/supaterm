@@ -220,11 +220,16 @@ const CLEARED_TABLES: ReadonlyArray<string> = [
 
 const PROVIDER_SESSIONS_TABLE = "orchestration_v2_projection_provider_sessions";
 
-// Done threads stay: they are most of real history, and the UI shows them.
-const rootIsVisible = (sql: SqlClient.SqlClient) => sql`
-  root.deleted_at IS NULL
-  AND json_extract(root.payload_json, '$.deletedAt') IS NULL
-  AND json_extract(root.payload_json, '$.archivedAt') IS NULL`;
+// Done threads stay: they are most of real history, and the UI shows them. A fork stays listed
+// when its source is archived, so a family is visible while any listed member is (matching
+// isListedThreadLineage: subagents, side chats and workflow steps are never listed).
+const memberIsVisible = (sql: SqlClient.SqlClient) => sql`
+  member.deleted_at IS NULL
+  AND json_extract(member.payload_json, '$.deletedAt') IS NULL
+  AND json_extract(member.payload_json, '$.archivedAt') IS NULL
+  AND json_extract(member.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
+  AND json_extract(member.payload_json, '$.lineage.sideChat') IS NOT 1
+  AND json_extract(member.payload_json, '$.lineage.workflowStep') IS NOT 1`;
 
 /**
  * Build the snapshot from this checkout's schema, then copy the visible
@@ -259,7 +264,10 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
           SELECT family.thread_id FROM src.orchestration_v2_projection_threads family
           JOIN src.orchestration_v2_projection_threads root ON root.thread_id =
             COALESCE(json_extract(family.payload_json, '$.lineage.rootThreadId'), family.thread_id)
-          WHERE ${rootIsVisible(sql)}`;
+          WHERE root.thread_id IN (
+            SELECT COALESCE(json_extract(member.payload_json, '$.lineage.rootThreadId'), member.thread_id)
+            FROM src.orchestration_v2_projection_threads member
+            WHERE ${memberIsVisible(sql)})`;
       }
       for (const name of tables) {
         const columns = yield* sql<{ name: string; notnull: number }>`
@@ -444,7 +452,10 @@ const pruneSnapshot = Effect.fn("pruneDevDbSnapshot")(function* (input: RunMigra
     SELECT f.root_id, root.project_id, MAX(f.updated_at) AS updated_at, COUNT(*) AS size
     FROM thread_families f
     JOIN orchestration_v2_projection_threads root ON root.thread_id = f.root_id
-    WHERE ${rootIsVisible(sql)}
+    WHERE f.root_id IN (
+      SELECT visible.root_id FROM thread_families visible
+      JOIN orchestration_v2_projection_threads member ON member.thread_id = visible.thread_id
+      WHERE ${memberIsVisible(sql)})
     GROUP BY f.root_id, root.project_id
     HAVING SUM(f.thread_id IN (SELECT thread_id FROM live_threads)) = 0`;
 

@@ -1,5 +1,6 @@
 import { collectComposerContextReferences } from "./composerContextReferences.ts";
 import { collectComposerMentionTokens, FILE_LINK_TRAILING_CHARS } from "./composerMentionTokens.ts";
+import { SCRIPT_PUNCTUATION } from "./markdownLinks.ts";
 import { markdownMathRanges } from "./markdownMath.ts";
 
 export type ComposerInlineToken =
@@ -22,12 +23,25 @@ export interface CollectComposerInlineTokensOptions {
   readonly preserveTrailingFrom?: ReadonlyArray<ComposerInlineToken>;
 }
 
-const SKILL_MENTION_SOURCE =
-  /(^|\s)\p{Sc}(?![0-9][0-9_]*(?:[kKmMbBtT]|[eE][0-9]+)?(?:\s|$))(?=[a-zA-Z0-9:_-]*[a-zA-Z])([a-zA-Z0-9][a-zA-Z0-9:_-]*)/u
-    .source;
-const SKILL_TOKEN_REGEX = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s)`, "gu");
-export const SKILL_MENTION_PATTERN = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s|$)`, "gu");
-const TRAILING_TOKEN_DELIMITER_REGEX = new RegExp(`^[${FILE_LINK_TRAILING_CHARS}]*$`);
+export const SKILL_TRAILING_PUNCTUATION = `*~.,;:!?…)]}"'’”»`;
+const SKILL_TRAILING_END = String.raw`\s|$|${SCRIPT_PUNCTUATION.source}`;
+export const SKILL_TRAILING_BOUNDARY = String.raw`(?=${SKILL_TRAILING_END}|[${SKILL_TRAILING_PUNCTUATION.replace("]", "\\]")}]+(?=${SKILL_TRAILING_END}))`;
+// Bold, italic and strikethrough markers may wrap a skill (`**$review**`), as they do a file link.
+const SKILL_MENTION_SOURCE = String.raw`((?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}(?![0-9][0-9_]*(?:[kK]|[mMbBtT]n?|[eE][0-9]+)?(?![a-zA-Z0-9_-]|:[a-zA-Z0-9_-]))(?=[a-zA-Z0-9:_-]*[a-zA-Z])([a-zA-Z0-9][a-zA-Z0-9_-]*(?::[a-zA-Z0-9_-]+)*)`;
+// Keep bare `$name` and `$name:` unchipped at end-of-input while typing.
+const SKILL_TOKEN_REGEX = new RegExp(
+  `${SKILL_MENTION_SOURCE}(?!(?::)?$)${SKILL_TRAILING_BOUNDARY}`,
+  "gu",
+);
+export const SKILL_MENTION_PATTERN = new RegExp(
+  `${SKILL_MENTION_SOURCE}${SKILL_TRAILING_BOUNDARY}`,
+  "gu",
+);
+// One class, disjoint from SCRIPT_PUNCTUATION, so the repetition cannot backtrack exponentially.
+const TRAILING_TOKEN_DELIMITER_REGEX = new RegExp(
+  `^(?:[${FILE_LINK_TRAILING_CHARS}]|${SCRIPT_PUNCTUATION.source})*$`,
+  "u",
+);
 
 /**
  * Formulas in composer text, ignoring `$` and `\[` inside file links such as `posts.$postId.tsx`
@@ -47,7 +61,15 @@ export function composerMathRanges(
   for (const { start, end } of links) {
     masked = masked.slice(0, start) + "x".repeat(end - start) + masked.slice(end);
   }
-  return markdownMathRanges(masked).map(({ start, end }) => ({
+  // A `$` after emphasis markers opens a skill (`*$review*`), so a formula closing on it is prose.
+  const markedSkills = new Set(
+    [...text.matchAll(SKILL_TOKEN_REGEX)].flatMap((match) => {
+      const prefix = match[1] ?? "";
+      return /[*~]$/.test(prefix) ? [match.index + prefix.length] : [];
+    }),
+  );
+  const ranges = markdownMathRanges(masked).filter(({ end }) => !markedSkills.has(end - 1));
+  return ranges.map(({ start, end }) => ({
     start,
     end,
     source: text.slice(start, end),

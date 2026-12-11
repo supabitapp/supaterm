@@ -1,14 +1,16 @@
 import type { MessageId, ThreadPinnedMessage } from "@supaterm/contracts";
 import {
   assistantCitationsToPlainText,
+  collectAssistantCitations,
   splitsSurrogatePair,
 } from "@supaterm/shared/assistantCitations";
+import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
-import type { Nodes } from "mdast";
+import type { Blockquote, Nodes } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -111,6 +113,17 @@ const INLINE_PARENT_TYPES = new Set<Nodes["type"]>([
   "linkReference",
 ]);
 
+function stripGithubAlertMarker(blockquote: Blockquote): void {
+  const first = blockquote.children[0];
+  if (first?.type !== "paragraph") return;
+  const opening = first.children[0];
+  if (opening?.type !== "text") return;
+  const alert = GITHUB_ALERT_MARKER.exec(opening.value);
+  if (alert && (/[\r\n]$/.test(alert[0]) || first.children.length === 1)) {
+    opening.value = opening.value.slice(alert[0].length);
+  }
+}
+
 function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): string {
   if (node.type === "html") {
     if (options?.escapeHtml) return node.value;
@@ -130,6 +143,7 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
   if (!("children" in node)) return "";
   // Footnote markers and the footnote list are not part of the message's prose.
   if (node.type === "footnoteDefinition") return "";
+  if (node.type === "blockquote") stripGithubAlertMarker(node);
   const separator = INLINE_PARENT_TYPES.has(node.type) ? "" : " ";
   const text = node.children.map((child) => markdownNodeText(child, options)).join(separator);
   // A thread autolink's only text is its URL.
@@ -158,6 +172,23 @@ function markdownMinimapPreview(
   return compact.length > 0 ? compact : null;
 }
 
+// Quote and chip text is literal, so Markdown sees each as a character the message lacks.
+function userMessagePreview(text: string) {
+  const hidden = new Map<string, string>();
+  let code = 0xe000;
+  const hide = (literal: string) => {
+    while (text.includes(String.fromCharCode(code))) code += 1;
+    hidden.set(String.fromCharCode(code), literal.replace(/\s+/g, " ").trim());
+    return String.fromCharCode(code++);
+  };
+  let markdown = replaceComposerContextReferences(text, (reference) => hide(reference.label));
+  for (const { source } of collectAssistantCitations(markdown))
+    markdown = markdown.replace(source, () => hide(assistantCitationsToPlainText(source)));
+  const preview = markdownMinimapPreview(markdown, { escapeHtml: true, singleTilde: false });
+  const line = preview?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token);
+  return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;
+}
+
 export function resolveTimelineMinimapPreview(
   item: TimelineMinimapItem | null,
 ): TimelineMinimapItem | null {
@@ -165,16 +196,7 @@ export function resolveTimelineMinimapPreview(
     ? null
     : {
         ...item,
-        // Before markdown parsing, which would reduce a citation link to "Assistant quote".
-        userText: markdownMinimapPreview(
-          item.userText === null
-            ? null
-            : assistantCitationsToPlainText(
-                replaceComposerContextReferences(item.userText, (reference) => reference.label),
-              ),
-          // As the bubble reads it: a single `~` stays text.
-          { escapeHtml: true, singleTilde: false },
-        ),
+        userText: item.userText === null ? null : userMessagePreview(item.userText),
         assistantText: markdownMinimapPreview(item.assistantText),
       };
 }

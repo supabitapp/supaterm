@@ -201,10 +201,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       contentInsetAdjustmentBehavior="never"
       showsVerticalScrollIndicator={false}
       onContentSizeChange={(_, height) => setContentHeight(height)}
-      contentContainerClassName="px-5 pt-7"
+      contentContainerClassName="pt-7"
       contentContainerStyle={{ paddingBottom: showResume ? 8 : Math.max(insets.bottom, 16) + 12 }}
     >
-      <View className="mb-5 flex-row items-start gap-3">
+      <View className="mb-5 flex-row items-start gap-3 px-5">
         <View className="min-w-0 flex-1 gap-1">
           <View className="flex-row items-center gap-2">
             <Text
@@ -236,7 +236,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         </Pressable>
       </View>
       {queuedRuns.length === 0 ? (
-        <View className="gap-2 py-6">
+        <View className="gap-2 px-5 py-6">
           <Text className="text-center text-base font-supaterm-medium text-foreground">
             <T>Your queue is empty</T>
           </Text>
@@ -269,14 +269,14 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           <Reanimated.View
             key={run.id}
             exiting={FadeOut.duration(120)}
-            className="flex-row items-center border-b border-border bg-sheet-solid"
+            className="flex-row items-center bg-sheet-solid"
           >
             <QueueRowSwipeable
               enabled={busyRunId === null && controls.canDismiss}
               background={theme["--color-sheet-solid"]}
               onRemove={() => void act(run.id, "remove")}
             >
-              <View className="flex-1 flex-row items-stretch">
+              <View className="mx-5 flex-1 flex-row items-stretch border-b border-border">
                 <View className="min-w-0 flex-1">
                   <ThreadQueueMessage
                     environmentId={target.environmentId}

@@ -4,7 +4,12 @@ import { FileDiff } from "@pierre/diffs/react";
 import { isUserAuthoredReviewComment } from "@supaterm/shared/reviewCommentFormat";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
-import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../../lib/diffRendering";
+import {
+  DIFF_SURFACE_THEME_UNSAFE_CSS,
+  getRenderablePatch,
+  useDiffThemeName,
+  resolveFileDiffPath,
+} from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import ChatMarkdown from "../ChatMarkdown";
@@ -74,7 +79,9 @@ export default function UserMessageReviewCommentCard({
                 collapsed: false,
                 diffStyle: "unified",
                 theme: diffThemeName,
+                themeType: renderedAppearance,
                 preferredHighlighter: PREFERRED_HIGHLIGHTER,
+                unsafeCSS: DIFF_SURFACE_THEME_UNSAFE_CSS,
               }}
             />
           ))}

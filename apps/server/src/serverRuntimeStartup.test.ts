@@ -16,12 +16,16 @@ import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as GitManager from "./git/GitManager.ts";
+import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
@@ -202,6 +206,7 @@ it.effect.each([
         prepareTrial: () => Effect.undefined,
       }),
       Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+      Layer.mock(GitWorkflowService.GitWorkflowService)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(HttpServer.HttpServer)({
@@ -259,12 +264,13 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
     const workingTreeReads: string[] = [];
     const facts = (cwd: string) => ({
       isRepo: true,
+      branch: cwd === "/feature" ? "feature" : "main",
       isDefaultBranch: cwd !== "/feature",
       hasUpstream: true,
       aheadCount: cwd === "/ahead" ? 1 : 0,
       behindCount: cwd === "/current" ? 0 : 1,
     });
-    const git = {
+    const git = Layer.mock(GitVcsDriver.GitVcsDriver)({
       statusDetailsRemote: (cwd: string) =>
         Effect.gen(function* () {
           // Ahead/behind must come from the fetch this pass waits for, not old references.
@@ -275,18 +281,29 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
       statusDetailsLocal: (cwd: string) =>
         Effect.sync(() => {
           workingTreeReads.push(cwd);
-          return { ...facts(cwd), hasWorkingTreeChanges: cwd === "/dirty" } as never;
+          return {
+            ...facts(cwd),
+            ...(cwd === "/switched" ? { branch: "feature", isDefaultBranch: false } : {}),
+            hasWorkingTreeChanges: cwd === "/dirty",
+          } as never;
         }),
-      pullCurrentBranch: (cwd: string) =>
+      pullCurrentBranch: (cwd) =>
         Effect.sync(() => {
           pulled.push(cwd);
-          return {
-            status: "pulled" as const,
-            refName: "main",
-            upstreamRef: "origin/main",
-          };
+          return { status: "pulled" as const, refName: "main", upstreamRef: "origin/main" };
         }),
-    } as unknown as GitVcsDriver.GitVcsDriver["Service"];
+    });
+    const workflow = GitWorkflowService.layer.pipe(
+      Layer.provide([
+        git,
+        Layer.mock(GitManager.GitManager)({}),
+        Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
+          resolve: ({ cwd }) =>
+            Effect.succeed({ repository: { rootPath: cwd } } as VcsDriverRegistry.VcsDriverHandle),
+        }),
+        FileSystem.layerNoop({ realPath: Effect.succeed }),
+      ]),
+    );
     const project = (workspaceRoot: string) =>
       ({ id: ProjectId.make(workspaceRoot), workspaceRoot }) as never;
     const overrides = (entries: Record<string, boolean>) => ({
@@ -306,6 +323,7 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
         project("/dirty"),
         project("/ahead"),
         project("/feature"),
+        project("/switched"),
         project("/disabled"),
       ],
       overrides({
@@ -314,18 +332,19 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
         "/dirty": true,
         "/ahead": true,
         "/feature": true,
+        "/switched": true,
         "/disabled": false,
       }),
-    ).pipe(Effect.provideService(GitVcsDriver.GitVcsDriver, git));
+    ).pipe(Effect.provide([git, workflow]));
 
     assert.deepStrictEqual(pulled, ["/clean"]);
-    assert.deepStrictEqual(workingTreeReads, ["/clean", "/dirty"]);
+    assert.deepStrictEqual(workingTreeReads, ["/clean", "/dirty", "/switched"]);
 
     pulled.length = 0;
     yield* ServerRuntimeStartup.autoPullProjects(
       [project("/inherited"), project("/opted-out"), project("/dirty")],
       overrides({ "/opted-out": false }),
-    ).pipe(Effect.provideService(GitVcsDriver.GitVcsDriver, git));
+    ).pipe(Effect.provide([git, workflow]));
     assert.deepStrictEqual(pulled, ["/inherited"]);
   }),
 );

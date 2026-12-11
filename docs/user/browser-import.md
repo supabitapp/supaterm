@@ -1,20 +1,17 @@
 # Import browser sessions
 
-The desktop app can import cookies from another browser so you can reuse its signed-in sessions
-in the preview browser.
+Import cookies from another browser into the desktop app's preview browser so you can reuse its signed-in sessions.
 
-Open **Settings → Browser → Browser profiles → Add profile**, then choose a browser under
-**Import from**. Close the source browser before importing, and allow an operating-system keyring
-unlock prompt if one appears.
+## Import a profile
 
-This is a one-time copy. Later login changes stay separate between the two browsers, and some
-sites may still require you to sign in again.
+1. Close the source browser.
+2. Open **Settings → Browser → Browser profiles → Add profile** and choose a browser under **Import from**.
+3. Allow any operating-system keyring unlock prompt.
 
-On macOS, Safari imports need Full Disk Access. Choose **Allow**, drag Supaterm into the
-System Settings permission list, and turn access on. **Continue** becomes available when access
-is detected. macOS may require you to quit and reopen Supaterm before the grant applies; reopen
-the import wizard afterward. You can revoke Full Disk Access once the import is done.
+This is a one-time copy. Later login changes stay separate, and some sites may still ask you to sign in again.
 
-On Windows, import supports Firefox, Zen, and Helium profiles that use standard profile encryption.
-Other Chromium-based browsers use app-bound encryption and cannot be imported. Partitioned cookies
-are skipped on all platforms.
+## Platform notes
+
+- **macOS (Safari)**: needs Full Disk Access. Choose **Allow**, turn Supaterm on in System Settings, and **Continue** becomes available once access is detected. If macOS asks you to quit and reopen Supaterm, reopen the import wizard afterward. You can revoke Full Disk Access once the import is done.
+- **Windows**: supports Firefox, Zen, and Helium profiles that use standard profile encryption. Other Chromium-based browsers use app-bound encryption and cannot be imported.
+- Partitioned cookies are skipped on all platforms. Administrators can disable cookie import with [managed policy](./managed-policy.md#other-capabilities).

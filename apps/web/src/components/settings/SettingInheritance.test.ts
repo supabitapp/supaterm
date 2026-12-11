@@ -2,7 +2,7 @@ import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@supaterm/con
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingInheritanceLayers } from "./SettingInheritance";
+import { isEnvironmentSettingCustomized, settingInheritanceLayers } from "./SettingInheritance";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
@@ -52,6 +52,78 @@ describe("settingInheritanceLayers", () => {
       ["Inherits", false],
       ["Off", true],
       ["On", false],
+    ]);
+  });
+
+  it("shows the pull request templates value, not the writing mode, on the templates row", () => {
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      sourceControlWritingStyle: {
+        ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
+        mode: "conventional_commits" as const,
+        followChangeRequestTemplates: false,
+      },
+    };
+    const layers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId: null,
+        ...resolveProjectSettings(settings, projectId),
+      },
+      settings,
+      "sourceControlWritingStyle",
+      undefined,
+      "followChangeRequestTemplates",
+    );
+    expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+      ["environment", "Off", true],
+      ["built-in", "On", false],
+    ]);
+    const modeOnly = {
+      ...DEFAULT_SERVER_SETTINGS,
+      sourceControlWritingStyle: {
+        ...settings.sourceControlWritingStyle,
+        followChangeRequestTemplates: true,
+      },
+    };
+    expect(
+      isEnvironmentSettingCustomized(
+        modeOnly,
+        "sourceControlWritingStyle",
+        "followChangeRequestTemplates",
+      ),
+    ).toBe(false);
+  });
+
+  it("treats a project's pull request templates override as inherited on the writing row", () => {
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: {
+        [projectId]: {
+          sourceControlWritingStyle: {
+            ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
+            followChangeRequestTemplates: false,
+          },
+        },
+      },
+    };
+    const layers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId,
+        ...resolveProjectSettings(settings, projectId),
+      },
+      settings,
+      "sourceControlWritingStyle",
+      undefined,
+      ["mode", "customInstructions"],
+    );
+    expect(layers.map((layer) => [layer.key, layer.effective])).toEqual([
+      ["project", false],
+      ["environment", false],
+      ["built-in", true],
     ]);
   });
 });

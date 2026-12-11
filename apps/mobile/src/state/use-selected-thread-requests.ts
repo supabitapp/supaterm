@@ -1,5 +1,5 @@
 import * as Dialog from "../components/ui/Dialog";
-import { useServerConfigs } from "./entities";
+import { useEnvironmentServerConfig } from "./entities";
 import { CommandId } from "@supaterm/contracts";
 import { uuidv4 } from "../lib/uuid";
 import {
@@ -235,14 +235,13 @@ export function useSelectedThreadRequests() {
   const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInputs = pendingRequests?.userInputs ?? EMPTY_PENDING_REQUESTS.userInputs;
   const activePendingUserInput = activePendingUserInputs[0] ?? null;
-  const questionServerConfigs = useServerConfigs();
-  const questionTimerConfig = selectedThreadShell
-    ? questionServerConfigs.get(selectedThreadShell.environmentId)
-    : undefined;
+  const questionServerConfig = useEnvironmentServerConfig(
+    activePendingUserInput ? (selectedThreadShell?.environmentId ?? null) : null,
+  );
   const canPauseUserInputAutoDismiss =
     questionTimerPermission &&
-    questionTimerConfig?.settings.autoDismissQuestions !== false &&
-    questionTimerConfig != null;
+    questionServerConfig !== null &&
+    questionServerConfig.settings.autoDismissQuestions !== false;
   const attachmentDrafts = useAtomValue(
     questionAttachmentDraftsAtom(
       selectedThreadShell
@@ -281,7 +280,7 @@ export function useSelectedThreadRequests() {
             const uploadInput = {
               environmentId: selectedThreadShell.environmentId,
               attachments,
-              serverConfig: questionServerConfigs.get(selectedThreadShell.environmentId) ?? null,
+              serverConfig: questionServerConfig,
               states: uploadStates,
             };
             return [
@@ -291,8 +290,7 @@ export function useSelectedThreadRequests() {
                 attachmentCount: attachments.length,
                 attachmentsPreparing,
                 attachmentsBlocked:
-                  (attachments.length > 0 &&
-                    !questionServerConfigs.has(selectedThreadShell.environmentId)) ||
+                  (attachments.length > 0 && questionServerConfig === null) ||
                   attachmentsPreparing ||
                   composerAttachmentsStillUploading(uploadInput) ||
                   composerAttachmentUploadBlockReason({

@@ -4,6 +4,7 @@ import {
   applyPullRequestDraftFilterChange,
   parsePullRequestQuery,
   pullRequestMenuFilters,
+  typedAuthorsConflict,
 } from "@supaterm/client-runtime/pull-request-query";
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
@@ -36,6 +37,7 @@ import { usePullRequestListActions } from "./usePullRequestListActions";
 import type { WorkspaceFilterMenu } from "../layout/workspace/workspace-filter-menu";
 import {
   distinctIgnoringCase,
+  DEFAULT_PR_LIST_CONTROLS,
   filterPullRequestList,
   pullRequestListCoveredRepositories,
   pullRequestListFacets,
@@ -273,7 +275,17 @@ export function PullRequestsScreen(
       })),
       environmentId,
       onEnvironmentChange: listControls.setEnvironmentId,
-      onReset: listControls.reset,
+      onReset: () => {
+        const update = applyPullRequestDraftFilterChange(
+          typedQuery,
+          controls.filters,
+          DEFAULT_PR_LIST_CONTROLS.filters,
+          true,
+        );
+        listControls.reset();
+        if (update.query !== typedQuery)
+          workspace.dispatch({ type: "query", tab: "pullRequests", query: update.query });
+      },
       value: {
         ...controls,
         filters: pullRequestMenuFilters(
@@ -281,6 +293,7 @@ export function PullRequestsScreen(
           controls.filters,
         ),
       },
+      hidesAuthor: typedAuthorsConflict(parsePullRequestQuery(typedQuery).filters),
       onChange: (next) => {
         const update = applyPullRequestDraftFilterChange(
           typedQuery,

@@ -1892,10 +1892,19 @@ export function createNewTaskDraft(project: {
   return draftKey;
 }
 
+/** The branch a new worktree starts from, when the draft chose one. */
+export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | undefined) {
+  return selection?.mode === "worktree" &&
+    selection.worktreePath === null &&
+    selection.pullRequestReference === undefined
+    ? selection.branch
+    : null;
+}
+
 export function retargetNewTaskDraft(
   draftKey: string,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
-  options?: { readonly keepPullRequestWorkspace?: boolean },
+  options?: { readonly keepPullRequestWorkspace?: boolean; readonly keepWorktreeBase?: boolean },
 ): void {
   updateComposerDrafts((current) => {
     const existing = current[draftKey];
@@ -1909,10 +1918,21 @@ export function retargetNewTaskDraft(
     }
     const { workspaceSelection, ...retained } = normalizeDraft(existing);
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
+    const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
     const keptWorkspaceSelection =
       options?.keepPullRequestWorkspace && workspaceSelection?.pullRequestReference !== undefined
         ? { ...workspaceSelection, worktreePath: null }
-        : undefined;
+        : base !== null
+          ? // Tracked repositories are paths on the old machine, so only the base goes along.
+            {
+              mode: "worktree" as const,
+              branch: base,
+              worktreePath: null,
+              ...(workspaceSelection?.startFromOrigin !== undefined
+                ? { startFromOrigin: workspaceSelection.startFromOrigin }
+                : {}),
+            }
+          : undefined;
     // Pending uploads live on one server. Crossing environments keeps the
     // local bytes (the upload worker re-sends them to the new environment)
     // but drops the old stamp, so it cannot pin the source environment's

@@ -40,6 +40,7 @@
     ["organization"],
     "'s policy does not allow project worktree layout commands."
   ],
+  "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
   "173fdc5b4643db9d": "Not installed on this machine.",
@@ -157,6 +158,13 @@
   "8e4409d2062d8f3d": "Could not get a pairing code there",
   "123b603bb41f3798": "Could not link",
   "778771cda9fabf61": "a machine",
+  "0f383e3376d7de0b": ["Checking access on ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " is turned off in this app."],
+  "99cddd640ca89e9f": "Turn it on to link without a pairing code.",
+  "36f90da0385c22bf": ["Connecting to ", ["target"], "…"],
+  "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
+  "60292c791930e468": [["target"], " is not online in Supaterm."],
+  "b6b86f452d3b17ce": "Start Supaterm there, then reconnect to link without a pairing code.",
   "3286abe604774ebb": "Waiting for an answer in the original thread",
   "c2214771bde36125": "Linked a machine",
   "2cf067643b7be5e5": ["Linked ", ["target"]],
@@ -3452,7 +3460,6 @@
   "8596c2ed86e11334": "Invalid speech stream response.",
   "f821e2d5a7b9f13b": "The voice connection closed. Please record again.",
   "08a665e9d68c0120": "Could not connect to live transcription.",
-  "83d4b58f3b272668": "Voice recordings are limited to five minutes.",
   "e5dd1bc7e06d05c5": "Could not send microphone audio.",
   "2aa7bc5b038bc9b2": "Could not finish live transcription.",
   "35bce3e0c031e2f9": "Context compaction failed",
@@ -5253,6 +5260,7 @@
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "419f0d628cf40808": "Branch",
   "bbb46141e6b2842e": "ID or link",
   "8a8dc67f9810133b": [["name"], " (setup, on done)"],
@@ -9094,6 +9102,8 @@
   "2db0c95613f59c24": "App",
   "5f373b95acbc4eff": "Choose an environment",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Show usage consumed",
+  "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
   "07c08d8848b6b769": ["Clear ", ["size"]],
   "3a006fac1ccf309d": "Clear caches",
   "e71312b4146fa272": "Environment caches",
@@ -9419,6 +9429,7 @@
   "cc181225a24c3e9a": ["Date, ", ["date"]],
   "65acb2ad23d2a8eb": "Date",
   "c5e83111413c49b7": "Minutes between runs",
+  "c582e63ceef6b938": "Gate script (optional)",
   "c1f15438a2629bc7": "Enabled",
   "6fd2a4b4beb6fdc4": "Task enabled",
   "bfea440b9c1f4c9d": "Save changes",
@@ -9440,6 +9451,7 @@
   "c191069dded46bcc": "This environment is disconnected. Reconnect before saving.",
   "0e2233fb297f7c07": "Intervals must be at least 1 minute. Update this interval before saving.",
   "5910fee0e62286fd": "This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.",
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "831c6136a8c83755": "Time uses the environment's time zone, which may differ from your phone's.",
   "adae883fd7189da7": "Loading tasks…",
   "3c2bc9e956ca3e16": [
@@ -9770,6 +9782,14 @@
   "caa4239f05c2ba2c": "routes",
   "90e1ef609e516583": "linked environments",
   "a9030c9eba6d00fd": "link machine",
+  "1eeeba74738311e6": "show usage consumed",
+  "c574c9ec59fa6145": "usage limits",
+  "772245fdd12318ab": "usage bars",
+  "71c594e13438765f": "bar direction",
+  "24c14f913d529100": "used",
+  "5850f79d2878dffd": "remaining",
+  "60c30249e2f08911": "quota",
+  "d3763974939986f2": "percent",
   "188778c40233720d": "theme",
   "43d902dbe42420e5": "dark mode",
   "5f26aef235acd5f7": "light mode",
@@ -9843,7 +9863,6 @@
   "0fc836785113031d": "auto-mark-done",
   "33e408bae9e1a5dc": "mark as done",
   "fdd539ba2fe4dd04": "snooze",
-  "c574c9ec59fa6145": "usage limits",
   "0fd8b9a4441ca901": "auto-resume",
   "4fa5f8de74277060": "thread behavior",
   "d2d5df2ec7baf1cd": "thread titles",
@@ -10097,8 +10116,11 @@
   "3aea27773d2ebc38": "Another address…",
   "299defa04a3b0fa0": "Link a machine this app does not know, by its https or Tailscale address.",
   "d2a1bf41151c3ed6": "Paste the code",
+  "ed38905fcb789a13": ["Your session on ", ["targetName"], " cannot create pairing codes."],
   "27c5912abdd81aef": "Use this link",
   "b99a1372e730f8ce": "Link",
+  "3736b4f57bef5d72": "Turn on",
+  "1ea17acfdb86b419": "Use a pairing code instead",
   "f5416717675d12c3": "Linked",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "a5df4321e1820773": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
@@ -10493,17 +10515,16 @@
   "ca39ab0f2a233cb4": "Ask about “this thread” without adding to it. It keeps working while you ask.",
   "d7dcf0b25c358a36": "Side chat message",
   "41eefa9664feb838": "Ask a side question",
-  "82da957e7e4f0b27": "Could not stop workflow",
-  "00dc6c25d399e444": "Could not stop agent",
-  "6de8e51516a62beb": ["Stopping workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
-  "c601a451642efad7": ["Stopping agent ", ["label"]],
-  "30fce0881e60f363": ["Stop agent ", ["label"]],
-  "2cbc00fbd0a5f4eb": "Stop workflow?",
-  "db2eeccf47a34fa3": "Stop agent?",
-  "70bba14fec24ad1c": ["Every running agent in ", ["label"], " stops."],
-  "fac83bd7643624dd": ["Stop ", ["label"], "?"],
-  "dbdf2bf688ab29ef": "Stop",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running"],
+        "other": [["count"], " running"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
   "c7994fc1a287a51f": ["Runs on ", ["label"], ". Connect to it to open its thread."],
   "80c7d5ba3fa1bc47": "Opens this agent's thread",
@@ -10545,6 +10566,7 @@
   "13f7bdd4cffdd47c": "Model unavailable. Open model settings.",
   "7761fa9716fb211b": "Pasted text is too large for this message",
   "9b670a4e1fb62e4a": "Remove some text or an attachment, then paste again.",
+  "771962ef67527f6f": "Space to use",
   "c19358bac32e58e8": "This connection cannot control this task. You can still edit your draft.",
   "9c285087ff3b7120": "Edit task",
   "2269639b96d04225": "Could not start task",
@@ -10837,7 +10859,6 @@
   "59663bc2895bd020": "Thread not found",
   "25d88defe97b83fd": "Turn it on to open this thread.",
   "c7e754bdace59255": ["It may be deleted or not on ", ["environment"], "."],
-  "3736b4f57bef5d72": "Turn on",
   "867fcf71df86d4e0": ["Connecting to ", ["environment"]],
   "004a7c346792b455": ["Can't reach ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "The thread opens once it connects.",
@@ -10853,6 +10874,9 @@
   "6dc6e15aee107fc5": ["From ", ["origin"]],
   "41205c2f80ac7c09": "Could not resume thread",
   "d775066d1e25943a": "Could not restore draft",
+  "db2eeccf47a34fa3": "Stop agent?",
+  "fac83bd7643624dd": ["Stop ", ["label"], "?"],
+  "dbdf2bf688ab29ef": "Stop",
   "aaefb2f83f151149": "Default",
   "0487e070e5500e83": "Legacy",
   "d034ec1ac1e1d7ae": "Hidden",
@@ -11344,6 +11368,14 @@
   "4f605ca23f5b9a99": "Couldn't change watching",
   "5559824bac3fd40f": "Side chat started",
   "c9f0cc76f4a0bda8": "It opens from its thread once it reaches this device.",
+  "82da957e7e4f0b27": "Could not stop workflow",
+  "00dc6c25d399e444": "Could not stop agent",
+  "6de8e51516a62beb": ["Stopping workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
+  "c601a451642efad7": ["Stopping agent ", ["label"]],
+  "30fce0881e60f363": ["Stop agent ", ["label"]],
+  "2cbc00fbd0a5f4eb": "Stop workflow?",
+  "70bba14fec24ad1c": ["Every running agent in ", ["label"], " stops."],
   "c9be494877701d18": "Worktree setup cancelled",
   "82be4cf064746ea6": "Worktree setup failed",
   "593ab30020cdb089": "Setup script failed",
@@ -11428,6 +11460,18 @@
   "552e139c0166cffe": "On pace",
   "e9a32d3bc6c4b17d": "Under pace",
   "b6ce3d3b43671157": "Account",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], "% left"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -11441,6 +11485,52 @@
     "% of the window left"
   ],
   "94cdb67e3a37baf6": "Show account details",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -11493,6 +11583,21 @@
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "fb2fe827fc0ce688": "Signed in",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "used"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -11516,6 +11621,13 @@
     " could not refresh limits. Showing the last known values."
   ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11530,6 +11642,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
   ],
   "d0c561575b60fb4c": [
     "Even pace: ",

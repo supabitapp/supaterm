@@ -105,6 +105,7 @@ interface TextTree {
   readonly tagName?: string;
   readonly value?: string;
   readonly properties?: ChatMarkdownImageProperties & {
+    readonly className?: unknown;
     readonly href?: unknown;
     readonly dataInlineCode?: unknown;
   };
@@ -206,6 +207,9 @@ function markdownThreadFindText(
         return;
       }
     }
+    // Text only screen readers get, such as the footnotes heading, is not shown, so find skips it.
+    const { className } = node.properties ?? {};
+    if (Array.isArray(className) && className.includes("sr-only")) return;
     const template = artifactTemplateFromHastProperties(node.properties);
     if (template) {
       flush();

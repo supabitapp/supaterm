@@ -57,6 +57,8 @@ import Migration0044 from "./Migrations/044_PendingDoneScripts.ts";
 import Migration0045 from "./Migrations/045_CleanMessageSearchIndex.ts";
 import Migration0046 from "./Migrations/046_DropCommandReceiptSequenceIndex.ts";
 import Migration0047 from "./Migrations/047_StripStoredToolOutputImageBytes.ts";
+import Migration0048 from "./Migrations/048_RefreshLinkLabelSearchText.ts";
+import Migration0049 from "./Migrations/049_ScheduledTaskGateScript.ts";
 
 /**
  * Add a schema change as a new entry with the next id. Never edit, renumber, or
@@ -111,6 +113,8 @@ const migrationEntries = [
   [45, "CleanMessageSearchIndex", Migration0045],
   [46, "DropCommandReceiptSequenceIndex", Migration0046],
   [47, "StripStoredToolOutputImageBytes", Migration0047],
+  [48, "RefreshLinkLabelSearchText", Migration0048],
+  [49, "ScheduledTaskGateScript", Migration0049],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

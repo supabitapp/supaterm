@@ -1,4 +1,4 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
   linkedEnvironmentNames,
@@ -8,13 +8,51 @@ import {
 import { createPeerLinkEnvironmentAtoms } from "@supaterm/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { hasThreadLinks, threadLinkRefs } from "@supaterm/shared/threadLinks";
+import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironments } from "./environments";
+import {
+  connectedEnvironmentIdsAtom,
+  environmentIdentitiesAtom,
+  environmentPresentations,
+} from "./presentation";
 import { useEnvironmentQuery } from "./query";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+
+type PeerLinkSupport = "none" | "list" | "names";
+
+const peerLinkSupportAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): PeerLinkSupport => {
+    const config = get(environmentPresentations.presentationAtom(environmentId))?.serverConfig;
+    if (!supportsPeerLinks(config)) return "none";
+    return supportsLinkedThreadReads(config) ? "names" : "list";
+  }).pipe(Atom.withLabel(`mobile-peer-links:support:${environmentId}`)),
+);
+
+const linkedThreadReadsAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) =>
+    supportsLinkedThreadReads(
+      get(environmentPresentations.presentationAtom(environmentId))?.serverConfig,
+    ),
+  ).pipe(Atom.withLabel(`mobile-peer-links:linked-thread-reads:${environmentId}`)),
+);
+
+const NO_PEER_LINK_SUPPORT_ATOM = Atom.make<PeerLinkSupport>("none").pipe(
+  Atom.withLabel("mobile-peer-links:support:none"),
+);
+const NO_LINKED_THREAD_READS_ATOM = Atom.make(false).pipe(
+  Atom.withLabel("mobile-peer-links:linked-thread-reads:none"),
+);
+const EMPTY_IDENTITIES_ATOM = Atom.make<
+  ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
+>([]).pipe(Atom.withLabel("mobile-peer-links:identities:empty"));
+const EMPTY_CONNECTED_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]).pipe(
+  Atom.withLabel("mobile-peer-links:connected:empty"),
+);
+const EMPTY_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
@@ -25,44 +63,53 @@ export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
   wanted: ReadonlyArray<EnvironmentId> = [],
 ): ReadonlyMap<EnvironmentId, string> {
-  const { environments } = useEnvironments();
-  const config = environments.find(
-    (environment) => environment.environmentId === environmentId,
-  )?.serverConfig;
-  const offered = supportsPeerLinks(config);
-  const namesLinks = supportsLinkedThreadReads(config);
-  const queried = offered && environmentId !== null;
+  const support = useAtomValue(
+    environmentId === null ? NO_PEER_LINK_SUPPORT_ATOM : peerLinkSupportAtom(environmentId),
+  );
+  const offered = support !== "none";
+  const identities = useAtomValue(offered ? environmentIdentitiesAtom : EMPTY_IDENTITIES_ATOM);
   const names = useEnvironmentQuery(
-    queried && namesLinks ? peerLinkEnvironment.names({ environmentId, input: {} }) : null,
+    environmentId !== null && support === "names"
+      ? peerLinkEnvironment.names({ environmentId, input: {} })
+      : null,
   );
   // An older server only lists its links, which takes access to read them.
   const listed = useEnvironmentQuery(
-    queried && !namesLinks ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
+    environmentId !== null && support === "list"
+      ? peerLinkEnvironment.list({ environmentId, input: {} })
+      : null,
   );
-  const links = names.data?.links ?? listed.data?.links;
-  const connected = new Set(
-    environments
-      .filter((environment) => environment.connection.phase === "connected")
-      .map((environment) => environment.environmentId),
+  const linkRows = names.data?.links ?? listed.data?.links;
+  const namesSource = support === "names" ? environmentId : null;
+  const wantedOthers =
+    namesSource === null ? [] : [...new Set(wanted)].filter((id) => id !== namesSource).sort();
+  // Select only the disconnected subset of `wanted` as a primitive so unrelated host churn does not re-render callers.
+  const missingKey = useAtomValue(
+    wantedOthers.length > 0 ? connectedEnvironmentIdsAtom : EMPTY_CONNECTED_IDS_ATOM,
+    (connectedIds) =>
+      wantedOthers.length === 0
+        ? ""
+        : wantedOthers.filter((id) => !connectedIds.includes(id)).join("\0"),
   );
-  const namesSource = queried && namesLinks ? environmentId : null;
-  const missing = [...new Set(wanted)].filter((id) => id !== environmentId && !connected.has(id));
   const refreshKey =
-    namesSource === null || missing.length === 0
-      ? ""
-      : [namesSource, ...[...missing].sort()].join(" ");
+    namesSource === null || missingKey === "" ? "" : `${namesSource}\0${missingKey}`;
   const registry = useContext(RegistryContext);
   const refreshLacking = useEffectEvent(() => {
-    if (namesSource !== null)
-      peerLinkEnvironment.refreshNamesLacking(registry, namesSource, missing);
+    if (namesSource === null || wantedOthers.length === 0) return;
+    const connectedIds = registry.get(connectedEnvironmentIdsAtom);
+    const missing = wantedOthers.filter((id) => !connectedIds.includes(id));
+    if (missing.length > 0) peerLinkEnvironment.refreshNamesLacking(registry, namesSource, missing);
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- links made outside this app are not pushed, so meeting an unknown machine asks the server again
   useEffect(() => {
     if (refreshKey !== "") refreshLacking();
   }, [refreshKey]);
   return useMemo(
-    () => linkedEnvironmentNames({ links: offered ? (links ?? []) : [], environments }),
-    [environments, links, offered],
+    () =>
+      offered && linkRows && linkRows.length > 0
+        ? linkedEnvironmentNames({ links: linkRows, environments: identities })
+        : EMPTY_LINKED_ENVIRONMENTS,
+    [identities, linkRows, offered],
   );
 }
 
@@ -77,10 +124,8 @@ export function useLinkedThreadLinkNames(markdown: string, environmentId: Enviro
 
 /** Whether this app can read threads on the machines `environmentId` links to, through it. */
 export function useSupportsLinkedThreadReads(environmentId: EnvironmentId | null): boolean {
-  const { presentationById } = useEnvironments();
-  return (
-    environmentId !== null &&
-    supportsLinkedThreadReads(presentationById.get(environmentId)?.serverConfig)
+  return useAtomValue(
+    environmentId === null ? NO_LINKED_THREAD_READS_ATOM : linkedThreadReadsAtom(environmentId),
   );
 }
 

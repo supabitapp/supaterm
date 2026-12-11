@@ -7,6 +7,8 @@ import {
   type ServerProviderUpdatedPayload,
   type ServerProviderUpdateState,
 } from "@supaterm/contracts";
+import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -110,7 +112,12 @@ const runProviderMaintenanceCommandWithSpawner = Effect.fn("ProviderMaintenanceR
   }) {
     const collectCommandResult = Effect.fn("ProviderMaintenanceRunner.collectCommandResult")(
       function* () {
-        const env = input.env ? { env: input.env, extendEnv: true } : {};
+        // Native updaters pass no env or a single variable, so the server's AppImage runtime is
+        // removed here rather than trusted to the caller.
+        const env = {
+          env: { ...stripAppImageRuntimeEnv(yield* HostProcess.Environment), ...input.env },
+          extendEnv: true,
+        };
         // On Windows the update tools are batch shims (e.g. `npm` -> `npm.cmd`), which a bare
         // ChildProcess.spawn cannot launch (spawn npm ENOENT); resolveSpawnCommand finds the
         // real `.cmd` and routes it through the shell.

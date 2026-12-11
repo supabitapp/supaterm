@@ -76,6 +76,8 @@ function scheduleFit(head: HTMLElement) {
 function fitPendingHeads() {
   const heads = [...pendingFits].filter((head) => head.isConnected);
   pendingFits.clear();
+  // Measure without the tail's ellipsis, which would keep a head that now fits overflowing.
+  heads.forEach((head) => head.removeAttribute("data-overflow"));
   const overflowing = heads.map(
     (head) => head.scrollWidth > head.clientWidth && head.firstChild instanceof Text,
   );
@@ -92,8 +94,11 @@ function fitPendingHeads() {
 function measureSlack(head: HTMLElement) {
   const text = head.firstChild as Text;
   const range = document.createRange();
-  const left = head.getBoundingClientRect().left;
-  const width = head.clientWidth;
+  // Range rects are visual, so an opening popup's scale shrinks them; measure in that
+  // space and convert the slack back to layout pixels, since the scale ends without a resize.
+  const { left, width } = head.getBoundingClientRect();
+  const scale = width / head.clientWidth;
+  if (!(scale > 0)) return 0;
   // Range offsets count UTF-16 units; only grapheme boundaries are valid cuts.
   const boundaries = [0];
   for (const part of graphemeSegmenter.segment(text.data)) {
@@ -111,7 +116,7 @@ function measureSlack(head: HTMLElement) {
     if (widthTo(mid) <= width) fits = mid;
     else over = mid;
   }
-  return Math.max(0, width - widthTo(fits));
+  return Math.max(0, width - widthTo(fits)) / scale;
 }
 
 // The segments render pre so the space at the cut survives, so collapse here what CSS
@@ -167,5 +172,8 @@ export function splitForMiddleTruncate(
     }
     if (snapped > 0) cut = snapped;
   }
+  // Segmenter splits some dependent vowel signs (Myanmar ာ) off their letter; move before the letter.
+  while (cut > 0 && /^\p{M}/u.test(chars[cut]!)) cut -= 1;
+  if (cut === 0) return null;
   return { head: chars.slice(0, cut).join(""), tail: chars.slice(cut).join("") };
 }

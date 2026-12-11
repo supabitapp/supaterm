@@ -16,7 +16,11 @@ import * as Schema from "effect/Schema";
 import { PlusIcon, XIcon } from "@supaterm/icons";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { reconcileSnoozeDraft, sortSnoozeRows } from "./SnoozePresetsSettings.logic";
+import {
+  carrySnoozeRowKeys,
+  reconcileSnoozeDraft,
+  sortSnoozeRows,
+} from "./SnoozePresetsSettings.logic";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -36,19 +40,19 @@ import {
   useScopedSettingsMixed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
-import { T, useGT, Var, useMessages, msg, type Msg } from "gt-react";
+import { T, useGT, Var, useMessages, msg, plural, type Msg } from "gt-react";
 
 const UNIT_MINUTES = { minutes: 1, hours: 60, days: 24 * 60 } as const;
 type DurationUnit = keyof typeof UNIT_MINUTES;
-const UNIT_LABELS: Record<DurationUnit, string> = {
-  minutes: "minutes",
-  hours: "hours",
-  days: "days",
-};
-const SINGULAR_UNIT_LABELS: Record<DurationUnit, string> = {
-  minutes: "minute",
-  hours: "hour",
-  days: "day",
+const UNIT_LABELS: Record<DurationUnit, (values: { count: number }) => string | Msg> = {
+  minutes: ({ count }: { count: number }) =>
+    msg`${plural({ count }, { one: "minute", other: "minutes" })}`,
+  hours: ({ count }: { count: number }) =>
+    msg`${plural({ count }, { one: "hour", other: "hours" })}`,
+  days: ({ count }: { count: number }) =>
+    msg({
+      context: "after In, as in: In 2 days",
+    })`${plural({ count }, { one: "day", other: "days" })}`,
 };
 
 const WHEN_LABELS: Record<"after" | SnoozePresetDay, string | Msg> = {
@@ -160,7 +164,7 @@ export function SnoozePresetsRow() {
     const reconciled = reconcileSnoozeDraft(written, saved);
     if (reconciled.adopt) {
       setWritten([]);
-      setRows(sortSnoozeRows(saved, freshKeys(saved.length), now));
+      setRows(sortSnoozeRows(saved, carrySnoozeRowKeys(rows, saved, freshKeys), now));
     } else {
       setWritten(reconciled.pending);
     }
@@ -415,6 +419,7 @@ function SnoozePresetFields(props: {
 
 function DurationFields(props: { minutes: number; onChange: (minutes: number) => void }) {
   const gt = useGT();
+  const m = useMessages();
   // The chosen unit stays put while stepping, so 59 → 60 minutes does not jump to hours.
   const [chosenUnit, setChosenUnit] = useState(() => splitMinutes(props.minutes).unit);
   const unit =
@@ -457,7 +462,12 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
       </NumberField>
       <Select
         value={unit}
-        items={amount === 1 ? SINGULAR_UNIT_LABELS : UNIT_LABELS}
+        items={Object.fromEntries(
+          (Object.keys(UNIT_LABELS) as DurationUnit[]).map((value) => [
+            value,
+            m(UNIT_LABELS[value]({ count: amount })),
+          ]),
+        )}
         onValueChange={(value) => {
           if (value === "minutes" || value === "hours" || value === "days") {
             setChosenUnit(value);
@@ -475,7 +485,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
         <SelectPopup>
           {(Object.keys(UNIT_LABELS) as DurationUnit[]).map((value) => (
             <SelectItem hideIndicator key={value} value={value}>
-              {(amount === 1 ? SINGULAR_UNIT_LABELS : UNIT_LABELS)[value]}
+              {m(UNIT_LABELS[value]({ count: amount }))}
             </SelectItem>
           ))}
         </SelectPopup>

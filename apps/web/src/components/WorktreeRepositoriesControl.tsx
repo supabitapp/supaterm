@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { trimAsciiWhitespace } from "@supaterm/contracts";
+import { foldSearchText } from "@supaterm/shared/path";
 import { FolderGitIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { Fragment, memo, useEffect, useEffectEvent, useState } from "react";
@@ -40,8 +41,8 @@ const FILTER_ABOVE_CHOICES = 8;
 
 function matchesFilter(choice: WorktreeRepositoryChoice, filter: string): boolean {
   return (
-    choice.name.toLowerCase().includes(filter) ||
-    (choice.relativePath ?? choice.repositoryPath).toLowerCase().includes(filter)
+    foldSearchText(choice.name).includes(filter) ||
+    foldSearchText(choice.relativePath ?? choice.repositoryPath).includes(filter)
   );
 }
 
@@ -83,7 +84,7 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
     setDraftThreadContext(props.draftTarget, { worktreeRepositories: paths });
     rememberWorktreeRepositories(props.project, paths);
   };
-  const normalizedFilter = filter.trim().toLowerCase();
+  const normalizedFilter = foldSearchText(filter.trim());
   const visible =
     normalizedFilter === ""
       ? choices

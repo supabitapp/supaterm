@@ -23,6 +23,7 @@ import {
   connectionRouteLabel,
   entryWithRoutes,
   insertRoute,
+  isDirectUploadConnection,
   isLearned,
   mergeLearnedRoutes,
   pairingFallbackRoutes,
@@ -121,6 +122,23 @@ describe("connection routes", () => {
     expect(routeKeepsItsHost(tailnetIp)).toBe(false);
     expect(routeKeepsItsHost(route("http://192.168.1.10:3773/", "lan"))).toBe(false);
     expect(routeKeepsItsHost(route("http://desk.example.com/", "http"))).toBe(false);
+  });
+
+  it("takes large uploads only on loopback and Tailscale routes it reaches itself", () => {
+    const direct = (httpBaseUrl: string, tailscalePeer?: boolean) =>
+      isDirectUploadConnection({ target: route(httpBaseUrl).target, httpBaseUrl }, tailscalePeer);
+    expect(direct("http://127.0.0.1:3773/")).toBe(true);
+    expect(direct("https://desk.tail1234.ts.net/")).toBe(true);
+    expect(direct("http://100.101.102.103:3773/")).toBe(true);
+    expect(direct("http://192.168.1.10:3773/")).toBe(false);
+    expect(direct("https://desk.example.com/")).toBe(false);
+    // A short MagicDNS name or a custom control server's domain also resolves off the tailnet,
+    // so only the server's view of the peer counts.
+    expect(direct("http://desk:3773/")).toBe(false);
+    expect(direct("http://desk:3773/", true)).toBe(true);
+    expect(direct("https://desk.headscale.example.com/", true)).toBe(true);
+    expect(direct(relayEndpoint, true)).toBe(false);
+    expect(isDirectUploadConnection(null)).toBe(false);
   });
 
   it.each([true, false])(

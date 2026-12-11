@@ -200,6 +200,7 @@ vi.mock("../../state/use-composer-drafts", async (importOriginal) => ({
     key: string,
     project: { environmentId: EnvironmentId; projectId: ProjectId },
   ) => updateDraft(key, { project: { ...project, createdAt: timestamp } }),
+  newWorktreeBase: () => null,
   isNewTaskDraftKey: (key: string) => key.startsWith("new-task:"),
   isComposerDraftEmpty: (await importOriginal<typeof import("../../state/use-composer-drafts")>())
     .isComposerDraftEmpty,

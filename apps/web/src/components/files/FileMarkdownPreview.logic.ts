@@ -14,6 +14,12 @@ import {
 import { THREAD_FIND_BLOCK_TAGS } from "@supaterm/shared/threadFindText";
 
 import {
+  githubHeadingSlug,
+  normalizeMarkdownFragmentId,
+  rehypeHeadingIds,
+} from "~/components/chat/markdownFragments";
+import { hastPlainTextDeep } from "~/components/chat/markdownHast.logic";
+import {
   type MarkdownFileLinkMeta,
   normalizeMarkdownLinkHrefKey,
   resolveInlineCodeFileLinkMeta,
@@ -88,8 +94,12 @@ export const FOOTNOTE_REHYPE_PLUGINS = {
   only: [rehypeFootnoteMode("only")],
 };
 
-const findTextProcessors = new Map<string, ReturnType<typeof findTextProcessor>>();
-const findTextProcessor = (footnotes: FootnotesMode | undefined, math: boolean) =>
+const markdownProcessors = new Map<string, ReturnType<typeof markdownProcessor>>();
+const markdownProcessor = (
+  footnotes: FootnotesMode | undefined,
+  math: boolean,
+  headingIds: boolean,
+) =>
   unified()
     .use(remarkParse)
     .use(
@@ -99,7 +109,23 @@ const findTextProcessor = (footnotes: FootnotesMode | undefined, math: boolean) 
     )
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
+    .use(headingIds ? [rehypeHeadingIds] : [])
     .use(footnotes ? FOOTNOTE_REHYPE_PLUGINS[footnotes] : []);
+
+function renderedHast(
+  text: string,
+  options: { readonly footnotes?: FootnotesMode | undefined; readonly math: boolean },
+  headingIds: boolean,
+): Root {
+  const markdown = maskMarkdownFrontmatter(text);
+  const key = `${options.footnotes ?? "all"}:${options.math}:${headingIds}`;
+  let processor = markdownProcessors.get(key);
+  if (!processor) {
+    processor = markdownProcessor(options.footnotes, options.math, headingIds);
+    markdownProcessors.set(key, processor);
+  }
+  return processor.runSync(processor.parse(markdown), markdown);
+}
 
 const isMath = (node: Nodes) =>
   node.type === "element" &&
@@ -144,14 +170,7 @@ export function fileMarkdownFindText(
     readonly linkBase: MarkdownLinkBase;
   },
 ): string {
-  const markdown = maskMarkdownFrontmatter(text);
-  const key = `${options.footnotes ?? "all"}:${options.math}`;
-  let processor = findTextProcessors.get(key);
-  if (!processor) {
-    processor = findTextProcessor(options.footnotes, options.math);
-    findTextProcessors.set(key, processor);
-  }
-  const root = processor.runSync(processor.parse(markdown), markdown);
+  const root = renderedHast(text, options, false);
   const chips = new Map<Nodes, MarkdownFileLinkMeta>();
   const collect = (node: Nodes) => {
     const meta = fileChipMeta(node, options.linkBase);
@@ -191,6 +210,12 @@ export function fileMarkdownFindText(
     if (node.type !== "element" && node.type !== "root") return;
     const tag = node.type === "element" ? node.tagName : "";
     if (tag === "svg" || isMath(node)) return;
+    // Text only screen readers get, such as the footnotes heading, is not shown, so find skips it.
+    const className = node.type === "element" ? node.properties.className : undefined;
+    if (Array.isArray(className) && className.includes("sr-only")) {
+      flush();
+      return;
+    }
     const meta = chips.get(node);
     if (meta) {
       const chip = chipLabel(meta);
@@ -215,4 +240,72 @@ export function fileMarkdownFindText(
   visit(root, false);
   flush();
   return blocks.join("\0");
+}
+
+/** An id a preview renders; `slug` is set when a heading's id was derived from its text. */
+export interface MarkdownFragment {
+  readonly id: string;
+  readonly slug: string | null;
+}
+
+const HEADING_TAG = /^h[1-6]$/;
+
+/** The fragment ids a preview renders for `text`, decoded and without the sanitizer prefix. */
+export function fileMarkdownFragments(
+  text: string,
+  options: { readonly footnotes?: FootnotesMode | undefined; readonly math: boolean },
+): readonly MarkdownFragment[] {
+  const fragments: MarkdownFragment[] = [];
+  const visit = (node: Nodes) => {
+    if (node.type !== "element" && node.type !== "root") return;
+    const rawId = node.type === "element" ? node.properties.id : undefined;
+    if (typeof rawId === "string") {
+      const id = normalizeMarkdownFragmentId(`#${rawId}`);
+      const slug =
+        node.type === "element" && HEADING_TAG.test(node.tagName)
+          ? githubHeadingSlug(hastPlainTextDeep(node))
+          : "";
+      const derived =
+        slug !== "" &&
+        (id === slug || (id.startsWith(`${slug}-`) && /^\d+$/.test(id.slice(slug.length + 1))));
+      fragments.push({ id, slug: derived ? slug : null });
+    }
+    node.children.forEach(visit);
+  };
+  visit(renderedHast(text, options, true));
+  return fragments;
+}
+
+/**
+ * Numbers repeated heading slugs across pieces as a single render would, and returns the piece
+ * holding `id` with the id that piece rendered for it.
+ */
+export function findMarkdownFragment(
+  pieceCount: number,
+  pieceFragments: (index: number) => readonly MarkdownFragment[],
+  id: string,
+): { readonly index: number; readonly id: string } | null {
+  const taken = new Set<string>();
+  const nextSuffix = new Map<string, number>();
+  for (let index = 0; index < pieceCount; index++) {
+    const fragments = pieceFragments(index);
+    for (const fragment of fragments) {
+      if (fragment.slug === null) taken.add(fragment.id);
+    }
+    for (const fragment of fragments) {
+      let documentId = fragment.id;
+      if (fragment.slug !== null) {
+        let count = nextSuffix.get(fragment.slug) ?? 0;
+        documentId = fragment.slug;
+        while (taken.has(documentId)) {
+          count += 1;
+          documentId = `${fragment.slug}-${count}`;
+        }
+        nextSuffix.set(fragment.slug, count);
+        taken.add(documentId);
+      }
+      if (documentId === id) return { index, id: fragment.id };
+    }
+  }
+  return null;
 }

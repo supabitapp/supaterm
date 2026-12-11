@@ -6,11 +6,12 @@ import { fileBasename } from "./path.ts";
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
 // Bound unmatched-bracket rescans to avoid quadratic work; only basenames survive, and common filesystems cap them at 255.
 const MAX_FILE_LINK_LABEL_LENGTH = 512;
-// Sentence punctuation typed after a chip, as in `[a.md](a.md). Thanks`, is not part of the link, nor are bold, italic or strikethrough markers (`**[a.md](a.md)**`) or wrapping parentheses (`([a.md](a.md))`).
+// Sentence punctuation typed after a chip, as in `[a.md](a.md). Thanks`, is not part of the link, nor are bold, italic or strikethrough markers (`**[a.md](a.md)**`) or wrapping parentheses (`([a.md](a.md))`) or guillemets, single guillemets and German or Danish quotes (`«[a.md](a.md)»`, `‹[a.md](a.md)›`, `„[a.md](a.md)“`).
 // Full-width punctuation bounds the link without a space, as CJK text writes `（[a.md](a.md)）。谢谢`.
-export const FILE_LINK_TRAILING_CHARS = "*~.,!?;:)";
+const MENTION_TRAILING_CHARS = ".,!?;:…’”»›";
+export const FILE_LINK_TRAILING_CHARS = `*~)"'«“‘‹${MENTION_TRAILING_CHARS}`;
 const FILE_LINK_OPEN_REGEX = new RegExp(
-  `((?:^|\\s|${SCRIPT_PUNCTUATION.source})[(*~]*)\\[((?:\\\\.|&#9[13];|&(?!#9[13];)|[^[\\]\\\\&]){0,${MAX_FILE_LINK_LABEL_LENGTH}})\\]\\(`,
+  `((?:^|\\s|${SCRIPT_PUNCTUATION.source})[(*~"'“‘«»„‚‹›]*)\\[((?:\\\\.|&#9[13];|&(?!#9[13];)|[^[\\]\\\\&]){0,${MAX_FILE_LINK_LABEL_LENGTH}})\\]\\(`,
   "gu",
 );
 const FILE_LINK_DESTINATION_REGEX = new RegExp(
@@ -23,18 +24,25 @@ const WINDOWS_DRIVE_PATH_REGEX = /^[A-Za-z]:[\\/]/;
 const SCOPED_PACKAGE_REFERENCE_REGEX =
   /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?:\/[^\s@"]+)*$/;
 const DECORATOR_CALL_REFERENCE_REGEX = /^[\p{ID_Start}_$][\p{ID_Continue}.$\u200c\u200d]*\(/u;
+const MENTION_TRAILING_PUNCTUATION_REGEX = new RegExp(
+  `[${MENTION_TRAILING_CHARS}]|${SCRIPT_PUNCTUATION.source}`,
+  "u",
+);
 
 function stripTrailingMentionPunctuation(path: string): string {
   let end = path.length;
-  let extraCloseParens = 0;
+  const extraCloseParens = { ")": 0, "）": 0 };
   for (const char of path) {
-    if (char === ")") extraCloseParens += 1;
-    else if (char === "(") extraCloseParens -= 1;
+    if (char === ")" || char === "）") extraCloseParens[char] += 1;
+    else if (char === "(") extraCloseParens[")"] -= 1;
+    else if (char === "（") extraCloseParens["）"] -= 1;
   }
   while (end > 0) {
     const char = path[end - 1] ?? "";
-    if (char === ")" && extraCloseParens > 0) extraCloseParens -= 1;
-    else if (!/[.,!?;:]/.test(char)) break;
+    if (char === ")" || char === "）") {
+      if (extraCloseParens[char] <= 0) break;
+      extraCloseParens[char] -= 1;
+    } else if (char === "（" || !MENTION_TRAILING_PUNCTUATION_REGEX.test(char)) break;
     end -= 1;
   }
   return path.slice(0, end);

@@ -36,9 +36,9 @@ and the server log says which variable.
 
 A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
 line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
-ask an agent to set its keys again. If a key does end up in the file, Supaterm moves any value with
-text besides variable references (other than a scheme like `Bearer `) to the secret store when
-the file loads, but don't rely on that.
+ask an agent to set its keys again. If a key does end up in the file, Supaterm moves OAuth client
+secrets, and values named like a credential (such as `Authorization` or `API_KEY`) that aren't variable
+references, to the secret store when the file loads. Don't rely on that.
 
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
 a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { createLegacyTextEncodingDetector } from "@supaterm/shared/filePreview";
 import { splitMarkdown, type SplitMarkdown } from "@supaterm/shared/markdownChunks";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
@@ -36,16 +37,57 @@ export function countLineBreaks(text: string, prevCr = false): number {
 const tooLarge = (file: Downloaded) =>
   file.lines > RENDERED_MAX_LINES || file.text.length > FULL_TEXT_MAX_BYTES;
 
-// Decodes as the 1 MB preview read does: drops a leading BOM and refuses malformed UTF-8.
-const decodeUtf8 = <E, R>(bytes: Stream.Stream<Uint8Array, E, R>) =>
+const EMPTY: Downloaded = { text: "", lines: 1, cr: false };
+const append = (chunk: string, file = EMPTY): Downloaded => ({
+  text: file.text + chunk,
+  lines: file.lines + countLineBreaks(chunk, file.cr),
+  cr: chunk ? chunk.endsWith("\r") : file.cr,
+});
+
+function decodeLegacy(chunks: ReadonlyArray<Uint8Array>): string | null {
+  const detector = createLegacyTextEncodingDetector();
+  for (const chunk of chunks) detector.push(chunk);
+  const decoder = new TextDecoder(detector.encoding(), { fatal: true });
+  try {
+    const text = chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join("");
+    return text + decoder.decode();
+  } catch {
+    return null;
+  }
+}
+
+// Decodes as the 1 MB preview read does: drops a leading BOM and refuses malformed UTF-8, unless
+// the whole download reads as GBK or CP949, which then replaces the text read so far.
+const decodeText = <E, R>(bytes: Stream.Stream<Uint8Array, E, R>) =>
   Stream.suspend(() => {
     const decoder = new TextDecoder("utf-8", { fatal: true });
-    const decode = (chunk?: Uint8Array) =>
-      Effect.try({
-        try: () => decoder.decode(chunk, { stream: chunk !== undefined }),
-        catch: () => new PreviewError({ code: "text-binary" }),
-      });
-    return bytes.pipe(Stream.mapEffect(decode), Stream.concat(Stream.fromEffect(decode())));
+    const chunks: Array<Uint8Array> = [];
+    let utf8 = true;
+    const decode = (chunk?: Uint8Array) => {
+      if (chunk) chunks.push(chunk);
+      if (!utf8) return undefined;
+      try {
+        return decoder.decode(chunk, { stream: chunk !== undefined });
+      } catch {
+        utf8 = false;
+        return undefined;
+      }
+    };
+    const finish = Effect.suspend(
+      (): Effect.Effect<string | { readonly whole: string } | undefined, PreviewError> => {
+        const tail = decode();
+        if (utf8) return Effect.succeed(tail);
+        const whole = decodeLegacy(chunks);
+        return whole === null
+          ? Effect.fail(new PreviewError({ code: "text-binary" }))
+          : Effect.succeed({ whole });
+      },
+    );
+    return bytes.pipe(
+      Stream.map(decode),
+      Stream.concat(Stream.fromEffect(finish)),
+      Stream.filter((part) => part !== undefined),
+    );
   });
 
 /** A file's text so far, at most once per interval, ending at its whole text or past a cap. */
@@ -57,14 +99,10 @@ export const downloadText = (src: string) =>
     // The asset token is a path segment, which span URL redaction keeps.
     Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
     Stream.unwrap,
-    decodeUtf8,
+    decodeText,
     Stream.scan(
-      (): Downloaded => ({ text: "", lines: 1, cr: false }),
-      (file, chunk) => ({
-        text: file.text + chunk,
-        lines: file.lines + countLineBreaks(chunk, file.cr),
-        cr: chunk ? chunk.endsWith("\r") : file.cr,
-      }),
+      () => EMPTY,
+      (file, part) => (typeof part === "string" ? append(part, file) : append(part.whole)),
     ),
     Stream.takeUntil(tooLarge),
     Stream.groupedWithin(Number.MAX_SAFE_INTEGER, SWAP_INTERVAL),
@@ -103,7 +141,7 @@ const makeFullFileMarkdownAtom = (math: boolean) =>
     Atom.make((get) => {
       const result = get(fullFileTextAtom(src));
       return AsyncResult.isSuccess(result) && !result.waiting && !tooLarge(result.value)
-        ? splitMarkdown(result.value.text, undefined, { math })
+        ? splitMarkdown(result.value.text, undefined, { math, mathHtmlBlocks: true })
         : null;
     }).pipe(Atom.setIdleTTL(RECENT_FILE_TTL_MS), Atom.withLabel(`full-file-markdown:${src}`)),
   );
@@ -116,5 +154,5 @@ const fullFileMarkdownAtoms = {
 export function useFullFileMarkdown(src: string, text: string): SplitMarkdown {
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const atom = fullFileMarkdownAtoms[math ? "math" : "text"](src);
-  return useAtomValue(atom) ?? splitMarkdown(text, undefined, { math });
+  return useAtomValue(atom) ?? splitMarkdown(text, undefined, { math, mathHtmlBlocks: true });
 }

@@ -2,8 +2,10 @@
 
 Codex Micro is a small macro keyboard from Work Louder. In the Supaterm desktop app its six agent
 keys follow your threads and light up with their state, and its other keys, analog stick, and knob
-run Supaterm commands. Connect it with USB to get started. Work Louder's Creator Micro 2 works too,
-once its keymap has agent keys; see [Creator Micro 2](#creator-micro-2).
+run Supaterm commands.
+
+Connect it with USB to get started. Work Louder's Creator Micro 2 works too, once its keymap has
+agent keys; see [Creator Micro 2](#creator-micro-2).
 
 ## Turning it on
 

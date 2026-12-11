@@ -61,6 +61,7 @@ export function createPullRequestListFilterMenu(
     readonly environmentId: string | null;
     readonly onEnvironmentChange: (id: string | null) => void;
     readonly value: PullRequestListControls;
+    readonly hidesAuthor: boolean;
     readonly onChange: (value: PullRequestListControls) => void;
     readonly onReset: () => void;
     readonly authors: readonly string[];
@@ -235,7 +236,11 @@ export function createPullRequestListFilterMenu(
       id: id("reset", ""),
       title: resolve(msg("Reset filters")),
       attributes: {
-        disabled: count === 0 && value.sort === "updated" && props.environmentId === null,
+        disabled:
+          count === 0 &&
+          !props.hidesAuthor &&
+          value.sort === "updated" &&
+          props.environmentId === null,
       },
     },
   ];
