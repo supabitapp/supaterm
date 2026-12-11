@@ -614,8 +614,14 @@ describe("recording encoder cursor", () => {
         this.onstart();
       }
     }
+    // The page's Chromium has Uint8Array.fromBase64; Node 24 does not.
+    class PageUint8Array extends Uint8Array {
+      static override fromBase64(value: string) {
+        return new Uint8Array(Buffer.from(value, "base64"));
+      }
+    }
     const sandbox = NodeVM.createContext({
-      Uint8Array,
+      Uint8Array: PageUint8Array,
       Blob,
       Promise,
       Math,
