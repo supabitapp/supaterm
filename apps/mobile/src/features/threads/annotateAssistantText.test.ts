@@ -10,17 +10,19 @@ import {
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
-  withAssistantCitationComment,
 } from "@supaterm/shared/assistantCitations";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const navigation = vi.hoisted(() => ({ requestIds: [] as number[] }));
+const navigation = vi.hoisted(() => ({ opened: [] as unknown[] }));
 
+vi.mock("@react-navigation/native", () => ({
+  StackActions: { push: (name: string, params: unknown) => ({ payload: { name, params } }) },
+}));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {
-    navigate: (_route: string, params: { readonly requestId: number }) => {
-      navigation.requestIds.push(params.requestId);
+    dispatch: (action: { readonly payload: { readonly params: unknown } }) => {
+      navigation.opened.push(action.payload.params);
     },
   },
   whenRootNavigationReady: (navigate: () => void) => navigate(),
@@ -40,15 +42,9 @@ vi.mock("expo-file-system", () => ({
   Paths: { document: { uri: "file:///documents" } },
 }));
 
-import {
-  assistantAnnotationRequest,
-  promptAssistantAnnotation,
-  submitAssistantAnnotation,
-} from "../../components/assistantAnnotationPrompt";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, queuedEditDraftKey } from "../../state/queued-run-edit";
-import { replaceDraftQuote } from "../../state/annotationDrafts";
 import {
   flushComposerDrafts,
   getComposerDraftSnapshot,
@@ -56,16 +52,19 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { annotateAssistantText } from "./annotateAssistantText";
+import {
+  annotateAssistantText,
+  saveAssistantAnnotation,
+  type AssistantAnnotation,
+} from "./annotateAssistantText";
 
-function openedRequest() {
-  const request = assistantAnnotationRequest(navigation.requestIds.at(-1)!);
-  expect(request).not.toBeNull();
-  return request!;
+function opened() {
+  expect(navigation.opened).toHaveLength(1);
+  return navigation.opened[0] as AssistantAnnotation;
 }
 
 async function setup(thread: string) {
-  navigation.requestIds.length = 0;
+  navigation.opened.length = 0;
   await waitForComposerDraftsLoaded();
   const source = {
     environmentId: EnvironmentId.make("env-annotate"),
@@ -102,7 +101,7 @@ it("puts the quote in the thread's draft when the queued edit it was opened for 
 
   annotateAssistantText({ source, draftKey: editKey, selection: { text: "replay", start: 15 } });
   appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
-  expect(submitAssistantAnnotation(openedRequest(), "Explain it")).toBeNull();
+  expect(saveAssistantAnnotation(opened(), "Explain it")).toBeNull();
 
   expect(getComposerDraftSnapshot(editKey).text).toBe("");
   expect(comments(threadKey)).toEqual(["Explain it"]);
@@ -147,10 +146,14 @@ it("saves a chip's edited comment wherever its queued edit was recovered to, or 
   keptEdit.start();
   await flushComposerDrafts();
   expect(
-    replaceDraftQuote(
-      keptEdit.editKey,
-      { source: keptToken, start: 0, end: keptToken.length },
-      withAssistantCitationComment(kept, "Explain it"),
+    saveAssistantAnnotation(
+      {
+        kind: "edit",
+        draftKey: keptEdit.editKey,
+        citation: kept,
+        token: { source: keptToken, start: 0, end: keptToken.length },
+      },
+      "Explain it",
     ),
   ).toBeNull();
   expect(getComposerDraftSnapshot(keptEdit.editKey).text).toBe("");
@@ -162,33 +165,36 @@ it("saves a chip's edited comment wherever its queued edit was recovered to, or 
   setComposerDraftText(discarded.threadKey, "other work");
   const droppedEdit = editWithChip(discarded.threadKey, droppedToken);
   droppedEdit.start();
-  promptAssistantAnnotation(dropped, "edit", (annotated) =>
-    replaceDraftQuote(
-      droppedEdit.editKey,
-      { source: droppedToken, start: 0, end: droppedToken.length },
-      annotated,
+  expect(
+    saveAssistantAnnotation(
+      {
+        kind: "edit",
+        draftKey: droppedEdit.editKey,
+        citation: dropped,
+        token: { source: droppedToken, start: 0, end: droppedToken.length },
+      },
+      "Explain it",
     ),
-  );
-  expect(submitAssistantAnnotation(openedRequest(), "Explain it")).toMatchObject({
+  ).toMatchObject({
     title: "Quote is no longer in the draft",
     retryable: false,
   });
   expect(getComposerDraftSnapshot(discarded.threadKey).text).toBe("other work");
 });
 
-it("keeps the annotation open when its comment is too long, then saves the shortened one", async () => {
+it("rejects a comment over the length limit as retryable, then saves the shortened one", async () => {
   const { source, threadKey, comments } = await setup("thread-long-comment");
   const tooLong = "a".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1);
 
   annotateAssistantText({ source, draftKey: threadKey, selection: { text: "replay", start: 15 } });
-  const request = openedRequest();
-  expect(submitAssistantAnnotation(request, tooLong)).toMatchObject({
+  const request = opened();
+  expect(saveAssistantAnnotation(request, tooLong)).toMatchObject({
     title: "Comment is too long",
     retryable: true,
   });
 
   expect(getComposerDraftSnapshot(threadKey).text).toBe("");
-  expect(submitAssistantAnnotation(request, "Shorter")).toBeNull();
+  expect(saveAssistantAnnotation(request, "Shorter")).toBeNull();
   expect(comments(threadKey)).toEqual(["Shorter"]);
 });
 
@@ -199,8 +205,8 @@ it("checks the draft the quote would produce against the send limit", async () =
   setComposerDraftText(threadKey, filler);
 
   annotateAssistantText({ source, draftKey: threadKey, selection });
-  const request = openedRequest();
-  expect(submitAssistantAnnotation(request, "Why this part")).toMatchObject({
+  const request = opened();
+  expect(saveAssistantAnnotation(request, "Why this part")).toMatchObject({
     title: "Message is too long",
     retryable: true,
   });
@@ -209,7 +215,7 @@ it("checks the draft the quote would produce against the send limit", async () =
 
   // The quote replaces the composer's selection, so that text does not count.
   rememberComposerDraftSelection(threadKey, filler, { start: 0, end: filler.length });
-  expect(submitAssistantAnnotation(request, "Why this part")).toBeNull();
+  expect(saveAssistantAnnotation(request, "Why this part")).toBeNull();
   expect(comments(threadKey)).toEqual(["Why this part"]);
   expect(getComposerDraftSnapshot(threadKey).text).not.toContain("xxxx");
 });

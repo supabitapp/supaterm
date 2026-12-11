@@ -1,14 +1,10 @@
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
+import * as Haptics from "expo-haptics";
 import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
-import {
-  assistantAnnotationRequest,
-  submitAssistantAnnotation,
-  type AssistantAnnotationRequest,
-} from "../../components/assistantAnnotationPrompt";
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
@@ -26,40 +22,16 @@ import {
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { saveAssistantAnnotation, type AssistantAnnotation } from "./annotateAssistantText";
 
-type AssistantAnnotationSheetProps = StaticScreenProps<{ readonly requestId: number }>;
+type AssistantAnnotationSheetProps = StaticScreenProps<AssistantAnnotation>;
 
 export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
   const gt = useGT();
-  const navigation = useNavigation();
-  const request = assistantAnnotationRequest(props.route.params.requestId);
-  if (!request) {
-    return (
-      <View className="flex-1 bg-sheet">
-        <SheetHeader
-          title={gt({ context: "verb, dialog title" })`Annotate`}
-          onClose={() => navigation.goBack()}
-        />
-      </View>
-    );
-  }
-  return (
-    <AssistantAnnotationForm
-      key={request.id}
-      request={request}
-      onDone={() => navigation.goBack()}
-    />
-  );
-}
-
-function AssistantAnnotationForm(props: {
-  readonly request: AssistantAnnotationRequest;
-  readonly onDone: () => void;
-}) {
-  const gt = useGT();
   const messages = useMessages();
-  const { request } = props;
-  const [comment, setComment] = useState(request.citation.comment ?? "");
+  const navigation = useNavigation();
+  const annotation = props.route.params;
+  const [comment, setComment] = useState(annotation.citation.comment ?? "");
   const commentRef = useRef(comment);
   const [selection, setSelection] = useState<ComposerEditorSelection>({
     start: comment.length,
@@ -71,7 +43,7 @@ function AssistantAnnotationForm(props: {
     setComment(next);
     setRejection(null);
   };
-  const ownerKey = `assistant-annotation:${request.id}`;
+  const ownerKey = useRoute().key;
   const { session } = useGlobalVoiceInput();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a dismissed sheet must not keep recording into a comment that no longer exists
   useEffect(() => () => session.cancel(ownerKey), [session, ownerKey]);
@@ -98,16 +70,17 @@ function AssistantAnnotationForm(props: {
 
   const submit = () => {
     if (voice.blocksSubmission) return;
-    const next = submitAssistantAnnotation(request, commentRef.current);
+    const next = saveAssistantAnnotation(annotation, commentRef.current);
     if (next === null) {
-      props.onDone();
+      if (annotation.kind === "add") void Haptics.selectionAsync();
+      navigation.goBack();
       return;
     }
     if (next.retryable) {
       setRejection(next);
       return;
     }
-    props.onDone();
+    navigation.goBack();
     Dialog.alert(next.title, next.message);
   };
 
@@ -115,11 +88,11 @@ function AssistantAnnotationForm(props: {
     <View className="flex-1 bg-sheet">
       <SheetHeader
         title={
-          request.mode === "add"
+          annotation.kind === "add"
             ? gt({ context: "verb, dialog title" })`Annotate`
             : gt({ context: "noun, dialog title" })`Annotation`
         }
-        onClose={props.onDone}
+        onClose={() => navigation.goBack()}
       />
       <KeyboardSheetBody
         toolbar={
@@ -127,7 +100,7 @@ function AssistantAnnotationForm(props: {
             <View className="flex-1" />
             <ControlPill
               label={
-                request.mode === "add"
+                annotation.kind === "add"
                   ? gt({ context: "verb, confirm button" })`Add`
                   : gt({ context: "verb, confirm button" })`Save`
               }
@@ -143,7 +116,7 @@ function AssistantAnnotationForm(props: {
             className="border-l-2 border-border pl-3 text-sm leading-normal text-foreground-muted"
             numberOfLines={4}
           >
-            {assistantCitationExcerpt(request.citation)}
+            {assistantCitationExcerpt(annotation.citation)}
           </Text>
           <View className="gap-2">
             <Text className="text-sm font-supaterm-bold text-foreground">

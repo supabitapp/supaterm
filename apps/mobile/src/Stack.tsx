@@ -63,8 +63,8 @@ import { LocalPreviewRouteScreen } from "./features/browser/LocalPreviewRouteScr
 import { GitBranchesSheet } from "./features/threads/git/GitBranchesSheet";
 import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
-import { AssistantAnnotationSheet } from "./features/threads/AssistantAnnotationSheet";
 import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
+import { AssistantAnnotationSheet } from "./features/threads/AssistantAnnotationSheet";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";

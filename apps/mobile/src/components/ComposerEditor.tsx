@@ -26,7 +26,6 @@ import {
   useComposerDraftResetGeneration,
 } from "../state/use-composer-drafts";
 import { importComposerContextClipboard } from "../lib/composerContextClipboard";
-import { replaceDraftQuote } from "../state/annotationDrafts";
 import { startComposerDraftOperation } from "../state/composerDraftOperations";
 import { appAtomRegistry } from "../state/atom-registry";
 import { queuedEditAttachmentIds } from "../state/queued-run-edit";
@@ -34,7 +33,7 @@ import { mobilePreferencesAtom } from "../state/preferences";
 import { useOpenThreadLink } from "../features/threads/useOpenThreadLink";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { ComposerContextSheet } from "./ComposerContextSheet";
-import { promptAssistantAnnotation } from "./assistantAnnotationPrompt";
+import { openAssistantAnnotation } from "../features/threads/annotateAssistantText";
 import { assistantCitationFromToken } from "../lib/assistantAnnotation";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -244,9 +243,12 @@ export function ComposerEditor({
           const citation = assistantCitationFromToken(selection.source);
           if (citation) {
             if (!draftKey || props.readOnly || props.editable === false) return;
-            promptAssistantAnnotation(citation, "edit", (annotated) =>
-              replaceDraftQuote(draftKey, selection, annotated),
-            );
+            openAssistantAnnotation({
+              kind: "edit",
+              draftKey,
+              citation,
+              token: { source: selection.source, start: selection.start, end: selection.end },
+            });
             return;
           }
           setSelected(selection);
