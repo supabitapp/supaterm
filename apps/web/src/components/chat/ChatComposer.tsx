@@ -102,7 +102,7 @@ import {
   expandCollapsedComposerCursor,
   formatAssistantCitationForComposer,
 } from "../../composer-logic";
-import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
+import { COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import {
   deriveComposerSendState,
   getAntigravitySendBlockReason,
@@ -4963,9 +4963,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : phase === "disconnected"
-                                  ? m(DISCONNECTED_COMPOSER_PLACEHOLDER)
-                                  : gt`Ask anything, @tag files/folders, $use skills, or / for commands`
+                                : m(COMPOSER_PLACEHOLDER)
                     }
                     disabled={
                       projectSelectionRequired ||
