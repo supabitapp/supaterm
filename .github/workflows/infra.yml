@@ -1,0 +1,105 @@
+name: Infra
+
+on:
+  pull_request:
+    paths:
+      - apps/infra/**
+      - .github/workflows/infra.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/infra/**
+      - .github/workflows/infra.yml
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  AWS_REGION: eu-north-1
+  PULUMI_VERSION: 3.280.0
+  PULUMI_CONFIG_PASSPHRASE: ""
+  PULUMI_SKIP_UPDATE_CHECK: "true"
+
+jobs:
+  preview:
+    name: Preview
+    permissions:
+      contents: read
+      id-token: write
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: infra-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup
+        name: Setup Mise
+        uses: ./.github/actions/setup-mise
+        with:
+          cache: false
+      - &install
+        name: Install infra dependencies
+        run: |
+          mise exec -- vp install --filter=@supaterm/infra...
+          mise install "pulumi@$PULUMI_VERSION"
+      - &aws
+        name: Assume infra role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::477013660939:role/supaterm-infra-github
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Preview
+        working-directory: apps/infra
+        run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi preview --stack prod --diff
+
+  deploy:
+    name: Deploy
+    permissions:
+      contents: read
+      id-token: write
+    if: github.repository == 'supabitapp/supaterm' && github.event_name == 'push'
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 30
+    environment: infra
+    concurrency:
+      group: infra-prod
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      - *aws
+      - name: Deploy
+        working-directory: apps/infra
+        run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi up --stack prod --yes --diff
+
+  drift:
+    name: Drift
+    permissions:
+      contents: read
+      id-token: write
+    if: github.repository == 'supabitapp/supaterm' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: infra-prod
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      - *aws
+      - name: Cloud resources match the stack
+        working-directory: apps/infra
+        run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi preview --stack prod --refresh --expect-no-changes --diff
+      - name: Relay box matches apps/infra/box
+        working-directory: apps/infra
+        run: ./scripts/converge.sh check
