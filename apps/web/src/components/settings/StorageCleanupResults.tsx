@@ -5,6 +5,7 @@ import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/formatBytes";
 import { StartTruncatedPath } from "../StartTruncatedPath";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
 const CLEANUP_KIND_LABELS = {
@@ -27,7 +28,12 @@ const CLEANUP_CONTEXT_COLUMNS = [
     header: <T context="table column">Thread</T>,
     text: (title: string) => title,
     cell: (title: string) => (
-      <span className="block truncate text-muted-foreground select-text">{title}</span>
+      <SharedTooltipTrigger
+        render={<span className="block truncate text-muted-foreground select-text" />}
+        label={title}
+      >
+        {title}
+      </SharedTooltipTrigger>
     ),
   },
   {
@@ -126,7 +132,7 @@ export function CleanupResults({
                         {entry.reason}
                       </span>
                       {contextLine && (
-                        <span className="block truncate text-muted-foreground @3xl/cleanup-results:hidden">
+                        <span className="block text-muted-foreground wrap-anywhere @3xl/cleanup-results:hidden">
                           {contextLine}
                         </span>
                       )}
