@@ -1678,6 +1678,10 @@ code,
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
+:where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] .messages-timeline-scroll *) {
+  scrollbar-color: auto;
+}
+
 :where(:not(iframe))::-webkit-scrollbar-track {
   background: transparent;
 }
