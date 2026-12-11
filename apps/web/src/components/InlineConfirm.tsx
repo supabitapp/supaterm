@@ -38,7 +38,7 @@ export function InlineConfirmIcon({
         {children}
       </span>
       <span className={cn(ICON_SWAP_CLASS, "inline-flex", !armed && ICON_HIDDEN_CLASS)}>
-        <CheckIcon className={cn("size-3.5", destructive && "text-destructive")} />
+        <CheckIcon className={cn("size-3.5", destructive && "text-destructive-foreground")} />
       </span>
     </span>
   );
