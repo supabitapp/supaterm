@@ -809,6 +809,7 @@ const isLockTimeout = (error: EffectOutbox.EffectOutboxError) =>
 const lockRetrySchedule = Schedule.spaced(Duration.millis(100));
 const retryWhileLocked = <A>(settlement: Effect.Effect<A, EffectOutbox.EffectOutboxError>) =>
   Effect.interruptible(
+    // oxlint-disable-next-line supaterm/no-unbounded-retry -- an reopened row blocks its thread until restart, so this waits out the lock
     Effect.retry(settlement, { schedule: lockRetrySchedule, while: isLockTimeout }),
   );
 

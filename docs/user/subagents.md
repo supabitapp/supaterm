@@ -1,0 +1,21 @@
+# Subagents and delegation
+
+A thread can split research, implementation, or review across parallel agents, either spawned natively by its provider or delegated through Supaterm to other models, worktrees, or machines.
+
+## Two kinds of subagents
+
+| Type                            | How it starts                                                                                                                                                                | Interactive?                                          | Where approvals go                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Supaterm-delegated subagent** | The agent calls `delegate_task`, optionally choosing another provider or model, an isolated Git worktree, or a [linked machine](./remote-access.md#link-another-environment) | Yes, it is a thread with its own composer             | In the child thread; the parent shows when a subagent needs approval or input |
+| **Provider-native subagent**    | Spawned internally by a provider that supports subagents, such as Claude, Codex, or OpenCode                                                                                 | Read-only; send messages to the parent thread instead | In the parent thread, labeled with the subagent's name                        |
+
+> Tip: Type `@` and part of a model name (such as `@opus` or `@claude:opus`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
+
+## Follow and manage subagents
+
+- **Inspect**: Click a subagent in the conversation, or run **Show subagents** from the command palette, to open its timeline.
+- **Pane or main view**: On web and desktop, subagents open in a pane beside the current thread by default. `Cmd`/`Ctrl`-click or middle-click opens one in the main view instead. Change the default in **Settings → Chat → Open subagents and side chats in**.
+- **Stopping and archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel running delegated tasks before archiving the parent thread.
+- **Permissions**: A delegated subagent can never use a broader [permission mode](./permission-modes.md) than its parent thread.
+- **PR watching**: Subagents cannot watch pull requests. The parent thread watches them instead.
+- **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when it finishes. You can follow it read-only without pairing directly; see [Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads).

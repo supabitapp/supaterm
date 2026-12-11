@@ -220,7 +220,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           onNone: () => Effect.succeed(false),
           onSome: (settings) =>
             settings.getSettings.pipe(
-              Effect.map((current) => current.nextPromptSuggestionsEnabled),
+              Effect.map((current) => current.promptSuggestionsEnabled),
               Effect.orElseSucceed(() => false),
             ),
         }),
@@ -426,12 +426,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
             }),
           ),
-          Effect.flatMap((enrichedSnapshot) =>
-            modelCatalog.pipe(
-              Effect.map((catalog) =>
-                scopeClaudeUpgradeMessageToChannel(catalog, enrichedSnapshot),
-              ),
-            ),
+          Effect.zipWith(modelCatalog, (enrichedSnapshot, catalog) =>
+            scopeClaudeUpgradeMessageToChannel(catalog, enrichedSnapshot),
           ),
           Effect.provideService(HttpClient.HttpClient, httpClient),
           Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
@@ -569,6 +565,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
       orchestrationAdapter,
       textGeneration,
+      investigatesCheckout: true,
       consumeResetCredit,
       auth,
     } satisfies ProviderInstance;

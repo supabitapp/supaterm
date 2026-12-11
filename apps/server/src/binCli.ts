@@ -5,6 +5,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as References from "effect/References";
 import { CliError, Command } from "effect/cli";
 
 import * as NetService from "@supaterm/shared/Net";
@@ -113,7 +114,9 @@ export function runCli() {
     ),
     Effect.scoped,
     Effect.provide(layerCliRuntime),
-    Effect.tapCause(reportCliFailure),
+    Effect.tapCause((cause) =>
+      reportCliFailure(cause).pipe(Effect.provideService(References.LogToStderr, true)),
+    ),
     NodeRuntime.runMain({ disableErrorReporting: true }),
   );
 }

@@ -13,6 +13,7 @@ import {
   type ServerProvider,
   type ServerProviderVersionAdvisory,
 } from "@supaterm/contracts";
+import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import { compareSemverVersions, satisfiesSemverRange } from "@supaterm/shared/semver";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { causeErrorTag } from "@supaterm/shared/observability";
@@ -420,11 +421,13 @@ const runProbe = Effect.fn("runProbe")(function* (
   timeoutMs: number | null = PROBE_TIMEOUT_MS,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  // Callers may pass only PATH, so the server's AppImage runtime is removed here.
+  const probeEnv = { ...stripAppImageRuntimeEnv(yield* HostProcess.Environment), ...env };
   const collect = Effect.gen(function* () {
-    const resolved = yield* resolveSpawnCommand(command, args, { env, extendEnv: true });
+    const resolved = yield* resolveSpawnCommand(command, args, { env: probeEnv, extendEnv: true });
     const child = yield* spawner.spawn(
       ChildProcess.make(resolved.command, resolved.args, {
-        env,
+        env: probeEnv,
         extendEnv: true,
         shell: resolved.shell,
       }),
@@ -1322,7 +1325,10 @@ const withConfiguredNpmVersionLookup = Effect.fn("withConfiguredNpmVersionLookup
   if (!packageName || capabilities.latestVersion !== undefined) {
     return capabilities;
   }
-  const env = { ...(yield* HostProcess.Environment), ...capabilities.update?.env };
+  const env = {
+    ...stripAppImageRuntimeEnv(yield* HostProcess.Environment),
+    ...capabilities.update?.env,
+  };
   const npmPath = yield* resolveCommandPath("npm", { env });
   if (!npmPath) return capabilities;
   const services = yield* Effect.context<ProviderMaintenanceResolverServices>();

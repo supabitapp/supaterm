@@ -2,7 +2,7 @@ import * as Predicate from "effect/Predicate";
 import { HttpClientError } from "effect/http";
 import { isTransportConnectionErrorMessage } from "./errors/transport.ts";
 import {
-  clampFileAttachmentUploadBytes,
+  directFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
 } from "./state/attachments.ts";
 import type { EnvironmentShellStatus } from "./state/shell.ts";
@@ -106,7 +106,10 @@ export function resolveThreadOutboxDispatchStep(input: {
   readonly deliveryAction: ThreadOutboxDeliveryAction;
   readonly fileAttachments: ReadonlyArray<{ readonly name: string; readonly sizeBytes: number }>;
   /** Null while the environment's server config has not synced yet. */
-  readonly serverConfig: { readonly maxFileUploadBytes: number | undefined } | null;
+  readonly serverConfig: {
+    readonly maxFileUploadBytes: number | undefined;
+    readonly directRoute?: boolean;
+  } | null;
   readonly resolve?: M;
 }): ThreadOutboxDispatchStep {
   const resolve = input.resolve ?? mFallback;
@@ -126,7 +129,10 @@ export function resolveThreadOutboxDispatchStep(input: {
       reason: resolve(msg("This server does not support file attachments.")),
     };
   }
-  const effectiveMaxBytes = clampFileAttachmentUploadBytes(maxBytes);
+  const effectiveMaxBytes = directFileAttachmentUploadBytes(
+    maxBytes,
+    input.serverConfig.directRoute === true,
+  );
   const oversized = input.fileAttachments.find(
     (attachment) => attachment.sizeBytes > effectiveMaxBytes,
   );

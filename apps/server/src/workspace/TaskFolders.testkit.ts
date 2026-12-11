@@ -34,6 +34,8 @@ export interface TaskFoldersTestState {
   onBranchListing?: Effect.Effect<void>;
   onLayoutCommand?: Effect.Effect<void>;
   onForget?: Effect.Effect<void, TaskFolderError>;
+  /** Folders of other registered projects. */
+  otherProjectRoots?: ReadonlyArray<string>;
 }
 
 /**
@@ -119,6 +121,15 @@ export const layerTaskFoldersWithGit = (
       Layer.mergeAll(
         Layer.mock(ProjectStore.ProjectStoreV2)({
           get: () => Effect.succeedSome(project()),
+          listShells: () =>
+            Effect.sync(() =>
+              [state.workspaceRoot, ...(state.otherProjectRoots ?? [])].map((workspaceRoot) => ({
+                ...project(),
+                id: taskFoldersTestProjectId,
+                title: workspaceRoot.split(/[\\/]/).at(-1)!,
+                workspaceRoot,
+              })),
+            ),
           findActiveByWorkspaceRoot: (workspaceRoot) =>
             Effect.succeed(
               workspaceRoot === state.workspaceRoot ? Option.some(project()) : Option.none(),

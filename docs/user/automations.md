@@ -1,43 +1,22 @@
 # Automations
 
-Automations send a prompt to an agent on a schedule. On web and desktop, open
-**Automations** at the top of the sidebar or from the command palette. Customize
-`automations.open` in **Settings → Keybindings** to give it a shortcut.
+Automations send a prompt to an agent on a schedule. On web and desktop, open **Automations** at the top of the sidebar or from the command palette; on mobile, open **Settings → Scheduled tasks**.
+
+To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
 
 ## Create an automation
 
-Select **New automation**, then choose the environment it runs on, its project,
-workspace, model, and prompt. An automation runs at fixed times, on an interval, or
-once at a date and time. Fixed times use the environment's time zone, which may
-differ from your device's. A fixed-time run more than ten minutes late, for example
-while the environment was asleep, is skipped until its next time.
+Select **New automation**, then choose the environment it runs on, its project, workspace, model, and prompt. The automation runs with that project's settings on that environment.
 
-**Once** takes a date and time in your device's time zone, which must still be in
-the future when you save or resume the automation. If the environment is offline
-at that time, the run starts as soon as it is back. **Once** appears only on
-environments new enough to run it.
+- **Schedules**: **At a time** and **Every interval** (at least one minute) repeat. Fixed times use the environment's time zone, which may differ from your device's. A fixed-time run more than ten minutes late, for example while the environment was asleep, is skipped until its next time. **Once** takes a date and time in your own time zone; if the environment is offline then, the run starts when it is back. **Once** appears only on environments new enough to run it.
+- **Destination**: **New thread each run** keeps every run separate. The two one-thread choices start a thread on the first run and post later runs there: one continues the same conversation, the other starts each run in a fresh session without earlier runs' context. Automations an agent schedules post back into the agent's thread by default.
+- **Gate script** (optional): A command that runs before each scheduled run, for up to 60 seconds. The agent starts only if it exits 0. **Run now** skips it.
 
-Automations an agent schedules post back into the agent's thread by default.
-Other automations start a new thread each run. An archived thread refuses messages, so an
-automation that posts into one fails each run until you unarchive the thread or pick another
-destination. Mark the thread as Done instead; see [Done or archive](thread-sidebar.md#done-or-archive).
+Deleting a thread also deletes automations that post into it. An archived thread refuses messages, so an automation that posts into one fails each run until you unarchive the thread or pick another destination. To set the thread aside without breaking the automation, mark it Done; see [Done, snooze, and archive](./thread-sidebar.md#done-snooze-and-archive).
 
 ## Manage automations
 
-Use the project and environment pickers at the top of the page to see one
-project's or one environment's automations. New automations start in that
-selection. From a row you can pause or resume an automation, run it now, edit it,
-open its thread, or delete it. **Run now** also works while an automation is
-paused, and an interval restarts from that run. A one-time automation you run early
-still runs at its time.
+Use the project and environment pickers at the top of the page to narrow the list; new automations start in that selection. On mobile, the Settings filter does the same. From a row you can pause or resume an automation, run it now, edit it, open its thread, or delete it.
 
-**Sent** means Supaterm delivered the prompt, not that the agent finished. If the
-automation's thread is still working, the prompt joins that turn.
-
-## On mobile
-
-Open **Settings → Scheduled tasks** to create scheduled tasks or manage existing
-ones across your connected environments. Use the settings filter to narrow the
-list by environment or project. You can edit, pause, resume, run immediately, or
-delete a task from the list. Leaving an edited form asks before discarding unsaved
-changes.
+- **Run now** also works while an automation is paused, and an interval restarts from that run. A one-time automation you run early still runs at its time.
+- **Sent** means Supaterm delivered the prompt, not that the agent finished. If the destination thread is still working, the prompt waits in its queue, and a later scheduled run is skipped while an earlier one is still queued.

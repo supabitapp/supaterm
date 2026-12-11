@@ -1524,6 +1524,7 @@ export const layerWithOptions = (
           return yield* Effect.fail(exit.cause);
         });
         return attempt.pipe(
+          // oxlint-disable-next-line supaterm/no-unbounded-retry -- release records must land or stale sessions and approvals stay; runs in the releaseRecordRetries fiber set until its scope closes
           Effect.retry({
             schedule: Schedule.exponential("1 second").pipe(
               Schedule.modifyDelay(({ duration }) =>

@@ -221,7 +221,7 @@ it.effect("pauses a question on interaction and ignores stale expiry", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("does not expire a question if its thread was archived after the sweep read", () =>
+it.effect("leaves the cancellation of an archived thread's question to archive, not expiry", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -235,67 +235,17 @@ it.effect("does not expire a question if its thread was archived after the sweep
       commandId: CommandId.make("archive-before-expiry"),
       threadId: target.threadId,
     });
+    const archived = yield* projections.getRuntimeRequest(target.threadId, target.requestId);
+    assert.equal(archived?.status, "cancelled");
     yield* orchestrator.dispatch({
       type: "thread.user-input.auto-dismiss",
       commandId: CommandId.make("expiry-after-archive"),
       ...target,
       deadline: candidate.deadline,
     });
-    const request = yield* projections.getRuntimeRequest(target.threadId, target.requestId);
-    assert.equal(request?.status, "pending");
-    assert.isUndefined(request?.decision);
-  }).pipe(Effect.provide(layerTest)),
-);
-
-it.effect("expires an async question after unarchive even if its previous expiry was skipped", () =>
-  Effect.gen(function* () {
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const target = yield* seedRequest("unarchive-retry", {
-      responseCapability: { type: "message" },
-    });
-    const now = yield* DateTime.now;
-    const candidate = (yield* projections.getQuestionAutoDismissCandidates(
-      DateTime.subtract(now, { minutes: 2 }),
-    ))[0]!;
-    yield* orchestrator.dispatch({
-      type: "thread.archive",
-      commandId: CommandId.make("archive-sweep-candidate"),
-      threadId: target.threadId,
-    });
-    yield* Effect.gen(function* () {
-      const questions = yield* QuestionAutoDismissService.QuestionAutoDismissService;
-      yield* questions.sweep;
-      assert.equal(
-        (yield* projections.getRuntimeRequest(target.threadId, target.requestId))?.status,
-        "pending",
-      );
-      yield* orchestrator.dispatch({
-        type: "thread.unarchive",
-        commandId: CommandId.make("unarchive-sweep-candidate"),
-        threadId: target.threadId,
-      });
-      yield* questions.sweep;
-    }).pipe(
-      Effect.provide(
-        QuestionAutoDismissService.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              NodeCrypto.layer,
-              Layer.succeed(ProjectionStore.ProjectionStoreV2, {
-                ...projections,
-                getQuestionAutoDismissCandidates: () => Effect.succeed([candidate]),
-              }),
-              Layer.mock(ThreadManagement.ThreadManagementService)({
-                dispatch: orchestrator.dispatch,
-              }),
-            ),
-          ),
-        ),
-      ),
+    assert.deepEqual(
+      yield* projections.getRuntimeRequest(target.threadId, target.requestId),
+      archived,
     );
-    const request = yield* projections.getRuntimeRequest(target.threadId, target.requestId);
-    assert.equal(request?.status, "resolved");
-    assert.equal(request?.decision, "cancel");
   }).pipe(Effect.provide(layerTest)),
 );

@@ -40,6 +40,7 @@
     ["organization"],
     "'s policy does not allow project worktree layout commands."
   ],
+  "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
   "173fdc5b4643db9d": "Not installed on this machine.",
@@ -157,6 +158,13 @@
   "8e4409d2062d8f3d": "Could not get a pairing code there",
   "123b603bb41f3798": "Could not link",
   "778771cda9fabf61": "a machine",
+  "0f383e3376d7de0b": ["Checking access on ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " is turned off in this app."],
+  "99cddd640ca89e9f": "Turn it on to link without a pairing code.",
+  "36f90da0385c22bf": ["Connecting to ", ["target"], "…"],
+  "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
+  "60292c791930e468": [["target"], " is not online in Supaterm."],
+  "b6b86f452d3b17ce": "Start Supaterm there, then reconnect to link without a pairing code.",
   "3286abe604774ebb": "Waiting for an answer in the original thread",
   "c2214771bde36125": "Linked a machine",
   "2cf067643b7be5e5": ["Linked ", ["target"]],
@@ -3379,7 +3387,6 @@
   "8596c2ed86e11334": "Invalid speech stream response.",
   "f821e2d5a7b9f13b": "The voice connection closed. Please record again.",
   "08a665e9d68c0120": "Could not connect to live transcription.",
-  "83d4b58f3b272668": "Voice recordings are limited to five minutes.",
   "e5dd1bc7e06d05c5": "Could not send microphone audio.",
   "2aa7bc5b038bc9b2": "Could not finish live transcription.",
   "35bce3e0c031e2f9": "Context compaction failed",
@@ -5180,6 +5187,7 @@
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "419f0d628cf40808": "Branch",
   "bbb46141e6b2842e": "ID or link",
   "8a8dc67f9810133b": [["name"], " (setup, on done)"],
@@ -6029,8 +6037,6 @@
   "a9438e42ca668fde": "Previous terminal",
   "1e4799a24780496c": "Copy prompt link",
   "e7c030ee935e6eff": "Copy prompt link with repo and model",
-  "39314babd17a059d": "Copy PR link",
-  "646a8bc95b317f8c": "Copy thread",
   "c6e9ad8bc6eb72a4": "Fork thread",
   "709c7350c8808911": "Start side chat",
   "a9d175e987c826db": "Link pull request to thread",
@@ -6168,6 +6174,7 @@
   "f923e3ed6cf7fd31": "Snooze thread",
   "f4ecc5ed11eeb789": "Mark thread unread",
   "1c5a19e8bf7d174d": "Copy workspace path",
+  "646a8bc95b317f8c": "Copy thread",
   "90b4f7b247511d54": "Copy thread ID",
   "db54c53b467c8bd7": "Delete thread",
   "6443f220f6574402": ["Preview ", ["path"]],
@@ -6959,6 +6966,7 @@
   "b45794e76c7f37f1": ["Workspace panel: ", ["title"]],
   "d9175a848697d7aa": "Workspace panel",
   "e11629372e332e53": "Add panel surface",
+  "b7d923328bbaa631": ["Add panel surface (", ["shortcut"], ")"],
   "eb2279b8e7b7659f": "Scroll panel tabs",
   "0a4d897ac2f3206b": "Scroll tabs left",
   "325de97987514769": "Scroll tabs right",
@@ -7224,6 +7232,18 @@
   "0e2f68b7c6915c72": "Open Environments",
   "3e597ec938e7551b": "You:",
   "a1fbf2422c588292": "Agent:",
+  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked issue"],
+        "other": [["count"], " linked issues"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -7644,6 +7664,7 @@
   "bbc5a6605d82655d": [["status"], ": ", ["title"]],
   "9ffc2b5860b3aaa4": "upload failed",
   "5b472f57107b9a40": "attach again",
+  "663b7ebb68c09c16": ["Retry upload for ", ["name"]],
   "6ab65beb9ec9bbb5": ["Preview video attachment, ", ["name"], ", ", ["size"]],
   "6e47058eabb1f3f2": ["File attachment, ", ["name"], ", ", ["size"]],
   "9026f76bd6864dd6": [["name"], " was not saved with this draft. Attach it again to send it."],
@@ -7737,6 +7758,7 @@
   "6fe02f72ebeedc56": "Configure",
   "1a1f6c37865a03ce": "Build",
   "b4126ac8b7bff51c": "Debug",
+  "a58c31c2faf929f3": "Script not found.",
   "d24bd290598ff8dc": "This connection cannot change project actions.",
   "63e94a56d1d6fda2": "This connection cannot change keyboard shortcuts.",
   "23aec268bfdb8bfa": "Name is required.",
@@ -8204,10 +8226,98 @@
       }
     ]
   ],
-  "7bd8c69e96c39d0f": "Clipboard API is unavailable while copying pull request link.",
-  "094eb44f1a7fd0a1": "Failed to copy pull request link to the clipboard.",
+  "0105dde41a49394c": [
+    "Clipboard API is unavailable while copying ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " link."
+  ],
+  "107f6f2346d8a602": [
+    "Failed to copy ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " link to the clipboard."
+  ],
+  "ade31d8f3cd4a6ba": [
+    "Copy ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " link"
+  ],
+  "c1326b53eb15df5e": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " link copied"
+  ],
+  "0132728080519974": [
+    "Failed to copy ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " link"
+  ],
   "4bb536911ff6387f": "Clipboard API is unavailable while copying thread.",
   "c9a0425e19eb9812": "Failed to copy thread to the clipboard.",
+  "48bc18e9f974edac": "Clipboard API is unavailable while copying file path.",
+  "368555ae3a707e23": "Failed to copy file path to the clipboard.",
+  "11e0375b8134ab22": "File path copied",
+  "b8cf40695721fb68": "Failed to copy file path",
+  "2eb72a7acdbc040b": "Clipboard API is unavailable while copying browser URL.",
+  "1ea98fb1513b6a6b": "Failed to copy browser URL to the clipboard.",
+  "59cd571af059f811": "Copy browser URL",
+  "c0f31b9d40b4aa85": "Browser URL copied",
+  "d5b4e63a37c269b0": "Failed to copy browser URL",
+  "b05ae817465ddd3d": "Clipboard API is unavailable while copying issue link.",
+  "8b6b2e00da0850df": "Failed to copy issue link to the clipboard.",
+  "00db45070352eb0e": "Copy issue link",
+  "c1239f4991e5cfc4": "Issue link copied",
+  "6e4585dde54a2de5": "Failed to copy issue link",
+  "05194d9cc16021dc": "Clipboard API is unavailable while copying folder path.",
+  "d5e3da8fe4351191": "Failed to copy folder path to the clipboard.",
+  "bffc0568e5a8a02f": "Copy folder path",
+  "0a764ad416af5d9f": "Folder path copied",
+  "8b7fe7c0b46f87af": "Failed to copy folder path",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "2c3e0ec0fbb00819": "Copy commit SHA",
+  "a045b52b2f442f74": "Commit SHA copied",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7bd8c69e96c39d0f": "Clipboard API is unavailable while copying pull request link.",
+  "094eb44f1a7fd0a1": "Failed to copy pull request link to the clipboard.",
   "7f7093c3dd4d29db": "This file changed since the diff was loaded. Refresh the diff to expand it.",
   "faeae1a4eb3f9ca2": "Unsupported diff format. Showing raw patch.",
   "75e52cedfdbdcedd": "Failed to parse patch. Showing raw patch.",
@@ -8592,6 +8702,8 @@
       }
     ]
   ],
+  "22061727f95c9104": "Gate script",
+  "fd57ce952a2aa416": "optional",
   "4e15e440ba9dc3f5": "Repositories",
   "298ff7a5cf4e2568": "Unavailable",
   "e5ba045957d50f0e": "No threads found.",
@@ -8612,8 +8724,9 @@
   "aceef99b454c3fd2": "Run at",
   "b2a3f1c61fee18b0": "on",
   "8f7f869e710944f8": "Uses the environment's time zone.",
-  "0835c108d19201de": "Run on",
+  "b2c855fe7aff25cf": "Run on",
   "c252355a8f2e8f2d": "Run every",
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "a64cd4ce499fb678": "Enabled",
   "aec521ad03f9c881": "Paused automations do not run automatically. Run now still works.",
   "ac25d21a9043084d": "Save automation",
@@ -8881,7 +8994,6 @@
   "3276283a85b605cb": "Image attachment",
   "2b42c1091a72572f": "Draft attachment may not persist",
   "92628396c558d315": "Preparing",
-  "663b7ebb68c09c16": ["Retry upload for ", ["name"]],
   "ca2186d929e928bc": ["Remove ", ["name"]],
   "144142ac0ee6dd52": ["Play ", ["name"]],
   "d02690dfa6033e39": "Attach again",
@@ -9231,6 +9343,14 @@
     " that another machine can reach. Enter its https or Tailscale address."
   ],
   "7ebb23e6bf9b19e8": "Pairing code",
+  "fa895ba7c209a3e5": [
+    "Your session on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " cannot create pairing codes."
+  ],
   "328711cef53afae8": [
     "Create a link on ",
     {
@@ -9289,7 +9409,6 @@
   "1b701d046029f013": "Unable to open file in browser",
   "e302f2ff8b95e12b": "Failed to copy relative path",
   "62464c2e857ca14f": "Failed to copy full path",
-  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "c0da2587fc795ced": "Preview media",
   "ca22903258f8a238": "Open in integrated browser",
   "46377bad527326ed": "Download",
@@ -9827,7 +9946,6 @@
   ],
   "8c85cb0d975e766c": "Forking thread…",
   "72ec35b50113e31d": "Fork thread",
-  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -10349,6 +10467,7 @@
   "070389481f9e36c9": "Sending attachment",
   "26f6de51334196e1": ["Preview ", ["label"]],
   "5c2603b05a2d3421": ["Download ", ["label"]],
+  "a23adc330fb9a3a3": "Show less",
   "ff8499f923b0d7d6": "Thread moved from",
   "f58539dda26ef3a3": "Thread moved",
   "bec2ae5558e973aa": "from another machine",
@@ -10624,7 +10743,6 @@
   "664e063ad59d3538": "Voice settings",
   "822ad2526e8f464c": "Start dictating",
   "92e49aaf78e105ee": ["Workflow started: ", ["title"]],
-  "a23adc330fb9a3a3": "Show less",
   "44ac2acedecb3119": "Show full script",
   "24eea689f67a94a3": "Workflow started",
   "0064c9cb5e658322": "skipped",
@@ -10805,6 +10923,7 @@
   "9b670a4e1fb62e4a": "Remove some text or an attachment, then paste again.",
   "76818662686601b1": "Pasted text is too large to attach",
   "8c71758430c45dfe": "Reduce the clipboard contents or save a smaller excerpt as a file.",
+  "422734bb99eac85f": ["You can attach up to ", ["max"], " files per message."],
   "ae7c801438d57a3c": ["'", ["name"], "' could not be read as an image."],
   "e6fe89c225496515": [
     "'",
@@ -10812,7 +10931,6 @@
     "' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images."
   ],
   "019717b4c58809c6": ["'", ["name"], "' is too large to attach, even after compression."],
-  "422734bb99eac85f": ["You can attach up to ", ["max"], " files per message."],
   "d4e09351930b6f94": ["'", ["name"], "' is empty or could not be read."],
   "d9f5bf8eeef91a04": [
     "Remove ",
@@ -10876,6 +10994,8 @@
   "5608ecc50b01947d": "Stashed machines can't go in an answer",
   "ef4cb923bcc27e45": "Stashed files belong to another environment",
   "accf62d0df299c53": "Restore this prompt in the environment that received its files.",
+  "3a642798c6a63f6d": "Stashed thread mentions belong to another environment",
+  "766a05f89d701f65": "Restore this prompt in an environment that can read those threads.",
   "0fd73b26bb7d56d5": "Restore this prompt once its images are saved.",
   "ba7c2c6a906261d5": "Restored prompt may reappear in the stash",
   "8cab6f88570418eb": "Browser storage rejected the update, so this entry could still be there after a reload.",
@@ -10968,7 +11088,6 @@
   "1000b45bd0874a08": "Retry to bring in the repository.",
   "64a465553433ba09": "Remove project",
   "403ea72058c9e917": "Retry",
-  "a58c31c2faf929f3": "Script not found.",
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
@@ -12001,8 +12120,6 @@
   "adf5b34fa8c2558e": "Could not save video",
   "2bf54d619b02857b": "Could not copy image",
   "8e895f4bf587d789": "Could not complete media action",
-  "48bc18e9f974edac": "Clipboard API is unavailable while copying file path.",
-  "368555ae3a707e23": "Failed to copy file path to the clipboard.",
   "1e881dda0ba6c531": "Clipboard API is unavailable while copying URL.",
   "bcc11c0a63bb6a3c": "Failed to copy URL to the clipboard.",
   "ae26a6644424c579": "Preparing image download…",
@@ -12448,6 +12565,7 @@
   "fd70fd2901ce4695": "Attach to chat",
   "f5c8b08a9b00899b": "Unable to copy screenshot path",
   "a46a40ee11ab130e": "Unable to copy recording path",
+  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "18e5707fbb0bbd10": "Unable to copy screenshot",
   "409b7b3fddc75973": "Unable to stop recording",
   "cb25da6e6a0ee47f": "Unable to start recording",
@@ -12544,19 +12662,6 @@
   "3e9fb9975ff69652": "Local branches and worktrees are not changed",
   "c2e811b93797242e": [["branch"], " in ", ["repository"]],
   "0c29d9cc83d6b7a4": "Could not save maintainer access",
-  "0132728080519974": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " link"
-  ],
   "df7748381aa2e73b": [
     "Failed to copy ",
     [
@@ -13630,6 +13735,7 @@
   "4a0fe16bbac8d9cf": "Add a reaction",
   "0a1e46afca4b6be6": "Unresolve",
   "fa70d2a49fb3a393": "Resolve",
+  "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
   "704006c1c712ddb9": "Discard this comment",
   "7df673527a70fc21": [
     [
@@ -14287,32 +14393,6 @@
   "fa32ec58bd3d6125": "All servers",
   "adb95d3bb4905033": "Sort pull requests",
   "096c369a6b22480b": "Sort",
-  "0105dde41a49394c": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " link."
-  ],
-  "107f6f2346d8a602": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " link to the clipboard."
-  ],
   "78ed532fd774df56": "Load more pull requests",
   "406cdde8249ecb16": "Narrow your search to find more pull requests.",
   "8101d1c902969bf7": "Could not load pull requests",
@@ -14881,6 +14961,10 @@
   ],
   "4f10e7a23b9185ea": "Unarchive",
   "89d35f96068fbc93": "Clear selection",
+  "6926af8ef81aa40a": "Desktop",
+  "e29138233134f2b1": "Mobile",
+  "b496347fa0c25ab7": "Tablet",
+  "cf351d5d12aa11e4": "Bot",
   "71b051cc106b540c": [
     [
       "count",
@@ -14910,6 +14994,7 @@
   "7be25196e9882bfd": "Revoke this pairing link",
   "4e588d0e254219e5": "Click again to revoke this link. It can no longer be used to pair.",
   "09ba343962484e0f": "Endpoint the pairing QR code and URL use",
+  "a04b8b310b86dada": "Copy code only",
   "dd89d1ad1667ec1e": ["Connected for ", ["duration"]],
   "923433741e1c10a2": "Connected",
   "4c036a30f07c7caf": ["Last connected at ", ["time"]],
@@ -14932,7 +15017,6 @@
   "c70997735272aa6c": "Copy the token and pair from another client using this backend's reachable host.",
   "13488d9b83ff07dc": "Share",
   "5adbfd44f824ee4e": "Reach this machine via",
-  "8da0cf9e4d783da6": "Copy code only",
   "ee9a4237b04b3cf5": "No QR for this endpoint. Another device scanning a loopback link would dial itself; copy the URL for use on this machine instead.",
   "415be9664d98e332": "This device",
   "da544f4e9f22555d": "Add device",
@@ -15645,6 +15729,7 @@
   "0b94a344e96fcd76": "Already available locally",
   "6f07262f55e55748": "Connected",
   "d0ff3301635f91ab": "Show error",
+  "2a2a42b92a143046": "This device host no longer exists.",
   "22ae7f418a124cfb": "Save host",
   "a0316834dba0cee2": "Device hosts not saved on all environments",
   "1fa14cc049b3d8bc": ["Could not update ", ["environments"], "."],
@@ -16372,7 +16457,7 @@
   "b5bff551bd7a6858": "Composer: Start or Finish Dictation",
   "2f33fd4ba878579a": "Queue: Send First Queued Message",
   "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
-  "e0d3d1518b158237": "Pull Request: Copy Link or Thread",
+  "10f133661b6c6ca9": "Copy Link: Right Panel or Thread",
   "7becdc6f3255bcdb": "Sidebar: Toggle",
   "1f7a97cb2d7aeefd": "Navigation: Back",
   "c772c85d5f2f8eea": "Navigation: Forward",
@@ -16520,6 +16605,7 @@
   "3aea27773d2ebc38": "Another address…",
   "9cab5bd6475291cf": "Check this address",
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
+  "906ff163a619191c": "Use a pairing code instead",
   "30b696434167411f": "Linked",
   "80bbda74ee500b82": "Machine",
   "613383a88d730855": "Link several environments",
@@ -17731,6 +17817,7 @@
   "a0e2f0f6d62630a3": "Theme mix",
   "7be755d463d8e89c": "Diff colors",
   "4289aa2fe13992f5": "Language",
+  "c3a48b9bbe9004ae": "Show usage consumed",
   "3ac964c639e5b2de": "Time format",
   "6a994710fa6038b8": "In-app notifications",
   "a604e45a0379bb93": "Thread grouping",
@@ -17788,6 +17875,7 @@
   "2b42a6f8702cb50c": "terminal close confirmation",
   "b9f28d29b2d048d5": "Confirm terminal closing",
   "5800d26cbadde60a": "Display",
+  "adb4495ad10d3d7a": "usage limit bar direction",
   "2a01e35f7bd517f9": "language",
   "efd58f92664aa033": "time format",
   "f2450e56e5c042ec": "Timestamp format",
@@ -17856,9 +17944,9 @@
   "376f903ba19189aa": "Writes thread titles and other generated text.",
   "847e59265b417310": "text generation model",
   "05747a6c1e5a21d8": "Text generation model not saved",
-  "0f581da0083c744f": "After Claude or Codex replies, suggests what you might send next. Press Tab to use it. Threads on other providers get no suggestions.",
-  "bb425b66e1b438f2": "Next prompt suggestions",
-  "8782b3642e2d3d52": "Next prompt suggestions",
+  "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
+  "ddb4bb20c35a84d8": "suggest next prompt",
+  "ab8c13ed56c1c28b": "Suggest next prompt",
   "d3cb8c2e53aa7680": "response streaming",
   "474db3fce8eb73f9": "Updates",
   "d26b3b9f8b540a62": "provider update checks",
@@ -17882,6 +17970,7 @@
   "3476687eaa175b32": "Nightly",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "ca169211b232a6c4": "Ask before closing terminals and stopping their running processes.",
+  "3c6389b97a0c96f7": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
   "72c7fda6ae301e6d": "System default follows your browser or OS language.",
   "62f8a7774dc1ffb7": "Queue",
   "c711b55bc1500f08": "Steer",
@@ -17987,6 +18076,26 @@
   "a9d12fc831bed0a8": "Amount",
   "fb81ab8ccef840ae": "Increase",
   "dfaf91038762f8cb": "Unit",
+  "1da20f6040c60f86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "hour",
+        "other": "hours"
+      }
+    ]
+  ],
+  "4982cc81f15d2b83": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "day",
+        "other": "days"
+      }
+    ]
+  ],
   "14c0cbf099871015": "In",
   "449d7c48b8113f6a": "Today",
   "469ccff3173ec636": "Monday",
@@ -18958,6 +19067,7 @@
   "d2093947a3362732": ["Option ", ["position"], " needs at least one choice."],
   "34a4998e4c2bc901": ["Option ", ["position"], " has a choice without a value."],
   "57566b470456f551": ["Option ", ["position"], ": choice \"", ["choiceId"], "\" is used twice."],
+  "ab997b43212e2afa": "This device host no longer exists.",
   "7d2a93d7aab29b08": [
     "Up to ",
     [
@@ -19101,6 +19211,7 @@
   "0c4d2d7a98d21e38": "ask before thread second click inline action",
   "897996e9c77ad677": "ask before thread chat history",
   "21f4bccd8e6872b9": "ask before delete stop process shell console history",
+  "c63e9a5eafa16acb": "usage limits bars direction used remaining quota percent",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "2446344cc0192553": "generated thread titles source control content default provider",
@@ -19123,7 +19234,7 @@
   "52acf53fb73c5091": "test mic audio playback loopback record input level",
   "5d7351a5d05c8872": "Test model",
   "4ee4305040332225": "test voice speech model transcription recognition",
-  "43cbf1a049f24410": "next prompt suggested reply ghost text composer predict tab autocomplete follow up",
+  "d2f2aa0fd4e21fc9": "tab complete autocomplete completion predict next prompt message claude codex ghost text",
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
   "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
@@ -19404,17 +19515,6 @@
   "615d2fdc0a93bb24": "Woke",
   "0a5ad5a705e64c32": "Ready",
   "915c92ecde05b381": "Pending",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linked issue"],
-        "other": [["count"], " linked issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Pinned",
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Wake thread now",
@@ -19942,6 +20042,18 @@
   "4a026afae5f2ff86": "Nothing to reset right now.",
   "31f9b9adac633168": "No reset credit left.",
   "24b652dda26e8062": "That credit was already redeemed.",
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
+  "cdf3d054142d3cdc": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["timeLeft"],
+    "% of the window left, ",
+    ["resetsIn"]
+  ],
+  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
   "c87fc6747c147890": [
@@ -19961,6 +20073,8 @@
     ["timeLeft"],
     "% of the window left"
   ],
+  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
+  "0f31682a17c49180": [["used"], "% used"],
   "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
   "b7d2b3e87fd73e81": [["remaining"], "% left"],
   "8916271b7399914a": ["Resets ", ["resetsAt"], " · ", ["resetsIn"]],
@@ -19972,18 +20086,22 @@
   "41f3328940bf1211": ["Account ", ["initials"]],
   "21fbd82ecb2862c7": "Plan",
   "2c5ad3233c3687d6": "Signed in",
+  "1d28859f957f9a4b": "Used",
   "b542cf2e60ab1a0a": "Left",
   "d842db45f35ec58e": "Resets",
   "e686e0ac1986b577": "Even pace",
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
   "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
   "1c882890d60a10ff": "Restores",
   "978ddc74c8ebe025": ["+", ["percent"], "% of pool"],
   "1d276746d73a51bd": "Using reset credit…",
+  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% left"],
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "$0 cap",
   "809a44f7d19a7a67": "Manage usage",
+  "8df7cab528d61531": "used",
   "a00e74aaa421c524": "left",
   "79dc57b3b1a40f91": [
     {
@@ -20005,8 +20123,8 @@
       "v": "v"
     }
   ],
+  "d515f1579ed20c82": "Supaterm cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
   "8bd6f07136317c8f": "No provider on the selected environments reports subscription limits.",
-  "87f5d0c61b335f38": "View usage in ChatGPT with your connected account.",
   "d57eef71f53204b9": "Cost",
   "794c799ae95f95cd": "Unpriced",
   "f22f04439026c7a9": "Tokens",

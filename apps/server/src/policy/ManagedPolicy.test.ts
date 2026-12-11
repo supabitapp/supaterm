@@ -43,6 +43,10 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
+            // Removed since; locked off, it carries over as the limit.
+            linkedEnvironmentsEnabled: { value: false, locked: true },
+            // Renamed since; it still locks the setting.
+            nextPromptSuggestionsEnabled: { value: false, locked: true },
             // Written for built-in Tailscale, which is gone; the rest of the policy still applies.
             "tailnet.enabled": { value: false, locked: true },
             "tailnet.hostname": { value: "studio", locked: false },
@@ -52,7 +56,8 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       assert.deepEqual(policy.summary, {
         organization: "Example Corp",
         supportUrl: "https://it.example/supaterm",
-        lockedSettings: ["storageCleanup.logsAfterDays"],
+        lockedSettings: ["promptSuggestionsEnabled", "storageCleanup.logsAfterDays"],
+        limits: { linkedEnvironments: false },
       });
     }),
   );

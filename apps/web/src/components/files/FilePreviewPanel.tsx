@@ -1315,7 +1315,7 @@ function RenderedMarkdownSurface({
 
   return (
     <ChunkedMarkdown
-      {...splitMarkdown(contents, undefined, { math })}
+      {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
       cwd={cwd}
       relativePath={relativePath}
       threadRef={threadRef}

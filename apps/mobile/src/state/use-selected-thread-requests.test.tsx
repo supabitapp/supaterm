@@ -32,20 +32,17 @@ vi.mock("./question-attachments", async (importOriginal) => ({
   questionAttachmentPreparationAtom: fixture.preparationAtom,
 }));
 vi.mock("./entities", () => ({
-  useServerConfigs: () =>
-    new Map([
-      [
-        "environment-1",
-        {
+  useEnvironmentServerConfig: (environmentId: string | null) =>
+    environmentId === "environment-1"
+      ? {
           settings: {},
           environment: {
             capabilities: {
               fileAttachments: { maxUploadBytes: 20_000_000 },
             },
           },
-        },
-      ],
-    ]),
+        }
+      : null,
 }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("./session", () => ({ readEnvironmentScope: () => true }));

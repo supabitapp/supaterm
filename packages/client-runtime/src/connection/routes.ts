@@ -32,6 +32,7 @@ import {
 import {
   BearerConnectionTarget,
   type ConnectionTarget,
+  type PreparedConnection,
   PrimaryConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
@@ -243,6 +244,29 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
 export function routeKeepsItsHost(route: ConnectionRoute): boolean {
   if (routeHttpBaseUrl(route)?.startsWith("https:") === true) return true;
   return connectionRouteKind(route) === "loopback";
+}
+
+/**
+ * Whether uploads reach the server with no relay, tunnel, or forward between, so a file may pass
+ * the usual size cap. `tailscalePeer` is the server's word that the peer has a Tailscale address,
+ * as on the built-in tailnet; a short MagicDNS or custom control server name can resolve off it.
+ */
+export function isDirectUploadConnection(
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl" | "connectionMethod"> | null,
+  tailscalePeer = false,
+): boolean {
+  const tag = connection?.target._tag;
+  if (tag !== "PrimaryConnectionTarget" && tag !== "BearerConnectionTarget") return false;
+  // A relay connection dials a loopback gateway; only the host can tell whether it runs direct.
+  if (connection!.connectionMethod === "relay") return tailscalePeer;
+  try {
+    const url = new URL(connection!.httpBaseUrl);
+    if (canonicalRelayAddress(url.href) !== null) return false;
+    const kind = directAddressKind(url.hostname);
+    return tailscalePeer || kind === "loopback" || kind === "tailnet" || kind === "vpn";
+  } catch {
+    return false;
+  }
 }
 
 /** A loopback or LAN host answers within a few seconds or is not there. */

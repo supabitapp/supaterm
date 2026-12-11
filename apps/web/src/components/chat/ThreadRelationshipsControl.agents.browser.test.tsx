@@ -501,6 +501,12 @@ it("separates relationship kinds and collapses each group independently", async 
       status: "completed",
       lineage: { parentThreadId: "current", relationshipToParent: "fork", sideChat: true },
     },
+    {
+      id: "transfer",
+      title: "Transferred conversation",
+      status: "completed",
+      lineage: { parentThreadId: null, relationshipToParent: null },
+    },
   ].map((source) => ({ environmentId, source }));
   await render(
     <ThreadRelationshipsPanel

@@ -93,7 +93,8 @@ export function useWorktreeSetup(input: {
   );
   const latestSnapshot = snapshotQuery.isSuccess ? snapshotQuery.data : undefined;
   // A newer snapshot replaces the held one; a late older one for the same
-  // thread does not. Switching routes drops it.
+  // thread does not. Switching routes drops it, though a cached subscription
+  // can answer for the new thread on the switch render itself.
   const routeThreadKey = scopedThreadKey(routeThreadRef);
   const [heldSource, setHeldSource] = useState<{
     readonly latest: typeof latestSnapshot;
@@ -101,7 +102,7 @@ export function useWorktreeSetup(input: {
   }>({ latest: undefined, routeThreadKey });
   if (heldSource.routeThreadKey !== routeThreadKey) {
     setHeldSource({ latest: latestSnapshot, routeThreadKey });
-    setHeld(null);
+    setHeld(holdWorktreeSetupSnapshot(null, latestSnapshot ?? null));
   } else if (heldSource.latest !== latestSnapshot) {
     setHeldSource({ latest: latestSnapshot, routeThreadKey });
     if (latestSnapshot !== undefined) {

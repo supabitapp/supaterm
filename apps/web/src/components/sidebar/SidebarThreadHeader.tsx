@@ -35,7 +35,7 @@ export function SidebarThreadHeader({
       </span>
       {/* Unfilled: the buttons carry their own hover states, and a background
           well reads far louder on themed palettes than on the base ones. */}
-      <div className="flex shrink-0 items-center">
+      <div className="isolate flex shrink-0 items-center">
         {optionsMenu}
         <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
           <FolderPlusIcon />
@@ -73,7 +73,7 @@ export function SidebarHeaderIconButton({
           type="button"
           aria-label={label}
           {...rest}
-          className={cn("relative size-7 shrink-0", className)}
+          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
         />
       }
       label={tooltip}
@@ -81,7 +81,7 @@ export function SidebarHeaderIconButton({
       {children}
       <span
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
       />
     </SharedTooltipTrigger>
   );

@@ -15,7 +15,7 @@ export const allowedHosts = Config.String(ALLOWED_HOSTS_ENV).pipe(
 
 export class WebhookAddressRejected extends Schema.TaggedError<WebhookAddressRejected>()(
   "WebhookAddressRejected",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 const notGlobalV4 = new NodeNet.BlockList();
@@ -78,7 +78,8 @@ export const make = (hosts: ReadonlyArray<string>) => {
         : (yield* resolveAll(host).pipe(
             Effect.timeout("5 seconds"),
             Effect.mapError(
-              () => new WebhookAddressRejected({ message: `${host} could not be resolved` }),
+              (cause) =>
+                new WebhookAddressRejected({ message: `${host} could not be resolved`, cause }),
             ),
           )).map((resolved) => resolved.address);
     if (addresses.length === 0 || !addresses.every(isGloballyRoutable)) {

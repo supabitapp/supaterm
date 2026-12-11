@@ -80,6 +80,7 @@ export function useOpenFavoriteEditorShortcut({
       input: {
         cwd: openInCwd,
         editor: preferredEditor,
+        position: {},
       },
     }).then((result) => {
       if (result._tag === "Success") announce(m(msg`Opened in ${{ editor: label }}`));

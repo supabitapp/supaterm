@@ -1,0 +1,51 @@
+# CLI reference (`supaterm`)
+
+The `supaterm` command runs and manages Supaterm servers, background services, remote access, threads, and diagnostics. Run `supaterm --help` or `supaterm <command> --help` for full flags.
+
+See [Install Supaterm](./install.md#command-line) for installation, or try it without installing with `npx supaterm@latest`.
+
+## Running and connecting
+
+| Command                              | Description                                                                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm [path]` / `supaterm start` | Start a foreground server and open the web app (optionally in a project directory).                                                                                                |
+| `supaterm serve`                     | Start the server without opening a browser and print pairing details (`--host`, `--port`, `--base-dir`, `--tailscale-serve`).                                                      |
+| `supaterm app [path]`                | Open a directory as a project in the running desktop app. `supaterm app connection add <pairing-link>` saves a connection there.                                                   |
+| `supaterm pair`                      | Print a one-time pairing link and QR code, or four pairing words with `--words`. Uses the Encrypted Relay by default (`--no-relay`, `--tailscale`, `--ttl`, `--label`, `--scope`). |
+| `supaterm relay-client`              | Serve the browser client locally with an Encrypted Relay companion (`--port`).                                                                                                     |
+
+See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Tailscale HTTPS.
+
+## Background service and updates
+
+| Command                                   | Description                                                                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm service`                        | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `supaterm update [version]`               | Update `supaterm` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                              |
+| `supaterm install` / `supaterm uninstall` | Install this version as the `supaterm` command, or remove the launcher, background service, and downloaded versions (keeps `~/.supaterm/userdata`). |
+
+## Threads and projects
+
+| Command            | Description                                                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm thread`  | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
+| `supaterm project` | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                             |
+
+## Environments, auth, settings, themes, and policy
+
+| Command                | Description                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm environment` | Name this environment on every device (`supaterm environment name "Big Box"`, `--reset`), or link other environments (`link <url> --pairing-code <code> --access <mode>`, `--from <file>`, `list`, `unlink`). |
+| `supaterm auth`        | Manage pairing tokens and bearer sessions for headless deployments (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                               |
+| `supaterm settings`    | Read and change server settings from the host (`list`, `get <setting>`, `set <setting> <value>`).                                                                                                             |
+| `supaterm theme`       | Manage server-published themes (`set`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                |
+| `supaterm policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                     |
+
+## Diagnostics and maintenance
+
+| Command                  | Description                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read.                                                                             |
+| `supaterm browser setup` | One-time Linux host setup (Chrome sandbox, libraries, fonts) for Supaterm's headless browser.                                                                                          |
+| `supaterm trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`). See [Diagnostics](./diagnostics.md).                                                                    |
+| `supaterm triage`        | Launch Claude Code, Codex, or Antigravity in your terminal to investigate a Supaterm problem and draft an issue (`--agent`, `--model`, `--print`). See [Triage an issue](./triage.md). |

@@ -164,6 +164,12 @@ export function ProjectScriptEditorDialog(props: ProjectScriptEditorProps) {
   if (request !== null && request !== shown?.request) {
     setShown({ request, key: (shown?.key ?? 0) + 1 });
   }
+  const canEditActions = useEnvironmentScope(
+    props.environmentId,
+    props.editScope ?? AuthOrchestrationOperateScope,
+  );
+  // Not autoFocus: that runs before Base UI records the opener, so closing would send focus to <body>.
+  const nameInputRef = useRef<HTMLInputElement>(null);
   return (
     <Dialog
       open={request !== null}
@@ -174,9 +180,14 @@ export function ProjectScriptEditorDialog(props: ProjectScriptEditorProps) {
       }}
     >
       {/* The form owns its fields so a keystroke re-renders it, not the dialog chrome. */}
-      <DialogPopup>
+      <DialogPopup {...(canEditActions ? { initialFocus: nameInputRef } : {})}>
         {shown ? (
-          <ProjectScriptEditorForm key={shown.key} {...props} request={shown.request} />
+          <ProjectScriptEditorForm
+            key={shown.key}
+            {...props}
+            request={shown.request}
+            nameInputRef={nameInputRef}
+          />
         ) : null}
       </DialogPopup>
     </Dialog>
@@ -191,7 +202,11 @@ function ProjectScriptEditorForm({
   onSubmit,
   onDelete,
   onClose,
-}: Omit<ProjectScriptEditorProps, "request"> & { readonly request: ProjectScriptEditorRequest }) {
+  nameInputRef,
+}: Omit<ProjectScriptEditorProps, "request"> & {
+  readonly request: ProjectScriptEditorRequest;
+  readonly nameInputRef: React.Ref<HTMLInputElement>;
+}) {
   const m = useMessages();
   const gt = useGT();
   const canEditActions = useEnvironmentScope(environmentId, editScope);
@@ -225,6 +240,12 @@ function ProjectScriptEditorForm({
   );
 
   const isEditing = request.scriptId != null;
+  // Another window can delete the action and add one with the same name, so the same id. Once
+  // gone it stays gone, so Save never overwrites the replacement.
+  const [removed, setRemoved] = useState(false);
+  if (!removed && isEditing && !scripts.some((script) => script.id === request.scriptId)) {
+    setRemoved(true);
+  }
 
   const close = () => {
     pendingSubmissionRef.current = null;
@@ -247,7 +268,7 @@ function ProjectScriptEditorForm({
       setKeybinding("");
       return;
     }
-    const next = keybindingFromKeyboardEvent(event, navigator.platform);
+    const next = keybindingFromKeyboardEvent(event, navigator.platform, { layoutCharacter: true });
     if (!next) return;
     setKeybinding(next);
   };
@@ -277,6 +298,10 @@ function ProjectScriptEditorForm({
       return;
     }
 
+    if (removed) {
+      setValidationError(m(msg("Script not found.")));
+      return;
+    }
     setValidationError(null);
     const createdScriptId = createdScriptIdRef.current;
     const scriptId = request.scriptId ?? createdScriptId;
@@ -405,7 +430,7 @@ function ProjectScriptEditorForm({
                 </Popover>
                 <Input
                   id="script-name"
-                  autoFocus
+                  ref={nameInputRef}
                   placeholder={gt({ context: "example action name" })`Test`}
                   value={name}
                   onChange={(event) => setName(event.target.value)}

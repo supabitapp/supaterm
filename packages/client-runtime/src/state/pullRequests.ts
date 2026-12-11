@@ -68,7 +68,6 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import { isStalePullRequestReply } from "../pullRequestReply.ts";
-import { parsePullRequestQuery } from "../pullRequestQuery.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
 import { reuseUnchanged } from "./serverConfigProjection.ts";
 import { sameData } from "./sameData.ts";
@@ -526,7 +525,7 @@ function pickDefined<T extends object, K extends keyof T>(
 }
 
 function listAccepts(input: PullRequestListInput, state: string, isDraft: boolean | undefined) {
-  const draft = parsePullRequestQuery(input.query ?? "").filters.draft ?? input.filters?.draft;
+  const draft = input.filters?.draft;
   return (
     (input.state === "all" || input.state === state) &&
     (draft !== "only" || isDraft !== false) &&

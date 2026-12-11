@@ -15,7 +15,7 @@ import { usePresence } from "../../hooks/usePresence";
 import { animationsSettled } from "../../lib/motion";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
 import { selectThreadPanelPopoverOpen, useRightPanelStore } from "../../rightPanelStore";
-import { useThreadDetailsOpen } from "../../threadDetailsOpen";
+import { setThreadDetailsOpen, useThreadDetailsOpen } from "../../threadDetailsOpen";
 import { useChatCanvas } from "./ChatCanvasContext";
 import {
   THREAD_DETAILS_CARD_GAP,
@@ -67,11 +67,13 @@ export function ThreadDetailsCard({
   // The mode derives from canvas measurements, the preview frame and the
   // inline flag, which live in three stores, so no single write site sees the
   // card leave popover mode. A flag left set would reopen the popover unasked
-  // when the card returns to popover mode.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the popover flag in the right panel store when the derived mode turns inline
+  // when the card returns to popover mode, so an open popover moves to inline; a card
+  // opened as a popover before it measured can turn out to fit beside a preview.
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves the open flag in the right panel store from popover to inline when the derived mode turns inline
   useLayoutEffect(() => {
-    if (mode === "inline" && popoverOpen)
-      useRightPanelStore.getState().setThreadPanelPopoverOpen(threadRef, false);
+    if (mode !== "inline" || !popoverOpen) return;
+    useRightPanelStore.getState().setThreadPanelPopoverOpen(threadRef, false);
+    setThreadDetailsOpen(true);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const { environmentId, threadId } = threadRef;

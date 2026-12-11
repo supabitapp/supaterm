@@ -106,7 +106,10 @@ vi.mock("./attachments", async () => {
 vi.mock("./assets", () => ({ assetEnvironment: { createUrl: { label: "verify" } } }));
 vi.mock("./vcs", () => ({ fetchVcsRefs: { label: "refs" } }));
 vi.mock("./session", () => ({
-  readPreparedConnection: () => ({ httpBaseUrl: "https://environment.example" }),
+  readPreparedConnection: () => ({
+    httpBaseUrl: "https://environment.example",
+    target: { _tag: "BearerConnectionTarget" },
+  }),
 }));
 vi.mock("../speech/queuedVoiceTranscriber", () => ({
   queuedVoiceTranscriber: { transcribe: harness.transcribe, cleanUp: () => null },

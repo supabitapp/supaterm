@@ -10,7 +10,7 @@ import {
 } from "../ComposerPromptEditorTiptap";
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "../composerContextPresentation";
 import { terminalThemeFromApp } from "../ThreadTerminalDrawer";
-import { useRenderedAppearance, useTheme } from "../../hooks/useTheme";
+import { useRenderedAppearance } from "../../hooks/useTheme";
 import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
@@ -162,7 +162,6 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
   const mountRef = useRef<HTMLDivElement>(null);
   const [surface, setSurface] = useState<GhosttyTerminalSurface | null>(null);
   const [initialFont] = useState(() => previewTerminalFont(family, size));
-  const { theme, resolvedTheme } = useTheme();
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- applies font changes to the live Ghostty preview, then sizes its box so the whole transcript shows
   useEffect(() => {
@@ -183,8 +182,10 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
     const mount = mountRef.current;
     if (!mount || !surface) return;
     surface.setTheme(terminalThemeFromApp(mount));
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The tokens come from the DOM's computed styles, which a theme change rewrites.
-  }, [surface, theme, resolvedTheme]);
+    const observer = new MutationObserver(() => surface.setTheme(terminalThemeFromApp(mount)));
+    observer.observe(document.documentElement, { attributeFilter: ["class", "style"] });
+    return () => observer.disconnect();
+  }, [surface]);
 
   const mountSurface = (mount: HTMLDivElement) => {
     mountRef.current = mount;

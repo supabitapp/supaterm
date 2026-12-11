@@ -25,7 +25,10 @@ entry when they change any of its settings, so the server compares a patch's
 scripts with the saved ones and charges only for a change. Dropping a project's
 override is a change, because the project then runs the environment's scripts.
 The socket's check reads settings before the write takes its lock, so the write
-repeats the comparison against the settings it replaces.
+repeats the comparison against the settings it replaces. A scheduled task's gate
+script is the same kind of host command and rides on the task's
+`orchestration:operate` save; agents cannot set one because MCP `schedule_task`
+omits it.
 
 The access read model contains pairing metadata, never recoverable pairing
 secrets. Only the creation response returns the raw credential. Otherwise read

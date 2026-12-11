@@ -75,6 +75,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "pane.focusNext",
   "pane.focusPrevious",
   ...PANE_FOCUS_KEYBINDING_COMMANDS,
+  "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",
   "preview.zoomOut",

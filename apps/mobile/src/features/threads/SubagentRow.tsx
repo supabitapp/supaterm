@@ -16,7 +16,7 @@ import {
   resolveSubagentRowPresentation,
   type SubagentRowPresentation,
 } from "./threadAgentsPresentation";
-import { useMessages, T, Var } from "gt-react-native";
+import { msg, T, useMessages, Var } from "gt-react-native";
 
 type SubagentRowSubagent = Pick<
   OrchestrationV2Subagent,
@@ -93,42 +93,7 @@ function SubagentMetadata(props: {
   readonly subagent: SubagentRowSubagent;
   readonly presentation: Pick<SubagentRowPresentation, "statusLabel" | "tone" | "runsOn">;
 }) {
-  const messages = useMessages();
-  const { environmentId, subagent, presentation } = props;
-  // A task in a linked environment runs a provider instance of that environment.
-  const providers =
-    useEnvironmentServerConfig(subagent.remoteChild?.environmentId ?? environmentId)?.providers ??
-    [];
-  const provider = providers.find(
-    (candidate) => candidate.instanceId === subagent.providerInstanceId,
-  );
-  // A remote task's own driver is only a "remote" label.
-  const driver =
-    provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined);
-  const parent = useThreadShell(scopeThreadRef(environmentId, subagent.threadId))?.source;
-  const child = useThreadShell(
-    subagent.childThreadId === null ? null : scopeThreadRef(environmentId, subagent.childThreadId),
-  )?.source;
-  const parentProject = useProject(
-    parent ? scopeProjectRef(environmentId, parent.projectId) : null,
-  );
-  const childProject = useProject(child ? scopeProjectRef(environmentId, child.projectId) : null);
-  const selection = subagent.modelSelection;
-  const { modelLabel, modelSlug, workspace } = resolveSubagentMetadata(
-    {
-      model: subagent.model,
-      modelSelection: selection,
-      provider,
-      parentThread: parent,
-      childThread: child,
-      parentProject,
-      childProject,
-    },
-    messages,
-  );
-  const instance = provider ? describeProviderInstance(provider, providers) : null;
-  const effort = formatSubagentEffort({ modelSlug, modelSelection: selection, provider });
-  const modelText = effort ? `${modelLabel} · ${effort}` : modelLabel;
+  const { presentation } = props;
   return (
     <View className="min-w-0 flex-row items-center gap-1.5">
       <Text
@@ -153,6 +118,43 @@ function SubagentMetadata(props: {
       >
         ·
       </Text>
+      <SubagentMetadataSegments environmentId={props.environmentId} subagent={props.subagent} />
+    </View>
+  );
+}
+
+/**
+ * The provider instance a subagent runs on. A task in a linked environment runs a provider
+ * instance of that environment, and its own driver is only a "remote" label.
+ */
+export function useSubagentProvider(
+  environmentId: EnvironmentId,
+  subagent: Pick<SubagentRowSubagent, "providerInstanceId" | "remoteChild" | "driver">,
+) {
+  const providers =
+    useEnvironmentServerConfig(subagent.remoteChild?.environmentId ?? environmentId)?.providers ??
+    [];
+  const provider = providers.find(
+    (candidate) => candidate.instanceId === subagent.providerInstanceId,
+  );
+  return {
+    provider,
+    instance: provider ? describeProviderInstance(provider, providers) : null,
+    driver: provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
+  };
+}
+
+export type SubagentProvider = ReturnType<typeof useSubagentProvider>;
+
+/** The provider's icon, then the given labels, naming the instance only when ambiguous. */
+export function SubagentProviderSegment(props: {
+  readonly provider: SubagentProvider;
+  readonly labels: ReadonlyArray<string>;
+}) {
+  const { provider, instance, driver } = props.provider;
+  const text = props.labels.join(" · ");
+  return (
+    <View className="min-w-0 shrink flex-row items-center gap-1.5">
       {driver === undefined ? (
         <SymbolView name="robot" size={11} tintColorClassName="accent-icon-muted" />
       ) : (
@@ -160,12 +162,54 @@ function SubagentMetadata(props: {
       )}
       <Text
         // The provider icon is unlabeled, so spoken output always names the instance.
-        accessibilityLabel={instance ? `${modelText}, ${instance.displayName}` : modelText}
+        accessibilityLabel={instance ? `${text}, ${instance.displayName}` : text}
         className="min-w-0 shrink text-xs text-foreground-muted"
         numberOfLines={1}
       >
-        {instance?.showBadge ? `${modelText} · ${instance.displayName}` : modelText}
+        {instance?.showBadge ? `${text} · ${instance.displayName}` : text}
       </Text>
+    </View>
+  );
+}
+
+/** Provider, model and workspace, as segments of a metadata line the caller lays out. */
+export function SubagentMetadataSegments(props: {
+  readonly environmentId: EnvironmentId;
+  readonly subagent: SubagentRowSubagent;
+}) {
+  const { environmentId, subagent } = props;
+  const messages = useMessages();
+  const subagentProvider = useSubagentProvider(environmentId, subagent);
+  const { provider } = subagentProvider;
+  const parent = useThreadShell(scopeThreadRef(environmentId, subagent.threadId))?.source;
+  const child = useThreadShell(
+    subagent.childThreadId === null ? null : scopeThreadRef(environmentId, subagent.childThreadId),
+  )?.source;
+  const parentProject = useProject(
+    parent ? scopeProjectRef(environmentId, parent.projectId) : null,
+  );
+  const childProject = useProject(child ? scopeProjectRef(environmentId, child.projectId) : null);
+  const selection = subagent.modelSelection;
+  const { modelLabel, modelSlug, workspace } = resolveSubagentMetadata(
+    {
+      model: subagent.model,
+      modelSelection: selection,
+      provider,
+      parentThread: parent,
+      childThread: child,
+      parentProject,
+      childProject,
+    },
+    messages,
+  );
+  const branchLabel = messages(msg({ context: "field label" })`Branch`);
+  const effort = formatSubagentEffort({ modelSlug, modelSelection: selection, provider });
+  return (
+    <>
+      <SubagentProviderSegment
+        provider={subagentProvider}
+        labels={[modelLabel, ...(effort ? [effort] : [])]}
+      />
       {workspace.map(({ label, value }) => (
         // Preserve the label against flattening without making it a separate accessibility stop.
         <View
@@ -176,7 +220,7 @@ function SubagentMetadata(props: {
         >
           <Text className="text-xs text-foreground-muted">·</Text>
           <SymbolView
-            name={label === "Branch" ? "arrow.triangle.branch" : "folder"}
+            name={label === branchLabel ? "arrow.triangle.branch" : "folder"}
             size={11}
             tintColorClassName="accent-icon-muted"
           />
@@ -185,6 +229,6 @@ function SubagentMetadata(props: {
           </Text>
         </View>
       ))}
-    </View>
+    </>
   );
 }

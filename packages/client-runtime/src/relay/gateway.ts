@@ -199,7 +199,7 @@ export function layer(input: {
         };
       };
       yield* Effect.addFinalizer(() =>
-        Effect.promise(async () => {
+        Effect.suspend(() => {
           disposed = true;
           const owned = [...endpoints.values()];
           endpoints.clear();
@@ -207,10 +207,15 @@ export function layer(input: {
             transports.clear();
             for (const listener of listeners) listener();
           }
-          await Promise.allSettled([
+          const pending = [
             ...closing.values(),
             ...owned.map(async (value) => (await value.endpoint).close()),
-          ]);
+          ];
+          return Effect.forEach(
+            pending,
+            (stopping) => Effect.promise(() => stopping.catch(() => undefined)),
+            { concurrency: "unbounded", discard: true },
+          );
         }),
       );
       return RelayGateway.of({

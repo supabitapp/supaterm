@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   familyQuery: {},
   providers: new Map<EnvironmentId, ReadonlyArray<ServerProvider>>(),
   threadTitles: {} as Record<string, string>,
+  threadTitlesLookup: "settled" as "settled" | "pending" | "failed",
   archivedThreads: [] as unknown[],
 }));
 
@@ -29,11 +30,19 @@ vi.mock(import("../../state/query"), async (original) => ({
   useEnvironmentQuery: ((atom: unknown) =>
     atom === null
       ? { data: null, isSuccess: false, isPending: false }
-      : {
-          data: atom === state.familyQuery ? state.family : state.threadTitles,
-          isSuccess: true,
-          isPending: false,
-        }) as never,
+      : atom === state.familyQuery || state.threadTitlesLookup === "settled"
+        ? {
+            data: atom === state.familyQuery ? state.family : state.threadTitles,
+            isSuccess: true,
+            isPending: false,
+            error: null,
+          }
+        : {
+            data: null,
+            isSuccess: false,
+            isPending: state.threadTitlesLookup === "pending",
+            error: state.threadTitlesLookup === "failed" ? "Lookup failed" : null,
+          }) as never,
 }));
 
 vi.mock(import("../../state/orchestration"), async (original) => {
@@ -107,6 +116,7 @@ function setup() {
   state.family = null;
   state.providers = new Map();
   state.threadTitles = { source: "Source" };
+  state.threadTitlesLookup = "settled";
   state.archivedThreads = [];
   state.projection = {
     thread: {
@@ -152,6 +162,39 @@ it("clears the previous merge-back error after a successful retry", async () => 
   await vi.waitFor(() => {
     expect(screen.router?.state.location.pathname).toBe("/environment/source");
   });
+});
+
+it("waits for the title lookup before showing a transfer whose thread has no shell", async () => {
+  setup();
+  const deletedSideChat = "deleted-side-chat";
+  state.projection = {
+    ...(state.projection as object),
+    contextTransfers: [
+      {
+        sourceThreadId: threadId,
+        targetThreadId: ThreadId.make(deletedSideChat),
+        status: "completed",
+      },
+    ],
+  };
+  const panel = (
+    <ThreadRelationshipsPanel
+      environmentId={environmentId}
+      threadId={threadId}
+      showLineage
+      showSideChats
+    />
+  );
+
+  state.threadTitlesLookup = "pending";
+  const pending = await render(panel);
+  await expect.element(pending.getByText("source", { exact: true })).toBeVisible();
+  expect(pending.container.textContent).not.toContain(deletedSideChat);
+  await pending[Symbol.asyncDispose]();
+
+  state.threadTitlesLookup = "failed";
+  await using failed = await render(panel);
+  await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
 it("opens an idle child from Lineage when its shell has not been loaded", async () => {

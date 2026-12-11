@@ -76,14 +76,14 @@ catalog:
   unified: 11.0.5
 
 minimumReleaseAgeExclude:
-  - "@effect/tsgo-darwin-arm64@0.67.1"
-  - "@effect/tsgo-darwin-x64@0.67.1"
-  - "@effect/tsgo-linux-arm64@0.67.1"
-  - "@effect/tsgo-linux-arm@0.67.1"
-  - "@effect/tsgo-linux-x64@0.67.1"
-  - "@effect/tsgo-win32-arm64@0.67.1"
-  - "@effect/tsgo-win32-x64@0.67.1"
-  - "@effect/tsgo@0.67.1"
+  - "@effect/tsgo-darwin-arm64@0.76.2"
+  - "@effect/tsgo-darwin-x64@0.76.2"
+  - "@effect/tsgo-linux-arm64@0.76.2"
+  - "@effect/tsgo-linux-arm@0.76.2"
+  - "@effect/tsgo-linux-x64@0.76.2"
+  - "@effect/tsgo-win32-arm64@0.76.2"
+  - "@effect/tsgo-win32-x64@0.76.2"
+  - "@effect/tsgo@0.76.2"
   - "@effect/atom-react@4.2.0"
   - "@effect/graphql-generator@4.2.0"
   - "@effect/openapi-generator@4.2.0"
@@ -157,6 +157,7 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
   - vite-plus@1.9.0
   - knip@6.53.0
+  - agent-device@0.22.0
 
 overrides:
   # Pin every patched package, including transitive dependencies, so lockfile-free

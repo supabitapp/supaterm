@@ -1,6 +1,9 @@
+import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   classifyComposerAttachmentFile,
+  composerFilesHaveSameBytes,
+  fileAttachmentCapabilityBlockReason,
   imagesToAttachBesidePastedText,
   shouldHandleComposerAttachmentPaste,
 } from "./composerAttachmentFiles";
@@ -83,5 +86,38 @@ describe("composer attachment files", () => {
     expect(imagesToAttachBesidePastedText(message)).toEqual([image]);
     expect(imagesToAttachBesidePastedText({ ...message, htmlHasImageAndText: false })).toEqual([]);
     expect(imagesToAttachBesidePastedText({ ...message, bypassAutoAttachment: true })).toEqual([]);
+  });
+
+  it("lets a file already stored on this environment pass a smaller route limit", () => {
+    const environmentId = EnvironmentId.make("env-1");
+    const stored = {
+      name: "big.zip",
+      sizeBytes: 60,
+      uploadedAttachmentId: "attachment-1",
+      uploadEnvironmentId: environmentId,
+    };
+    const reason = (file: typeof stored | { name: string; sizeBytes: number }) =>
+      fileAttachmentCapabilityBlockReason({
+        files: [file],
+        environmentId,
+        attachmentUploadsCapabilityKnown: true,
+        supportsAttachmentUploads: true,
+        maxFileAttachmentBytes: 50,
+      });
+
+    expect(reason(stored)).toBeNull();
+    expect(reason({ name: "big.zip", sizeBytes: 60 })).toContain("big.zip");
+    expect(reason({ ...stored, uploadEnvironmentId: EnvironmentId.make("env-2") })).toContain(
+      "big.zip",
+    );
+  });
+
+  it("compares files past one read chunk without loading them whole", async () => {
+    const bytes = new Uint8Array(9 * 1024 * 1024);
+    const changedAtEnd = bytes.slice();
+    changedAtEnd[changedAtEnd.length - 1] = 1;
+    const file = (data: Uint8Array<ArrayBuffer>) => new File([data], "big.bin");
+    expect(await composerFilesHaveSameBytes(file(bytes), file(bytes.slice()))).toBe(true);
+    expect(await composerFilesHaveSameBytes(file(bytes), file(changedAtEnd))).toBe(false);
   });
 });

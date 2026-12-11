@@ -5,8 +5,10 @@ import type {
 import {
   CommandId,
   type EnvironmentId,
+  isProviderNativeSubagentThread,
   isRuntimeModeAbove,
   OrchestratorMcpFailure,
+  orchestratorMcpReadOnlySubagentSend,
   type ProjectId,
   type ProviderInstanceId,
   type ProviderInteractionMode,
@@ -138,15 +140,18 @@ export const dispatchFailure = (
   error._tag === "OrchestratorProviderSelectionBusyError" ||
   error._tag === "OrchestratorRuntimeModeAboveCeilingError"
     ? new OrchestratorMcpFailure({ code: "invalid_request", message: error.message })
-    : (error._tag === "OrchestratorDispatchError" ||
-          error._tag === "OrchestratorCommandRejectedError") &&
-        typeof error.cause === "string" &&
-        error.cause.length > 0
-      ? new OrchestratorMcpFailure({
-          code: "orchestration_error",
-          message: Array.from(error.cause).slice(0, 1000).join(""),
-        })
-      : unavailable();
+    : error._tag === "OrchestratorSteerBlockedByQuestionError" ||
+        error._tag === "OrchestratorSubagentThreadReadOnlyError"
+      ? new OrchestratorMcpFailure({ code: "thread_not_sendable", message: error.message })
+      : (error._tag === "OrchestratorDispatchError" ||
+            error._tag === "OrchestratorCommandRejectedError") &&
+          typeof error.cause === "string" &&
+          error.cause.length > 0
+        ? new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: Array.from(error.cause).slice(0, 1000).join(""),
+          })
+        : unavailable();
 
 export interface CallerLimits {
   readonly runtimeMode: RuntimeMode;
@@ -228,6 +233,24 @@ export const assertTargetWithinLimits = (
         }),
     ),
   );
+
+/** Sends refuse provider-run subagents before any dispatch or claim, so the refusal can name the parent. */
+export const assertSendableThread = (
+  target: Pick<OrchestrationV2ThreadShell, "id" | "lineage" | "creationSource">,
+  callerId: ThreadId | undefined,
+) =>
+  isProviderNativeSubagentThread(target)
+    ? Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "thread_not_sendable",
+          message: orchestratorMcpReadOnlySubagentSend({
+            threadId: target.id,
+            parentThreadId: target.lineage.parentThreadId,
+            callerIsParent: callerId === target.lineage.parentThreadId,
+          }),
+        }),
+      )
+    : Effect.void;
 
 /**
  * A background subagent outlives its run and calls tools with its thread's credential, which is

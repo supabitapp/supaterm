@@ -15,6 +15,7 @@ import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import {
   applySidebarThreadDrop,
   sidebarListItemId,
+  threadGroupCollapseKey,
   threadGroupRowId,
   type SidebarListItem,
   type SidebarSection,
@@ -31,8 +32,10 @@ export function threadShellKey(thread: ThreadIdentity) {
 /** Which sections list their threads under thread group headings, and which groups are folded. */
 export interface SidebarThreadGroupLayout {
   readonly sections: ReadonlySet<SidebarSection>;
-  /** Group ids whose rows hide under their heading. */
+  /** Collapse keys of the groups whose rows hide under their heading. */
   readonly collapsed: ReadonlySet<string>;
+  /** The open thread, whose row a collapsed group still shows. */
+  readonly routeThreadKey: string | null;
 }
 
 function rowsOf(
@@ -65,7 +68,10 @@ function rowsOf(
             key,
             section,
             threadGroup,
-            ...(layout.collapsed.has(threadGroup) ? { hidden: true as const } : {}),
+            ...(key !== layout.routeThreadKey &&
+            layout.collapsed.has(threadGroupCollapseKey(section, threadGroup))
+              ? { hidden: true as const }
+              : {}),
           },
     );
   }

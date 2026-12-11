@@ -1963,7 +1963,10 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isSubagentGroup = row.kind === "event" && row.projectedItem.item.type === "subagent";
+  const isWorkLogEvent =
+    row.kind === "event" &&
+    (row.projectedItem.item.type === "subagent" ||
+      row.projectedItem.item.type === "run_interrupt_result");
   const isWorkLogRow =
     row.kind === "work" ||
     row.kind === "work-live" ||
@@ -1973,7 +1976,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   return (
     <div
       className={cn(
-        isWorkLogRow || isSubagentGroup || row.kind === "working" || row.kind === "worktree-setup"
+        isWorkLogRow || isWorkLogEvent || row.kind === "working" || row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"

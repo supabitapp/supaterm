@@ -38,7 +38,11 @@ const environmentSummaries = createEnvironmentSummaryAtoms({
   presentationAtom: environmentPresentations.presentationAtom,
   savedOfflineEnvironmentIdsAtom,
 });
-export const { connectedEnvironmentIdsAtom, offlineEnvironmentIdsAtom } = environmentSummaries;
+export const {
+  connectedEnvironmentIdsAtom,
+  identitiesAtom: environmentIdentitiesAtom,
+  offlineEnvironmentIdsAtom,
+} = environmentSummaries;
 
 export function installOfflineEnvironmentMemory(): () => void {
   return environmentSummaries.rememberOfflineEnvironments(

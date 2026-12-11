@@ -51,6 +51,19 @@ describe("downloadText", () => {
     }),
   );
 
+  it.effect(
+    "reads GBK split across chunks whole, and still refuses other text that is not UTF-8",
+    () =>
+      Effect.gen(function* () {
+        const read = (...chunks: Array<ArrayLike<number>>) =>
+          download(...chunks.map((chunk) => Uint8Array.from(chunk)));
+        expect((yield* read([0x41, 0xd6], [0xd0, 0xce, 0xc4, 0x0a])).text).toBe("A中文\n");
+        expect(Exit.isFailure(yield* Effect.exit(read([0x63, 0x61, 0x66, 0xe9, 0x20, 0x78])))).toBe(
+          true,
+        );
+      }),
+  );
+
   it.effect("keeps the signed asset URL out of spans", () =>
     Effect.gen(function* () {
       const spans: Array<string> = [];

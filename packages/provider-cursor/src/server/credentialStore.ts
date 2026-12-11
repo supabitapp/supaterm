@@ -52,6 +52,7 @@ export const makeCursorCredentialStore = Effect.fn("makeCursorCredentialStore")(
         }).pipe(
           Effect.mapError(
             () =>
+              // oxlint-disable-next-line supaterm/require-error-cause -- wire error; the encode failure can quote the credentials it rejected
               new ProviderSetupError({
                 instanceId,
                 operation: "credentials",

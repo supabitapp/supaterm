@@ -15,6 +15,22 @@ import { releaseDraftAttachments } from "./attachmentUploadQueue";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 
+/** Drops a draft's content now, with no undo; staged uploads were already started, so release them. */
+export function discardComposerDraftContent(target: ComposerThreadTarget): void {
+  const store = useComposerDraftStore.getState();
+  const key = resolveComposerDraftKey(store, target);
+  cancelPreparingComposerImages(composerTargetKey(target));
+  if (key !== null) cancelPreparingComposerImages(key);
+  const draft = store.getComposerDraft(target);
+  if (draft) {
+    releaseDraftAttachments([...draft.images, ...draft.files]);
+    for (const image of draft.images) {
+      if (image.previewUrl.startsWith("blob:")) URL.revokeObjectURL(image.previewUrl);
+    }
+  }
+  store.clearComposerContent(target);
+}
+
 export function discardComposerDraft(target: ComposerThreadTarget): void {
   const store = useComposerDraftStore.getState();
   const key = resolveComposerDraftKey(store, target);

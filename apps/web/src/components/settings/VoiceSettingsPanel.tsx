@@ -1,5 +1,6 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { foldSearchText } from "@supaterm/shared/path";
 import { m } from "~/i18n/messages";
 import {
   cancelEnvironmentSpeechModelDownload,
@@ -1004,12 +1005,12 @@ function SpeechModelBrowser(props: {
   const defaultLanguage = preferred.find((code) => supportedLanguages.includes(code));
   const selectedLanguages = selection ?? (defaultLanguage ? [defaultLanguage] : []);
   const languages = orderSpeechLanguages(supportedLanguages, preferred, locale);
-  const needle = languageSearch.trim().normalize("NFC").toLocaleLowerCase();
+  const needle = foldSearchText(languageSearch.trim());
   const visibleLanguages = languages.filter(
     (code) =>
       !needle ||
-      code.includes(needle) ||
-      languageLabel(code, locale).normalize("NFC").toLocaleLowerCase().includes(needle),
+      code.toLowerCase().includes(needle) ||
+      foldSearchText(languageLabel(code, locale)).includes(needle),
   );
   const accuracyLanguage = selectedLanguages[0] ?? "en";
   const sortLabels: Record<SpeechModelSort, string> = {

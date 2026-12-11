@@ -159,6 +159,20 @@ describe("serverSettings helpers", () => {
     });
   });
 
+  it("applies an older client's prompt suggestion toggle under the current name", () => {
+    const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      nextPromptSuggestionsEnabled: false,
+    });
+    expect(off.promptSuggestionsEnabled).toBe(false);
+    expect(off).not.toHaveProperty("nextPromptSuggestionsEnabled");
+    expect(
+      applyServerSettingsPatch(off, {
+        promptSuggestionsEnabled: true,
+        nextPromptSuggestionsEnabled: false,
+      }).promptSuggestionsEnabled,
+    ).toBe(true);
+  });
+
   it("keeps a source control host's saved tokens when a patch sets another host's token", () => {
     const reference = { provider: "vault", reference: "github/token" };
     const saved = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

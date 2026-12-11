@@ -755,23 +755,20 @@ export const make = Effect.gen(function* () {
     if (devAuth?.matches(credential)) {
       return yield* sessions.verify(credential).pipe(
         mapSessionVerificationErrors,
-        Effect.flatMap((session) =>
-          DateTime.now.pipe(
-            Effect.map(
-              (now) =>
-                ({
-                  response: {
-                    authenticated: true,
-                    ...authScopeResponse(session.scopes),
-                    sessionMethod: session.method,
-                    expiresAt: DateTime.toUtc(DateTime.add(now, { days: 30 })),
-                  } satisfies AuthBrowserSessionResult,
-                  sessionToken: credential,
-                  cookieName: devAuth.cookieName,
-                  expireNormalCookie: true,
-                }) satisfies BootstrapExchangeResult,
-            ),
-          ),
+        Effect.zipWith(
+          DateTime.now,
+          (session, now) =>
+            ({
+              response: {
+                authenticated: true,
+                ...authScopeResponse(session.scopes),
+                sessionMethod: session.method,
+                expiresAt: DateTime.toUtc(DateTime.add(now, { days: 30 })),
+              } satisfies AuthBrowserSessionResult,
+              sessionToken: credential,
+              cookieName: devAuth.cookieName,
+              expireNormalCookie: true,
+            }) satisfies BootstrapExchangeResult,
         ),
         Effect.withSpan("EnvironmentAuth.createBrowserSession"),
       );
@@ -899,24 +896,19 @@ export const make = Effect.gen(function* () {
               );
             }),
           ),
-          Effect.flatMap((session) =>
-            DateTime.now.pipe(
-              Effect.map(
-                (now) =>
-                  ({
-                    access_token: session.token,
-                    issued_token_type: AuthAccessTokenType,
-                    token_type: "Bearer",
-                    expires_in: Math.max(
-                      0,
-                      Math.floor(
-                        (session.expiresAt.epochMilliseconds - now.epochMilliseconds) / 1000,
-                      ),
-                    ),
-                    scope: encodeOAuthScope(session.scopes),
-                  }) satisfies AuthAccessTokenResult,
-              ),
-            ),
+          Effect.zipWith(
+            DateTime.now,
+            (session, now) =>
+              ({
+                access_token: session.token,
+                issued_token_type: AuthAccessTokenType,
+                token_type: "Bearer",
+                expires_in: Math.max(
+                  0,
+                  Math.floor((session.expiresAt.epochMilliseconds - now.epochMilliseconds) / 1000),
+                ),
+                scope: encodeOAuthScope(session.scopes),
+              }) satisfies AuthAccessTokenResult,
           ),
         );
       return Ref.get(otherSessionRevocations).pipe(

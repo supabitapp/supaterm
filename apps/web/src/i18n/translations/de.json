@@ -57,6 +57,11 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
+  "8c98e3bc48894bde": [
+    "Die Richtlinie von ",
+    ["organization"],
+    " erlaubt keine verknüpften Umgebungen."
+  ],
   "d7bdf02787f3c1b2": [
     "Die Richtlinie deiner Organisation erlaubt den Anbieter ",
     ["label"],
@@ -196,6 +201,13 @@
   "8e4409d2062d8f3d": "Dort konnte kein Kopplungscode erstellt werden",
   "123b603bb41f3798": "Verknüpfen fehlgeschlagen",
   "778771cda9fabf61": "einen Rechner",
+  "0f383e3376d7de0b": ["Zugriff auf ", ["target"], " wird geprüft…"],
+  "375a5129f8602c27": [["target"], " ist in dieser App ausgeschaltet."],
+  "99cddd640ca89e9f": "Einschalten, um ohne Kopplungscode zu verknüpfen.",
+  "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
+  "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
+  "60292c791930e468": [["target"], " ist in Supaterm nicht online."],
+  "b6b86f452d3b17ce": "Starte Supaterm dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "3286abe604774ebb": "Wartet auf eine Antwort im ursprünglichen Thread",
   "c2214771bde36125": "Rechner verknüpft",
   "2cf067643b7be5e5": [["target"], " verknüpft"],
@@ -3471,7 +3483,6 @@
   "8596c2ed86e11334": "Ungültige Antwort des Sprachstreams.",
   "f821e2d5a7b9f13b": "Die Sprachverbindung wurde getrennt. Bitte nimm erneut auf.",
   "08a665e9d68c0120": "Verbindung zur Live-Transkription fehlgeschlagen.",
-  "83d4b58f3b272668": "Sprachaufnahmen sind auf fünf Minuten begrenzt.",
   "e5dd1bc7e06d05c5": "Mikrofonaudio konnte nicht gesendet werden.",
   "2aa7bc5b038bc9b2": "Die Live-Transkription konnte nicht abgeschlossen werden.",
   "35bce3e0c031e2f9": "Komprimieren des Kontexts fehlgeschlagen",
@@ -5296,6 +5307,7 @@
   "69643c4709fff61e": [["hours"], " Std. ", ["minutes"], " Min. ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " Std. ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "419f0d628cf40808": "Branch",
   "bbb46141e6b2842e": "ID oder Link",
   "8a8dc67f9810133b": [["name"], " (Setup, bei Erledigt)"],
@@ -6161,8 +6173,6 @@
   "a9438e42ca668fde": "Vorheriges Terminal",
   "1e4799a24780496c": "Prompt-Link kopieren",
   "e7c030ee935e6eff": "Prompt-Link mit Repo und Modell kopieren",
-  "39314babd17a059d": "PR-Link kopieren",
-  "646a8bc95b317f8c": "Thread kopieren",
   "c6e9ad8bc6eb72a4": "Thread forken",
   "709c7350c8808911": "Nebenchat starten",
   "a9d175e987c826db": "Pull Request mit Thread verknüpfen",
@@ -6300,6 +6310,7 @@
   "f923e3ed6cf7fd31": "Thread zurückstellen",
   "f4ecc5ed11eeb789": "Thread als ungelesen markieren",
   "1c5a19e8bf7d174d": "Arbeitsbereichspfad kopieren",
+  "646a8bc95b317f8c": "Thread kopieren",
   "90b4f7b247511d54": "Thread-ID kopieren",
   "db54c53b467c8bd7": "Thread löschen",
   "6443f220f6574402": ["Vorschau von ", ["path"]],
@@ -7103,6 +7114,7 @@
   "b45794e76c7f37f1": ["Arbeitsbereichspanel: ", ["title"]],
   "d9175a848697d7aa": "Arbeitsbereichspanel",
   "e11629372e332e53": "Ansicht zum Panel hinzufügen",
+  "b7d923328bbaa631": ["Ansicht zum Panel hinzufügen (", ["shortcut"], ")"],
   "eb2279b8e7b7659f": "Panel-Tabs scrollen",
   "0a4d897ac2f3206b": "Tabs nach links scrollen",
   "325de97987514769": "Tabs nach rechts scrollen",
@@ -7368,6 +7380,18 @@
   "0e2f68b7c6915c72": "Umgebungen öffnen",
   "3e597ec938e7551b": "Du:",
   "a1fbf2422c588292": "Agent:",
+  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
+  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
+  "aa39617918698ec0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpftes Issue"],
+        "other": [["count"], " verknüpfte Issues"]
+      }
+    ]
+  ],
   "156e2b42b0b5133e": [
     [
       "count",
@@ -7772,6 +7796,7 @@
   "bbc5a6605d82655d": [["status"], ": ", ["title"]],
   "9ffc2b5860b3aaa4": "Upload fehlgeschlagen",
   "5b472f57107b9a40": "erneut anhängen",
+  "663b7ebb68c09c16": ["Upload von ", ["name"], " wiederholen"],
   "6ab65beb9ec9bbb5": ["Vorschau-Videoanhang, ", ["name"], ", ", ["size"]],
   "6e47058eabb1f3f2": ["Dateianhang, ", ["name"], ", ", ["size"]],
   "9026f76bd6864dd6": [
@@ -7884,6 +7909,7 @@
   "6fe02f72ebeedc56": "Konfigurieren",
   "1a1f6c37865a03ce": "Build",
   "b4126ac8b7bff51c": "Debuggen",
+  "a58c31c2faf929f3": "Skript nicht gefunden.",
   "d24bd290598ff8dc": "Diese Verbindung kann keine Projektaktionen ändern.",
   "63e94a56d1d6fda2": "Diese Verbindung kann keine Tastenkürzel ändern.",
   "23aec268bfdb8bfa": "Name ist erforderlich.",
@@ -8383,10 +8409,91 @@
       }
     ]
   ],
-  "7bd8c69e96c39d0f": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Links nicht verfügbar.",
-  "094eb44f1a7fd0a1": "Der Pull-Request-Link konnte nicht in die Zwischenablage kopiert werden.",
+  "0105dde41a49394c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Die Zwischenablage-API ist beim Kopieren des Änderungsanfrage-Links nicht verfügbar.",
+        "mr": "Die Zwischenablage-API ist beim Kopieren des Merge-Request-Links nicht verfügbar.",
+        "other": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Links nicht verfügbar."
+      }
+    ]
+  ],
+  "107f6f2346d8a602": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Der Änderungsanfrage-Link konnte nicht in die Zwischenablage kopiert werden.",
+        "mr": "Der Merge-Request-Link konnte nicht in die Zwischenablage kopiert werden.",
+        "other": "Der Pull-Request-Link konnte nicht in die Zwischenablage kopiert werden."
+      }
+    ]
+  ],
+  "ade31d8f3cd4a6ba": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change-Request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "-Link kopieren"
+  ],
+  "c1326b53eb15df5e": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change-Request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "-Link kopiert"
+  ],
+  "0132728080519974": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfrage-Link konnte nicht kopiert werden",
+        "mr": "MR-Link konnte nicht kopiert werden",
+        "other": "PR-Link konnte nicht kopiert werden"
+      }
+    ]
+  ],
   "4bb536911ff6387f": "Die Zwischenablage-API ist beim Kopieren des Threads nicht verfügbar.",
   "c9a0425e19eb9812": "Der Thread konnte nicht in die Zwischenablage kopiert werden.",
+  "48bc18e9f974edac": "Die Zwischenablage-API ist beim Kopieren des Dateipfads nicht verfügbar.",
+  "368555ae3a707e23": "Der Dateipfad konnte nicht in die Zwischenablage kopiert werden.",
+  "11e0375b8134ab22": "Dateipfad kopiert",
+  "b8cf40695721fb68": "Dateipfad konnte nicht kopiert werden",
+  "2eb72a7acdbc040b": "Die Zwischenablage-API ist beim Kopieren der Browser-URL nicht verfügbar.",
+  "1ea98fb1513b6a6b": "Browser-URL konnte nicht in die Zwischenablage kopiert werden.",
+  "59cd571af059f811": "Browser-URL kopieren",
+  "c0f31b9d40b4aa85": "Browser-URL kopiert",
+  "d5b4e63a37c269b0": "Browser-URL konnte nicht kopiert werden",
+  "b05ae817465ddd3d": "Die Zwischenablage-API ist beim Kopieren des Issue-Links nicht verfügbar.",
+  "8b6b2e00da0850df": "Issue-Link konnte nicht in die Zwischenablage kopiert werden.",
+  "00db45070352eb0e": "Issue-Link kopieren",
+  "c1239f4991e5cfc4": "Issue-Link kopiert",
+  "6e4585dde54a2de5": "Issue-Link konnte nicht kopiert werden",
+  "05194d9cc16021dc": "Die Zwischenablage-API ist beim Kopieren des Ordnerpfads nicht verfügbar.",
+  "d5e3da8fe4351191": "Ordnerpfad konnte nicht in die Zwischenablage kopiert werden.",
+  "bffc0568e5a8a02f": "Ordnerpfad kopieren",
+  "0a764ad416af5d9f": "Ordnerpfad kopiert",
+  "8b7fe7c0b46f87af": "Ordnerpfad konnte nicht kopiert werden",
+  "105692901fd804b5": "Die Zwischenablage-API ist beim Kopieren des Commit-SHA nicht verfügbar.",
+  "6073fdce618424d0": "Commit-SHA konnte nicht in die Zwischenablage kopiert werden.",
+  "2c3e0ec0fbb00819": "Commit-SHA kopieren",
+  "a045b52b2f442f74": "Commit-SHA kopiert",
+  "04e228d8ab05eeb2": "Commit-SHA konnte nicht kopiert werden",
+  "7bd8c69e96c39d0f": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Links nicht verfügbar.",
+  "094eb44f1a7fd0a1": "Der Pull-Request-Link konnte nicht in die Zwischenablage kopiert werden.",
   "7f7093c3dd4d29db": "Diese Datei hat sich seit dem Laden des Diffs geändert. Aktualisiere den Diff, um sie auszuklappen.",
   "faeae1a4eb3f9ca2": "Nicht unterstütztes Diff-Format. Roher Patch wird angezeigt.",
   "75e52cedfdbdcedd": "Patch konnte nicht geparst werden. Roher Patch wird angezeigt.",
@@ -8770,6 +8877,8 @@
       }
     ]
   ],
+  "22061727f95c9104": "Gate-Skript",
+  "fd57ce952a2aa416": "optional",
   "4e15e440ba9dc3f5": "Repositorys",
   "298ff7a5cf4e2568": "Nicht verfügbar",
   "e5ba045957d50f0e": "Keine Threads gefunden.",
@@ -8790,8 +8899,9 @@
   "aceef99b454c3fd2": "Ausführen um",
   "b2a3f1c61fee18b0": "am",
   "8f7f869e710944f8": "Verwendet die Zeitzone der Umgebung.",
-  "0835c108d19201de": "Ausführen auf",
+  "b2c855fe7aff25cf": "Ausführen auf",
   "c252355a8f2e8f2d": "Ausführen alle",
+  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
   "a64cd4ce499fb678": "Aktiviert",
   "aec521ad03f9c881": "Pausierte Automatisierungen laufen nicht automatisch. „Jetzt ausführen“ funktioniert weiterhin.",
   "ac25d21a9043084d": "Automatisierung speichern",
@@ -9063,7 +9173,6 @@
   "3276283a85b605cb": "Bildanhang",
   "2b42c1091a72572f": "Entwurfsanhang wird möglicherweise nicht gespeichert",
   "92628396c558d315": "Wird vorbereitet",
-  "663b7ebb68c09c16": ["Upload von ", ["name"], " wiederholen"],
   "ca2186d929e928bc": [["name"], " entfernen"],
   "144142ac0ee6dd52": [["name"], " abspielen"],
   "d02690dfa6033e39": "Erneut anhängen",
@@ -9419,6 +9528,14 @@
     ", die ein anderer Rechner erreichen kann. Gib die https- oder Tailscale-Adresse ein."
   ],
   "7ebb23e6bf9b19e8": "Kopplungscode",
+  "fa895ba7c209a3e5": [
+    "Deine Sitzung auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kann keine Kopplungscodes erstellen."
+  ],
   "328711cef53afae8": [
     "Erstelle einen Link auf ",
     {
@@ -9477,7 +9594,6 @@
   "1b701d046029f013": "Datei kann nicht im Browser geöffnet werden",
   "e302f2ff8b95e12b": "Relativer Pfad konnte nicht kopiert werden",
   "62464c2e857ca14f": "Vollständiger Pfad konnte nicht kopiert werden",
-  "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "c0da2587fc795ced": "Medienvorschau",
   "ca22903258f8a238": "Im integrierten Browser öffnen",
   "46377bad527326ed": "Herunterladen",
@@ -10026,7 +10142,6 @@
   ],
   "8c85cb0d975e766c": "Thread wird geforkt…",
   "72ec35b50113e31d": "Thread forken",
-  "35e3215e8ad8e268": ["Issue ", ["key"], ": ", ["title"]],
   "0d98ad687ea383e8": [
     [
       "count",
@@ -10577,6 +10692,7 @@
   "070389481f9e36c9": "Anhang wird gesendet",
   "26f6de51334196e1": ["Vorschau von ", ["label"]],
   "5c2603b05a2d3421": [["label"], " herunterladen"],
+  "a23adc330fb9a3a3": "Weniger anzeigen",
   "ff8499f923b0d7d6": "Thread verschoben von",
   "f58539dda26ef3a3": "Thread verschoben",
   "bec2ae5558e973aa": "von einem anderen Rechner",
@@ -10852,7 +10968,6 @@
   "664e063ad59d3538": "Spracheinstellungen",
   "822ad2526e8f464c": "Diktat starten",
   "92e49aaf78e105ee": ["Workflow gestartet: ", ["title"]],
-  "a23adc330fb9a3a3": "Weniger anzeigen",
   "44ac2acedecb3119": "Vollständiges Skript anzeigen",
   "24eea689f67a94a3": "Workflow gestartet",
   "0064c9cb5e658322": "übersprungen",
@@ -11038,6 +11153,7 @@
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
   "76818662686601b1": "Der eingefügte Text ist zu groß zum Anhängen",
   "8c71758430c45dfe": "Verkleinere den Inhalt der Zwischenablage oder speichere einen kleineren Auszug als Datei.",
+  "422734bb99eac85f": ["Du kannst bis zu ", ["max"], " Dateien pro Nachricht anhängen."],
   "ae7c801438d57a3c": ["„", ["name"], "“ konnte nicht als Bild gelesen werden."],
   "e6fe89c225496515": [
     "'",
@@ -11045,7 +11161,6 @@
     "' ist kein unterstützter Bildtyp. Hänge GIF-, HEIC-, HEIF-, JPEG-, PNG- oder WebP-Bilder an."
   ],
   "019717b4c58809c6": ["„", ["name"], "“ ist zu groß zum Anhängen, selbst nach der Komprimierung."],
-  "422734bb99eac85f": ["Du kannst bis zu ", ["max"], " Dateien pro Nachricht anhängen."],
   "d4e09351930b6f94": ["'", ["name"], "' ist leer oder konnte nicht gelesen werden."],
   "d9f5bf8eeef91a04": [
     ["name"],
@@ -11108,6 +11223,8 @@
   "5608ecc50b01947d": "Abgelegte Rechner können nicht in eine Antwort",
   "ef4cb923bcc27e45": "Abgelegte Dateien gehören zu einer anderen Umgebung",
   "accf62d0df299c53": "Stelle diesen Prompt in der Umgebung wieder her, die seine Dateien erhalten hat.",
+  "3a642798c6a63f6d": "Abgelegte Thread-Erwähnungen gehören zu einer anderen Umgebung",
+  "766a05f89d701f65": "Stelle diesen Prompt in einer Umgebung wieder her, die diese Threads lesen kann.",
   "0fd73b26bb7d56d5": "Stelle diesen Prompt wieder her, sobald seine Bilder gespeichert sind.",
   "ba7c2c6a906261d5": "Wiederhergestellter Prompt erscheint möglicherweise wieder in der Ablage",
   "8cab6f88570418eb": "Der Browserspeicher hat die Aktualisierung abgelehnt, daher könnte dieser Eintrag nach dem Neuladen noch da sein.",
@@ -11211,7 +11328,6 @@
   "1000b45bd0874a08": "Versuche es erneut, um das Repository zu übernehmen.",
   "64a465553433ba09": "Projekt entfernen",
   "403ea72058c9e917": "Wiederholen",
-  "a58c31c2faf929f3": "Skript nicht gefunden.",
   "ba23dd67ab86b83e": ["Aktion „", ["name"], "“ gelöscht"],
   "a2a2f8a1295648e2": "Unbekannt",
   "5fb57d41f6b19fc6": "Aktion konnte nicht gelöscht werden",
@@ -12265,8 +12381,6 @@
   "adf5b34fa8c2558e": "Video konnte nicht gespeichert werden",
   "2bf54d619b02857b": "Bild konnte nicht kopiert werden",
   "8e895f4bf587d789": "Medienaktion konnte nicht abgeschlossen werden",
-  "48bc18e9f974edac": "Die Zwischenablage-API ist beim Kopieren des Dateipfads nicht verfügbar.",
-  "368555ae3a707e23": "Der Dateipfad konnte nicht in die Zwischenablage kopiert werden.",
   "1e881dda0ba6c531": "Die Zwischenablage-API ist beim Kopieren der URL nicht verfügbar.",
   "bcc11c0a63bb6a3c": "Die URL konnte nicht in die Zwischenablage kopiert werden.",
   "ae26a6644424c579": "Bild-Download wird vorbereitet…",
@@ -12724,6 +12838,7 @@
   "fd70fd2901ce4695": "An Chat anhängen",
   "f5c8b08a9b00899b": "Screenshot-Pfad kann nicht kopiert werden",
   "a46a40ee11ab130e": "Aufnahmepfad kann nicht kopiert werden",
+  "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "18e5707fbb0bbd10": "Screenshot kann nicht kopiert werden",
   "409b7b3fddc75973": "Aufnahme kann nicht gestoppt werden",
   "cb25da6e6a0ee47f": "Aufnahme kann nicht gestartet werden",
@@ -12820,17 +12935,6 @@
   "3e9fb9975ff69652": "Lokale Branches und Worktrees werden nicht geändert",
   "c2e811b93797242e": [["branch"], " in ", ["repository"]],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
-  "0132728080519974": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage-Link konnte nicht kopiert werden",
-        "mr": "MR-Link konnte nicht kopiert werden",
-        "other": "PR-Link konnte nicht kopiert werden"
-      }
-    ]
-  ],
   "df7748381aa2e73b": [
     [
       "term",
@@ -13825,6 +13929,7 @@
   "4a0fe16bbac8d9cf": "Reaktion hinzufügen",
   "0a1e46afca4b6be6": "Wieder öffnen",
   "fa70d2a49fb3a393": "Auflösen",
+  "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
   "704006c1c712ddb9": "Diesen Kommentar verwerfen",
   "7df673527a70fc21": [
     [
@@ -14472,28 +14577,6 @@
   "fa32ec58bd3d6125": "Alle Server",
   "adb95d3bb4905033": "Pull Requests sortieren",
   "096c369a6b22480b": "Sortieren",
-  "0105dde41a49394c": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Die Zwischenablage-API ist beim Kopieren des Änderungsanfrage-Links nicht verfügbar.",
-        "mr": "Die Zwischenablage-API ist beim Kopieren des Merge-Request-Links nicht verfügbar.",
-        "other": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Links nicht verfügbar."
-      }
-    ]
-  ],
-  "107f6f2346d8a602": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Der Änderungsanfrage-Link konnte nicht in die Zwischenablage kopiert werden.",
-        "mr": "Der Merge-Request-Link konnte nicht in die Zwischenablage kopiert werden.",
-        "other": "Der Pull-Request-Link konnte nicht in die Zwischenablage kopiert werden."
-      }
-    ]
-  ],
   "78ed532fd774df56": "Weitere Pull Requests laden",
   "406cdde8249ecb16": "Grenze deine Suche ein, um weitere Pull Requests zu finden.",
   "8101d1c902969bf7": "Pull Requests konnten nicht geladen werden",
@@ -15064,6 +15147,10 @@
   ],
   "4f10e7a23b9185ea": "Aus dem Archiv holen",
   "89d35f96068fbc93": "Auswahl aufheben",
+  "6926af8ef81aa40a": "Desktop",
+  "e29138233134f2b1": "Mobil",
+  "b496347fa0c25ab7": "Tablet",
+  "cf351d5d12aa11e4": "Bot",
   "71b051cc106b540c": [
     [
       "count",
@@ -15093,6 +15180,7 @@
   "7be25196e9882bfd": "Diesen Kopplungslink widerrufen",
   "4e588d0e254219e5": "Klicke erneut, um diesen Link zu widerrufen. Er kann dann nicht mehr zum Koppeln verwendet werden.",
   "09ba343962484e0f": "Endpunkt, den QR-Code und URL der Kopplung verwenden",
+  "a04b8b310b86dada": "Nur Code kopieren",
   "dd89d1ad1667ec1e": ["Seit ", ["duration"], " verbunden"],
   "923433741e1c10a2": "Verbunden",
   "4c036a30f07c7caf": ["Zuletzt verbunden um ", ["time"]],
@@ -15115,7 +15203,6 @@
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
   "13488d9b83ff07dc": "Teilen",
   "5adbfd44f824ee4e": "Diesen Rechner erreichen über",
-  "8da0cf9e4d783da6": "Nur Code kopieren",
   "ee9a4237b04b3cf5": "Kein QR-Code für diesen Endpunkt. Ein anderes Gerät, das einen Loopback-Link scannt, würde sich selbst anwählen; kopiere stattdessen die URL zur Verwendung auf diesem Rechner.",
   "415be9664d98e332": "Dieses Gerät",
   "da544f4e9f22555d": "Gerät hinzufügen",
@@ -15844,6 +15931,7 @@
   "0b94a344e96fcd76": "Lokal bereits verfügbar",
   "6f07262f55e55748": "Verbunden",
   "d0ff3301635f91ab": "Fehler anzeigen",
+  "2a2a42b92a143046": "Dieser Geräte-Host existiert nicht mehr.",
   "22ae7f418a124cfb": "Host speichern",
   "a0316834dba0cee2": "Gerätehosts nicht in allen Umgebungen gespeichert",
   "1fa14cc049b3d8bc": [["environments"], " konnte nicht aktualisiert werden."],
@@ -16589,7 +16677,7 @@
   "b5bff551bd7a6858": "Eingabefeld: Diktat starten oder beenden",
   "2f33fd4ba878579a": "Warteschlange: Erste eingereihte Nachricht senden",
   "f86dc7ceaa1160a9": "Warteschlange: Letzte eingereihte Nachricht bearbeiten",
-  "e0d3d1518b158237": "Pull Request: Link oder Thread kopieren",
+  "10f133661b6c6ca9": "Link kopieren: Rechtes Panel oder Thread",
   "7becdc6f3255bcdb": "Seitenleiste: Umschalten",
   "1f7a97cb2d7aeefd": "Navigation: Zurück",
   "c772c85d5f2f8eea": "Navigation: Vorwärts",
@@ -16737,6 +16825,7 @@
   "3aea27773d2ebc38": "Andere Adresse…",
   "9cab5bd6475291cf": "Diese Adresse prüfen",
   "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
+  "906ff163a619191c": "Stattdessen einen Kopplungscode verwenden",
   "30b696434167411f": "Verknüpft",
   "80bbda74ee500b82": "Rechner",
   "613383a88d730855": "Mehrere Umgebungen verknüpfen",
@@ -17943,6 +18032,7 @@
   "a0e2f0f6d62630a3": "Design-Mischung",
   "7be755d463d8e89c": "Diff-Farben",
   "4289aa2fe13992f5": "Sprache",
+  "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
   "3ac964c639e5b2de": "Uhrzeitformat",
   "6a994710fa6038b8": "In-App-Benachrichtigungen",
   "a604e45a0379bb93": "Thread-Gruppierung",
@@ -18000,6 +18090,7 @@
   "2b42a6f8702cb50c": "Bestätigung beim Schließen des Terminals",
   "b9f28d29b2d048d5": "Schließen von Terminals bestätigen",
   "5800d26cbadde60a": "Anzeige",
+  "adb4495ad10d3d7a": "Richtung der Nutzungslimit-Balken",
   "2a01e35f7bd517f9": "Sprache",
   "efd58f92664aa033": "Zeitformat",
   "f2450e56e5c042ec": "Zeitstempelformat",
@@ -18072,9 +18163,9 @@
   "376f903ba19189aa": "Schreibt Thread-Titel und andere generierte Texte.",
   "847e59265b417310": "Modell für Textgenerierung",
   "05747a6c1e5a21d8": "Modell für Textgenerierung nicht gespeichert",
-  "0f581da0083c744f": "Schlägt nach Antworten von Claude oder Codex vor, was du als Nächstes senden könntest. Drücke Tab, um den Vorschlag zu übernehmen. Threads anderer Anbieter erhalten keine Vorschläge.",
-  "bb425b66e1b438f2": "Vorschläge für den nächsten Prompt",
-  "8782b3642e2d3d52": "Vorschläge für den nächsten Prompt",
+  "1fdf38562bbcf86e": "Nach einer Claude- oder Codex-Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen. Tab übernimmt sie. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Erfordert Codex 0.165+. Claude-Threads werden nach einem Neustart aktualisiert.",
+  "ddb4bb20c35a84d8": "Vorschlag für den nächsten Prompt",
+  "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
   "d3cb8c2e53aa7680": "Antwort-Streaming",
   "474db3fce8eb73f9": "Updates",
   "d26b3b9f8b540a62": "Update-Prüfungen für Anbieter",
@@ -18098,6 +18189,7 @@
   "3476687eaa175b32": "Nightly",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "ca169211b232a6c4": "Nachfragen, bevor Terminals geschlossen und ihre laufenden Prozesse gestoppt werden.",
+  "3c6389b97a0c96f7": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
   "72c7fda6ae301e6d": "Systemstandard folgt der Sprache deines Browsers oder Betriebssystems.",
   "62f8a7774dc1ffb7": "Einreihen",
   "c711b55bc1500f08": "Umlenken",
@@ -18203,6 +18295,26 @@
   "a9d12fc831bed0a8": "Menge",
   "fb81ab8ccef840ae": "Erhöhen",
   "dfaf91038762f8cb": "Einheit",
+  "1da20f6040c60f86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Stunde",
+        "other": "Stunden"
+      }
+    ]
+  ],
+  "4982cc81f15d2b83": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Tag",
+        "other": "Tage"
+      }
+    ]
+  ],
   "14c0cbf099871015": "In",
   "449d7c48b8113f6a": "Heute",
   "469ccff3173ec636": "Montag",
@@ -19216,6 +19328,7 @@
     ["choiceId"],
     "“ wird doppelt verwendet."
   ],
+  "ab997b43212e2afa": "Dieser Geräte-Host existiert nicht mehr.",
   "7d2a93d7aab29b08": [
     "Bis zu ",
     [
@@ -19359,6 +19472,7 @@
   "0c4d2d7a98d21e38": "vorher fragen thread zweiter klick inline aktion",
   "897996e9c77ad677": "vorher fragen thread chatverlauf",
   "21f4bccd8e6872b9": "vorher fragen löschen stoppen prozess shell konsole verlauf",
+  "c63e9a5eafa16acb": "Nutzung Limits Balken Richtung verbraucht verbleibend Kontingent Prozent",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский schwedisch swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "zeitstempel uhr gebietsschema system browser betriebssystem 12 stunden 24 stunden",
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
@@ -19381,7 +19495,7 @@
   "52acf53fb73c5091": "mikrofon testen audio wiedergabe loopback aufnahme eingangspegel",
   "5d7351a5d05c8872": "Modell testen",
   "4ee4305040332225": "spracheingabe testen sprache modell transkription erkennung",
-  "43cbf1a049f24410": "nächster prompt vorgeschlagene antwort ghost-text eingabefeld vorhersagen tab autovervollständigung rückfrage",
+  "d2f2aa0fd4e21fc9": "tab complete autovervollständigung vervollständigung nächsten prompt nächste nachricht vorhersagen claude codex ghost text",
   "638e14382e89a758": "subagent nebenchat verknüpfter thread klick rechte leiste seitenleiste hauptansicht befehl strg mittelklick",
   "dc537c6650e2c7b3": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode",
   "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
@@ -19671,17 +19785,6 @@
   "615d2fdc0a93bb24": "Aufgeweckt",
   "0a5ad5a705e64c32": "Bereit",
   "915c92ecde05b381": "Ausstehend",
-  "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
-  "aa39617918698ec0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " verknüpftes Issue"],
-        "other": [["count"], " verknüpfte Issues"]
-      }
-    ]
-  ],
   "5d951bbad16901a1": "Angeheftet",
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
@@ -20221,6 +20324,25 @@
   "4a026afae5f2ff86": "Gerade gibt es nichts zurückzusetzen.",
   "31f9b9adac633168": "Kein Reset-Guthaben mehr.",
   "24b652dda26e8062": "Dieses Guthaben wurde bereits eingelöst.",
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], " % verbraucht, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % verbraucht"],
+  "cdf3d054142d3cdc": [
+    ["label"],
+    ": ",
+    ["used"],
+    " % verbraucht, ",
+    ["timeLeft"],
+    " % des Zeitfensters übrig, ",
+    ["resetsIn"]
+  ],
+  "10751469b037b920": [
+    ["label"],
+    ": ",
+    ["used"],
+    " % verbraucht, ",
+    ["timeLeft"],
+    " % des Zeitfensters übrig"
+  ],
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], " % übrig, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "c87fc6747c147890": [
@@ -20240,6 +20362,8 @@
     ["timeLeft"],
     " % des Zeitfensters übrig"
   ],
+  "1ce8ed8a85af072d": [["used"], " % verbraucht · ", ["timeLeft"], " % des Zeitfensters übrig"],
+  "0f31682a17c49180": [["used"], " % genutzt"],
   "6977df3fb154ad9c": [["remaining"], " % übrig · ", ["timeLeft"], " % des Zeitfensters übrig"],
   "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
   "8916271b7399914a": ["Zurückgesetzt ", ["resetsAt"], " · ", ["resetsIn"]],
@@ -20251,18 +20375,22 @@
   "41f3328940bf1211": ["Konto ", ["initials"]],
   "21fbd82ecb2862c7": "Tarif",
   "2c5ad3233c3687d6": "Angemeldet",
+  "1d28859f957f9a4b": "Verbraucht",
   "b542cf2e60ab1a0a": "Übrig",
   "d842db45f35ec58e": "Zurücksetzung",
   "e686e0ac1986b577": "Gleichmäßiges Tempo",
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
   "9915572f1f5d2fac": [["timeLeft"], " % sollten jetzt übrig sein"],
   "1c882890d60a10ff": "Stellt wieder her",
   "978ddc74c8ebe025": ["+", ["percent"], " % des Kontingents"],
   "1d276746d73a51bd": "Reset-Guthaben wird verwendet…",
+  "aaece382549a115a": [["name"], ": ", ["used"], " % verbraucht"],
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], " % übrig"],
   "95937b8d260b6a03": [["timeLeft"], " % des Zeitfensters übrig"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "0-$-Limit",
   "809a44f7d19a7a67": "Nutzung verwalten",
+  "8df7cab528d61531": "verbraucht",
   "a00e74aaa421c524": "übrig",
   "79dc57b3b1a40f91": [
     {
@@ -20284,8 +20412,8 @@
       "v": "v"
     }
   ],
+  "d515f1579ed20c82": "Supaterm kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
   "8bd6f07136317c8f": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
-  "87f5d0c61b335f38": "Nutzung in ChatGPT mit deinem verbundenen Konto ansehen.",
   "d57eef71f53204b9": "Kosten",
   "794c799ae95f95cd": "Ohne Preis",
   "f22f04439026c7a9": "Tokens",

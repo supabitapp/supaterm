@@ -133,6 +133,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       replace: true,
     }).catch(() => null);
     if (opened === null) {
+      openedLinkKeys.delete(locationKey);
       setState({ status: "failed", message: gt`Supaterm could not open a new thread.` });
       return;
     }
@@ -179,6 +180,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     const environmentId = scratchEnvironmentId(lastActiveEnvironmentId());
     const project = environmentId === null ? null : await openScratchProject(environmentId);
     if (project === null) {
+      openedLinkKeys.delete(locationKey);
       setState({
         status: "failed",
         message: gt`None of your machines can start a thread without a project right now.`,
@@ -293,10 +295,10 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const start = useEffectEvent(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    openedLinkKeys.add(locationKey);
     if (link.kind === "pull-request") {
       const thread = localPullRequestThread ?? serverPullRequestThread ?? undefined;
       if (thread !== undefined) {
+        openedLinkKeys.add(locationKey);
         setState({ status: "opened" });
         const threadRef = scopeThreadRef(thread.environmentId, thread.id);
         if (link.prompt !== null) placeLinkedPrompt(threadRef, link.prompt);
@@ -310,6 +312,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     }
     const repository = link.kind === "new" ? link.repository : link.pullRequest.repository;
     if (repository === null) {
+      openedLinkKeys.add(locationKey);
       void openWithoutProject();
       return;
     }
@@ -322,6 +325,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       setState({ status: "pull-request-checkout", project });
       return;
     }
+    openedLinkKeys.add(locationKey);
     void openDraft(project);
   });
 
@@ -401,6 +405,7 @@ function PullRequestLinkCheckout({
   readonly project: EnvironmentProject;
 }) {
   const gt = useGT();
+  const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const { handoff, startHandoff } = usePullRequestHandoffs({
     environmentId: project.environmentId,
     detail: {
@@ -425,12 +430,14 @@ function PullRequestLinkCheckout({
       <Button
         size="sm"
         disabled={handoff !== null}
-        onClick={() =>
-          void startHandoff(
+        onClick={async () => {
+          openedLinkKeys.add(locationKey);
+          const result = await startHandoff(
             "prompt-link",
             link.prompt === null ? null : { prompt: link.prompt.text },
-          )
-        }
+          );
+          if (result === "failed") openedLinkKeys.delete(locationKey);
+        }}
       >
         {handoff !== null ? gt`Checking out...` : gt`Check out`}
       </Button>

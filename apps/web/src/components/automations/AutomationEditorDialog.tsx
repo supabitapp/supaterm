@@ -54,6 +54,7 @@ import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { createModelSelection } from "@supaterm/shared/model";
 import { cn } from "../../lib/utils";
+import { markdownProseDirection } from "../../textDirection";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -146,21 +147,29 @@ const EMPTY_DRAFT: DraftState = {
   modelSelection: null,
   runtimeMode: "full-access",
   interactionMode: "default",
+  gateScript: "",
 };
 
 /** Labelled field: a caption sitting above its control. */
 function Field({
   label,
+  hint,
   htmlFor,
   children,
 }: {
   label: string;
+  hint?: string;
   htmlFor?: string;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label className="flex items-baseline justify-between" htmlFor={htmlFor}>
+        <span>{label}</span>
+        {hint ? (
+          <span className="font-normal text-2xs text-muted-foreground/80">{hint}</span>
+        ) : null}
+      </Label>
       {children}
     </div>
   );
@@ -445,6 +454,8 @@ export function AutomationEditorDialog({
     task?.schedule.type === "once";
   const offersThreadModes =
     environment?.serverConfig?.environment.capabilities.scheduledTaskThreadModes === true;
+  const offersGateScripts =
+    environment?.serverConfig?.environment.capabilities.scheduledTaskGateScripts === true;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const connected =
     environment?.connection.phase === "connected" && environment.serverConfig !== null;
@@ -622,6 +633,7 @@ export function AutomationEditorDialog({
         clampManagedRuntimeMode(environment?.serverConfig?.managedPolicy, draft.runtimeMode) ??
         draft.runtimeMode,
       interactionMode: draft.interactionMode,
+      ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
@@ -887,6 +899,7 @@ export function AutomationEditorDialog({
                 id="scheduled-task-prompt"
                 className="max-h-64 overflow-y-auto"
                 placeholder={gt`What should the agent do each time this runs?`}
+                dir={markdownProseDirection(draft.prompt)}
                 value={draft.prompt}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, prompt: event.target.value }))
@@ -1040,7 +1053,7 @@ export function AutomationEditorDialog({
               ) : draft.scheduleMode === "once" ? (
                 <div className="flex items-center gap-2">
                   <Label htmlFor="scheduled-task-run-at">
-                    <T>Run on</T>
+                    <T context="a date and time">Run on</T>
                   </Label>
                   <Input
                     type="datetime-local"
@@ -1082,6 +1095,25 @@ export function AutomationEditorDialog({
                 </div>
               )}
             </div>
+
+            {offersGateScripts ? (
+              <div className="space-y-2">
+                <Field label={gt`Gate script`} hint={gt`optional`} htmlFor="scheduled-task-gate">
+                  <Input
+                    id="scheduled-task-gate"
+                    // oxlint-disable-next-line supaterm/no-untranslated-copy -- example shell command
+                    placeholder='test -n "$(git status --porcelain)"'
+                    value={draft.gateScript}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, gateScript: event.target.value }))
+                    }
+                  />
+                </Field>
+                <p className="text-xs text-muted-foreground">
+                  <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
+                </p>
+              </div>
+            ) : null}
 
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0 space-y-1">

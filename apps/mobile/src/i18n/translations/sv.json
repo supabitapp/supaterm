@@ -49,6 +49,7 @@
     ["organization"],
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
+  "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
   "d7bdf02787f3c1b2": ["Din organisations policy tillåter inte leverantören ", ["label"], "."],
   "d97bd583d69dc5a9": [
     "Policyn för ",
@@ -181,6 +182,13 @@
   "8e4409d2062d8f3d": "Kunde inte hämta en parkopplingskod där",
   "123b603bb41f3798": "Kunde inte länka",
   "778771cda9fabf61": "en dator",
+  "0f383e3376d7de0b": ["Kontrollerar åtkomst på ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " är avstängd i den här appen."],
+  "99cddd640ca89e9f": "Slå på den för att länka utan parkopplingskod.",
+  "36f90da0385c22bf": ["Ansluter till ", ["target"], "…"],
+  "9a0dec0467a9d35e": ["Kunde inte ansluta till ", ["target"], "."],
+  "60292c791930e468": [["target"], " är inte online i Supaterm."],
+  "b6b86f452d3b17ce": "Starta Supaterm där och återanslut sedan för att länka utan parkopplingskod.",
   "3286abe604774ebb": "Väntar på svar i den ursprungliga tråden",
   "c2214771bde36125": "Länkade en dator",
   "2cf067643b7be5e5": ["Länkade ", ["target"]],
@@ -3433,7 +3441,6 @@
   "8596c2ed86e11334": "Ogiltigt svar från talströmmen.",
   "f821e2d5a7b9f13b": "Röstanslutningen stängdes. Spela in igen.",
   "08a665e9d68c0120": "Kunde inte ansluta till livetranskribering.",
-  "83d4b58f3b272668": "Röstinspelningar är begränsade till fem minuter.",
   "e5dd1bc7e06d05c5": "Kunde inte skicka ljud från mikrofonen.",
   "2aa7bc5b038bc9b2": "Kunde inte slutföra livetranskriberingen.",
   "35bce3e0c031e2f9": "Kontextkomprimeringen misslyckades",
@@ -5234,6 +5241,7 @@
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Ärende",
   "419f0d628cf40808": "Gren",
   "bbb46141e6b2842e": "ID eller länk",
   "8a8dc67f9810133b": [["name"], " (konfiguration, vid klar)"],
@@ -9057,6 +9065,8 @@
   "2db0c95613f59c24": "App",
   "5f373b95acbc4eff": "Välj en miljö",
   "18040c4f55f3b533": "Version",
+  "c3a48b9bbe9004ae": "Visa förbrukad användning",
+  "9fb5b0ab2b41bf4d": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
   "07c08d8848b6b769": ["Rensa ", ["size"]],
   "3a006fac1ccf309d": "Rensa cacher",
   "e71312b4146fa272": "Miljöcacher",
@@ -9384,6 +9394,7 @@
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "65acb2ad23d2a8eb": "Datum",
   "c5e83111413c49b7": "Minuter mellan körningar",
+  "c582e63ceef6b938": "Kontrollskript (valfritt)",
   "c1f15438a2629bc7": "Aktiverad",
   "6fd2a4b4beb6fdc4": "Uppgiften är aktiverad",
   "bfea440b9c1f4c9d": "Spara ändringar",
@@ -9405,6 +9416,7 @@
   "c191069dded46bcc": "Miljön är frånkopplad. Återanslut innan du sparar.",
   "0e2233fb297f7c07": "Intervall måste vara minst 1 minut. Uppdatera intervallet innan du sparar.",
   "5910fee0e62286fd": "Uppgiften kördes tidigare mer än en gång per minut. För att spara krävs ett intervall på minst 1 minut.",
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "831c6136a8c83755": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
   "adae883fd7189da7": "Läser in uppgifter…",
   "3c2bc9e956ca3e16": [
@@ -9737,6 +9749,14 @@
   "caa4239f05c2ba2c": "rutter",
   "90e1ef609e516583": "länkade miljöer",
   "a9030c9eba6d00fd": "länka dator",
+  "1eeeba74738311e6": "visa förbrukad användning",
+  "c574c9ec59fa6145": "användningsgränser",
+  "772245fdd12318ab": "användningsstaplar",
+  "71c594e13438765f": "stapelriktning",
+  "24c14f913d529100": "använt",
+  "5850f79d2878dffd": "kvar",
+  "60c30249e2f08911": "kvot",
+  "d3763974939986f2": "procent",
   "188778c40233720d": "tema",
   "43d902dbe42420e5": "mörkt läge",
   "5f26aef235acd5f7": "ljust läge",
@@ -9810,7 +9830,6 @@
   "0fc836785113031d": "markera-klar-automatiskt",
   "33e408bae9e1a5dc": "markera som klar",
   "fdd539ba2fe4dd04": "snooza",
-  "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
   "d2d5df2ec7baf1cd": "trådtitlar",
@@ -10066,8 +10085,11 @@
   "3aea27773d2ebc38": "En annan adress…",
   "299defa04a3b0fa0": "Länka en dator som appen inte känner till, via dess https- eller Tailscale-adress.",
   "d2a1bf41151c3ed6": "Klistra in koden",
+  "ed38905fcb789a13": ["Din session på ", ["targetName"], " kan inte skapa parkopplingskoder."],
   "27c5912abdd81aef": "Använd den här länken",
   "b99a1372e730f8ce": "Länka",
+  "3736b4f57bef5d72": "Slå på",
+  "1ea17acfdb86b419": "Använd en parkopplingskod i stället",
   "f5416717675d12c3": "Länkad",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "a5df4321e1820773": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
@@ -10465,17 +10487,16 @@
   "ca39ab0f2a233cb4": "Fråga om ”den här tråden” utan att lägga till i den. Den fortsätter arbeta medan du frågar.",
   "d7dcf0b25c358a36": "Meddelande i sidochatt",
   "41eefa9664feb838": "Ställ en sidofråga",
-  "82da957e7e4f0b27": "Kunde inte stoppa arbetsflödet",
-  "00dc6c25d399e444": "Kunde inte stoppa agenten",
-  "6de8e51516a62beb": ["Stoppar arbetsflödet ", ["label"]],
-  "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
-  "c601a451642efad7": ["Stoppar agenten ", ["label"]],
-  "30fce0881e60f363": ["Stoppa agenten ", ["label"]],
-  "2cbc00fbd0a5f4eb": "Stoppa arbetsflödet?",
-  "db2eeccf47a34fa3": "Stoppa agenten?",
-  "70bba14fec24ad1c": ["Alla agenter som körs i ", ["label"], " stoppas."],
-  "fac83bd7643624dd": ["Stoppa ", ["label"], "?"],
-  "dbdf2bf688ab29ef": "Stoppa",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körs"],
+        "other": [["count"], " körs"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Leverantörshanterad agent. Dess arbete visas i transkriptet.",
   "c7994fc1a287a51f": ["Körs på ", ["label"], ". Anslut till den för att öppna dess tråd."],
   "80c7d5ba3fa1bc47": "Öppnar agentens tråd",
@@ -10517,6 +10538,7 @@
   "13f7bdd4cffdd47c": "Modellen är inte tillgänglig. Öppna modellinställningarna.",
   "7761fa9716fb211b": "Den inklistrade texten är för stor för det här meddelandet",
   "9b670a4e1fb62e4a": "Ta bort lite text eller en bilaga och klistra sedan in igen.",
+  "771962ef67527f6f": "Mellanslag för att använda",
   "c19358bac32e58e8": "Den här anslutningen kan inte styra uppgiften. Du kan fortfarande redigera ditt utkast.",
   "9c285087ff3b7120": "Redigera uppgift",
   "2269639b96d04225": "Kunde inte starta uppgiften",
@@ -10809,7 +10831,6 @@
   "59663bc2895bd020": "Tråden hittades inte",
   "25d88defe97b83fd": "Slå på den för att öppna tråden.",
   "c7e754bdace59255": ["Den kan vara borttagen eller inte finnas på ", ["environment"], "."],
-  "3736b4f57bef5d72": "Slå på",
   "867fcf71df86d4e0": ["Ansluter till ", ["environment"]],
   "004a7c346792b455": ["Kan inte nå ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "Tråden öppnas när anslutningen är klar.",
@@ -10825,6 +10846,9 @@
   "6dc6e15aee107fc5": ["Från ", ["origin"]],
   "41205c2f80ac7c09": "Kunde inte återuppta tråden",
   "d775066d1e25943a": "Kunde inte återställa utkastet",
+  "db2eeccf47a34fa3": "Stoppa agenten?",
+  "fac83bd7643624dd": ["Stoppa ", ["label"], "?"],
+  "dbdf2bf688ab29ef": "Stoppa",
   "aaefb2f83f151149": "Standard",
   "0487e070e5500e83": "Äldre",
   "d034ec1ac1e1d7ae": "Dold",
@@ -11319,6 +11343,14 @@
   "4f605ca23f5b9a99": "Kunde inte ändra bevakningen",
   "5559824bac3fd40f": "Sidochatten startades",
   "c9f0cc76f4a0bda8": "Den öppnas från sin tråd när den når den här enheten.",
+  "82da957e7e4f0b27": "Kunde inte stoppa arbetsflödet",
+  "00dc6c25d399e444": "Kunde inte stoppa agenten",
+  "6de8e51516a62beb": ["Stoppar arbetsflödet ", ["label"]],
+  "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
+  "c601a451642efad7": ["Stoppar agenten ", ["label"]],
+  "30fce0881e60f363": ["Stoppa agenten ", ["label"]],
+  "2cbc00fbd0a5f4eb": "Stoppa arbetsflödet?",
+  "70bba14fec24ad1c": ["Alla agenter som körs i ", ["label"], " stoppas."],
   "c9be494877701d18": "Konfigurationen av worktree avbröts",
   "82be4cf064746ea6": "Konfigurationen av worktree misslyckades",
   "593ab30020cdb089": "Konfigurationsskriptet misslyckades",
@@ -11403,6 +11435,18 @@
   "552e139c0166cffe": "I takt",
   "e9a32d3bc6c4b17d": "Under takten",
   "b6ce3d3b43671157": "Konto",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % använt"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % använt, ",
+    ["timeLeft"],
+    " % av fönstret kvar"
+  ],
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
   "10dd7f02db88e9bd": [
     "Segment ",
@@ -11416,6 +11460,52 @@
     " % av fönstret kvar"
   ],
   "94cdb67e3a37baf6": "Visa kontodetaljer",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % använt, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " återställningskredit sparad"],
+        "other": [["credits"], " återställningskrediter sparade"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % använt, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    " % använt, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " återställningskredit sparad"],
+        "other": [["credits"], " återställningskrediter sparade"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -11468,6 +11558,21 @@
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "använt"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -11491,6 +11596,13 @@
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% använt"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11505,6 +11617,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Jämn takt: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % använt vid det här laget"
   ],
   "d0c561575b60fb4c": [
     "Jämn takt: ",

@@ -1,5 +1,6 @@
 import { formatDuration, limitsNotice, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
 import { environmentIdsKey } from "@supaterm/client-runtime/state/usage";
+import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
@@ -11,6 +12,7 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  usageLimitDisplayPercent,
   resetCountdown,
 } from "@supaterm/shared/usageLimits";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
@@ -55,15 +57,18 @@ function WindowRow(props: {
 }) {
   const messages = useMessages();
   const { window, now } = props;
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const remaining = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = paceRemainingPercent(window, now);
+  const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
   const pace = paceOf(window, now);
   const resetsIn = formatResetsIn(window, now, messages);
   const [barWidth, setBarWidth] = useState(0);
   const tickX =
-    timeLeft === null || barWidth < 6
+    tick === null || barWidth < 6
       ? null
-      : Math.min(Math.max((barWidth * timeLeft) / 100, 3), barWidth - 3);
+      : Math.min(Math.max((barWidth * tick) / 100, 3), barWidth - 3);
   const bar = (
     <View
       className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle"
@@ -78,11 +83,11 @@ function WindowRow(props: {
               : "h-full rounded-full bg-foreground"
         }
         style={[
-          { flex: remaining },
+          { flex: displayed },
           remaining > 30 && props.color ? { backgroundColor: props.color } : null,
         ]}
       />
-      <View style={{ flex: 100 - remaining }} />
+      <View style={{ flex: 100 - displayed }} />
     </View>
   );
   return (
@@ -90,9 +95,15 @@ function WindowRow(props: {
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-foreground">{window.label}</Text>
         <Text className="text-sm font-supaterm-medium tabular-nums text-foreground">
-          <T>
-            <Var>{remaining}</Var>% left
-          </T>
+          {showUsed ? (
+            <T>
+              <Var>{displayed}</Var>% used
+            </T>
+          ) : (
+            <T>
+              <Var>{remaining}</Var>% left
+            </T>
+          )}
         </Text>
       </View>
       <View

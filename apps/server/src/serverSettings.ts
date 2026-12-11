@@ -130,10 +130,20 @@ const foldProviderInstanceEnabledFlags = (settings: ServerSettings): ServerSetti
   };
 };
 
-/** Links have no switch here; the legacy field stays on so older clients keep their link UI. */
+/**
+ * Links have no switch here; the legacy field stays on so older clients keep their link UI.
+ * Older clients read prompt suggestions under their former name, so that copy follows the setting.
+ */
 const foldLegacyFlags = (settings: ServerSettings): ServerSettings => {
   const folded = foldProviderInstanceEnabledFlags(settings);
-  return folded.linkedEnvironmentsEnabled ? folded : { ...folded, linkedEnvironmentsEnabled: true };
+  return folded.linkedEnvironmentsEnabled &&
+    folded.nextPromptSuggestionsEnabled === folded.promptSuggestionsEnabled
+    ? folded
+    : {
+        ...folded,
+        linkedEnvironmentsEnabled: true,
+        nextPromptSuggestionsEnabled: folded.promptSuggestionsEnabled,
+      };
 };
 
 const normalizeServerSettings = (
@@ -541,6 +551,15 @@ function readInstanceBinaryPaths(file: unknown): unknown {
   return { ...file, providerInstances };
 }
 
+/** Files written before the rename keep the setting under `nextPromptSuggestionsEnabled`. */
+function readLegacyPromptSuggestions(file: unknown): unknown {
+  if (!Predicate.isObject(file) || !("nextPromptSuggestionsEnabled" in file)) return file;
+  const { nextPromptSuggestionsEnabled, ...rest } = file;
+  return "promptSuggestionsEnabled" in rest
+    ? rest
+    : { ...rest, promptSuggestionsEnabled: nextPromptSuggestionsEnabled };
+}
+
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
 
 const decodeSettingsFile = (
@@ -551,7 +570,9 @@ const decodeSettingsFile = (
   return Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        managed.withDefaults(
+          readLegacyPromptSuggestions(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        ),
       );
 };
 
@@ -891,6 +912,7 @@ const make = Effect.gen(function* () {
           defaultRuntimeMode: "approval-required",
           sidebarAutoMarkDoneAfterDays: null,
           sidebarAutoMarkDoneOnMerge: false,
+          promptSuggestionsEnabled: false,
           publicRelayEnabled:
             metadata._tag === "Success" && metadata.value.publicRelayEnabled === true,
         };

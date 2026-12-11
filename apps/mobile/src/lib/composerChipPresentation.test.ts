@@ -20,24 +20,24 @@ describe("contextChipPresentation image detection", () => {
     const { contextChipPresentation } = await import("./composerChipPresentation");
     expect(
       contextChipPresentation("file", { kind: "file", name: "IMG_4997.PNG", mimeType: "" }),
-    ).toEqual({ accent: "#0090cd", icon: "image" });
+    ).toEqual({ icon: "image" });
     expect(
       contextChipPresentation("file", {
         kind: "file",
         name: "shot",
         mimeType: "image/jpeg",
       }),
-    ).toEqual({ accent: "#0090cd", icon: "image" });
+    ).toEqual({ icon: "image" });
   });
 
   it("leaves genuine documents and videos alone", async () => {
     const { contextChipPresentation } = await import("./composerChipPresentation");
     expect(
       contextChipPresentation("file", { kind: "file", name: "notes.txt", mimeType: "text/plain" }),
-    ).toEqual({ accent: "#0090cd", icon: null });
+    ).toEqual({ icon: null });
     expect(
       contextChipPresentation("file", { kind: "file", name: "clip.mp4", mimeType: "video/mp4" }),
-    ).toEqual({ accent: "#d06217", icon: "film" });
+    ).toEqual({ icon: "film" });
   });
 });
 

@@ -189,7 +189,6 @@ export class VoiceInputSession {
       },
       getMicrophoneId: chooseRecordingMicrophone,
       onLevel: (level: number) => this.publishActivity({ ...this.activity, level }),
-      onDurationLimit: () => void this.controller.stop(),
       onError: (message: string, code?: VoiceInputErrorCode) => {
         if (!this.disposed) void this.controller.interruptRecording(message, null, code);
       },
@@ -338,8 +337,7 @@ export class VoiceInputSession {
     if (
       this.disposed ||
       this.target?.ownerKey !== ownerKey ||
-      !voiceInputBlocksSubmission(this.controller.currentState) ||
-      this.pendingSubmission !== null
+      !voiceInputBlocksSubmission(this.controller.currentState)
     ) {
       return false;
     }
@@ -390,9 +388,10 @@ export class VoiceInputSession {
     this.controller.skipPostProcessing();
   }
 
-  /** The editor for `ownerKey` now shows another draft; only a persistent target keeps going. */
+  /** The editor for `ownerKey` now shows another draft; only a persistent target whose stored draft still exists keeps going. */
   ownerChanged(ownerKey: string): void {
-    if (this.target?.ownerKey !== ownerKey || this.target.persistent) return;
+    if (this.target?.ownerKey !== ownerKey) return;
+    if (this.target.persistent && this.target.readDraft() !== null) return;
     this.pendingSubmission = null;
     this.controller.ownerChanged();
   }
@@ -424,6 +423,19 @@ const registryListeners = new Set<() => void>();
 export function hasActiveVoiceInput(ownerKey: string): boolean {
   for (const session of sessions.keys()) {
     if (session.ownerKey === ownerKey && voiceInputBlocksSubmission(session.state)) return true;
+  }
+  return false;
+}
+
+export function hasActiveVoiceInputMatching(predicate: (ownerKey: string) => boolean): boolean {
+  for (const session of sessions.keys()) {
+    if (
+      session.ownerKey !== null &&
+      voiceInputBlocksSubmission(session.state) &&
+      predicate(session.ownerKey)
+    ) {
+      return true;
+    }
   }
   return false;
 }

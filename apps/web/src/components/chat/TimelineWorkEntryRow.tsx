@@ -791,6 +791,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className={cn(
                 "flex size-4 shrink-0 items-center justify-center text-icon-muted opacity-70",
                 wrapLabel && "mt-1",
+                !expanded &&
+                  "opacity-0 transition-opacity group-hover/timeline-row:opacity-70 group-focus-within/timeline-row:opacity-70 pointer-coarse:opacity-70",
               )}
             >
               <DisclosureChevron open={expanded} />

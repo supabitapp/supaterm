@@ -155,6 +155,9 @@ class SupatermComposerEditorModule : Module() {
       Prop("placeholder") { view: SupatermComposerEditorView, placeholder: String ->
         view.setPlaceholder(placeholder)
       }
+      Prop("placeholderHint") { view: SupatermComposerEditorView, placeholderHint: String ->
+        view.setPlaceholderHint(placeholderHint)
+      }
       Prop("fontFamily") { view: SupatermComposerEditorView, fontFamily: String ->
         view.setFontFamily(fontFamily)
       }

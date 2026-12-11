@@ -6,6 +6,7 @@ import {
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
   resolveBranchTriggerLabel,
+  resolveEnvironmentSelectionAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
   resolveWorktreeBaseBranch,
@@ -74,6 +75,16 @@ describe("resolveWorktreeBaseBranch", () => {
     expect(
       resolveWorktreeBaseBranch({ selectedBranch: null, refs: current, refsLoading: false }),
     ).toBe("feature/current");
+  });
+});
+
+describe("resolveEnvironmentSelectionAfterBranchChange", () => {
+  it.each([
+    ["a remote base keeps Auto balance", true, undefined, "auto"],
+    ["a remote base keeps a hand-picked machine", true, "manual", "manual"],
+    ["a local branch pins its machine", false, "auto", "manual"],
+  ] as const)("%s", (_label, remoteBase, current, expected) => {
+    expect(resolveEnvironmentSelectionAfterBranchChange({ remoteBase, current })).toBe(expected);
   });
 });
 

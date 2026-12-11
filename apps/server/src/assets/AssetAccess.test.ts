@@ -6,6 +6,7 @@ import * as NodeFSP from "node:fs/promises";
 import {
   AssetAccessError,
   AssetCreateUrlInput,
+  AssetCreateUrlResult,
   AssetPreviewTypeValidationError,
   SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
@@ -58,6 +59,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 const encodeAssetAccessErrorJson = Schema.encodeEffect(Schema.fromJsonString(AssetAccessError));
 const decodeAssetCreateUrlInput = Schema.decodeUnknownEffect(AssetCreateUrlInput);
+const decodeAssetCreateUrlResult = Schema.decodeEffect(AssetCreateUrlResult);
+
 const layerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
   prefix: "supaterm-asset-access-test-",
 });
@@ -1230,6 +1233,26 @@ describe("AssetAccess", () => {
       });
       expect(error.cause).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  // macOS caps an absolute path at 1024 bytes, the old contract limit, so no file there exceeds it.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "darwin")(
+    "issues URLs the contracts accept for images in deeply nested folders",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-asset-deep-" });
+        const directory = path.join(root, ...Array.from({ length: 16 }, () => "d".repeat(200)));
+        yield* fileSystem.makeDirectory(directory, { recursive: true });
+        const filePath = path.join(directory, "diagram.png");
+        yield* fileSystem.writeFileString(filePath, "png bytes");
+        const input = yield* decodeAssetCreateUrlInput({
+          resource: { _tag: "workspace-file", threadId: "thread-1", path: filePath },
+        });
+        const result = yield* issueAssetUrl({ ...input, workspaceRoot: root });
+        yield* decodeAssetCreateUrlResult(result);
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("issues exact workspace URLs for every non-HTML preview", () =>

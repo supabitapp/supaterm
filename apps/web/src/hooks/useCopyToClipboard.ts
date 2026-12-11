@@ -213,6 +213,13 @@ export async function writeTextToClipboard(
     await focusedClipboard().writeText(value);
     return true;
   } catch (cause) {
+    // Chromium rejects the async clipboard while focus is still moving back from a desktop preview page.
+    if (
+      !options?.requireHtml &&
+      !document.hasFocus() &&
+      writeTextWithExecCommand(value, extraFlavors)
+    )
+      return true;
     throw new ClipboardWriteError({ ...clipboardTargetFields(target, "failure"), cause });
   }
 }

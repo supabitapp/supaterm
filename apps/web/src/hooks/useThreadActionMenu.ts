@@ -48,6 +48,7 @@ import { readEnvironmentScope } from "../state/session";
 import { readThreadShell, useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
+import { markDoneAndAdvance, snoozeAndAdvance } from "../markDoneAndAdvance";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
 import {
   closeThreadPopout,
@@ -175,7 +176,7 @@ export function useThreadActionMenu(input: {
               timestampFormat,
               threadRef.environmentId,
             );
-      if (!preset) return;
+      if (!preset || snoozeAndAdvance(threadRef, preset)) return;
       const result = await snoozeThread(threadRef, preset.snoozedUntil);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
@@ -235,6 +236,7 @@ export function useThreadActionMenu(input: {
         return;
       }
       case "mark-done":
+        if (markDoneAndAdvance(threadRef)) return;
         await reportFailure(m(msg("Failed to mark thread as Done")), () =>
           markThreadDone(threadRef),
         );

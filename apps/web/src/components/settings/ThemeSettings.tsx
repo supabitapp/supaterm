@@ -285,7 +285,7 @@ export function ThemeLibrary({
             className={cn(
               "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
               isActive
-                ? "border-transparent bg-accent/30"
+                ? "border-transparent bg-accent/30 forced-colors:bg-[Highlight]"
                 : "border-border/70 bg-card/60 hover:bg-accent/10",
             )}
             key={mode}

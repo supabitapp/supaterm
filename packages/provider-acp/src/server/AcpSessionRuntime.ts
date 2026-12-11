@@ -1537,34 +1537,42 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ),
     );
   }
-  const containedTargetCommand =
-    linuxCgroupLease === undefined || NodePath.isAbsolute(spawnCommand.command)
-      ? spawnCommand.command
-      : yield* Effect.gen(function* () {
-          const resolved = resolveLinuxCgroupTargetCommand(
-            spawnCommand.command,
-            options.spawn.cwd ?? options.cwd,
-            commandLookupEnv,
-          );
-          if (resolved !== undefined) return resolved;
-          return yield* new EffectAcpErrors.AcpSpawnError({
-            command: options.spawn.command,
-            cause: new Error("Contained ACP command was not found on PATH"),
-          });
+  let containedTargetCommand = spawnCommand.command;
+  if (linuxCgroupLease !== undefined && !NodePath.isAbsolute(spawnCommand.command)) {
+    const resolved = resolveLinuxCgroupTargetCommand(
+      spawnCommand.command,
+      options.spawn.cwd ?? options.cwd,
+      commandLookupEnv,
+    );
+    if (resolved === undefined) {
+      return yield* new EffectAcpErrors.AcpSpawnError({
+        command: options.spawn.command,
+        cause: new Error("Contained ACP command was not found on PATH"),
+      });
+    }
+    containedTargetCommand = resolved;
+  }
+  const agentScope = yield* AgentScope;
+  const scopedLaunch =
+    linuxCgroupLease !== undefined
+      ? undefined
+      : yield* agentScope.wrap({
+          command: spawnCommand.command,
+          args: spawnCommand.args,
+          name: "acp",
+          threadId: yield* AgentScopeThreadId,
+          env: commandLookupEnv,
         });
+  // A shell launch (a Windows .cmd) keeps its command line; its scope can only hold it once it runs.
   const scopedSpawnCommand =
-    linuxCgroupLease !== undefined || spawnCommand.shell
+    scopedLaunch === undefined || spawnCommand.shell
       ? spawnCommand
-      : {
-          ...(yield* (yield* AgentScope).wrap({
-            command: spawnCommand.command,
-            args: spawnCommand.args,
-            name: "acp",
-            threadId: yield* AgentScopeThreadId,
-            env: commandLookupEnv,
-          })),
-          shell: false,
-        };
+      : { ...scopedLaunch, shell: false };
+  // Finalizers run in reverse order: reap detached work after terminating the agent.
+  const scopeUnit = scopedLaunch?.unit;
+  const stopScope =
+    scopeUnit === undefined ? Effect.void : yield* Effect.cached(agentScope.stop(scopeUnit));
+  yield* Scope.addFinalizer(runtimeScope, stopScope);
   const containedSpawnCommand =
     linuxCgroupLease === undefined
       ? scopedSpawnCommand
@@ -1606,6 +1614,15 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           }),
       ),
     );
+
+  // Detached children can keep stdout open, delaying protocol termination.
+  if (scopeUnit !== undefined) {
+    yield* agentScope.hold(scopeUnit, child.pid);
+    yield* child.exitCode.pipe(
+      Effect.matchEffect({ onFailure: () => stopScope, onSuccess: () => stopScope }),
+      Effect.forkIn(runtimeScope),
+    );
+  }
 
   const posixOwnershipLedger = new Map<string, AcpOwnedPosixProcess>();
   const posixOwnershipFrontier = new Map<number, AcpOwnedPosixProcess>();

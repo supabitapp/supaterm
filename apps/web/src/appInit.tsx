@@ -41,6 +41,7 @@ import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { observeResize } from "./lib/observeResize";
 import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 import { startI18n } from "./i18n/runtime";
+import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import { syncDocumentWindowControlsOverlayClass } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
@@ -241,6 +242,7 @@ export function startAppServices(): AppRouter {
   if (isElectron) syncDocumentWindowControlsOverlayClass();
   syncOverlayScrollbarsClass();
 
+  syncDocumentPinchZoomAttribute();
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();
 

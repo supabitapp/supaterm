@@ -3,6 +3,7 @@ import {
   shouldRetryThreadOutboxDelivery,
 } from "@supaterm/client-runtime/thread-outbox";
 import { createBrowserThreadOutbox, type ThreadOutboxEntry } from "./threadOutboxDelivery";
+import { isDirectUploadConnection } from "@supaterm/client-runtime/connection";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { StartThreadTurnInput } from "@supaterm/client-runtime/operations";
 import { runAtomCommand, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -294,6 +295,10 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
           fileAttachments: [attachment],
           serverConfig: {
             maxFileUploadBytes: config.environment.capabilities.fileAttachments?.maxUploadBytes,
+            directRoute: isDirectUploadConnection(
+              readPreparedConnection(environmentId),
+              config.environment.capabilities.fileAttachments?.tailscalePeer,
+            ),
           },
         });
         if (step.step === "restore") throw new Error(step.reason);

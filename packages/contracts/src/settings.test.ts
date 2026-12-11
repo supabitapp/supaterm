@@ -69,12 +69,12 @@ describe("restart continuation", () => {
 
 describe("next prompt suggestions", () => {
   it("enables suggestions for sparse existing settings", () => {
-    expect(decodeServerSettings({}).nextPromptSuggestionsEnabled).toBe(true);
-    expect(DEFAULT_SERVER_SETTINGS.nextPromptSuggestionsEnabled).toBe(true);
+    expect(decodeServerSettings({}).promptSuggestionsEnabled).toBe(true);
+    expect(DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled).toBe(true);
   });
 
   it("preserves an explicit opt-out", () => {
-    const input = { nextPromptSuggestionsEnabled: false };
+    const input = { promptSuggestionsEnabled: false };
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });

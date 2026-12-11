@@ -18,8 +18,12 @@ import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
-import type { ProjectOverrideEntry, ScopedSettingsTarget } from "./scopedSettings";
-import { isProjectScopedSettingKey } from "./scopedSettings";
+import type { ProjectOverrideEntry, ScopedSettingsTarget, SettingField } from "./scopedSettings";
+import {
+  isProjectScopedSettingKey,
+  overrideChangesField,
+  pickSettingField,
+} from "./scopedSettings";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -142,16 +146,35 @@ function formatValue(
   return resolve(msg({ context: "setting value" })`Custom`);
 }
 
+export function isEnvironmentSettingCustomized(
+  settings: ServerSettings,
+  key: keyof ServerSettings,
+  field?: SettingField,
+): boolean {
+  return !Equal.equals(
+    pickSettingField(settings[key], field),
+    pickSettingField(DEFAULT_SERVER_SETTINGS[key], field),
+  );
+}
+
 /** Matches resolveProjectSettings order. */
 export function settingInheritanceLayers(
   target: ScopedSettingsTarget,
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
   resolve: MessageResolver = m,
+  field?: SettingField,
 ): readonly InheritanceLayer[] {
-  const environmentValue = environmentSettings[key];
-  const source = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
-  const environmentSet = !Equal.equals(environmentValue, DEFAULT_SERVER_SETTINGS[key]);
+  const pick = (value: unknown): unknown => pickSettingField(value, field);
+  const environmentValue = pick(environmentSettings[key]);
+  const defaultValue = pick(DEFAULT_SERVER_SETTINGS[key]);
+  const keySource = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
+  const source =
+    keySource === "project" &&
+    !overrideChangesField(target.settings[key], environmentSettings[key], field)
+      ? "environment"
+      : keySource;
+  const environmentSet = !Equal.equals(environmentValue, defaultValue);
   const fileBacked = isProjectFileBackedSettingKey(key);
   const layers: InheritanceLayer[] = [];
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
@@ -160,7 +183,7 @@ export function settingInheritanceLayers(
       label: resolve(msg("Project")),
       value:
         source === "project"
-          ? formatValue(key, target.settings[key], resolve)
+          ? formatValue(key, pick(target.settings[key]), resolve)
           : resolve(msg("Inherits")),
       effective: source === "project",
       set: source === "project",
@@ -179,16 +202,14 @@ export function settingInheritanceLayers(
       label: "supaterm.json",
       value:
         source === "supaterm.json"
-          ? formatValue(key, target.settings[key], resolve)
+          ? formatValue(key, pick(target.settings[key]), resolve)
           : resolve(msg("Inherits")),
       effective: source === "supaterm.json",
       set: source === "supaterm.json",
     });
   }
   // File-backed defaults come from the resolver, not the schema's decoded null.
-  const builtIn = fileBacked
-    ? PROJECT_FILE_BACKED_SETTINGS[key].builtIn
-    : DEFAULT_SERVER_SETTINGS[key];
+  const builtIn = fileBacked ? pick(PROJECT_FILE_BACKED_SETTINGS[key].builtIn) : defaultValue;
   layers.push({
     key: "built-in",
     label: resolve(msg({ context: "built-in default value" })`Default`),
@@ -225,6 +246,7 @@ export function SettingInheritance({
   targets,
   environments,
   keys,
+  field,
   overridingProjects = NO_OVERRIDING_PROJECTS,
   onClearOverrides,
 }: {
@@ -236,6 +258,7 @@ export function SettingInheritance({
     "environmentId" | "label" | "displayUrl" | "serverConfig"
   >[];
   keys: readonly (keyof ServerSettings)[];
+  field?: SettingField | undefined;
   overridingProjects?: readonly SettingOverridingProject[];
   onClearOverrides?: (entries: readonly ProjectOverrideEntry[]) => void;
 }) {
@@ -273,6 +296,7 @@ export function SettingInheritance({
       environment.serverConfig.settings,
       explained,
       messages,
+      field,
     );
     const winningLayer = layers.find((layer) => layer.effective);
     return [
@@ -508,7 +532,10 @@ export function SettingInheritance({
                             </span>
                             <span className="max-w-32 truncate text-muted-foreground tabular-nums">
                               {isProjectScopedSettingKey(overrideKey)
-                                ? formatValue(overrideKey, override[overrideKey])
+                                ? formatValue(
+                                    overrideKey,
+                                    pickSettingField(override[overrideKey], field),
+                                  )
                                 : null}
                             </span>
                           </li>

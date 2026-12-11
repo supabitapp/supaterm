@@ -167,6 +167,8 @@ export function createCdpRelayConnection(
   const sessions = new Map<string, "browser" | "page">([[PAGE_SESSION_ID, "page"]]);
   const extraNetworkEnabled = new Set<string>();
   const extraRuntimeEnabled = new Set<string>();
+  // Chromium sends a binding's calls only to the session that added it; the shared debugger sends them to all.
+  const bindingsBySession = new Map<string, Set<string>>();
   // Each page session holds one unacknowledged frame and keeps the newest one skipped meanwhile.
   const unackedFrames = new Map<string, number>();
   const skippedFrames = new Map<string, Record<string, unknown>>();
@@ -250,6 +252,7 @@ export function createCdpRelayConnection(
           sessions.delete(sessionId);
           extraNetworkEnabled.delete(sessionId);
           extraRuntimeEnabled.delete(sessionId);
+          bindingsBySession.delete(sessionId);
           unackedFrames.delete(sessionId);
           skippedFrames.delete(sessionId);
           releaseHeldFramesWithoutHolders();
@@ -282,6 +285,16 @@ export function createCdpRelayConnection(
     if (owner !== undefined) {
       if (command.method === "Network.enable") extraNetworkEnabled.add(owner);
       else if (command.method === "Runtime.enable") extraRuntimeEnabled.add(owner);
+    }
+    const binding = command.params?.["name"];
+    if (child === undefined && typeof binding === "string") {
+      const sessionId = command.sessionId!;
+      if (command.method === "Runtime.addBinding") {
+        const names = bindingsBySession.get(sessionId) ?? new Set();
+        bindingsBySession.set(sessionId, names.add(binding));
+      } else if (command.method === "Runtime.removeBinding") {
+        bindingsBySession.get(sessionId)?.delete(binding);
+      }
     }
     if (command.method === "Runtime.runIfWaitingForDebugger" && child === undefined) {
       return Promise.resolve({});
@@ -445,8 +458,13 @@ export function createCdpRelayConnection(
         skippedFrames.clear();
         releaseHeldFramesWithoutHolders();
       }
+      const binding =
+        method === "Runtime.bindingCalled"
+          ? ((params as { name?: string } | null)?.name ?? "")
+          : undefined;
       for (const [id, kind] of sessions) {
         if (kind !== "page") continue;
+        if (binding !== undefined && !bindingsBySession.get(id)?.has(binding)) continue;
         if (id !== PAGE_SESSION_ID) {
           if (EXTRA_PAGE_NETWORK_EVENTS.has(method) && !extraNetworkEnabled.has(id)) continue;
           if (EXTRA_PAGE_RUNTIME_EVENTS.has(method) && !extraRuntimeEnabled.has(id)) continue;

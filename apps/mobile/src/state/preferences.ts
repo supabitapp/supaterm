@@ -133,3 +133,8 @@ export const toolCallVisibilityAtom = Atom.make((get) => {
     ? (preferences.value.toolCallVisibility ?? "showAll")
     : "showAll";
 }).pipe(Atom.withLabel("mobile:preferences:tool-call-visibility"));
+export const usageLimitsShowUsedAtom = Atom.make((get): boolean | null => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.waiting) return null;
+  return preferences.value.usageLimitsShowUsed === true;
+}).pipe(Atom.withLabel("mobile:preferences:usage-limits-show-used"));

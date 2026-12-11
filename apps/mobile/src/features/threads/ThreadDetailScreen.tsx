@@ -629,12 +629,18 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
-  const suggestedPrompt = useNextPromptSuggestion({
+  const nextPromptSuggestion = useNextPromptSuggestion({
     environmentId: props.environmentId,
     threadId: props.draftMode ? null : props.selectedThread.id,
-    enabled: props.serverConfig?.settings.nextPromptSuggestionsEnabled === true,
+    enabled: props.serverConfig?.settings.promptSuggestionsEnabled === true,
     latestRun: props.selectedThread.latestRun,
   });
+  const suggestedPrompt =
+    props.canOperateThread &&
+    props.activePendingApproval === null &&
+    props.activePendingUserInput === null
+      ? nextPromptSuggestion
+      : null;
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {

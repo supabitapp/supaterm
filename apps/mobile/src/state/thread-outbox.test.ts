@@ -12,6 +12,8 @@ import {
   MessageId,
   OrchestrationDispatchCommandError,
   ProjectId,
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ProviderInstanceId,
   ThreadId,
 } from "@supaterm/contracts";
@@ -756,6 +758,24 @@ describe("thread outbox", () => {
         deliveryAction: "send",
         fileAttachments: [{ name: "report.pdf", sizeBytes: 42 }],
         serverConfig: { maxFileUploadBytes: 1024 * 1024 },
+      }),
+    ).toEqual({ step: "send" });
+    const largeFile = [{ name: "capture.mov", sizeBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES + 1 }];
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        fileAttachments: largeFile,
+        serverConfig: { maxFileUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES },
+      }).step,
+    ).toBe("restore");
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        fileAttachments: largeFile,
+        serverConfig: {
+          maxFileUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+          directRoute: true,
+        },
       }),
     ).toEqual({ step: "send" });
   });

@@ -6,7 +6,13 @@ import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments
 import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
-import { fileMarkdownFindText, type MarkdownLinkBase } from "./FileMarkdownPreview.logic";
+import {
+  fileMarkdownFindText,
+  fileMarkdownFragments,
+  findMarkdownFragment,
+  type MarkdownFragment,
+  type MarkdownLinkBase,
+} from "./FileMarkdownPreview.logic";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -25,10 +31,15 @@ const ESTIMATED_LINE_PX = 24;
 // The renderer names footnote ids after their labels, and numbers repeated references `-2`, `-3`.
 const FOOTNOTE_ID = /^fn(ref)?-(.+)$/;
 const REPEATED_REF_LABEL = /^(.+)-(\d+)$/;
+const HEADING_TAG = /^H[1-6]$/;
 
-// A piece's shown text for find, parsed once. Splitting a file again makes new chunk and
-// footnote objects, so entries for old text are dropped with them.
+// A piece's shown text for find and its fragment ids, parsed once. Splitting a file again makes
+// new chunk and footnote objects, so entries for old text are dropped with them.
 const findTextByPiece = new WeakMap<object, { readonly math: boolean; readonly text: string }>();
+const fragmentsByPiece = new WeakMap<
+  object,
+  { readonly math: boolean; readonly fragments: readonly MarkdownFragment[] }
+>();
 
 const savedPositions = createPositionMemory<{
   readonly index: number;
@@ -63,12 +74,13 @@ function footnoteTargetIndex(
   return repeated ? findFootnoteRefChunkIndex(footnotes, repeated[1]!, Number(repeated[2])) : null;
 }
 
+// Footnote ids keep their label's percent-encoding and heading ids do not, so both sides decode.
 function findScopedFragmentTarget(
   container: HTMLElement,
   normalizedId: string,
 ): HTMLElement | null {
   for (const element of container.querySelectorAll<HTMLElement>("[id]")) {
-    if (normalizeMarkdownFragmentId(element.id) === normalizedId) return element;
+    if (normalizeMarkdownFragmentId(`#${element.id}`) === normalizedId) return element;
   }
   return null;
 }
@@ -156,10 +168,29 @@ export function ChunkedMarkdown(props: {
     return text;
   };
 
+  const pieceFragments = (row: number): readonly MarkdownFragment[] => {
+    const item = items[row];
+    if (item?.kind !== "chunk" || item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
+      return [];
+    }
+    const cached = fragmentsByPiece.get(item.chunk);
+    if (cached?.math === math) return cached.fragments;
+    const prepared = prepareMarkdownChunk(
+      item.chunk.text,
+      item.index,
+      props.definitions,
+      props.footnotes,
+    );
+    const fragments = fileMarkdownFragments(prepared.text, {
+      footnotes: prepared.footnotesMode,
+      math,
+    });
+    fragmentsByPiece.set(item.chunk, { math, fragments });
+    return fragments;
+  };
+
   const handleFragmentClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
-    // Without shared footnotes each piece keeps its own section, which ChatMarkdown resolves.
     if (
-      !props.footnotes ||
       event.defaultPrevented ||
       event.button !== 0 ||
       event.metaKey ||
@@ -178,34 +209,54 @@ export function ChunkedMarkdown(props: {
     const container = containerRef.current;
     if (!container) return;
 
-    const targetIndex = footnoteTargetIndex(
-      props.footnotes,
-      footnotesItemIndex,
-      normalizeMarkdownFragmentId(href),
-    );
-    if (targetIndex === null) return;
-    // Rendered ids keep the href's percent-encoding.
-    const renderedId = normalizeMarkdownFragmentId(href.slice(1));
+    const normalizedId = normalizeMarkdownFragmentId(href);
+    if (!normalizedId) return;
 
-    const local = findScopedFragmentTarget(container, renderedId);
-    if (local) {
+    // The clicked piece first: without shared footnotes each piece keeps its own section.
+    // Heading ids restart per piece, so a heading found here may not be the one the link names.
+    const piece = anchor.closest<HTMLElement>(".chat-markdown");
+    const local =
+      (piece && findScopedFragmentTarget(piece, normalizedId)) ??
+      findScopedFragmentTarget(container, normalizedId);
+    if (local && !HEADING_TAG.test(local.tagName)) {
       event.preventDefault();
       event.stopPropagation();
       local.scrollIntoView({ block: "start" });
       return;
     }
-    if (!listRef.current) return;
+
+    const footnoteIndex = props.footnotes
+      ? footnoteTargetIndex(props.footnotes, footnotesItemIndex, normalizedId)
+      : null;
+    const destination =
+      footnoteIndex !== null
+        ? { index: footnoteIndex, id: normalizedId }
+        : findMarkdownFragment(items.length, pieceFragments, normalizedId);
+    if (destination === null) {
+      if (!local) return;
+      event.preventDefault();
+      event.stopPropagation();
+      local.scrollIntoView({ block: "start" });
+      return;
+    }
 
     event.preventDefault();
     event.stopPropagation();
+    const { index, id } = destination;
+    const findMounted = () => {
+      const row = containerRef.current?.querySelector<HTMLElement>(
+        `[data-markdown-find-row="${index}"]`,
+      );
+      return row ? findScopedFragmentTarget(row, id) : null;
+    };
+    const mounted = findMounted();
+    if (mounted) {
+      mounted.scrollIntoView({ block: "start" });
+      return;
+    }
     void listRef.current
-      .scrollToIndex({ index: targetIndex, viewPosition: 0, animated: false })
-      .then(() => {
-        const mounted = containerRef.current
-          ? findScopedFragmentTarget(containerRef.current, renderedId)
-          : null;
-        mounted?.scrollIntoView({ block: "start" });
-      });
+      ?.scrollToIndex({ index, viewPosition: 0, animated: false })
+      .then(() => findMounted()?.scrollIntoView({ block: "start" }));
   };
 
   // Rows re-render only when this changes; a new workspace revision re-mints their images.

@@ -370,6 +370,7 @@ export function applyServerSettingsPatch(
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectSettingsOverrideRemovals,
+    nextPromptSuggestionsEnabled,
     ...patchForMerge
   } = patch;
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
@@ -449,7 +450,13 @@ export function applyServerSettingsPatch(
     }
     nextModelPreferences = edited;
   }
-  const next = deepMerge(current, patchForMerge);
+  const next = deepMerge(
+    current,
+    patchForMerge.promptSuggestionsEnabled === undefined &&
+      nextPromptSuggestionsEnabled !== undefined
+      ? { ...patchForMerge, promptSuggestionsEnabled: nextPromptSuggestionsEnabled }
+      : patchForMerge,
+  );
   const nextWithReplacementsBase = {
     ...next,
     favorites,

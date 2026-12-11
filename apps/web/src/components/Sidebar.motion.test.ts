@@ -26,6 +26,7 @@ class TestRow {
   namespaceURI = "http://www.w3.org/1999/xhtml";
   dragTranslate = 0;
   style: Record<string, string> = {};
+  dataset: DOMStringMap = {};
   inert = false;
   attributes: { name: string; value: string }[] = [];
   children: TestRow[] = [];

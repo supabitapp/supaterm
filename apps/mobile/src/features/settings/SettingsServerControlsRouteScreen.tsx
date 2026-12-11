@@ -386,14 +386,14 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     icon="text.bubble"
                     label={gt`Next prompt suggestions`}
                     subtitle={managedSubtitle(
-                      "nextPromptSuggestionsEnabled",
+                      "promptSuggestionsEnabled",
                       projectSelected
                         ? gt`Environment-wide setting. Select All projects to change it.`
                         : gt`After Claude or Codex replies, suggest what you might send next. Threads on other providers get no suggestions.`,
                     )}
-                    value={uniform("nextPromptSuggestionsEnabled")}
-                    disabled={disabledFor("nextPromptSuggestionsEnabled")}
-                    onValueChange={(value) => write({ nextPromptSuggestionsEnabled: value })}
+                    value={uniform("promptSuggestionsEnabled")}
+                    disabled={disabledFor("promptSuggestionsEnabled")}
+                    onValueChange={(value) => write({ promptSuggestionsEnabled: value })}
                   />
                 </SettingsSection>
                 <OrchestrationSkillsSection

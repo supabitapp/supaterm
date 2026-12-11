@@ -7,6 +7,7 @@ import {
   worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
+  withLegacyPromptSuggestions,
   withRelayAdvertisement,
 } from "@supaterm/contracts";
 import { mergeWithDefaultKeybindings } from "@supaterm/shared/keybindings";
@@ -178,6 +179,7 @@ export function applyServerConfigProjection(
           : undefined;
       const config: ServerConfig = {
         ...event.config,
+        settings: withLegacyPromptSuggestions(event.config.settings),
         providers: withHeldProviderCatalogs(
           Option.getOrUndefined(current)?.config.providers,
           event.config.providers,
@@ -221,7 +223,10 @@ export function applyServerConfigProjection(
       });
     case "settingsUpdated":
       return Option.map(current, (projection) => {
-        const settings = reuseUnchanged(projection.config.settings, event.payload.settings);
+        const settings = reuseUnchanged(
+          projection.config.settings,
+          withLegacyPromptSuggestions(event.payload.settings),
+        );
         return {
           config:
             settings === projection.config.settings

@@ -515,12 +515,11 @@ describe("makeManagedServerProvider", () => {
           Stream.runCollect,
           Effect.forkChild,
         );
-        const settledFiber = yield* provider.awaitFirstCheck!.pipe(
-          Effect.flatMap((waited) =>
-            provider.getSnapshot.pipe(Effect.map((snapshot) => ({ waited, snapshot }))),
-          ),
-          Effect.forkChild,
-        );
+        const settledFiber = yield* Effect.zipWith(
+          provider.awaitFirstCheck!,
+          provider.getSnapshot,
+          (waited, snapshot) => ({ waited, snapshot }),
+        ).pipe(Effect.forkChild);
         yield* Effect.yieldNow;
 
         yield* Deferred.succeed(releaseCheck, undefined);

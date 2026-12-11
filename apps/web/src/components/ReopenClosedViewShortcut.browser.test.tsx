@@ -243,7 +243,7 @@ describe("root reopen shortcut", () => {
     });
   });
 
-  it("always forwards workspace focus, the layout toggles, panel new and close, pane focus, address-bar focus and zoom out of a focused desktop browser", async () => {
+  it("always forwards workspace focus, the layout toggles, panel new and close, pane focus, copy reference, address-bar focus and zoom out of a focused desktop browser", async () => {
     setup();
     await using _view = await renderShortcut();
     const f6 = (command: string, modKey: boolean, shiftKey: boolean) =>
@@ -262,6 +262,7 @@ describe("root reopen shortcut", () => {
       expect.objectContaining({ command: "rightPanel.new" }),
       expect.objectContaining({ command: "rightPanel.close" }),
       ...PANE_FOCUS_KEYBINDING_COMMANDS.map((command) => expect.objectContaining({ command })),
+      expect.objectContaining({ command: "thread.copyReference" }),
       expect.objectContaining({ command: "preview.focusUrl" }),
       expect.objectContaining({ command: "preview.zoomIn" }),
       expect.objectContaining({ command: "preview.zoomIn" }),

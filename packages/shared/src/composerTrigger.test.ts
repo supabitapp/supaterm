@@ -112,6 +112,16 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(text, cursor)).toBeNull();
   });
 
+  it.each([
+    "https://example.com/review",
+    "Use /review ",
+    "@app/_components/table.tsx:266-271???",
+    "Check @terminal-1:12",
+    "See @app.ts:42.",
+  ])("does not trigger for %j", (text) =>
+    expect(detectComposerTrigger(text, text.length)).toBeNull(),
+  );
+
   it.each([["Compare ", "8737", ""]])(
     "keeps brackets outside the PR range after %j",
     (prefix, query, suffix) => {
@@ -219,7 +229,61 @@ describe("detectComposerTrigger", () => {
     });
   });
 
-  it.each(["budget $9.99"])("does not open the skill menu for the amount in %j", (text) =>
+  it("detects a skill right after full-width punctuation", () => {
+    const text = "请用，$review";
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "skill",
+      query: "review",
+      rangeStart: "请用，".length,
+      rangeEnd: text.length,
+    });
+    expect(detectComposerTrigger("价格，$5", "价格，$5".length)).toBeNull();
+  });
+
+  it("detects a path right after full-width punctuation", () => {
+    const text = "请看，@src";
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "path",
+      query: "src",
+      rangeStart: "请看，".length,
+      rangeEnd: text.length,
+    });
+    expect(detectComposerTrigger("请看，@a.ts:12", "请看，@a.ts:12".length)).toBeNull();
+    expect(detectComposerTrigger("user@host", "user@host".length)).toBeNull();
+    expect(detectComposerTrigger("@报告（最终）.md", "@报告（最终）.md".length)).toMatchObject({
+      kind: "path",
+      query: "报告（最终）.md",
+      rangeStart: 0,
+    });
+  });
+
+  it.each([
+    "budget $9.99",
+    "It costs $5",
+    "raise $10k",
+    "$20/month",
+    "$20/",
+    "$5-10",
+    "$5-",
+    "$5–$10",
+    "$1,000+",
+    "$5-$10).",
+    "$3/1M",
+    "$8/user/month",
+    "*about $20/month*",
+    "**Total: $5**",
+    "~~was $10~~",
+    'it costs "around $5k"',
+    "it costs “around $5k”",
+    "budget $5k…",
+    "es kostet „rund €50“",
+    "es kostet »rund €50«",
+    "a £1.2bn",
+    "about $40mn",
+    "worth $3tn.",
+    "only $5+tax",
+    "£20+VAT/month",
+  ])("does not open the skill menu for the amount in %j", (text) =>
     expect(detectComposerTrigger(text, text.length)).toBeNull(),
   );
 

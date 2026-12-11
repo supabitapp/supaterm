@@ -9,7 +9,11 @@ import {
 import { makeThreadFixture } from "../test-fixtures";
 import { resolveSidebarDropTarget, sidebarListItemId, type SidebarSection } from "./Sidebar.logic";
 
-const noThreadGroups = { sections: new Set<SidebarSection>(), collapsed: new Set<string>() };
+const noThreadGroups = {
+  sections: new Set<SidebarSection>(),
+  collapsed: new Set<string>(),
+  routeThreadKey: null,
+};
 
 it("keeps state on grouped rows and one shared Done shelf", () => {
   const environmentId = EnvironmentId.make("env");
@@ -151,11 +155,12 @@ it("lists a thread group under one heading per section, and folds its rows", () 
   const launch = { id: "launch", name: "Launch" };
   const row = (id: string, group?: typeof launch) =>
     makeThreadFixture({ environmentId, id: ThreadId.make(id), ...(group ? { group } : {}) });
-  const layout = (collapsed: ReadonlySet<string>) => ({
+  const layout = (collapsed: ReadonlySet<string>, routeThreadKey: string | null) => ({
     sections: new Set<SidebarSection>(["pinned", "active"]),
     collapsed,
+    routeThreadKey,
   });
-  const build = (collapsed: ReadonlySet<string>) =>
+  const build = (collapsed: ReadonlySet<string>, routeThreadKey: string | null = null) =>
     buildSidebarListItems({
       hasThreads: true,
       pinned: [row("p", launch)],
@@ -172,9 +177,9 @@ it("lists a thread group under one heading per section, and folds its rows", () 
         projects: [],
         collapsedGroups: new Set(),
         routeThreadKey: null,
-        threadGroupLayout: layout(collapsed),
+        threadGroupLayout: layout(collapsed, routeThreadKey),
       }),
-      threadGroupLayout: layout(collapsed),
+      threadGroupLayout: layout(collapsed, routeThreadKey),
     }).filter((item) => item.kind !== "marker");
   expect(build(new Set())).toEqual([
     {
@@ -198,4 +203,9 @@ it("lists a thread group under one heading per section, and folds its rows", () 
   const folded = build(new Set(["launch"]));
   expect(folded.filter((item) => item.kind === "thread" && item.hidden)).toHaveLength(3);
   expect(sidebarListLayoutKey(folded)).not.toEqual(sidebarListLayoutKey(build(new Set())));
+  expect(
+    build(new Set(["launch"]), "env:a2").flatMap((item) =>
+      item.kind === "thread" && item.hidden ? [item.key] : [],
+    ),
+  ).toEqual(["env:p", "env:a1"]);
 });

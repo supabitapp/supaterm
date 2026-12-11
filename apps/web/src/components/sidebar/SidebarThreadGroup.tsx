@@ -31,6 +31,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
   resolveThreadGroupDot,
+  threadGroupCollapseKey,
   threadGroupRowId,
   type SidebarSection,
   type ThreadGroupDestination,
@@ -77,7 +78,7 @@ export interface ThreadGroupOutline {
 const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
-// One outline for each group in each section. `collapsed` holds group ids.
+// One outline for each group in each section. `collapsed` holds collapse keys.
 function threadGroupOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
   collapsed: ReadonlySet<string>,
@@ -101,7 +102,7 @@ function threadGroupOutlines(
         members,
         partial: section === "done" && (doneGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
-        collapsed: collapsed.has(groupId),
+        collapsed: collapsed.has(threadGroupCollapseKey(section, groupId)),
         differences: groupDifferences(members, projectKey),
         sharedWakeAt:
           section === "snoozed" &&
@@ -127,8 +128,6 @@ const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
 export function useThreadGroupOutlines(input: {
   readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
   readonly routeKey: string | null;
-  /** Whether the list shows the route's thread anywhere, with or without a heading. */
-  readonly routeListed: boolean;
   /** The logical project of each `environmentId:projectId`. */
   readonly projects: ReadonlyMap<string, string>;
   /** Every loaded done thread, to tell a group the Done shelf shows in part. */
@@ -140,18 +139,15 @@ export function useThreadGroupOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
-  // Opening a thread in a collapsed group shows the group and keeps the saved choice.
-  const [revealedGroupId, setRevealedGroupId] = useState<string | null>(null);
-  const collapsed = new Set(stored.filter((id) => id !== revealedGroupId));
-  const toggleGroup = (groupId: string) => {
-    if (collapsed.has(groupId)) {
-      setStored((ids) => ids.filter((id) => id !== groupId));
-    } else if (revealedGroupId === groupId && stored.includes(groupId)) {
-      setRevealedGroupId(null);
-    } else {
-      // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
-      setStored((ids) => [...ids, groupId].slice(-MAX_COLLAPSED_GROUPS));
-    }
+  const collapsed = new Set(stored);
+  const toggleGroup = (section: SidebarSection, groupId: string) => {
+    const key = threadGroupCollapseKey(section, groupId);
+    // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
+    setStored((ids) =>
+      ids.includes(key)
+        ? ids.filter((id) => id !== key)
+        : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
+    );
   };
   const outlines = threadGroupOutlines(
     input.sections,
@@ -160,13 +156,6 @@ export function useThreadGroupOutlines(input: {
     input.projects,
     input.doneThreads,
   );
-  // The route can arrive before its thread loads, so it stays pending until its row is listed.
-  const [previousRoute, setPreviousRoute] = useState<string | null>(null);
-  if (previousRoute !== routeKey) {
-    const outline = routeKey ? outlines.get(routeKey) : null;
-    if (outline?.collapsed) setRevealedGroupId(outline.group.id);
-    if (routeKey === null || outline || input.routeListed) setPreviousRoute(routeKey);
-  }
   return {
     /** By thread key. */
     outlines,
@@ -266,9 +255,13 @@ export function SidebarThreadGroup(props: {
         transition,
         visibility: !dragging && transform?.scaleY === 0 ? "hidden" : undefined,
       }}
-      {...listeners}
+      // React bubbles events from the portaled menu here; only the heading's own DOM counts.
+      onPointerDown={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) listeners?.onPointerDown?.(event);
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
+        if (!event.currentTarget.contains(event.target as Node)) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         // The keyboard menu key reports no pointer position.
         setMenuPoint(

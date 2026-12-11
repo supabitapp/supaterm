@@ -21,10 +21,13 @@ import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { RelativeTime } from "~/components/RelativeTime";
+import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { SpeechTextField, TextFieldSpeechControls } from "~/speech/useTextFieldSpeech";
 
 import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
 import { PullRequestEditButton } from "./PullRequestEditButton";
 import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import {
@@ -41,7 +44,7 @@ import {
   PullRequestMarkdownTextarea,
   type PullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
-import { T, useGT, plural, part } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface UnsentReply {
@@ -96,6 +99,13 @@ function submitKeys(
   }
 }
 
+export function explainUnanchoredReviewSelection() {
+  toastManager.add({
+    type: "info",
+    title: m(msg("Comments must be anchored to a line within the diff.")),
+  });
+}
+
 export function toViewerSide(side: PullRequestDiffSide) {
   return side === "left" ? ("deletions" as const) : ("additions" as const);
 }
@@ -146,7 +156,12 @@ export function PendingReviewCommentCard({
           <TrashIcon className="size-3.5" />
         </Button>
       </div>
-      <p className="mt-2 whitespace-pre-wrap leading-relaxed">{comment.body}</p>
+      <p
+        className="mt-2 whitespace-pre-wrap leading-relaxed"
+        dir={markdownProseDirection(comment.body)}
+      >
+        {comment.body}
+      </p>
     </div>
   );
 }

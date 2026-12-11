@@ -67,3 +67,13 @@ it.each([
     });
   },
 );
+
+it("keeps a numeric colon suffix in an exact plain path", async () => {
+  state.allowed.add(secondary);
+  const open = useOpenInPreferredEditor(secondary, ["vscode"]);
+  await open("/work/report.txt:12", { exactPath: true });
+  expect(state.run).toHaveBeenCalledExactlyOnceWith({
+    environmentId: secondary,
+    input: { cwd: "/work/report.txt:12", position: {}, editor: "vscode" },
+  });
+});
