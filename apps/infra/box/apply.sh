@@ -14,13 +14,12 @@ relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$r
 sysctl_file=/etc/sysctl.d/90-bbr.conf
 nft_file=/etc/sysconfig/nftables.conf
 state_dir=/var/lib/iroh-converge
-nft_loaded=$state_dir/nftables.sha256
-managed_record=$state_dir/managed-files
+nft_loaded=$state_dir/nftables-loaded
+manifest=$state_dir/managed-files
 swapfile=/swapfile
 swapfile_mib=1024
 packages=(nftables dnf-automatic)
 services=("$relay_unit" nftables.service dnf-automatic.timer)
-owned_dir=/etc/iroh-relay
 
 mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
 drift=0
@@ -83,30 +82,21 @@ converge_binary() {
   rm -rf "$work"
 }
 
-is_managed() {
-  printf '%s\n' "${managed[@]}" | grep -qx "$1"
-}
-
-remove_stale() {
-  local path rel
-  for path in "$owned_dir"/*; do
-    [ -e "$path" ] || continue
-    is_managed "${path#/}" && continue
-    differs "$path (not declared)" || continue
-    rm -rf "$path"
-  done
-  [ -f "$managed_record" ] || return 0
-  while read -r rel; do
-    [ -e "/$rel" ] && ! is_managed "$rel" || continue
-    differs "/$rel (no longer declared)" || continue
-    rm -f "/$rel"
-  done <"$managed_record"
-}
-
-record_managed() {
+record_manifest() {
   [ "$mode" = apply ] || return 0
   install -d "$state_dir"
-  printf '%s\n' "${managed[@]}" >"$managed_record"
+  printf '%s\n' "$@" | sort -u >"$manifest.converge"
+  mv "$manifest.converge" "$manifest"
+}
+
+prune_dropped() {
+  local rel
+  while read -r rel; do
+    printf '%s\n' "${managed[@]}" | grep -qx "$rel" && continue
+    [ -e "/$rel" ] || continue
+    differs "/$rel (no longer declared)" || continue
+    rm -f "/$rel"
+  done <"$manifest"
 }
 
 units_stale() {
@@ -114,11 +104,10 @@ units_stale() {
 }
 
 relay_stale() {
-  local started newest
-  started="$(systemctl show -p ActiveEnterTimestamp --value "$relay_unit")"
+  local started
+  started="$(systemctl show -p ActiveEnterTimestamp --timestamp=us+utc --value "$relay_unit")"
   [ -n "$started" ] || return 0
-  newest="$(stat -c %Y "${relay_inputs[@]}" | sort -n | tail -1)"
-  [ "$newest" -gt "$(date -d "$started" +%s)" ]
+  [ -n "$(find "${relay_inputs[@]}" -newermt "$started")" ]
 }
 
 sysctl_stale() {
@@ -131,15 +120,19 @@ sysctl_stale() {
   return 1
 }
 
+nft_fingerprint() {
+  echo "$(sha "$nft_file") $(nft -s -t list table inet iroh_limits | sha256sum | cut -d' ' -f1)"
+}
+
 nft_stale() {
   nft list table inet iroh_limits >/dev/null 2>&1 || return 0
-  [ "$(cat "$nft_loaded" 2>/dev/null)" != "$(sha "$nft_file")" ]
+  [ "$(cat "$nft_loaded" 2>/dev/null)" != "$(nft_fingerprint)" ]
 }
 
 load_nft() {
   nft -f "$nft_file"
-  install -D -m 0644 /dev/null "$nft_loaded"
-  sha "$nft_file" >"$nft_loaded"
+  install -d "$state_dir"
+  nft_fingerprint >"$nft_loaded"
 }
 
 activate_if_stale() {
@@ -176,18 +169,20 @@ ensure_services() {
   done
 }
 
+mapfile -t previous < <(cat "$manifest" 2>/dev/null)
 ensure_swap
 ensure_packages
+record_manifest "${previous[@]}" "${managed[@]}"
 converge_files
 converge_binary
-remove_stale
+[ -f "$manifest" ] && prune_dropped
 activate_if_stale "systemd units" units_stale systemctl daemon-reload
 activate_if_stale "$relay_unit config" relay_stale systemctl restart "$relay_unit"
 activate_if_stale "$sysctl_file" sysctl_stale sysctl -q -p "$sysctl_file"
 activate_if_stale "$nft_file" nft_stale load_nft
 ensure_services
 ensure_relay_answers
-record_managed
+record_manifest "${managed[@]}"
 
 if [ "$drift" = 0 ]; then
   echo "in sync"

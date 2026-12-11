@@ -86,7 +86,17 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::477013660939:role/supaterm-infra-github
           aws-region: ${{ env.AWS_REGION }}
+      - name: Skip superseded deploys
+        id: current
+        run: |
+          git fetch --quiet --depth=1 origin main
+          if git diff --quiet HEAD FETCH_HEAD -- apps/infra; then
+            echo "current=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::apps/infra on main has moved past $GITHUB_SHA, so this run does not deploy."
+          fi
       - name: Deploy
+        if: steps.current.outputs.current == 'true'
         working-directory: apps/infra
         run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi up --stack prod --yes --diff
 

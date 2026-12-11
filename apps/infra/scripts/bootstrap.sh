@@ -33,8 +33,7 @@ trust() {
     "Principal": { "Federated": "$oidc_arn" },
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
-      "StringEquals": { "$oidc_host:aud": "sts.amazonaws.com" },
-      "ForAnyValue:StringEquals": { "$oidc_host:sub": [$subjects] }
+      "StringEquals": { "$oidc_host:aud": "sts.amazonaws.com", "$oidc_host:sub": [$subjects] }
     }
   }]
 }
