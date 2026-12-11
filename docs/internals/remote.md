@@ -94,10 +94,11 @@ both for the same identity.
 - **A tunneled socket never looks local.** The helper hands each client stream
   to the server over a loopback listener.
   [`IrohIngress`](../../apps/server/src/iroh/IrohIngress.ts) gives the socket
-  its peer's address before the HTTP server reads it. Left as loopback, the
-  request would earn the forwarded-address trust in
+  its peer's address and marks it as tunneled before the HTTP server reads it.
+  Left as loopback, the request would earn the forwarded-address trust in
   [`auth/utils.ts`](../../apps/server/src/auth/utils.ts) and skip the relay
-  path guard.
+  path guard. The mark, not the address, decides both: a client on the same
+  machine has a loopback address of its own.
 - **Windows hosts take no fixed UDP port.** Windows shows its firewall prompt
   for a UDP socket bound to a chosen port and none for one the system picks
   (measured on Windows Server 2025). Other hosts bind the server's port number,
