@@ -18,6 +18,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { InlineConfirmButton } from "../InlineConfirm";
+import { StartTruncatedPath } from "../StartTruncatedPath";
 import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { toastManager } from "../ui/toast";
@@ -366,9 +367,7 @@ function CleanupResults({
               {rows.map(({ label, entry, index }) => {
                 const name =
                   entry.kind === "worktree"
-                    ? entry.path
-                      ? lastPathSegment(entry.path)
-                      : gt`Worktrees`
+                    ? gt`Worktrees`
                     : entry.kind === "logs"
                       ? gt`Rotated logs`
                       : gt`Browser artifacts`;
@@ -379,13 +378,13 @@ function CleanupResults({
                 return (
                   <TableRow key={`${label}:${entry.path ?? entry.kind}:${entry.threadId ?? index}`}>
                     <TableCell className="align-top whitespace-normal">
-                      <span className="block text-sm wrap-anywhere text-foreground select-text">
-                        {name}
-                      </span>
-                      {entry.path && (
-                        <code className="block text-muted-foreground wrap-anywhere select-text">
-                          {entry.path}
-                        </code>
+                      {entry.kind === "worktree" && entry.path ? (
+                        <StartTruncatedPath
+                          path={entry.path}
+                          className="block text-sm text-foreground select-text"
+                        />
+                      ) : (
+                        <span className="block truncate text-sm text-foreground">{name}</span>
                       )}
                       <span
                         className={`block wrap-anywhere select-text ${entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}`}
