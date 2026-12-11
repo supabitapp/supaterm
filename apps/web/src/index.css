@@ -1671,7 +1671,8 @@ code,
   width: var(--app-scrollbar-width);
 }
 
-/* Overlay scrollbars grow a wide track on hover, and a split pane's timeline scrollbar sits on the divider the pointer crosses. */
+/* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track,
+   which a split pane's timeline shows whenever the pointer crosses the divider. */
 :where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] .messages-timeline-scroll) {
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
