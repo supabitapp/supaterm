@@ -1,10 +1,10 @@
 # Brand icons
 
-The app icon is the bolt computer from the marketing site's [studio](https://supaterm.com/studio), drawn head-on. Its shape, materials and lighting live in `apps/marketing/src/lib/boltComputer`, and each channel's phosphor colour is `ICON_PHOSPHORS` in `icon.ts`: yellow for Latest, magenta for Nightly and cyan for Development. Change the model there, then run `vp run icons:export` from the repository root.
+The app icon is the bolt from the marketing site's [studio](https://supaterm.com/studio) on its LED matrix, without the computer around it. The LEDs and their lighting live in `apps/marketing/src/lib/boltComputer`, and `icon.ts` lays out the icon and sets each channel's phosphor colour in `ICON_PHOSPHORS`: yellow for Latest, magenta for Nightly and cyan for Development. Change them there, then run `vp run icons:export` from the repository root.
 
-The export draws the computer in headless Chromium as three Icon Composer layers per channel (housing, screen and bezel) and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
+The export draws the matrix in headless Chromium as two Icon Composer layers per channel, the unlit matrix with the bolt's glow and the bolt's LEDs as a glass layer above it, and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
 
-The same command regenerates every tracked icon: macOS, iOS, Android, Linux, Windows, web, marketing, and the icons embedded in installer and store artwork. Run `vp run icons:check` to detect stale outputs without modifying files.
+The same command regenerates every tracked icon: macOS, iOS, Android, Linux, Windows, web, and the icons embedded in installer and store artwork. The marketing site keeps the bolt computer as its brand, so its favicons and `apps/marketing/src/assets/icon*.webp` are not generated. Run `vp run icons:check` to detect stale outputs without modifying files.
 
 The export also records a digest of its sources in `icon-inputs.sha256`: every file the icon module bundles, and `icon.json`. CI and `vp run check:changed` run `vp run icons:check-inputs`, which needs neither Xcode nor Chromium and fails when those sources have changed since the last export, so a studio change cannot leave the committed icons behind. Any edit to those files trips it, including comment-only edits; rerun the export and commit the result.
 
@@ -16,4 +16,4 @@ macOS release packaging and the local desktop launcher compile the generated Ico
 
 iOS uses the generated layered projects for native appearances. Other surfaces use static default renditions.
 
-Android uses the computer's screen alone: the LED matrix fills the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.
+Android's adaptive icon cannot draw glass, so its background layer is a flat render of a finer matrix under a transparent foreground: the LEDs fill the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.

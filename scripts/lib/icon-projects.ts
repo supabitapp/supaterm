@@ -1,16 +1,28 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Record from "effect/Record";
 
 import { BRAND_ASSET_PATHS, ICON_DOCUMENT } from "./brand-assets.ts";
-import { ICON_CHANNELS, type IconChannel, type StudioIconRender } from "./studio-icon-render.ts";
+import {
+  ICON_CHANNELS,
+  type IconChannel,
+  type IconLayer,
+  type IconLayers,
+  type StudioIconRender,
+} from "./studio-icon-render.ts";
 
 /** The rendered layers' file names inside a project's `Assets`, bottom to top. */
-export const ICON_LAYERS = {
-  housing: "01-Housing.png",
-  screen: "02-Screen.png",
-  bezel: "03-Bezel.png",
-} as const;
+const ICON_LAYERS = {
+  matrix: "01-Matrix.png",
+  bolt: "02-Bolt.png",
+} as const satisfies Record<IconLayer, string>;
+
+/** Each of `layers` paired with its path inside the Icon Composer project at `project`. */
+export const iconLayerFiles = (project: string, layers: IconLayers) =>
+  Record.toEntries(ICON_LAYERS).map(
+    ([layer, file]) => [`${project}/Assets/${file}`, layers[layer]] as const,
+  );
 
 const PROJECTS = {
   prod: BRAND_ASSET_PATHS.productionIconComposerProject,
@@ -44,11 +56,10 @@ export const generateIconProjects = Effect.fn("generateIconProjects")(function* 
   const files = new Map<string, Buffer>();
   for (const channel of ICON_CHANNELS) {
     const project = PROJECTS[channel];
-    const { housing, screen, bezel } = renders[channel];
     files.set(path.join(project, ICON_DOCUMENT), document);
-    files.set(path.join(project, "Assets", ICON_LAYERS.housing), housing);
-    files.set(path.join(project, "Assets", ICON_LAYERS.screen), screen);
-    files.set(path.join(project, "Assets", ICON_LAYERS.bezel), bezel);
+    for (const [file, contents] of iconLayerFiles(project, renders[channel].layers)) {
+      files.set(file, contents);
+    }
   }
   const obsolete: Array<string> = [];
   for (const project of Object.values(PROJECTS)) {

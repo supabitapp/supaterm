@@ -13,13 +13,14 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import sharp from "sharp";
 
 import { generateAndroidIcons } from "./lib/android-icons.ts";
 import { BRAND_ASSET_PATHS, ICON_DOCUMENT } from "./lib/brand-assets.ts";
 import { generateBrandIconDerivatives } from "./lib/brand-icon-derivatives.ts";
 import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 import { bakeIconAppearance } from "./lib/icon-appearance.ts";
-import { generateIconProjects, ICON_LAYERS } from "./lib/icon-projects.ts";
+import { generateIconProjects, iconLayerFiles } from "./lib/icon-projects.ts";
 import {
   MAC_ICON_NAME,
   XCODE_REQUIREMENT,
@@ -30,6 +31,7 @@ import {
   ICON_INPUTS_STAMP,
   iconInputsDigest,
   renderStudioIcons,
+  type IconLayers,
   type LaunchIconArt,
 } from "./lib/studio-icon-render.ts";
 
@@ -557,7 +559,12 @@ const renderIcon = Effect.fn("iconExport.renderIcon")(function* (
         }),
     ),
   );
-  const buffer = Buffer.from(contents);
+  // Glass layers make Icon Composer write 16 bits per channel, which nearly triples the file.
+  const buffer = yield* Effect.tryPromise({
+    try: () => sharp(contents).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer(),
+    catch: (cause) =>
+      new IconExportRenditionError({ sourcePath, outputPath, expectedSize: size, cause }),
+  });
   const dimensions = yield* Effect.try({
     try: () => readPngDimensions(buffer),
     catch: (cause) =>
@@ -614,11 +621,11 @@ const renderMacIcon = Effect.fn("iconExport.renderMacIcon")(function* (
 });
 
 // The Dock's launch animation lights the bolt LED by LED between the icon and the same icon with
-// its screen switched off, in whichever appearance the Dock is drawing.
+// its LEDs switched off, in whichever appearance the Dock is drawing.
 const renderDockMacIcon = Effect.fn("iconExport.renderDockMacIcon")(function* (
   sourcePath: string,
   outputDirectory: string,
-  look: { readonly screen?: Buffer; readonly dark: boolean },
+  look: { readonly unlit?: IconLayers; readonly dark: boolean },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -626,8 +633,10 @@ const renderDockMacIcon = Effect.fn("iconExport.renderDockMacIcon")(function* (
   const projectPath = path.join(outputDirectory, "project", `${MAC_ICON_NAME}.icon`);
   yield* fs.makeDirectory(path.dirname(projectPath), { recursive: true });
   yield* fs.copy(sourcePath, projectPath);
-  if (look.screen) {
-    yield* fs.writeFile(path.join(projectPath, "Assets", ICON_LAYERS.screen), look.screen);
+  if (look.unlit) {
+    for (const [file, contents] of iconLayerFiles(projectPath, look.unlit)) {
+      yield* fs.writeFile(file, contents);
+    }
   }
   if (look.dark) {
     const documentPath = path.join(projectPath, "icon.json");
@@ -860,7 +869,7 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
     `Exporting icons with Icon Composer ${tool.version}, design generation ${DESIGN_GENERATION}.`,
   );
 
-  yield* Console.log("Rendering the studio's bolt computer...");
+  yield* Console.log("Rendering the bolt's LED matrix...");
   const renders = yield* renderStudioIcons(repositoryRoot);
   const projects = yield* generateIconProjects(repositoryRoot, renders.channels);
   const source = path.join(BRAND_ASSET_PATHS.productionIconComposerProject, ICON_DOCUMENT);
@@ -886,14 +895,14 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
   generated.set(
     BRAND_ASSET_PATHS.macUnlitIconPng,
     yield* renderDockMacIcon(productionProject, path.join(temporaryDirectory, "macos-unlit"), {
-      screen: renders.launch.unlitScreen,
+      unlit: renders.launch.layers,
       dark: false,
     }),
   );
   generated.set(
     BRAND_ASSET_PATHS.macUnlitDarkIconPng,
     yield* renderDockMacIcon(productionProject, path.join(temporaryDirectory, "macos-unlit-dark"), {
-      screen: renders.launch.unlitScreen,
+      unlit: renders.launch.layers,
       dark: true,
     }),
   );
@@ -952,7 +961,7 @@ const exportBrandIconsCommand = Command.make(
     ),
   },
   ({ check }) => exportBrandIcons(check).pipe(Effect.scoped),
-).pipe(Command.withDescription("Render all application icons from the studio's bolt computer."));
+).pipe(Command.withDescription("Render all application icons from the studio's bolt."));
 
 if (import.meta.main) {
   Command.run(exportBrandIconsCommand, { version: "0.0.0" }).pipe(
