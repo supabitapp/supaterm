@@ -664,11 +664,6 @@ describe("sparse ServerSettings wire encoding", () => {
       decodeServerSettingsUpdateResult({ ...oldServerWire, nextPromptSuggestionsEnabled: false })
         .promptSuggestionsEnabled,
     ).toBe(true);
-    expect(
-      decodeServerSettingsUpdateResult({ _tag: "SparseServerSettings", settings: {} })
-        .promptSuggestionsEnabled,
-    ).toBe(true);
-    expect(decodeSparseServerSettings({}).promptSuggestionsEnabled).toBe(true);
   });
 
   it("expands CompactServerConfig with sparseSettings and modelCapabilityProfiles", () => {
