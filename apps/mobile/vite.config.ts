@@ -36,6 +36,7 @@ const reactTests = [
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/SettingsRouteScreen.test.tsx",
+  "src/features/settings/EnvironmentRoutesSection.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
   "src/features/settings/components/ThreadTitleInstructionsSettings.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",
