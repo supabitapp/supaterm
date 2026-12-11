@@ -5350,6 +5350,7 @@ it.effect(
       assert.isDefined(decodedCompactBootstrap.config.sparseSettings);
       assert.deepEqual(decodedCompactBootstrap.config.sparseSettings, {
         linkedEnvironmentsEnabled: true,
+        nextPromptSuggestionsEnabled: true,
       });
 
       const expandedBootstrap = {

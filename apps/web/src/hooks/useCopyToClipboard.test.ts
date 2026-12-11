@@ -58,6 +58,7 @@ describe("writeTextToClipboard", () => {
       },
     });
     vi.stubGlobal("document", {
+      hasFocus: () => false,
       activeElement: null,
       body: { appendChild: () => {} },
       createElement: () => textarea,
