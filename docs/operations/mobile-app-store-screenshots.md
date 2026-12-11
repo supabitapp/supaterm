@@ -85,9 +85,7 @@ Each palette folder's four or five screenshots satisfy the configured Apple limi
 phone requirement of 2–8, and Google tablet recommendation/slot minimum of 4 with a maximum of 8.
 The iPhone Duo slot takes the five unfolded scenes. The folded pose (1398×2034) stays out until
 [#903](https://github.com/supabitapp/supaterm/issues/903) is fixed, because the app freezes when it
-opens the terminal or review while folded. Duo capture requires an installed iOS runtime that supports
-iPhone Duo and `agent-device` on PATH, or `AGENT_DEVICE_PATH` pointing to its executable; it sets and
-verifies the simulator fold pose before launching the app.
+opens the terminal or review while folded.
 
 Every palette gets its own leaf folder so one upload slot never mixes themes and each folder keeps a
 store-legal screenshot count.
@@ -222,6 +220,8 @@ remote-first while the harness retains reliable loopback connections to its ephe
 
 - Slides: the first run downloads Playwright's Chromium into its user cache.
 - iOS: Xcode command-line tools, the configured simulator runtimes, and installed CocoaPods.
+  The iPhone Duo needs a runtime that supports it. The harness folds it with the workspace's
+  `agent-device`; set `AGENT_DEVICE_PATH` to use another build.
 - Android: SDK resolution checks `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then defaults to
   `$HOME/Library/Android/sdk` on macOS or `$HOME/Android/Sdk` on other platforms. The resolved SDK
   must provide `adb` and `emulator`, and the configured AVD must exist.

@@ -1117,7 +1117,9 @@ async function captureIos(
     await ensureIosFullScreenAppsMode(simulator.udid);
   }
   if (capture.device.fold) {
-    const command = NodeProcess.env.AGENT_DEVICE_PATH ?? "agent-device";
+    const command =
+      NodeProcess.env.AGENT_DEVICE_PATH ??
+      NodePath.join(REPO_ROOT, "scripts/node_modules/.bin/agent-device");
     const target = [
       "--platform",
       "ios",
