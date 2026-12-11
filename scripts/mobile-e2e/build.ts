@@ -19,8 +19,6 @@ export async function prepareClient(platform: "ios" | "android", output: string)
   const abi =
     NodeProcess.env.SUPATERM_E2E_ANDROID_IMAGE?.split(";").at(-1) ??
     (NodeProcess.arch === "arm64" ? "arm64-v8a" : "x86_64");
-  if (platform === "android" && abi !== "arm64-v8a" && abi !== "x86_64")
-    throw new Error(`Unsupported Android ABI: ${abi}`);
   const { stdout } = await run(
     NodeProcess.execPath,
     [
