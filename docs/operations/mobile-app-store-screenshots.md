@@ -87,8 +87,7 @@ The iPhone Duo slot takes the five unfolded scenes. The folded pose (1398×2034)
 [#903](https://github.com/supabitapp/supaterm/issues/903) is fixed, because the app freezes when it
 opens the terminal or review while folded. Duo capture requires an installed iOS runtime that supports
 iPhone Duo and `agent-device` on PATH, or `AGENT_DEVICE_PATH` pointing to its executable; it sets and
-verifies the simulator fold pose before launching the app. CI captures iOS on `depot-macos-27`
-runners, which have the memory the Duo simulator needs.
+verifies the simulator fold pose before launching the app.
 
 Every palette gets its own leaf folder so one upload slot never mixes themes and each folder keeps a
 store-legal screenshot count.
@@ -153,7 +152,6 @@ artifacts into `artifacts/app-store/captures/<apple|google-play>/` to start from
 
 Capture one scene or device:
 
-    pnpm screenshots:mobile --device iphone-duo-open
     pnpm screenshots:mobile --device iphone-6.9 --scene thread
     pnpm screenshots:mobile --platform android --scene review
 
