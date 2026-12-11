@@ -11,6 +11,7 @@ const ROOT = NodePath.resolve(import.meta.dirname, "../..");
 // Never read by a build, typecheck, or test. Lint still formats them.
 const INERT = [
   /^docs\//,
+  /^apps\/infra\//,
   /^\.(agents|claude|cursor|vscode|devcontainer)\//,
   /^[^/]+\.md$/,
   /^LICENSE$/,

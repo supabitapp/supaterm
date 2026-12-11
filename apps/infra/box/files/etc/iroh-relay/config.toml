@@ -1,0 +1,16 @@
+enable_relay = true
+http_bind_addr = "[::]:80"
+enable_quic_addr_discovery = true
+enable_metrics = true
+metrics_bind_addr = "127.0.0.1:9090"
+
+[tls]
+hostname = "iroh.supaterm.com"
+cert_mode = "LetsEncrypt"
+cert_dir = "/var/lib/iroh-relay/certs"
+prod_tls = true
+contact = "legal@supaterm.com"
+
+[limits.client.rx]
+bytes_per_second = 5_000_000
+max_burst_bytes = 10_000_000

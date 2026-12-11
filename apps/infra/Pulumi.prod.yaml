@@ -1,0 +1,5 @@
+encryptionsalt: v1:7LTjciz19ks=:v1:NwGEFwpgNh94UWfo:beYf01Ayk0GGg4OvOAE84BDYlEaEuw==
+config:
+  aws:region: eu-north-1
+  supaterm-infra:irohInstance: iroh.supaterm.com
+  supaterm-infra:irohStaticIp: iroh-static-ip

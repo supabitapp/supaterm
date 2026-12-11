@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - "!apps/docs"
+  - "!apps/infra"
   - oxlint-plugin-supaterm
   - packages/*
   - scripts
