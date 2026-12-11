@@ -179,6 +179,21 @@ export const SCENARIOS = {
     return { ...feedMotion(recording.feed, 1), ...frameMetrics(recording) } satisfies Metrics;
   }, failure),
 
+  /** Flings up a long thread whose first page holds only its latest turns. */
+  scrollToEarlierHistory: Effect.fn("scenario.scrollToEarlierHistory")(function* (
+    ctx: ScenarioContext,
+  ) {
+    yield* openThread(ctx, ctx.fixtures.longThread);
+    const before = (yield* ctx.device.state).feed?.count ?? 0;
+    const { height, threadX } = yield* geometry(ctx);
+    for (let fling = 0; fling < 12; fling++)
+      yield* ctx.device.swipe(threadX, Math.round(height * 0.35), Math.round(height * 0.8));
+    const after = yield* ctx.device
+      .waitFor("earlier history", (state) => (state.feed?.count ?? 0) > before)
+      .pipe(Effect.option);
+    return { rowsBefore: before, earlierLoaded: after._tag === "Some" } satisfies Metrics;
+  }, failure),
+
   /** A long reply streams into the open thread for eight seconds. */
   streamInView: Effect.fn("scenario.streamInView")(function* (ctx: ScenarioContext) {
     yield* openThread(ctx, ctx.fixtures.longThread);

@@ -83,7 +83,8 @@ interface FrameProgress {
 }
 
 const chromeLags = (frame: FrameProgress) => frame.nav > 0.3 && frame.chrome < 0.4;
-const LAG_FRAME_LIMIT = 2;
+// UIKit's floating tab bar cross-fades in about two frames behind the list it returns with.
+const LAG_FRAME_LIMIT = 3;
 
 const progress = (origin: number, destination: number) =>
   origin + destination === 0 ? 0 : origin / (origin + destination);

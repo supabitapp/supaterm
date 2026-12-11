@@ -35,8 +35,8 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
   {
     id: "scroll-up-never-moves-backward",
     area: "scroll",
-    kind: "guard",
-    source: "#22350",
+    kind: "bad",
+    source: "#22350, supaterm#909",
     experience: "Flicking up a long thread, content jerks back down toward the latest message.",
     scenario: "scrollUpLongThread",
     key: "backwardPx",
@@ -48,8 +48,8 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
   {
     id: "scroll-up-never-teleports",
     area: "scroll",
-    kind: "guard",
-    source: "#12072",
+    kind: "bad",
+    source: "#12072, supaterm#909",
     experience: "Dragging up a little after scroll-to-end, the viewport jumps far away.",
     scenario: "scrollUpLongThread",
     key: "largestStepPx",
@@ -57,6 +57,17 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
       { metric: "movedPx", min: 300 },
       { metric: "teleports", equals: 0 },
     ],
+  },
+  {
+    id: "scroll-up-loads-earlier-history",
+    area: "scroll",
+    kind: "guard",
+    source: "#339",
+    experience:
+      "Scrolling up a long thread stops at its first page instead of loading earlier turns.",
+    scenario: "scrollToEarlierHistory",
+    key: "earlierLoaded",
+    checks: [{ metric: "earlierLoaded", equals: true }],
   },
   {
     id: "streaming-stays-at-latest",
@@ -118,6 +129,21 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
       { metric: "movedPx", min: 300 },
       { metric: "jsDroppedPct", max: 10 },
     ],
+    poses: ["phone", "duo-closed", "duo-open"],
+  },
+  {
+    id: "jank-scrolling-settled-thread-ipad",
+    area: "jank",
+    kind: "bad",
+    source: "supaterm#909",
+    experience: "Scrolling a long settled thread on iPad drops frames.",
+    scenario: "scrollUpLongThread",
+    key: "jsP99Ms",
+    checks: [
+      { metric: "movedPx", min: 300 },
+      { metric: "jsDroppedPct", max: 10 },
+    ],
+    poses: ["ipad"],
   },
   {
     id: "jank-scrolling-subagent-thread",

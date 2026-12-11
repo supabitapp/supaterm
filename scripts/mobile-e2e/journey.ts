@@ -290,10 +290,21 @@ export async function runJourney(
       `composer ${describeRect(composer(typing)?.rect)}, keyboard ${describeRect(keyboardRect(typing))}`,
     ),
   ]);
-  // iOS refuses `keyboard dismiss` while a docked iPad keyboard is up; its Hide keyboard key works.
+  // iOS refuses `keyboard dismiss` while its keyboard is up. iPad keyboards have a Hide keyboard
+  // key; on iPhone, dragging the conversation down hides it, as the feed does for a person.
   await device.agent(["keyboard", "dismiss"]).catch(async () => {
-    const hide = findLabel(await device.snapshot(), /^Hide keyboard$/);
-    if (hide) await tap(hide, "hide keyboard");
+    const current = await device.snapshot();
+    const hide = findLabel(current, /^Hide keyboard$/);
+    if (hide) return tap(hide, "hide keyboard");
+    const bottom = keyboardRect(current)?.y ?? current.viewport.height;
+    const x = String(Math.round(current.viewport.width / 2));
+    await device.agent([
+      "swipe",
+      x,
+      String(Math.round(bottom * 0.35)),
+      x,
+      String(Math.round(bottom * 0.9)),
+    ]);
   });
   await delay(800);
 
@@ -339,6 +350,15 @@ export async function runJourney(
     "settings",
   );
   await capture("settings", settings);
+
+  for (const [name, label] of [
+    ["pull requests", /^(Pulls|Pull requests)$/],
+    ["usage", /^Usage$/],
+  ] as const) {
+    await tap(findLabel(await device.snapshot(), label), `${name} tab`);
+    await device.agent(["wait", "stable", "1000", "30000"]);
+    await capture(name, await device.snapshot());
+  }
 
   if (device.pose.form === "tablet" && !device.pose.fold) {
     await capture("rotated", await device.orient(device.pose.landscape ? "portrait" : "landscape"));

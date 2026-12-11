@@ -286,6 +286,10 @@ fingerprint built once is reused.
 Add `--review` to request an advisory screenshot review through an installed, authenticated
 Claude CLI; ordinary CI checks do not need an AI account.
 
+`vp run mobile:behavior` grades what the iOS app does rather than how it looks: scroll position,
+dropped frames, drafts, status and which thread opens. It runs on local simulators with scripted
+replies, so no model runs. See [its README](../../scripts/mobile-behavior/README.md).
+
 ### Unused code
 
 `vp run knip:check` checks unused files, dependencies, and runtime exports in every workspace. CI
