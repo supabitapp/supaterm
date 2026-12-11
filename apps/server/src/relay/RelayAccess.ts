@@ -82,24 +82,35 @@ const make = Effect.gen(function* () {
     running = undefined;
     previous?.stop();
   };
+  // Another machine holds this identity, whichever transport noticed. Both stop,
+  // and nothing the ended run reports afterwards counts.
+  const supersede = Effect.fn("RelayAccess.supersede")(function* (
+    ended: NonNullable<typeof running>,
+    address: string,
+    relayUrl: string,
+  ) {
+    yield* Effect.logWarning(
+      "Encrypted Relay identity is active on another host; reconnect is stopped.",
+    );
+    ended.stop();
+    running = { ...ended, generation: {}, stop: () => {} };
+    yield* SubscriptionRef.set(irohState, "off");
+    yield* SubscriptionRef.set(irohEndpoints, null);
+    yield* SubscriptionRef.set(status, { state: "superseded", relayEndpoint: address, relayUrl });
+  });
   const report = (state: TransportState, address: string, relayUrl: string, generation: object) => {
     if (state === "stopped") return;
     runFork(
       Effect.gen(function* () {
         if (running?.generation !== generation) return;
+        if (state === "superseded") return yield* supersede(running, address, relayUrl);
         if (state === "registered")
           yield* Effect.logInfo("Encrypted Relay registered", { relayUrl });
-        if (state === "superseded")
-          yield* Effect.logWarning(
-            "Encrypted Relay identity is active on another host; reconnect is stopped.",
-          );
         yield* SubscriptionRef.update(status, (previous) => ({
           state,
           relayEndpoint: address,
           relayUrl,
-          ...(previous.irohRelayUrl === undefined || state === "superseded"
-            ? {}
-            : { irohRelayUrl: previous.irohRelayUrl }),
+          ...(previous.irohRelayUrl === undefined ? {} : { irohRelayUrl: previous.irohRelayUrl }),
         }));
       }).pipe(lock.withPermit),
     );
@@ -128,17 +139,7 @@ const make = Effect.gen(function* () {
         yield* SubscriptionRef.set(irohEndpoints, null);
         return yield* SubscriptionRef.update(status, withoutIroh);
       case "Duplicate":
-        yield* Effect.logWarning(
-          "Encrypted Relay identity is active on another host; reconnect is stopped.",
-        );
-        running.stop();
-        yield* SubscriptionRef.set(irohState, "off");
-        yield* SubscriptionRef.set(irohEndpoints, null);
-        return yield* SubscriptionRef.set(status, {
-          state: "superseded",
-          relayEndpoint: address,
-          relayUrl,
-        });
+        return yield* supersede(running, address, relayUrl);
     }
   }, lock.withPermit);
   const reconcile = Effect.fn("RelayAccess.reconcile")(

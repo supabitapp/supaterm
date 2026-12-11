@@ -187,43 +187,53 @@ it.effect("reconnects an activated host after restart and disable/re-enable", ()
   }),
 );
 
-it.effect("advertises the new transport only while the host answers on it", () =>
-  Effect.gen(function* () {
-    const test = yield* fixture;
-    test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
-    const stopped = vi.fn();
-    startRelayTransport.mockReturnValue(stopped);
-    yield* Effect.gen(function* () {
-      const service = yield* RelayAccess.RelayAccess;
-      yield* service.start;
-      const run = yield* Queue.take(test.irohRuns);
-      expect(run.relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
-      const { relayEndpoint } = yield* service.advertisement;
-      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+it.effect.each(["legacy", "new"] as const)(
+  "advertises the new transport only while the host answers on it, and stops both when the %s one finds another host",
+  (superseded) =>
+    Effect.gen(function* () {
+      const test = yield* fixture;
+      test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+      const stopped = vi.fn();
+      startRelayTransport.mockReturnValue(stopped);
+      yield* Effect.gen(function* () {
+        const service = yield* RelayAccess.RelayAccess;
+        yield* service.start;
+        const run = yield* Queue.take(test.irohRuns);
+        expect(run.relayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        const { relayEndpoint } = yield* service.advertisement;
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
 
-      yield* run.report({ _tag: "Relay", connected: true });
-      yield* run.report({ _tag: "DirectAddrs", addrs: ["192.168.1.20:3773"] });
-      expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
-      expect(yield* service.irohEndpoint).toEqual({
-        address: relayEndpoint,
-        addrs: ["192.168.1.20:3773"],
-      });
-      startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
-      yield* awaitState(service, "registered");
-      expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        yield* run.report({ _tag: "Relay", connected: true });
+        yield* run.report({ _tag: "DirectAddrs", addrs: ["192.168.1.20:3773"] });
+        expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
+        expect(yield* service.irohEndpoint).toEqual({
+          address: relayEndpoint,
+          addrs: ["192.168.1.20:3773"],
+        });
+        startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
+        yield* awaitState(service, "registered");
+        expect((yield* service.advertisement).irohRelayUrl).toBe(DEFAULT_IROH_RELAY_URL);
 
-      yield* run.report({ _tag: "Stopped" });
-      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
-      expect(yield* service.irohEndpoint).toBeNull();
+        yield* run.report({ _tag: "Stopped" });
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.irohEndpoint).toBeNull();
 
-      yield* run.report({ _tag: "Relay", connected: true });
-      yield* run.report({ _tag: "Duplicate" });
-      yield* awaitState(service, "superseded");
-      expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
-      expect(stopped).toHaveBeenCalledTimes(1);
-      yield* Effect.promise(() => run.stopped);
-    }).pipe(Effect.provide(test.layer), Effect.scoped);
-  }),
+        yield* run.report({ _tag: "Relay", connected: true });
+        const legacy = startRelayTransport.mock.calls.at(-1)?.[0];
+        if (superseded === "legacy") legacy?.onStatus?.("superseded");
+        else yield* run.report({ _tag: "Duplicate" });
+        yield* awaitState(service, "superseded");
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect(yield* service.irohEndpoint).toBeNull();
+        expect(stopped).toHaveBeenCalledTimes(1);
+        yield* Effect.promise(() => run.stopped);
+
+        legacy?.onStatus?.("registered");
+        yield* run.report({ _tag: "Relay", connected: true });
+        expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrl");
+        expect((yield* service.prepare.pipe(Effect.flip)).reason).toBe("superseded");
+      }).pipe(Effect.provide(test.layer), Effect.scoped);
+    }),
 );
 
 it.effect(
