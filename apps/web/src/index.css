@@ -1671,8 +1671,8 @@ code,
   width: var(--app-scrollbar-width);
 }
 
-/* Overlay scrollbars grow a wide track on hover, and a split pane's scrollbar sits on the divider the pointer crosses. */
-:where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] :not(iframe)) {
+/* Overlay scrollbars grow a wide track on hover, and a split pane's timeline scrollbar sits on the divider the pointer crosses. */
+:where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] .messages-timeline-scroll) {
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
