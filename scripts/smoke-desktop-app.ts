@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
-// Launches a packaged desktop app against a seeded Supaterm home, opens a thread, and checks its
-// messages render. Release jobs run it so a build whose backend or bundle cannot start fails
-// before it is published.
+// Launches the desktop app, packaged or unpackaged with `--app`, against a seeded Supaterm home,
+// opens a thread, and checks its messages render. PR CI and release jobs run it so a build whose
+// backend or bundle cannot start fails before it merges or ships.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -10,8 +10,8 @@ import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import { chromium, type Browser } from "playwright-core";
 
-// Written once by apps/server/scripts/desktop-launch-fixture.ts and kept old on purpose: the packaged
-// server must migrate it forward, as it does for every upgrading user.
+// Written once by apps/server/scripts/desktop-launch-fixture.ts and kept old on purpose: the server
+// must migrate it forward, as it does for every upgrading user.
 const FIXTURE_DB = NodePath.join(import.meta.dirname, "fixtures/desktop-launch/statev2.sqlite");
 const THREAD_TITLE = "Release launch check";
 const THREAD_MESSAGE = "The release opens and shows this thread.";
@@ -20,7 +20,6 @@ const STEP_TIMEOUT_MS = 60_000;
 const { values } = NodeUtil.parseArgs({
   options: {
     executable: { type: "string" },
-    // An unpackaged app directory for a plain Electron executable, as PR CI runs it.
     app: { type: "string" },
     "artifacts-dir": { type: "string" },
   },
