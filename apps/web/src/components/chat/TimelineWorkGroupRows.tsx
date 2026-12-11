@@ -596,7 +596,9 @@ function LiveActivityContent({
             aria-label={announceFailure ? gt`Tool call failed` : undefined}
           >
             {iconNode ? (
-              <span className={cn("flex", !highlighted && "opacity-70")}>{iconNode}</span>
+              <span className={cn("flex", !highlighted && "opacity-70 light:brightness-60")}>
+                {iconNode}
+              </span>
             ) : (
               <ToolActivityIconView
                 icon={toolIcon}
