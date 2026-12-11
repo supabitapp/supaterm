@@ -170,7 +170,7 @@ const config: ShowcaseConfig = {
       orientation: "landscape",
       // The folded pose freezes on terminal and review: https://github.com/supabitapp/supaterm/issues/903
       fold: "open",
-      scenes: ["thread", "terminal", "review", "threads", "environments"],
+      scenes: STORE_SCENES,
       storeAsset: {
         store: "apple",
         directory: "apple/iphone-duo-open",

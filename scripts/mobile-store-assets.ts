@@ -22,15 +22,22 @@ export async function prepareMobileStoreAssets(
   const output = NodePath.join(input.outputRoot, input.platform);
   const assets = [];
   for (const device of config.devices.filter((device) => device.platform === input.platform)) {
+    const deviceDirectory = NodePath.join(
+      input.screenshotRoot,
+      device.storeAsset.directory,
+      "dark",
+      "supaterm",
+    );
+    // A build captures with its own commit's config, which can predate a device added since.
+    if (!(await NodeFSP.stat(deviceDirectory).catch(() => null))) {
+      NodeProcess.stdout.write(
+        `Skipping ${device.id}: the build captured no screenshots for it.\n`,
+      );
+      continue;
+    }
     validateStoreAssetCount(device.storeAsset, device.scenes.length, true);
     for (const [index, scene] of device.scenes.entries()) {
-      const source = NodePath.join(
-        input.screenshotRoot,
-        device.storeAsset.directory,
-        "dark",
-        "supaterm",
-        `${scene}.png`,
-      );
+      const source = NodePath.join(deviceDirectory, `${scene}.png`);
       const data = await NodeFSP.readFile(source);
       validateStoreAsset(device.storeAsset, data);
       const filename = `${String(index + 1).padStart(2, "0")}_${scene}_${device.id}.png`;

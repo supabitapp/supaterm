@@ -35,6 +35,24 @@ const config: ShowcaseConfig = {
         maximumUploadCount: 8,
       },
     },
+    {
+      id: "phone",
+      platform: "android",
+      avd: "Test_Phone",
+      frame: "android",
+      appearance: "dark",
+      theme: "supaterm",
+      scenes: ["thread", "terminal"],
+      storeAsset: {
+        store: "google-play",
+        screenshotType: "phoneScreenshots",
+        directory: "google-play/not-captured",
+        width: 360,
+        height: 640,
+        minimumUploadCount: 2,
+        maximumUploadCount: 8,
+      },
+    },
   ],
 };
 
@@ -44,7 +62,7 @@ function screenshot(value: number) {
   return normalizeStorePng(PNG.sync.write(png));
 }
 
-it("packages configured screenshot order and store slots with upload-safe branding", async () => {
+it("packages captured devices in configured order and store slots with upload-safe branding", async () => {
   const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mobile-store-assets-"));
   try {
     const screenshotRoot = NodePath.join(root, "screenshots");
