@@ -1283,6 +1283,11 @@ html[data-theme-id] [data-chat-header] [data-toolbar-control][data-pressed] {
   background-color: var(--toolbar-control-hover);
 }
 
+html[data-theme-id] [data-chat-header] [data-slot="button"][data-armed] {
+  --control-icon-color: var(--destructive);
+  color: var(--destructive);
+}
+
 html[data-theme-id] [data-chat-header] [data-slot="separator"] {
   background-color: var(--contrast-toolbar-border);
 }

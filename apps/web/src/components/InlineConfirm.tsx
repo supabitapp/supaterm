@@ -189,6 +189,7 @@ export function InlineConfirmButton({
           disabled={disabled}
           {...(required ? confirm.bind("confirm", onConfirm) : { onClick: onConfirm })}
           aria-label={icon === undefined ? undefined : armed ? confirmLabel : label}
+          data-armed={armed || undefined}
         />
       }
     >
