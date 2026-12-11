@@ -13,7 +13,9 @@ relay_unit=iroh-relay.service
 relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$relay_unit")
 sysctl_file=/etc/sysctl.d/90-bbr.conf
 nft_file=/etc/sysconfig/nftables.conf
-nft_loaded=/var/lib/iroh-converge/nftables.sha256
+state_dir=/var/lib/iroh-converge
+nft_loaded=$state_dir/nftables.sha256
+managed_record=$state_dir/managed-files
 swapfile=/swapfile
 swapfile_mib=1024
 packages=(nftables dnf-automatic)
@@ -81,14 +83,30 @@ converge_binary() {
   rm -rf "$work"
 }
 
+is_managed() {
+  printf '%s\n' "${managed[@]}" | grep -qx "$1"
+}
+
 remove_stale() {
-  local path
+  local path rel
   for path in "$owned_dir"/*; do
     [ -e "$path" ] || continue
-    printf '%s\n' "${managed[@]}" | grep -qx "${path#/}" && continue
+    is_managed "${path#/}" && continue
     differs "$path (not declared)" || continue
     rm -rf "$path"
   done
+  [ -f "$managed_record" ] || return 0
+  while read -r rel; do
+    [ -e "/$rel" ] && ! is_managed "$rel" || continue
+    differs "/$rel (no longer declared)" || continue
+    rm -f "/$rel"
+  done <"$managed_record"
+}
+
+record_managed() {
+  [ "$mode" = apply ] || return 0
+  install -d "$state_dir"
+  printf '%s\n' "${managed[@]}" >"$managed_record"
 }
 
 units_stale() {
@@ -132,6 +150,23 @@ activate_if_stale() {
   "$@"
 }
 
+relay_answers() {
+  curl -fs -o /dev/null --max-time 2 http://127.0.0.1:9090/metrics
+}
+
+ensure_relay_answers() {
+  if [ "$mode" = apply ]; then
+    for _ in $(seq 30); do
+      relay_answers && return
+      sleep 1
+    done
+  fi
+  relay_answers && return
+  drift=1
+  echo "differs: $relay_unit is not answering on 127.0.0.1:9090"
+  [ "$mode" = check ] || exit 4
+}
+
 ensure_services() {
   local unit
   for unit in "${services[@]}"; do
@@ -151,6 +186,8 @@ activate_if_stale "$relay_unit config" relay_stale systemctl restart "$relay_uni
 activate_if_stale "$sysctl_file" sysctl_stale sysctl -q -p "$sysctl_file"
 activate_if_stale "$nft_file" nft_stale load_nft
 ensure_services
+ensure_relay_answers
+record_managed
 
 if [ "$drift" = 0 ]; then
   echo "in sync"

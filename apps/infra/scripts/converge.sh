@@ -24,7 +24,7 @@ node -e '
   fs.rmSync(`${dir}/access.json`);
 ' "$keys"
 
-tar -czf - -C "$box" . | ssh \
+git -C "$box" ls-files -z | tar -C "$box" --null -T - -czf - | ssh \
   -i "$keys/key" -o CertificateFile="$keys/key-cert.pub" \
   -o UserKnownHostsFile="$keys/known_hosts" -o StrictHostKeyChecking=yes \
   -o IdentitiesOnly=yes -o BatchMode=yes \

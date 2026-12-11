@@ -1,0 +1,5 @@
+# Kept out of the root workspace so Pulumi's dependencies stay out of every contributor's install.
+allowBuilds:
+  # The Pulumi CLI installs provider plugins itself when a program runs.
+  "@pulumi/command": false
+  protobufjs: false

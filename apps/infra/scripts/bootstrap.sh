@@ -54,10 +54,11 @@ deploy_permissions="$(cat <<JSON
     {
       "Effect": "Allow",
       "Action": [
-        "lightsail:Get*",
+        "lightsail:GetInstance",
+        "lightsail:GetInstancePortStates",
+        "lightsail:GetStaticIp",
+        "lightsail:GetInstanceAccessDetails",
         "lightsail:PutInstancePublicPorts",
-        "lightsail:OpenInstancePublicPorts",
-        "lightsail:CloseInstancePublicPorts",
         "lightsail:AttachStaticIp",
         "lightsail:TagResource",
         "lightsail:UntagResource"
@@ -78,16 +79,10 @@ preview_permissions="$(cat <<JSON
     { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::$bucket/*" },
     {
       "Effect": "Allow",
-      "Action": ["s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::$bucket/.pulumi/locks/*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "lightsail:Get*",
+      "Action": ["lightsail:GetInstance", "lightsail:GetInstancePortStates", "lightsail:GetStaticIp"],
       "Resource": "*",
       "Condition": { "StringEquals": { "aws:RequestedRegion": "$region" } }
-    },
-    { "Effect": "Deny", "Action": "lightsail:GetInstanceAccessDetails", "Resource": "*" }
+    }
   ]
 }
 JSON
@@ -108,7 +103,7 @@ ensure_role() {
 }
 
 ensure_role supaterm-infra-github "GitHub Actions deploys apps/infra" "$deploy_permissions" \
-  environment:infra ref:refs/heads/main
+  environment:infra environment:infra-drift
 ensure_role supaterm-infra-github-preview "GitHub Actions previews apps/infra" "$preview_permissions" \
   pull_request
 echo "state:  s3://$bucket?region=$region"

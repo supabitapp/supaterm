@@ -5,15 +5,16 @@
 ## How it runs
 
 - State lives in `s3://supaterm-pulumi-state-477013660939` (eu-north-1). The stack holds no secrets, so it uses the passphrase provider with an empty passphrase.
-- `.github/workflows/infra.yml` previews on pull requests, deploys on merge to `main` after a reviewer approves the `infra` environment, and checks for drift every morning.
-- GitHub assumes AWS roles through OIDC. Pull request previews get `supaterm-infra-github-preview`, which can read and take the state lock but cannot write state, change Lightsail or SSH into the box. Deploys and the drift check get `supaterm-infra-github`, which cannot create or delete instances. `apps/infra/scripts/bootstrap.sh` creates the bucket, the OIDC provider and both roles, and is safe to rerun.
-- Box changes go through `apps/infra/box/apply.sh`. Pulumi reruns it whenever a file under `apps/infra/box` changes. It fetches a short-lived Lightsail SSH certificate, so no key is stored anywhere. It restarts the relay only when the binary, unit or config changed.
+- `.github/workflows/infra.yml` previews on pull requests, deploys on merge to `main` after a reviewer approves the `infra` environment, and checks for drift every morning in the `infra-drift` environment.
+- GitHub assumes AWS roles through OIDC. Pull request previews get `supaterm-infra-github-preview`, which can read state and Lightsail but cannot write state, change Lightsail or SSH into the box. Only the `infra` and `infra-drift` environments can assume `supaterm-infra-github`, which cannot create or delete instances or close ports. `apps/infra/scripts/bootstrap.sh` creates the bucket, the OIDC provider and both roles, and is safe to rerun.
+- Box changes go through `apps/infra/box/apply.sh`. Pulumi reruns it whenever a git-tracked file under `apps/infra/box` changes, and only tracked files reach the box. It fetches a short-lived Lightsail SSH certificate, so no key is stored anywhere. It restarts the relay only when the binary, unit or config is newer than the running process, and fails the deploy if the relay stops answering on its metrics port.
 
 ## Working locally
 
-From `apps/infra`, with AWS credentials for the account:
+`apps/infra` sits outside the root workspace with its own lockfile, so its Pulumi dependencies stay out of everyone else's install. From `apps/infra`, with AWS credentials for the account:
 
 ```sh
+pnpm install
 export PULUMI_CONFIG_PASSPHRASE=""
 mise x pulumi@3.280.0 -- pulumi preview --stack prod
 ./scripts/converge.sh check
