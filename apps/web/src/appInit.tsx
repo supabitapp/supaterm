@@ -41,7 +41,7 @@ import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { observeResize } from "./lib/observeResize";
 import { startI18n } from "./i18n/runtime";
 import {
-  syncDocumentElectronPlatformClasses,
+  syncDocumentPlatformClasses,
   syncDocumentWindowControlsOverlayClass,
 } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
@@ -228,10 +228,8 @@ export function startAppServices(): AppRouter {
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
 
-  if (isElectron) {
-    syncDocumentElectronPlatformClasses(navigator.platform);
-    syncDocumentWindowControlsOverlayClass();
-  }
+  syncDocumentPlatformClasses(navigator.platform);
+  if (isElectron) syncDocumentWindowControlsOverlayClass();
   syncOverlayScrollbarsClass();
 
   installDesktopPasteAsText(window.desktopBridge, window);

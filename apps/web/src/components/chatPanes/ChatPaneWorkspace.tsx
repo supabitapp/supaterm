@@ -249,6 +249,49 @@ function paneChromeStyle(cell: PaneCell, layout: PaneLayout, split: boolean): CS
   } as CSSProperties;
 }
 
+// Covers the Windows resize inset that keeps panes a few pixels off the window's right edge.
+const WINDOW_EDGE_TOLERANCE_PX = 8;
+
+const NO_WINDOW_CORNERS = {
+  topLeft: false,
+  topRight: false,
+  bottomLeft: false,
+  bottomRight: false,
+};
+
+type WindowCorners = typeof NO_WINDOW_CORNERS;
+
+function touchedWindowCorners(rect: DOMRect): WindowCorners {
+  const top = rect.top <= WINDOW_EDGE_TOLERANCE_PX;
+  const bottom = rect.bottom >= window.innerHeight - WINDOW_EDGE_TOLERANCE_PX;
+  const left = rect.left <= WINDOW_EDGE_TOLERANCE_PX;
+  const right = rect.right >= window.innerWidth - WINDOW_EDGE_TOLERANCE_PX;
+  return {
+    topLeft: top && left,
+    topRight: top && right,
+    bottomLeft: bottom && left,
+    bottomRight: bottom && right,
+  };
+}
+
+const sameWindowCorners = (a: WindowCorners, b: WindowCorners) =>
+  a.topLeft === b.topLeft &&
+  a.topRight === b.topRight &&
+  a.bottomLeft === b.bottomLeft &&
+  a.bottomRight === b.bottomRight;
+
+const TOP_RADIUS = "var(--window-corner-top-radius, 0px)";
+const BOTTOM_RADIUS = "var(--window-corner-bottom-radius, 0px)";
+
+function windowCornerRadii(corners: WindowCorners): CSSProperties {
+  return {
+    borderTopLeftRadius: corners.topLeft ? TOP_RADIUS : undefined,
+    borderTopRightRadius: corners.topRight ? TOP_RADIUS : undefined,
+    borderBottomLeftRadius: corners.bottomLeft ? BOTTOM_RADIUS : undefined,
+    borderBottomRightRadius: corners.bottomRight ? BOTTOM_RADIUS : undefined,
+  };
+}
+
 function ChatPaneFrame(props: {
   cell: PaneCell;
   layout: PaneLayout;
@@ -264,12 +307,17 @@ function ChatPaneFrame(props: {
 
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [narrow, setNarrow] = useState(false);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the pane frame and observes its resizes before paint to choose the narrow layout
+  const [windowCorners, setWindowCorners] = useState(NO_WINDOW_CORNERS);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the pane frame and observes its resizes before paint to choose the narrow layout and round the corners the window clips
   useLayoutEffect(() => {
     const element = frame;
     if (!element) return;
-    const measure = () =>
-      setNarrow(element.getBoundingClientRect().width <= RIGHT_PANEL_SHEET_MAX_WIDTH);
+    const measure = () => {
+      const rect = element.getBoundingClientRect();
+      setNarrow(rect.width <= RIGHT_PANEL_SHEET_MAX_WIDTH);
+      const next = touchedWindowCorners(rect);
+      setWindowCorners((current) => (sameWindowCorners(current, next) ? current : next));
+    };
     measure();
     return observeResize([element], measure);
   }, [frame]);
@@ -324,6 +372,7 @@ function ChatPaneFrame(props: {
           aria-hidden
           className="pointer-events-none absolute inset-0 z-40 border border-transparent data-[focused=true]:border-primary/35"
           data-focused={focused}
+          style={windowCornerRadii(windowCorners)}
         />
       ) : null}
       <ChatPaneDropOverlay paneId={cell.id} />
