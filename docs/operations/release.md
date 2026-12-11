@@ -152,7 +152,7 @@ independent from the shared Release App installation.
 
 ## Cloudflare hosting
 
-Cloudflare Workers serves the marketing site and the `app.supaterm.com` link forwarding. The agent server continues to run on users' machines. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
+Cloudflare Workers serves the marketing site, the `app.supaterm.com` link forwarding, and `pkarr.supaterm.com`, the lookup server pairing words use. The agent server continues to run on users' machines. `pkarr-deploy.yml` deploys the lookup server from `main` whenever `apps/web/cloudflare/pkarr.ts` or its config changes, and can be run by hand from `main`. Hosting configuration lives in `apps/marketing/wrangler.json` and `apps/web/cloudflare/`. The marketing Worker also serves the user docs: `marketing-deploy.yml` builds `apps/docs` with Blume and `apps/docs/scripts/stage.ts` copies it under `/docs` in the site's output.
 
 The marketing site at `supaterm.com` is not part of a release. `marketing-deploy.yml` deploys it from `main` whenever a push touches the site or its inputs, such as `apps/docs`, `docs/user/`, and the install scripts, and can be run by hand from `main`. Re-running an older run republishes that run's commit. The download page reads release assets from GitHub in the browser, so the site never waits for a release. That also means a change to `scripts/install.sh` or `install.ps1` goes live with the deploy that follows its merge, before any release that ships the archive it expects.
 
