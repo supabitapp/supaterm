@@ -184,19 +184,28 @@ jobs:
       - name: Expose foldable simulator controls
         run: echo "AGENT_DEVICE_PATH=$PWD/scripts/node_modules/.bin/agent-device" >> "$GITHUB_ENV"
 
-      # A fresh macOS VM is still mounting its iOS runtime images; booting
-      # before they settle loses the runtime and CoreSimulatorService mid-boot.
-      - name: Wait for iOS simulator runtimes
+      # A fresh macOS VM swaps its iOS runtime images shortly after boot, and
+      # booting during the swap takes CoreSimulatorService down mid-boot.
+      - name: Wait for iOS simulator runtimes to settle
         shell: bash
         run: |
-          for _ in $(seq 60); do
+          last=""
+          stable=0
+          for _ in $(seq 120); do
             if runtimes="$(xcrun simctl runtime list -j)"; then
-              pending="$(jq -r '[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")] | if length == 0 then "no iOS runtime" else (.[] | select(.state != "Ready") | "\(.version) \(.state)") end' <<< "$runtimes")"
-              if [ -z "$pending" ]; then
-                xcrun simctl runtime list
-                exit 0
+              ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
+              current="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
+              ready="$(jq -r "$ios"' | length > 0 and all(.state == "Ready")' <<< "$runtimes")"
+              if [ "$current" != "$last" ]; then
+                echo "$(date -u +%H:%M:%S) iOS runtimes: ${current:-none}"
+                last="$current"
+                stable=0
+              elif [ "$ready" = true ]; then
+                stable=$((stable + 1))
+                if [ "$stable" -ge 12 ]; then
+                  exit 0
+                fi
               fi
-              echo "$(date -u +%H:%M:%S) waiting on: $pending"
             fi
             sleep 5
           done
