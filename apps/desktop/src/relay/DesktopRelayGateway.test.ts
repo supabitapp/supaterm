@@ -7,7 +7,9 @@ import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import type { DesktopRelayViaChange } from "@supaterm/contracts";
 import { beforeEach, vi } from "vite-plus/test";
-import * as DesktopRelayGateway from "./DesktopRelayGateway.ts";
+import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
+import { DesktopIrohHelper, DesktopIrohHelperError } from "./DesktopIrohHelper.ts";
+import * as RelayGateway from "./DesktopRelayGateway.ts";
 
 const { openLoopbackRelay } = vi.hoisted(() => ({
   openLoopbackRelay: vi.fn<typeof import("@supaterm/shared/relay/tunnelNode").openLoopbackRelay>(),
@@ -16,7 +18,46 @@ vi.mock("@supaterm/shared/relay/tunnelNode", () => ({ openLoopbackRelay }));
 
 const address = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
 const RELAY_URL = "wss://relay.example";
+const IROH = {
+  relayUrls: ["https://iroh.example/", "https://other.example/"],
+  directAddrs: ["192.168.1.20:3773"],
+} as const;
+const HELPER_ORIGIN = "http://127.0.0.1:5000";
 beforeEach(() => openLoopbackRelay.mockReset());
+
+/** A desktop whose helper, when it has one, dials every host to `HELPER_ORIGIN`. */
+function desktop(options: { readonly helper: boolean }) {
+  const dial = vi.fn<IrohHelperClient["dial"]>(async () => ({
+    origin: HELPER_ORIGIN,
+    close: () => {},
+  }));
+  const exit = Promise.withResolvers<void>();
+  const running: Pick<IrohHelperClient, "dial" | "exited" | "start"> = {
+    dial,
+    exited: exit.promise,
+    start: async () => "started",
+  };
+  const started: Array<ReadonlyArray<string>> = [];
+  const layer = Layer.effect(
+    RelayGateway.DesktopRelayGateway,
+    RelayGateway.make(async () => true),
+  ).pipe(
+    Layer.provide(
+      Layer.succeed(DesktopIrohHelper, {
+        available: options.helper,
+        start: (relayUrls) =>
+          options.helper
+            ? Effect.sync(() => {
+                started.push(relayUrls);
+                return running as IrohHelperClient;
+              })
+            : Effect.fail(new DesktopIrohHelperError({ reason: "binary-missing" })),
+      }),
+    ),
+  );
+  return { layer, dial, started, exit: exit.resolve };
+}
+const DesktopRelayGateway = { ...RelayGateway, layer: desktop({ helper: false }).layer };
 
 it.effect("rejects a pending start revoked by stop and closes its listener once", () =>
   Effect.gen(function* () {
@@ -193,3 +234,57 @@ it.effect("pushes the tunnel's transport as it changes and on each start, until 
     ]);
   }).pipe(Effect.provide(DesktopRelayGateway.layer)),
 );
+
+it.effect("dials a host known to speak the new transport through the helper first", () => {
+  const { layer, dial, started } = desktop({ helper: true });
+  return Effect.gen(function* () {
+    const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
+    const changes: Array<DesktopRelayViaChange> = [];
+    yield* gateway.subscribe((change) => Effect.sync(() => changes.push(change)));
+    expect(yield* gateway.start(address, RELAY_URL, [], { iroh: IROH })).toBe(HELPER_ORIGIN);
+    expect(started).toEqual([IROH.relayUrls]);
+    expect(dial.mock.calls[0]![0]).toEqual({
+      endpointId: `${"11".repeat(16)}${"22".repeat(16)}`,
+      ...IROH,
+    });
+    expect(openLoopbackRelay).not.toHaveBeenCalled();
+    dial.mock.calls[0]![1]!("direct");
+    expect(changes.at(-1)).toEqual({ address: address.slice(0, -1), via: "iroh-direct" });
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "dials again through the replacement once the helper it dialed through has exited",
+  () => {
+    const { layer, dial, exit } = desktop({ helper: true });
+    return Effect.gen(function* () {
+      const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
+      const connect = gateway.start(address, RELAY_URL, [], { iroh: IROH, connecting: true });
+      yield* connect;
+      yield* connect;
+      expect(dial).toHaveBeenCalledTimes(1);
+      exit();
+      yield* connect;
+      expect(dial).toHaveBeenCalledTimes(2);
+      expect(openLoopbackRelay).not.toHaveBeenCalled();
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect.each([
+  { name: "a host not known to speak the new transport", helper: true, iroh: undefined },
+  { name: "any host when this build has no helper", helper: false, iroh: IROH },
+])("opens only the legacy tunnel for $name", ({ helper, iroh }) => {
+  const { layer, dial, started } = desktop({ helper });
+  openLoopbackRelay.mockResolvedValueOnce({
+    origin: "http://127.0.0.1:4321",
+    close: async () => {},
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
+    expect(yield* gateway.start(address, RELAY_URL, [], { iroh, connecting: true })).toBe(
+      "http://127.0.0.1:4321",
+    );
+    expect([started, dial.mock.calls]).toEqual([[], []]);
+  }).pipe(Effect.provide(layer));
+});

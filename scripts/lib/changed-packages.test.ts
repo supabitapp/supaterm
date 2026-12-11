@@ -33,10 +33,10 @@ describe("affectedPackages", () => {
       affectedPackages(["native/libghostty-vt/build.zig"], packages).affected,
       ["@supaterm/mobile", "@supaterm/scripts", "@supaterm/web"],
     );
-    assert.deepStrictEqual(affectedPackages(["native/tailnet/main.go"], packages).affected, [
-      "@supaterm/scripts",
-      "supaterm",
-    ]);
+    assert.deepStrictEqual(affectedPackages(["native/iroh/src/main.rs"], packages), {
+      affected: ["@supaterm/scripts"],
+      everything: false,
+    });
   });
 
   it("affects every package for manifests, shared test setup, and unknown paths", () => {

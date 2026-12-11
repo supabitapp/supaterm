@@ -1,6 +1,8 @@
 included:
   - ios/Supaterm
   - modules/supaterm-composer-editor/ios
+  - modules/supaterm-iroh/ios
+  - modules/supaterm-iroh/Sources
   - modules/supaterm-native-controls/ios
   - modules/supaterm-terminal/ios
   - modules/supaterm-review-diff/ios

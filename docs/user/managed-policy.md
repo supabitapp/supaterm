@@ -166,19 +166,18 @@ Leave `acpRegistry` out of `allowedDrivers` if users should not add ACP Registry
   `supaterm serve` that listens only on loopback.
 - `remote` is everything off the machine: phones, other computers, and remote browsers, over the
   [Encrypted Relay](./remote-access.md#pair-through-the-encrypted-relay), the network, or
-  [built-in Tailscale](./remote-access.md#built-in-tailscale).
+  [Tailscale](./remote-access.md#tailscale-https).
 
 A headless server that listens on loopback and is reached through the relay needs
 `["local-browser", "remote"]`. A server that listens on a network address needs `remote`, and so
-does the desktop app's **Network access**. Without `remote`, the desktop app keeps its server on
-this machine with it off, and brings back each user's choice once the policy allows it.
+do the desktop app's **Network access** and Tailscale HTTPS. Without `remote`, the desktop app
+keeps its server on this machine with both off, and brings back each user's choice once the policy
+allows it.
 
 Without `remote`, the server refuses relay pairing, turns the relay off, and no device off the
-machine can pair. The server does not start on a network address. At startup it turns off
-Tailscale Serve routes that forward to it, and it does not start while one remains. Built-in Tailscale stays off, whatever **Serve over Tailscale** is set to.
-
-To allow remote clients but not built-in Tailscale, lock `tailnet.enabled` to `false` in
-`settings`.
+machine can pair. The server does not start on a network address or with `--tailscale-serve`. At
+startup it turns off Tailscale Serve routes that forward to it, and it does not start while one
+remains.
 
 `"relay": false` turns the Encrypted Relay off whatever **Encrypted Relay** is set to, and refuses
 relay pairing. Network and Tailscale connections keep working when `clients` includes `remote`.
@@ -195,6 +194,11 @@ To keep everyone on your own relay service instead, lock its address in `setting
 
 Lock `publicRelayEnabled` too if users should not turn the relay off. New pairing links carry the
 locked relay address to the devices that pair with them.
+
+A server that names its own `publicRelayUrl` stays on that relay service alone. To move it to the
+newer relay transport, run an iroh relay of your own and lock `irohRelayUrls` to a list holding its
+`https://` address the same way. The list can name several relays. The server is never moved to
+Supaterm's relay.
 
 ### Worktree layout commands
 

@@ -130,6 +130,18 @@ describe("supaterm settings", () => {
         ]),
       );
       assert.include(String(failure), "Invalid value for publicRelayUrl");
+
+      const setRelays = (value: string) =>
+        runCli(["settings", "set", "irohRelayUrls", value, "--base-dir", baseDir]);
+      yield* setRelays("https://a.example, https://b.example/");
+      const relays = yield* captureStdout(
+        runCli(["settings", "get", "irohRelayUrls", "--base-dir", baseDir]),
+      );
+      assert.deepEqual(JSON.parse(relays), ["https://a.example/", "https://b.example/"]);
+      assert.include(
+        String(yield* Effect.flip(setRelays("https://a.example,wss://b.example"))),
+        "Invalid value for irohRelayUrls",
+      );
     }),
   );
 

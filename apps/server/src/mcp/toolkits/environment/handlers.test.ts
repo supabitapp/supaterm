@@ -22,7 +22,6 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import * as Projects from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
-import * as TailnetNode from "../../../tailnet/TailnetNode.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
@@ -85,7 +84,6 @@ const layerEnvironment = (overrides: {
     Layer.mock(SecretRequests.SecretRequests)(
       overrides.consumeSecret === undefined ? {} : { consume: overrides.consumeSecret },
     ),
-    TailnetNode.layerOff,
     Layer.mock(HostResources.HostResources)({
       read: Effect.succeed({
         sampledAt: 0,

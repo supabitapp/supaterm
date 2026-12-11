@@ -639,6 +639,30 @@
       "types": "./src/relay/name.ts",
       "import": "./src/relay/name.ts"
     },
+    "./iroh/protocol": {
+      "types": "./src/iroh/protocol.ts",
+      "import": "./src/iroh/protocol.ts"
+    },
+    "./iroh/helperClient": {
+      "types": "./src/iroh/helperClient.ts",
+      "import": "./src/iroh/helperClient.ts"
+    },
+    "./iroh/helperProcess": {
+      "types": "./src/iroh/helperProcess.ts",
+      "import": "./src/iroh/helperProcess.ts"
+    },
+    "./iroh/chooser": {
+      "types": "./src/iroh/chooser.ts",
+      "import": "./src/iroh/chooser.ts"
+    },
+    "./iroh/dial": {
+      "types": "./src/iroh/dial.ts",
+      "import": "./src/iroh/dial.ts"
+    },
+    "./iroh/doorway": {
+      "types": "./src/iroh/doorway.ts",
+      "import": "./src/iroh/doorway.ts"
+    },
     "./markdownMath": {
       "types": "./src/markdownMath.ts",
       "import": "./src/markdownMath.ts"

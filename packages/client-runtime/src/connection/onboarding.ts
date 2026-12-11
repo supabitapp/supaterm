@@ -35,6 +35,7 @@ import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import {
+  advertisedIrohRelayUrls,
   connectionRouteId,
   connectionRoutes,
   credentialAllowsAddress,
@@ -157,6 +158,7 @@ export const preparePairingRegistration = Effect.fn(
     const reached = yield* reachPairingServer({
       httpBaseUrl: target.httpBaseUrl,
       relayUrl: target.relayUrl,
+      irohRelayUrls: target.irohRelayUrls,
       expectedEnvironmentId: expected,
       fallback: pairingFallbackRoutes(entries, target.httpBaseUrl, expected),
       routes: target.routes ?? [],
@@ -169,6 +171,8 @@ export const preparePairingRegistration = Effect.fn(
       descriptor.environmentId,
       registrationHttpBaseUrl,
     );
+    // The host just answered, so its descriptor outranks the hint the link was made with.
+    const irohRelayUrls = advertisedIrohRelayUrls(registrationHttpBaseUrl, descriptor);
     const route = {
       target: new BearerConnectionTarget({
         environmentId: descriptor.environmentId,
@@ -184,6 +188,7 @@ export const preparePairingRegistration = Effect.fn(
         ...(target.relayUrl !== undefined && registrationHttpBaseUrl === target.httpBaseUrl
           ? { relayUrl: target.relayUrl }
           : {}),
+        ...(irohRelayUrls === undefined ? {} : { iroh: { relayUrls: irohRelayUrls } }),
       }),
     };
     // A link may claim any saved environment's id. Only a saved route proves the identity, so
@@ -380,7 +385,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     });
   }
   const connectionId = entry.target.connectionId;
-  const { relayUrl, directTunnelUrls } = entry.profile.value;
+  const { relayUrl, directTunnelUrls, iroh } = entry.profile.value;
   const sameAddress = httpBaseUrl === entry.profile.value.httpBaseUrl;
   return new BearerConnectionRegistration({
     target: new BearerConnectionTarget({
@@ -396,6 +401,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
       wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
       ...(relayUrl !== undefined && sameAddress ? { relayUrl } : {}),
       ...(directTunnelUrls !== undefined && sameAddress ? { directTunnelUrls } : {}),
+      ...(iroh !== undefined && sameAddress ? { iroh } : {}),
     }),
     credential: credential.value,
   });

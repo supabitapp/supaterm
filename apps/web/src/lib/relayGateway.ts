@@ -12,8 +12,9 @@ export const layer = Layer.unwrap(
     const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;
     return RelayGateway.layer({
       available: desktop !== undefined || isRelayCompanion(),
+      usesIroh: true,
       fetch: (input, init) => globalThis.fetch(input, init),
-      open: async (address, relayUrl, directUrls, report) => {
+      open: async (address, relayUrl, directUrls, report, iroh) => {
         if (desktop) {
           const { startRelay, stopRelay } = desktop;
           const identity = canonicalRelayAddress(address);
@@ -26,13 +27,26 @@ export const layer = Layer.unwrap(
             | undefined;
           return {
             // Every remote HTTP request prepares its origin, so the desktop
-            // tunnel is only restarted when its direct candidates change.
-            prepare: () => {
+            // tunnel is only restarted when its direct candidates change. A host on
+            // the new transport is also asked again before each connection, because
+            // its doorway may have moved to the other transport.
+            prepare: (connecting) => {
               if (closed) return Promise.reject(new Error("Relay endpoint closed"));
               const urls = directTunnelUrls(directUrls(), relayUrl);
-              const candidates = urls.join(" ");
-              if (started === undefined || started.candidates !== candidates) {
-                const current = { candidates, origin: startRelay(address, relayUrl, urls) };
+              const route = iroh();
+              const candidates = JSON.stringify([urls, route?.directAddrs ?? []]);
+              const choosing = connecting === true && route !== undefined;
+              if (started === undefined || started.candidates !== candidates || choosing) {
+                const current = {
+                  candidates,
+                  origin:
+                    route === undefined
+                      ? startRelay(address, relayUrl, urls)
+                      : startRelay(address, relayUrl, urls, {
+                          iroh: route,
+                          ...(choosing ? { connecting: true } : {}),
+                        }),
+                };
                 started = current;
                 current.origin.catch(() => {
                   if (started === current) started = undefined;
@@ -52,12 +66,17 @@ export const layer = Layer.unwrap(
           throw new Error(
             "Run supaterm relay-client locally to connect this browser through the relay.",
           );
-        const prepare = async () => {
+        const prepare = async (connecting?: boolean) => {
+          const route = iroh();
           const resolved = await companion.request(
             "open",
             address,
             relayUrl,
             directTunnelUrls(directUrls(), relayUrl),
+            {
+              ...(route === undefined ? {} : { iroh: route }),
+              ...(connecting ? { connecting } : {}),
+            },
           );
           if (!resolved) throw new Error("The companion did not return a relay origin.");
           const origin = new URL(resolved);

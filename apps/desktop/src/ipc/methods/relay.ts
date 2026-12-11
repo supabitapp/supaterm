@@ -1,4 +1,4 @@
-import { DirectTunnelUrls, RelayServerUrl } from "@supaterm/contracts";
+import { DirectTunnelUrls, IrohRoute, RelayServerUrl } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
@@ -12,10 +12,17 @@ export const startRelay = DesktopIpc.makeIpcMethod({
     address: Schema.String,
     relayUrl: RelayServerUrl,
     directUrls: Schema.optionalKey(DirectTunnelUrls),
+    iroh: Schema.optionalKey(IrohRoute),
+    connecting: Schema.optionalKey(Schema.Boolean),
   }),
   result: Schema.String,
-  handler: Effect.fn("desktop.ipc.relay.start")(function* ({ address, relayUrl, directUrls }) {
-    return yield* (yield* DesktopRelayGateway).start(address, relayUrl, directUrls);
+  handler: Effect.fn("desktop.ipc.relay.start")(function* (input) {
+    return yield* (yield* DesktopRelayGateway).start(
+      input.address,
+      input.relayUrl,
+      input.directUrls,
+      { iroh: input.iroh, connecting: input.connecting },
+    );
   }),
 });
 export const stopRelay = DesktopIpc.makeIpcMethod({

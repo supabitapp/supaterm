@@ -1,4 +1,8 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import {
+  DEFAULT_IROH_RELAY_URLS,
+  DEFAULT_PUBLIC_RELAY_URL,
+  EnvironmentId,
+} from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -79,6 +83,25 @@ describe("pull request routing trust across routes", () => {
       allowInsecure: true,
     })!;
     expect(pullRequestRoutingPermissionFor(entryWithRoutes(entry, changed), grant(lan))).toBe(
+      "read-write",
+    );
+  });
+  it("retains a paired relay route's grant when it learns its host speaks the new transport", () => {
+    const address = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
+    const relay = savedRoute(address);
+    const marked = mergeLearnedRoutes({
+      entry: relay,
+      activeRoute: relay,
+      relayAdvertisement: {
+        relayEndpoint: address,
+        relayUrl: DEFAULT_PUBLIC_RELAY_URL,
+        irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
+      },
+      irohEndpoints: { address, addrs: ["192.168.1.20:3773"] },
+      allowRelay: true,
+      allowInsecure: true,
+    })!;
+    expect(pullRequestRoutingPermissionFor(entryWithRoutes(relay, marked), grant(relay))).toBe(
       "read-write",
     );
   });

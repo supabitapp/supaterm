@@ -21,11 +21,16 @@ import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess } from "effect/process";
 
-import { buildTailnet, TAILNET_BIN_DIR, tailnetExecutableName } from "./build-tailnet.ts";
 import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-memory-limit.ts";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-share.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
+import {
+  RESOURCE_MONITOR,
+  rustHelperBuildArgs,
+  rustHelperExecutableName,
+  TRANSPORT_HELPER,
+} from "./lib/rust-helpers.ts";
 
 Object.assign(process.env, loadRepoEnv());
 
@@ -661,10 +666,10 @@ const runRepoScript = Effect.fn("dev-runner.runRepoScript")(function* (
 });
 
 /**
- * The first start in a worktree seeds its empty database from a small live database, builds
- * the native resource monitor and tailnet helper, and warms the web dependency cache. Each step
- * checks for its own output, so later starts skip it. The live database is only ever read,
- * through migrate-dev-db's read-only attach, and only the worktree's own home is written.
+ * The first start in a worktree seeds its empty database from a small live database,
+ * builds the native resource monitor, and warms the web dependency cache. Each step
+ * checks for its own output, so later starts skip it. The live database is only ever
+ * read, through migrate-dev-db's read-only attach, and only the worktree's own home is written.
  */
 const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (input: {
   readonly mode: DevMode;
@@ -720,67 +725,54 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
   }
 
   const repoRoot = path.dirname(import.meta.dirname);
-  // Dev backends load the monitor from its Cargo output, which a fresh
-  // checkout or worktree does not have yet.
+  // Dev backends load each helper from its Cargo output, which a fresh checkout
+  // or worktree does not have yet. `profiles` are the ones the server accepts.
   if (input.mode !== "dev:web") {
-    const crate = path.join(repoRoot, "native/resource-monitor");
-    const binary =
-      (yield* HostProcess.Platform) === "win32"
-        ? "supaterm-resource-monitor.exe"
-        : "supaterm-resource-monitor";
-    if (
-      !(yield* exists(path.join(crate, "target/release", binary))) &&
-      !(yield* exists(path.join(crate, "target/debug", binary)))
-    ) {
-      yield* Effect.logInfo("[dev-runner] building the resource monitor (first start only).");
-      const exitCode = yield* ChildProcess.make(
-        "cargo",
-        ["build", "--locked", "--release", "--manifest-path", path.join(crate, "Cargo.toml")],
-        {
-          cwd: repoRoot,
-          stdin: "ignore",
-          stdout: "inherit",
-          stderr: "inherit",
-          env: input.env,
-          extendEnv: false,
-        },
-      ).pipe(
+    const windows = (yield* HostProcess.Platform) === "win32";
+    for (const { helper, profiles, without, script } of [
+      {
+        helper: RESOURCE_MONITOR,
+        profiles: ["release", "debug"],
+        without: "process telemetry",
+        script: "build:resource-monitor",
+      },
+      {
+        helper: TRANSPORT_HELPER,
+        profiles: ["release"],
+        without: "the remote transport",
+        script: "build:iroh",
+      },
+    ]) {
+      const built = yield* Effect.forEach(profiles, (profile) =>
+        exists(
+          path.join(
+            repoRoot,
+            helper.crate,
+            "target",
+            profile,
+            rustHelperExecutableName(helper, windows),
+          ),
+        ),
+      );
+      if (built.some(Boolean)) continue;
+      yield* Effect.logInfo(`[dev-runner] building the ${helper.label} (first start only).`);
+      const exitCode = yield* ChildProcess.make("cargo", rustHelperBuildArgs(helper), {
+        cwd: repoRoot,
+        stdin: "ignore",
+        stdout: "inherit",
+        stderr: "inherit",
+        env: input.env,
+        extendEnv: false,
+      }).pipe(
         Effect.flatMap((child) => child.exitCode),
         Effect.scoped,
         Effect.orElseSucceed(() => -1),
       );
       if (exitCode !== 0) {
         yield* Effect.logWarning(
-          "[dev-runner] could not build the resource monitor; starting without process telemetry. Install Rust and run `vp run build:resource-monitor`.",
+          `[dev-runner] could not build the ${helper.label}; starting without ${without}. Install Rust and run \`vp run ${script}\`.`,
         );
       }
-    }
-
-    const tailnetDir = path.join(repoRoot, "native/tailnet");
-    const modifiedAt = (file: string) =>
-      fs
-        .stat(file)
-        .pipe(Effect.map((info) => Option.getOrElse(Option.map(info.mtime, Number), () => 0)));
-    const tailnetStale = yield* Effect.gen(function* () {
-      const builtAt = yield* modifiedAt(
-        path.join(repoRoot, TAILNET_BIN_DIR, tailnetExecutableName(yield* HostProcess.Platform)),
-      ).pipe(Effect.option);
-      if (Option.isNone(builtAt)) return true;
-      for (const entry of yield* fs.readDirectory(tailnetDir, { recursive: true })) {
-        if (!/\.go$|^go\.(mod|sum)$/.test(entry)) continue;
-        if ((yield* modifiedAt(path.join(tailnetDir, entry))) > builtAt.value) return true;
-      }
-      return false;
-    }).pipe(Effect.orElseSucceed(() => true));
-    if (tailnetStale) {
-      yield* Effect.logInfo("[dev-runner] building the tailnet helper.");
-      yield* buildTailnet({ repoRoot, target: Option.none() }).pipe(
-        Effect.catch(() =>
-          Effect.logWarning(
-            "[dev-runner] could not build the tailnet helper; Tailscale stays unavailable. Install Go (`mise install`) and run `vp run build:tailnet`.",
-          ),
-        ),
-      );
     }
   }
 

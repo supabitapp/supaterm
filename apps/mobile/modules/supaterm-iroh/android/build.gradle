@@ -1,0 +1,27 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+group = 'com.supaterm.iroh'
+version = '0.0.0'
+
+android {
+  namespace 'expo.modules.supatermiroh'
+  compileSdk rootProject.ext.compileSdkVersion
+
+  defaultConfig {
+    minSdkVersion rootProject.ext.minSdkVersion
+    targetSdkVersion rootProject.ext.targetSdkVersion
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+
+  sourceSets {
+    main {
+      jniLibs.srcDirs = ['../Vendor/android']
+    }
+  }
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+  testImplementation 'junit:junit:4.13.2'
+}

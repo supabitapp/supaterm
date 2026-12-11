@@ -29,3 +29,8 @@ modules/supaterm-relay-tunnel/.swiftpm/
 modules/supaterm-relay-tunnel/android/jvm/build/
 modules/supaterm-relay-tunnel/android/jvm/.gradle/
 modules/supaterm-relay-tunnel/android/build/
+
+# Native transport test outputs
+modules/supaterm-iroh/.build/
+modules/supaterm-iroh/.swiftpm/
+modules/supaterm-iroh/android/build/

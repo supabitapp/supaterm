@@ -28,11 +28,18 @@ import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
   resolveFffNativeDependencies,
+  resolveRustTargets,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
 import { codesignArgs, MacSigningConfig } from "./lib/mac-signing.ts";
+import {
+  RUST_HELPERS,
+  rustHelperBuildArgs,
+  rustHelperExecutableName,
+  TRANSPORT_HELPER,
+} from "./lib/rust-helpers.ts";
 import { signWithJsign } from "./lib/windows-jsign.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
@@ -411,6 +418,9 @@ const requireAccepted = Effect.fn("requireAccepted")(function* (
   yield* Effect.log(`[cli-archive] Notarized supaterm (${submission.id}).`);
 });
 
+const isRustHelper = (filePath: string) =>
+  RUST_HELPERS.some((helper) => filePath.endsWith(helper.binary));
+
 /**
  * Apple Silicon refuses unsigned Mach-O binaries, so the executable is always signed: ad hoc
  * without an identity, Developer ID plus notarization with one. The hardened runtime notarization
@@ -436,8 +446,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
         entry.endsWith(".node") ||
         entry.endsWith(".dylib") ||
         entry.endsWith("spawn-helper") ||
-        entry.endsWith("supaterm-resource-monitor") ||
-        entry.endsWith("supaterm-tailnet"),
+        isRustHelper(entry),
     )
     .map((entry) => path.join(input.contentDir, entry));
 
@@ -468,13 +477,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
   // so notarize a zip of the executables and rely on the online ticket lookup.
   const notarizeDir = path.join(path.dirname(input.executablePath), ".notarize-supaterm");
   const notarizeZip = `${notarizeDir}.zip`;
-  const executables = [
-    input.executablePath,
-    ...libraries.filter(
-      (target) =>
-        target.endsWith("supaterm-resource-monitor") || target.endsWith("supaterm-tailnet"),
-    ),
-  ];
+  const executables = [input.executablePath, ...libraries.filter(isRustHelper)];
   yield* fs.makeDirectory(notarizeDir, { recursive: true });
   for (const target of executables) {
     yield* fs.copyFile(target, path.join(notarizeDir, path.basename(target)));
@@ -621,7 +624,6 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly version: string;
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
-  readonly tailnetDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -650,7 +652,16 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const resourceMonitorDir = Option.getOrElse(input.resourceMonitorDir, () =>
     path.join(serverDir, "dist/resource-monitor"),
   );
-  const tailnetDir = Option.getOrElse(input.tailnetDir, () => path.join(serverDir, "dist/tailnet"));
+  const transportHelperName = rustHelperExecutableName(TRANSPORT_HELPER, input.platform === "win");
+  const transportHelperTarget = resolveRustTargets(input.platform, input.arch)[0]!;
+  const transportHelper = path.join(
+    repoRoot,
+    TRANSPORT_HELPER.crate,
+    "target",
+    transportHelperTarget,
+    "release",
+    transportHelperName,
+  );
 
   yield* requireInput(
     builtExecutable,
@@ -665,12 +676,12 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     "Build the resource monitor or pass --resource-monitor-dir.",
   );
   yield* requireInput(
-    path.join(
-      tailnetDir,
-      `${input.platform === "mac" ? "darwin" : input.platform === "win" ? "win32" : "linux"}-${input.arch}`,
-      input.platform === "win" ? "supaterm-tailnet.exe" : "supaterm-tailnet",
-    ),
-    "Build the tailnet helper for this target (`node scripts/build-tailnet.ts --target <platform>-<arch>`) or pass --tailnet-dir.",
+    transportHelper,
+    `Run \`cargo ${[...rustHelperBuildArgs(TRANSPORT_HELPER), "--target", transportHelperTarget].join(" ")}\` first.${
+      input.platform === "win" && hostPlatform !== "win32"
+        ? " Off Windows, cross-build it the way .github/workflows/release-desktop.yml does."
+        : ""
+    }`,
   );
 
   const stem = cliArchiveStem(input.version, input.platform, input.arch);
@@ -682,7 +693,13 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
-  yield* fs.copy(tailnetDir, path.join(contentDir, "tailnet"));
+  const transportHelperDir = path.join(
+    contentDir,
+    TRANSPORT_HELPER.directory,
+    cliArchivePlatformKey(input.platform, input.arch),
+  );
+  yield* fs.makeDirectory(transportHelperDir, { recursive: true });
+  yield* fs.copyFile(transportHelper, path.join(transportHelperDir, transportHelperName));
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,
@@ -771,12 +788,6 @@ const command = Command.make(
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",
-      ),
-      Flag.optional,
-    ),
-    tailnetDir: Flag.String("tailnet-dir").pipe(
-      Flag.withDescription(
-        "Directory laid out like dist/tailnet (defaults to apps/server/dist/tailnet).",
       ),
       Flag.optional,
     ),

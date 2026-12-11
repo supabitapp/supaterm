@@ -13,14 +13,3 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-  - package-ecosystem: gomod
-    directory: /native/tailnet
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    commit-message:
-      prefix: deps
-    groups:
-      tailnet:
-        patterns: ["*"]

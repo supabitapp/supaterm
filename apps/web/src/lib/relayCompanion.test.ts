@@ -232,3 +232,33 @@ it("forwards direct candidates and reopens a prepared environment only when they
   socket.reply(update.id, "http://127.0.0.1:40000");
   expect(await refreshed).toBe("http://127.0.0.1:40000");
 });
+
+it("names the new transport to the companion and asks again before each connection", async () => {
+  const { control, socket } = await connectedControl();
+  const lan = ["ws://192.168.1.20:3773"];
+  const route = {
+    iroh: { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:3773"] },
+  } as const;
+  const first = socket.nextRequest();
+  const opening = control.request("open", identity(2), undefined, lan, route);
+  const request = await first;
+  expect(request).toMatchObject({ action: "open", directUrls: lan, ...route });
+  expect(request).not.toHaveProperty("connecting");
+  socket.reply(request.id, "http://127.0.0.1:40002");
+  expect(await opening).toBe("http://127.0.0.1:40002");
+  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
+    "http://127.0.0.1:40002",
+  );
+  const second = socket.nextRequest();
+  const connecting = control.request("open", identity(2), undefined, lan, {
+    ...route,
+    connecting: true,
+  });
+  const again = await second;
+  expect(again).toMatchObject({ action: "open", ...route, connecting: true });
+  socket.reply(again.id, "http://127.0.0.1:40003");
+  expect(await connecting).toBe("http://127.0.0.1:40003");
+  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
+    "http://127.0.0.1:40003",
+  );
+});

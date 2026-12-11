@@ -1,4 +1,8 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import {
+  findPairingLink,
+  PAIRING_WORDS_FAILURE_MESSAGES,
+} from "@supaterm/client-runtime/pairingWords";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -10,6 +14,7 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import type { EnvironmentId } from "@supaterm/contracts";
+import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -21,7 +26,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { autoConnectReport, devAutoConnectAttemptAtom, linkedPairingUrl } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
@@ -83,6 +90,13 @@ function PairingForm({
     () => linked?.host ?? parsePairingUrl(originalPairingUrl).host,
   );
   const [codeInput, setCodeInput] = useState(() => parsePairingUrl(originalPairingUrl).code);
+  const [wordsInput, setWordsInput] = useState("");
+  // Only a binary with the transport built in can find a host from its words.
+  const wordsOffered = irohClient !== undefined && linked === null;
+  const [entry, setEntry] = useState<"words" | "address">(() =>
+    wordsOffered && hostInput === "" && codeInput === "" ? "words" : "address",
+  );
+  const usingWords = wordsOffered && entry === "words";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The user's own edit or submit dismisses the dev auto-connect report.
@@ -102,7 +116,7 @@ function PairingForm({
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
-  const connectDisabled = connecting || hostInput.trim().length === 0;
+  const connectDisabled = connecting || (usingWords ? wordsInput : hostInput).trim().length === 0;
 
   const currentAttemptRef = useRef<object | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- disowns the pairing still in flight when the form goes away
@@ -118,15 +132,36 @@ function PairingForm({
     setOwnAttempt(true);
   };
 
-  const handleHostChange = (value: string) => {
-    const parsed = parsePairingUrl(value);
-    if (parsed.code) {
-      setOriginalPairingUrl(value.trim());
-      setHostInput(parsed.host);
-      setCodeInput(parsed.code);
-      return;
+  /** Leaving the entry an attempt was made from disowns it: its result neither pairs nor reports. */
+  const changeEntry = (next: typeof entry) => {
+    if (next !== entry) {
+      currentAttemptRef.current = null;
+      setIsSubmitting(false);
     }
+    setEntry(next);
+    clearError();
+  };
+
+  /** A whole pairing link pasted into a field fills the address and code it carries. */
+  const fillFromLink = (value: string) => {
+    const parsed = parsePairingUrl(value);
+    if (!parsed.code) return false;
+    setOriginalPairingUrl(value.trim());
+    setHostInput(parsed.host);
+    setCodeInput(parsed.code);
+    changeEntry("address");
+    return true;
+  };
+
+  const handleHostChange = (value: string) => {
+    if (fillFromLink(value)) return;
     setHostInput(value);
+    clearError();
+  };
+
+  const handleWordsChange = (value: string) => {
+    if (fillFromLink(value)) return;
+    setWordsInput(value);
     clearError();
   };
 
@@ -198,6 +233,7 @@ function PairingForm({
       setOriginalPairingUrl(pairingUrl);
       setHostInput(host);
       setCodeInput(code);
+      setEntry("address");
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setScanComplete(true);
       void connectAndClose(pairingUrl);
@@ -215,7 +251,32 @@ function PairingForm({
     }
   };
 
+  const joinWithWords = async (client: NonNullable<typeof irohClient>, words: string) => {
+    const attempt = {};
+    currentAttemptRef.current = attempt;
+    setOwnAttempt(true);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    const joined = await findPairingLink(client(), words);
+    if (currentAttemptRef.current !== attempt) return;
+    if (joined._tag === "Joined") {
+      await connectAndClose(joined.pairingUrl);
+      return;
+    }
+    setIsSubmitting(false);
+    setSubmitError(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  };
+
   const handleSubmit = async () => {
+    if (usingWords && irohClient !== undefined) {
+      const words = wordsInput.trim();
+      if (looksLikePairingWords(words)) return joinWithWords(irohClient, words);
+      setOwnAttempt(true);
+      setSubmitError(m(PAIRING_WORDS_FAILURE_MESSAGES["invalid-words"]));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
     await connectAndClose(
       pairingUrlForFields(
         hostInput,
@@ -224,6 +285,10 @@ function PairingForm({
         linked?.host === hostInput.trim() ? linked.relayUrl : undefined,
       ),
     );
+  };
+
+  const submitFromKeyboard = () => {
+    if (!connectDisabled) void handleSubmit();
   };
 
   return (
@@ -278,6 +343,17 @@ function PairingForm({
             <Text className="px-4 text-sm font-supaterm-medium text-foreground-muted">
               <T>Or enter it</T>
             </Text>
+            {wordsOffered ? (
+              <SegmentedControl
+                role="tab"
+                options={[
+                  { value: "words", label: gt`Pairing words` },
+                  { value: "address", label: gt`Address and code` },
+                ]}
+                selected={entry}
+                onSelect={changeEntry}
+              />
+            ) : null}
             <View
               collapsable={false}
               className={cn(
@@ -285,24 +361,36 @@ function PairingForm({
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
             >
-              <PairingInputRow
-                label={gt`Address`}
-                keyboardType="url"
-                placeholder="192.168.1.100:7007"
-                value={hostInput}
-                onChangeText={handleHostChange}
-              />
-              <View className="ml-4 border-t border-border-subtle" />
-              <PairingInputRow
-                label={gt({ context: "pairing code field" })`Code`}
-                placeholder={gt`Pairing code`}
-                returnKeyType="go"
-                value={codeInput}
-                onChangeText={handleCodeChange}
-                onSubmitEditing={() => {
-                  if (!connectDisabled) void handleSubmit();
-                }}
-              />
+              {usingWords ? (
+                <PairingInputRow
+                  label={gt({ context: "pairing words field" })`Words`}
+                  // oxlint-disable-next-line supaterm/no-untranslated-copy -- pairing words are English in every locale
+                  placeholder="best estate rare flavor"
+                  returnKeyType="go"
+                  value={wordsInput}
+                  onChangeText={handleWordsChange}
+                  onSubmitEditing={submitFromKeyboard}
+                />
+              ) : (
+                <>
+                  <PairingInputRow
+                    label={gt`Address`}
+                    keyboardType="url"
+                    placeholder="192.168.1.100:7007"
+                    value={hostInput}
+                    onChangeText={handleHostChange}
+                  />
+                  <View className="ml-4 border-t border-border-subtle" />
+                  <PairingInputRow
+                    label={gt({ context: "pairing code field" })`Code`}
+                    placeholder={gt`Pairing code`}
+                    returnKeyType="go"
+                    value={codeInput}
+                    onChangeText={handleCodeChange}
+                    onSubmitEditing={submitFromKeyboard}
+                  />
+                </>
+              )}
             </View>
             <Text
               accessibilityLiveRegion="polite"
@@ -314,7 +402,9 @@ function PairingForm({
               {pairingConnectionError ??
                 (linked
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
-                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+                  : usingWords
+                    ? gt`Get four words on the other machine, in its Settings → Sharing & access → Add device or with ${{ command: "supaterm\u00a0pair\u00a0--words" }}.`
+                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
             </Text>
           </View>
         </View>

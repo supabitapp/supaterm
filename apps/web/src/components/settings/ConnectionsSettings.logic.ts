@@ -46,27 +46,6 @@ export function createRelayPairingEndpoint(relayEndpoint: string) {
   });
 }
 
-export function createBuiltInTailnetPairingEndpoint(
-  httpBaseUrl: string,
-  resolve: MessageResolver = m,
-) {
-  return createAdvertisedEndpoint({
-    id: `built-in-tailscale:${httpBaseUrl}`,
-    label: resolve(msg("Built-in Tailscale")),
-    provider: {
-      id: "built-in-tailscale",
-      label: "Tailscale",
-      kind: "private-network",
-      isAddon: false,
-    },
-    httpBaseUrl,
-    reachability: "private-network",
-    hostedHttpsCompatibility: "compatible",
-    source: "server",
-    description: resolve(msg("Reachable from devices on the same tailnet.")),
-  });
-}
-
 export function resolvePairingLinkRoutes(
   endpoints: ReadonlyArray<AdvertisedEndpoint>,
   pairingHints: PairingRouteHints,
@@ -82,7 +61,11 @@ export function resolvePairingLinkRoutes(
     return { endpoints, pairingHints };
   return {
     endpoints: [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
-    pairingHints: { ...pairingHints, relayUrl: relay.relayUrl },
+    pairingHints: {
+      ...pairingHints,
+      relayUrl: relay.relayUrl,
+      ...(relay.irohRelayUrls === undefined ? {} : { irohRelayUrls: relay.irohRelayUrls }),
+    },
   };
 }
 import {
@@ -130,6 +113,52 @@ type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistr
  */
 export function isQrShareableEndpoint(endpoint: AdvertisedEndpoint): boolean {
   return endpoint.status !== "unavailable" && endpoint.reachability !== "loopback";
+}
+
+/**
+ * The row follows the saved Serve flag rather than probe health so a failed
+ * probe or a stopped Tailscale never hides the way to turn Serve off.
+ */
+export function resolveTailscaleHttpsRow(
+  input: {
+    readonly endpoint: AdvertisedEndpoint | null;
+    readonly serveEnabled: boolean;
+    readonly error?: string | null;
+  },
+  resolve: MessageResolver = m,
+) {
+  const { endpoint, serveEnabled, error } = input;
+  return {
+    description:
+      serveEnabled && endpoint
+        ? endpoint.httpBaseUrl
+        : resolve(msg("Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.")),
+    status:
+      serveEnabled && (error || endpoint?.status !== "available")
+        ? (error ??
+          resolve(
+            msg(
+              "Tailscale HTTPS is unavailable. Check that Tailscale is running and its command works, then restart Supaterm.",
+            ),
+          ))
+        : null,
+  };
+}
+
+export function resolveTailscaleServeBaseUrl(
+  endpoint: Pick<AdvertisedEndpoint, "httpBaseUrl"> | null,
+  port: number,
+  isPortValid: boolean,
+): string | null {
+  if (!endpoint) return null;
+  if (!isPortValid) return endpoint.httpBaseUrl;
+  try {
+    const url = new URL(endpoint.httpBaseUrl);
+    url.port = String(port);
+    return url.toString().replace(/\/$/u, "");
+  } catch {
+    return endpoint.httpBaseUrl;
+  }
 }
 
 export function isWslSettingsRowVisible(input: {
@@ -390,13 +419,17 @@ export function selectPairingEndpoint(
   );
 }
 
-/** A loopback server advertises a direct endpoint only once built-in Tailscale serves it over HTTPS. */
+/** A loopback server advertises a direct endpoint only once its Tailscale Serve URL answers. */
 export function isServerNetworkAccessible(input: {
   readonly authPolicy: ServerAuthPolicy | null;
   readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
-  return input.authPolicy !== null && (input.directEndpoints?.length ?? 0) > 0;
+  return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
+}
+
+export function isTailscaleHttpsEndpoint(endpoint: AdvertisedEndpoint): boolean {
+  return endpoint.id.startsWith("tailscale-magicdns:");
 }
 
 export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): string {
@@ -411,6 +444,9 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   }
   if (endpoint.id.startsWith("vpn-ip:")) {
     return endpoint.id;
+  }
+  if (isTailscaleHttpsEndpoint(endpoint)) {
+    return "tailscale:magicdns:https";
   }
 
   let scheme = "unknown";

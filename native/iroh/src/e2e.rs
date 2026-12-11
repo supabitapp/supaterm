@@ -1,0 +1,505 @@
+use std::{sync::Arc, time::Duration};
+
+use iroh::{RelayUrl, SecretKey};
+use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    net::{TcpListener, TcpStream},
+    sync::mpsc,
+};
+
+use crate::{protocol::Command, runtime};
+
+const WAIT: Duration = Duration::from_secs(20);
+
+struct Helper {
+    commands: mpsc::UnboundedSender<Command>,
+    events: mpsc::UnboundedReceiver<Value>,
+}
+
+impl Helper {
+    fn spawn() -> Self {
+        let (commands, received) = mpsc::unbounded_channel();
+        let (sender, events) = mpsc::unbounded_channel();
+        tokio::spawn(runtime::run(
+            received,
+            Arc::new(move |event| {
+                let _ = sender.send(serde_json::to_value(&event).unwrap());
+            }),
+        ));
+        Self { commands, events }
+    }
+
+    fn send(&self, command: Value) {
+        self.commands
+            .send(serde_json::from_value(command).unwrap())
+            .unwrap();
+    }
+
+    async fn next(&mut self, kind: &str) -> Value {
+        tokio::time::timeout(WAIT, async {
+            loop {
+                let event = self.events.recv().await.expect("the helper stopped");
+                if event["type"] == kind {
+                    return event;
+                }
+                assert_ne!(event["type"], "error", "{event}");
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("no {kind} event"))
+    }
+}
+
+struct Ingress {
+    address: String,
+    preambles: mpsc::UnboundedReceiver<Value>,
+    heads: mpsc::UnboundedReceiver<String>,
+}
+
+const INGRESS_SECRET: &str = "ingress-secret";
+
+/// Stands in for the server's private listener: one preamble line, then HTTP.
+async fn ingress() -> Ingress {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let (preamble_sender, preambles) = mpsc::unbounded_channel();
+    let (head_sender, heads) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            let preambles = preamble_sender.clone();
+            let heads = head_sender.clone();
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(socket);
+                let mut line = String::new();
+                reader.read_line(&mut line).await.unwrap();
+                let _ = preambles.send(serde_json::from_str(&line).unwrap());
+                let mut head = String::new();
+                let mut length = 0usize;
+                loop {
+                    let mut field = String::new();
+                    if reader.read_line(&mut field).await.unwrap() == 0 {
+                        return;
+                    }
+                    if let Some(value) = field.to_ascii_lowercase().strip_prefix("content-length:")
+                    {
+                        length = value.trim().parse().unwrap();
+                    }
+                    let done = field == "\r\n";
+                    head.push_str(&field);
+                    if done {
+                        break;
+                    }
+                }
+                let _ = heads.send(head.clone());
+                if head.to_ascii_lowercase().contains("upgrade:") {
+                    reader
+                        .get_mut()
+                        .write_all(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: echo\r\nConnection: Upgrade\r\n\r\n")
+                        .await
+                        .unwrap();
+                    let mut buffer = [0u8; 1024];
+                    loop {
+                        let n = reader.read(&mut buffer).await.unwrap_or(0);
+                        if n == 0 {
+                            return;
+                        }
+                        let mut echoed = b"echo:".to_vec();
+                        echoed.extend_from_slice(&buffer[..n]);
+                        reader.get_mut().write_all(&echoed).await.unwrap();
+                    }
+                }
+                let mut body = vec![0u8; length];
+                reader.read_exact(&mut body).await.unwrap();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                reader
+                    .get_mut()
+                    .write_all(response.as_bytes())
+                    .await
+                    .unwrap();
+                reader.get_mut().write_all(&body).await.unwrap();
+                reader.get_mut().shutdown().await.unwrap();
+            });
+        }
+    });
+    Ingress {
+        address,
+        preambles,
+        heads,
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    data_encoding::HEXLOWER.encode(bytes)
+}
+
+fn urls(relays: &[&RelayUrl]) -> Vec<String> {
+    relays.iter().map(|relay| relay.to_string()).collect()
+}
+
+/// Starts a host on these relays. The last value is the relay it made its home.
+async fn host_on(
+    relays: &[&RelayUrl],
+    seed: [u8; 32],
+    ingress: &Ingress,
+) -> (Helper, String, String) {
+    let mut helper = Helper::spawn();
+    helper.send(json!({
+        "type": "host.start",
+        "secretKey": hex(&seed),
+        "relayUrls": urls(relays),
+        "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
+    }));
+    let ready = helper.next("host.ready").await;
+    let id = ready["endpointId"].as_str().unwrap().to_owned();
+    assert_eq!(id, SecretKey::from_bytes(&seed).public().to_string());
+    let home = helper.next("host.relay").await["url"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (helper, id, home)
+}
+
+async fn host(relay: &RelayUrl, seed: [u8; 32], ingress: &Ingress) -> (Helper, String) {
+    let (helper, id, _) = host_on(&[relay], seed, ingress).await;
+    (helper, id)
+}
+
+async fn client(relay: &RelayUrl) -> (Helper, String) {
+    let mut helper = Helper::spawn();
+    helper.send(json!({ "type": "start", "relayUrls": urls(&[relay]) }));
+    let id = helper.next("ready").await["endpointId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (helper, id)
+}
+
+async fn dial(helper: &mut Helper, relays: &[&RelayUrl], host: &str) -> String {
+    helper.send(json!({
+        "type": "dial.open",
+        "id": "dial",
+        "endpointId": host,
+        "relayUrls": urls(relays),
+        "directAddrs": ["an address saved by a newer build"],
+    }));
+    helper.next("dial.ready").await["origin"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+async fn exchange(origin: &str, request: &str) -> String {
+    let authority = origin.strip_prefix("http://").unwrap();
+    let mut socket = TcpStream::connect(authority).await.unwrap();
+    socket
+        .write_all(request.replace("{host}", authority).as_bytes())
+        .await
+        .unwrap();
+    let mut response = String::new();
+    tokio::time::timeout(WAIT, socket.read_to_string(&mut response))
+        .await
+        .expect("no response")
+        .unwrap();
+    response
+}
+
+// packages/shared/src/iroh/protocol.test.ts pins the same seed to the same ID, so
+// the address a client saved and the endpoint a host runs cannot drift apart.
+#[test]
+fn a_seed_gives_the_endpoint_id_a_relay_address_carries() {
+    let seed: Vec<u8> = (0u8..32).collect();
+    let key = crate::node::parse_secret_key(&hex(&seed)).unwrap();
+    assert_eq!(
+        key.public().to_string(),
+        "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let mut ingress = ingress().await;
+    let (_host, host_id) = host(&relay, [11; 32], &ingress).await;
+    let (mut client, client_id) = client(&relay).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
+
+    let response = exchange(
+        &origin,
+        "POST /api/echo HTTP/1.1\r\nHost: {host}\r\nCookie: stray=1\r\nContent-Length: 5\r\n\r\nhello",
+    )
+    .await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    assert!(response.ends_with("\r\n\r\nhello"), "{response}");
+
+    let preamble = ingress.preambles.recv().await.unwrap();
+    assert_eq!(preamble["secret"], INGRESS_SECRET);
+    assert_eq!(preamble["endpointId"], client_id);
+    assert!(["relay", "direct"].contains(&preamble["via"].as_str().unwrap()));
+    let head = ingress.heads.recv().await.unwrap();
+    assert!(head.starts_with("POST /api/echo HTTP/1.1\r\n"), "{head}");
+    assert!(!head.to_ascii_lowercase().contains("cookie"), "{head}");
+
+    let path = client.next("dial.path").await;
+    assert!(path["via"].is_string(), "{path}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_is_reached_on_whichever_named_relay_it_made_its_home() {
+    let (_map, elsewhere, _first) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, home, _second) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (_host, host_id) = host(&home, [18; 32], &ingress).await;
+    for named in [[&elsewhere, &home], [&home, &elsewhere]] {
+        let (mut client, _) = client(&elsewhere).await;
+        let origin = dial(&mut client, &named, &host_id).await;
+        let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_for_another_host_never_leaves_the_machine() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let mut ingress = ingress().await;
+    let (_host, host_id) = host(&relay, [12; 32], &ingress).await;
+    let (mut client, _) = client(&relay).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
+
+    let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n").await;
+    assert!(response.is_empty());
+    assert!(ingress.preambles.try_recv().is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_upgraded_connection_carries_bytes_both_ways() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (_host, host_id) = host(&relay, [13; 32], &ingress).await;
+    let (mut client, _) = client(&relay).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
+
+    let authority = origin.strip_prefix("http://").unwrap();
+    let mut socket = TcpStream::connect(authority).await.unwrap();
+    socket
+        .write_all(
+            format!("GET /ws HTTP/1.1\r\nHost: {authority}\r\nUpgrade: echo\r\nConnection: Upgrade\r\n\r\nearly")
+                .as_bytes(),
+        )
+        .await
+        .unwrap();
+    let mut received = Vec::new();
+    let mut buffer = [0u8; 1024];
+    let expected = b"\r\n\r\necho:early";
+    while !received.ends_with(expected) {
+        let n = tokio::time::timeout(WAIT, socket.read(&mut buffer))
+            .await
+            .expect("no upgrade")
+            .unwrap();
+        assert_ne!(n, 0, "{}", String::from_utf8_lossy(&received));
+        received.extend_from_slice(&buffer[..n]);
+    }
+    assert!(received.starts_with(b"HTTP/1.1 101 "));
+    socket.write_all(b"\x00binary\xff").await.unwrap();
+    let mut echoed = Vec::new();
+    while echoed.len() < 13 {
+        let n = tokio::time::timeout(WAIT, socket.read(&mut buffer))
+            .await
+            .expect("no echo")
+            .unwrap();
+        assert_ne!(n, 0);
+        echoed.extend_from_slice(&buffer[..n]);
+    }
+    assert_eq!(echoed, b"echo:\x00binary\xff");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_doorway_keeps_its_port_when_asked_and_moves_when_it_is_taken() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (mut client, _) = client(&relay).await;
+    let host = SecretKey::from_bytes(&[18; 32]).public().to_string();
+    let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let free = {
+        let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    for (id, port, expected) in [
+        ("kept", free, Some(free)),
+        ("moved", taken.local_addr().unwrap().port(), None),
+    ] {
+        client.send(json!({
+            "type": "dial.open",
+            "id": id,
+            "endpointId": host,
+            "relayUrls": urls(&[&relay]),
+            "port": port,
+        }));
+        let origin = client.next("dial.ready").await["origin"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        match expected {
+            Some(port) => assert_eq!(origin, format!("http://127.0.0.1:{port}")),
+            None => assert_ne!(origin, format!("http://127.0.0.1:{port}")),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offline_host_answers_503_and_says_why() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (mut client, _) = client(&relay).await;
+    let absent = SecretKey::from_bytes(&[14; 32]).public().to_string();
+    let origin = dial(&mut client, &[&relay], &absent).await;
+
+    let request = "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n";
+    let first = exchange(&origin, request).await;
+    assert!(first.starts_with("HTTP/1.1 503 "), "{first}");
+    assert!(
+        first.contains("X-Supaterm-Relay-Error: host-offline\r\n"),
+        "{first}"
+    );
+    let started = std::time::Instant::now();
+    let second = exchange(&origin, request).await;
+    assert!(
+        second.contains("X-Supaterm-Relay-Error: host-offline\r\n"),
+        "{second}"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "the failure was not remembered"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pairing_words_hand_over_the_payload_once() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut host, _) = host(&relay, [15; 32], &ingress).await;
+    let (mut client, _) = client(&relay).await;
+
+    host.send(json!({
+        "type": "pair.offer",
+        "id": "offer",
+        "payload": "https://pair.example/#token=abc",
+        "lookupUrl": "memory:once",
+    }));
+    let words = host.next("pair.words").await["words"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(words.split('-').count(), 4);
+
+    client.send(
+        json!({ "type": "pair.join", "id": "join", "words": words, "lookupUrl": "memory:once" }),
+    );
+    let joined = client.next("pair.joined").await;
+    assert_eq!(joined["payload"], "https://pair.example/#token=abc");
+    assert_eq!(host.next("pair.done").await["outcome"], "paired");
+
+    client.send(
+        json!({ "type": "pair.join", "id": "again", "words": words, "lookupUrl": "memory:once" }),
+    );
+    let failed = client.next("pair.failed").await;
+    assert_eq!(
+        (&failed["id"], &failed["reason"]),
+        (&json!("again"), &json!("used"))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lookup_service_that_never_answers_holds_up_no_other_command() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut host, _) = host(&relay, [16; 32], &ingress).await;
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+
+    host.send(json!({
+        "type": "pair.offer",
+        "id": "offer",
+        "payload": "https://pair.example/#token=abc",
+        "lookupUrl": format!("http://{}/pkarr", silent.local_addr().unwrap()),
+    }));
+    host.send(json!({ "type": "host.stop" }));
+
+    let (mut stopped, mut refused) = (false, false);
+    while !(stopped && refused) {
+        let event = tokio::time::timeout(WAIT, host.events.recv())
+            .await
+            .expect("no event")
+            .expect("the helper stopped");
+        stopped |= event["type"] == "host.stopped";
+        if event["type"] == "error" {
+            assert_eq!(
+                (&event["id"], &event["message"]),
+                (&json!("offer"), &json!("the host stopped"))
+            );
+            refused = true;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn words_nobody_is_showing_find_nothing() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (mut client, _) = client(&relay).await;
+    client.send(json!({
+        "type": "pair.join",
+        "id": "join",
+        "words": "violin garden tiger lamp",
+        "lookupUrl": "memory:empty",
+    }));
+    assert_eq!(client.next("pair.failed").await["reason"], "not-found");
+    client.send(json!({ "type": "pair.join", "id": "typo", "words": "violin garden tiger", "lookupUrl": "memory:empty" }));
+    assert_eq!(client.next("pair.failed").await["reason"], "invalid-words");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelled_words_tell_a_joiner_they_are_closed() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut host, _) = host(&relay, [16; 32], &ingress).await;
+    let (mut client, _) = client(&relay).await;
+    host.send(json!({ "type": "pair.offer", "id": "offer", "payload": "p", "lookupUrl": "memory:cancel" }));
+    let words = host.next("pair.words").await["words"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    host.send(json!({ "type": "pair.cancel", "id": "offer" }));
+    assert_eq!(host.next("pair.done").await["outcome"], "cancelled");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    client.send(
+        json!({ "type": "pair.join", "id": "join", "words": words, "lookupUrl": "memory:cancel" }),
+    );
+    assert_eq!(client.next("pair.failed").await["reason"], "closed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_older_of_two_hosts_sharing_a_key_is_told() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut older, _) = host(&relay, [17; 32], &ingress).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let (mut newer, _) = host(&relay, [17; 32], &ingress).await;
+    older.next("host.duplicate").await;
+    let quiet = tokio::time::timeout(Duration::from_secs(3), newer.next("host.duplicate")).await;
+    assert!(quiet.is_err(), "the newer host was told too");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_is_told_of_a_newer_copy_at_home_on_another_of_its_relays() {
+    let (_map, first, _a) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, second, _b) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut older, _, home) = host_on(&[&first, &second], [19; 32], &ingress).await;
+    let other = if home == first.to_string() {
+        &second
+    } else {
+        &first
+    };
+    let (_newer, _) = host(other, [19; 32], &ingress).await;
+    older.next("host.duplicate").await;
+}

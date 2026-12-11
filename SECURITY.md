@@ -99,6 +99,11 @@ once it has one.
 - The relay sees which host a client reaches, when, and how much traffic
   flows. Contents stay end-to-end encrypted, and clients pin the host identity
   at pairing.
+- A host with Encrypted Relay on tells a connecting device its LAN, tailnet,
+  and public addresses before that device signs in, so the two can connect
+  directly. Anyone holding a relay pairing link, spent or not, can therefore
+  learn them. Reading or sending anything else without a credential is a
+  finding.
 - `SUPATERM_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
   ignored outside development servers.
 - A session with `providers:manage` can point a credential field at any secret

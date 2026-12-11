@@ -172,6 +172,7 @@ export const leaseRouteOrigin = (route: ConnectionRoute, httpBaseUrl: string) =>
     httpBaseUrl,
     bearer?.relayUrl,
     bearer === undefined ? undefined : (bearer.directTunnelUrls ?? []),
+    bearer === undefined ? undefined : (bearer.iroh ?? null),
   ).pipe(Effect.map(({ origin }) => origin));
 };
 

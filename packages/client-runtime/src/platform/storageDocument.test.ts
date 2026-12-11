@@ -93,6 +93,36 @@ describe("ConnectionCatalogDocument", () => {
     expect(withdrawn.credentials).toEqual(initial.credentials);
   });
 
+  it("shares a marked relay profile with versions before and after this one", () => {
+    const host = `${"a".repeat(32)}.${"b".repeat(32)}`;
+    const previous = new BearerConnectionProfile({
+      ...BEARER_PROFILE,
+      httpBaseUrl: `https://${host}.relay.supaterm.alt/`,
+      wsBaseUrl: `wss://${host}.relay.supaterm.alt/`,
+      relayUrl: "wss://relay-a.example",
+    });
+    const iroh = {
+      relayUrls: ["https://iroh.example/"],
+      directAddrs: ["192.168.1.20:3773"],
+    } as const;
+    const marked = new BearerConnectionProfile({ ...previous, iroh });
+    const stored = (profile: BearerConnectionProfile) =>
+      JSON.parse(JSON.stringify({ ...EMPTY_CONNECTION_CATALOG_DOCUMENT, profiles: [profile] }));
+    expect(decodeCatalogDocument(stored(previous)).profiles).toEqual([previous]);
+    expect(decodeCatalogDocument(stored(marked)).profiles).toEqual([marked]);
+    // The previous version reads this version's profile the way this one reads a
+    // field it has never heard of: everything it knows, untouched.
+    expect(stored(marked).profiles[0]).toEqual({ ...stored(previous).profiles[0], iroh });
+    const fromNewer = stored(previous);
+    fromNewer.profiles[0].addedByANewerVersion = { any: "shape" };
+    expect(decodeCatalogDocument(fromNewer).profiles).toEqual([previous]);
+    const reshaped = stored(marked);
+    reshaped.profiles[0].iroh = { relayUrl: "https://iroh.example/" };
+    const [unmarked] = decodeCatalogDocument(reshaped).profiles;
+    expect(unmarked).toEqual(previous);
+    expect(unmarked).not.toHaveProperty("iroh");
+  });
+
   it("moves relay profiles saved under the legacy suffix to the current address", () => {
     const host = `${"a".repeat(32)}.${"b".repeat(32)}`;
     const relay = new BearerConnectionProfile({

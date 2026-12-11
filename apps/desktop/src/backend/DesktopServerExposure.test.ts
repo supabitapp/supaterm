@@ -1,4 +1,5 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
@@ -6,6 +7,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -106,6 +108,7 @@ function layer(input: {
     Layer.provideMerge(DesktopAppSettings.layer),
     Layer.provideMerge(input.managedPolicyLayer ?? DesktopManagedPolicy.layerTest()),
     Layer.provideMerge(NodeFileSystem.layer),
+    Layer.provideMerge(NodeHttpClient.layerUndici),
     Layer.provideMerge(input.spawnerLayer ?? layerMockSpawner()),
     Layer.provideMerge(layerNetwork),
     Layer.provideMerge(DesktopConfig.layerTest(env)),
@@ -177,20 +180,27 @@ describe("DesktopServerExposure", () => {
       label: "cannot be used",
       policy: new ManagedPolicyFileError({ path: "/test/policy.json", reason: "it is not JSON" }),
     },
-  ] as const)("starts local-only when a managed policy $label", ({ policy }) =>
+  ] as const)("starts local-only, Serve off, when a managed policy $label", ({ policy }) =>
     withHarness(
       lanNetworkInterfaces,
       Effect.gen(function* () {
         const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
         yield* settings.setServerExposureMode("network-accessible");
+        yield* settings.setTailscaleServe({ enabled: true, port: Option.none() });
 
         const state = yield* serverExposure.configureFromSettings({ port: 4173 });
         assert.equal(state.mode, "local-only");
-        assert.equal((yield* serverExposure.backendConfig).bindHost, "127.0.0.1");
+        const backendConfig = yield* serverExposure.backendConfig;
+        assert.equal(backendConfig.bindHost, "127.0.0.1");
+        assert.isFalse(backendConfig.tailscaleServeEnabled);
         yield* serverExposure.setMode("network-accessible");
+        yield* serverExposure.setTailscaleServeEnabled({ enabled: true });
         assert.equal((yield* serverExposure.backendConfig).bindHost, "127.0.0.1");
-        assert.equal((yield* settings.get).serverExposureMode, "network-accessible");
+        assert.isFalse((yield* serverExposure.backendConfig).tailscaleServeEnabled);
+        const saved = yield* settings.get;
+        assert.equal(saved.serverExposureMode, "network-accessible");
+        assert.isTrue(saved.tailscaleServeEnabled);
       }),
       {},
       undefined,
@@ -214,6 +224,8 @@ describe("DesktopServerExposure", () => {
           mode: "network-accessible",
           endpointUrl: "http://192.168.1.20:4173",
           advertisedHost: "192.168.1.20",
+          tailscaleServeEnabled: false,
+          tailscaleServePort: 443,
         });
 
         const backendConfig = yield* serverExposure.backendConfig;
@@ -271,6 +283,42 @@ describe("DesktopServerExposure", () => {
     );
   });
 
+  it.effect("persists tailscale serve preferences atomically and retries repeated enables", () =>
+    withHarness(
+      emptyNetworkInterfaces,
+      Effect.gen(function* () {
+        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+
+        yield* settings.load;
+        yield* serverExposure.configureFromSettings({ port: 4173 });
+
+        const alreadyOff = yield* serverExposure.setTailscaleServeEnabled({
+          enabled: false,
+        });
+        assert.equal(alreadyOff.requiresRelaunch, false);
+
+        const changed = yield* serverExposure.setTailscaleServeEnabled({
+          enabled: true,
+          port: 8443,
+        });
+        assert.equal(changed.requiresRelaunch, true);
+        assert.equal(changed.state.tailscaleServeEnabled, true);
+        assert.equal(changed.state.tailscaleServePort, 8443);
+
+        const retried = yield* serverExposure.setTailscaleServeEnabled({
+          enabled: true,
+          port: 8443,
+        });
+        assert.equal(retried.requiresRelaunch, true);
+
+        const persisted = yield* settings.get;
+        assert.equal(persisted.tailscaleServeEnabled, true);
+        assert.equal(persisted.tailscaleServePort, 8443);
+      }),
+    ),
+  );
+
   it.effect("keeps Tailscale-only hosts network-accessible", () =>
     withHarness(
       tailnetNetworkInterfaces,
@@ -321,15 +369,25 @@ describe("DesktopServerExposure", () => {
           );
           assert.equal(statusReads, 1);
 
-          for (const address of ["100.90.1.2", "100.90.1.3"]) {
+          for (const [address, dnsName] of [
+            ["100.90.1.2", "desktop.tail.ts.net"],
+            ["100.90.1.3", "desktop.other-tail.ts.net"],
+          ] as const) {
             networkInterfaces.vpn0 = [{ address, family: "IPv4", internal: false }];
-            statusJson = JSON.stringify({ Self: { TailscaleIPs: [address] } });
+            statusJson = JSON.stringify({
+              Self: { DNSName: `${dnsName}.`, TailscaleIPs: [address] },
+            });
             const previousReads = statusReads;
 
             const endpoints = yield* serverExposure.getAdvertisedEndpoints;
             assert.deepEqual(
               endpoints.map((endpoint) => endpoint.httpBaseUrl),
-              ["http://127.0.0.1:4173/", "http://192.168.1.20:4173/", `http://${address}:4173/`],
+              [
+                "http://127.0.0.1:4173/",
+                "http://192.168.1.20:4173/",
+                `http://${address}:4173/`,
+                `https://${dnsName}/`,
+              ],
             );
             assert.equal(statusReads, previousReads + 1);
             assert.deepEqual(yield* serverExposure.getAdvertisedEndpoints, endpoints);

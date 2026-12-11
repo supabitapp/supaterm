@@ -28,13 +28,6 @@ import {
 } from "./update-release-package-versions.ts";
 import { applyWebBrandAssets } from "./apply-web-brand-assets.ts";
 import {
-  buildTailnet,
-  TAILNET_BIN_DIR,
-  tailnetExecutableName,
-  tailnetTargetFile,
-  type TailnetTarget,
-} from "./build-tailnet.ts";
-import {
   BRAND_ASSET_PATHS,
   resolveWebAssetBrandForChannel,
   type WebAssetBrand,
@@ -50,6 +43,14 @@ import {
   selectDesktopRuntimeExternalDependencies,
 } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
+import {
+  RUST_HELPERS,
+  type RustHelper,
+  rustHelperBuildArgs,
+  rustHelperExecutableName,
+  smokeTransportHelper,
+  TRANSPORT_HELPER,
+} from "./lib/rust-helpers.ts";
 import {
   MAC_ICON_NAME,
   XCODE_REQUIREMENT,
@@ -137,7 +138,7 @@ interface PlatformConfig {
   readonly archChoices: ReadonlyArray<typeof BuildArch.Type>;
 }
 
-export function resolveResourceMonitorRustTargets(
+export function resolveRustTargets(
   platform: typeof BuildPlatform.Type,
   arch: typeof BuildArch.Type,
 ): ReadonlyArray<string> {
@@ -151,21 +152,6 @@ export function resolveResourceMonitorRustTargets(
     return [arch === "arm64" ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu"];
   }
   return [arch === "arm64" ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc"];
-}
-
-export function resourceMonitorExecutableName(platform: typeof BuildPlatform.Type): string {
-  return platform === "win" ? "supaterm-resource-monitor.exe" : "supaterm-resource-monitor";
-}
-
-const NODE_PLATFORMS = { mac: "darwin", linux: "linux", win: "win32" } as const;
-
-function resolveTailnetTargets(
-  platform: typeof BuildPlatform.Type,
-  arch: typeof BuildArch.Type,
-): ReadonlyArray<TailnetTarget> {
-  return (arch === "universal" ? (["arm64", "x64"] as const) : [arch]).map(
-    (cpu) => `${NODE_PLATFORMS[platform]}-${cpu}` as const,
-  );
 }
 
 const PLATFORM_CONFIG: Record<typeof BuildPlatform.Type, PlatformConfig> = {
@@ -330,7 +316,6 @@ export const LINUX_DESKTOP_BUILD_PREREQUISITES = [
     packages: ["libusb-1.0-0-dev", "libudev-dev", "pkg-config"],
   },
   { id: "imagemagick", description: "ImageMagick", packages: ["imagemagick"] },
-  { id: "go", description: "Go toolchain (run `mise install`)", packages: [] },
 ] as const;
 
 export class LinuxDesktopBuildPrerequisitesMissingError extends Schema.TaggedError<LinuxDesktopBuildPrerequisitesMissingError>()(
@@ -378,7 +363,6 @@ const MAC_DESKTOP_BUILD_PREREQUISITES = [
   { id: "sips", description: "macOS image tool (sips)" },
   { id: "actool", description: `${XCODE_REQUIREMENT} asset compiler (actool)` },
   { id: "lipo", description: "Xcode universal-binary tool (lipo)" },
-  { id: "go", description: "Go toolchain (run `mise install`)" },
 ] as const;
 
 export class MacDesktopBuildPrerequisitesMissingError extends Schema.TaggedError<MacDesktopBuildPrerequisitesMissingError>()(
@@ -412,8 +396,8 @@ const WINDOWS_DESKTOP_BUILD_PREREQUISITES = [
     id: "msvc",
     description: "Visual Studio Build Tools with C++, Windows SDK, and Spectre libraries",
   },
+  { id: "clang", description: "LLVM clang on PATH for the ARM64 transport helper" },
   { id: "tar", description: "tar to inspect the bundled WSL runtime archive" },
-  { id: "go", description: "Go toolchain (run `mise install`)" },
 ] as const;
 
 export class WindowsDesktopBuildPrerequisitesMissingError extends Schema.TaggedError<WindowsDesktopBuildPrerequisitesMissingError>()(
@@ -441,17 +425,8 @@ export class WindowsDesktopBuildPrerequisitesMissingError extends Schema.TaggedE
   }
 }
 
-class TailnetBuildOutputMissingError extends Schema.TaggedError<TailnetBuildOutputMissingError>()(
-  "TailnetBuildOutputMissingError",
-  { binaryPath: Schema.String },
-) {
-  override get message(): string {
-    return `SUPATERM_DESKTOP_REUSE_TAILNET is set, but ${this.binaryPath} does not exist. Run \`node scripts/build-tailnet.ts --target <platform>-<arch>\` first.`;
-  }
-}
-
-export class ResourceMonitorBuildOutputMissingError extends Schema.TaggedError<ResourceMonitorBuildOutputMissingError>()(
-  "ResourceMonitorBuildOutputMissingError",
+export class RustHelperBuildOutputMissingError extends Schema.TaggedError<RustHelperBuildOutputMissingError>()(
+  "RustHelperBuildOutputMissingError",
   {
     binaryPath: Schema.String,
     rustTarget: Schema.String,
@@ -460,7 +435,7 @@ export class ResourceMonitorBuildOutputMissingError extends Schema.TaggedError<R
   },
 ) {
   override get message(): string {
-    return `Resource monitor build for ${this.rustTarget} did not produce ${this.binaryPath}.`;
+    return `The Rust build for ${this.rustTarget} did not produce ${this.binaryPath}.`;
   }
 }
 
@@ -730,7 +705,7 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
   "sidecar-missing",
   "sidecar-invalid",
   "unpacked-native-missing",
-  "native-helper-missing",
+  "rust-helper-missing",
   "wsl-runtime-missing",
   "wsl-runtime-invalid",
   "file-limit-exceeded",
@@ -754,8 +729,8 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
     if (this.reason === "unpacked-native-missing") {
       return `Windows server sidecar is missing ${String(this.missingFiles?.length ?? 0)} unpacked native files.`;
     }
-    if (this.reason === "native-helper-missing") {
-      return `Windows packaged payload is missing native helper executables: ${(this.missingFiles ?? []).join(", ")}.`;
+    if (this.reason === "rust-helper-missing") {
+      return `Windows packaged payload is missing ${(this.missingFiles ?? []).join(", ")}.`;
     }
     if (this.reason === "wsl-runtime-missing") {
       return "Windows packaged payload is missing the WSL runtime archive or SHA-256 sidecar.";
@@ -977,7 +952,7 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/cursor-sdk",
   "!apps/desktop/prod-resources/cursor-sdk/**/*",
   "!apps/desktop/prod-resources/dmg/**",
-  "!apps/desktop/prod-resources/resource-monitor/**",
+  ...RUST_HELPERS.map((helper) => `!apps/desktop/prod-resources/${helper.directory}/**`),
   // Supaterm always passes the user's installed Claude executable to the SDK,
   // so the SDK's optional platform packages (each a ~200MB bundled executable)
   // are dead weight. The trailing dash keeps the SDK's own JS package.
@@ -992,8 +967,6 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/apple-speech/**/*",
   "!apps/desktop/prod-resources/sd-eject-guard",
   "!apps/desktop/prod-resources/sd-eject-guard/**/*",
-  "!apps/desktop/prod-resources/tailnet",
-  "!apps/desktop/prod-resources/tailnet/**/*",
   // Windows stages the server sidecar below prod-resources so electron-builder
   // can copy it using project-relative extraResources matchers. Keep those
   // staging inputs out of app.asar; they are emitted once at resources/.
@@ -1151,21 +1124,16 @@ export const DESKTOP_EXTRA_RESOURCES = [
     from: "apps/desktop/prod-resources/cursor-sdk",
     to: "node_modules/@cursor",
   },
-  {
-    from: "apps/desktop/prod-resources/resource-monitor",
-    to: "resource-monitor",
-  },
-  {
-    from: "apps/desktop/prod-resources/tailnet",
-    to: "tailnet",
-  },
+  ...RUST_HELPERS.map((helper) => ({
+    from: `apps/desktop/prod-resources/${helper.directory}`,
+    to: helper.directory,
+  })),
 ] as const;
 export const LINUX_BROWSER_SECRET_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/browser-secret", to: "browser-secret" },
 ] as const;
 export const LINUX_REQUIRED_RESOURCE_EXECUTABLES = [
-  `resource-monitor/${resourceMonitorExecutableName("linux")}`,
-  `tailnet/${tailnetExecutableName("linux")}`,
+  ...RUST_HELPERS.map((helper) => `${helper.directory}/${helper.binary}`),
   "browser-secret/supaterm-browser-secret",
 ] as const;
 export const MAC_APPLE_SPEECH_EXTRA_RESOURCES = [
@@ -1627,6 +1595,11 @@ export const buildDesktopBundles = Effect.fn("buildDesktopBundles")(
     withDesktopBuildLock(repoRoot, buildDesktopBundlesUnlocked(repoRoot, appVersion, verbose)),
 );
 
+/** CI builds the helpers in earlier steps, sometimes with a cross toolchain this script lacks. */
+const ReuseRustHelpers = Config.Boolean("SUPATERM_DESKTOP_REUSE_RUST_HELPERS").pipe(
+  Config.withDefault(false),
+);
+
 const desktopBuildProbeSucceeds = Effect.fn("desktopBuildProbeSucceeds")(function* (
   command: ChildProcess.Command,
   label: string,
@@ -1650,23 +1623,12 @@ const rustTargetIsInstalled = Effect.fn("rustTargetIsInstalled")(function* (targ
   return entries.some((entry) => entry.startsWith("libstd-") && entry.endsWith(".rlib"));
 });
 
-const tailnetGoProbe = Effect.gen(function* () {
-  const reuseTailnet = yield* Config.Boolean("SUPATERM_DESKTOP_REUSE_TAILNET").pipe(
-    Config.withDefault(false),
-  );
-  return reuseTailnet
-    ? true
-    : yield* desktopBuildProbeSucceeds(ChildProcess.make("go", ["version"]), "go");
-});
-
 export const preflightLinuxDesktopBuild = Effect.fn("preflightLinuxDesktopBuild")(function* (
   arch: typeof BuildArch.Type = "x64",
 ) {
-  const reuseResourceMonitor = yield* Config.Boolean(
-    "SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR",
-  ).pipe(Config.withDefault(false));
-  const needsRust = !reuseResourceMonitor;
-  const rustTarget = resolveResourceMonitorRustTargets("linux", arch)[0]!;
+  const reuseRustHelpers = yield* ReuseRustHelpers;
+  const needsRust = !reuseRustHelpers;
+  const rustTarget = resolveRustTargets("linux", arch)[0]!;
 
   const checks = yield* Effect.all(
     {
@@ -1688,7 +1650,6 @@ export const preflightLinuxDesktopBuild = Effect.fn("preflightLinuxDesktopBuild"
         desktopBuildProbeSucceeds(ChildProcess.make("magick", ["-version"]), "magick"),
         desktopBuildProbeSucceeds(ChildProcess.make("convert", ["-version"]), "convert"),
       ]).pipe(Effect.map(([magick, convert]) => magick || convert)),
-      go: tailnetGoProbe,
     },
     { concurrency: "unbounded" },
   );
@@ -1704,13 +1665,11 @@ export const preflightLinuxDesktopBuild = Effect.fn("preflightLinuxDesktopBuild"
 export const preflightMacDesktopBuild = Effect.fn("preflightMacDesktopBuild")(function* (
   arch: typeof BuildArch.Type,
 ) {
-  const rustTargets = resolveResourceMonitorRustTargets("mac", arch);
-  const reuseResourceMonitor = yield* Config.Boolean(
-    "SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR",
-  ).pipe(Config.withDefault(false));
+  const rustTargets = resolveRustTargets("mac", arch);
+  const reuseRustHelpers = yield* ReuseRustHelpers;
   const checks = yield* Effect.all(
     {
-      rust: reuseResourceMonitor
+      rust: reuseRustHelpers
         ? Effect.succeed(true)
         : Effect.all([
             desktopBuildProbeSucceeds(ChildProcess.make("cargo", ["--version"]), "cargo"),
@@ -1732,7 +1691,6 @@ export const preflightMacDesktopBuild = Effect.fn("preflightMacDesktopBuild")(fu
         arch === "universal"
           ? desktopBuildProbeSucceeds(ChildProcess.make("lipo", ["-version"]), "lipo")
           : Effect.succeed(true),
-      go: tailnetGoProbe,
     },
     { concurrency: "unbounded" },
   );
@@ -1765,21 +1723,19 @@ function windowsVswherePrerequisiteScript(arch: typeof BuildArch.Type): string {
 
 export const preflightWindowsDesktopBuild = Effect.fn("preflightWindowsDesktopBuild")(
   function* (input: { readonly arch: typeof BuildArch.Type; readonly bundlesWslRuntime: boolean }) {
-    const rustTarget = resolveResourceMonitorRustTargets("win", input.arch)[0]!;
-    const reuseResourceMonitor = yield* Config.Boolean(
-      "SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR",
-    ).pipe(Config.withDefault(false));
+    const rustTarget = resolveRustTargets("win", input.arch)[0]!;
+    const reuseRustHelpers = yield* ReuseRustHelpers;
     const python = yield* resolvePythonForNodeGyp();
     const checks = yield* Effect.all(
       {
-        rust: reuseResourceMonitor
+        rust: reuseRustHelpers
           ? Effect.succeed(true)
           : Effect.all([
               desktopBuildProbeSucceeds(ChildProcess.make("cargo", ["--version"]), "cargo"),
               rustTargetIsInstalled(rustTarget),
             ]).pipe(Effect.map(([cargo, target]) => cargo && target)),
         python: Effect.succeed(python !== undefined),
-        msvc: reuseResourceMonitor
+        msvc: reuseRustHelpers
           ? Effect.succeed(true)
           : desktopBuildProbeSucceeds(
               ChildProcess.make("powershell.exe", [
@@ -1791,10 +1747,14 @@ export const preflightWindowsDesktopBuild = Effect.fn("preflightWindowsDesktopBu
               ]),
               "Visual Studio Build Tools",
             ),
+        // ring compiles its Windows ARM64 C sources with clang even under MSVC.
+        clang:
+          reuseRustHelpers || input.arch !== "arm64"
+            ? Effect.succeed(true)
+            : desktopBuildProbeSucceeds(ChildProcess.make("clang", ["--version"]), "clang"),
         tar: input.bundlesWslRuntime
           ? desktopBuildProbeSucceeds(ChildProcess.make("tar.exe", ["--version"]), "tar")
           : Effect.succeed(true),
-        go: tailnetGoProbe,
       },
       { concurrency: "unbounded" },
     );
@@ -2034,7 +1994,8 @@ export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBund
   },
 );
 
-export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* (input: {
+export const stageRustHelper = Effect.fn("stageRustHelper")(function* (input: {
+  readonly helper: RustHelper;
   readonly repoRoot: string;
   readonly stageResourcesDir: string;
   readonly platform: typeof BuildPlatform.Type;
@@ -2043,22 +2004,15 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const manifestPath = path.join(input.repoRoot, "native/resource-monitor/Cargo.toml");
-  const executableName = resourceMonitorExecutableName(input.platform);
-  const rustTargets = resolveResourceMonitorRustTargets(input.platform, input.arch);
-  const reuseResourceMonitor = yield* Config.Boolean(
-    "SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR",
-  ).pipe(Config.withDefault(false));
+  const executableName = rustHelperExecutableName(input.helper, input.platform === "win");
+  const rustTargets = resolveRustTargets(input.platform, input.arch);
+  const reuseRustHelpers = yield* ReuseRustHelpers;
   const builtBinaries: string[] = [];
 
   for (const rustTarget of rustTargets) {
-    if (!reuseResourceMonitor) {
+    if (!reuseRustHelpers) {
       const spawnCommand = yield* resolveSpawnCommand("cargo", [
-        "build",
-        "--locked",
-        "--release",
-        "--manifest-path",
-        manifestPath,
+        ...rustHelperBuildArgs(input.helper),
         "--target",
         rustTarget,
       ]);
@@ -2068,7 +2022,7 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
           shell: spawnCommand.shell,
         }),
         {
-          label: `cargo build resource monitor (${rustTarget})`,
+          label: `cargo build ${input.helper.label} (${rustTarget})`,
           verbose: input.verbose,
         },
       );
@@ -2076,26 +2030,27 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
 
     const binaryPath = path.join(
       input.repoRoot,
-      "native/resource-monitor/target",
+      input.helper.crate,
+      "target",
       rustTarget,
       "release",
       executableName,
     );
     if (!(yield* fs.exists(binaryPath))) {
-      return yield* new ResourceMonitorBuildOutputMissingError({
+      return yield* new RustHelperBuildOutputMissingError({
         binaryPath,
         rustTarget,
         platform: input.platform,
         arch: input.arch,
       });
     }
-    if (reuseResourceMonitor) {
-      yield* Effect.log(`[desktop-artifact] Reusing cached resource monitor (${rustTarget}).`);
+    if (reuseRustHelpers) {
+      yield* Effect.log(`[desktop-artifact] Reusing cached ${input.helper.label} (${rustTarget}).`);
     }
     builtBinaries.push(binaryPath);
   }
 
-  const destinationDirectory = path.join(input.stageResourcesDir, "resource-monitor");
+  const destinationDirectory = path.join(input.stageResourcesDir, input.helper.directory);
   const destinationPath = path.join(destinationDirectory, executableName);
   yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
   yield* fs.makeDirectory(destinationDirectory, { recursive: true });
@@ -2106,58 +2061,12 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
     yield* runCommand(
       ChildProcess.make("lipo", ["-create", ...builtBinaries, "-output", destinationPath]),
       {
-        label: "lipo resource monitor universal binary",
+        label: `lipo ${input.helper.label} universal binary`,
         verbose: input.verbose,
       },
     );
   }
 
-  if (input.platform !== "win") {
-    yield* fs.chmod(destinationPath, 0o755);
-  }
-});
-
-const stageTailnet = Effect.fn("stageTailnet")(function* (input: {
-  readonly repoRoot: string;
-  readonly stageResourcesDir: string;
-  readonly platform: typeof BuildPlatform.Type;
-  readonly arch: typeof BuildArch.Type;
-  readonly verbose: boolean;
-}) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  // Release CI restores a cached binary per target and skips Go on a hit.
-  const reuseTailnet = yield* Config.Boolean("SUPATERM_DESKTOP_REUSE_TAILNET").pipe(
-    Config.withDefault(false),
-  );
-  const builtBinaries: string[] = [];
-  for (const target of resolveTailnetTargets(input.platform, input.arch)) {
-    const binaryPath = path.join(input.repoRoot, TAILNET_BIN_DIR, tailnetTargetFile(target));
-    if (!reuseTailnet) {
-      yield* buildTailnet({ repoRoot: input.repoRoot, target: Option.some(target) });
-    } else if (yield* fs.exists(binaryPath)) {
-      yield* Effect.log(`[desktop-artifact] Reusing cached tailnet helper (${target}).`);
-    } else {
-      return yield* new TailnetBuildOutputMissingError({ binaryPath });
-    }
-    builtBinaries.push(binaryPath);
-  }
-
-  const destinationDirectory = path.join(input.stageResourcesDir, "tailnet");
-  const destinationPath = path.join(
-    destinationDirectory,
-    tailnetExecutableName(NODE_PLATFORMS[input.platform]),
-  );
-  yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
-  yield* fs.makeDirectory(destinationDirectory, { recursive: true });
-  if (builtBinaries.length === 1) {
-    yield* fs.copyFile(builtBinaries[0]!, destinationPath);
-  } else {
-    yield* runCommand(
-      ChildProcess.make("lipo", ["-create", ...builtBinaries, "-output", destinationPath]),
-      { label: "lipo tailnet helper universal binary", verbose: input.verbose },
-    );
-  }
   if (input.platform !== "win") {
     yield* fs.chmod(destinationPath, 0o755);
   }
@@ -3130,10 +3039,21 @@ export const verifyWindowsPrimaryFffNativeLoad = Effect.fn(
   );
 });
 
+const packagedTransportHelperPath = (
+  path: Path.Path,
+  resourcesDir: string,
+  platform: typeof BuildPlatform.Type,
+) =>
+  path.join(
+    resourcesDir,
+    TRANSPORT_HELPER.directory,
+    rustHelperExecutableName(TRANSPORT_HELPER, platform === "win"),
+  );
+
 /**
- * The fff probe needs a host of the target's platform and architecture; the
- * bundle self-check needs a Windows host. A cross build defers both to
- * scripts/verify-windows-desktop-artifact.ts.
+ * The fff probe and the transport helper need a host of the target's platform
+ * and architecture; the bundle self-check needs a Windows host. A cross build
+ * defers all three to scripts/verify-windows-desktop-artifact.ts.
  */
 export const verifyWindowsPackagedRuntime = Effect.fn(
   "desktopArtifact.verifyWindowsPackagedRuntime",
@@ -3144,7 +3064,8 @@ export const verifyWindowsPackagedRuntime = Effect.fn(
   readonly verbose: boolean;
 }) {
   const path = yield* Path.Path;
-  const asarPath = path.join(input.packagedAppDir, "resources", WINDOWS_SERVER_ASAR_RESOURCE);
+  const resourcesDir = path.join(input.packagedAppDir, "resources");
+  const asarPath = path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE);
   yield* verifyWindowsPrimaryFffNativeLoad({ ...input, asarPath });
   const hostPlatform = yield* HostProcess.Platform;
   if (hostPlatform !== "win32") {
@@ -3154,6 +3075,9 @@ export const verifyWindowsPackagedRuntime = Effect.fn(
     return;
   }
   yield* verifyPackagedBundleIsSelfContained({ asarPath, verbose: input.verbose });
+  if ((yield* HostProcess.Architecture) === input.targetArch) {
+    yield* smokeTransportHelper(packagedTransportHelperPath(path, resourcesDir, "win"));
+  }
 });
 
 export const validateWindowsPackagedPayload = Effect.fn(
@@ -3247,20 +3171,18 @@ export const validateWindowsPackagedPayload = Effect.fn(
     });
   }
 
-  const missingHelpers: string[] = [];
-  for (const helper of [
-    `resource-monitor/${resourceMonitorExecutableName("win")}`,
-    `tailnet/${tailnetExecutableName("win32")}`,
-  ]) {
-    if (!(yield* isFile(path.join(resourcesDir, ...helper.split("/"))))) {
-      missingHelpers.push(helper);
+  const missingRustHelpers: string[] = [];
+  for (const helper of RUST_HELPERS) {
+    const executableName = rustHelperExecutableName(helper, true);
+    if (!(yield* isFile(path.join(resourcesDir, helper.directory, executableName)))) {
+      missingRustHelpers.push(`${helper.directory}/${executableName}`);
     }
   }
-  if (missingHelpers.length > 0) {
+  if (missingRustHelpers.length > 0) {
     return yield* new WindowsPackagedPayloadValidationError({
-      reason: "native-helper-missing",
+      reason: "rust-helper-missing",
       packagedAppDir,
-      missingFiles: missingHelpers,
+      missingFiles: missingRustHelpers,
     });
   }
 
@@ -3338,15 +3260,7 @@ export const validateWindowsPackagedPayload = Effect.fn(
         ),
       );
     }
-    // The in-distro server finds the helper through its bundled tailnet/<platform>-<arch>/ lookup.
-    const requiredMembers = [
-      `${stem}/supaterm`,
-      `${stem}/client`,
-      `${stem}/node_modules`,
-      ...resolveTailnetTargets("linux", input.targetArch).map(
-        (target) => `${stem}/tailnet/${tailnetTargetFile(target)}`,
-      ),
-    ];
+    const requiredMembers = [`${stem}/supaterm`, `${stem}/client`, `${stem}/node_modules`];
     const missingMembers = requiredMembers.filter((member) => !members.includes(member));
     const ptyCandidates = [
       `${stem}/node_modules/node-pty/build/Release/pty.node`,
@@ -3407,25 +3321,36 @@ export const validateMacPackagedPayload = Effect.fn("desktopArtifact.validateMac
   function* (input: { readonly stageDistDir: string; readonly verbose?: boolean }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const asarPaths: string[] = [];
-    for (const entry of yield* fs.readDirectory(input.stageDistDir)) {
-      if (!entry.startsWith("mac")) continue;
-      const outputDir = path.join(input.stageDistDir, entry);
+    const hostArch = yield* HostProcess.Architecture;
+    // electron-builder names the x64 output mac and others mac-<arch>.
+    const runnableOutputs = ["mac-universal", hostArch === "x64" ? "mac" : `mac-${hostArch}`];
+    const packagedApps: Array<{ readonly output: string; readonly asarPath: string }> = [];
+    for (const output of yield* fs.readDirectory(input.stageDistDir)) {
+      if (!output.startsWith("mac")) continue;
+      const outputDir = path.join(input.stageDistDir, output);
       const apps = yield* fs.readDirectory(outputDir).pipe(Effect.orElseSucceed(() => []));
       for (const app of apps) {
         if (app.endsWith(".app")) {
-          asarPaths.push(path.join(outputDir, app, "Contents/Resources/app.asar"));
+          packagedApps.push({
+            output,
+            asarPath: path.join(outputDir, app, "Contents/Resources/app.asar"),
+          });
         }
       }
     }
-    if (asarPaths.length === 0) {
+    if (packagedApps.length === 0) {
       return yield* new MacPackagedAppMissingError({ stageDistDir: input.stageDistDir });
     }
-    for (const asarPath of asarPaths) {
+    for (const { output, asarPath } of packagedApps) {
       yield* verifyPackagedBundleIsSelfContained({ asarPath, verbose: input.verbose ?? false });
+      if (runnableOutputs.includes(output)) {
+        yield* smokeTransportHelper(
+          packagedTransportHelperPath(path, path.dirname(asarPath), "mac"),
+        );
+      }
     }
     yield* Effect.log(
-      `[desktop-artifact] Validated macOS payload (${String(asarPaths.length)} app bundle(s)).`,
+      `[desktop-artifact] Validated macOS payload (${String(packagedApps.length)} app bundle(s)).`,
     );
   },
 );
@@ -3557,6 +3482,7 @@ export const validateLinuxPackagedPayload = Effect.fn(
     // The probe runs the server on the host Node, which cannot load another arch's natives.
     if (targetArch === hostArch) {
       yield* verifyPackagedBundleIsSelfContained({ asarPath, verbose: input.verbose ?? false });
+      yield* smokeTransportHelper(packagedTransportHelperPath(path, resourcesDir, "linux"));
     } else {
       yield* Effect.log(
         `[desktop-artifact] Skipped the bundle self-check for ${targetArch} on a ${hostArch} host.`,
@@ -3769,20 +3695,16 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform !== "win") {
     yield* fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"));
   }
-  yield* stageResourceMonitor({
-    repoRoot,
-    stageResourcesDir,
-    platform: options.platform,
-    arch: options.arch,
-    verbose: options.verbose,
-  });
-  yield* stageTailnet({
-    repoRoot,
-    stageResourcesDir,
-    platform: options.platform,
-    arch: options.arch,
-    verbose: options.verbose,
-  });
+  for (const helper of RUST_HELPERS) {
+    yield* stageRustHelper({
+      helper,
+      repoRoot,
+      stageResourcesDir,
+      platform: options.platform,
+      arch: options.arch,
+      verbose: options.verbose,
+    });
+  }
   yield* stageBrowserSecret({
     repoRoot,
     stageResourcesDir,

@@ -63,12 +63,11 @@ the live install.
 Seeding targets only a worktree's own `.supaterm`, so a plain clone or a `--home-dir` outside the
 worktree starts empty. To give a clone its own seeded state, run
 `vp run migrate-dev-db --base-dir <clone>/.supaterm` and then `vp run dev --home-dir <clone>/.supaterm`.
-The first start in any checkout also builds the native resource monitor with Cargo when
-`native/resource-monitor/target` has no binary. Without Rust, dev starts with a warning
-and no process telemetry; install Rust and run `vp run build:resource-monitor`.
-It likewise builds the built-in Tailscale helper with Go when `native/tailnet/bin` has no
-binary or its sources are newer. Without Go, dev starts with built-in Tailscale shown as
-unavailable; run `mise install` and then `vp run build:tailnet`.
+The first start in any checkout also builds two native helpers with Cargo when their `target`
+directories have no binary: the resource monitor (`native/resource-monitor`) and the transport
+helper (`native/iroh`), which takes about a minute. Without Rust, dev starts with a warning for
+each and runs without process telemetry and without the remote transport; install Rust and run
+`vp run build:resource-monitor` and `vp run build:iroh`.
 Never run a development server against the live `~/.supaterm/userdata`.
 See [test data](../../AGENTS.md#test-data) for copying a consistent database snapshot.
 
@@ -377,6 +376,10 @@ rustup target add x86_64-pc-windows-msvc
 # For an ARM64 installer:
 rustup target add aarch64-pc-windows-msvc
 ```
+
+An ARM64 installer also needs LLVM `clang` on `PATH`: the transport helper's cryptography
+library compiles its ARM64 sources with clang, not MSVC. The Visual Studio installer offers it as
+**C++ Clang tools for Windows**.
 
 NSIS is downloaded by electron-builder. WSL support additionally needs the Linux CLI archive
 passed as `--wsl-runtime`; see the

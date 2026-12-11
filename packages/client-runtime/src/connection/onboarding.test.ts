@@ -1,5 +1,7 @@
 import {
   AuthStandardClientScopes,
+  DEFAULT_IROH_RELAY_URLS,
+  DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
   type AuthEnvironmentScope,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -99,6 +101,11 @@ function pairingServer(options?: {
   readonly failSession?: boolean;
   readonly acceptedTokens?: ReadonlyArray<string>;
   readonly grantScopes?: ReadonlyArray<AuthEnvironmentScope>;
+  readonly relay?: {
+    readonly relayEndpoint: string;
+    readonly relayUrl: string;
+    readonly irohRelayUrls?: ReadonlyArray<string>;
+  };
 }): Server {
   const grantScopes = options?.grantScopes ?? AuthStandardClientScopes;
   let sessionScopes: ReadonlyArray<string> = [];
@@ -118,6 +125,7 @@ function pairingServer(options?: {
         serverVersion: "0.0.0-test",
         orchestrationProtocolVersion: options?.protocolVersion ?? ORCHESTRATION_PROTOCOL_VERSION,
         capabilities: options?.selfUpdate === true ? { serverSelfUpdate: "boot-service" } : {},
+        ...options?.relay,
       });
     }
     if (path === "/oauth/token") {
@@ -640,6 +648,53 @@ describe("connection onboarding", () => {
         expect(urls(calls).filter((url) => url.endsWith("/oauth/token"))).toEqual([
           `${loopback}/oauth/token`,
         ]);
+      }),
+  );
+
+  it.effect.each([
+    { host: "still answers on it", advertised: DEFAULT_IROH_RELAY_URLS },
+    { host: "stopped answering on it", advertised: undefined },
+  ])(
+    "reaches a relay link over the new transport it names and saves the marker of a host that $host",
+    ({ advertised }) =>
+      Effect.gen(function* () {
+        const loopback = "http://127.0.0.1:44000";
+        const dialed: Array<unknown> = [];
+        const server = pairingServer({
+          relay: {
+            relayEndpoint: RELAY_ADDRESS,
+            relayUrl: DEFAULT_PUBLIC_RELAY_URL,
+            ...(advertised === undefined ? {} : { irohRelayUrls: advertised }),
+          },
+        });
+        const layerGateway = layerRelayGateway({
+          usesIroh: true,
+          open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+            dialed.push(iroh());
+            return { prepare: async () => loopback, close: async () => {} };
+          },
+          fetch: async (request, init = {}) => server(new URL(String(request)).pathname, init),
+        });
+        const { registration } = yield* Effect.gen(function* () {
+          const gateway = yield* RelayGateway;
+          return yield* preparePairingRegistration(
+            {
+              pairingUrl: buildPairingUrl(RELAY_ADDRESS, "pairing-token", {
+                irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
+              }),
+            },
+            NO_SAVED_ENVIRONMENTS,
+          ).pipe(
+            Effect.provide(
+              Layer.mergeAll(layerClientPresentation, RpcHttp.layerRemoteHttpClient(gateway.fetch)),
+            ),
+          );
+        }).pipe(Effect.provide(layerGateway));
+        expect(dialed).toEqual([{ relayUrls: DEFAULT_IROH_RELAY_URLS }]);
+        expect(registration.profile.httpBaseUrl).toBe(RELAY_ADDRESS);
+        expect(registration.profile.iroh).toEqual(
+          advertised === undefined ? undefined : { relayUrls: advertised },
+        );
       }),
   );
 
@@ -1326,12 +1381,15 @@ describe("connection onboarding", () => {
     }),
   );
 
-  it.effect("keeps a custom relay when an edit names the relay host by its legacy address", () =>
+  it.effect("keeps what is known about a relay host when an edit names its legacy address", () =>
     Effect.gen(function* () {
       const environmentId = EnvironmentId.make("environment-relay");
       const connectionId = "bearer:environment-relay";
       const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
       const relayUrl = "wss://relay.example.test";
+      const newTransport = {
+        iroh: { relayUrls: DEFAULT_IROH_RELAY_URLS, directAddrs: ["192.168.1.20:3773"] },
+      };
       const registration = yield* prepareBearerConnectionUpdate({
         input: {
           environmentId,
@@ -1347,6 +1405,7 @@ describe("connection onboarding", () => {
               httpBaseUrl: relayEndpoint,
               wsBaseUrl: relayEndpoint.replace("https:", "wss:"),
               relayUrl,
+              ...newTransport,
             }),
           ),
           enabled: true,
@@ -1354,7 +1413,11 @@ describe("connection onboarding", () => {
         credential: Option.some(new BearerConnectionCredential({ token: "bearer-token" })),
       });
 
-      expect(registration.profile).toMatchObject({ httpBaseUrl: relayEndpoint, relayUrl });
+      expect(registration.profile).toMatchObject({
+        httpBaseUrl: relayEndpoint,
+        relayUrl,
+        ...newTransport,
+      });
     }),
   );
 

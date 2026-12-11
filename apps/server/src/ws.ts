@@ -1,5 +1,4 @@
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as TailnetNode from "./tailnet/TailnetNode.ts";
 import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import { OrchestrationDispatchCommandError } from "@supaterm/contracts";
@@ -102,6 +101,8 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
+  type ServerDirectEndpoint,
+  type ServerIrohEndpoints,
   type ServerTunnelEndpoints,
   type RelayConnectionInfo,
   relayAdvertisementFrom,
@@ -381,10 +382,13 @@ export const withLateConfig = <E, R>(
   launcher: EditorDiscovery,
   tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
   remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
-  directEndpointChanges: DirectEndpoints.DirectEndpoints["Service"]["changes"],
+  directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
-  options?: { readonly discoveryDeltas?: boolean },
+  options?: {
+    readonly discoveryDeltas?: boolean;
+    readonly irohEndpoints?: Stream.Stream<ServerIrohEndpoints | null>;
+  },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
   // A settings change can rename the environment; its label rides along to the accumulator.
@@ -432,6 +436,9 @@ export const withLateConfig = <E, R>(
   const lateTunnelEndpoints = tunnelEndpoints.pipe(
     Stream.map((endpoints) => ({ type: "tunnelEndpointsResolved" as const, endpoints })),
   );
+  const lateIrohEndpoints = (options?.irohEndpoints ?? Stream.empty).pipe(
+    Stream.map((endpoints) => ({ type: "irohEndpointsResolved" as const, endpoints })),
+  );
 
   const lateRemoteOpenTargets = Stream.fromEffect(remoteOpenTargets.resolveTargets()).pipe(
     Stream.filter(
@@ -440,7 +447,8 @@ export const withLateConfig = <E, R>(
     Stream.map((targets) => ({ type: "remoteOpenTargetsResolved" as const, targets })),
   );
 
-  const lateDirectEndpoints = directEndpointChanges.pipe(
+  const lateDirectEndpoints = Stream.fromEffect(directEndpoints.resolve()).pipe(
+    Stream.catchCause(() => Stream.empty),
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
@@ -459,7 +467,7 @@ export const withLateConfig = <E, R>(
     Stream.merge(
       lateEditorConfig,
       Stream.merge(
-        lateTunnelEndpoints,
+        Stream.merge(lateTunnelEndpoints, lateIrohEndpoints),
         Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
       ),
     ),
@@ -493,6 +501,14 @@ export const withLateConfig = <E, R>(
               onNone: () => rest,
               onSome: (tunnelEndpoints) => ({ ...rest, tunnelEndpoints }),
             });
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "irohEndpointsResolved": {
+            const { irohEndpoints: previous, ...rest } = current;
+            if (JSON.stringify(previous ?? null) === JSON.stringify(event.endpoints))
+              return [current, []];
+            const next =
+              event.endpoints === null ? rest : { ...rest, irohEndpoints: event.endpoints };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "remoteOpenTargetsResolved": {
@@ -566,10 +582,11 @@ export const withLateConfig = <E, R>(
 
 // Discoveries run side by side so the slowest one, not their sum, bounds the
 // server config snapshot. Each degrades on timeout rather than failing it.
-const resolveOpenDiscoveryForConfig = <T, E1, R1, E2, R2, E3, R3>(discovery: {
+const resolveOpenDiscoveryForConfig = <T, D, E1, R1, E2, R2, E3, R3, E4, R4>(discovery: {
   readonly editors: Effect.Effect<ReadonlyArray<EditorId>, E1, R1>;
   readonly fileManagerRevealKind: Effect.Effect<FileManagerRevealKind | undefined, E2, R2>;
   readonly remoteOpenTargets: Effect.Effect<ReadonlyArray<T>, E3, R3>;
+  readonly directEndpoints: Effect.Effect<ReadonlyArray<D>, E4, R4>;
 }) =>
   Effect.all(
     {
@@ -584,11 +601,10 @@ const resolveOpenDiscoveryForConfig = <T, E1, R1, E2, R2, E3, R3>(discovery: {
       // Same discovery-with-timeout treatment as editors: a slow probe must
       // not stall server.getConfig, so it degrades to an empty list.
       remoteOpenTargets: resolveAvailableEditorsForConfig(discovery.remoteOpenTargets),
+      directEndpoints: resolveAvailableEditorsForConfig(discovery.directEndpoints),
     },
     { concurrency: "unbounded" },
-  ).pipe(
-    Effect.map(({ editorConfig, remoteOpenTargets }) => ({ ...editorConfig, remoteOpenTargets })),
-  );
+  ).pipe(Effect.map(({ editorConfig, ...endpoints }) => ({ ...editorConfig, ...endpoints })));
 // A failed scan leaves no cwd snapshot, so a client without the machine catalog gets it
 // as a pending snapshot, which it shows while it retries the scan.
 function workspaceSnapshotOrCatalog(
@@ -1990,7 +2006,6 @@ export const layerWsRpc = (
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
       const relayAccess = yield* RelayAccess.RelayAccess;
-      const tailnetNode = yield* TailnetNode.TailnetNode;
       const directTunnel = yield* DirectTunnel.DirectTunnel;
       const rpcClientIds = yield* Ref.make(new Set<RpcClientId>());
       yield* Effect.addFinalizer(() =>
@@ -2255,6 +2270,7 @@ export const layerWsRpc = (
         readonly omitKeybindings?: boolean;
         readonly catalogsPerCwd?: ReadonlySet<string>;
         readonly catalogDigests?: boolean;
+        readonly directEndpoints?: Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
       }) {
         const {
           keybindingsConfig,
@@ -2297,6 +2313,11 @@ export const layerWsRpc = (
           remoteOpenTargets: options.deferOpenDiscovery
             ? Effect.succeed([])
             : remoteOpenTargets.resolveTargets(),
+          directEndpoints:
+            options.directEndpoints ??
+            (options.deferOpenDiscovery
+              ? directEndpoints.resolveAvailable()
+              : directEndpoints.resolve()),
         });
 
         return {
@@ -2309,10 +2330,13 @@ export const layerWsRpc = (
           issues: keybindingsConfig.issues,
           providers,
           ...discovery,
-          directEndpoints: yield* directEndpoints.resolve(),
           ...Option.match(yield* directTunnel.advertisement, {
             onNone: () => ({}),
             onSome: (tunnelEndpoints) => ({ tunnelEndpoints }),
+          }),
+          ...Option.match(Option.fromNullishOr(yield* relayAccess.irohEndpoint), {
+            onNone: () => ({}),
+            onSome: (irohEndpoints) => ({ irohEndpoints }),
           }),
           observability: {
             logsDirectoryPath: config.logsDir,
@@ -4082,6 +4106,7 @@ export const layerWsRpc = (
                 ),
                 Effect.forkScoped({ startImmediately: true }),
               );
+              const directDiscovery = yield* DirectEndpoints.startDiscovery(directEndpoints);
               const config = yield* loadServerConfig({
                 usageLimitsCommand: true,
                 workspaceSnapshotsOnDemand,
@@ -4089,6 +4114,7 @@ export const layerWsRpc = (
                 omitKeybindings,
                 catalogsPerCwd: yield* currentCatalogsPerCwd,
                 catalogDigests,
+                directEndpoints: directDiscovery.initial,
               });
               const keybindingsUpdates = keybindingsChanges.pipe(
                 Stream.map((event) => ({
@@ -4205,10 +4231,13 @@ export const layerWsRpc = (
                 },
                 directTunnel.advertisements,
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
-                directEndpoints.changes,
+                { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
-                { discoveryDeltas: input.discoveryDeltas === true },
+                {
+                  discoveryDeltas: input.discoveryDeltas === true,
+                  irohEndpoints: relayAccess.irohEndpoints,
+                },
               );
               const events = Stream.concat(
                 rpcInitialItems([
@@ -4303,9 +4332,6 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.subscribeRelayStatus]: (_input) => relayAccess.status,
         [WS_METHODS.prepareRelay]: (_input) => relayAccess.prepare,
-        [WS_METHODS.subscribeTailnetStatus]: (_input) => tailnetNode.changes,
-        [WS_METHODS.tailnetLogin]: (_input) => tailnetNode.login,
-        [WS_METHODS.tailnetLogout]: (_input) => tailnetNode.logout,
         [WS_METHODS.subscribeResourceTelemetry]: (_input) =>
           Stream.unwrap(
             Effect.map(resourceTelemetry.subscribe, ({ latest, changes }) =>

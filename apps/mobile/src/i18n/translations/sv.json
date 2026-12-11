@@ -210,6 +210,14 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Ärenden",
   "883cb1fd1467ce6f": "Användning",
+  "a93be6d0bcad47aa": "Det där är inga parkopplingsord. Kontrollera varje ord och försök igen.",
+  "cb023bef342d3eea": "Ingen dator väntar på de här orden. Kontrollera dem eller hämta nya ord på den andra datorn.",
+  "ffa42fd7886b93b3": "De här orden har redan använts. Hämta nya ord på den andra datorn.",
+  "c6f6d5f8abffa2c1": "De här orden går inte längre att parkoppla med. Hämta nya ord på den andra datorn.",
+  "857a376f8b7a0695": "Orden stämde inte. Hämta nya ord på den andra datorn och försök igen.",
+  "59d1304cd5c9b4e4": "Kunde inte nå den andra datorn eller tjänsten som hittar den. Kontrollera att båda är online och försök igen.",
+  "401f30c7c49d1cb3": "Parkopplingen med de här orden avbröts.",
+  "f6fbd8e8fa2d6815": "Den här appen kunde inte parkoppla med ord. Använd en parkopplingslänk i stället.",
   "95b03400bf1e560d": "Väntar på anslutning",
   "9ec40be10697b223": "Konfigurerar worktree…",
   "3d7a303d3e2151e2": "Startar…",
@@ -3402,91 +3410,6 @@
   "db435cff553147fd": "Kör versionshanteringsåtgärd",
   "958ec4f90d68fdc9": "Versionshanteringsåtgärden misslyckades.",
   "826ca2fdfddfd546": ["Kör ", ["hook"], "..."],
-  "131cefea39903ca5": "Används för Tailscale-adressen. Med HTTPS aktiverat visas namnet i offentliga certifikatloggar.",
-  "43a04a59055341a3": "Alla enheter som ditt tailnets åtkomstregler tillåter kan ansluta.",
-  "b19118ec4c3f2c60": "Bara enheter som är inloggade på den här datorns Tailscale-konto kan ansluta.",
-  "3cf52c8e953d8282": ["Bara enheter som är inloggade som ", ["login"], " kan ansluta."],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Bara enheter som är inloggade på den här datorns Tailscale-konto eller ett annat konto kan ansluta.",
-        "other": [
-          "Bara enheter som är inloggade på den här datorns Tailscale-konto eller något av ",
-          ["count"],
-          " andra konton kan ansluta."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Bara enheter som är inloggade som ",
-          ["login"],
-          " eller med ett annat konto kan ansluta."
-        ],
-        "other": [
-          "Bara enheter som är inloggade som ",
-          ["login"],
-          " eller med något av ",
-          ["count"],
-          " andra konton kan ansluta."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Inloggad som ", ["login"]],
-  "19b12c745ca2e167": ["Taggad med ", ["tags"]],
-  "cc9a6bf28149c4a2": "Inloggningen har gått ut. Logga in igen.",
-  "168dd7466d9048ef": "Inloggningen går ut inom en dag. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Inloggningen går ut om ",
-          ["count"],
-          " dag. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale."
-        ],
-        "other": [
-          "Inloggningen går ut om ",
-          ["count"],
-          " dagar. Logga in igen eller inaktivera nyckelns utgångstid för den här datorn i Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "Hämtar ett HTTPS-certifikat…",
-  "355b026bcf2ce590": "HTTPS-certifikat är avstängda för det här tailnetet.",
-  "c1873780c36e7810": "Kunde inte hämta ett HTTPS-certifikat.",
-  "a01c4c4fcdde923f": ["Kunde inte hämta ett HTTPS-certifikat. ", ["error"]],
-  "5d40a856e76af325": "Inbyggt Tailscale stöds inte på det här systemet.",
-  "252eca8ac1604c4b": "Inbyggt Tailscale ingår inte i den här versionen.",
-  "43453b69cf373ff5": "Din organisations policy tillåter inte inbyggt Tailscale.",
-  "484cfded6eec9632": "Nå den här datorn från ditt tailnet utan Tailscale-appen.",
-  "6d5b2fe91abb057f": [
-    "Nå den här datorn från ditt tailnet utan Tailscale-appen, via kontrollservern på ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Kontrollerar Tailscale…",
-  "2972f2817ea47c52": "Ansluter…",
-  "28d35ea546152627": ["Ansluter till ditt tailnet som ", ["hostname"], "."],
-  "2da10feda785e931": "Inte inloggad",
-  "af6dc096a2a499a5": "Logga in med det Tailscale-konto som ska äga den här datorn.",
-  "d6cc08524015978e": "Väntar på godkännande",
-  "dbe8f510ff99eb6d": "En administratör för tailnetet måste godkänna den här datorn i Tailscale.",
-  "af046d049cf42e63": "Godkänn i Tailscale",
-  "411f446b6dc15e5a": "Tailscale har stoppats",
-  "1b6b2b6439898301": [["message"], " Försöker igen strax."],
-  "36f396c04444d931": "Inloggad på Tailscale",
-  "e11702bf22d5f266": "Stäng av nyckelns utgång i Tailscale",
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "32797e6594b78e39": "Rösttranskriberingen håller fortfarande på att slutföras. Försök igen snart.",
   "e0296e22375fb2af": "Rösttranskribering är inte tillgänglig för det här språket.",
@@ -6613,12 +6536,6 @@
   "4d5a87efc0096585": "Inte kontrollerad",
   "6f84ddbca3a40eed": "Kopiera diagnostik",
   "30da3cd3e5597bc9": "Vad du kan prova",
-  "0252bf89fc49c890": "Av",
-  "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
-  "d734ec025f671cd8": "Uppdatera Supaterm i den här miljön för att byta namn på den.",
-  "3668294eefc55e68": "Din session i den här miljön kan inte ändra dess inställningar.",
-  "e5998552f8cae195": "Det gick inte att byta namn på miljön",
-  "65efd09bc8d2273f": "Miljön kunde inte byta namn.",
   "77002829b26bf5da": "Kunde inte uppdatera miljön",
   "cd6d6c0e481568bc": "Miljön kunde inte uppdateras.",
   "4bd35765a78a3771": ["Hantera ", ["environment"]],
@@ -6647,6 +6564,9 @@
   "b7839c9072cf0aa7": "Lägg till rutt",
   "151bdbc3fd1566aa": "Lägg till miljö",
   "9f6b439458af058c": "Ansluter",
+  "7db205f8d1527235": "Parkopplingsord",
+  "516af95b9d8c63b1": "Adress och kod",
+  "103ab94470ba427c": "Ord",
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
@@ -6654,6 +6574,11 @@
     "Skapa en parkopplingskod på ",
     ["environment"],
     ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
+  ],
+  "176da8257193fbf7": [
+    "Hämta fyra ord på den andra datorn, i dess Inställningar → Delning och åtkomst → Lägg till enhet eller med ",
+    ["command"],
+    "."
   ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "7faad0b047fe4aa9": "Skanna QR-kod",
@@ -6777,6 +6702,12 @@
   "126e9cbfa92cec84": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
   "6709f3d2bb833134": "Återansluter",
   "6ab64ac5ef3524e8": "Den skannade QR-koden innehöll ingen parkopplings-URL.",
+  "0252bf89fc49c890": "Av",
+  "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
+  "d734ec025f671cd8": "Uppdatera Supaterm i den här miljön för att byta namn på den.",
+  "3668294eefc55e68": "Din session i den här miljön kan inte ändra dess inställningar.",
+  "e5998552f8cae195": "Det gick inte att byta namn på miljön",
+  "65efd09bc8d2273f": "Miljön kunde inte byta namn.",
   "e7a37653f2b87ef6": "Kunde inte stänga av enheten",
   "367d4cec8b4a20cd": "Versioner av enhetsverktyg",
   "18457433acb0b0d5": ["Försök igen med ", ["host"]],
@@ -8942,25 +8873,10 @@
   "8787cd7cbc42d9c9": "Välj en diff",
   "96e7eff0afd7ffac": "Uppdatera aktuell diff",
   "dc729a93802e996c": "Den här anslutningen kan inte läsa lokala diffar.",
-  "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "bc96cf34e69e504a": "Kunde inte spara Tailscale-inställningen.",
-  "05bc22d43e4ff317": "Kunde inte starta Tailscale-inloggningen.",
-  "a6c08131d92eca17": "Kunde inte öppna Tailscales inloggningssida.",
-  "7bcfb53cc185067f": "Logga ut från Tailscale?",
-  "4e91622413c95f13": "Den här datorn lämnar ditt tailnet. Enheter som använder dess Tailscale-adress förlorar åtkomsten tills du loggar in igen.",
-  "38d92c1893453b20": "Logga ut",
-  "f0f496177c6c566a": "Kunde inte logga ut från Tailscale.",
-  "c202f5a35a944e67": "Slutför inloggningen i webbläsaren. Det här uppdateras av sig själv.",
-  "50551f3fb177e730": "Inbyggt Tailscale",
-  "84bec377cba08727": "Servera via Tailscale",
-  "89d36bf2b54a408b": "Adress",
-  "f2d65a5c89ab7584": "Öppna inloggningssidan igen",
-  "ac874acde58780a4": "Logga in…",
-  "c6c13e01345f13df": "Logga ut…",
-  "7fe54dd8bc668354": "Begränsa åtkomsten till ditt Tailscale-konto",
   "14e2cedff2cdec36": ["Kunde inte spara ", ["provider"], "-kontot."],
   "2b2a670d42a82cb0": "Avstängd",
   "2c5ad3233c3687d6": "Inloggad",
+  "2da10feda785e931": "Inte inloggad",
   "0ff2465b58b32b0c": "Inte installerad",
   "be53fcb88a74fd09": "Redigera",
   "9b8cb359d2026cd5": ["Ta bort ", ["account"], "?"],
@@ -9062,6 +8978,9 @@
   "b68080a68e1a8229": "Tillbaka till leverantörer",
   "5dcbe777fa8e5518": "Molnleverantörer",
   "a2f4d7c36423bbe5": "Ingen transkriberingsmodell matchar.",
+  "5ec972261daee877": "Byt namn på miljön",
+  "58781dc210c29b9b": "Fäst",
+  "7e5ae6b7615b70f6": "Fästa miljöer visas först i miljöväljare.",
   "13ae98076a9970ef": ["Ta bort ", ["route"], "?"],
   "7f209eb6bb209579": "Rutter",
   "0a3eb716a662a4ff": "Uppdatera",
@@ -9169,18 +9088,17 @@
   ],
   "5b68f2a1bcbe1ed0": ["Redan uppdaterad på ", ["version"], "."],
   "56a8ce1ec65b9995": ["Uppdaterad till ", ["version"], "."],
-  "4b600395ccdec9fc": "Anslutning",
-  "58781dc210c29b9b": "Fäst",
-  "7e5ae6b7615b70f6": "Fästa miljöer visas först i miljöväljare.",
   "3506f333d9e42368": "Den här anslutningen har inte behörighet att hantera miljön.",
   "a15257510a1a91f5": "Du har den senaste versionen.",
   "cc6d88f9820517a8": "Uppdatera skrivbordsappen på den här datorn.",
   "41b67c1c5549c994": ["Uppdatera och starta om ", ["product"], " på den här datorn."],
   "513d89bb3dc1272b": ["Få hjälp från ", ["organization"]],
+  "c5517743961e903d": "Uppdatera",
   "034a77be6f19e5b8": "Uppdatera leverantörer",
   "3ca016f9b59fd6a9": "Leverantörsstatusen uppdaterades.",
-  "bae722e02c33e562": [["version"], " · Senaste ", ["latest"]],
+  "1bec443b8262519d": "Inga leverantörer är aktiverade.",
   "43958d41c4759e96": "Okänd version",
+  "bae722e02c33e562": [["version"], " · Senaste ", ["latest"]],
   "a98dd2820514f1f8": "Uppdatering köad",
   "5c9c90869136d851": "Uppdatering körs",
   "d0f8d64ce6c3a96d": "Uppdateringen lyckades",
@@ -9188,13 +9106,6 @@
   "028bf979f151d2a6": ["Uppdatera ", ["provider"]],
   "765b349b61bb515d": "Miljön är inte längre sparad på den här enheten.",
   "7489306a36fff015": "Anslut miljön för att hantera den.",
-  "3acb3ded546dd009": [
-    "Version ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "8b48abfdcbafa969": [
     "Hanteras av ",
     {
@@ -9520,6 +9431,7 @@
   "5289ecdc32c9f73d": "Visa svaret när agenten är klar.",
   "edb858c509e59378": "Färdiga stycken",
   "4049cded13bd35e9": "Visa varje stycke eller kodblock när det är klart.",
+  "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "9166fb07e13f1ba7": "När du återvänder",
   "6df173423afc9e8e": "Innan cachen löper ut (beta)",
   "f9f3f5a213e56730": "Aldrig",

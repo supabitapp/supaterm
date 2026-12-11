@@ -58,13 +58,13 @@ import {
   ReleasePackageManifestError,
   releasePackageFiles,
 } from "./update-release-package-versions.ts";
+import { RUST_HELPERS } from "./lib/rust-helpers.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 
 const makeLinuxCliArchiveFixture = Effect.fn("test.makeLinuxCliArchiveFixture")(function* (input: {
   readonly root: string;
   readonly stem: string;
-  readonly arch?: "x64" | "arm64";
   readonly extraMembers?: ReadonlyArray<string>;
   readonly omitMembers?: ReadonlyArray<string>;
 }) {
@@ -77,7 +77,6 @@ const makeLinuxCliArchiveFixture = Effect.fn("test.makeLinuxCliArchiveFixture")(
     `${input.stem}/client/index.html`,
     `${input.stem}/node_modules/node-pty/package.json`,
     `${input.stem}/node_modules/node-pty/build/Release/pty.node`,
-    `${input.stem}/tailnet/linux-${input.arch ?? "x64"}/supaterm-tailnet`,
     ...(input.extraMembers ?? []),
   ].filter((member) => !(input.omitMembers ?? []).includes(member));
   for (const member of members) {
@@ -122,7 +121,7 @@ const WINDOWS_PAYLOAD_FIXTURE_VERSION = "1.2.3";
 const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(function* (input: {
   readonly copyUnpackedNatives: boolean;
   readonly serverEntrySource?: string;
-  readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-natives" | "bad-digest";
+  readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-pty" | "bad-digest";
   readonly targetArch?: "x64" | "arm64";
   readonly ptyPrebuildArch?: "x64" | "arm64";
 }) {
@@ -145,8 +144,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   const stageDistDir = path.join(tempDir, "dist");
   const packagedAppDir = path.join(stageDistDir, "win-unpacked");
   const resourcesDir = path.join(packagedAppDir, "resources");
-  yield* fs.makeDirectory(path.join(resourcesDir, "resource-monitor"), { recursive: true });
-  yield* fs.makeDirectory(path.join(resourcesDir, "tailnet"), { recursive: true });
+  yield* fs.makeDirectory(resourcesDir, { recursive: true });
   yield* fs.copyFile(generatedAsarPath, path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE));
   if (input.copyUnpackedNatives) {
     yield* fs.copy(
@@ -154,11 +152,13 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
       path.join(resourcesDir, `${WINDOWS_SERVER_ASAR_RESOURCE}.unpacked`),
     );
   }
-  yield* fs.writeFileString(
-    path.join(resourcesDir, "resource-monitor/supaterm-resource-monitor.exe"),
-    "monitor",
-  );
-  yield* fs.writeFileString(path.join(resourcesDir, "tailnet/supaterm-tailnet.exe"), "tailnet");
+  for (const helper of RUST_HELPERS) {
+    yield* fs.makeDirectory(path.join(resourcesDir, helper.directory));
+    yield* fs.writeFileString(
+      path.join(resourcesDir, helper.directory, `${helper.binary}.exe`),
+      "helper",
+    );
+  }
   const appExecutableName = "supaterm.exe";
   yield* fs.writeFileString(path.join(packagedAppDir, appExecutableName), "electron");
   yield* fs.writeFileString(path.join(packagedAppDir, "chrome_crashpad_handler.exe"), "crashpad");
@@ -176,17 +176,9 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
         : yield* makeLinuxCliArchiveFixture({
             root: path.join(tempDir, "wsl-runtime"),
             stem,
-            arch: input.targetArch ?? "x64",
-            ...(input.wslRuntime === "missing-natives"
-              ? {
-                  omitMembers: [
-                    `${stem}/node_modules/node-pty/build/Release/pty.node`,
-                    `${stem}/tailnet/linux-${input.targetArch ?? "x64"}/supaterm-tailnet`,
-                  ],
-                }
-              : input.ptyPrebuildArch !== undefined
-                ? { omitMembers: [`${stem}/node_modules/node-pty/build/Release/pty.node`] }
-                : {}),
+            ...(input.wslRuntime === "missing-pty" || input.ptyPrebuildArch !== undefined
+              ? { omitMembers: [`${stem}/node_modules/node-pty/build/Release/pty.node`] }
+              : {}),
             ...(input.ptyPrebuildArch !== undefined
               ? {
                   extraMembers: [
@@ -884,12 +876,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect("rejects an embedded archive without the Linux node-pty or tailnet binaries", () =>
+  it.effect("rejects an embedded archive without the Linux node-pty binary", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fixture = yield* makeWindowsPayloadFixture({
           copyUnpackedNatives: true,
-          wslRuntime: "missing-natives",
+          wslRuntime: "missing-pty",
         });
         const error = yield* validateWindowsPackagedPayload({
           stageDistDir: fixture.stageDistDir,
@@ -902,7 +894,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.instanceOf(error, WindowsPackagedPayloadValidationError);
         assert.equal(error.reason, "wsl-runtime-invalid");
         assert.deepStrictEqual(error.missingFiles, [
-          `${wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64")}/tailnet/linux-x64/supaterm-tailnet`,
           `${wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64")}/node_modules/node-pty/build/Release/pty.node`,
           `${wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64")}/node_modules/node-pty/prebuilds/linux-x64/pty.node`,
         ]);

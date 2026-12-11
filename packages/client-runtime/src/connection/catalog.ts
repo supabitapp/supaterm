@@ -1,4 +1,9 @@
-import { DesktopSshEnvironmentTargetSchema, EnvironmentId } from "@supaterm/contracts";
+import {
+  DesktopSshEnvironmentTargetSchema,
+  EnvironmentId,
+  ForwardCompatibleOptional,
+  IrohRoute,
+} from "@supaterm/contracts";
 import { upgradeRelayAddresses } from "@supaterm/shared/relay/protocol";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -39,6 +44,13 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
     relayUrl: Schema.optionalKey(Schema.String),
     /** A relay route's direct tunnel candidates, from the host's `tunnelEndpoints`. */
     directTunnelUrls: Schema.optionalKey(Schema.Array(Schema.String)),
+    /**
+     * How a relay route's host is reached on the new transport. Its presence says the host
+     * speaks it; the addresses come from the host's `irohEndpoints`. It repeats what the host
+     * last said, so one in a shape this build does not write reads as none and never makes a
+     * saved catalog unreadable.
+     */
+    iroh: ForwardCompatibleOptional(IrohRoute),
   },
 ) {}
 
