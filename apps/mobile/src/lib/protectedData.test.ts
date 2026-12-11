@@ -54,6 +54,7 @@ vi.mock("./relayGateway", async () => {
       subscribe: () => () => {},
       lease: vi.fn(),
       resolve: vi.fn(),
+      upgrade: vi.fn(),
       release: vi.fn(),
       fetch: vi.fn(),
     }),

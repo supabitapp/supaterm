@@ -2,6 +2,7 @@ import { createRelayCompanionControl, isRelayCompanion } from "./relayCompanion"
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RelayGateway from "@supaterm/client-runtime/relay";
+import type { TransportChoice } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { directTunnelUrls } from "@supaterm/shared/relay/tunnel";
 
@@ -28,31 +29,38 @@ export const layer = Layer.unwrap(
           return {
             // Every remote HTTP request prepares its origin, so the desktop
             // tunnel is only restarted when its direct candidates change. A host on
-            // the new transport is also asked again before each connection, because
-            // its doorway may have moved to the other transport.
-            prepare: (connecting) => {
+            // the new transport is also asked again when its doorway may choose another
+            // transport: before each connection, and once the host says it answers there.
+            prepare: (choice) => {
               if (closed) return Promise.reject(new Error("Relay endpoint closed"));
               const urls = directTunnelUrls(directUrls(), relayUrl);
               const route = iroh();
               const candidates = JSON.stringify([urls, route?.directAddrs ?? []]);
-              const choosing = connecting === true && route !== undefined;
-              if (started === undefined || started.candidates !== candidates || choosing) {
-                const current = {
-                  candidates,
-                  origin:
-                    route === undefined
-                      ? startRelay(address, relayUrl, urls)
-                      : startRelay(address, relayUrl, urls, {
-                          iroh: route,
-                          ...(choosing ? { connecting: true } : {}),
-                        }),
-                };
-                started = current;
-                current.origin.catch(() => {
-                  if (started === current) started = undefined;
+              const choosing = route === undefined ? undefined : choice;
+              const start = () =>
+                route === undefined
+                  ? startRelay(address, relayUrl, urls)
+                  : startRelay(address, relayUrl, urls, {
+                      iroh: route,
+                      ...(choosing ? { [choosing]: true } : {}),
+                    });
+              const inUse = started;
+              if (choosing === "upgrading" && inUse?.candidates === candidates) {
+                // Requests keep the origin in use while the doorway tries the new transport.
+                const origin = start();
+                return origin.then((upgraded) => {
+                  if (started === inUse) started = { candidates, origin };
+                  return upgraded;
                 });
               }
-              return started.origin;
+              if (inUse !== undefined && inUse.candidates === candidates && !choosing)
+                return inUse.origin;
+              const current = { candidates, origin: start() };
+              started = current;
+              current.origin.catch(() => {
+                if (started === current) started = undefined;
+              });
+              return current.origin;
             },
             close: () => {
               closed = true;
@@ -66,7 +74,7 @@ export const layer = Layer.unwrap(
           throw new Error(
             "Run supaterm relay-client locally to connect this browser through the relay.",
           );
-        const prepare = async (connecting?: boolean) => {
+        const prepare = async (choosing?: TransportChoice) => {
           const route = iroh();
           const resolved = await companion.request(
             "open",
@@ -75,7 +83,7 @@ export const layer = Layer.unwrap(
             directTunnelUrls(directUrls(), relayUrl),
             {
               ...(route === undefined ? {} : { iroh: route }),
-              ...(connecting ? { connecting } : {}),
+              ...(choosing ? { choosing } : {}),
             },
           );
           if (!resolved) throw new Error("The companion did not return a relay origin.");

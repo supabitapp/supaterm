@@ -233,7 +233,7 @@ it("forwards direct candidates and reopens a prepared environment only when they
   expect(await refreshed).toBe("http://127.0.0.1:40000");
 });
 
-it("names the new transport to the companion and asks again before each connection", async () => {
+it("names the new transport to the companion and asks again when its doorway may choose another", async () => {
   const { control, socket } = await connectedControl();
   const lan = ["ws://192.168.1.20:3773"];
   const route = {
@@ -252,7 +252,7 @@ it("names the new transport to the companion and asks again before each connecti
   const second = socket.nextRequest();
   const connecting = control.request("open", identity(2), undefined, lan, {
     ...route,
-    connecting: true,
+    choosing: "connecting",
   });
   const again = await second;
   expect(again).toMatchObject({ action: "open", ...route, connecting: true });
@@ -260,5 +260,20 @@ it("names the new transport to the companion and asks again before each connecti
   expect(await connecting).toBe("http://127.0.0.1:40003");
   expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
     "http://127.0.0.1:40003",
+  );
+  const third = socket.nextRequest();
+  const upgrading = control.request("open", identity(2), undefined, lan, {
+    ...route,
+    choosing: "upgrading",
+  });
+  const trying = await third;
+  expect(trying).toMatchObject({ action: "open", ...route, upgrading: true });
+  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
+    "http://127.0.0.1:40003",
+  );
+  socket.reply(trying.id, "http://127.0.0.1:40004");
+  expect(await upgrading).toBe("http://127.0.0.1:40004");
+  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
+    "http://127.0.0.1:40004",
   );
 });

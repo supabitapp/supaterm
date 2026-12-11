@@ -157,7 +157,8 @@ it.effect("opens another doorway only when the host's relays for the new transpo
     const B = "https://iroh-b.example/";
     const addrs = ["192.168.1.20:3773"];
     const opened: Array<ReadonlyArray<string> | undefined> = [];
-    const prepared: Array<readonly [connecting: boolean, addrs: unknown]> = [];
+    const prepared: Array<readonly [choosing: string | null, addrs: unknown]> = [];
+    let origin = "http://127.0.0.1:3000";
     yield* Effect.scoped(
       Effect.gen(function* () {
         const gateway = yield* RelayGateway;
@@ -170,8 +171,20 @@ it.effect("opens another doorway only when the host's relays for the new transpo
         yield* Effect.promise(() => gateway.fetch(address + "api/one"));
         const lease = gateway.lease(address, RELAY, []);
         yield* Effect.promise(() => lease.prepare());
+        const check = gateway.lease(address, RELAY, [], null);
+        yield* Effect.promise(() => check.prepare());
+        yield* Effect.promise(() => gateway.fetch(address + "api/two"));
+        const upgrade = (iroh: RelayIrohRoute) =>
+          Effect.promise(() =>
+            gateway.upgrade({ address, origin: "http://127.0.0.1:3000" }, RELAY, [], iroh),
+          );
+        expect(yield* upgrade({ relayUrls: [A], directAddrs: addrs })).toBe(false);
+        origin = "http://127.0.0.1:3001";
+        expect(yield* upgrade({ relayUrls: [A], directAddrs: addrs })).toBe(true);
         yield* connect({ relayUrls: [A, B] });
         yield* connect(null);
+        origin = "http://127.0.0.1:3000";
+        expect(yield* upgrade({ relayUrls: [A] })).toBe(true);
       }).pipe(
         Effect.provide(
           layer({
@@ -180,9 +193,9 @@ it.effect("opens another doorway only when the host's relays for the new transpo
             open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
               opened.push(iroh()?.relayUrls);
               return {
-                prepare: async (connecting) => {
-                  prepared.push([connecting === true, iroh()?.directAddrs]);
-                  return "http://127.0.0.1:3000";
+                prepare: async (choosing) => {
+                  prepared.push([choosing ?? null, iroh()?.directAddrs]);
+                  return origin;
                 },
                 close: async () => {},
               };
@@ -191,16 +204,21 @@ it.effect("opens another doorway only when the host's relays for the new transpo
         ),
       ),
     );
-    expect(opened).toEqual([undefined, [A], [A, B], undefined]);
+    expect(opened).toEqual([undefined, [A], [A, B], undefined, [A]]);
     expect(prepared).toEqual([
-      [true, undefined],
-      [true, undefined],
-      [true, addrs],
-      [true, addrs],
-      [false, addrs],
-      [false, addrs],
-      [true, undefined],
-      [true, undefined],
+      ["connecting", undefined],
+      ["connecting", undefined],
+      ["connecting", addrs],
+      ["connecting", addrs],
+      [null, addrs],
+      [null, addrs],
+      [null, addrs],
+      [null, addrs],
+      ["upgrading", addrs],
+      ["upgrading", addrs],
+      ["connecting", undefined],
+      ["connecting", undefined],
+      ["upgrading", undefined],
     ]);
   }),
 );

@@ -193,4 +193,53 @@ describe("relay route checks with the real resolver and gateway", () => {
       expect(result.offered).toEqual([urls]);
     }),
   );
+
+  it.effect("tries the new transport only through a relay route whose host speaks it", () => {
+    const asked: Array<unknown> = [];
+    const relayUrls = ["https://iroh.example/"] as const;
+    const marked: ConnectionRoute = {
+      target: relay.target,
+      profile: Option.some(
+        new BearerConnectionProfile({
+          environmentId,
+          connectionId: "relay",
+          label: "Test",
+          httpBaseUrl: relayAddress,
+          wsBaseUrl: relayAddress.replace(/^http/, "ws"),
+          iroh: { relayUrls },
+        }),
+      ),
+    };
+    const session = {
+      environmentId,
+      label: "Test",
+      httpBaseUrl: tunnelOrigin,
+      socketUrl: `${tunnelOrigin}/ws`,
+      httpAuthorization: null,
+      target: relay.target,
+    };
+    return Effect.gen(function* () {
+      const gateway = yield* RelayGateway.RelayGateway;
+      yield* Effect.promise(() => gateway.resolve(relayAddress, undefined, [], { relayUrls }));
+      expect(yield* ConnectionDriver.upgradeRouteTransport(relay, session)).toBe(false);
+      expect(yield* ConnectionDriver.upgradeRouteTransport(lan, session)).toBe(false);
+      expect(asked).toEqual([["connecting", relayUrls]]);
+      yield* ConnectionDriver.upgradeRouteTransport(marked, session);
+      expect(asked.at(-1)).toEqual(["upgrading", relayUrls]);
+    }).pipe(
+      Effect.provide(
+        RelayGateway.layer({
+          usesIroh: true,
+          fetch,
+          open: async (_address, _relayUrl, _directUrls, _report, iroh) => ({
+            prepare: async (choosing) => {
+              asked.push([choosing, iroh()?.relayUrls]);
+              return tunnelOrigin;
+            },
+            close: async () => {},
+          }),
+        }),
+      ),
+    );
+  });
 });

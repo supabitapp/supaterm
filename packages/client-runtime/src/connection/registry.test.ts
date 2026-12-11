@@ -383,6 +383,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
     checkRoute: () => Effect.succeed("unchecked"),
     preflight: () => Effect.succeed("unchecked" as const),
     checkHost: () => Effect.succeed("unchecked"),
+    upgradeTransport: () => Effect.succeed(false),
     connect: (entry, reportProgress) =>
       Effect.gen(function* () {
         const target = entry.target;
@@ -1059,6 +1060,7 @@ describe("EnvironmentRegistry", () => {
                 throw new Error("Unexpected pairing lease");
               },
               resolve: async (address) => address,
+              upgrade: async () => false,
               fetch,
               release: async (address) => {
                 released.push(address);
@@ -1931,6 +1933,7 @@ it.effect(
             throw new Error("Unexpected pairing lease");
           },
           resolve: async (address) => address,
+          upgrade: async () => false,
           release: async (address) => {
             released.resolve(address);
           },
@@ -2000,6 +2003,7 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
           throw new Error("Unexpected pairing lease");
         },
         resolve: async (address) => address,
+        upgrade: async () => false,
         release: async () => {},
         fetch: globalThis.fetch,
       }),

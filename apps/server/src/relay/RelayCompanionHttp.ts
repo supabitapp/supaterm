@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RelayCompanion } from "./RelayCompanion.ts";
 import { RelayCompanionRequest, RelayCompanionReply } from "@supaterm/contracts";
+import { transportChoice } from "@supaterm/shared/relay/loopbackPool";
 
 const decodeInput = Schema.decodeUnknownEffect(Schema.fromJsonString(RelayCompanionRequest));
 const encodeReply = Schema.encodeEffect(Schema.fromJsonString(RelayCompanionReply));
@@ -66,7 +67,7 @@ export function layer(staticDir: string) {
                   ? session
                       .open(input.address, input.relayUrl, input.directUrls, {
                         iroh: input.iroh,
-                        connecting: input.connecting,
+                        choosing: transportChoice(input),
                       })
                       .pipe(Effect.map((origin) => ({ id: input.id, origin })))
                   : session.close(input.address).pipe(Effect.as({ id: input.id }))

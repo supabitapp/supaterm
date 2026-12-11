@@ -186,6 +186,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   readonly checkRoute?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RouteCheck>;
   readonly checkHost?: (prepared: PreparedConnection) => Effect.Effect<ConnectionDriver.RouteCheck>;
   readonly preflight?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RoutePreflight>;
+  readonly upgradeTransport?: (route: ConnectionRoute) => Effect.Effect<boolean>;
   readonly inboundFrames?: Effect.Effect<number>;
   readonly awaitingReply?: (attempt: number) => Effect.Effect<boolean>;
   readonly configChanges?: Stream.Stream<ServerConfig>;
@@ -313,6 +314,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
         checkHost: (prepared) =>
           options?.checkHost?.(prepared) ??
           Effect.succeed<ConnectionDriver.RouteCheck>("unchecked"),
+        upgradeTransport: (route) => options?.upgradeTransport?.(route) ?? Effect.succeed(false),
       }),
     ),
   );
@@ -2704,6 +2706,130 @@ describe("EnvironmentSupervisor HTTP origin checks", () => {
         yield* Deferred.succeed(releaseSave, undefined);
         expect(released).toBe(1);
       }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  const IROH = "https://iroh.example/";
+  const advertising = (irohRelayUrls?: ReadonlyArray<string>) => {
+    const profile = Option.getOrThrow(RELAY_ROUTE.profile);
+    return {
+      environment: {
+        relayEndpoint: profile._tag === "BearerConnectionProfile" ? profile.httpBaseUrl : "",
+        relayUrl: "wss://relay.example",
+        ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
+      },
+      directEndpoints: [],
+    } as unknown as ServerConfig;
+  };
+  const relaySession = Effect.fnUntraced(function* (
+    options: Parameters<typeof makeHarness>[0],
+    upgradeTransport: (
+      route: ConnectionRoute,
+      harness: Effect.Success<ReturnType<typeof makeHarness>>,
+    ) => Effect.Effect<boolean>,
+  ) {
+    const configs = yield* Queue.unbounded<ServerConfig>();
+    const current = yield* Ref.make(RELAY_ENTRY);
+    const harness: Effect.Success<ReturnType<typeof makeHarness>> = yield* makeHarness({
+      ...options,
+      configChanges: Stream.fromQueue(configs),
+      upgradeTransport: (route) => upgradeTransport(route, harness),
+    });
+    const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+      initiallyDesired: true,
+      learnRoutes: ({ activeRoute, relayAdvertisement }) =>
+        Effect.gen(function* () {
+          const saved = yield* Ref.get(current);
+          const routes = mergeLearnedRoutes({
+            entry: saved,
+            activeRoute,
+            relayAdvertisement,
+            allowRelay: true,
+            allowInsecure: false,
+          });
+          const next = routes === null ? saved : entryWithRoutes(saved, routes);
+          yield* Ref.set(current, next);
+          return Option.some(next);
+        }),
+    }).pipe(Effect.provide(harness.dependencies));
+    return { configs, supervisor };
+  });
+
+  it.effect("has a live session's doorway try the new transport once per advertisement", () =>
+    Effect.gen(function* () {
+      const tried = yield* Queue.unbounded<ReadonlyArray<string> | null>();
+      const { configs, supervisor } = yield* relaySession(
+        { prepare: (_attempt, target) => Effect.succeed(preparedFor(target)) },
+        (route) => {
+          const profile = Option.getOrNull(route.profile);
+          return Queue.offer(
+            tried,
+            profile?._tag === "BearerConnectionProfile" ? (profile.iroh?.relayUrls ?? null) : null,
+          ).pipe(Effect.as(false));
+        },
+      );
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      // A restarting host answers before it lists the transport, then lists it.
+      yield* Queue.offer(configs, advertising());
+      expect(yield* Queue.take(tried)).toBeNull();
+      yield* Queue.offer(configs, advertising([IROH]));
+      expect(yield* Queue.take(tried)).toEqual([IROH]);
+      yield* Queue.offerAll(configs, [advertising([IROH]), advertising()]);
+      expect(yield* Queue.take(tried)).toBeNull();
+      expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each([
+    {
+      name: "reconnects at once when the doorway moved and the session is still open",
+      closes: false,
+      moved: true,
+      expected: ["connected", 2, 3],
+    },
+    {
+      name: "reconnects at once when the doorway closed the session's side before saying it moved",
+      closes: true,
+      moved: true,
+      expected: ["connected", 2, 3],
+    },
+    {
+      name: "backs off as a loss when the session ends during a try that moves nothing",
+      closes: true,
+      moved: false,
+      expected: ["backoff", 1, 3],
+    },
+  ])("after its doorway tries the new transport, $name", ({ closes, moved, expected }) =>
+    Effect.gen(function* () {
+      const tried = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const { configs, supervisor } = yield* relaySession(
+        {
+          // The host was down for two attempts, so a lost session now waits out a backoff.
+          prepare: (attempt, target) =>
+            attempt <= 2 ? Effect.fail(transient()) : Effect.succeed(preparedFor(target)),
+        },
+        (_route, harness) =>
+          (closes ? harness.closeLatestSession() : Effect.void).pipe(
+            Effect.andThen(Deferred.succeed(tried, undefined)),
+            Effect.andThen(Deferred.await(answer)),
+            Effect.as(moved),
+          ),
+      );
+      yield* TestClock.adjust("10 seconds");
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      yield* Queue.offer(configs, advertising([IROH]));
+      yield* Deferred.await(tried);
+      yield* Deferred.succeed(answer, undefined);
+      const next = yield* awaitState(
+        supervisor.state,
+        (state) =>
+          state.phase === "backoff" || (state.phase === "connected" && state.generation === 2),
+      );
+      // The third attempt connected, and a move keeps that place on the retry ladder.
+      expect([next.phase, next.generation, next.attempt]).toEqual(expected);
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("cancels a pending HTTP recovery when its session disconnects", () =>

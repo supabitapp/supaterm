@@ -65,7 +65,7 @@ it.effect("restarts the desktop relay only when its direct candidates change", (
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("asks the desktop again before each connection to a host on the new transport", () => {
+it.effect("asks the desktop again when a doorway on the new transport may choose another", () => {
   const { bridge } = stubDesktopBridge();
   const iroh = {
     relayUrls: ["https://iroh.example/"],
@@ -81,9 +81,22 @@ it.effect("asks the desktop again before each connection to a host on the new tr
     const connect = Effect.promise(() => gateway.resolve(address, relayUrl, [LAN], iroh));
     expect(yield* connect).toBe("http://127.0.0.1:5002");
     expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5002");
+    const trying = Promise.withResolvers<string>();
+    bridge.startRelay.mockReturnValueOnce(trying.promise);
+    const upgrade = gateway.upgrade(
+      { address, origin: "http://127.0.0.1:5002" },
+      relayUrl,
+      [LAN],
+      iroh,
+    );
+    expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5002");
+    trying.resolve("http://127.0.0.1:5003");
+    expect(yield* Effect.promise(() => upgrade)).toBe(true);
+    expect(yield* Effect.promise(() => lease.prepare())).toBe("http://127.0.0.1:5003");
     expect(bridge.startRelay.mock.calls).toEqual([
       [address, relayUrl, [LAN], { iroh }],
       [address, relayUrl, [LAN], { iroh, connecting: true }],
+      [address, relayUrl, [LAN], { iroh, upgrading: true }],
     ]);
   }).pipe(Effect.provide(layer));
 });

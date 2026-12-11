@@ -34,7 +34,7 @@ import { issueRemoteWebSocketTicket } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import { leaseRelayOrigin } from "../relay/gateway.ts";
+import { leaseRelayOrigin, upgradeRelayTransport } from "../relay/gateway.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 
@@ -139,6 +139,11 @@ export class ConnectionDriver extends Context.Service<
     ) => Effect.Effect<RoutePreflight>;
     /** Asks the host behind a live session to answer a fresh request on the session's own origin. */
     readonly checkHost: (prepared: PreparedConnection) => Effect.Effect<RouteCheck>;
+    /** See {@link upgradeRouteTransport}. */
+    readonly upgradeTransport: (
+      route: ConnectionRoute,
+      prepared: PreparedConnection,
+    ) => Effect.Effect<boolean>;
   }
 >()("@supaterm/client-runtime/connection/driver/ConnectionDriver") {}
 
@@ -175,6 +180,25 @@ export const leaseRouteOrigin = (route: ConnectionRoute, httpBaseUrl: string) =>
     bearer === undefined ? undefined : (bearer.iroh ?? null),
   ).pipe(Effect.map(({ origin }) => origin));
 };
+
+/**
+ * Has the doorway of a relay route whose host is known to speak the new transport try it
+ * again. True when the doorway moved off the origin the route's live session opened
+ * through, which closed that side. A route without the marker is left alone.
+ */
+export const upgradeRouteTransport = Effect.fn("ConnectionDriver.upgradeRouteTransport")(function* (
+  route: ConnectionRoute,
+  prepared: PreparedConnection,
+) {
+  const profile = Option.getOrNull(route.profile);
+  if (profile?._tag !== "BearerConnectionProfile" || profile.iroh === undefined) return false;
+  return yield* upgradeRelayTransport(
+    { address: profile.httpBaseUrl, origin: prepared.httpBaseUrl },
+    profile.relayUrl,
+    profile.directTunnelUrls ?? [],
+    profile.iroh,
+  ).pipe(Effect.orElseSucceed(() => false));
+});
 
 type CheckRoute = (route: ConnectionRoute) => Effect.Effect<RouteCheck, never, Scope.Scope>;
 /** Resolves once the route's session is open; the driver then waits for its first snapshot. */
@@ -536,6 +560,7 @@ export const make = Effect.gen(function* () {
     }),
     preflight,
     checkHost,
+    upgradeTransport: upgradeRouteTransport,
   });
 });
 

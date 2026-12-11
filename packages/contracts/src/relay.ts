@@ -218,6 +218,8 @@ export const RelayCompanionRequest = Schema.Struct({
   iroh: Schema.optionalKey(IrohRoute),
   /** A new connection is about to open, so a doorway that can change transport chooses again. */
   connecting: Schema.optionalKey(Schema.Boolean),
+  /** The host just said it answers on the new transport, so a doorway on the legacy one tries it again. */
+  upgrading: Schema.optionalKey(Schema.Boolean),
 });
 
 export const RelayCompanionReply = Schema.Struct({
