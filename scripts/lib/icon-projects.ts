@@ -7,9 +7,8 @@ import { ICON_CHANNELS, type IconChannel, type StudioIconRender } from "./studio
 
 /** The rendered layers' file names inside a project's `Assets`, bottom to top. */
 export const ICON_LAYERS = {
-  housing: "01-Housing.png",
-  screen: "02-Screen.png",
-  bezel: "03-Bezel.png",
+  matrix: "01-Matrix.png",
+  bolt: "02-Bolt.png",
 } as const;
 
 const PROJECTS = {
@@ -44,11 +43,10 @@ export const generateIconProjects = Effect.fn("generateIconProjects")(function* 
   const files = new Map<string, Buffer>();
   for (const channel of ICON_CHANNELS) {
     const project = PROJECTS[channel];
-    const { housing, screen, bezel } = renders[channel];
+    const { matrix, bolt } = renders[channel];
     files.set(path.join(project, ICON_DOCUMENT), document);
-    files.set(path.join(project, "Assets", ICON_LAYERS.housing), housing);
-    files.set(path.join(project, "Assets", ICON_LAYERS.screen), screen);
-    files.set(path.join(project, "Assets", ICON_LAYERS.bezel), bezel);
+    files.set(path.join(project, "Assets", ICON_LAYERS.matrix), matrix);
+    files.set(path.join(project, "Assets", ICON_LAYERS.bolt), bolt);
   }
   const obsolete: Array<string> = [];
   for (const project of Object.values(PROJECTS)) {

@@ -20,17 +20,17 @@ const ICON_LAYER_SIZE = 1024;
 export const SCREEN_ART_SIZE = 1536;
 
 export interface StudioIconRender {
-  readonly housing: Buffer;
-  readonly screen: Buffer;
-  readonly bezel: Buffer;
+  /** The unlit LED matrix with the bolt's glow. */
+  readonly matrix: Buffer;
+  /** The bolt's LEDs alone, drawn as glass. */
+  readonly bolt: Buffer;
   /** The screen alone, `SCREEN_ART_SIZE` square, with the bolt centred. */
   readonly screenArt: Buffer;
 }
 
 const RenderedChannel = Schema.Struct({
-  housing: Schema.String,
-  screen: Schema.String,
-  bezel: Schema.String,
+  matrix: Schema.String,
+  bolt: Schema.String,
   screenArt: Schema.String,
 });
 const decodeRendered = Schema.decodeUnknownEffect(
@@ -44,13 +44,14 @@ const LedLayout = Schema.Struct({
   pitchY: Schema.Number,
 });
 const decodeLaunchArt = Schema.decodeUnknownEffect(
-  Schema.Struct({ unlitScreen: Schema.String, leds: LedLayout }),
+  Schema.Struct({ unlitMatrix: Schema.String, unlitBolt: Schema.String, leds: LedLayout }),
 );
 
 /** What the desktop app's launch animation is made from, shared by every channel. */
 export interface LaunchIconArt {
-  /** The screen layer with every LED off, `ICON_LAYER_SIZE` square. */
-  readonly unlitScreen: Buffer;
+  /** The icon's layers with every LED off, `ICON_LAYER_SIZE` square. */
+  readonly unlitMatrix: Buffer;
+  readonly unlitBolt: Buffer;
   /** Where the bolt's first LED and the step to its neighbours fall, as fractions of a layer. */
   readonly leds: typeof LedLayout.Type;
 }
@@ -60,7 +61,7 @@ export class StudioIconRenderError extends Schema.TaggedError<StudioIconRenderEr
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to render the app icon from the studio's bolt computer.";
+    return "Failed to render the app icon from the studio's bolt.";
   }
 }
 
@@ -81,13 +82,12 @@ const fromDataUrl = (url: string) =>
 
 const toBuffers = (images: typeof RenderedChannel.Type) =>
   Effect.all({
-    housing: fromDataUrl(images.housing),
-    screen: fromDataUrl(images.screen),
-    bezel: fromDataUrl(images.bezel),
+    matrix: fromDataUrl(images.matrix),
+    bolt: fromDataUrl(images.bolt),
     screenArt: fromDataUrl(images.screenArt),
   });
 
-/** The studio's bolt computer, drawn in headless Chromium as each channel's icon artwork. */
+/** The studio's bolt, drawn in headless Chromium as each channel's icon artwork. */
 export const renderStudioIcons = Effect.fn("renderStudioIcons")(function* (repositoryRoot: string) {
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -139,7 +139,8 @@ export const renderStudioIcons = Effect.fn("renderStudioIcons")(function* (repos
       dev: toBuffers(rendered.dev),
     }),
     launch: {
-      unlitScreen: yield* fromDataUrl(launch.unlitScreen),
+      unlitMatrix: yield* fromDataUrl(launch.unlitMatrix),
+      unlitBolt: yield* fromDataUrl(launch.unlitBolt),
       leds: launch.leds,
     } satisfies LaunchIconArt,
   };

@@ -1,8 +1,8 @@
 # Brand icons
 
-The app icon is the bolt computer from the marketing site's [studio](https://supaterm.com/studio), drawn head-on. Its shape, materials and lighting live in `apps/marketing/src/lib/boltComputer`, and each channel's phosphor colour is `ICON_PHOSPHORS` in `icon.ts`: yellow for Latest, magenta for Nightly and cyan for Development. Change the model there, then run `vp run icons:export` from the repository root.
+The app icon is the bolt from the marketing site's [studio](https://supaterm.com/studio) on its LED matrix, without the computer around it. The LEDs and their lighting live in `apps/marketing/src/lib/boltComputer`, and `icon.ts` lays out the icon and sets each channel's phosphor colour in `ICON_PHOSPHORS`: yellow for Latest, magenta for Nightly and cyan for Development. Change them there, then run `vp run icons:export` from the repository root.
 
-The export draws the computer in headless Chromium as three Icon Composer layers per channel (housing, screen and bezel) and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
+The export draws the matrix in headless Chromium as two Icon Composer layers per channel, the unlit matrix with the bolt's glow and the bolt's LEDs as a glass layer above it, and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
 
 The same command regenerates every tracked icon: macOS, iOS, Android, Linux, Windows, web, marketing, and the icons embedded in installer and store artwork. Run `vp run icons:check` to detect stale outputs without modifying files.
 
@@ -16,4 +16,4 @@ macOS release packaging and the local desktop launcher compile the generated Ico
 
 iOS uses the generated layered projects for native appearances. Other surfaces use static default renditions.
 
-Android uses the computer's screen alone: the LED matrix fills the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.
+Android has no layered icons, so it uses a flat render of a finer matrix: the LEDs fill the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.

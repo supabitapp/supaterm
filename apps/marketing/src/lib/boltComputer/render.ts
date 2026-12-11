@@ -12,7 +12,7 @@ import {
   newGrid,
   type Bakes,
 } from "./bakes";
-import { FACES, boltCell, drawSparkles, tear, type BoltComputerState, type Grid } from "./faces";
+import { FACES, drawSparkles, tear, type BoltComputerState, type Grid } from "./faces";
 import {
   BEVEL,
   DEPTH,
@@ -221,10 +221,24 @@ export class LedPainter {
     y0: number,
     led: RGB,
   ) {
+    this.paintBloom(ctx, grid, pitch, x0, y0, led);
+    this.paintCells(ctx, grid, pitch, x0, y0, led);
+  }
+
+  /**
+   * The matrix at one pixel per LED, scaled up smooth. The cells go over it so they keep the
+   * phosphor's colour instead of washing to white, and it stays faint so the gaps between LEDs
+   * read as dark.
+   */
+  private paintBloom(
+    ctx: CanvasRenderingContext2D,
+    grid: Grid,
+    pitch: number,
+    x0: number,
+    y0: number,
+    led: RGB,
+  ) {
     const { cols, rows, v: g } = grid;
-    // Bloom first: the matrix at one pixel per LED, scaled up smooth. The cells
-    // go over it so they keep the phosphor's colour instead of washing to white,
-    // and it stays faint so the gaps between LEDs read as dark.
     const tiny = context2d(this.tiny);
     const d = this.image.data;
     for (let i = 0; i < cols * rows; i++) {
@@ -245,8 +259,20 @@ export class LedPainter {
     ctx.globalAlpha = 0.3;
     ctx.drawImage(this.tinyHalf, x0 - pitch, y0 - pitch, (cols + 2) * pitch, (rows + 2) * pitch);
     ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+
+  /** Each lit LED's lens in the phosphor's colour, with a hot centre a step toward white. */
+  paintCells(
+    ctx: CanvasRenderingContext2D,
+    grid: Grid,
+    pitch: number,
+    x0: number,
+    y0: number,
+    led: RGB,
+  ) {
+    const { cols, rows, v: g } = grid;
     const color = rgb(led);
-    // Each LED's hot centre, a step toward white.
     const core = rgb(mix(led, [255, 255, 255], 0.45));
     const cell = pitch * 0.84;
     const off = (pitch - cell) / 2;
@@ -267,14 +293,6 @@ export class LedPainter {
     ctx.globalAlpha = 1;
   }
 }
-
-export interface IconLayers {
-  readonly housing: HTMLCanvasElement;
-  readonly screen: HTMLCanvasElement;
-  readonly bezel: HTMLCanvasElement;
-}
-
-const FRONT_POSE: Pose = { yaw: 0, pitch: 0, roll: 0, lift: 0, sx: 1, sy: 1 };
 
 /** Everything that depends on the drawn size. */
 interface Sized {
@@ -309,65 +327,6 @@ export class BoltComputerRenderer {
       canvas.height = h;
     }
     this.draw(context2d(canvas), frame, dpr, sim?.pose ?? restPose(look.state), sim, look);
-  }
-
-  /**
-   * The still front view as the app icon's layers, bottom to top, each `size` px square with the
-   * housing's outline touching its edges.
-   */
-  paintIconLayers(size: number, look: Look): IconLayers {
-    const { view, sized } = this.iconView(size);
-    const layer = (paint: (ctx: CanvasRenderingContext2D) => void) => {
-      const canvas = makeCanvas(size, size);
-      paint(context2d(canvas));
-      return canvas;
-    };
-    this.drawScreen(sized, this.compose(null, look.state), ledColor(null, look));
-    return {
-      housing: layer((ctx) => this.drawHousing(ctx, view, 1, look.shell)),
-      screen: layer((ctx) => drawGlass(ctx, view, FRONT_POSE, sized)),
-      bezel: layer((ctx) => this.drawBezel(ctx, view, sized, look)),
-    };
-  }
-
-  /** The icon's screen layer with every LED off. */
-  paintIconUnlitScreen(size: number): HTMLCanvasElement {
-    const { view, sized } = this.iconView(size);
-    this.grid.v.fill(0);
-    this.drawScreen(sized, this.grid, [0, 0, 0]);
-    const canvas = makeCanvas(size, size);
-    drawGlass(context2d(canvas), view, FRONT_POSE, sized);
-    return canvas;
-  }
-
-  /** Where the middle of the bolt's LED at `column`, `row` falls on the icon's layers, in px. */
-  iconLedCenter(size: number, column: number, row: number): readonly [number, number] {
-    const { view, sized } = this.iconView(size);
-    const [gx, gy] = boltCell(this.grid, column, row);
-    // drawGlass stretches the screen canvas over SCREEN, centred on the screen hole.
-    const x =
-      -SCREEN.hx + ((sized.x0 + (gx + 0.5) * sized.pitch) / sized.screen.width) * 2 * SCREEN.hx;
-    const y =
-      SCREEN_HOLE.cy -
-      SCREEN.hy +
-      ((sized.y0 + (gy + 0.5) * sized.pitch) / sized.screen.height) * 2 * SCREEN.hy;
-    const [px, py] = view.project(x, y, FRONT_Z - RECESS);
-    return [px, py];
-  }
-
-  /** The still front view with the housing's outline touching the edges of a `size` px square. */
-  private iconView(size: number) {
-    const frame: Frame = {
-      box: size,
-      padTop: 0,
-      padBottom: 0,
-      padSide: 0,
-      unit: size / (2 * Math.max(OUTER.hx, OUTER.hy)),
-      cx: size / 2,
-      cy: size / 2,
-    };
-    const view = viewFor(frame, 1, FRONT_POSE);
-    return { view, sized: this.prepare(view.U) };
   }
 
   /** The controls bake only follows the size the other textures were baked at, and their colour. */
