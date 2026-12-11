@@ -73,7 +73,7 @@ const irohPorts = new aws.lightsail.InstancePublicPorts(
 const irohConverge = new command.local.Command(
   "iroh-converge",
   {
-    create: "./scripts/converge.sh apply",
+    create: "../scripts/converge.sh apply",
     environment: { IROH_INSTANCE: iroh.name, AWS_REGION: aws.config.requireRegion() },
     triggers: [boxHash()],
   },
