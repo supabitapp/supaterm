@@ -184,15 +184,18 @@ jobs:
       - name: Expose foldable simulator controls
         run: echo "AGENT_DEVICE_PATH=$PWD/scripts/node_modules/.bin/agent-device" >> "$GITHUB_ENV"
 
-      # A fresh macOS VM is still mounting its simulator runtime images; booting
+      # A fresh macOS VM is still mounting its iOS runtime images; booting
       # before they settle loses the runtime and CoreSimulatorService mid-boot.
-      - name: Wait for simulator runtimes
+      - name: Wait for iOS simulator runtimes
+        shell: bash
         run: |
           for _ in $(seq 60); do
-            if xcrun simctl runtime list -j | jq -e 'length > 0 and all(.[]; .state == "Ready")' > /dev/null; then
+            pending="$(xcrun simctl runtime list -j | jq -r '.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator" and .state != "Ready") | "\(.version) \(.state)"')"
+            if [ -z "$pending" ]; then
               xcrun simctl runtime list
               exit 0
             fi
+            echo "$(date -u +%H:%M:%S) waiting on: $pending"
             sleep 5
           done
           xcrun simctl runtime list
