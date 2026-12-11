@@ -69,7 +69,7 @@ export class Device {
   readonly pose: Pose;
   readonly session: string;
   private readonly directory: string;
-  private readonly env: NodeJS.ProcessEnv;
+  readonly env: NodeJS.ProcessEnv;
   private id = "";
   private emulator: NodeChildProcess.ChildProcess | null = null;
   private closed = false;
@@ -94,6 +94,10 @@ export class Device {
       this.session,
       "runner.log",
     );
+  }
+
+  get udid() {
+    return this.id;
   }
 
   static async create(pose: Pose, root: string, directory: string) {
