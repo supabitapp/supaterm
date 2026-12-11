@@ -216,22 +216,25 @@ export async function runJourney(
         NodePath.join(directory, "open-thread-lag.png"),
       )
     : null;
+  // The thread can still be animating in when the composer first appears.
+  await device.agent(["wait", "stable", "1000", "30000"]);
+  const settled = await device.snapshot();
   await capture(
     "thread",
-    thread,
+    settled,
     [
       check(
         "composer inside the screen",
-        inside(composer(thread)?.rect, thread),
-        describeRect(composer(thread)?.rect),
+        inside(composer(settled)?.rect, settled),
+        describeRect(composer(settled)?.rect),
       ),
-      ...(phone ? [check("back button visible", backButton(thread) !== undefined, "back")] : []),
+      ...(phone ? [check("back button visible", backButton(settled) !== undefined, "back")] : []),
       ...(bottomTabs
         ? [
             check(
               "tab bar hidden",
-              tabBarRect(thread) === undefined,
-              describeRect(tabBarRect(thread)),
+              tabBarRect(settled) === undefined,
+              describeRect(tabBarRect(settled)),
             ),
           ]
         : []),
@@ -287,7 +290,11 @@ export async function runJourney(
       `composer ${describeRect(composer(typing)?.rect)}, keyboard ${describeRect(keyboardRect(typing))}`,
     ),
   ]);
-  await device.agent(["keyboard", "dismiss"]).catch(() => undefined);
+  // iOS refuses `keyboard dismiss` while a docked iPad keyboard is up; its Hide keyboard key works.
+  await device.agent(["keyboard", "dismiss"]).catch(async () => {
+    const hide = findLabel(await device.snapshot(), /^Hide keyboard$/);
+    if (hide) await tap(hide, "hide keyboard");
+  });
   await delay(800);
 
   if (pushed) {

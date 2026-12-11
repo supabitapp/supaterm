@@ -38,6 +38,7 @@ artifacts/app-store/screenshots/
 artifacts/app-store/fastlane/
 scripts/.e2e/
 artifacts/mobile-e2e/
+artifacts/mobile-behavior/
 apps/mobile/vendor/bundle/
 apps/mobile/.bundle/
 apps/mobile/fastlane/report.xml
