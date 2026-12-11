@@ -46,6 +46,8 @@ it.effect("parks automatic pull until activation without delaying command readin
     const commitTrial = yield* Deferred.make<void>();
     const statusCalled = yield* Deferred.make<string>();
     const statusInterrupted = yield* Deferred.make<void>();
+    const pairingEndpointsReady = yield* Deferred.make<void>();
+    const pairingEndpointsWaiting = yield* Deferred.make<void>();
     const pairingIssued = yield* Deferred.make<void>();
     const cwd = "/auto-pull-project";
     const updatedAt = "2026-01-01T00:00:00.000Z";
@@ -99,6 +101,8 @@ it.effect("parks automatic pull until activation without delaying command readin
         devAllowedOrigins: [],
         desktopBootstrapToken: undefined,
         logWebSocketEvents: false,
+        tailscaleServeEnabled: false,
+        tailscaleServePort: 443,
         mode: "web",
         cwd,
         host: "localhost",
@@ -185,12 +189,18 @@ it.effect("parks automatic pull until activation without delaying command readin
       yield* Deferred.await(activation);
       expect(yield* Deferred.await(statusCalled)).toBe(cwd);
       yield* startup.awaitCommandReady;
+      yield* Deferred.await(pairingEndpointsWaiting);
+      expect(yield* Deferred.isDone(pairingIssued)).toBe(false);
+      yield* Deferred.succeed(pairingEndpointsReady, undefined);
       yield* Deferred.await(pairingIssued);
     }).pipe(
       Effect.provide(
         ServerRuntimeStartup.layerWithOptions({
           activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
           awaitAuxiliaryParked: Effect.void,
+          awaitPairingEndpoints: Deferred.succeed(pairingEndpointsWaiting, undefined).pipe(
+            Effect.andThen(Deferred.await(pairingEndpointsReady)),
+          ),
         }).pipe(Layer.provide(dependencies)),
       ),
       Effect.provideService(ServerActivation, Deferred.await(activation)),

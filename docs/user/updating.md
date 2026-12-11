@@ -37,7 +37,7 @@ In the desktop app, change **Settings → About → Update track** to switch con
 | **Copy relaunch command** | Stop an `npx` server and relaunch it with the copied command and your usual options.                                         |
 | Update the desktop app    | Shown when only the desktop app on that machine can update the server.                                                       |
 
-On the host itself, run `supaterm update <version>`, then `supaterm service restart` if you declined the restart prompt. Each server checks releases through its own npm, Homebrew, or pnpm, using that machine's registry and proxy settings.
+On the host itself, run `supaterm update <version>`, then `supaterm service restart` if you declined the restart prompt. Restart a server you started by hand with your usual options, such as `--host` or `--tailscale-serve`. Each server checks releases through its own npm, Homebrew, or pnpm, using that machine's registry and proxy settings.
 
 ## Update providers
 

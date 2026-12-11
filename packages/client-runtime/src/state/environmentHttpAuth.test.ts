@@ -11,6 +11,7 @@ import {
   OrchestrationV2ThreadTranscript,
   type OrchestrationV2ThreadHistoryPage,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -38,6 +39,7 @@ import {
   executeAuthenticatedEnvironmentHttpRequest,
   withOrchestrationProtocolHeader,
 } from "./environmentHttpAuth.ts";
+import { fetchEnvironmentPairingWords } from "./auth.ts";
 import { fetchEnvironmentSessionState } from "./session.ts";
 import { fetchEnvironmentShellSnapshot } from "./shellSnapshotHttp.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
@@ -251,6 +253,42 @@ describe("authenticated environment HTTP requests", () => {
         if (loader.name === "older thread history") {
           expect(url.searchParams.get("cursor")).toBe("older-page");
         }
+      }),
+  );
+
+  it.effect(
+    "asks for pairing words with the chosen access and returns the host's refusal as it gave it",
+    () =>
+      Effect.gen(function* () {
+        const payload = { label: "Phone", scopes: ["orchestration:read"] } as const;
+        const granted = makeHarness(() =>
+          Response.json({
+            id: "pairing-link",
+            words: "amber-lake-fern-moss",
+            expiresAt: "2036-04-07T00:05:00.000Z",
+          }),
+        );
+        const words = yield* fetchEnvironmentPairingWords({ ...granted.input, payload }).pipe(
+          Effect.provide(granted.layerHttp),
+        );
+        expect(words).toMatchObject({ id: "pairing-link", words: "amber-lake-fern-moss" });
+        expect(DateTime.formatIso(words.expiresAt)).toBe("2036-04-07T00:05:00.000Z");
+        const call = granted.calls[0]!;
+        expect([new URL(call.url).pathname, call.init.method]).toEqual([
+          "/api/relay/pairing-words",
+          "POST",
+        ]);
+        expect(JSON.parse(new TextDecoder().decode(call.init.body as Uint8Array))).toEqual(payload);
+
+        const refused = makeHarness(() =>
+          Response.json({ _tag: "RelayPreparationError", reason: "off" }, { status: 503 }),
+        );
+        expect(
+          yield* fetchEnvironmentPairingWords({ ...refused.input, payload }).pipe(
+            Effect.provide(refused.layerHttp),
+            Effect.flip,
+          ),
+        ).toMatchObject({ _tag: "RelayPreparationError", reason: "off" });
       }),
   );
 

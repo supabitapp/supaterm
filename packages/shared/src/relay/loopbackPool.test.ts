@@ -1,6 +1,6 @@
+import type { IrohRoute } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { createLoopbackRelayPool, type LoopbackRelay } from "./loopbackPool.ts";
-import type { TunnelVia } from "./tunnel.ts";
+import { createLoopbackRelayPool, type LoopbackRelay, type RelayVia } from "./loopbackPool.ts";
 
 const address = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt`;
 const otherAddress = `https://${"c".repeat(32)}.${"d".repeat(32)}.relay.supaterm.alt`;
@@ -129,8 +129,8 @@ it("updates direct candidates for the next dial without reopening the endpoint",
 });
 
 it("publishes each address's transport until its endpoint closes", async () => {
-  const reports = new Map<string, (via: TunnelVia | undefined) => void>();
-  const published: Array<[string, TunnelVia | undefined]> = [];
+  const reports = new Map<string, (via: RelayVia | undefined) => void>();
+  const published: Array<[string, RelayVia | undefined]> = [];
   const pool = createLoopbackRelayPool({
     limit: 4,
     open: async (identity, _relayUrl, _directUrls, report) => {
@@ -164,4 +164,59 @@ it("publishes each address's transport until its endpoint closes", async () => {
     await pool.dispose();
   }
   expect(published.at(-1)).toEqual([otherAddress, undefined]);
+});
+
+it("keeps one doorway per relay list for the new transport, and only a new connection re-chooses it", async () => {
+  const irohA = ["https://iroh-a.example/"] as const;
+  const irohB = ["https://iroh-a.example/", "https://iroh-b.example/"] as const;
+  const doorways: Array<{
+    relayUrls: ReadonlyArray<string> | undefined;
+    addrs: () => unknown;
+    refreshed: number;
+  }> = [];
+  const pool = createLoopbackRelayPool({
+    limit: 4,
+    open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
+      const doorway = {
+        relayUrls: iroh()?.relayUrls,
+        addrs: () => iroh()?.directAddrs,
+        refreshed: 0,
+      };
+      const index = doorways.push(doorway);
+      return {
+        get origin() {
+          return `http://127.0.0.1:${40000 + index}/${doorway.refreshed}`;
+        },
+        ...(doorway.relayUrls === undefined
+          ? {}
+          : {
+              refresh: async () => {
+                doorway.refreshed++;
+              },
+            }),
+        close: async () => {},
+      };
+    },
+  });
+  const acquire = (iroh?: IrohRoute, connecting = false) =>
+    pool.acquire(address, "tab", relayA, undefined, undefined, { iroh, connecting });
+  try {
+    const legacy = await acquire();
+    const marked = await acquire({ relayUrls: irohA });
+    expect(marked).not.toBe(legacy);
+    const moved = { relayUrls: irohA, directAddrs: ["10.0.0.2:3773"] };
+    expect(await acquire(moved)).toBe(marked);
+    expect(await acquire({ relayUrls: irohB })).not.toBe(marked);
+    expect(await acquire(undefined, true)).toBe(legacy);
+    expect(await acquire(moved, true)).toBe("http://127.0.0.1:40002/1");
+    expect(
+      doorways.map(({ relayUrls, addrs, refreshed }) => [relayUrls, addrs(), refreshed]),
+    ).toEqual([
+      [undefined, undefined, 0],
+      [irohA, moved.directAddrs, 1],
+      [irohB, undefined, 0],
+    ]);
+  } finally {
+    await pool.dispose();
+  }
 });

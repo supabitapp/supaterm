@@ -30,10 +30,8 @@ const EXTRA_OWNERS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
   [/^scripts\/lib\//, ["@supaterm/desktop", "@supaterm/mobile", "@supaterm/web", "supaterm"]],
   [/^native\/browser-secret\//, ["@supaterm/desktop"]],
   [/^native\/libghostty-vt\//, ["@supaterm/web", "@supaterm/mobile"]],
-  // The server runs the source checkout's build; scripts/dev-runner.test.ts reads its sources.
-  [/^native\/tailnet\//, ["supaterm", "@supaterm/scripts"]],
 ];
-const RUST = /^native\/resource-monitor\//;
+const RUST = /^native\/(resource-monitor|iroh)\//;
 
 // Tests that read another package's files without declaring it. The scripts
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,

@@ -7,13 +7,16 @@ Drive Supaterm from your phone, a browser, or another desktop app while your age
 The Encrypted Relay is the recommended way to connect: it reaches your devices across networks without opening a port on the host, and it is on by default.
 
 - **Desktop host**: Open **Settings → Sharing & access** and create a pairing link. The app waits until the relay is ready before the link is available. Quitting the desktop app stops its local server, so use the [background service](./background-service.md) for unattended access.
-- **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code and pairing link. Pass `--no-relay` to pair directly or `--tailscale` to pair through [built-in Tailscale](#built-in-tailscale). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
+- **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code and pairing link. Pass `--no-relay` to pair directly or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
 - **Other devices**: Paste the link into **Add environment** in another desktop or mobile app, or scan it with the mobile app. Clients show a relay connection by a three-word name, such as `amber-falcon-river`, and the host's **Sharing & access** shows the same name.
+- **Pairing words**: To pair without copying a link, choose **Add device**, then **Get pairing words** in the host's **Settings → Sharing & access**, or run `supaterm pair --words` on the host. On the other device, open **Add environment** and type the four words where the pairing link goes in the desktop app, or choose **Pairing words** in the mobile app. The words last five minutes, work once, and grant what a pairing link created the same way would. A browser cannot use them.
 - **Browser**: Install the [Supaterm command line](./install.md) on the computer running the browser and run `supaterm relay-client`. Open the local URL it prints, paste the relay pairing link, and keep the companion running while you work. It serves the browser client without starting agents on that computer.
 
-The host and client encrypt the connection end to end; the relay only forwards encrypted bytes. When the host has **Network access** on and both devices share a network or tailnet, a relay pairing connects directly over the same encrypted connection and skips the relay. A relay pairing never uses plain HTTP.
+The host and client encrypt the connection end to end; the relay only forwards encrypted bytes. A relay pairing skips the relay and connects to the host directly, over the same encrypted connection, whenever the two devices can reach each other: on a shared network, on a tailnet both have joined, or across the internet when both networks allow it. **Network access** can stay off for this. A phone on the same Wi-Fi as the host connects directly only when Supaterm has the phone's local network permission; without it the connection stays on the slower relay. A relay pairing never uses plain HTTP.
 
-If the relay is off, turn it on in **Sharing & access** or run `supaterm settings set publicRelayEnabled true`. Use `supaterm settings set publicRelayUrl <relay-url>` to use your own `ws://` or `wss://` relay. A [managed policy](./managed-policy.md) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
+To connect directly, the host tells a connecting device its network addresses before that device signs in. Anyone with one of the host's relay pairing links, even a used one, can learn those addresses, but cannot sign in or read anything else. Turn **Encrypted Relay** off if the host's addresses must stay private.
+
+If the relay is off, turn it on in **Sharing & access** or run `supaterm settings set publicRelayEnabled true`. Use `supaterm settings set publicRelayUrl <relay-url>` to use your own `ws://` or `wss://` relay. A host on its own relay uses only that relay until you also run an iroh relay and set `irohRelayUrls` to its `https://` address. List several separated by commas; paired devices find the host on any of them, so it stays reachable while one is down. A [managed policy](./managed-policy.md#clients-and-the-encrypted-relay) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
 
 ## Add a connection from a terminal
 
@@ -45,17 +48,15 @@ A saved machine can keep several routes, such as LAN, Tailscale, a public URL, S
 
 On web and desktop, open the machine's routes in **Settings → Environments** to add (**Add route**), reorder, or remove them. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason, and one whose machine refused this device is marked **Sign-in refused**; pair that address again with **Add route**. **Permissions** next to **Routes** (**Your permissions** on mobile) shows what the route in use can do.
 
-### Built-in Tailscale
+### Tailscale HTTPS
 
-Supaterm can join your tailnet itself, so the host does not need the Tailscale app. It appears as its own device, named `supaterm-<machine>` by default.
+Supaterm can ask the Tailscale app on the host to serve it over HTTPS on your tailnet. Install Tailscale and sign in on the host and on the device you connect from. A relay pairing already connects directly over your tailnet when both devices have joined it, so Tailscale HTTPS is for browsers and for pairing without the relay.
 
-1. Open **Settings → Sharing & access → Built-in Tailscale**, check **Machine name**, and turn on **Serve over Tailscale**.
-2. Choose **Sign in…** and sign in with the account the machine should belong to. Approve the device in the Tailscale admin console if your tailnet requires it.
-3. On the other device, sign in to the Tailscale app, then pair as usual. The **Address** row shows the machine's address.
+- **Desktop host**: Enable **Settings → Sharing & access → Tailscale HTTPS**. **Network access** can stay off. Turn it off there to remove the route. When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
+- **CLI host**: Start the server with `supaterm serve --tailscale-serve`, or run `supaterm pair --tailscale` for a server that is already running. The link uses an address such as `https://machine.tailnet.ts.net/`. The route `pair --tailscale` adds persists across restarts; remove it with `tailscale serve --https=443 --set-path=/ off`. If port 443 is taken, choose another with `--tailscale-serve-port`.
+- **Requirements**: Your tailnet needs [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). On Linux, a non-root user needs Tailscale's [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission). Without them, Supaterm still starts but cannot add the HTTPS route.
 
-**Limit access to your Tailscale account** is on by default. Turn it off to let your tailnet's access rules decide, or add other logins to `tailnet.allowedLogins` in the server's `settings.json`. HTTPS needs [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates), which publish the machine's name in public certificate logs; without them, apps paired through the relay can still connect directly, but browsers cannot. Tailscale signs a machine out when its key expires (every 180 days by default); choose **Turn off key expiry in Tailscale** to fix that as a tailnet admin.
-
-From a terminal, use `supaterm tailscale on --hostname studio`, `supaterm tailscale login`, and `supaterm tailscale status`. For your own control server, such as Headscale, run `supaterm tailscale on --control-url <url>`.
+Built-in Tailscale, which joined the tailnet without the Tailscale app, is gone. Use Tailscale HTTPS instead, and remove the old `supaterm-<machine>` device from the Machines page of the Tailscale admin console.
 
 ### Balance new threads across machines
 

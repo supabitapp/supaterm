@@ -7,7 +7,7 @@ Connect agents that Supaterm did not start, such as Claude Code or Codex in your
 In **Settings → Sharing & access**, choose **Use in another app (MCP)** under **Authorized clients**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
 
 - **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Sharing & access** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Environments** and choose **Copy MCP URL**.
-- **Agents on your own computers** can use `localhost` on the host or any `https` address, such as [built-in Tailscale](./remote-access.md#built-in-tailscale). Sign-in only completes over `https` or `localhost`; a plain-`http` LAN or Tailscale address lets an agent find the environment but not sign in.
+- **Agents on your own computers** can use `localhost` on the host or any `https` address, such as [Tailscale HTTPS](./remote-access.md#tailscale-https). Sign-in only completes over `https` or `localhost`; a plain-`http` LAN or Tailscale address lets an agent find the environment but not sign in.
 - **Hosted agents** such as ChatGPT must reach the environment from the internet, through an HTTPS address exposed by your host or a reverse proxy.
 - To reach your other machines through the same connection, [link them](./remote-access.md#link-another-environment). A call forwarded over a link keeps the lower of the app's level and the link's.
 

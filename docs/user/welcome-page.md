@@ -4,7 +4,7 @@ The Welcome page opens on a new installation to help you set up an agent, import
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
-- In a browser with no computer connected yet, the page first asks for a pairing link. On the computer with your code, start Supaterm or run `supaterm serve`, turn on [built-in Tailscale](./remote-access.md#built-in-tailscale) with `supaterm tailscale on` and `supaterm tailscale login`, then run `supaterm pair --tailscale` and paste the link. Add more computers later in **Settings → Environments**.
+- When no computer is connected yet, as in a browser, the page first asks for a pairing link. On the computer with your code, start Supaterm or run `supaterm serve`, then run `supaterm pair --tailscale` and paste the link. `--tailscale` sets up an HTTPS address through the Tailscale app on that computer; see [Tailscale HTTPS](./remote-access.md#tailscale-https). In the desktop app, you can type the host's four [pairing words](./remote-access.md#pair-through-the-encrypted-relay) there instead. Add more computers later in **Settings → Environments**.
 - If Supaterm cannot confirm the workspace during startup, it shows **Still connecting**; select **Reload** to try again. If it cannot read your saved settings, it shows **Could not read settings** and never replaces them with defaults.
 
 ## Agents

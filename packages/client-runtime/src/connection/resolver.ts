@@ -154,6 +154,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       profile.httpBaseUrl,
       profile.relayUrl,
       profile.directTunnelUrls ?? [],
+      profile.iroh ?? null,
     );
     const authorized = yield* remote.authorizeBearer({
       expectedEnvironmentId: target.environmentId,

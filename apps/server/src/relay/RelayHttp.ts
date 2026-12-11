@@ -1,7 +1,14 @@
 import { AuthAccessWriteScope, EnvironmentHttpApi } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import { requireEnvironmentScope } from "../auth/http.ts";
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import {
+  failEnvironmentInternal,
+  failManagedPolicyRefused,
+  requireEnvironmentScope,
+  requirePairingDelegation,
+} from "../auth/http.ts";
+import * as PairingWords from "./PairingWords.ts";
 import * as RelayAccess from "./RelayAccess.ts";
 
 export const layer = HttpApiBuilder.group(
@@ -9,8 +16,23 @@ export const layer = HttpApiBuilder.group(
   "relay",
   Effect.fnUntraced(function* (handlers) {
     const relay = yield* RelayAccess.RelayAccess;
-    return handlers.handle("prepare", () =>
-      requireEnvironmentScope(AuthAccessWriteScope).pipe(Effect.andThen(relay.prepare)),
-    );
+    const words = yield* PairingWords.PairingWords;
+    return handlers
+      .handle("prepare", () =>
+        requireEnvironmentScope(AuthAccessWriteScope).pipe(Effect.andThen(relay.prepare)),
+      )
+      .handle("pairingWords", (args) =>
+        requirePairingDelegation(args.payload).pipe(
+          Effect.andThen(words.create(args.payload)),
+          Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
+            failEnvironmentInternal("pairing_credential_issuance_failed", error),
+          ),
+          Effect.catchTags({
+            ManagedPolicyRefusedError: failManagedPolicyRefused,
+            PairingWordsOfferError: (error) =>
+              failEnvironmentInternal("pairing_words_offer_failed", error),
+          }),
+        ),
+      );
   }),
 );

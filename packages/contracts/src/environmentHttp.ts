@@ -66,8 +66,7 @@ import {
 } from "./speech.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
-import { RelayConnectionInfo, RelayPreparationError } from "./relay.ts";
-import { TailnetActionError, TailnetLoginResult, TailnetStatus } from "./tailnet.ts";
+import { RelayConnectionInfo, RelayPairingWords, RelayPreparationError } from "./relay.ts";
 import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_HEADER,
@@ -144,6 +143,7 @@ export const EnvironmentInternalErrorReason = Schema.Literals([
   "access_token_issuance_failed",
   "websocket_ticket_issuance_failed",
   "pairing_credential_issuance_failed",
+  "pairing_words_offer_failed",
   "pairing_links_load_failed",
   "pairing_link_revoke_failed",
   "client_sessions_load_failed",
@@ -811,39 +811,25 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
-class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay").add(
-  HttpApiEndpoint.post("prepare", "/api/relay/prepare", {
-    headers: OptionalBearerHeaders,
-    success: RelayConnectionInfo,
-    error: [RelayPreparationError, EnvironmentScopeRequiredError, EnvironmentInternalError],
-  }).middleware(EnvironmentAuthenticatedAuth),
-) {}
-
-class EnvironmentTailnetHttpApi extends HttpApiGroup.make("tailnet")
+class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay")
   .add(
-    HttpApiEndpoint.get("status", "/api/tailnet/status", {
+    HttpApiEndpoint.post("prepare", "/api/relay/prepare", {
       headers: OptionalBearerHeaders,
-      success: TailnetStatus,
-      error: [EnvironmentScopeRequiredError, EnvironmentInternalError],
+      success: RelayConnectionInfo,
+      error: [RelayPreparationError, EnvironmentScopeRequiredError, EnvironmentInternalError],
     }).middleware(EnvironmentAuthenticatedAuth),
   )
   .add(
-    HttpApiEndpoint.post("login", "/api/tailnet/login", {
+    HttpApiEndpoint.post("pairingWords", "/api/relay/pairing-words", {
       headers: OptionalBearerHeaders,
-      success: TailnetLoginResult,
-      error: [TailnetActionError, EnvironmentScopeRequiredError, EnvironmentInternalError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.post("logout", "/api/tailnet/logout", {
-      headers: OptionalBearerHeaders,
-      error: [TailnetActionError, EnvironmentScopeRequiredError, EnvironmentInternalError],
+      payload: AuthCreatePairingCredentialInput,
+      success: RelayPairingWords,
+      error: [RelayPreparationError, ...EnvironmentPairingCredentialErrors],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentRelayHttpApi)
-  .add(EnvironmentTailnetHttpApi)
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)

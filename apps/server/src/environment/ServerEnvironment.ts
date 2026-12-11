@@ -255,7 +255,6 @@ export const make = Effect.gen(function* () {
       npmReleaseLookup: true,
       secretSourceCheck: true,
       secretProviderConfigChoices: true,
-      tailnet: true,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate

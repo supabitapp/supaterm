@@ -9,6 +9,7 @@ import * as Headers from "effect/http/Headers";
 import * as Layer from "effect/Layer";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SPEECH_STREAM_PATH } from "@supaterm/contracts";
+import { tunnelPeerOfSocket } from "./tunnelPeer.ts";
 
 export class RelayIngress extends Context.Service<
   RelayIngress,
@@ -27,12 +28,13 @@ export const layerFromServer = (server: NodeHttp.Server) =>
     }),
   );
 
-const tunnelTransport = (request: HttpServerRequest.HttpServerRequest) =>
-  request.source instanceof Object &&
-  "socket" in request.source &&
-  request.source.socket instanceof TunnelSocket
-    ? request.source.socket.transport
-    : undefined;
+const tunnelTransport = (request: HttpServerRequest.HttpServerRequest) => {
+  const source = request.source;
+  if (!(source instanceof Object) || !("socket" in source)) return undefined;
+  return source.socket instanceof TunnelSocket
+    ? source.socket.transport
+    : tunnelPeerOfSocket(source.socket)?.transport;
+};
 
 // A linked environment signs in and calls tools here over the same tunnel a client uses.
 const PEER_LINK_PATHS = new Set([

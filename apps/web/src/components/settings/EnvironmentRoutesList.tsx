@@ -26,6 +26,7 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  relayPathIsDirect,
   isLearned,
   pendingRouteOrder,
   usableRoutes,
@@ -188,13 +189,13 @@ function SortableRouteRow({
   const messages = useMessages();
   const id = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
-  const address = connectionRouteAddress(route);
+  const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const address = connectionRouteAddress(route, transport);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route).latencyAtom,
   );
   const latency = unused ? "" : connectionRouteLatencyLabel(measured, messages);
-  const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route));
   const {
     attributes,
     listeners,
@@ -243,7 +244,7 @@ function SortableRouteRow({
               <T>In use</T>
             </span>
           ) : null}
-          {transport === "direct" ? (
+          {relayPathIsDirect(transport) ? (
             <Tooltip>
               <TooltipTrigger
                 render={<span className="text-2xs font-normal text-muted-foreground" />}

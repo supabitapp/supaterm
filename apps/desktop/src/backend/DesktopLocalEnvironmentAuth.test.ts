@@ -34,6 +34,8 @@ const config = {
     host: "127.0.0.1",
     desktopBootstrapToken: "desktop-bootstrap-token",
     desktopBootstrapSecret: "desktop-secret",
+    tailscaleServeEnabled: false,
+    tailscaleServePort: 443,
   },
   httpBaseUrl: new URL("http://127.0.0.1:3773"),
   captureOutput: true,

@@ -240,6 +240,14 @@
   "b6bcd5a674924f68": "Pull Requests",
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Nutzung",
+  "a93be6d0bcad47aa": "Das sind keine Kopplungswörter. Prüfe jedes Wort und versuche es erneut.",
+  "cb023bef342d3eea": "Kein Computer wartet auf diese Wörter. Prüfe sie oder hole dir auf dem anderen Computer neue Wörter.",
+  "ffa42fd7886b93b3": "Diese Wörter wurden bereits verwendet. Hole dir auf dem anderen Computer neue Wörter.",
+  "c6f6d5f8abffa2c1": "Mit diesen Wörtern kann nicht mehr gekoppelt werden. Hole dir auf dem anderen Computer neue Wörter.",
+  "857a376f8b7a0695": "Die Wörter stimmten nicht überein. Hole dir auf dem anderen Computer neue Wörter und versuche es erneut.",
+  "59d1304cd5c9b4e4": "Der andere Computer oder der Dienst, der ihn findet, war nicht erreichbar. Prüfe, ob beide online sind, und versuche es dann erneut.",
+  "401f30c7c49d1cb3": "Die Kopplung mit diesen Wörtern wurde abgebrochen.",
+  "f6fbd8e8fa2d6815": "Diese App konnte nicht mit Wörtern koppeln. Verwende stattdessen einen Kopplungslink.",
   "95b03400bf1e560d": "Warte auf Verbindung",
   "9ec40be10697b223": "Worktree wird eingerichtet…",
   "3d7a303d3e2151e2": "Wird gestartet…",
@@ -3452,95 +3460,6 @@
   "db435cff553147fd": "Versionskontrollaktion wird ausgeführt",
   "958ec4f90d68fdc9": "Die Versionskontrollaktion ist fehlgeschlagen.",
   "826ca2fdfddfd546": [["hook"], " wird ausgeführt..."],
-  "131cefea39903ca5": "Wird für die Tailscale-Adresse verwendet. Bei aktiviertem HTTPS erscheint der Name in öffentlichen Zertifikatsprotokollen.",
-  "43a04a59055341a3": "Jedes Gerät, das die Zugriffsregeln deines Tailnets erlauben, kann sich verbinden.",
-  "b19118ec4c3f2c60": "Nur Geräte, die beim Tailscale-Konto dieses Rechners angemeldet sind, können sich verbinden.",
-  "3cf52c8e953d8282": [
-    "Nur Geräte, die als ",
-    ["login"],
-    " angemeldet sind, können sich verbinden."
-  ],
-  "b5a95f1c73acbe61": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem weiteren Konto angemeldet sind, können sich verbinden.",
-        "other": [
-          "Nur Geräte, die beim Tailscale-Konto dieses Rechners oder einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "b9550b5fe1b66fba": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem weiteren Konto angemeldet sind, können sich verbinden."
-        ],
-        "other": [
-          "Nur Geräte, die als ",
-          ["login"],
-          " oder mit einem von ",
-          ["count"],
-          " weiteren Konten angemeldet sind, können sich verbinden."
-        ]
-      }
-    ]
-  ],
-  "cf956275afde6c26": ["Angemeldet als ", ["login"]],
-  "19b12c745ca2e167": ["Getaggt mit ", ["tags"]],
-  "cc9a6bf28149c4a2": "Anmeldung abgelaufen. Melde dich erneut an.",
-  "168dd7466d9048ef": "Die Anmeldung läuft innerhalb eines Tages ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale.",
-  "d0aa09f6ba580dfc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tag ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ],
-        "other": [
-          "Die Anmeldung läuft in ",
-          ["count"],
-          " Tagen ab. Melde dich erneut an oder deaktiviere den Schlüsselablauf für diesen Rechner in Tailscale."
-        ]
-      }
-    ]
-  ],
-  "7ddfd87b48a11dd8": "HTTPS-Zertifikat wird abgerufen…",
-  "355b026bcf2ce590": "HTTPS-Zertifikate sind für dieses Tailnet deaktiviert.",
-  "c1873780c36e7810": "HTTPS-Zertifikat konnte nicht abgerufen werden.",
-  "a01c4c4fcdde923f": ["HTTPS-Zertifikat konnte nicht abgerufen werden. ", ["error"]],
-  "5d40a856e76af325": "Integriertes Tailscale wird auf diesem System nicht unterstützt.",
-  "252eca8ac1604c4b": "Integriertes Tailscale ist in diesem Build nicht enthalten.",
-  "43453b69cf373ff5": "Die Richtlinie deiner Organisation erlaubt kein integriertes Tailscale.",
-  "484cfded6eec9632": "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App.",
-  "6d5b2fe91abb057f": [
-    "Erreiche diesen Rechner aus deinem Tailnet ohne die Tailscale-App, über den Steuerungsserver unter ",
-    ["url"],
-    "."
-  ],
-  "5dd873ff44e893ff": "Tailscale wird geprüft…",
-  "2972f2817ea47c52": "Verbinde…",
-  "28d35ea546152627": ["Tritt deinem Tailnet als ", ["hostname"], " bei."],
-  "2da10feda785e931": "Nicht angemeldet",
-  "af6dc096a2a499a5": "Melde dich mit dem Tailscale-Konto an, dem dieser Rechner gehören soll.",
-  "d6cc08524015978e": "Wartet auf Genehmigung",
-  "dbe8f510ff99eb6d": "Ein Tailnet-Admin muss diesen Rechner in Tailscale genehmigen.",
-  "af046d049cf42e63": "In Tailscale genehmigen",
-  "411f446b6dc15e5a": "Tailscale gestoppt",
-  "1b6b2b6439898301": [["message"], " Neuer Versuch in Kürze."],
-  "36f396c04444d931": "Bei Tailscale angemeldet",
-  "e11702bf22d5f266": "Schlüsselablauf in Tailscale deaktivieren",
   "693b52d94887fcc3": "Für die Spracheingabe ist Mikrofonzugriff erforderlich. Erlaube den Zugriff in den Browser- oder Systemeinstellungen und versuche es erneut.",
   "32797e6594b78e39": "Die Sprachtranskription wird noch abgeschlossen. Versuche es gleich noch einmal.",
   "e0296e22375fb2af": "Die Sprachtranskription ist für diese Sprache nicht verfügbar.",
@@ -6376,11 +6295,6 @@
   "69154433587763c0": "Keine passenden Aktionen.",
   "90c3a382ecefa0ce": "Keine passenden Befehle, Projekte oder Threads.",
   "55d9530a0a1374e0": ["Einstellungen · ", ["section"]],
-  "a61cc33b8549a7fd": "Die Zwischenablage-API ist beim Kopieren der Tailscale-Adresse nicht verfügbar.",
-  "e592451625185cfe": "Die Tailscale-Adresse konnte nicht in die Zwischenablage kopiert werden.",
-  "66a59fadce04aa07": "Integriertes Tailscale einrichten",
-  "ee3eb9e6a6de2cdb": "Tailscale-Adresse kopieren",
-  "62505d9c7563d2bb": "Integriertes Tailscale deaktivieren",
   "0462710704f77d56": "System",
   "4aba6b8ab9dc0484": "Hell",
   "cfa1cbe98de1978a": "Dunkel",
@@ -7415,11 +7329,6 @@
       "v": "v"
     }
   ],
-  "b1d11d4fe5d91a4f": "Integriertes Tailscale braucht deine Anmeldung",
-  "e06704f85c607daa": [["machine"], " ist nicht in deinem Tailnet, bis du dich anmeldest."],
-  "bcc010f511c1b212": [["machine"], " in Tailscale genehmigen"],
-  "b26f0426e3b5b10b": "Sobald ein Tailnet-Admin zustimmt, können andere Geräte darauf zugreifen.",
-  "4fd503109750d0b8": "Integriertes Tailscale gestoppt",
   "d1b8dfbb0e55b996": "Terminalgröße ändern",
   "4f55be1fe16f685e": "Auf einem anderen Rechner, daher kann der Agent dieses Rechners es nicht lesen. Entferne es oder wechsle zum Senden zurück.",
   "287aa63eb28478c2": "Thread nicht mehr verfügbar",
@@ -12806,36 +12715,33 @@
   "c71e7fb0ff3ce84d": "Verbinde den Computer, an dem du arbeiten möchtest.",
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Koppeln",
+  "c62c93927b4ae035": "Kopplungslink oder Kopplungswörter",
   "840e06ffdd3fa9cf": "Kopplungslink",
+  "0bc77209d53691ba": "Brauchst du einen Kopplungslink oder Kopplungswörter?",
   "2967736a89b0b62a": "Brauchst du einen Kopplungslink?",
   "e4e356c9ab4b3206": "Auf dem Computer mit deinem Code:",
-  "f5f9340a96ecd2ec": [
-    "Starte dort Supaterm oder führe ",
+  "4f5fd40a778ea875": [
+    "Starte dort zuerst Supaterm oder führe ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm serve"
     },
-    " aus, schalte dann integriertes Tailscale mit ",
+    " aus. ",
     {
       "t": "code",
       "i": 2,
-      "c": "supaterm tailscale on"
+      "c": "--tailscale"
     },
-    " ein und melde dich mit ",
+    " richtet über die Tailscale-App auf diesem Computer eine HTTPS-Adresse ein. Weitere Kopplungswege zeigt ",
     {
       "t": "code",
       "i": 3,
-      "c": "supaterm tailscale login"
-    },
-    " an. Weitere Kopplungswege zeigt ",
-    {
-      "t": "code",
-      "i": 4,
       "c": "supaterm pair --help"
     },
     "."
   ],
+  "e554dbd60d960c77": "Wenn du hier stattdessen vier Kopplungswörter eingeben möchtest, öffne dort Einstellungen → Freigabe & Zugriff, wähle „Gerät hinzufügen“ und dann „Kopplungswörter abrufen“. Dafür muss dort das Verschlüsselte Relay eingeschaltet sein.",
   "7f5a37821edc1814": "Erlaubt",
   "86a2917f997a6e61": "Erlauben",
   "7293917d0331ceb3": "Berechtigungen konnten nicht geprüft werden. Wir versuchen es automatisch erneut.",
@@ -15080,6 +14986,7 @@
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "e147ee6a5a38e6cd": "Host",
+  "31d8a3bd25320964": "Füge hier eine vollständige Kopplungs-URL ein, um beide Felder automatisch auszufüllen, oder gib die vier Kopplungswörter ein, die der andere Computer anzeigt.",
   "5e11277c0af743da": "Füge hier eine vollständige Kopplungs-URL ein, um beide Felder automatisch auszufüllen.",
   "5cb52026e1ff75f1": "SSH-Host oder Alias",
   "41f365a84e96f8ec": "Hosts werden geladen…",
@@ -15291,6 +15198,7 @@
   "4fd3808309a9d2a3": "Keine anderen Clients zum Widerrufen",
   "5fd692a22b4f0eca": "Klicke erneut, um alle anderen Clients zu widerrufen. Jeder braucht dann einen neuen Kopplungslink zum erneuten Verbinden.",
   "d15bc134303f23f2": "Standard",
+  "814f90c6276141ed": "Einrichten",
   "568aae4a722512f5": "Erteilte Berechtigungen",
   "95e792b0c8b0121a": "Erstelle einen neuen Link, den du von diesem Client aus teilen kannst.",
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
@@ -15504,33 +15412,6 @@
     },
     " fehlgeschlagen"
   ],
-  "1c01718fc8c3102f": "Gib einen Rechnernamen ein.",
-  "2c502c832301720e": "Verwende bis zu 63 Kleinbuchstaben, Ziffern und Bindestriche, beginnend und endend mit einem Buchstaben oder einer Ziffer.",
-  "097f6d1d9774d7e2": "Tailscale-Adresse konnte nicht kopiert werden",
-  "69e850bc8495df77": "Die Tailscale-Anmeldung konnte nicht gestartet werden. Versuche es erneut.",
-  "39fb143e9f7bf0c4": "Tailscale hat einen Anmeldelink zurückgegeben, der keine Webadresse ist.",
-  "a6c08131d92eca17": "Die Tailscale-Anmeldeseite konnte nicht geöffnet werden.",
-  "a5b3012ef44108d3": "Von Tailscale abmelden?\nDieser Rechner verlässt dein Tailnet. Geräte, die seine Tailscale-Adresse verwenden, verlieren den Zugriff, bis du dich erneut anmeldest.",
-  "8dc452b8a4b7e1bd": "Abmeldung von Tailscale fehlgeschlagen",
-  "5d047ae09301946e": "Tailscale wird geöffnet…",
-  "ac874acde58780a4": "Anmelden…",
-  "84bec377cba08727": "Über Tailscale bereitstellen",
-  "05a2e4113c4eef54": "Über integriertes Tailscale bereitstellen",
-  "89d36bf2b54a408b": "Adresse",
-  "7fe54dd8bc668354": "Zugriff auf dein Tailscale-Konto beschränken",
-  "8e01195f42f8c543": [["login"], " entfernen"],
-  "8ab686b0701fe032": [
-    "Diesen Rechner in ",
-    ["next"],
-    " umbenennen?\nIntegriertes Tailscale startet mit einer neuen Adresse neu. Gespeicherte Routen, die ",
-    ["value"],
-    " verwenden, funktionieren nicht mehr."
-  ],
-  "d9b307729a2ddeaf": "Rechnername",
-  "8ff72613e2fd6d07": "Tailscale-Rechnername",
-  "1d3935102f67b5c4": "Abmelden…",
-  "1fa7d6aff72985d2": "Schließe die Anmeldung in deinem Browser ab. Diese Seite aktualisiert sich von selbst.",
-  "2564ad7209e769ba": "Aktiviere sie in Tailscale",
   "cfbbe439fd61d6dd": "Zu verbindendes ChatGPT-Konto",
   "b0f535667fb1e651": "ChatGPT neu verbinden",
   "0060cf3253f851c6": "Melde dich bei OpenAI mit dem Konto an, das du hier wählst.",
@@ -15754,8 +15635,8 @@
   "23f769dd2971059d": "Jetzt erneut versuchen",
   "0d67a123a8dd869d": "Diagnosedaten kopieren",
   "6d8afa770f773281": "Direkte Route hinzufügen",
-  "50551f3fb177e730": "Integriertes Tailscale",
-  "697954b34261c8b4": "Erreichbar von Geräten im selben Tailnet.",
+  "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
+  "38cc679082d85ede": "Tailscale HTTPS ist nicht verfügbar. Prüfe, ob Tailscale läuft und sein Befehl funktioniert, und starte dann Supaterm neu.",
   "7435b85fbb6eabfe": ["Update ", ["version"], " wird heruntergeladen"],
   "ebe3d7c09c1fc470": ["Update ", ["version"], " heruntergeladen"],
   "44493efcb69fb407": ["Update ", ["version"], " verfügbar"],
@@ -15787,6 +15668,10 @@
   "318e47cb88f2b022": "Clients auf diesem Rechner",
   "b09a0f4fc8e2dfd5": "Die Netzwerkfreigabe konnte nicht aktualisiert werden.",
   "423906ca882e2e7a": "Netzwerkzugriff konnte nicht aktualisiert werden",
+  "b676c03278242d7b": "Tailscale HTTPS konnte nicht konfiguriert werden.",
+  "4a429c57c9be8024": "Tailscale HTTPS konnte nicht eingerichtet werden",
+  "40c0719e5564bdfa": "Tailscale HTTPS konnte nicht deaktiviert werden.",
+  "79cca4d998390db3": "Tailscale HTTPS konnte nicht deaktiviert werden",
   "013949ad896e32ac": "Der Kopplungslink konnte nicht widerrufen werden.",
   "dff23614ef9faa84": "Kopplungslink konnte nicht widerrufen werden",
   "c0141018210d6de2": "Der Client-Zugriff konnte nicht widerrufen werden.",
@@ -15828,6 +15713,7 @@
   "d239ed7c6e542da6": "Nur WSL",
   "e580aad426ae58f9": "Nur das WSL-Backend ausführen. Supaterm startet neu, wenn sich dies ändert.",
   "ba3bf51fa2a6ae22": "Nur WSL ausführen",
+  "98d6a6eacdf5ff2b": "Tailscale HTTPS aktivieren",
   "8eb707d9834e4ba3": ["Erreichbar unter ", ["url"]],
   "ceb45e2895196b36": [
     "Auf allen Schnittstellen freigegeben. Kopplungslinks verwenden ",
@@ -15873,6 +15759,8 @@
   "81c78109f4ae0e38": "Zu Windows wechseln",
   "4e69251212dcfc96": "WSL deaktivieren",
   "1669b1e51692bd59": "Distribution wechseln",
+  "1164eadb66b5d232": "MagicDNS-Endpunkt ausstehend",
+  "4a28b56ab348075e": "Aktivieren",
   "20c4328b8a2ecc7e": "Keine Umgebung ausgewählt",
   "732f68fd72e6c3ad": "Verbinde eine Umgebung, um ihre Einstellungen und Zugriffe zu sehen.",
   "e07af20313f28479": "Diese App",
@@ -15913,15 +15801,25 @@
     "Supaterm wird neu gestartet."
   ],
   "40335d08877bc746": "Wird angewendet…",
+  "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
+  "07fe13aa21efc914": "Supaterm startet das lokale Backend ohne Tailscale Serve neu.",
+  "336b538d6e55ed78": "Wird neu gestartet…",
+  "cd7ad8d91a063d09": "Tailscale HTTPS einrichten?",
+  "b2e35e80e89c7a12": "Supaterm startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
+  "2a0148ea9068a814": "HTTPS-Port",
+  "7f4f2ba57d3d1c76": "Gib einen Port von 1 bis 65535 ein.",
+  "82af9c66caf2f40c": "HTTPS-Endpunkt",
   "3f48a92617b7e6ce": "Angeheftet",
   "f505b62311ba6476": "Andere Umgebungen",
   "21f49b92132f8898": "Agenten ausführen, mit Dateien arbeiten, Terminals verwenden und Gerätezugriff verwalten – mit den Berechtigungen, die du teilen kannst.",
   "f18b239c8a8d0ffb": "Threads verfolgen, Dateien durchsuchen und Terminalausgaben ansehen, ohne Änderungen vorzunehmen.",
   "8bc550a549d7912e": "Benutzerdefiniert",
   "9fc24caf09a4fc3f": "Wähle, welche deiner Berechtigungen du mit diesem Gerät teilst.",
-  "f9173f6ba3d1e783": "Link und QR-Code erstellen",
   "cc5fb706743a5929": "Verbindung wird vorbereitet…",
   "6c334e6bf0ceb470": "Link wird erstellt…",
+  "f9173f6ba3d1e783": "Link und QR-Code erstellen",
+  "3ff5a2238a912c23": "Kopplungswörter konnten nicht abgerufen werden",
+  "f2fa7bcc0f0e661c": "Versuche erneut, die Wörter abzurufen.",
   "f0f3dd0d8ecefa18": "Kopplungslink konnte nicht erstellt werden",
   "cf7f4798446f0996": "Versuche erneut, den Link zu erstellen.",
   "7a561a33e7334fdb": "z. B. iPad im Wohnzimmer",
@@ -15933,6 +15831,8 @@
   "5e677bf30a2e021a": "Wähle mindestens eine Berechtigung aus, um fortzufahren.",
   "1913bfa09c75e8a6": "Dieses Gerät kann auch anderen Geräten Zugriff geben oder entziehen.",
   "d1253ea314ee3907": "Du kannst den Zugriff dieses Geräts jederzeit unter „Autorisierte Clients“ widerrufen.",
+  "c74996c5ff9044ca": "Kein Weg, einen Link zu senden? Gib stattdessen vier Wörter auf dem anderen Gerät ein.",
+  "638891e83ef2c958": "Kopplungswörter abrufen",
   "7925ae502ce5cf55": "Wert",
   "ed9c8f4da4edf8e3": "Auswahlwert",
   "05464c1206795a4e": "Auswahlbezeichnung",
@@ -16053,6 +15953,7 @@
   "98ad492cf7de6f11": "Entfernte Rechner mit Simulatoren oder Emulatoren, per SSH erreichbar.",
   "70980e627b153a5c": "Keine Gerätehosts",
   "b755b94fc0dfe47d": "Verbindung wird geprüft…",
+  "2972f2817ea47c52": "Verbinde…",
   "bee7c0fd09934c8f": "Verbindungen werden geprüft",
   "99ca190864cd79b2": "Verbindung nicht geprüft",
   "d6d0656ed6bf356d": "Verbindungen werden geprüft…",
@@ -17070,7 +16971,6 @@
   "2dc087283e9e861d": "Supaterm startet neu und führt wieder einen Server auf diesem Computer aus.",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
-  "336b538d6e55ed78": "Wird neu gestartet…",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "77ed3a8ee4c895f3": [["name"], " nach oben verschieben"],
   "efea9381e4240de0": [["name"], " nach unten verschieben"],
@@ -17134,14 +17034,19 @@
   "df6d31d1ad42e29c": "Gerät erfolgreich verbunden",
   "9961ffec99147957": "Die Zwischenablage-API ist beim Kopieren des Kopplungslinks oder -codes nicht verfügbar.",
   "4619a4a9763abe5b": "Kopplungslink oder -code konnte nicht in die Zwischenablage kopiert werden.",
+  "7db205f8d1527235": "Kopplungswörter",
   "a648ff3ea5ccb1f3": "Kopieren fehlgeschlagen",
   "517c97a25807d0b8": "Wähle den oben angezeigten Wert aus und kopiere ihn.",
+  "695e56ab621c3ec7": "Wörter kopieren",
+  "a4442db2a8900fbf": "Öffne in der Supaterm-Desktop- oder Mobil-App auf deinem anderen Gerät „Umgebung hinzufügen“ und gib diese Wörter ein.",
   "2e2ba69bcc34f5dc": "Scanne den QR-Code oder öffne den Link auf deinem anderen Gerät, um es zu verbinden.",
   "693b6c261a2241cf": "Verwende diesen Einmallink oder -code auf einem Gerät, das diese Umgebung erreichen kann.",
   "2d48a9c0573270b4": "Oder kopiere den Kopplungslink",
+  "ff8b3f3f1f29b4e7": "Deine Kopplungswörter sind bereit",
   "9ecee14d30d369c3": "Dein Kopplungslink ist bereit",
   "9fbd4cccbc90bc0d": "Dein Kopplungscode ist bereit",
   "d03ccd93d49b2608": "Scanne ihn mit der Kamera deines anderen Geräts.",
+  "98f3f491ff7296ec": "Diese Wörter funktionieren einmal. Bis sie verwendet werden oder ablaufen, kannst du sie unter „Autorisierte Clients“ widerrufen.",
   "95f23b7b5c74a03c": "Dieser Link oder Code funktioniert einmal. Erstelle für jedes Gerät einen neuen.",
   "696821bb16fc19a2": "Fertig",
   "1ecf552066a9867c": [["signal"], " senden"],
@@ -17739,6 +17644,7 @@
   "add9fe899cdbb545": "Verbinde dich mit dieser Umgebung, um sie umzubenennen.",
   "d734ec025f671cd8": "Aktualisiere Supaterm in dieser Umgebung, um sie umzubenennen.",
   "700b92882aab335d": "Umgebung konnte nicht umbenannt werden.",
+  "d9b307729a2ddeaf": "Rechnername",
   "7a5b4572ef7aeae7": "Umgebung umbenennen",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " Min."],
@@ -18723,6 +18629,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Rotierte Logs",
+  "d2ec244eb75fd586": "Browser-Artefakte",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": ", ["count"], " weiteres Ergebnis."],
+        "other": [["environment"], ": ", ["count"], " weitere Ergebnisse."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": Nichts musste bereinigt werden."],
+  "2e1895f008ecea45": "Ergebnisse des letzten Laufs",
+  "9c8fdb31830f492c": "Rechner",
+  "4b04287ac6db9eb8": "Eintrag",
+  "fdc0519fd8296b16": "Größe",
   "cabd8a3de13ec801": "Beliebige lokale Dateien",
   "4d6851557ad60082": "Nicht committete Änderungen",
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
@@ -18737,19 +18661,6 @@
       {
         "one": "Tag",
         "other": "Tage"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Rotierte Logs",
-  "d2ec244eb75fd586": "Browser-Artefakte",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": ", ["count"], " weiteres Ergebnis."],
-        "other": [["environment"], ": ", ["count"], " weitere Ergebnisse."]
       }
     ]
   ],
@@ -18829,15 +18740,6 @@
   "d75c4b76767de124": "Ältere Aufnahme-Links lassen sich nicht mehr öffnen.",
   "2c7c50c2fa083703": "Alte rotierte Logs löschen",
   "bbf55c43d0ce51fd": "Aktuelle Logs werden behalten.",
-  "de770505be25f1ff": "Ordner",
-  "ada7b9a4d96959d2": "Thread",
-  "3c0300c97b7abfeb": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": Nichts musste bereinigt werden."
-  ],
   "9e2be427e443b069": "Übernehmen",
   "d292627e33bc2cc2": "Benutzerdefiniert",
   "a899361f5deb3476": "Beliebige lokale Dateien",
@@ -19688,13 +19590,15 @@
   "071a5e1661e08bcc": "remote ende-zu-ende-verschlüsselt tunnel kopplung begleit-app",
   "58a065da212cdd50": "Netzwerkzugriff",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
-  "ad7c4a7df2b5c144": "tailscale tailnet magicdns ts.net https zertifikat remote vpn serve über tailscale bereitstellen anmelden abmelden zugriff beschränken rechnername schlüsselablauf genehmigen integriert",
+  "05d5d32d5a866e9e": "Tailscale HTTPS",
+  "e40a92cba662a890": "serve magicdns endpunkt remote sicher netzwerk",
   "da569a02e37e8e7a": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
   "cbd886a9eb4918dc": "MCP-URL",
   "7d0153532b939385": "externe Agenten chatgpt claude codex gehostet Bot oauth Server Adresse kopieren",
   "918229b38ab2c831": "Vorschau-Tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portweiterleitung auf diesem gerät öffnen browser tabs streamen sicherheit port forwarding",
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
+  "2bfd80524ac02619": "Kopplungswörter Wörter Gerät hinzufügen pairing words",
   "51a915c9766bd28c": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "71d313d6073a3f20": "automatisch rechner umgebung ressourcen cpu speicher kapazität präferenz gewichtung gemeinsame projekte",
@@ -20870,6 +20774,7 @@
   "7f9c23dc74e9ee87": "Inaktiv",
   "eb46582feb985e3c": "Arbeitet",
   "7841eb6719285ed3": "Ungelesen",
+  "d6cc08524015978e": "Wartet auf Genehmigung",
   "bd04d5c8f0addf99": "Wartet auf deine Antwort",
   "b78dcc05f338ee4c": "Fehler",
   "ced63b45ce2a86b3": "Thread nicht verfügbar",

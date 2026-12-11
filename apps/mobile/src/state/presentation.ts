@@ -69,6 +69,7 @@ export const environmentConnectionAddressAtom = Atom.family((environmentId: Envi
         entry: presentation.entry,
         connectionState: presentation.connection.phase,
         connectedTarget: prepared?.target,
+        relayVia: (route) => get(environmentSession.relayRouteTransportAtom(route)),
       },
       m,
     );

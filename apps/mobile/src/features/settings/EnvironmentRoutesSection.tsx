@@ -12,6 +12,7 @@ import {
   connectionRoutes,
   isLearned,
   pendingRouteOrder,
+  relayPathIsDirect,
   usableRoutes,
   connectionRouteLatencyLabel,
   type ConnectionRouteLatency,
@@ -139,8 +140,11 @@ export function EnvironmentRoutesSection({
         {
           text: gt`Remove`,
           style: "destructive",
-          onPress: () =>
-            void removeRoute({ environmentId, routeId: connectionRouteId(route.target) }),
+          onPress: () => {
+            // One route has no Done button, so removing down to it ends the edit.
+            if (routes.length <= 2) setEditing(false);
+            void removeRoute({ environmentId, routeId: connectionRouteId(route.target) });
+          },
         },
       ],
     );
@@ -173,49 +177,6 @@ export function EnvironmentRoutesSection({
         </View>
       }
     >
-      <SettingsActionRow
-        icon="checkmark.circle"
-        label={gt`Your permissions`}
-        onPress={() => setPermissionsOpen((open) => !open)}
-      />
-      {permissionsOpen ? (
-        <View className="gap-2 px-4 py-3">
-          {activeRouteId !== null &&
-          sessionResult._tag !== "Failure" &&
-          !sessionResult.waiting &&
-          session?.authenticated ? (
-            <>
-              <Text className="text-sm text-foreground-muted">
-                <T>
-                  Applies to the route marked In use. Other routes may have different permissions
-                  and have not been checked.
-                </T>
-              </Text>
-              {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-                <Text key={scope} className="text-sm text-foreground">
-                  {sessionGrantsScope(session, scope)
-                    ? gt`${{ scope: messages(title) }}: Allowed`
-                    : gt`${{ scope: messages(title) }}: Not granted`}
-                </Text>
-              ))}
-            </>
-          ) : (
-            <Text className="text-sm text-foreground-muted">
-              {sessionPermissionsUnavailableMessage(
-                {
-                  connected: activeRouteId !== null,
-                  failed: sessionResult._tag === "Failure",
-                  rejected:
-                    sessionResult._tag !== "Failure" &&
-                    !sessionResult.waiting &&
-                    session?.authenticated === false,
-                },
-                messages,
-              )}
-            </Text>
-          )}
-        </View>
-      ) : null}
       {routes.map((route, index) => {
         const id = connectionRouteId(route.target);
         const unused = !usable.has(connectionRouteId(route.target));
@@ -263,6 +224,49 @@ export function EnvironmentRoutesSection({
         );
       })}
       <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
+      <SettingsActionRow
+        icon="checkmark.circle"
+        label={gt`Your permissions`}
+        onPress={() => setPermissionsOpen((open) => !open)}
+      />
+      {permissionsOpen ? (
+        <View className="gap-2 px-4 py-3">
+          {activeRouteId !== null &&
+          sessionResult._tag !== "Failure" &&
+          !sessionResult.waiting &&
+          session?.authenticated ? (
+            <>
+              <Text className="text-sm text-foreground-muted">
+                <T>
+                  Applies to the route marked In use. Other routes may have different permissions
+                  and have not been checked.
+                </T>
+              </Text>
+              {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
+                <Text key={scope} className="text-sm text-foreground">
+                  {sessionGrantsScope(session, scope)
+                    ? gt`${{ scope: messages(title) }}: Allowed`
+                    : gt`${{ scope: messages(title) }}: Not granted`}
+                </Text>
+              ))}
+            </>
+          ) : (
+            <Text className="text-sm text-foreground-muted">
+              {sessionPermissionsUnavailableMessage(
+                {
+                  connected: activeRouteId !== null,
+                  failed: sessionResult._tag === "Failure",
+                  rejected:
+                    sessionResult._tag !== "Failure" &&
+                    !sessionResult.waiting &&
+                    session?.authenticated === false,
+                },
+                messages,
+              )}
+            </Text>
+          )}
+        </View>
+      ) : null}
     </SettingsSection>
   );
 }
@@ -288,13 +292,14 @@ function RouteRow(props: {
   const gt = useGT();
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
-  const address = connectionRouteAddress(route);
+  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const address = connectionRouteAddress(route, via);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     props.unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route).latencyAtom,
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
-  const direct = useAtomValue(environmentSession.relayRouteTransportAtom(route)) === "direct";
+  const direct = relayPathIsDirect(via);
   const refusedHint =
     props.refused && address !== null
       ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
@@ -313,7 +318,7 @@ function RouteRow(props: {
     <Reanimated.View
       style={style}
       onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}
-      className={cn("flex-row items-center gap-4 pl-4", lifted && "bg-grouped-card shadow-md")}
+      className={cn("flex-row items-center gap-3 pl-4", lifted && "bg-grouped-card shadow-md")}
     >
       {props.editing && props.onRemove ? (
         <Pressable
@@ -349,26 +354,26 @@ function RouteRow(props: {
           .filter((part) => part !== null)
           .join(", ")}
         className={cn(
-          "min-w-0 flex-1 flex-row items-center gap-4 py-4 android:py-3",
+          "min-w-0 flex-1 flex-row items-center gap-3 py-3",
           address !== null ? "android:min-h-18" : "android:min-h-14",
           !props.editing && "pr-4",
         )}
       >
-        <SymbolView
-          name={ROUTE_ICONS[connectionRouteKind(route)]}
-          size={ICON_SIZE}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="regular"
-        />
-        <View className="min-w-0 flex-1 gap-0.5 android:gap-1">
+        <View className="size-6 items-center justify-center">
+          <SymbolView
+            name={ROUTE_ICONS[connectionRouteKind(route)]}
+            size={ICON_SIZE}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+            weight="regular"
+          />
+        </View>
+        <View className="min-w-0 flex-1 gap-1">
           <View className="flex-row items-center gap-2">
             <Text
+              textRole="body"
               numberOfLines={1}
-              className={cn(
-                "shrink text-lg android:text-base",
-                props.unused ? "text-foreground-muted" : "text-foreground",
-              )}
+              className={cn("shrink", props.unused ? "text-foreground-muted" : "text-foreground")}
             >
               {label}
             </Text>
@@ -380,7 +385,7 @@ function RouteRow(props: {
               />
             ) : null}
             {direct ? (
-              <Text className="shrink-0 text-sm text-foreground-muted">
+              <Text textRole="footnote" className="shrink-0 text-foreground-muted">
                 <T context="connection route that reaches the machine without a relay">Direct</T>
               </Text>
             ) : null}
@@ -400,16 +405,20 @@ function RouteRow(props: {
             ) : null}
           </View>
           {address !== null ? (
-            <Text numberOfLines={1} className="text-sm text-foreground-muted">
+            <Text textRole="footnote" numberOfLines={1} className="text-foreground-muted">
               {isLearned(route) ? gt`${{ address }} · found automatically` : address}
             </Text>
           ) : null}
           {refusedHint !== null ? (
-            <Text className="text-sm text-foreground-muted">{refusedHint}</Text>
+            <Text textRole="footnote" className="text-foreground-muted">
+              {refusedHint}
+            </Text>
           ) : null}
         </View>
         {props.unused ? null : (
-          <Text className="shrink-0 text-sm tabular-nums text-foreground-muted">{latency}</Text>
+          <Text textRole="footnote" className="shrink-0 tabular-nums text-foreground-muted">
+            {latency}
+          </Text>
         )}
       </View>
       {props.editing ? (

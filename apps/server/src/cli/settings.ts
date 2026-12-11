@@ -1,6 +1,9 @@
 import {
   BranchNamingMode,
   ENVIRONMENT_NAME_MAX_LENGTH,
+  MAX_IROH_RELAY_URL_LENGTH,
+  MAX_IROH_RELAY_URLS,
+  normalizeIrohRelayUrl,
   PullRequestMergeMethod,
   ResponseStreamingMode,
   RuntimeMode,
@@ -38,6 +41,10 @@ const SETTABLE_SETTINGS = {
   },
   publicRelayEnabled: BOOLEAN_SETTING,
   publicRelayUrl: { kind: "string", expected: "a ws:// or wss:// URL" },
+  irohRelayUrls: {
+    kind: "relay-url-list",
+    expected: `up to ${MAX_IROH_RELAY_URLS} http:// or https:// URLs of at most ${MAX_IROH_RELAY_URL_LENGTH} characters, separated by commas, or "" for the default ones`,
+  },
   responseStreamingMode: { kind: "string", expected: ResponseStreamingMode.literals.join(" | ") },
   enableProviderUpdateChecks: BOOLEAN_SETTING,
   promptSuggestionsEnabled: BOOLEAN_SETTING,
@@ -79,7 +86,7 @@ const SETTABLE_SETTINGS = {
   Record<
     keyof ServerSettingsPatch,
     {
-      readonly kind: "boolean" | "number-or-null" | "string" | "string-or-null";
+      readonly kind: "boolean" | "number-or-null" | "relay-url-list" | "string" | "string-or-null";
       readonly expected: string;
     }
   >
@@ -158,6 +165,11 @@ const parseValue = (setting: SettingName, raw: string): unknown => {
   } else if (kind === "string-or-null") {
     if (raw === "null") return null;
     return raw;
+  } else if (kind === "relay-url-list") {
+    return raw
+      .split(/[\s,]+/)
+      .filter((entry) => entry.length > 0)
+      .map((entry) => normalizeIrohRelayUrl(entry) ?? entry);
   } else {
     return raw;
   }

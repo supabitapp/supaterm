@@ -32,7 +32,14 @@ if (clientPlatform === "darwin") {
 function isRelayViaChange(value: unknown): value is DesktopRelayViaChange {
   if (typeof value !== "object" || value === null) return false;
   const { address, via } = value as { address?: unknown; via?: unknown };
-  return typeof address === "string" && (via === null || via === "relay" || via === "direct");
+  return (
+    typeof address === "string" &&
+    (via === null ||
+      via === "relay" ||
+      via === "direct" ||
+      via === "iroh-relay" ||
+      via === "iroh-direct")
+  );
 }
 
 const syncHtmlFullscreen = () => {
@@ -164,8 +171,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       IpcChannels.SET_CONNECTION_CATALOG_CHANNEL,
       sshTunnelClaim === undefined ? catalog : { catalog, sshTunnelClaim },
     ),
-  startRelay: (address, relayUrl, directUrls) =>
+  startRelay: (address, relayUrl, directUrls, options) =>
     ipcRenderer.invoke(IpcChannels.START_RELAY_CHANNEL, {
+      ...options,
       address,
       relayUrl,
       ...(directUrls === undefined ? {} : { directUrls }),
@@ -182,6 +190,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     };
   },
   stopRelay: (address) => ipcRenderer.invoke(IpcChannels.STOP_RELAY_CHANNEL, address),
+  joinPairingWords: (words) => ipcRenderer.invoke(IpcChannels.JOIN_PAIRING_WORDS_CHANNEL, words),
+  cancelPairingWordsJoin: () => ipcRenderer.invoke(IpcChannels.CANCEL_PAIRING_WORDS_JOIN_CHANNEL),
   discoverSshHosts: () => ipcRenderer.invoke(IpcChannels.DISCOVER_SSH_HOSTS_CHANNEL),
   resolveSshHost: (alias) => ipcRenderer.invoke(IpcChannels.RESOLVE_SSH_HOST_CHANNEL, alias),
   ensureSshEnvironment: async (target, options) =>
@@ -231,6 +241,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getServerExposureState: () => ipcRenderer.invoke(IpcChannels.GET_SERVER_EXPOSURE_STATE_CHANNEL),
   setServerExposureMode: (mode) =>
     ipcRenderer.invoke(IpcChannels.SET_SERVER_EXPOSURE_MODE_CHANNEL, mode),
+  setTailscaleServeEnabled: (input) =>
+    ipcRenderer.invoke(IpcChannels.SET_TAILSCALE_SERVE_ENABLED_CHANNEL, input),
   getAdvertisedEndpoints: () => ipcRenderer.invoke(IpcChannels.GET_ADVERTISED_ENDPOINTS_CHANNEL),
   getWslState: () => ipcRenderer.invoke(IpcChannels.GET_WSL_STATE_CHANNEL),
   setWslBackendEnabled: (enabled) =>

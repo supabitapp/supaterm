@@ -39,7 +39,6 @@ import { themeCommand } from "./cli/theme.ts";
 import { traceCommand } from "./cli/trace.ts";
 import { relayClientCommand } from "./cli/relayClient.ts";
 import { settingsCommand } from "./cli/settings.ts";
-import { tailscaleCommand } from "./cli/tailscale.ts";
 import { triageCommand } from "./cli/triage.ts";
 import { speechWorkerCommand } from "./cli/speechWorker.ts";
 
@@ -89,7 +88,6 @@ export const makeCli = () =>
       speechWorkerCommand,
       relayClientCommand,
       settingsCommand,
-      tailscaleCommand,
     ]),
   );
 

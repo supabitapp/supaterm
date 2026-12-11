@@ -17,7 +17,6 @@ import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandE
 import * as Project from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
-import * as TailnetNode from "../../../tailnet/TailnetNode.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { namesEnvironmentVariables } from "../../mcpEnvironmentReferences.ts";
@@ -57,7 +56,6 @@ export function preferences(settings: ServerSettings) {
     defaultThreadEnvMode,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
-    tailscaleEnabled: settings.tailnet.enabled,
     backgroundActivity: { profile: backgroundActivity.profile },
     sourceControlWritingStyle: {
       ...sourceControlWritingStyle,
@@ -311,33 +309,25 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         platform: descriptor.platform,
         preferences: preferences(current),
         machine: yield* machine,
-        tailscale: yield* (yield* TailnetNode.TailnetNode).current,
       };
     }),
   ),
-  supaterm_environment_preferences_update: McpToolAccess.writesEnvironment(
-    ({ tailscaleEnabled, ...patch }, check) =>
-      Effect.gen(function* () {
-        const scope = yield* McpInvocationContext.McpInvocationContext;
-        const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-        const update = Effect.gen(function* () {
-          // The turn may have ended, or the thread's modes changed, while this waited for the lock.
-          yield* check;
-          const { settings } = yield* access;
-          return preferences(
-            yield* settings
-              .updateSettings(
-                tailscaleEnabled === undefined
-                  ? patch
-                  : { ...patch, tailnet: { enabled: tailscaleEnabled } },
-              )
-              .pipe(Effect.mapError(unavailable)),
-          );
-        });
-        return yield* scope.thread === undefined
-          ? update
-          : executor.withLock(scope.thread.threadId, update);
-      }),
+  supaterm_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+      const update = Effect.gen(function* () {
+        // The turn may have ended, or the thread's modes changed, while this waited for the lock.
+        yield* check;
+        const { settings } = yield* access;
+        return preferences(
+          yield* settings.updateSettings(patch).pipe(Effect.mapError(unavailable)),
+        );
+      });
+      return yield* scope.thread === undefined
+        ? update
+        : executor.withLock(scope.thread.threadId, update);
+    }),
   ),
   supaterm_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
     Effect.gen(function* () {

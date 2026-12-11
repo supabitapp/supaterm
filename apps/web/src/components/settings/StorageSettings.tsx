@@ -1,8 +1,4 @@
-import type {
-  StorageCleanupReport,
-  StorageCleanupSettings,
-  WorktreeCleanupRules,
-} from "@supaterm/contracts";
+import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { useRef, useState } from "react";
@@ -21,7 +17,6 @@ import { InlineConfirmButton } from "../InlineConfirm";
 import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { toastManager } from "../ui/toast";
-import { useFormattingLocale } from "../../i18n/I18nProvider";
 
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -37,6 +32,7 @@ import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayo
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { CleanupResults } from "./StorageCleanupResults";
 import { SettingsGroup } from "./SettingsGroup";
 import type { ScopedSettingsTarget } from "./scopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -49,7 +45,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { msg, T, useGT, Var, useMessages, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export function WorktreesDirectoryRow() {
@@ -311,113 +307,6 @@ function lastRunSummary(
   return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
 }
 
-function CleanupResults({
-  report,
-  environmentLabel,
-}: {
-  report: StorageCleanupReport;
-  environmentLabel: string;
-}) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  return (
-    <>
-      {report.entries.map((entry, index) => {
-        const name =
-          entry.kind === "worktree"
-            ? ((entry.threadId === null
-                ? entry.path
-                : entry.path?.split(/[\\/]/).findLast(Boolean)) ?? gt`Worktrees`)
-            : entry.kind === "logs"
-              ? gt`Rotated logs`
-              : gt`Browser artifacts`;
-        return (
-          <SettingsRow
-            key={`${entry.path ?? entry.kind}:${entry.threadId ?? index}`}
-            title={<span className="wrap-anywhere select-text">{name}</span>}
-            description={
-              <span className="block space-y-2 wrap-anywhere select-text">
-                <span className={`block ${entry.outcome === "failed" ? "text-destructive" : ""}`}>
-                  {entry.reason}
-                </span>
-                <span className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-l border-border/60 pl-3">
-                  <span>
-                    <T>Machine</T>
-                  </span>
-                  <span className="text-foreground/80">{environmentLabel}</span>
-                  {entry.projectPath && (
-                    <>
-                      <span>
-                        <T>Project</T>
-                      </span>
-                      <code className="text-foreground/80">{entry.projectPath}</code>
-                    </>
-                  )}
-                  {entry.path && (
-                    <>
-                      <span>
-                        <T>Folder</T>
-                      </span>
-                      <code className="text-foreground/80">{entry.path}</code>
-                    </>
-                  )}
-                  {entry.threadTitle && (
-                    <>
-                      <span>
-                        <T>Thread</T>
-                      </span>
-                      <span>{entry.threadTitle}</span>
-                    </>
-                  )}
-                </span>
-              </span>
-            }
-            control={
-              (entry.outcome === "removed" ||
-                (entry.outcome === "kept" && entry.bytes !== null)) && (
-                <span className="text-xs text-muted-foreground">
-                  {[
-                    entry.kind !== "worktree" && entry.files !== null
-                      ? gt`${plural(
-                          { count: entry.files },
-                          {
-                            one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
-                            other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
-                          },
-                        )}`
-                      : null,
-                    entry.bytes !== null ? formatBytes(entry.bytes) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              )
-            }
-          />
-        );
-      })}
-      {report.omittedCount > 0 && (
-        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {gt`${plural(
-            { omitted: report.omittedCount },
-            {
-              one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
-              other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
-            },
-          )}`}
-        </p>
-      )}
-      {report.entries.length === 0 && report.omittedCount === 0 && (
-        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          <T>
-            <Var>{environmentLabel}</Var>: Nothing needed cleanup.
-          </T>
-        </p>
-      )}
-    </>
-  );
-}
-
 const storageCleanupReportsAtom = environmentAtomList(
   "web-storage-cleanup-reports",
   (environmentId) => serverEnvironment.storageCleanupReport({ environmentId, input: {} }),
@@ -499,6 +388,9 @@ function CleanupSection() {
             : gt`Cleanup hasn't run yet.`,
     };
   });
+  const lastRuns = summaries.flatMap((summary) =>
+    summary.report ? [{ ...summary, report: summary.report }] : [],
+  );
   const deleteNow = async () => {
     if (pending) return;
     setPending(true);
@@ -558,27 +450,14 @@ function CleanupSection() {
           }
         />
       </SettingsGroup>
-      {summaries.some(({ report }) => report !== null) && (
+      {lastRuns.length > 0 && (
         <FoldedSettingsSection
           id="storage-cleanup-last-run"
           title={gt`Last run`}
           headerPlacement="inside"
-          summary={lastRunSummary(
-            summaries.filter(({ report }) => report !== null),
-            connectedEnvironments.length,
-            messages,
-          )}
+          summary={lastRunSummary(lastRuns, connectedEnvironments.length, messages)}
         >
-          {summaries.map(
-            ({ environment, label, report }) =>
-              report && (
-                <CleanupResults
-                  key={environment.environmentId}
-                  report={report}
-                  environmentLabel={label}
-                />
-              ),
-          )}
+          <CleanupResults reports={lastRuns} />
         </FoldedSettingsSection>
       )}
     </SettingsSection>

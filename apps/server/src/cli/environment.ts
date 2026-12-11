@@ -27,6 +27,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { resolveServerEnvironmentLabel } from "../environment/ServerEnvironmentLabel.ts";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -62,7 +63,7 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
             ServerSecretStore.layer,
             SqlitePersistence.layerCliConfig,
             FetchHttpClient.layer,
-            RelayCompanion.layer(),
+            RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
             ManagedPolicy.layer,
           ),
         ),

@@ -57,25 +57,85 @@ because older clients turn every direct endpoint into a plain HTTP route.
 covers every user-saved route. Adding or changing an address revokes the grant;
 reordering and learned-address changes preserve it.
 
-## Built-in Tailscale trusts the socket, not the request
+## Relay hosts answer on two transports
 
-The [helper](../../native/tailnet) terminates TLS and passes each tailnet
-connection to Node over a private loopback listener, after a per-launch secret
-and the caller's WhoIs identity. The [ingress](../../apps/server/src/tailnet/TailnetIngress.ts)
-marks that socket and replaces its remote address with the tailnet peer, so the
-loopback `X-Forwarded-For` rule never applies and `requestUrl` reads TLS from the
-mark. Forwarding headers from tailnet callers are dropped.
+Until the legacy relay is deleted, a host with Encrypted Relay active answers on
+the legacy tunnel and on a QUIC transport built on iroh. The
+[`supaterm-iroh` helper](../../native/iroh) runs the new transport: a child
+process of the server and of the desktop app, and a library linked into the
+mobile app. [`RelayAccess`](../../apps/server/src/relay/RelayAccess.ts) starts
+both for the same identity.
 
-Tailscale identity only refuses callers ([admission](../../apps/server/src/tailnet/TailnetAdmission.ts)).
-It never issues a session: WhoIs names a machine, not a person or an app, so any
-process on the owner's device, including a restricted agent, would get a full
-session. Pairing stays the only way in. Port 80 serves only the encrypted direct
-tunnel, which is why tunnel candidates include the node's address while
-`directEndpoints` lists only its HTTPS name.
-
-Tailnet callers arrive on a loopback socket, so binding the server to loopback does
-not keep them out. A managed policy without remote clients stops the
-[node](../../apps/server/src/tailnet/TailnetNode.ts) from starting instead.
+- **A relay address is the host's endpoint ID.** The address carries the host's
+  Ed25519 public key, and the host endpoint runs on the same `relay-identity`
+  seed. Every saved route, pairing link, and peer link therefore names the host
+  on the new transport already, and no saved address is rewritten. A host given
+  a fresh key would strand each client that stayed offline while both
+  transports ran.
+- **A client never tries the new transport blind.** The relay drops packets
+  for an endpoint that is not registered and tells the sender nothing, so an
+  attempt at a host that does not speak the transport can only time out. A
+  client dials it only after the host said so: in a pairing link's `iroh=`
+  hint, or in the descriptor read over a connection that proved the host's
+  key. [`chooser.ts`](../../packages/shared/src/iroh/chooser.ts) then tries
+  the new transport first and the legacy one second. The two are never raced,
+  so a legacy connection from a current client means an old host or a failed
+  attempt. That count decides when the legacy relay can go.
+- **The advertisement follows the connection.** A host lists `irohRelayUrls`
+  only while the helper holds its relay connection, and a client clears its
+  marker when a connected host stops listing them. A host changing to another
+  of its relays is unconnected for a moment, so
+  [`RelayAccess`](../../apps/server/src/relay/RelayAccess.ts) keeps listing
+  them for ten seconds. Without that, every connected client drops its marker
+  and reconnects on the legacy relay each time the host moves.
+- **A host has several relays and is at home on one.** iroh keeps an endpoint
+  connected to the fastest relay in its list and moves it when another is much
+  faster or that one stops answering. A relay forwards only to endpoints
+  connected to it, so a client that asked the old home would hear nothing. A
+  saved route therefore carries the host's whole list and a dial names every
+  relay in it ([`node.rs`](../../native/iroh/src/node.rs)), which needs no
+  lookup service at dial time. The probe for a second machine on the same key
+  asks each relay for the same reason. Two copies at home on different relays
+  both stay reachable, so there the one that started first gives way and the
+  two never stop each other.
+- **Host addresses go out before authentication.** iroh sends an endpoint's
+  candidate addresses during connection setup, before any hook the application
+  runs, and has no switch per connection. Anyone holding a relay address, which
+  every relay pairing link contains even once spent, can learn the host's LAN,
+  tailnet, and public addresses. Direct connections are worth that, so the
+  host endpoint keeps its IP transports on whatever **Network access** says.
+  Nothing may describe a relay address as hiding where the host is.
+- **A tunneled socket never looks local.** The helper hands each client stream
+  to the server over a loopback listener.
+  [`IrohIngress`](../../apps/server/src/iroh/IrohIngress.ts) gives the socket
+  its peer's address and marks it as tunneled before the HTTP server reads it.
+  Left as loopback, the request would earn the forwarded-address trust in
+  [`auth/utils.ts`](../../apps/server/src/auth/utils.ts) and skip the relay
+  path guard. The mark, not the address, decides both: a client on the same
+  machine has a loopback address of its own.
+- **A phone without the local network permission stays on the relay.** With
+  `ACCESS_LOCAL_NETWORK` denied on Android 17, a phone on the host's own Wi-Fi
+  never left the relay path (measured), and nothing reported why: the system
+  drops the app's packets to LAN addresses. iOS gates LAN traffic behind its own
+  local network permission; that case is not measured.
+- **Windows hosts take no fixed UDP port.** Windows shows its firewall prompt
+  for a UDP socket bound to a chosen port and none for one the system picks
+  (measured on Windows Server 2025). Other hosts bind the server's port number,
+  so the direct addresses a client saved from `irohEndpoints` survive a host
+  restart.
+- **No third party is in the path.** Endpoints start from iroh's minimal preset
+  with one explicit relay. Its default preset adds another operator's relays
+  and address lookup.
+- **Pairing words unlock a pairing link.**
+  [`PairingWords`](../../apps/server/src/relay/PairingWords.ts) issues an
+  ordinary link, hands it to the device that proves the words, and revokes it
+  when the words end any other way. The first wrong proof ends the words, which
+  is why four suffice. The lookup record names the host's endpoint and relay,
+  never an address.
+- **A copied identity is found by asking the relay.** The relay routes an
+  endpoint ID to its newest registration and tells the older one nothing. The
+  host helper dials its own ID from a throwaway endpoint and compares a
+  per-launch nonce. A mismatch stops both transports as `superseded`.
 
 ## Peer links
 

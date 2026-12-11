@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema";
 import {
   DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
+  type IrohRelayUrls,
+  normalizeIrohRelayUrls,
   normalizeRelayServerUrl,
 } from "@supaterm/contracts";
 import { deriveWsBaseUrl, normalizeHttpBaseUrl } from "./advertisedEndpoint.ts";
@@ -13,6 +15,7 @@ const PAIRING_TOKEN_PARAM = "token";
 const PAIRING_ENV_PARAM = "env";
 const PAIRING_ROUTES_PARAM = "routes";
 const PAIRING_RELAY_PARAM = "relay";
+const PAIRING_IROH_PARAM = "iroh";
 const MAX_PAIRING_ROUTES = 6;
 const PAIRING_QR_BYTE_BUDGET = 287;
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
@@ -130,6 +133,8 @@ export interface PairingRouteHints {
   readonly environmentId?: EnvironmentId | undefined;
   readonly routes?: ReadonlyArray<string> | undefined;
   readonly relayUrl?: string | undefined;
+  /** The relays the host answers the new transport on. Their presence says the host speaks it. */
+  readonly irohRelayUrls?: IrohRelayUrls | undefined;
 }
 
 export const readPairingEnvironmentId = (url: URL): EnvironmentId | undefined => {
@@ -171,10 +176,25 @@ const readPairingRelayUrl = (url: URL): string | undefined => {
   return relayUrl;
 };
 
+// One value per relay. A lone empty value names this relay alone, which keeps the common
+// link short enough for a QR code. A client that ships reads it that way for good, so this
+// never follows `DEFAULT_IROH_RELAY_URLS`: other default relays are written out.
+const EMPTY_IROH_HINT_RELAY = "https://iroh.supaterm.com/";
+
+const readPairingIrohRelayUrls = (url: URL): IrohRelayUrls | undefined => {
+  const values = readHashParams(url).getAll(PAIRING_IROH_PARAM);
+  if (values.length === 0) return undefined;
+  if (values.length === 1 && values[0] === "") return [EMPTY_IROH_HINT_RELAY];
+  const irohRelayUrls = normalizeIrohRelayUrls(values);
+  if (irohRelayUrls === null) throw new RemotePairingUrlInvalidError({});
+  return irohRelayUrls;
+};
+
 const readPairingRouteHints = (url: URL): PairingRouteHints => {
   const relayUrl = readPairingRelayUrl(url);
+  const irohRelayUrls = readPairingIrohRelayUrls(url);
   const environmentId = readPairingEnvironmentId(url);
-  if (environmentId === undefined) return { relayUrl };
+  if (environmentId === undefined) return { relayUrl, irohRelayUrls };
   const raw = readHashParams(url).get(PAIRING_ROUTES_PARAM) ?? "";
   const routes = [
     ...new Set(
@@ -184,7 +204,7 @@ const readPairingRouteHints = (url: URL): PairingRouteHints => {
       }),
     ),
   ];
-  return { environmentId, routes, relayUrl };
+  return { environmentId, routes, relayUrl, irohRelayUrls };
 };
 
 const pairingRoutePriority = (origin: string): number => {
@@ -206,15 +226,15 @@ export const getPairingTokenFromUrl = (url: URL): string | null => {
 export const stripPairingTokenFromUrl = (url: URL): URL => {
   const next = new URL(url.toString());
   const hashParams = readHashParams(next);
-  if (
-    [PAIRING_TOKEN_PARAM, PAIRING_ENV_PARAM, PAIRING_ROUTES_PARAM, PAIRING_RELAY_PARAM].some(
-      (key) => hashParams.has(key),
-    )
-  ) {
-    hashParams.delete(PAIRING_TOKEN_PARAM);
-    hashParams.delete(PAIRING_ENV_PARAM);
-    hashParams.delete(PAIRING_ROUTES_PARAM);
-    hashParams.delete(PAIRING_RELAY_PARAM);
+  const pairingParams = [
+    PAIRING_TOKEN_PARAM,
+    PAIRING_ENV_PARAM,
+    PAIRING_ROUTES_PARAM,
+    PAIRING_RELAY_PARAM,
+    PAIRING_IROH_PARAM,
+  ];
+  if (pairingParams.some((key) => hashParams.has(key))) {
+    for (const key of pairingParams) hashParams.delete(key);
     next.hash = hashParams.toString();
   }
   return next;
@@ -234,6 +254,12 @@ export const setPairingTokenOnUrl = (
     parseRelayAddress(mainOrigin)
   )
     next.hash += `&${PAIRING_RELAY_PARAM}=${encodeURIComponent(hints.relayUrl)}`;
+  if (hints.irohRelayUrls !== undefined && parseRelayAddress(mainOrigin)) {
+    const [first, ...others] = hints.irohRelayUrls;
+    const short = first === EMPTY_IROH_HINT_RELAY && others.length === 0;
+    for (const value of short ? [""] : hints.irohRelayUrls)
+      next.hash += `&${PAIRING_IROH_PARAM}=${encodeURIComponent(value)}`;
+  }
   if (hints.environmentId !== undefined) {
     next.hash += `&env=${encodeURIComponent(hints.environmentId)}`;
     const origins = [

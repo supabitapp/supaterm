@@ -1,5 +1,8 @@
+// @effect-diagnostics nodeBuiltinImport:off - a tunneled request arrives on a real socket.
+import * as NodeNet from "node:net";
 import { describe, expect, it } from "vite-plus/test";
 
+import { markTunnelSocket } from "../relay/tunnelPeer.ts";
 import {
   deriveAuthClientMetadata,
   isDirectRouteRequest,
@@ -29,6 +32,13 @@ describe("deriveAuthClientMetadata", () => {
       } as never,
     });
     expect(direct.ipAddress).toBe("192.168.1.20");
+
+    const socket = new NodeNet.Socket();
+    markTunnelSocket(socket, { transport: "direct", remoteAddress: "127.0.0.1" });
+    const tunneled = deriveAuthClientMetadata({
+      request: { headers: { "x-forwarded-for": "100.64.0.2" }, source: { socket } } as never,
+    });
+    expect(tunneled.ipAddress).toBe("127.0.0.1");
   });
 });
 

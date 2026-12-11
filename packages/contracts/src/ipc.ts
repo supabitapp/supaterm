@@ -12,6 +12,7 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import { IrohJoinFailure, type IrohRoute } from "./relay.ts";
 import type { ClientSettings } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
@@ -363,13 +364,23 @@ export interface DesktopServerExposureState {
   mode: DesktopServerExposureMode;
   endpointUrl: string | null;
   advertisedHost: string | null;
+  tailscaleServeEnabled: boolean;
+  tailscaleServePort: number;
 }
 
 export const DesktopServerExposureStateSchema = Schema.Struct({
   mode: DesktopServerExposureModeSchema,
   endpointUrl: Schema.NullOr(Schema.String),
   advertisedHost: Schema.NullOr(Schema.String),
+  tailscaleServeEnabled: Schema.Boolean,
+  tailscaleServePort: Schema.Number,
 });
+
+export const DesktopServerExposureStatusSchema = Schema.Struct({
+  ...DesktopServerExposureStateSchema.fields,
+  tailscaleError: Schema.NullOr(Schema.String),
+});
+export type DesktopServerExposureStatus = typeof DesktopServerExposureStatusSchema.Type;
 
 export interface PickFolderOptions {
   initialPath?: string | null;
@@ -967,7 +978,32 @@ export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export interface DesktopRelayViaChange {
   readonly address: string;
-  readonly via: "relay" | "direct" | null;
+  /** The `iroh-` paths are the new transport's; the bare ones are the legacy relay's. */
+  readonly via: "relay" | "direct" | "iroh-relay" | "iroh-direct" | null;
+}
+
+/**
+ * Why pairing words did not lead to a pairing link. `unavailable` is this app
+ * being unable to run the transport helper; the rest are the helper's own reasons.
+ */
+export const DesktopPairingWordsFailure = Schema.Literals([
+  ...IrohJoinFailure.literals,
+  "unavailable",
+]);
+export type DesktopPairingWordsFailure = typeof DesktopPairingWordsFailure.Type;
+
+export const DesktopPairingWordsResult = Schema.Union([
+  Schema.TaggedStruct("Joined", { pairingUrl: Schema.String }),
+  Schema.TaggedStruct("Failed", { reason: DesktopPairingWordsFailure }),
+]);
+export type DesktopPairingWordsResult = typeof DesktopPairingWordsResult.Type;
+
+/** What a relay doorway may use beyond the legacy relay. */
+export interface DesktopRelayStartOptions {
+  /** How the host is reached on the new transport. Only set for a host known to speak it. */
+  readonly iroh?: IrohRoute;
+  /** A new connection is about to open, so the doorway chooses its transport again. */
+  readonly connecting?: boolean;
 }
 
 export interface DesktopBridge {
@@ -1024,9 +1060,14 @@ export interface DesktopBridge {
     address: string,
     relayUrl: string,
     directUrls?: ReadonlyArray<string>,
+    options?: DesktopRelayStartOptions,
   ) => Promise<string>;
   onRelayViaChanged: (listener: (change: DesktopRelayViaChange) => void) => () => void;
   stopRelay: (address: string) => Promise<void>;
+  /** Finds the host showing these pairing words and returns the pairing link they unlock. */
+  joinPairingWords: (words: string) => Promise<DesktopPairingWordsResult>;
+  /** Ends a join still looking for its host, which then fails as `cancelled`. */
+  cancelPairingWordsJoin: () => Promise<void>;
   discoverSshHosts: () => Promise<readonly DesktopDiscoveredSshHost[]>;
   resolveSshHost: (alias: string) => Promise<DesktopSshEnvironmentTarget>;
   ensureSshEnvironment: (
@@ -1045,8 +1086,12 @@ export interface DesktopBridge {
   /** Fires with a prompt's request id once it is answered, cancelled, expired or abandoned. */
   onSshPasswordPromptSettled: (listener: (requestId: string) => void) => () => void;
   resolveSshPasswordPrompt: (requestId: string, password: string | null) => Promise<void>;
-  getServerExposureState: () => Promise<DesktopServerExposureState>;
+  getServerExposureState: () => Promise<DesktopServerExposureStatus>;
   setServerExposureMode: (mode: DesktopServerExposureMode) => Promise<DesktopServerExposureState>;
+  setTailscaleServeEnabled: (input: {
+    readonly enabled: boolean;
+    readonly port?: number;
+  }) => Promise<DesktopServerExposureState>;
   getAdvertisedEndpoints: () => Promise<readonly AdvertisedEndpoint[]>;
   getWslState: () => Promise<DesktopWslState>;
   setWslBackendEnabled: (enabled: boolean) => Promise<DesktopWslState>;

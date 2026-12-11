@@ -1,21 +1,36 @@
-import { DEFAULT_PUBLIC_RELAY_URL } from "@supaterm/contracts";
+import { DEFAULT_PUBLIC_RELAY_URL, type IrohRelayUrls, type IrohRoute } from "@supaterm/contracts";
+import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { ConnectionTransientError } from "../connection/model.ts";
 
-export type RelayTransport = "relay" | "direct";
+export type RelayTransport = RelayVia;
 
 export interface RelayClientEndpoint {
-  readonly prepare: () => Promise<string>;
+  /**
+   * `connecting` says a new connection is about to open through the origin. A
+   * doorway that prefers the new transport then chooses its transport again,
+   * so the origin may differ from the one an earlier call returned.
+   */
+  readonly prepare: (connecting?: boolean) => Promise<string>;
   readonly close: () => Promise<void>;
 }
 
-export interface RelayOriginLease extends RelayClientEndpoint {
+export interface RelayOriginLease {
+  readonly prepare: () => Promise<string>;
   readonly retain: () => void;
+  readonly close: () => Promise<void>;
 }
+
+/**
+ * How a relay address reaches its host on the new transport. `null` says the
+ * host is known not to speak it; leaving it out keeps what an earlier caller said.
+ */
+export type RelayIrohRoute = IrohRoute | null;
 
 export class RelayGateway extends Context.Service<
   RelayGateway,
@@ -25,11 +40,14 @@ export class RelayGateway extends Context.Service<
       address: string,
       relayUrl?: string,
       directUrls?: ReadonlyArray<string>,
+      iroh?: RelayIrohRoute,
     ) => RelayOriginLease;
+    /** The origin for a connection about to open, which retains its doorway. */
     readonly resolve: (
       address: string,
       relayUrl?: string,
       directUrls?: ReadonlyArray<string>,
+      iroh?: RelayIrohRoute,
     ) => Promise<string>;
     readonly release: (address: string) => Promise<void>;
     readonly via: (address: string) => RelayTransport | undefined;
@@ -40,6 +58,7 @@ export class RelayGateway extends Context.Service<
 
 interface OwnedEndpoint {
   readonly relayUrl: string;
+  readonly irohRelayUrls: IrohRelayUrls | undefined;
   readonly endpoint: Promise<RelayClientEndpoint>;
   retained: boolean;
   leases: number;
@@ -47,11 +66,18 @@ interface OwnedEndpoint {
 
 export function layer(input: {
   readonly available?: boolean;
+  /**
+   * Whether this client's doorways can use the new transport. Without it a
+   * route's marker is ignored, so a doorway is never reopened over one.
+   */
+  readonly usesIroh?: boolean;
   readonly open: (
     address: string,
     relayUrl: string,
     directUrls: () => ReadonlyArray<string>,
     report: (via: RelayTransport | undefined) => void,
+    /** Set only for a host known to speak the new transport, which the doorway then tries first. */
+    iroh: () => IrohRoute | undefined,
   ) => Promise<RelayClientEndpoint>;
   readonly fetch: typeof globalThis.fetch;
 }) {
@@ -61,13 +87,16 @@ export function layer(input: {
       const endpoints = new Map<string, OwnedEndpoint>();
       const relayUrls = new Map<string, string>();
       const directUrls = new Map<string, ReadonlyArray<string>>();
+      const irohRoutes = new Map<string, RelayIrohRoute>();
       const remember = (
         identity: string,
         relayUrl: string | undefined,
         direct: ReadonlyArray<string> | undefined,
+        iroh: RelayIrohRoute | undefined,
       ) => {
         if (relayUrl !== undefined) relayUrls.set(identity, relayUrl);
         if (direct !== undefined) directUrls.set(identity, direct);
+        if (iroh !== undefined && input.usesIroh) irohRoutes.set(identity, iroh);
       };
       const closing = new Map<string, Promise<void>>();
       const transports = new Map<string, RelayTransport>();
@@ -105,11 +134,14 @@ export function layer(input: {
       };
       const endpoint = (identity: string) => {
         const relayUrl = relayUrls.get(identity) ?? DEFAULT_PUBLIC_RELAY_URL;
+        const irohRelayUrls = irohRoutes.get(identity)?.relayUrls;
         const existing = endpoints.get(identity);
-        if (existing?.relayUrl === relayUrl) return existing;
+        if (existing?.relayUrl === relayUrl && Equal.equals(existing.irohRelayUrls, irohRelayUrls))
+          return existing;
         if (existing) void release(identity);
         const created: OwnedEndpoint = {
           relayUrl,
+          irohRelayUrls,
           retained: false,
           leases: 0,
           endpoint: Promise.resolve(closing.get(identity)).then(() => {
@@ -122,6 +154,7 @@ export function layer(input: {
               (via) => {
                 if (endpoints.get(identity) === created) setTransport(identity, via);
               },
+              () => irohRoutes.get(identity) ?? undefined,
             );
           }),
         };
@@ -129,20 +162,21 @@ export function layer(input: {
         void created.endpoint.catch(() => forget(identity, created));
         return created;
       };
-      const prepare = async (identity: string) => {
+      const prepare = async (identity: string, connecting = false) => {
         const owned = endpoint(identity);
         owned.retained = true;
-        return (await owned.endpoint).prepare();
+        return (await owned.endpoint).prepare(connecting);
       };
       const lease = (
         address: string,
         relayUrl = DEFAULT_PUBLIC_RELAY_URL,
         direct?: ReadonlyArray<string>,
+        iroh?: RelayIrohRoute,
       ): RelayOriginLease => {
         const identity = key(address);
         if (!identity)
           return { prepare: async () => address, retain: () => {}, close: async () => {} };
-        remember(identity, relayUrl, direct);
+        remember(identity, relayUrl, direct, iroh);
         const owned = endpoint(identity);
         owned.leases++;
         let closed = false;
@@ -187,11 +221,11 @@ export function layer(input: {
       return RelayGateway.of({
         available: input.available ?? true,
         lease,
-        resolve: async (address, relayUrl, direct) => {
+        resolve: async (address, relayUrl, direct, iroh) => {
           const identity = key(address);
           if (!identity) return address;
-          remember(identity, relayUrl, direct);
-          return prepare(identity);
+          remember(identity, relayUrl, direct, iroh);
+          return prepare(identity, true);
         },
         release,
         via: (address) => {
@@ -233,12 +267,13 @@ export const leaseRelayOrigin = Effect.fn("RelayGateway.leaseOrigin")(function* 
   address: string,
   relayUrl = DEFAULT_PUBLIC_RELAY_URL,
   directUrls?: ReadonlyArray<string>,
+  iroh?: RelayIrohRoute,
 ) {
   const gateway = yield* Effect.serviceOption(RelayGateway);
   if (Option.isNone(gateway)) return { origin: address, retain: () => {} };
   const lease = yield* Effect.acquireRelease(
     Effect.try({
-      try: () => gateway.value.lease(address, relayUrl, directUrls),
+      try: () => gateway.value.lease(address, relayUrl, directUrls, iroh),
       catch: relayConnectionError,
     }),
     (lease) =>
@@ -257,11 +292,12 @@ export const resolveRelayOrigin = Effect.fn("RelayGateway.resolveOrigin")(functi
   address: string,
   relayUrl = DEFAULT_PUBLIC_RELAY_URL,
   directUrls?: ReadonlyArray<string>,
+  iroh?: RelayIrohRoute,
 ) {
   const gateway = yield* Effect.serviceOption(RelayGateway);
   if (Option.isNone(gateway)) return address;
   return yield* Effect.tryPromise({
-    try: () => gateway.value.resolve(address, relayUrl, directUrls),
+    try: () => gateway.value.resolve(address, relayUrl, directUrls, iroh),
     catch: relayConnectionError,
   });
 });

@@ -6,16 +6,15 @@ See [Install Supaterm](./install.md#command-line) for installation, or try it wi
 
 ## Running and connecting
 
-| Command                              | Description                                                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supaterm [path]` / `supaterm start` | Start a foreground server and open the web app (optionally in a project directory).                                                          |
-| `supaterm serve`                     | Start the server without opening a browser and print pairing details (`--host`, `--port`, `--base-dir`).                                     |
-| `supaterm app [path]`                | Open a directory as a project in the running desktop app. `supaterm app connection add <pairing-link>` saves a connection there.             |
-| `supaterm pair`                      | Print a one-time pairing link and QR code. Uses the Encrypted Relay by default (`--no-relay`, `--tailscale`, `--ttl`, `--label`, `--scope`). |
-| `supaterm tailscale`                 | Manage built-in Tailscale (`on [--hostname <name>]`, `off`, `login`, `logout`, `status`).                                                    |
-| `supaterm relay-client`              | Serve the browser client locally with an Encrypted Relay companion (`--port`).                                                               |
+| Command                              | Description                                                                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm [path]` / `supaterm start` | Start a foreground server and open the web app (optionally in a project directory).                                                                                                |
+| `supaterm serve`                     | Start the server without opening a browser and print pairing details (`--host`, `--port`, `--base-dir`, `--tailscale-serve`).                                                      |
+| `supaterm app [path]`                | Open a directory as a project in the running desktop app. `supaterm app connection add <pairing-link>` saves a connection there.                                                   |
+| `supaterm pair`                      | Print a one-time pairing link and QR code, or four pairing words with `--words`. Uses the Encrypted Relay by default (`--no-relay`, `--tailscale`, `--ttl`, `--label`, `--scope`). |
+| `supaterm relay-client`              | Serve the browser client locally with an Encrypted Relay companion (`--port`).                                                                                                     |
 
-See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and built-in Tailscale.
+See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Tailscale HTTPS.
 
 ## Background service and updates
 

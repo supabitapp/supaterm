@@ -47,6 +47,9 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             linkedEnvironmentsEnabled: { value: false, locked: true },
             // Renamed since; it still locks the setting.
             nextPromptSuggestionsEnabled: { value: false, locked: true },
+            // Written for built-in Tailscale, which is gone; the rest of the policy still applies.
+            "tailnet.enabled": { value: false, locked: true },
+            "tailnet.hostname": { value: "studio", locked: false },
           },
         }),
       );

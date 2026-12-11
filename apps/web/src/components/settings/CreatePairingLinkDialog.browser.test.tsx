@@ -25,8 +25,10 @@ it("creates the link when Enter is pressed in the device name field", async () =
       environmentId={EnvironmentId.make("local")}
       triggerRef={createRef()}
       relayEnabled={false}
+      pairingWordsAvailable={false}
       delegatableScopes={[...AuthStandardClientScopes]}
       onPairingLinkCreated={() => {}}
+      onPairingWordsCreated={() => {}}
     />,
   );
   await userEvent.click(screen.getByRole("button", { name: "Add device" }));

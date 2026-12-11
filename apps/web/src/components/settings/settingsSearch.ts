@@ -1344,14 +1344,13 @@ const SETTINGS_SEARCH_ITEMS = [
     localBackendManagementOnly: true,
   },
   {
-    id: "built-in-tailscale",
-    title: msg("Built-in Tailscale"),
+    id: "tailscale-https",
+    title: msg("Tailscale HTTPS"),
     to: "/settings/access",
-    searchTerms: [
-      msg(
-        "tailscale tailnet magicdns ts.net https certificate remote vpn serve over tailscale sign in sign out limit access machine name key expiry approve",
-      ),
-    ],
+    targetId: "connections-environment",
+    searchTerms: [msg("serve magicdns endpoint remote secure network")],
+    desktopOnly: true,
+    localBackendManagementOnly: true,
   },
   {
     id: "wsl-backend",
@@ -1392,6 +1391,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg(
         "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
       ),
+      msg("pairing words add device"),
     ],
   },
   {
