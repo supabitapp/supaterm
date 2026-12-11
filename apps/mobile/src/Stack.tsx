@@ -64,7 +64,7 @@ import { GitBranchesSheet } from "./features/threads/git/GitBranchesSheet";
 import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
 import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
-import { AssistantAnnotationSheet } from "./features/threads/AssistantAnnotationSheet";
+import { AssistantAnnotationOverlay } from "./features/threads/AssistantAnnotationOverlay";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
@@ -151,7 +151,13 @@ import {
   registerPresentedRoutes,
 } from "./features/layout/workspace-overlay-routes";
 import { ShowcaseReadyMarker } from "./features/showcase/ShowcaseCaptureCoordinator";
-import { immersiveRoute, modalRoute, pageRoute, sheetRoute } from "./features/layout/route-options";
+import {
+  immersiveRoute,
+  modalRoute,
+  overlayRoute,
+  pageRoute,
+  sheetRoute,
+} from "./features/layout/route-options";
 import { deriveLayout } from "./lib/layout";
 import { useNativeLayoutMetrics } from "./native/native-layout-metrics";
 import { isPresentedRoute } from "./native/workspace-stack-projection";
@@ -745,8 +751,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: pageRoute(),
     }),
     AssistantAnnotation: createNativeStackScreen({
-      screen: AssistantAnnotationSheet,
-      options: sheetRoute({ detent: 0.45, android: "fullScreen" }),
+      screen: AssistantAnnotationOverlay,
+      options: overlayRoute(),
     }),
     ThreadReviewComment: createNativeStackScreen({
       screen: ReviewCommentComposerSheet,
