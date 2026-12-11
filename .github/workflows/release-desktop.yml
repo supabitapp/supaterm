@@ -199,6 +199,18 @@ jobs:
           path: native/iroh/target/${{ inputs.rust_target }}/release/supaterm-iroh${{ inputs.platform == 'win' && '.exe' || '' }}
           key: transport-helper-${{ inputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
 
+      # A commit from before the built-in Tailscale node was removed still
+      # packages its helper, and its build scripts fail without it. Delete the
+      # tailnet steps once a stable release contains the removal.
+      - &cache_tailnet
+        name: Cache tailnet helper
+        id: tailnet_cache
+        if: hashFiles('native/tailnet/go.mod') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/tailnet/bin/${{ inputs.resource_key }}/supaterm-tailnet${{ inputs.platform == 'win' && '.exe' || '' }}
+          key: tailnet-${{ inputs.resource_key }}-${{ hashFiles('scripts/build-tailnet.ts', 'native/tailnet/go.mod', 'native/tailnet/go.sum', 'native/tailnet/**/*.go') }}
+
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
       # checks an archive found here against the SHA-256 pinned in those toolset
@@ -310,6 +322,22 @@ jobs:
             fi
           fi
           cargo "${build[@]}" --locked --release --manifest-path native/iroh/Cargo.toml --bin supaterm-iroh --target "${INPUTS_RUST_TARGET}"
+
+      # No module cache: this job holds signing secrets, and any branch can
+      # write the cache on Depot runners.
+      - &setup_go
+        name: Setup Go
+        if: hashFiles('native/tailnet/go.mod') != '' && steps.tailnet_cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: native/tailnet/go.mod
+          cache: false
+
+      - &build_tailnet
+        name: Build tailnet helper
+        if: hashFiles('native/tailnet/go.mod') != '' && steps.tailnet_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: node scripts/build-tailnet.ts --target "${INPUTS_RESOURCE_KEY}"
 
       # Off Windows, scripts/lib/windows-jsign.ts signs through jsign instead of
       # the TrustedSigning PowerShell module.
@@ -453,8 +481,9 @@ jobs:
         env:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
           SUPATERM_DESKTOP_REUSE_RUST_HELPERS: true
-          # Commits from before the transport helper read this name.
+          # Commits from before the transport helper read these names.
           SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR: true
+          SUPATERM_DESKTOP_REUSE_TAILNET: true
           SUPATERM_DESKTOP_UNTRUSTED_BUNDLE: ${{ inputs.untrusted_bundle }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -673,6 +702,7 @@ jobs:
       - *install_dependencies
       - *cache_resource_monitor
       - *cache_transport_helper
+      - *cache_tailnet
       - *setup_rust
       - *align_versions
       - *download_js_bundle
@@ -682,6 +712,8 @@ jobs:
       - *install_clang
       - *seed_windows_arm64_sysroot
       - *build_transport_helper
+      - *setup_go
+      - *build_tailnet
       - *install_jsign
 
       # The CLI archive ships apps/server/dist/client. The desktop build brands
@@ -772,18 +804,23 @@ jobs:
           echo "SUPATERM_MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "macOS CLI and installer signing enabled."
 
-      - name: Stage resource monitor for the CLI archive
+      - name: Stage native helpers for the CLI archive
         if: inputs.cli_archive
         shell: bash
         run: |
           set -euo pipefail
-          binary_name="supaterm-resource-monitor"
+          suffix=""
           if [[ "${INPUTS_PLATFORM}" == "win" ]]; then
-            binary_name="${binary_name}.exe"
+            suffix=".exe"
           fi
           target_dir="$RUNNER_TEMP/cli-resource-monitor/${INPUTS_RESOURCE_KEY}"
           mkdir -p "$target_dir"
-          cp "native/resource-monitor/target/${INPUTS_RUST_TARGET}/release/${binary_name}" "$target_dir/$binary_name"
+          cp "native/resource-monitor/target/${INPUTS_RUST_TARGET}/release/supaterm-resource-monitor${suffix}" "$target_dir/"
+          if [[ -f native/tailnet/go.mod ]]; then
+            target_dir="$RUNNER_TEMP/cli-tailnet/${INPUTS_RESOURCE_KEY}"
+            mkdir -p "$target_dir"
+            cp "native/tailnet/bin/${INPUTS_RESOURCE_KEY}/supaterm-tailnet${suffix}" "$target_dir/"
+          fi
 
       - *setup_apt_mirrors
 
@@ -807,11 +844,14 @@ jobs:
         run: |
           set -euo pipefail
           extra_args=()
+          if [[ -d "$RUNNER_TEMP/cli-tailnet" ]]; then
+            extra_args+=(--tailnet-dir "$RUNNER_TEMP/cli-tailnet")
+          fi
           if [[ "${INPUTS_PLATFORM}" == "mac" ]]; then
             # Older release refs lack deferred notarization and still wait here.
             cli_help="$(node scripts/build-cli-archive.ts --help)"
             if [[ "$cli_help" == *--notary-submission-file* ]]; then
-              extra_args=(--notary-submission-file "$RUNNER_TEMP/supaterm-cli-notary-submission")
+              extra_args+=(--notary-submission-file "$RUNNER_TEMP/supaterm-cli-notary-submission")
               echo "deferred_notarization=true" >> "$GITHUB_OUTPUT"
             fi
           fi
