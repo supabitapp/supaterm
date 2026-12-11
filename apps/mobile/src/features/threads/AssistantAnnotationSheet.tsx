@@ -122,45 +122,61 @@ export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
                 error={voice.state.phase === "error" ? voice.state.error : null}
                 onDismiss={voice.cancel}
               />
-              <ComposerDictationDraftContent
-                className="flex-row items-end"
-                compact
-                hidden={showsDictation}
+              {rejection ? (
+                <Text
+                  accessibilityRole="alert"
+                  className="px-4 pt-2 text-sm text-danger-foreground"
+                >
+                  {rejection.message}
+                </Text>
+              ) : null}
+              <View
+                style={
+                  showsDictation
+                    ? { height: composerDictationToolbarHeight(true), overflow: "hidden" }
+                    : undefined
+                }
               >
-                <TextInput
-                  autoFocus
-                  multiline
-                  scrollEnabled
-                  accessibilityLabel={gt({ context: "noun, field label" })`Comment`}
-                  placeholder={gt`Add an optional comment`}
-                  placeholderTextColorClassName="accent-foreground-muted"
-                  textAlignVertical="top"
-                  value={comment}
-                  onChangeText={changeComment}
-                  selection={selection}
-                  onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-                  readOnly={voice.freezesEditor}
-                  className="max-h-40 min-h-11 min-w-0 flex-1 px-4 py-2.5 font-sans text-base text-foreground"
-                />
-                <View className="shrink-0 flex-row items-center">
-                  <ComposerDictationStartAction
-                    ref={dictationStartRef}
-                    size={controlSize}
-                    state={voice.state}
-                    isAvailable={voice.isAvailable}
-                    onStart={voice.start}
-                    onCancel={voice.cancel}
+                <ComposerDictationDraftContent
+                  className="flex-row items-end"
+                  compact
+                  hidden={showsDictation}
+                >
+                  <TextInput
+                    autoFocus
+                    multiline
+                    scrollEnabled
+                    accessibilityLabel={gt({ context: "noun, field label" })`Comment`}
+                    placeholder={gt`Add an optional comment`}
+                    placeholderTextColorClassName="accent-foreground-muted"
+                    textAlignVertical="top"
+                    value={comment}
+                    onChangeText={changeComment}
+                    selection={selection}
+                    onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
+                    readOnly={voice.freezesEditor}
+                    className="max-h-40 min-h-11 min-w-0 flex-1 px-4 py-2.5 font-sans text-base text-foreground"
                   />
-                  <ComposerActionButton
-                    size={controlSize}
-                    accessibilityLabel={confirmLabel}
-                    icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
-                    variant="primary"
-                    disabled={voice.blocksSubmission}
-                    onPress={submit}
-                  />
-                </View>
-              </ComposerDictationDraftContent>
+                  <View className="shrink-0 flex-row items-center">
+                    <ComposerDictationStartAction
+                      ref={dictationStartRef}
+                      size={controlSize}
+                      state={voice.state}
+                      isAvailable={voice.isAvailable}
+                      onStart={voice.start}
+                      onCancel={voice.cancel}
+                    />
+                    <ComposerActionButton
+                      size={controlSize}
+                      accessibilityLabel={confirmLabel}
+                      icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
+                      variant="primary"
+                      disabled={voice.blocksSubmission}
+                      onPress={submit}
+                    />
+                  </View>
+                </ComposerDictationDraftContent>
+              </View>
               {showsDictation ? (
                 <View className="absolute inset-x-0" style={{ bottom: metrics.inset }}>
                   <ComposerDictationToolbar
@@ -180,16 +196,9 @@ export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
           </View>
         }
       >
-        <View className="min-h-0 flex-1 gap-3">
-          <Text className="text-base leading-normal text-foreground-muted" numberOfLines={6}>
-            {`“${assistantCitationExcerpt(annotation.citation)}”`}
-          </Text>
-          {rejection ? (
-            <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
-              {rejection.message}
-            </Text>
-          ) : null}
-        </View>
+        <Text className="text-base leading-normal text-foreground-muted" numberOfLines={6}>
+          {`“${assistantCitationExcerpt(annotation.citation)}”`}
+        </Text>
       </KeyboardSheetBody>
     </View>
   );
