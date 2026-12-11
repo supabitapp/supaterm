@@ -101,7 +101,12 @@ export class SettingsKeyUnknownError extends Schema.TaggedError<SettingsKeyUnkno
 
 export class SettingsValueSyntaxError extends Schema.TaggedError<SettingsValueSyntaxError>()(
   "SettingsValueSyntaxError",
-  { setting: Schema.String, value: Schema.String, expected: Schema.String },
+  {
+    setting: Schema.String,
+    value: Schema.String,
+    expected: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return `Invalid value for ${this.setting}: ${this.value}. Expected ${this.expected}.`;
@@ -179,11 +184,12 @@ const decodeSettingPatch = Effect.fn(function* (setting: SettingName, rawValue: 
 
   const patch = yield* decodeServerSettingsPatch({ [setting]: value }).pipe(
     Effect.mapError(
-      (_cause) =>
+      (cause) =>
         new SettingsValueSyntaxError({
           setting,
           value: rawValue,
           expected: SETTABLE_SETTINGS[setting].expected,
+          cause,
         }),
     ),
   );

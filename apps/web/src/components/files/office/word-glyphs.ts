@@ -84,7 +84,7 @@ function joins(previous: GlyphRunPrimitive, next: DisplayPrimitive): next is Gly
   return (
     next.kind === "glyphRun" &&
     !next.rtl &&
-    (/^[\u200D\uFE0E\uFE0F]+$/u.test(next.text) ||
+    (/^(?:\u200D|\uFE0E|\uFE0F)+$/u.test(next.text) ||
       (previous.text.endsWith("\u200D") &&
         /^\p{Extended_Pictographic}[\uFE0E\uFE0F]?$/u.test(next.text)))
   );

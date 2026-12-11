@@ -92,7 +92,7 @@ export class PeerForwarding extends Context.Service<
 >()("supaterm/peer/PeerForwarding") {}
 
 /** What an agent hears when it names another machine while a managed policy turns links off. */
-export const linkedEnvironmentsOff = new OrchestratorMcpFailure({
+const linkedEnvironmentsOff = new OrchestratorMcpFailure({
   code: "capability_denied",
   message:
     "Linked environments is turned off on this machine by its organization's policy, so no tool can act on another machine. Leave out environmentId to work here.",

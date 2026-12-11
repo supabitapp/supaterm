@@ -209,7 +209,9 @@ it("tells the next turn only after a failed run whose turn Supaterm interrupted"
     previousTurnInterruptedOnFailure({
       run: runs.at(-1)!,
       runs,
-      providerTurns: runs.filter((source) => source.id === failed.id).map((s) => turn(s, status)),
+      providerTurns: runs.flatMap((source) =>
+        source.id === failed.id ? [turn(source, status)] : [],
+      ),
     });
 
   assert.isTrue(told([failed, next], "interrupted"));

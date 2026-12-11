@@ -2346,7 +2346,7 @@ describe("orphan worktree reports", () => {
               const text = args[0].join("");
               if (text.includes("SELECT DISTINCT") && text.includes('AS "worktreePath"'))
                 query = text;
-              return Reflect.apply(target, thisArg, args);
+              return target.apply(thisArg, args as Parameters<typeof target>);
             },
           }),
         );
