@@ -9817,16 +9817,15 @@
   ],
   "653405e4ed498d9f": "Enviar",
   "a45eb2b93ef43033": "No se pudo promover el chat lateral",
-  "c4e024a0269050de": ["¿Eliminar el chat lateral \"", ["title"], "\"?"],
-  "a64b88f40d61fcbb": "Esto borra de forma permanente su historial de conversación.",
   "a35ead4a249eb413": "No se pudo eliminar el chat lateral",
   "1c6364f171ad0ff0": "Añade este chat lateral al próximo mensaje del hilo principal.",
   "a431afada3e32d25": "Disponible después del primer mensaje.",
   "45c215da3febd92d": "Eliminar chat lateral",
+  "7acdf8cf47adc9d4": "Confirmar eliminación del chat lateral",
+  "1290972fc1edea44": "Haz clic de nuevo para eliminar este chat lateral y su historial de conversación",
   "a5e57fdfde50aade": "Añadir al chat",
   "a1f3cc9ebd64dc53": "Promover",
   "2b86fb4dc46b3604": "Conviértelo en un hilo completo: aparece en la barra lateral y se puede bifurcar.",
-  "fac14659a6b654ab": "Eliminar chat lateral",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "No hay descripción disponible para esta skill.",
   "274e087f814611a7": "Ver instrucciones",
@@ -18482,6 +18481,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Registros rotados",
+  "d2ec244eb75fd586": "Artefactos del navegador",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": ", ["count"], " resultado más."],
+        "other": [["environment"], ": ", ["count"], " resultados más."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": no había nada que limpiar."],
+  "2e1895f008ecea45": "Resultados de la última ejecución",
+  "9c8fdb31830f492c": "Máquina",
+  "4b04287ac6db9eb8": "Elemento",
+  "fdc0519fd8296b16": "Tamaño",
   "cabd8a3de13ec801": "Cualquier archivo local",
   "4d6851557ad60082": "Cambios sin commit",
   "768b9a26068535b1": "Archivos con seguimiento editados",
@@ -18496,19 +18513,6 @@
       {
         "one": "día",
         "other": "días"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Registros rotados",
-  "d2ec244eb75fd586": "Artefactos del navegador",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": ", ["count"], " resultado más."],
-        "other": [["environment"], ": ", ["count"], " resultados más."]
       }
     ]
   ],
@@ -18588,11 +18592,6 @@
   "d75c4b76767de124": "Los enlaces de capturas antiguas dejan de abrirse.",
   "2c7c50c2fa083703": "Eliminar registros rotados antiguos",
   "bbf55c43d0ce51fd": "Se conservan los registros actuales.",
-  "1add17103370b955": [["environment"], ": no había nada que limpiar."],
-  "2e1895f008ecea45": "Resultados de la última ejecución",
-  "4b04287ac6db9eb8": "Elemento",
-  "9c8fdb31830f492c": "Máquina",
-  "fdc0519fd8296b16": "Tamaño",
   "9e2be427e443b069": "Heredar",
   "d292627e33bc2cc2": "Personalizado",
   "a899361f5deb3476": "Cualquier archivo local",

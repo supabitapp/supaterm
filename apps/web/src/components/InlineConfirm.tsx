@@ -23,14 +23,22 @@ const LABEL_SHOWN_CLASS =
   "transition-opacity duration-200 ease-drawer motion-reduce:transition-none";
 const LABEL_HIDDEN_CLASS = "opacity-0 transition-none";
 
-export function InlineConfirmIcon({ armed, children }: { armed: boolean; children: ReactNode }) {
+export function InlineConfirmIcon({
+  armed,
+  destructive = false,
+  children,
+}: {
+  armed: boolean;
+  destructive?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span aria-hidden className="inline-grid shrink-0 place-items-center">
       <span className={cn(ICON_SWAP_CLASS, "inline-flex", armed && ICON_HIDDEN_CLASS)}>
         {children}
       </span>
       <span className={cn(ICON_SWAP_CLASS, "inline-flex", !armed && ICON_HIDDEN_CLASS)}>
-        <CheckIcon className="size-3.5" />
+        <CheckIcon className={cn("size-3.5", destructive && "text-destructive-foreground")} />
       </span>
     </span>
   );
@@ -157,6 +165,7 @@ export function InlineConfirmButton({
   confirmLabel,
   tooltip,
   confirmTooltip,
+  side = "top",
   onConfirm,
 }: {
   readonly size: ButtonSize;
@@ -168,6 +177,7 @@ export function InlineConfirmButton({
   readonly confirmLabel: string;
   readonly tooltip: ReactNode;
   readonly confirmTooltip: ReactNode;
+  readonly side?: "top" | "bottom" | "left" | "right";
   readonly onConfirm: () => void;
 }) {
   const confirm = useInlineConfirm<"confirm">();
@@ -178,6 +188,7 @@ export function InlineConfirmButton({
       required={required}
       tip={tooltip}
       armedTip={confirmTooltip}
+      side={side}
       render={
         <Button
           type="button"
@@ -192,7 +203,9 @@ export function InlineConfirmButton({
       {icon === undefined ? (
         <InlineConfirmLabel armed={armed} idle={label} confirm={confirmLabel} />
       ) : (
-        <InlineConfirmIcon armed={armed}>{icon}</InlineConfirmIcon>
+        <InlineConfirmIcon armed={armed} destructive={variant === "ghost-destructive"}>
+          {icon}
+        </InlineConfirmIcon>
       )}
     </InlineConfirmTooltip>
   );

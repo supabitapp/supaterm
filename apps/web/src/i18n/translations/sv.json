@@ -9803,16 +9803,15 @@
   ],
   "653405e4ed498d9f": "Skicka",
   "a45eb2b93ef43033": "Kunde inte uppgradera sidochatten",
-  "c4e024a0269050de": ["Ta bort sidochatten ”", ["title"], "”?"],
-  "a64b88f40d61fcbb": "Det här rensar dess konversationshistorik permanent.",
   "a35ead4a249eb413": "Kunde inte ta bort sidochatten",
   "1c6364f171ad0ff0": "Lägger till den här sidochatten i huvudtrådens nästa meddelande.",
   "a431afada3e32d25": "Tillgängligt efter det första meddelandet.",
   "45c215da3febd92d": "Ta bort sidochatt",
+  "7acdf8cf47adc9d4": "Bekräfta borttagning av sidochatt",
+  "1290972fc1edea44": "Klicka igen för att ta bort den här sidochatten och dess konversationshistorik",
   "a5e57fdfde50aade": "Lägg till i chatten",
   "a1f3cc9ebd64dc53": "Uppgradera",
   "2b86fb4dc46b3604": "Gör det här till en fullständig tråd: den visas i sidofältet och kan forkas.",
-  "fac14659a6b654ab": "Ta bort sidochatt",
   "40e1974e273b1144": ["Färdighet ", ["label"]],
   "0b63f56d3b1ca80b": "Ingen beskrivning finns för den här färdigheten.",
   "274e087f814611a7": "Visa instruktioner",
@@ -18404,6 +18403,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Roterade loggar",
+  "d2ec244eb75fd586": "Webbläsarartefakter",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": ", ["count"], " resultat till."],
+        "other": [["environment"], ": ", ["count"], " resultat till."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": Inget behövde rensas."],
+  "2e1895f008ecea45": "Resultat från senaste körningen",
+  "9c8fdb31830f492c": "Dator",
+  "4b04287ac6db9eb8": "Objekt",
+  "fdc0519fd8296b16": "Storlek",
   "cabd8a3de13ec801": "Alla lokala filer",
   "4d6851557ad60082": "Ej committade ändringar",
   "768b9a26068535b1": "Redigerade spårade filer",
@@ -18418,19 +18435,6 @@
       {
         "one": "dag",
         "other": "dagar"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Roterade loggar",
-  "d2ec244eb75fd586": "Webbläsarartefakter",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": ", ["count"], " resultat till."],
-        "other": [["environment"], ": ", ["count"], " resultat till."]
       }
     ]
   ],
@@ -18510,11 +18514,6 @@
   "d75c4b76767de124": "Äldre länkar till inspelningar slutar fungera.",
   "2c7c50c2fa083703": "Ta bort gamla roterade loggar",
   "bbf55c43d0ce51fd": "Aktuella loggar behålls.",
-  "1add17103370b955": [["environment"], ": Inget behövde rensas."],
-  "2e1895f008ecea45": "Resultat från senaste körningen",
-  "4b04287ac6db9eb8": "Objekt",
-  "9c8fdb31830f492c": "Dator",
-  "fdc0519fd8296b16": "Storlek",
   "9e2be427e443b069": "Ärv",
   "d292627e33bc2cc2": "Anpassat",
   "a899361f5deb3476": "Alla lokala filer",

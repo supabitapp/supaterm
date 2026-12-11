@@ -9859,16 +9859,15 @@
   ],
   "653405e4ed498d9f": "Enviar",
   "a45eb2b93ef43033": "Não foi possível promover o chat paralelo",
-  "c4e024a0269050de": ["Excluir o chat paralelo \"", ["title"], "\"?"],
-  "a64b88f40d61fcbb": "Isso apaga permanentemente o histórico dele.",
   "a35ead4a249eb413": "Não foi possível excluir o chat paralelo",
   "1c6364f171ad0ff0": "Adiciona este chat paralelo à próxima mensagem da thread principal.",
   "a431afada3e32d25": "Disponível após a primeira mensagem.",
   "45c215da3febd92d": "Excluir chat paralelo",
+  "7acdf8cf47adc9d4": "Confirmar exclusão do chat paralelo",
+  "1290972fc1edea44": "Clique novamente para excluir este chat paralelo e o histórico da conversa",
   "a5e57fdfde50aade": "Adicionar ao chat",
   "a1f3cc9ebd64dc53": "Promover",
   "2b86fb4dc46b3604": "Transformar em uma thread completa: ela aparece na barra lateral e pode receber fork.",
-  "fac14659a6b654ab": "Excluir chat paralelo",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "Não há descrição disponível para esta skill.",
   "274e087f814611a7": "Ver instruções",
@@ -18499,6 +18498,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Logs rotacionados",
+  "d2ec244eb75fd586": "Artefatos do navegador",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": mais ", ["count"], " resultado."],
+        "other": [["environment"], ": mais ", ["count"], " resultados."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": nada precisava de limpeza."],
+  "2e1895f008ecea45": "Resultados da última execução",
+  "9c8fdb31830f492c": "Máquina",
+  "4b04287ac6db9eb8": "Item",
+  "fdc0519fd8296b16": "Tamanho",
   "cabd8a3de13ec801": "Quaisquer arquivos locais",
   "4d6851557ad60082": "Alterações sem commit",
   "768b9a26068535b1": "Arquivos rastreados editados",
@@ -18513,19 +18530,6 @@
       {
         "one": "dia",
         "other": "dias"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Logs rotacionados",
-  "d2ec244eb75fd586": "Artefatos do navegador",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": mais ", ["count"], " resultado."],
-        "other": [["environment"], ": mais ", ["count"], " resultados."]
       }
     ]
   ],
@@ -18605,11 +18609,6 @@
   "d75c4b76767de124": "Links de capturas antigas deixam de abrir.",
   "2c7c50c2fa083703": "Excluir logs rotacionados antigos",
   "bbf55c43d0ce51fd": "Os logs atuais são mantidos.",
-  "1add17103370b955": [["environment"], ": nada precisava de limpeza."],
-  "2e1895f008ecea45": "Resultados da última execução",
-  "4b04287ac6db9eb8": "Item",
-  "9c8fdb31830f492c": "Máquina",
-  "fdc0519fd8296b16": "Tamanho",
   "9e2be427e443b069": "Herdar",
   "d292627e33bc2cc2": "Personalizado",
   "a899361f5deb3476": "Quaisquer arquivos locais",
