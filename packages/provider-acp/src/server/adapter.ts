@@ -11626,7 +11626,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   } else {
                     rollbackOfferedAppContext();
                   }
-                  if (context.finalized || followsAgentWorkState || superseded()) return;
+                  if (context.finalized || superseded()) return;
+                  if (followsAgentWorkState) {
+                    // The v2 response accepts the prompt; agents need not echo it as a user message.
+                    context.workAccepted = true;
+                    return yield* settleIdleWork(context);
+                  }
                   yield* cancelUnsettledReplyVerification(context);
                   // ACP v2 reports a failed prompt through its idle stop reason, not an RPC error.
                   const outcome =

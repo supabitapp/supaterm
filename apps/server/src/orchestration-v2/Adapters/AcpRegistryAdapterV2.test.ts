@@ -2312,6 +2312,35 @@ describe("AcpRegistryAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("completes a local v2 turn whose agent goes idle without echoing the prompt", () =>
+    Effect.gen(function* () {
+      const session = yield* openClaudeReplaySession(
+        [
+          ...claudeFrames.open,
+          {
+            type: "expect_outbound",
+            frame: { kind: "request", method: "session/prompt", params: "<any>" },
+          },
+          claudeFrames.update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "agent_message_chunk",
+            messageId: "reply-1",
+            content: { type: "text", text: "Done." },
+          }),
+          claudeFrames.idle("end_turn"),
+          {
+            type: "emit_inbound",
+            frame: { kind: "response", method: "session/prompt", result: {} },
+          },
+        ],
+        undefined,
+        true,
+        { source: "local", commandPath: "/opt/bin/plan-agent" },
+      );
+      yield* session.runtime.startTurn(session.turnInput(1));
+      assert.equal((yield* session.terminal).status, "completed");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("keeps a v2 child announced without a state in one subagent with its tools", () =>
     Effect.gen(function* () {
       const { update } = claudeFrames;
