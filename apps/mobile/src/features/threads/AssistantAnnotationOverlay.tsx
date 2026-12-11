@@ -73,20 +73,24 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
   } = useDictationAccessibilityFocus();
 
   const closed = useRef(false);
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    navigation.goBack();
+  };
   const submit = () => {
     if (voice.blocksSubmission || closed.current) return;
     const next = saveAssistantAnnotation(annotation, commentRef.current);
-    closed.current = next === null || !next.retryable;
     if (next === null) {
       if (annotation.kind === "add") void Haptics.selectionAsync();
-      navigation.goBack();
+      close();
       return;
     }
     if (next.retryable) {
       setRejection(next);
       return;
     }
-    navigation.goBack();
+    close();
     Dialog.alert(next.title, next.message);
   };
 
@@ -99,10 +103,11 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
       : gt({ context: "verb, confirm button" })`Save`;
 
   const composer = (
-    <View>
+    <View className="min-h-0 shrink">
       <ComposerSurface
         transparent={voice.isBusy}
         style={{
+          flexShrink: 1,
           borderRadius: metrics.radius,
           minHeight: composerDictationToolbarHeight(showsDictation) + metrics.inset * 2,
           overflow: "hidden",
@@ -119,6 +124,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
           </Text>
         ) : null}
         <View
+          className="min-h-0 shrink"
           style={
             showsDictation
               ? { height: composerDictationToolbarHeight(true), overflow: "hidden" }
@@ -126,7 +132,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
           }
         >
           <ComposerDictationDraftContent
-            className="flex-row items-end"
+            className="min-h-0 shrink flex-row items-end"
             compact
             hidden={showsDictation}
           >
@@ -143,7 +149,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               selection={selection}
               onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
               readOnly={voice.freezesEditor}
-              className="max-h-40 min-h-11 min-w-0 flex-1 px-4 py-2.5 font-sans text-base text-foreground"
+              className="max-h-40 min-h-11 min-w-0 flex-1 shrink px-4 py-2.5 font-sans text-base text-foreground"
             />
             <View className="shrink-0 flex-row items-center">
               <ComposerDictationStartAction
@@ -187,10 +193,10 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
   return (
     <View className="flex-1">
       <Pressable
-        accessibilityLabel={gt`Cancel`}
-        accessibilityRole="button"
+        accessible={false}
+        importantForAccessibility="no"
         className="absolute inset-0 bg-backdrop"
-        onPress={() => navigation.goBack()}
+        onPress={close}
       />
       <KeyboardAvoidingView
         behavior="padding"
@@ -210,7 +216,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               >
                 {title}
               </Text>
-              <SheetCloseButton onCancel={() => navigation.goBack()} />
+              <SheetCloseButton onCancel={close} />
             </View>
             <Text
               className="min-h-0 shrink px-2 text-base leading-normal text-foreground-muted"
