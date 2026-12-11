@@ -26,6 +26,18 @@ export const generateBrandIconDerivatives = Effect.fn("generateBrandIconDerivati
   for (const override of DEVELOPMENT_PUBLIC_ICON_OVERRIDES) {
     generated.set(override.targetRelativePath, required(override.sourceRelativePath));
   }
+  for (const [target, source] of [
+    ["apps/marketing/src/assets/app-icon.webp", BRAND_ASSET_PATHS.productionMacIconPng],
+    ["apps/marketing/src/assets/app-icon-nightly.webp", BRAND_ASSET_PATHS.nightlyMacIconPng],
+  ] as const) {
+    generated.set(
+      target,
+      yield* Effect.tryPromise({
+        try: () => sharp(required(source)).webp({ quality: 85, alphaQuality: 100 }).toBuffer(),
+        catch: (cause) => new IconDerivativeError({ path: target, cause }),
+      }),
+    );
+  }
   const androidStoreIcon = yield* Effect.tryPromise({
     try: () =>
       sharp(required("apps/mobile/assets/android-icon-prod.png")).resize(256, 256).png().toBuffer(),
