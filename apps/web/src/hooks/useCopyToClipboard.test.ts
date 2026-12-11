@@ -37,6 +37,39 @@ describe("writeTextToClipboard", () => {
     expect(html).toContain(rich);
     expect(html).toContain("data-supaterm-context-fragment=");
   });
+
+  it("copies through the selection when the async clipboard rejects an unfocused document", async () => {
+    const copied: Array<string> = [];
+    const textarea = {
+      value: "",
+      style: {},
+      setAttribute: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      focus: () => {},
+      select: () => {},
+      setSelectionRange: () => {},
+      remove: () => {},
+    };
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", {
+      clipboard: {
+        writeText: vi.fn().mockRejectedValue(new DOMException("Document is not focused.")),
+      },
+    });
+    vi.stubGlobal("document", {
+      activeElement: null,
+      body: { appendChild: () => {} },
+      createElement: () => textarea,
+      execCommand: (command: string) => {
+        copied.push(`${command}:${textarea.value}`);
+        return true;
+      },
+    });
+
+    await expect(writeTextToClipboard("https://example.com/")).resolves.toBe(true);
+    expect(copied).toEqual(["copy:https://example.com/"]);
+  });
 });
 
 describe("writePngToClipboard", () => {
