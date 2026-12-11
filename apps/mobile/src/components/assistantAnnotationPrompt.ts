@@ -46,7 +46,5 @@ export function submitAssistantAnnotation(
       retryable: true,
     };
   }
-  const rejection = request.save(withAssistantCitationComment(request.citation, comment));
-  if (rejection === null && pending === request) pending = null;
-  return rejection;
+  return request.save(withAssistantCitationComment(request.citation, comment));
 }

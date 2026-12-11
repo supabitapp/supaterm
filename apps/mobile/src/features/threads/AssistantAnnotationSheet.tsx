@@ -1,7 +1,7 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { T, useGT, useMessages } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import {
@@ -24,6 +24,7 @@ import {
   useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
+import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 
 type AssistantAnnotationSheetProps = StaticScreenProps<{ readonly requestId: number }>;
@@ -31,7 +32,7 @@ type AssistantAnnotationSheetProps = StaticScreenProps<{ readonly requestId: num
 export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
   const gt = useGT();
   const navigation = useNavigation();
-  const [request] = useState(() => assistantAnnotationRequest(props.route.params.requestId));
+  const request = assistantAnnotationRequest(props.route.params.requestId);
   if (!request) {
     return (
       <View className="flex-1 bg-sheet">
@@ -42,7 +43,13 @@ export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
       </View>
     );
   }
-  return <AssistantAnnotationForm request={request} onDone={() => navigation.goBack()} />;
+  return (
+    <AssistantAnnotationForm
+      key={request.id}
+      request={request}
+      onDone={() => navigation.goBack()}
+    />
+  );
 }
 
 function AssistantAnnotationForm(props: {
@@ -64,8 +71,12 @@ function AssistantAnnotationForm(props: {
     setComment(next);
     setRejection(null);
   };
+  const ownerKey = `assistant-annotation:${request.id}`;
+  const { session } = useGlobalVoiceInput();
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a dismissed sheet must not keep recording into a comment that no longer exists
+  useEffect(() => () => session.cancel(ownerKey), [session, ownerKey]);
   const voice = useVoiceInputController({
-    ownerKey: `assistant-annotation:${request.id}`,
+    ownerKey,
     label: gt({ context: "noun, dialog title" })`Annotation`,
     readDraftMessage: () => commentRef.current,
     selection,
@@ -85,10 +96,6 @@ function AssistantAnnotationForm(props: {
     focusFinish,
   } = useDictationAccessibilityFocus();
 
-  const close = () => {
-    voice.cancel();
-    props.onDone();
-  };
   const submit = () => {
     if (voice.blocksSubmission) return;
     const next = submitAssistantAnnotation(request, commentRef.current);
@@ -112,7 +119,7 @@ function AssistantAnnotationForm(props: {
             ? gt({ context: "verb, dialog title" })`Annotate`
             : gt({ context: "noun, dialog title" })`Annotation`
         }
-        onClose={close}
+        onClose={props.onDone}
       />
       <KeyboardSheetBody
         toolbar={

@@ -188,10 +188,8 @@ it("keeps the annotation open when its comment is too long, then saves the short
   });
 
   expect(getComposerDraftSnapshot(threadKey).text).toBe("");
-  expect(assistantAnnotationRequest(request.id)).toBe(request);
   expect(submitAssistantAnnotation(request, "Shorter")).toBeNull();
   expect(comments(threadKey)).toEqual(["Shorter"]);
-  expect(assistantAnnotationRequest(request.id)).toBeNull();
 });
 
 it("checks the draft the quote would produce against the send limit", async () => {
