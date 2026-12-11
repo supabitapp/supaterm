@@ -128,6 +128,16 @@ export function sheetRoute(options: SheetRouteOptions): AppScreenOptions {
   } as AppScreenOptions;
 }
 
+/** A see-through layer over the workspace; the screen draws its own backdrop and content. */
+export function overlayRoute(): AppScreenOptions {
+  return {
+    headerShown: false,
+    presentation: "transparentModal",
+    animation: "fade",
+    gestureEnabled: false,
+  };
+}
+
 export interface ModalRouteOptions {
   readonly title?: string;
   /** Defaults to "none": the screen draws its own SheetHeader or has no bar. */

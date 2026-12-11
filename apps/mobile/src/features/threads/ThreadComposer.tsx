@@ -1,10 +1,8 @@
-import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { resolveSideChatCommand } from "@supaterm/client-runtime/state/side-chats";
 import { useSideChat } from "./useSideChat";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
-import { useDeviceType } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
@@ -29,10 +27,9 @@ import {
   isUsageLimitsCommand,
 } from "@supaterm/shared/usageLimits";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
-import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
-import { Keyboard, Platform, View, type ViewStyle } from "react-native";
+import { Keyboard, Platform, View } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -41,14 +38,7 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  useAnimatedStyle,
-  useDerivedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import {
   COMPOSER_LAYOUT_TRANSITION,
   COMPOSER_TRANSITION_DURATION_MS,
@@ -82,7 +72,7 @@ import {
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
-import { GlassSurface } from "../../components/ui/GlassSurface";
+import { ComposerSurface, useCompactComposerMetrics } from "../../components/ComposerSurface";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerToolbarRow } from "../../components/ComposerToolbar";
@@ -162,9 +152,6 @@ function collapsedEditorInset(text: ScaledTextRole): number {
 
 export const COMPOSER_EXPANDED_CHROME = 156;
 
-const COMPACT_SURFACE_INSET = 2;
-const LARGE_COMPACT_SURFACE_INSET = 9;
-
 export interface ThreadComposerProps {
   readonly canOperateThread: boolean;
   readonly placeholder: string;
@@ -231,8 +218,6 @@ const COMPOSER_ATTACHMENT_ENTERING =
     ? FadeIn.duration(160)
     : FadeIn.delay(COMPOSER_TRANSITION_DURATION_MS).duration(160).reduceMotion(ReduceMotion.System);
 
-const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
-
 const FOLLOW_UP_ACTION_LABEL = {
   queue: msg({ context: "verb, send after the current turn" })`Queue`,
   steer: msg("Steer now"),
@@ -297,77 +282,6 @@ function SendActionButton(props: {
     >
       {button}
     </Menu>
-  );
-}
-
-/**
- * The pill / card container — renders with Expo's native GlassView on supported
- * iOS 26+ devices, with a frosted blur fallback where supported.
- */
-function ComposerSurface(props: {
-  readonly children: ReactNode;
-  readonly style: ViewStyle;
-  readonly animateLayout?: boolean;
-  readonly transparent?: boolean;
-}) {
-  const colors = useUniwindTheme();
-  const targetBorderRadius =
-    typeof props.style.borderRadius === "number" ? props.style.borderRadius : 0;
-  const shouldAnimate = props.animateLayout !== false && Platform.OS !== "android";
-  const animatedBorderRadius = useDerivedValue(() =>
-    shouldAnimate
-      ? withTiming(targetBorderRadius, {
-          duration: COMPOSER_TRANSITION_DURATION_MS,
-          reduceMotion: ReduceMotion.System,
-        })
-      : targetBorderRadius,
-  );
-  const animatedShapeStyle = useAnimatedStyle(() => ({
-    borderRadius: animatedBorderRadius.value,
-  }));
-  const layoutTransition = shouldAnimate ? COMPOSER_LAYOUT_TRANSITION : undefined;
-
-  // Each native frame follows the same transition. Animating only the outer
-  // clip leaves the glass and content at their final height on the first frame.
-  return (
-    <Animated.View
-      // A shadow on this clipping view moves its children into a separate native container,
-      // so toggling one would detach the editor and drop its focus.
-      className={
-        Platform.OS === "android"
-          ? undefined
-          : `shadow-[0_6px_28px] ${props.transparent ? "shadow-transparent" : "shadow-adaptive-black-a15-a35"}`
-      }
-      layout={layoutTransition}
-      style={[
-        animatedShapeStyle,
-        {
-          overflow: "hidden",
-        },
-      ]}
-    >
-      {!props.transparent ? (
-        <AnimatedGlassSurface
-          chrome="none"
-          fallbackColor={colors["--color-composer-surface"]}
-          fallbackClassName="border border-composer-border"
-          glassEffectStyle="regular"
-          pointerEvents="none"
-          tintColor="transparent"
-          layout={layoutTransition}
-          style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
-        >
-          {null}
-        </AnimatedGlassSurface>
-      ) : null}
-      <Animated.View
-        collapsable={false}
-        layout={layoutTransition}
-        style={[props.style, animatedShapeStyle]}
-      >
-        {props.children}
-      </Animated.View>
-    </Animated.View>
   );
 }
 
@@ -645,14 +559,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
   const isExpanded =
     !voiceInput.isBusy && (isFocused || settingsSheetPresentation.keepsComposerExpanded);
-  // iPad workspace navigation is taller, so the collapsed row's controls grow to match.
-  const sidebarWorkspaceTabs = useSidebarWorkspaceTabs();
-  const deviceType = useDeviceType();
-  const usesLargeControls = sidebarWorkspaceTabs === "picker" || deviceType === "pad";
-  const rowControlSize = usesLargeControls && !isExpanded ? "large" : "regular";
-  const compactSurfaceInset = usesLargeControls
-    ? LARGE_COMPACT_SURFACE_INSET
-    : COMPACT_SURFACE_INSET;
+  const compactMetrics = useCompactComposerMetrics();
+  const rowControlSize = compactMetrics.large && !isExpanded ? "large" : "regular";
+  const compactSurfaceInset = compactMetrics.inset;
   const showsCompactDictation = isVoiceInputPresented && !isExpanded;
   const isToolbarVisible = isExpanded || isVoiceInputPresented;
   const {
@@ -980,7 +889,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   paddingTop: 14,
                 }
               : {
-                  borderRadius: usesLargeControls ? 31 : 27,
+                  borderRadius: compactMetrics.radius,
                   minHeight:
                     composerDictationToolbarHeight(isVoiceInputPresented) + compactSurfaceInset * 2,
                   overflow: "hidden" as const,
