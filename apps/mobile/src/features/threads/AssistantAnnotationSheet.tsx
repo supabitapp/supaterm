@@ -68,9 +68,11 @@ export function AssistantAnnotationSheet(props: AssistantAnnotationSheetProps) {
     focusFinish,
   } = useDictationAccessibilityFocus();
 
+  const closed = useRef(false);
   const submit = () => {
-    if (voice.blocksSubmission) return;
+    if (voice.blocksSubmission || closed.current) return;
     const next = saveAssistantAnnotation(annotation, commentRef.current);
+    closed.current = next === null || !next.retryable;
     if (next === null) {
       if (annotation.kind === "add") void Haptics.selectionAsync();
       navigation.goBack();
