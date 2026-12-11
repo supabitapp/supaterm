@@ -69,12 +69,13 @@ function paintIconLayers(size: number, led: RGB | null) {
     boltCtx.fillRect(0, 0, size, size);
   }
   const [column, row] = boltCell(grid, 0, 0);
-  return {
-    matrix,
-    bolt,
-    firstLed: [(x0 + (column + 0.5) * pitch) / size, (y0 + (row + 0.5) * pitch) / size] as const,
-    pitch: pitch / size,
+  const leds = {
+    x: (x0 + (column + 0.5) * pitch) / size,
+    y: (y0 + (row + 0.5) * pitch) / size,
+    pitchX: pitch / size,
+    pitchY: pitch / size,
   };
+  return { matrix, bolt, leds };
 }
 
 const png = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");
@@ -105,10 +106,6 @@ export function renderBrandIcons(layerSize: number, screenArtSize: number) {
  * layers, as fractions of their size.
  */
 export function renderLaunchIconArt(layerSize: number) {
-  const { matrix, bolt, firstLed, pitch } = paintIconLayers(layerSize, null);
-  return {
-    unlitMatrix: png(matrix),
-    unlitBolt: png(bolt),
-    leds: { x: firstLed[0], y: firstLed[1], pitchX: pitch, pitchY: pitch },
-  };
+  const { matrix, bolt, leds } = paintIconLayers(layerSize, null);
+  return { unlitMatrix: png(matrix), unlitBolt: png(bolt), leds };
 }
