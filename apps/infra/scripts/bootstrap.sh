@@ -15,9 +15,6 @@ if ! aws s3api head-bucket --bucket "$bucket" --region "$region" >/dev/null 2>&1
 fi
 aws s3api put-bucket-versioning --bucket "$bucket" --region "$region" \
   --versioning-configuration Status=Enabled
-aws s3api put-public-access-block --bucket "$bucket" --region "$region" \
-  --public-access-block-configuration \
-  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 
 if ! aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$oidc_arn" >/dev/null 2>&1; then
   aws iam create-open-id-connect-provider --url "https://$oidc_host" \

@@ -2,7 +2,6 @@
 set -euo pipefail
 
 mode="${1:-apply}"
-case "$mode" in apply | check) ;; *) echo "usage: apply.sh [apply|check]" >&2; exit 2 ;; esac
 files="$(cd "$(dirname "$0")" && pwd)/files"
 
 iroh_version=v1.6.0
@@ -22,7 +21,7 @@ declare -A on_change=(
   [etc/dnf/automatic.conf]=none
 )
 services=(iroh-relay.service nftables.service dnf-automatic.timer)
-owned_dirs=(/etc/iroh-relay)
+owned_dir=/etc/iroh-relay
 
 drift=0
 declare -A pending=()
@@ -61,7 +60,7 @@ ensure_packages() {
 }
 
 ensure_nft_table() {
-  command -v nft >/dev/null && nft list table inet iroh_limits >/dev/null 2>&1 && return
+  nft list table inet iroh_limits >/dev/null 2>&1 && return
   differs "nftables table iroh_limits not loaded" || return 0
   pending[nft]=1
 }
@@ -94,14 +93,12 @@ converge_binary() {
 }
 
 remove_stale() {
-  local dir path
-  for dir in "${owned_dirs[@]}"; do
-    for path in "$dir"/*; do
-      [ -e "$path" ] || continue
-      [ -n "${on_change[${path#/}]:-}" ] && continue
-      differs "$path (not declared)" || continue
-      rm -rf "$path"
-    done
+  local path
+  for path in "$owned_dir"/*; do
+    [ -e "$path" ] || continue
+    [ -n "${on_change[${path#/}]:-}" ] && continue
+    differs "$path (not declared)" || continue
+    rm -rf "$path"
   done
 }
 
