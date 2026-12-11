@@ -1,5 +1,3 @@
 import { msg } from "gt-react";
 
-export const DISCONNECTED_COMPOSER_PLACEHOLDER = msg(
-  "Ask for changes, send follow-ups, or attach images",
-);
+export const COMPOSER_PLACEHOLDER = msg("Ask anything. @ for files, $ for skills, / for commands");
