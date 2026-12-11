@@ -131,10 +131,20 @@ const foldProviderInstanceEnabledFlags = (settings: ServerSettings): ServerSetti
   };
 };
 
-/** Links have no switch here; the legacy field stays on so older clients keep their link UI. */
+/**
+ * Links have no switch here; the legacy field stays on so older clients keep their link UI.
+ * Older clients read prompt suggestions under their former name, so that copy follows the setting.
+ */
 const foldLegacyFlags = (settings: ServerSettings): ServerSettings => {
   const folded = foldProviderInstanceEnabledFlags(settings);
-  return folded.linkedEnvironmentsEnabled ? folded : { ...folded, linkedEnvironmentsEnabled: true };
+  return folded.linkedEnvironmentsEnabled &&
+    folded.nextPromptSuggestionsEnabled === folded.promptSuggestionsEnabled
+    ? folded
+    : {
+        ...folded,
+        linkedEnvironmentsEnabled: true,
+        nextPromptSuggestionsEnabled: folded.promptSuggestionsEnabled,
+      };
 };
 
 const normalizeServerSettings = (

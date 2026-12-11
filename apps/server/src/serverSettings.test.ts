@@ -232,7 +232,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const fs = yield* FileSystem.FileSystem;
       yield* fs.writeFileString(config.settingsPath, raw);
 
-      assert.equal((yield* service.getSettings).promptSuggestionsEnabled, enabled);
+      const read = yield* service.getSettings;
+      assert.equal(read.promptSuggestionsEnabled, enabled);
+      assert.equal(read.nextPromptSuggestionsEnabled, enabled);
+      const toggled = yield* service.updateSettings({ promptSuggestionsEnabled: !enabled });
+      assert.equal(toggled.nextPromptSuggestionsEnabled, !enabled);
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 

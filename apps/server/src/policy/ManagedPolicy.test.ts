@@ -45,13 +45,15 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             defaultRuntimeMode: { value: "approval-required", locked: false },
             // Removed since; locked off, it carries over as the limit.
             linkedEnvironmentsEnabled: { value: false, locked: true },
+            // Renamed since; it still locks the setting.
+            nextPromptSuggestionsEnabled: { value: false, locked: true },
           },
         }),
       );
       assert.deepEqual(policy.summary, {
         organization: "Example Corp",
         supportUrl: "https://it.example/supaterm",
-        lockedSettings: ["storageCleanup.logsAfterDays"],
+        lockedSettings: ["promptSuggestionsEnabled", "storageCleanup.logsAfterDays"],
         limits: { linkedEnvironments: false },
       });
     }),

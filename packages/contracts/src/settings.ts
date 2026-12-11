@@ -1471,6 +1471,8 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** The name earlier versions read and write; servers keep it equal to `promptSuggestionsEnabled`. */
+  nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   branchNamingMode: BranchNamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("static" as const)),
@@ -1542,6 +1544,13 @@ export const ServerSettings = Schema.Struct({
 export type ServerSettings = typeof ServerSettings.Type;
 
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerSettings)({});
+
+/** A server older than the rename reports prompt suggestions under `nextPromptSuggestionsEnabled` only. */
+export function withLegacyPromptSuggestions(settings: ServerSettings): ServerSettings {
+  return settings.nextPromptSuggestionsEnabled === false && settings.promptSuggestionsEnabled
+    ? { ...settings, promptSuggestionsEnabled: false }
+    : settings;
+}
 
 export const SparseServerSettings = Schema.Record(Schema.String, Schema.Unknown);
 export type SparseServerSettings = typeof SparseServerSettings.Type;
@@ -1988,7 +1997,6 @@ export const ServerSettingsPatch = Schema.Struct({
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
-  /** Older clients send the setting under its former name. */
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),

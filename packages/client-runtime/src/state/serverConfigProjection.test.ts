@@ -69,7 +69,7 @@ describe("applyServerConfigProjection provider catalogs", () => {
 
     const reconnected = apply(projection([held]), {
       type: "snapshot",
-      config: { providers: [sent({ checkedAt: "b" })] },
+      config: { settings: DEFAULT_SERVER_SETTINGS, providers: [sent({ checkedAt: "b" })] },
     });
     expect(reconnected).toMatchObject({ checkedAt: "b", loadedCatalogDigest: "d1" });
     expect(reconnected.slashCommands).toBe(slashCommands);
@@ -263,6 +263,31 @@ describe("applyServerConfigProjection compact wire events", () => {
       },
     });
     expect(Option.getOrThrow(afterDelta).config.providers).toEqual(updatedProviders);
+  });
+
+  it("reads prompt suggestions from a server that names them nextPromptSuggestionsEnabled", () => {
+    const olderServer = (settings: Record<string, unknown>) =>
+      ({
+        version: 1,
+        type: "compactSnapshot",
+        config: {
+          environment: { capabilities: {} },
+          keybindings: [],
+          issues: [],
+          providers: [],
+          sparseSettings: settings,
+        },
+      }) as unknown as ServerConfigStreamEvent;
+
+    const off = Option.getOrThrow(
+      applyServerConfigProjection(
+        Option.none(),
+        olderServer({ nextPromptSuggestionsEnabled: false }),
+      ),
+    );
+    expect(off.config.settings.promptSuggestionsEnabled).toBe(false);
+    const on = Option.getOrThrow(applyServerConfigProjection(Option.none(), olderServer({})));
+    expect(on.config.settings.promptSuggestionsEnabled).toBe(true);
   });
 
   it("does not merge client default keybindings when server omits overridesOnly markers", () => {

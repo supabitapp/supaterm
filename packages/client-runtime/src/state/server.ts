@@ -1842,7 +1842,18 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.serverUpdateSettings,
     scheduler: configScheduler,
     concurrency: configConcurrency,
-    execute: (input) => {
+    execute: (request) => {
+      // Servers older than the rename read prompt suggestions under their former name only.
+      const input =
+        request.patch.promptSuggestionsEnabled === undefined
+          ? request
+          : {
+              ...request,
+              patch: {
+                ...request.patch,
+                nextPromptSuggestionsEnabled: request.patch.promptSuggestionsEnabled,
+              },
+            };
       const requestSparse =
         input.sparseResult ?? (options.sparseSettings === true ? true : undefined);
       return requestGuarded(

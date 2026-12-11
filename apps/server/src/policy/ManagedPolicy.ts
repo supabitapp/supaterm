@@ -89,12 +89,24 @@ const withRetiredLinksSetting = (document: ManagedPolicyDocument): ManagedPolicy
   };
 };
 
+/** Policies written before the rename name prompt suggestions `nextPromptSuggestionsEnabled`. */
+const withRenamedPromptSuggestions = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const legacy = document.settings?.nextPromptSuggestionsEnabled;
+  if (legacy === undefined) return document;
+  const { nextPromptSuggestionsEnabled: _legacy, ...settings } = document.settings ?? {};
+  return {
+    ...document,
+    settings: { promptSuggestionsEnabled: legacy, ...settings },
+  };
+};
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
   input: ManagedPolicyDocument | undefined,
 ) {
-  const document = input === undefined ? undefined : withRetiredLinksSetting(input);
+  const document =
+    input === undefined ? undefined : withRenamedPromptSuggestions(withRetiredLinksSetting(input));
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
