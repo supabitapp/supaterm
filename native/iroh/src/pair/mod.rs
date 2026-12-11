@@ -34,7 +34,6 @@ pub const DEFAULT_TTL: Duration = Duration::from_secs(5 * 60);
 const EXPORTER_LABEL: &[u8] = b"supaterm/pair/1 exporter";
 const PROOF_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_PROVING: usize = 16;
-const RECORD_MAX_AGE: Duration = Duration::from_secs(10 * 60);
 const FINAL_PUBLISH_TIMEOUT: Duration = Duration::from_secs(10);
 const LINGER: Duration = Duration::from_secs(5);
 const JOIN_DEADLINE: Duration = Duration::from_secs(30);
@@ -54,17 +53,11 @@ pub enum PairError {
     #[error("pairing protocol: {0}")]
     Protocol(&'static str),
     #[error("pairing stream: {0}")]
-    Stream(String),
+    Stream(#[from] std::io::Error),
     #[error("pairing lookup: {0}")]
     Lookup(String),
     #[error("{0}")]
     Internal(String),
-}
-
-impl PairError {
-    pub(crate) fn stream(error: std::io::Error) -> Self {
-        Self::Stream(error.to_string())
-    }
 }
 
 fn exporter(conn: &Connection) -> Result<[u8; 32], PairError> {
@@ -154,10 +147,7 @@ impl Offer {
         let remote = *conn.remote_id().as_bytes();
         let naming = async {
             let transcript = proof::transcript(&self.host, &remote, &exporter(&conn)?);
-            let (send, mut recv) = conn
-                .accept_bi()
-                .await
-                .map_err(|e| PairError::Stream(e.to_string()))?;
+            let (send, mut recv) = conn.accept_bi().await.map_err(std::io::Error::from)?;
             let message = proof::named(&mut recv, &self.lookup.public).await?;
             Ok::<_, PairError>((send, recv, message, transcript))
         };
@@ -230,10 +220,7 @@ async fn attempt(
     let remote = *host.as_bytes();
     let exchange = async {
         let transcript = proof::transcript(&remote, &local, &exporter(&conn)?);
-        let (mut send, mut recv) = conn
-            .open_bi()
-            .await
-            .map_err(|e| PairError::Stream(e.to_string()))?;
+        let (mut send, mut recv) = conn.open_bi().await.map_err(std::io::Error::from)?;
         proof::dial(
             &mut send,
             &mut recv,
@@ -286,7 +273,7 @@ pub async fn join(
                 lookups.push(lookup);
             }
             let lookup = &lookups[index];
-            let resolving = client.resolve(&lookup.public, RECORD_MAX_AGE);
+            let resolving = client.resolve(&lookup.public);
             match tokio::time::timeout(RESOLVE_TIMEOUT, resolving).await {
                 Ok(Ok(Some(record))) => {
                     found = Some((lookup.public, record));

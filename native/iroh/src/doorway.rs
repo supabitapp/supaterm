@@ -1,5 +1,5 @@
 use std::{
-    net::{Ipv4Addr, SocketAddr},
+    net::Ipv4Addr,
     sync::{Arc, Mutex as StdMutex},
     time::{Duration, Instant},
 };
@@ -94,15 +94,10 @@ pub async fn open(
     preferred_port: Option<u16>,
     on_path: impl Fn(Option<Via>) + Send + Sync + 'static,
 ) -> std::io::Result<Doorway> {
-    let any_port = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
-    let listener = match preferred_port {
-        Some(port) => {
-            match TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port))).await {
-                Ok(listener) => listener,
-                Err(_) => TcpListener::bind(any_port).await?,
-            }
-        }
-        None => TcpListener::bind(any_port).await?,
+    let bind = |port| TcpListener::bind((Ipv4Addr::LOCALHOST, port));
+    let listener = match bind(preferred_port.unwrap_or(0)).await {
+        Ok(listener) => listener,
+        Err(_) => bind(0).await?,
     };
     let authority = format!("127.0.0.1:{}", listener.local_addr()?.port());
     let shared = Arc::new(Shared {
@@ -178,23 +173,11 @@ impl Shared {
         }
     }
 
-    async fn forget(&self, stale: &Connection) {
-        let mut session = self.session.lock().await;
-        if session
-            .conn
-            .as_ref()
-            .is_some_and(|conn| conn.stable_id() == stale.stable_id())
-        {
-            session.conn = None;
-        }
-    }
-
     async fn stream(&self) -> Result<(SendStream, RecvStream), Failure> {
         let conn = self.connection().await?;
         if let Ok(streams) = conn.open_bi().await {
             return Ok(streams);
         }
-        self.forget(&conn).await;
         let conn = self.connection().await?;
         conn.open_bi().await.map_err(|_| Failure::HostOffline)
     }
@@ -248,27 +231,11 @@ async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {
     let (tcp_read, tcp_write) = socket.into_split();
     let guard = Arc::new(StdMutex::new(guard));
     let resolved = Arc::new(Notify::new());
-    let clean = {
-        let requests = forward_requests(tcp_read, &mut send, guard.clone(), resolved.clone());
-        let responses = forward_responses(recv, tcp_write, guard, resolved);
-        tokio::pin!(requests, responses);
-        let (mut requests_done, mut responses_done) = (false, false);
-        loop {
-            tokio::select! {
-                ok = &mut requests, if !requests_done => {
-                    requests_done = true;
-                    if !ok { break false; }
-                }
-                ok = &mut responses, if !responses_done => {
-                    responses_done = true;
-                    if !ok { break false; }
-                }
-            }
-            if requests_done && responses_done {
-                break true;
-            }
-        }
-    };
+    let requests = forward_requests(tcp_read, &mut send, guard.clone(), resolved.clone());
+    let responses = forward_responses(recv, tcp_write, guard, resolved);
+    let requests = async { requests.await.then_some(()).ok_or(()) };
+    let responses = async { responses.await.then_some(()).ok_or(()) };
+    let clean = tokio::try_join!(requests, responses).is_ok();
     if !clean {
         let _ = send.reset(iroh::endpoint::VarInt::from_u32(0));
     }

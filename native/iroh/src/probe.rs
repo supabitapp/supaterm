@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use iroh::{EndpointAddr, EndpointId, RelayUrl, SecretKey, endpoint::Connection};
+use iroh::{EndpointAddr, EndpointId, RelayUrl, endpoint::Connection};
 
 use crate::node::{CLOSE_OK, PROBE_ALPN, bind_relay_only, close};
 
@@ -31,11 +31,7 @@ pub async fn answer(conn: Connection, nonce: Nonce) {
 ///
 /// `None` when nobody answered: that says nothing either way.
 pub async fn held_by_another(relay: RelayUrl, host: EndpointId, own: Nonce) -> Option<bool> {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed).ok()?;
-    let endpoint = bind_relay_only(relay.clone(), SecretKey::from_bytes(&seed))
-        .await
-        .ok()?;
+    let endpoint = bind_relay_only(relay.clone()).await.ok()?;
     let asked = async {
         let addr = EndpointAddr::new(host).with_relay_url(relay);
         let conn = endpoint.connect(addr, PROBE_ALPN).await.ok()?;

@@ -5,15 +5,12 @@ use std::{
     time::Duration,
 };
 
-use iroh::{Endpoint, RelayUrl};
-use n0_watcher::Watcher;
+use iroh::{Endpoint, RelayUrl, Watcher};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
     doorway::{self, Doorway},
-    node::{
-        self, CLOSE_PROTOCOL, CLOSE_USED, NodeError, PAIR_ALPN, PROBE_ALPN, TUNNEL_ALPN, close,
-    },
+    node::{self, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, PROBE_ALPN, TUNNEL_ALPN, close},
     pair::{self, Offer},
     probe,
     protocol::{Command, Event, Ingress, JoinFailure, OfferOutcome, PROTOCOL_VERSION, RelayState},
@@ -31,6 +28,7 @@ const PROBE_EVERY: Duration = Duration::from_secs(5 * 60);
 const PROBE_EVERY: Duration = Duration::from_secs(1);
 
 type OfferSlot = Arc<Mutex<Option<(String, Arc<Offer>)>>>;
+type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 struct Host {
     endpoint: Endpoint,
@@ -78,11 +76,11 @@ pub async fn run(mut commands: mpsc::UnboundedReceiver<Command>, emit: Emit) {
             break;
         }
         let (name, id) = describe(&command);
-        if let Err(message) = runtime.handle(command).await {
+        if let Err(error) = runtime.handle(command).await {
             (runtime.emit)(Event::Error {
                 id,
                 command: name.to_owned(),
-                message,
+                message: error.to_string(),
             });
         }
     }
@@ -104,23 +102,19 @@ fn describe(command: &Command) -> (&'static str, Option<String>) {
     }
 }
 
-fn text(error: NodeError) -> String {
-    error.to_string()
-}
-
 impl Runtime {
-    fn client(&self) -> Result<&Endpoint, String> {
-        self.client.as_ref().ok_or_else(|| "not started".to_owned())
+    fn client(&self) -> Result<&Endpoint, &'static str> {
+        self.client.as_ref().ok_or("not started")
     }
 
-    async fn handle(&mut self, command: Command) -> Result<(), String> {
+    async fn handle(&mut self, command: Command) -> Result<(), Failure> {
         match command {
             Command::Start { relay_url } => {
                 if self.client.is_some() {
                     return Err("already started".into());
                 }
-                let relay = node::parse_relay_url(&relay_url).map_err(text)?;
-                let endpoint = node::bind_client(relay).await.map_err(text)?;
+                let relay = node::parse_relay_url(&relay_url)?;
+                let endpoint = node::bind_client(relay).await?;
                 (self.emit)(Event::Ready {
                     endpoint_id: endpoint.id().to_string(),
                 });
@@ -150,11 +144,10 @@ impl Runtime {
             } => {
                 let endpoint = self.client()?.clone();
                 let target = node::endpoint_addr(
-                    node::parse_endpoint_id(&endpoint_id).map_err(text)?,
-                    node::parse_relay_url(&relay_url).map_err(text)?,
+                    node::parse_endpoint_id(&endpoint_id)?,
+                    node::parse_relay_url(&relay_url)?,
                     &direct_addrs,
-                )
-                .map_err(text)?;
+                )?;
                 let emit = self.emit.clone();
                 let dial = id.clone();
                 let doorway = doorway::open(endpoint, target, port, move |via| {
@@ -163,8 +156,7 @@ impl Runtime {
                         via,
                     })
                 })
-                .await
-                .map_err(|e| e.to_string())?;
+                .await?;
                 (self.emit)(Event::DialReady {
                     id: id.clone(),
                     origin: doorway.origin.clone(),
@@ -234,23 +226,21 @@ impl Runtime {
         relay_url: String,
         ingress: Ingress,
         bind_port: Option<u16>,
-    ) -> Result<(), String> {
-        let secret = node::parse_secret_key(&secret_key).map_err(text)?;
-        let relay = node::parse_relay_url(&relay_url).map_err(text)?;
+    ) -> Result<(), Failure> {
+        let secret = node::parse_secret_key(&secret_key)?;
+        let relay = node::parse_relay_url(&relay_url)?;
         let address: SocketAddr = ingress
             .address
             .parse()
-            .map_err(|_| "invalid ingress address".to_owned())?;
+            .map_err(|_| "invalid ingress address")?;
         if !address.ip().is_loopback() {
             return Err("the ingress must be a loopback address".into());
         }
-        let nonce = probe::nonce().ok_or_else(|| "no system randomness".to_owned())?;
+        let nonce = probe::nonce().ok_or("no system randomness")?;
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
-        let endpoint = node::bind_host(relay.clone(), secret, host_alpns(false), bind_port)
-            .await
-            .map_err(text)?;
+        let endpoint = node::bind_host(relay.clone(), secret, host_alpns(false), bind_port).await?;
         let target = Arc::new(IngressTarget {
             address,
             secret: ingress.secret,
@@ -285,19 +275,14 @@ impl Runtime {
         payload: String,
         lookup_url: String,
         ttl_ms: Option<u64>,
-    ) -> Result<(), String> {
-        let host = self
-            .host
-            .as_ref()
-            .ok_or_else(|| "the host is not started".to_owned())?;
+    ) -> Result<(), Failure> {
+        let host = self.host.as_ref().ok_or("the host is not started")?;
         if let Some((_, previous)) = host.offer.lock().ok().and_then(|mut slot| slot.take()) {
             previous.finish(OfferOutcome::Cancelled);
         }
         let ttl = ttl_ms.map_or(pair::DEFAULT_TTL, Duration::from_millis);
         let (offer, outcome) =
-            Offer::publish(&host.endpoint, host.relay.clone(), &lookup_url, payload)
-                .await
-                .map_err(|e| e.to_string())?;
+            Offer::publish(&host.endpoint, host.relay.clone(), &lookup_url, payload).await?;
         if let Ok(mut slot) = host.offer.lock() {
             *slot = Some((id.clone(), offer.clone()));
         }

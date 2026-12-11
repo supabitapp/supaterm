@@ -45,7 +45,8 @@ pub async fn write_frame(
     frame.push(tag as u8);
     frame.extend_from_slice(&length.to_be_bytes());
     frame.extend_from_slice(payload);
-    send.write_all(&frame).await.map_err(PairError::stream)
+    send.write_all(&frame).await?;
+    Ok(())
 }
 
 pub async fn read_frame(
@@ -54,17 +55,13 @@ pub async fn read_frame(
     max: usize,
 ) -> Result<Zeroizing<Vec<u8>>, PairError> {
     let mut head = [0u8; 3];
-    recv.read_exact(&mut head)
-        .await
-        .map_err(PairError::stream)?;
+    recv.read_exact(&mut head).await?;
     let length = usize::from(u16::from_be_bytes([head[1], head[2]]));
     if head[0] != tag as u8 || length > max {
         return Err(PairError::Protocol("unexpected frame"));
     }
     let mut payload = Zeroizing::new(vec![0u8; length]);
-    recv.read_exact(&mut payload)
-        .await
-        .map_err(PairError::stream)?;
+    recv.read_exact(&mut payload).await?;
     Ok(payload)
 }
 

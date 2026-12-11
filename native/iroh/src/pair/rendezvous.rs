@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use iroh::{
     Endpoint, EndpointId, RelayUrl, SecretKey,
@@ -14,6 +14,7 @@ const PREFIX: &str = "supaterm-pair:";
 const USED: &str = "used";
 const CLOSED: &str = "closed";
 const TTL: u32 = 30;
+const RECORD_MAX_AGE: Duration = Duration::from_secs(10 * 60);
 
 pub fn now_seconds() -> u64 {
     Timestamp::now().as_micros() / 1_000_000
@@ -101,9 +102,8 @@ fn http_status(error: &(dyn std::error::Error + 'static)) -> Option<u16> {
     None
 }
 
-#[derive(Clone)]
 pub enum Client {
-    Http(Arc<PkarrRelayClient>),
+    Http(PkarrRelayClient),
     #[cfg(test)]
     Memory(memory::Store),
 }
@@ -121,11 +121,11 @@ impl Client {
             .dns_resolver()
             .map_err(|e| PairError::Lookup(e.to_string()))?
             .clone();
-        Ok(Self::Http(Arc::new(PkarrRelayClient::new(
+        Ok(Self::Http(PkarrRelayClient::new(
             url,
             endpoint.tls_config().clone(),
             dns,
-        ))))
+        )))
     }
 
     pub async fn publish(&self, lookup: &Lookup, record: &Record) -> Result<(), PairError> {
@@ -146,11 +146,7 @@ impl Client {
         }
     }
 
-    pub async fn resolve(
-        &self,
-        key: &EndpointKey,
-        max_age: Duration,
-    ) -> Result<Option<Record>, PairError> {
+    pub async fn resolve(&self, key: &EndpointKey) -> Result<Option<Record>, PairError> {
         let public =
             iroh::PublicKey::from_bytes(key).map_err(|e| PairError::Lookup(e.to_string()))?;
         let packet = match self {
@@ -177,7 +173,7 @@ impl Client {
         }
         let now = Timestamp::now().as_micros();
         let age = Duration::from_micros(now.saturating_sub(packet.timestamp().as_micros()));
-        if age > max_age {
+        if age > RECORD_MAX_AGE {
             return Ok(None);
         }
         Record::parse(&packet).map(Some)

@@ -237,14 +237,7 @@ async fn a_request_for_another_host_never_leaves_the_machine() {
     let (mut client, _) = client(&relay).await;
     let origin = dial(&mut client, &relay, &host_id).await;
 
-    let authority = origin.strip_prefix("http://").unwrap();
-    let mut socket = TcpStream::connect(authority).await.unwrap();
-    socket
-        .write_all(b"GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n")
-        .await
-        .unwrap();
-    let mut response = Vec::new();
-    socket.read_to_end(&mut response).await.unwrap();
+    let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n").await;
     assert!(response.is_empty());
     assert!(ingress.preambles.try_recv().is_err());
 }

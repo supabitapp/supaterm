@@ -103,11 +103,6 @@ impl FromStr for PairingWords {
     }
 }
 
-/// Whether `text` could be pairing words: the right count, each from the list.
-pub fn looks_like_words(text: &str) -> bool {
-    text.parse::<PairingWords>().is_ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

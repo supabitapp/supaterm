@@ -1,33 +1,20 @@
-use thiserror::Error;
-
 const HEADER_LIMIT: usize = 16 * 1024;
 const RESPONSE_HEADER_LIMIT: usize = 64 * 1024;
 const CHUNK_LINE_LIMIT: usize = 1024;
 const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum GuardError {
-    #[error("HTTP headers too large")]
     HeadersTooLarge,
-    #[error("invalid HTTP request target")]
     InvalidRequest,
-    #[error("invalid HTTP header")]
     InvalidHeader,
-    #[error("misdirected HTTP Host")]
     MisdirectedHost,
-    #[error("ambiguous HTTP body")]
     AmbiguousBody,
-    #[error("unsupported HTTP body")]
     UnsupportedBody,
-    #[error("invalid HTTP length")]
     InvalidLength,
-    #[error("upgrade requires a fresh connection")]
     UpgradeNotFresh,
-    #[error("invalid HTTP chunk")]
     InvalidChunk,
-    #[error("invalid HTTP response")]
     InvalidResponse,
-    #[error("truncated HTTP request")]
     Truncated,
 }
 
@@ -225,9 +212,7 @@ impl HostGuard {
         let mut upgrade = false;
         let mut kept: Vec<&[u8]> = vec![request];
         for line in all {
-            let Some((name, value)) = header(line)? else {
-                continue;
-            };
+            let (name, value) = header(line)?;
             match name.as_slice() {
                 b"host" => host.push(value),
                 b"content-length" => lengths.push(value),
@@ -319,10 +304,7 @@ fn valid_request_line(line: &[u8]) -> bool {
 
 type Field<'a> = (Vec<u8>, &'a [u8]);
 
-fn header(line: &[u8]) -> Result<Option<Field<'_>>, GuardError> {
-    if line.is_empty() {
-        return Ok(None);
-    }
+fn header(line: &[u8]) -> Result<Field<'_>, GuardError> {
     let colon = line
         .iter()
         .position(|b| *b == b':')
@@ -341,7 +323,7 @@ fn header(line: &[u8]) -> Result<Option<Field<'_>>, GuardError> {
         .iter()
         .rposition(|b| !matches!(b, b' ' | b'\t'))
         .map_or(start, |index| index + 1);
-    Ok(Some((name, &value[start..end])))
+    Ok((name, &value[start..end]))
 }
 
 fn parse_decimal(value: &[u8]) -> Option<u64> {

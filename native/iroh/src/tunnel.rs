@@ -1,10 +1,7 @@
 use std::{net::SocketAddr, sync::Arc};
 
 use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpStream,
-};
+use tokio::{io::AsyncWriteExt, net::TcpStream};
 
 use crate::{
     node::selected_path,
@@ -59,56 +56,12 @@ pub fn reset(mut send: SendStream, mut recv: RecvStream) {
 /// Copies both ways until each side has ended. An end on one side is passed on
 /// as an end, so a half-closed HTTP exchange still completes. An error on
 /// either side tears both down.
-pub async fn splice(tcp: TcpStream, mut send: SendStream, mut recv: RecvStream) {
-    let (mut tcp_read, mut tcp_write) = tcp.into_split();
-    let clean = {
-        let outbound = async {
-            let mut buffer = vec![0u8; COPY_BUFFER];
-            loop {
-                match tcp_read.read(&mut buffer).await {
-                    Ok(0) => return send.finish().is_ok(),
-                    Ok(n) => {
-                        if send.write_all(&buffer[..n]).await.is_err() {
-                            return false;
-                        }
-                    }
-                    Err(_) => return false,
-                }
-            }
-        };
-        let inbound = async {
-            let mut buffer = vec![0u8; COPY_BUFFER];
-            loop {
-                match recv.read(&mut buffer).await {
-                    Ok(Some(n)) => {
-                        if tcp_write.write_all(&buffer[..n]).await.is_err() {
-                            return false;
-                        }
-                    }
-                    Ok(None) => return tcp_write.shutdown().await.is_ok(),
-                    Err(_) => return false,
-                }
-            }
-        };
-        tokio::pin!(outbound, inbound);
-        let (mut outbound_done, mut inbound_done) = (false, false);
-        loop {
-            tokio::select! {
-                ok = &mut outbound, if !outbound_done => {
-                    outbound_done = true;
-                    if !ok { break false; }
-                }
-                ok = &mut inbound, if !inbound_done => {
-                    inbound_done = true;
-                    if !ok { break false; }
-                }
-            }
-            if outbound_done && inbound_done {
-                break true;
-            }
-        }
-    };
-    if !clean {
+pub async fn splice(mut tcp: TcpStream, send: SendStream, recv: RecvStream) {
+    let mut stream = tokio::io::join(recv, send);
+    let copied =
+        tokio::io::copy_bidirectional_with_sizes(&mut tcp, &mut stream, COPY_BUFFER, COPY_BUFFER);
+    if copied.await.is_err() {
+        let (recv, send) = stream.into_inner();
         reset(send, recv);
     }
 }

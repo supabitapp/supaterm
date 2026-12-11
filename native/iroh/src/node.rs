@@ -107,9 +107,8 @@ pub async fn bind_client(relay: RelayUrl) -> Result<Endpoint, NodeError> {
 
 /// An endpoint that only ever talks through the relay. It has no addresses of
 /// its own to give out and cannot reach a peer by one.
-pub async fn bind_relay_only(relay: RelayUrl, secret: SecretKey) -> Result<Endpoint, NodeError> {
+pub async fn bind_relay_only(relay: RelayUrl) -> Result<Endpoint, NodeError> {
     builder(relay)
-        .secret_key(secret)
         .clear_ip_transports()
         .bind()
         .await
