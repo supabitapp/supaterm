@@ -18679,15 +18679,11 @@
   "d75c4b76767de124": "Links de capturas antigas deixam de abrir.",
   "2c7c50c2fa083703": "Excluir logs rotacionados antigos",
   "bbf55c43d0ce51fd": "Os logs atuais são mantidos.",
-  "de770505be25f1ff": "Pasta",
-  "ada7b9a4d96959d2": "Thread",
-  "3c0300c97b7abfeb": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": nada precisava de limpeza."
-  ],
+  "1add17103370b955": [["environment"], ": nada precisava de limpeza."],
+  "2e1895f008ecea45": "Resultados da última execução",
+  "4b04287ac6db9eb8": "Item",
+  "9c8fdb31830f492c": "Máquina",
+  "fdc0519fd8296b16": "Tamanho",
   "9e2be427e443b069": "Herdar",
   "d292627e33bc2cc2": "Personalizado",
   "a899361f5deb3476": "Quaisquer arquivos locais",

@@ -18484,15 +18484,11 @@
   "d75c4b76767de124": "Older capture links stop opening.",
   "2c7c50c2fa083703": "Delete old rotated logs",
   "bbf55c43d0ce51fd": "Current logs are kept.",
-  "de770505be25f1ff": "Folder",
-  "ada7b9a4d96959d2": "Thread",
-  "3c0300c97b7abfeb": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": Nothing needed cleanup."
-  ],
+  "1add17103370b955": [["environment"], ": Nothing needed cleanup."],
+  "2e1895f008ecea45": "Last run results",
+  "4b04287ac6db9eb8": "Item",
+  "9c8fdb31830f492c": "Machine",
+  "fdc0519fd8296b16": "Size",
   "9e2be427e443b069": "Inherit",
   "d292627e33bc2cc2": "Custom",
   "a899361f5deb3476": "Any local files",

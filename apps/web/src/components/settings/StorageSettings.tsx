@@ -26,6 +26,7 @@ import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import {
   NumberField,
   NumberFieldDecrement,
@@ -49,7 +50,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { msg, T, useGT, Var, useMessages, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export function WorktreesDirectoryRow() {
@@ -307,109 +308,144 @@ function lastRunSummary(
   return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
 }
 
+const lastPathSegment = (path: string) => path.split(/[\\/]/).findLast(Boolean) ?? path;
+
 function CleanupResults({
-  report,
-  environmentLabel,
+  reports,
 }: {
-  report: StorageCleanupReport;
-  environmentLabel: string;
+  reports: readonly { readonly label: string; readonly report: StorageCleanupReport }[];
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  return (
-    <>
-      {report.entries.map((entry, index) => {
-        const name =
-          entry.kind === "worktree"
-            ? ((entry.threadId === null
-                ? entry.path
-                : entry.path?.split(/[\\/]/).findLast(Boolean)) ?? gt`Worktrees`)
-            : entry.kind === "logs"
-              ? gt`Rotated logs`
-              : gt`Browser artifacts`;
-        return (
-          <SettingsRow
-            key={`${entry.path ?? entry.kind}:${entry.threadId ?? index}`}
-            title={<span className="wrap-anywhere select-text">{name}</span>}
-            description={
-              <span className="block space-y-2 wrap-anywhere select-text">
-                <span className={`block ${entry.outcome === "failed" ? "text-destructive" : ""}`}>
-                  {entry.reason}
-                </span>
-                <span className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-l border-border/60 pl-3">
-                  <span>
-                    <T>Machine</T>
-                  </span>
-                  <span className="text-foreground/80">{environmentLabel}</span>
-                  {entry.projectPath && (
-                    <>
-                      <span>
-                        <T>Project</T>
-                      </span>
-                      <code className="text-foreground/80">{entry.projectPath}</code>
-                    </>
-                  )}
-                  {entry.path && (
-                    <>
-                      <span>
-                        <T>Folder</T>
-                      </span>
-                      <code className="text-foreground/80">{entry.path}</code>
-                    </>
-                  )}
-                  {entry.threadTitle && (
-                    <>
-                      <span>
-                        <T>Thread</T>
-                      </span>
-                      <span>{entry.threadTitle}</span>
-                    </>
-                  )}
-                </span>
-              </span>
-            }
-            control={
-              (entry.outcome === "removed" ||
-                (entry.outcome === "kept" && entry.bytes !== null)) && (
-                <span className="text-xs text-muted-foreground">
-                  {[
-                    entry.kind !== "worktree" && entry.files !== null
-                      ? gt`${plural(
-                          { count: entry.files },
-                          {
-                            one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
-                            other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
-                          },
-                        )}`
-                      : null,
-                    entry.bytes !== null ? formatBytes(entry.bytes) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              )
-            }
-          />
-        );
-      })}
-      {report.omittedCount > 0 && (
-        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {gt`${plural(
+  const showMachine = reports.length > 1;
+  const rows = reports.flatMap(({ label, report }) =>
+    report.entries.map((entry, index) => ({ label, entry, index })),
+  );
+  const notes = reports.flatMap(({ label, report }) =>
+    report.omittedCount > 0
+      ? [
+          gt`${plural(
             { omitted: report.omittedCount },
             {
-              one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
-              other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
+              one: part`${{ environment: label }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
+              other: part`${{ environment: label }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
             },
-          )}`}
-        </p>
+          )}`,
+        ]
+      : report.entries.length === 0
+        ? [gt`${{ environment: label }}: Nothing needed cleanup.`]
+        : [],
+  );
+  return (
+    <>
+      {rows.length > 0 && (
+        <div className="px-1 sm:px-2">
+          <Table aria-label={gt`Last run results`} className="table-fixed">
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <T context="table column, the folder or files cleanup looked at">Item</T>
+                </TableHead>
+                <TableHead className="hidden w-28 sm:table-cell">
+                  <T context="table column">Project</T>
+                </TableHead>
+                <TableHead className="hidden w-40 sm:table-cell">
+                  <T context="table column">Thread</T>
+                </TableHead>
+                {showMachine && (
+                  <TableHead className="hidden w-32 sm:table-cell">
+                    <T context="table column">Machine</T>
+                  </TableHead>
+                )}
+                <TableHead className="w-24 text-right">
+                  <T context="table column, disk space">Size</T>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ label, entry, index }) => {
+                const name =
+                  entry.kind === "worktree"
+                    ? entry.path
+                      ? lastPathSegment(entry.path)
+                      : gt`Worktrees`
+                    : entry.kind === "logs"
+                      ? gt`Rotated logs`
+                      : gt`Browser artifacts`;
+                const project = entry.projectPath && lastPathSegment(entry.projectPath);
+                const context = [project, entry.threadTitle, showMachine ? label : null].filter(
+                  Boolean,
+                );
+                return (
+                  <TableRow key={`${label}:${entry.path ?? entry.kind}:${entry.threadId ?? index}`}>
+                    <TableCell className="align-top whitespace-normal">
+                      <span className="block text-sm wrap-anywhere text-foreground select-text">
+                        {name}
+                      </span>
+                      {entry.path && (
+                        <code className="block text-muted-foreground wrap-anywhere select-text">
+                          {entry.path}
+                        </code>
+                      )}
+                      <span
+                        className={`block wrap-anywhere select-text ${entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}`}
+                      >
+                        {entry.reason}
+                      </span>
+                      {context.length > 0 && (
+                        <span className="block truncate text-muted-foreground sm:hidden">
+                          {context.join(" · ")}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden align-top sm:table-cell">
+                      <span className="block truncate text-muted-foreground select-text">
+                        {project}
+                      </span>
+                    </TableCell>
+                    <TableCell className="hidden align-top sm:table-cell">
+                      <span className="block truncate text-muted-foreground select-text">
+                        {entry.threadTitle}
+                      </span>
+                    </TableCell>
+                    {showMachine && (
+                      <TableCell className="hidden align-top sm:table-cell">
+                        <span className="block truncate text-muted-foreground">{label}</span>
+                      </TableCell>
+                    )}
+                    <TableCell className="text-right align-top">
+                      {(entry.outcome === "removed" ||
+                        (entry.outcome === "kept" && entry.bytes !== null)) && (
+                        <span className="tabular-nums text-muted-foreground">
+                          {entry.bytes !== null && (
+                            <span className="block">{formatBytes(entry.bytes)}</span>
+                          )}
+                          {entry.kind !== "worktree" && entry.files !== null && (
+                            <span className="block">
+                              {gt`${plural(
+                                { count: entry.files },
+                                {
+                                  one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
+                                  other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
+                                },
+                              )}`}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
-      {report.entries.length === 0 && report.omittedCount === 0 && (
-        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          <T>
-            <Var>{environmentLabel}</Var>: Nothing needed cleanup.
-          </T>
+      {notes.map((note) => (
+        <p key={note} className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+          {note}
         </p>
-      )}
+      ))}
     </>
   );
 }
@@ -565,16 +601,9 @@ function CleanupSection() {
             messages,
           )}
         >
-          {summaries.map(
-            ({ environment, label, report }) =>
-              report && (
-                <CleanupResults
-                  key={environment.environmentId}
-                  report={report}
-                  environmentLabel={label}
-                />
-              ),
-          )}
+          <CleanupResults
+            reports={summaries.flatMap(({ label, report }) => (report ? [{ label, report }] : []))}
+          />
         </FoldedSettingsSection>
       )}
     </SettingsSection>

@@ -18666,15 +18666,11 @@
   "d75c4b76767de124": "Los enlaces de capturas antiguas dejan de abrirse.",
   "2c7c50c2fa083703": "Eliminar registros rotados antiguos",
   "bbf55c43d0ce51fd": "Se conservan los registros actuales.",
-  "de770505be25f1ff": "Carpeta",
-  "ada7b9a4d96959d2": "Hilo",
-  "3c0300c97b7abfeb": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": no había nada que limpiar."
-  ],
+  "1add17103370b955": [["environment"], ": no había nada que limpiar."],
+  "2e1895f008ecea45": "Resultados de la última ejecución",
+  "4b04287ac6db9eb8": "Elemento",
+  "9c8fdb31830f492c": "Máquina",
+  "fdc0519fd8296b16": "Tamaño",
   "9e2be427e443b069": "Heredar",
   "d292627e33bc2cc2": "Personalizado",
   "a899361f5deb3476": "Cualquier archivo local",
