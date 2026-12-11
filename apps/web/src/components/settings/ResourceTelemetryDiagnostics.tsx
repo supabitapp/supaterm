@@ -149,11 +149,16 @@ function booleanStateLabel(
   return resolve(msg("Unknown"));
 }
 
-function sourceStatusTone(status: ResourceTelemetrySourceStatus): "default" | "warning" | "danger" {
-  if (status === "healthy") return "default";
-  if (status === "starting" || status === "degraded") return "warning";
-  return "danger";
-}
+const SOURCE_STATUS = {
+  starting: { label: msg("Starting"), tone: "warning" },
+  healthy: { label: msg("Healthy"), tone: "default" },
+  degraded: { label: msg("Degraded"), tone: "warning" },
+  unavailable: { label: msg("Unavailable"), tone: "danger" },
+  stopped: { label: msg("Stopped"), tone: "danger" },
+} as const satisfies Record<
+  ResourceTelemetrySourceStatus,
+  { label: string; tone: "default" | "warning" | "danger" }
+>;
 
 function SourceStatusBadge({
   label,
@@ -169,7 +174,8 @@ function SourceStatusBadge({
       }
     | undefined;
 }) {
-  const tone = presentation?.tone ?? sourceStatusTone(status);
+  const messages = useMessages();
+  const tone = presentation?.tone ?? SOURCE_STATUS[status].tone;
   return (
     <span
       className={cn(
@@ -180,6 +186,7 @@ function SourceStatusBadge({
         tone === "danger" && "text-destructive",
       )}
     >
+      {label && <span className="text-muted-foreground">{label}</span>}
       <span
         className={cn(
           "size-1.5 rounded-full",
@@ -189,7 +196,7 @@ function SourceStatusBadge({
           tone === "danger" && "bg-destructive",
         )}
       />
-      {label} {presentation?.label ?? status}
+      {presentation?.label ?? messages(SOURCE_STATUS[status].label)}
     </span>
   );
 }

@@ -15913,7 +15913,6 @@
   "7658a5e1c49b6a43": "No hay hosts de dispositivos.",
   "544f1709b020639b": "Falló la conexión",
   "ccde5c58802e706c": "Editar",
-  "a12ba629b93d7100": ["Detalles de ", ["label"]],
   "a8f05727e4d69325": "ID de traza copiado",
   "2ca15ba9ec14d00b": "Copiar ID de traza",
   "2cf70b56d2730517": "Copiar ID de traza completo",
@@ -17700,6 +17699,8 @@
   "addc78bb457301d6": "Bytes de almacenamiento",
   "dbcb24b060cb8669": "Bytes lógicos",
   "002cdca641ce0cb6": "Todos los bytes de E/S",
+  "e2564071fd4217cc": "En buen estado",
+  "983b2b056cdc3088": "Rendimiento reducido",
   "f1e633aa8e6549b3": "Esperando una muestra",
   "42a45d7d7b15a0df": [
     "Actualizado hace",
@@ -18589,6 +18590,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": ["Detalles de ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Registros rotados",
   "d2ec244eb75fd586": "Artefactos del navegador",

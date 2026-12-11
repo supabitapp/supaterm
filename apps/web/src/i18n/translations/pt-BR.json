@@ -15953,7 +15953,6 @@
   "7658a5e1c49b6a43": "Nenhum host de dispositivos.",
   "544f1709b020639b": "Falha na conexão",
   "ccde5c58802e706c": "Editar",
-  "a12ba629b93d7100": ["Detalhes de ", ["label"]],
   "a8f05727e4d69325": "ID do trace copiado",
   "2ca15ba9ec14d00b": "Copiar ID de rastreamento",
   "2cf70b56d2730517": "Copiar ID completo do trace",
@@ -17718,6 +17717,8 @@
   "addc78bb457301d6": "Bytes de armazenamento",
   "dbcb24b060cb8669": "Bytes lógicos",
   "002cdca641ce0cb6": "Todos os bytes de E/S",
+  "e2564071fd4217cc": "Saudável",
+  "983b2b056cdc3088": "Desempenho reduzido",
   "f1e633aa8e6549b3": "Aguardando amostra",
   "42a45d7d7b15a0df": [
     "Atualizado há",
@@ -18606,6 +18607,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": ["Detalhes de ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Logs rotacionados",
   "d2ec244eb75fd586": "Artefatos do navegador",

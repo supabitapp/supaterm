@@ -15986,7 +15986,6 @@
   "7658a5e1c49b6a43": "Aucun hôte d’appareils.",
   "544f1709b020639b": "Échec de la connexion",
   "ccde5c58802e706c": "Modifier",
-  "a12ba629b93d7100": ["Détails de ", ["label"]],
   "a8f05727e4d69325": "ID de trace copié",
   "2ca15ba9ec14d00b": "Copier l’ID de trace",
   "2cf70b56d2730517": "Copier l’ID de trace complet",
@@ -17774,6 +17773,8 @@
   "addc78bb457301d6": "Octets de stockage",
   "dbcb24b060cb8669": "Octets logiques",
   "002cdca641ce0cb6": "Tous les octets d’E/S",
+  "e2564071fd4217cc": "Opérationnel",
+  "983b2b056cdc3088": "Dégradé",
   "f1e633aa8e6549b3": "En attente d’un échantillon",
   "42a45d7d7b15a0df": [
     "Mis à jour il y a",
@@ -18669,6 +18670,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": ["Détails de ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Journaux archivés",
   "d2ec244eb75fd586": "Artefacts du navigateur",

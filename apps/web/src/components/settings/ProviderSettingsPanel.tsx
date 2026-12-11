@@ -244,9 +244,7 @@ function ProviderSettingsPlaceholder({
   const searchableSetting = useSearchableSetting();
   return (
     <SettingsSection {...searchableSetting("providers")} variant="plain">
-      {deviceTabs ? (
-        <div className="flex min-h-11 min-w-0 items-center px-3 sm:px-4">{deviceTabs}</div>
-      ) : null}
+      {deviceTabs ? <div className="flex min-h-11 min-w-0 items-center">{deviceTabs}</div> : null}
       <SettingsGroup
         divided={false}
         className={cn(
@@ -1072,7 +1070,7 @@ export function EnvironmentProviderSettings({
         }
       >
         {deviceTabs ? (
-          <div className="flex min-h-11 min-w-0 items-center gap-2 px-3 sm:px-4">{deviceTabs}</div>
+          <div className="flex min-h-11 min-w-0 items-center gap-2">{deviceTabs}</div>
         ) : null}
         {readOnly ? (
           <SettingsGroup divided={false} className="overflow-hidden">
@@ -1113,7 +1111,7 @@ export function EnvironmentProviderSettings({
 
           <div
             data-provider-detail
-            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0 [&_[data-slot=settings-section-header]]:px-4 [&_[data-slot=settings-section-header]_h2]:text-sm"
+            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0 [&_[data-slot=settings-section-header]]:px-3 sm:[&_[data-slot=settings-section-header]]:px-4 [&_[data-slot=settings-section-header]_h2]:text-sm"
           >
             {selectedRow ? (
               <ScrollArea scrollFade chainVerticalScroll className="@min-[44rem]/providers:h-full">

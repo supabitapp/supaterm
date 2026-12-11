@@ -5,7 +5,13 @@ import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/envi
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { BuildingIcon, InfoIcon, UndoIcon } from "@supaterm/icons";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContext } from "react";
+import {
+  createContext,
+  type ComponentPropsWithoutRef,
+  isValidElement,
+  type ReactNode,
+  useContext,
+} from "react";
 
 import {
   PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
@@ -15,6 +21,7 @@ import { cn } from "../../lib/utils";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
+import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
@@ -490,6 +497,7 @@ export function SettingsRow({
     if (deviceReadOnly) return gt`Saved on this device. Select All projects to change it.`;
     return undefined;
   };
+  const isStandaloneSwitch = isValidElement(control) && control.type === Switch;
   const controlLockedReason = control ? lockedReason() : undefined;
   const renderedControl =
     controlLockedReason === undefined ? control : inertControl(controlLockedReason);
@@ -580,7 +588,12 @@ export function SettingsRow({
           ) : null}
         </div>
         {renderedControl ? (
-          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 has-[[data-slot=switch]]:w-auto @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
+          <div
+            className={cn(
+              "flex min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40",
+              !isStandaloneSwitch && "w-full @min-[32rem]/settings-row:w-auto",
+            )}
+          >
             {renderedControl}
           </div>
         ) : null}

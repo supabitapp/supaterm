@@ -15873,7 +15873,6 @@
   "7658a5e1c49b6a43": "Inga enhetsvärdar.",
   "544f1709b020639b": "Anslutningen misslyckades",
   "ccde5c58802e706c": "Redigera",
-  "a12ba629b93d7100": ["Detaljer för ", ["label"]],
   "a8f05727e4d69325": "Spårnings-id kopierat",
   "2ca15ba9ec14d00b": "Kopiera spårnings-ID",
   "2cf70b56d2730517": "Kopiera hela spårnings-id:t",
@@ -17621,6 +17620,8 @@
   "addc78bb457301d6": "Lagringsbyte",
   "dbcb24b060cb8669": "Logiska byte",
   "002cdca641ce0cb6": "Alla I/O-byte",
+  "e2564071fd4217cc": "Fungerar normalt",
+  "983b2b056cdc3088": "Nedsatt funktion",
   "f1e633aa8e6549b3": "Väntar på sampel",
   "42a45d7d7b15a0df": [
     "Uppdaterades för",
@@ -18511,6 +18512,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": ["Detaljer för ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Roterade loggar",
   "d2ec244eb75fd586": "Webbläsarartefakter",

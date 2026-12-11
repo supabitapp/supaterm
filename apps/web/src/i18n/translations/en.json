@@ -15769,7 +15769,6 @@
   "7658a5e1c49b6a43": "No device hosts.",
   "544f1709b020639b": "Connection failed",
   "ccde5c58802e706c": "Edit",
-  "a12ba629b93d7100": [["label"], " details"],
   "a8f05727e4d69325": "Copied trace ID",
   "2ca15ba9ec14d00b": "Copy trace ID",
   "2cf70b56d2730517": "Copy full trace ID",
@@ -17519,6 +17518,8 @@
   "addc78bb457301d6": "Storage bytes",
   "dbcb24b060cb8669": "Logical bytes",
   "002cdca641ce0cb6": "All I/O bytes",
+  "e2564071fd4217cc": "Healthy",
+  "983b2b056cdc3088": "Degraded",
   "f1e633aa8e6549b3": "Waiting for sample",
   "42a45d7d7b15a0df": [
     "Updated",
@@ -18405,6 +18406,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": [["label"], " details"],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotated logs",
   "d2ec244eb75fd586": "Browser artifacts",
