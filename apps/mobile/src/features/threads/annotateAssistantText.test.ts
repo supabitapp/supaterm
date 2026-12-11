@@ -15,21 +15,17 @@ import {
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { TextInputDialogRequest } from "../../components/ui/Dialog.types";
+const navigation = vi.hoisted(() => ({ requestIds: [] as number[] }));
 
-const dialog = vi.hoisted(() => ({
-  prompts: [] as TextInputDialogRequest[],
-  alerts: [] as { title: string; buttons: ReadonlyArray<{ onPress?: () => void }> }[],
-}));
-
-vi.mock("../../components/ui/Dialog", () => ({
-  prompt: (request: TextInputDialogRequest) => {
-    dialog.prompts.push(request);
+vi.mock("../../lib/rootNavigation", () => ({
+  rootNavigationRef: {
+    navigate: (_route: string, params: { readonly requestId: number }) => {
+      navigation.requestIds.push(params.requestId);
+    },
   },
-  alert: (title: string, _message?: string, buttons?: ReadonlyArray<{ onPress?: () => void }>) => {
-    dialog.alerts.push({ title, buttons: buttons ?? [] });
-  },
+  whenRootNavigationReady: (navigate: () => void) => navigate(),
 }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("expo-haptics", () => ({ selectionAsync: () => Promise.resolve() }));
 vi.mock("expo-file-system", () => ({
   Directory: class {
@@ -44,7 +40,11 @@ vi.mock("expo-file-system", () => ({
   Paths: { document: { uri: "file:///documents" } },
 }));
 
-import { promptAssistantAnnotation } from "../../components/assistantAnnotationPrompt";
+import {
+  assistantAnnotationRequest,
+  promptAssistantAnnotation,
+  submitAssistantAnnotation,
+} from "../../components/assistantAnnotationPrompt";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, queuedEditDraftKey } from "../../state/queued-run-edit";
@@ -58,9 +58,14 @@ import {
 } from "../../state/use-composer-drafts";
 import { annotateAssistantText } from "./annotateAssistantText";
 
+function openedRequest() {
+  const request = assistantAnnotationRequest(navigation.requestIds.at(-1)!);
+  expect(request).not.toBeNull();
+  return request!;
+}
+
 async function setup(thread: string) {
-  dialog.prompts.length = 0;
-  dialog.alerts.length = 0;
+  navigation.requestIds.length = 0;
   await waitForComposerDraftsLoaded();
   const source = {
     environmentId: EnvironmentId.make("env-annotate"),
@@ -97,7 +102,7 @@ it("puts the quote in the thread's draft when the queued edit it was opened for 
 
   annotateAssistantText({ source, draftKey: editKey, selection: { text: "replay", start: 15 } });
   appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
-  dialog.prompts[0]!.onConfirm("Explain it");
+  expect(submitAssistantAnnotation(openedRequest(), "Explain it")).toBeNull();
 
   expect(getComposerDraftSnapshot(editKey).text).toBe("");
   expect(comments(threadKey)).toEqual(["Explain it"]);
@@ -164,26 +169,29 @@ it("saves a chip's edited comment wherever its queued edit was recovered to, or 
       annotated,
     ),
   );
-  dialog.prompts[0]!.onConfirm("Explain it");
-  expect(dialog.alerts.map((alert) => alert.title)).toEqual(["Quote is no longer in the draft"]);
-  dialog.alerts[0]!.buttons[0]!.onPress?.();
-  expect(dialog.prompts).toHaveLength(1);
+  expect(submitAssistantAnnotation(openedRequest(), "Explain it")).toMatchObject({
+    title: "Quote is no longer in the draft",
+    retryable: false,
+  });
   expect(getComposerDraftSnapshot(discarded.threadKey).text).toBe("other work");
 });
 
-it("reopens the prompt with the typed comment when it is too long, then saves the shortened one", async () => {
+it("keeps the annotation open when its comment is too long, then saves the shortened one", async () => {
   const { source, threadKey, comments } = await setup("thread-long-comment");
   const tooLong = "a".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1);
 
   annotateAssistantText({ source, draftKey: threadKey, selection: { text: "replay", start: 15 } });
-  dialog.prompts[0]!.onConfirm(tooLong);
+  const request = openedRequest();
+  expect(submitAssistantAnnotation(request, tooLong)).toMatchObject({
+    title: "Comment is too long",
+    retryable: true,
+  });
 
   expect(getComposerDraftSnapshot(threadKey).text).toBe("");
-  expect(dialog.alerts.map((alert) => alert.title)).toEqual(["Comment is too long"]);
-  dialog.alerts[0]!.buttons[0]!.onPress?.();
-  expect(dialog.prompts[1]!.initialValue).toBe(tooLong);
-  dialog.prompts[1]!.onConfirm("Shorter");
+  expect(assistantAnnotationRequest(request.id)).toBe(request);
+  expect(submitAssistantAnnotation(request, "Shorter")).toBeNull();
   expect(comments(threadKey)).toEqual(["Shorter"]);
+  expect(assistantAnnotationRequest(request.id)).toBeNull();
 });
 
 it("checks the draft the quote would produce against the send limit", async () => {
@@ -193,16 +201,17 @@ it("checks the draft the quote would produce against the send limit", async () =
   setComposerDraftText(threadKey, filler);
 
   annotateAssistantText({ source, draftKey: threadKey, selection });
-  dialog.prompts[0]!.onConfirm("Why this part");
+  const request = openedRequest();
+  expect(submitAssistantAnnotation(request, "Why this part")).toMatchObject({
+    title: "Message is too long",
+    retryable: true,
+  });
 
   expect(getComposerDraftSnapshot(threadKey).text).toBe(filler);
-  expect(dialog.alerts.map((alert) => alert.title)).toEqual(["Message is too long"]);
-  dialog.alerts[0]!.buttons[0]!.onPress?.();
-  expect(dialog.prompts[1]!.initialValue).toBe("Why this part");
 
   // The quote replaces the composer's selection, so that text does not count.
   rememberComposerDraftSelection(threadKey, filler, { start: 0, end: filler.length });
-  dialog.prompts[1]!.onConfirm("Why this part");
+  expect(submitAssistantAnnotation(request, "Why this part")).toBeNull();
   expect(comments(threadKey)).toEqual(["Why this part"]);
   expect(getComposerDraftSnapshot(threadKey).text).not.toContain("xxxx");
 });

@@ -63,6 +63,7 @@ import { LocalPreviewRouteScreen } from "./features/browser/LocalPreviewRouteScr
 import { GitBranchesSheet } from "./features/threads/git/GitBranchesSheet";
 import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
+import { AssistantAnnotationSheet } from "./features/threads/AssistantAnnotationSheet";
 import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
@@ -742,6 +743,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: ReviewSheet,
       linking: `${THREAD_LINKING_PREFIX}/review`,
       options: pageRoute(),
+    }),
+    AssistantAnnotation: createNativeStackScreen({
+      screen: AssistantAnnotationSheet,
+      options: sheetRoute({ detent: 0.45, android: "fullScreen" }),
     }),
     ThreadReviewComment: createNativeStackScreen({
       screen: ReviewCommentComposerSheet,

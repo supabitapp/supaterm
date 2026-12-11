@@ -1,54 +1,52 @@
 import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@supaterm/contracts";
-import {
-  assistantCitationExcerpt,
-  withAssistantCitationComment,
-} from "@supaterm/shared/assistantCitations";
+import { withAssistantCitationComment } from "@supaterm/shared/assistantCitations";
 import { msg } from "gt-react-native";
 
 import type { AnnotationRejection } from "../state/annotationDrafts";
 import { m } from "../i18n/messages";
-import * as Dialog from "./ui/Dialog";
+import { rootNavigationRef, whenRootNavigationReady } from "../lib/rootNavigation";
 
-/** `onSave` returns why the annotated quote cannot be kept, or null once it is. */
+export interface AssistantAnnotationRequest {
+  readonly id: number;
+  readonly citation: AssistantCitation;
+  readonly mode: "add" | "edit";
+  /** Returns why the annotated quote cannot be kept, or null once it is. */
+  readonly save: (citation: AssistantCitation) => AnnotationRejection | null;
+}
+
+let pending: AssistantAnnotationRequest | null = null;
+let nextRequestId = 0;
+
 export function promptAssistantAnnotation(
   citation: AssistantCitation,
-  mode: "add" | "edit",
-  onSave: (citation: AssistantCitation) => AnnotationRejection | null,
-  comment = citation.comment ?? "",
+  mode: AssistantAnnotationRequest["mode"],
+  save: AssistantAnnotationRequest["save"],
 ): void {
-  Dialog.prompt({
-    title:
-      mode === "add"
-        ? m(msg({ context: "verb, dialog title" })`Annotate`)
-        : m(msg({ context: "noun, dialog title" })`Annotation`),
-    message: `“${assistantCitationExcerpt(citation)}”`,
-    placeholder: m(msg("Add an optional comment")),
-    initialValue: comment,
-    confirmText:
-      mode === "add"
-        ? m(msg({ context: "verb, confirm button" })`Add`)
-        : m(msg({ context: "verb, confirm button" })`Save`),
-    onConfirm: (next) => {
-      const rejection =
-        next.trim().length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH
-          ? {
-              title: m(msg("Comment is too long")),
-              message: m(
-                msg`Comments can contain up to ${{ count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString() }} characters.`,
-              ),
-              retryable: true,
-            }
-          : onSave(withAssistantCitationComment(citation, next));
-      if (rejection === null) return;
-      // The prompt has already closed, so a retry reopens it holding what was typed.
-      Dialog.alert(rejection.title, rejection.message, [
-        {
-          text: m(msg("OK")),
-          onPress: rejection.retryable
-            ? () => promptAssistantAnnotation(citation, mode, onSave, next)
-            : undefined,
-        },
-      ]);
-    },
-  });
+  const request = { id: ++nextRequestId, citation, mode, save };
+  pending = request;
+  whenRootNavigationReady(() =>
+    rootNavigationRef.navigate("AssistantAnnotation", { requestId: request.id }),
+  );
+}
+
+export function assistantAnnotationRequest(id: number): AssistantAnnotationRequest | null {
+  return pending?.id === id ? pending : null;
+}
+
+export function submitAssistantAnnotation(
+  request: AssistantAnnotationRequest,
+  comment: string,
+): AnnotationRejection | null {
+  if (comment.trim().length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
+    return {
+      title: m(msg("Comment is too long")),
+      message: m(
+        msg`Comments can contain up to ${{ count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString() }} characters.`,
+      ),
+      retryable: true,
+    };
+  }
+  const rejection = request.save(withAssistantCitationComment(request.citation, comment));
+  if (rejection === null && pending === request) pending = null;
+  return rejection;
 }
