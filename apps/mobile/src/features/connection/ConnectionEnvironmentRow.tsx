@@ -2,21 +2,13 @@ import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
-import { hasSavedBearerRoute, hostFreezeNotice } from "@supaterm/client-runtime/connection";
 import { relayName } from "@supaterm/shared/relay/name";
+import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@supaterm/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
   ENVIRONMENT_NAME_MAX_LENGTH,
   type EnvironmentId,
   resolveEnvironmentMachineKind,
 } from "@supaterm/contracts";
-import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -29,42 +21,13 @@ import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { environmentConnectionAddressAtom } from "../../state/presentation";
-import { environmentPresentations } from "../../state/presentation";
-import { ConnectionDiagnosisDetails, useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
+import { ConnectionDiagnosisDetails } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
-import { environmentStatusText } from "./environmentStatusText";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { m as resolveMessage } from "../../i18n/messages";
-import type { MessageResolver } from "../../i18n/messages";
-
-// Store captures present remote-looking addresses over loopback fixtures on a busy CI host.
-const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
-
-function connectionStatusLabel(
-  environment: ConnectedEnvironmentSummary,
-  resolve: MessageResolver,
-): string | null {
-  if (!environment.isEnabled && environment.connectionState !== "unsupported") {
-    return resolve(msg({ context: "environment is switched off" })`Off`);
-  }
-  return environmentStatusText(
-    {
-      phase: environment.connectionState,
-      error: environment.connectionError,
-      ...(environment.i18nConnectionError === undefined
-        ? {}
-        : { i18nError: environment.i18nConnectionError }),
-      traceId: environment.connectionErrorTraceId,
-    },
-    resolve,
-  );
-}
+import { useEnvironmentConnection, useEnvironmentRename } from "./useEnvironmentConnection";
 
 export function ConnectionEnvironmentRow(props: {
   readonly environment: ConnectedEnvironmentSummary;
@@ -83,7 +46,6 @@ export function ConnectionEnvironmentRow(props: {
   ) => Promise<AtomCommandResult<unknown, unknown>>;
 }) {
   const gt = useGT();
-  const m = useMessages();
   // Follows the live address until edited, so a route reorder is not saved back over here.
   const [urlDraft, setUrlDraft] = useState<string | null>(null);
   const editedUrl = props.draftUrl ?? urlDraft;
@@ -93,54 +55,24 @@ export function ConnectionEnvironmentRow(props: {
     props.onDraftUrlChange?.(props.environment.environmentId, nextUrl);
   };
   const isRelayAddress = relayName(props.environment.displayUrl) !== null;
-  const serverConfig = useAtomValue(
-    serverEnvironment.configValueAtom(props.environment.environmentId),
-  );
-  const canWriteSettings = useEnvironmentScope(
-    props.environment.environmentId,
-    AuthSettingsWriteScope,
-  );
-  const renameEnvironment = useAtomCommand(serverEnvironment.updateSettings, {
-    reportFailure: false,
-  });
-  const nameBlocked =
-    props.environment.connectionState !== "connected" || serverConfig === null
-      ? gt`Connect to this environment to rename it.`
-      : serverConfig.environment.capabilities.environmentName !== true
-        ? gt`Update Supaterm on this environment to rename it.`
-        : !canWriteSettings
-          ? gt`Your session on this environment cannot change its settings.`
-          : null;
+  const { blocked: nameBlocked, rename } = useEnvironmentRename(props.environment);
   // Follows the live name until edited, so a rename from another device is not undone here.
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const name = nameDraft ?? props.environment.environmentLabel;
-  const liveConnectionAddress = useAtomValue(
-    environmentConnectionAddressAtom(props.environment.environmentId),
-  );
-  const connectionAddress =
-    (SHOWCASE_ENABLED ? null : liveConnectionAddress) ??
-    connectionAddressLabel(props.environment.displayUrl, m);
-  const unsupported = props.environment.connectionState === "unsupported";
-  const presentation = useAtomValue(
-    environmentPresentations.presentationAtom(props.environment.environmentId),
-  );
-  const canRetry = presentation !== null && hasSavedBearerRoute(presentation.entry);
-  const { diagnosis, state: connectionState } = useConnectionDiagnosis(
-    props.environment.environmentId,
-    presentation,
-  );
-  const enabled = props.environment.isEnabled && !unsupported;
-  const statusLabel = connectionStatusLabel(props.environment, m);
-  const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
-  const hasConnectionFailure = enabled && props.environment.connectionError !== null;
-  const freeze =
-    enabled && !SHOWCASE_ENABLED
-      ? hostFreezeNotice(props.environment.environmentLabel, serverConfig?.lastEventLoopStall, m)
-      : null;
-  const isRetrying =
-    enabled &&
-    (props.environment.connectionState === "connecting" ||
-      props.environment.connectionState === "reconnecting");
+  const {
+    serverConfig,
+    address: connectionAddress,
+    unsupported,
+    enabled,
+    canRetry,
+    diagnosis,
+    attempt,
+    statusLabel,
+    statusTraceId,
+    failed: hasConnectionFailure,
+    freeze,
+    retrying: isRetrying,
+  } = useEnvironmentConnection(props.environment);
   const handleSave = async () => {
     const trimmedName = name.trim();
     if (
@@ -148,22 +80,7 @@ export function ConnectionEnvironmentRow(props: {
       trimmedName !== props.environment.environmentLabel &&
       trimmedName.length <= ENVIRONMENT_NAME_MAX_LENGTH
     ) {
-      // An empty name gives the environment its machine's name.
-      const renamed = await renameEnvironment({
-        environmentId: props.environment.environmentId,
-        input: { patch: { environmentName: trimmedName } },
-      });
-      if (renamed._tag === "Failure") {
-        if (isAtomCommandInterrupted(renamed)) return;
-        const error = squashAtomCommandFailure(renamed);
-        Dialog.alert(
-          gt`Could not rename environment`,
-          error instanceof Error
-            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-            : gt`The environment could not be renamed.`,
-        );
-        return;
-      }
+      if (!(await rename(trimmedName))) return;
       setNameDraft(null);
     }
     const trimmedUrl = url.trim();
@@ -232,9 +149,9 @@ export function ConnectionEnvironmentRow(props: {
           {diagnosis ? (
             <>
               <Text className="text-xs text-danger-foreground">{diagnosis.headline}</Text>
-              {connectionState.attempt > 0 ? (
+              {attempt > 0 ? (
                 <Text className="text-xs text-foreground-muted">
-                  {gt`Retrying · attempt ${{ attempt: connectionState.attempt }}`}
+                  {gt`Retrying · attempt ${{ attempt }}`}
                 </Text>
               ) : null}
             </>
