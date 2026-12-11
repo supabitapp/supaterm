@@ -20,12 +20,16 @@ const STEP_TIMEOUT_MS = 60_000;
 const { values } = NodeUtil.parseArgs({
   options: {
     executable: { type: "string" },
+    // An unpackaged app directory for a plain Electron executable, as PR CI runs it.
+    app: { type: "string" },
     "artifacts-dir": { type: "string" },
   },
 });
 const executable = values.executable;
 if (!executable)
-  throw new Error("Usage: smoke-desktop-app.ts --executable <app> [--artifacts-dir <dir>]");
+  throw new Error(
+    "Usage: smoke-desktop-app.ts --executable <app> [--app <dir>] [--artifacts-dir <dir>]",
+  );
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "desktop-launch-check");
 
 const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-desktop-launch-"));
@@ -52,12 +56,18 @@ const waitForDevToolsEndpoint = (child: NodeChildProcess.ChildProcess) =>
       clearTimeout(timer);
       reject(new Error(`The app exited (code ${code}, signal ${signal}) before DevTools opened.`));
     };
+    const onError = (error: Error) => {
+      clearTimeout(timer);
+      child.off("exit", onExit);
+      reject(error);
+    };
     const timer = setTimeout(() => {
       child.off("exit", onExit);
       reject(new Error(`DevTools did not open within ${STEP_TIMEOUT_MS}ms.`));
     }, STEP_TIMEOUT_MS);
     child.stderr?.on("data", onData);
     child.once("exit", onExit);
+    child.once("error", onError);
   });
 
 let step = "launching the app";
@@ -67,6 +77,7 @@ try {
   child = NodeChildProcess.spawn(
     executable,
     [
+      ...(values.app ? [NodePath.resolve(values.app)] : []),
       // Linux CI runners do not allow the Chromium sandbox's user namespaces.
       "--no-sandbox",
       "--remote-debugging-port=0",
@@ -101,30 +112,36 @@ try {
     await thread.click();
     await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
   } catch (error) {
-    NodeFS.mkdirSync(artifactsDir, { recursive: true });
-    await page
-      .screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 })
-      .catch(() => {});
+    try {
+      NodeFS.mkdirSync(artifactsDir, { recursive: true });
+      await page.screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 });
+    } catch (artifactError) {
+      console.error("Could not save the smoke check screenshot.", artifactError);
+    }
     throw error;
   }
   console.log("Desktop launch check passed: the app opened and showed the seeded thread.");
 } catch (error) {
   console.error(`Desktop launch check failed while ${step}.`);
-  NodeFS.mkdirSync(artifactsDir, { recursive: true });
   console.error(error instanceof Error ? error.message : error);
-  const logs = NodePath.join(supatermHome, "userdata/logs");
-  if (NodeFS.existsSync(logs)) {
-    NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
-    const serverLog = NodePath.join(logs, "server-child.log");
-    if (NodeFS.existsSync(serverLog)) {
-      console.error("\nLast backend output (server-child.log):");
-      console.error(NodeFS.readFileSync(serverLog, "utf8").split("\n").slice(-20).join("\n"));
+  try {
+    NodeFS.mkdirSync(artifactsDir, { recursive: true });
+    const logs = NodePath.join(supatermHome, "userdata/logs");
+    if (NodeFS.existsSync(logs)) {
+      NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
+      const serverLog = NodePath.join(logs, "server-child.log");
+      if (NodeFS.existsSync(serverLog)) {
+        console.error("\nLast backend output (server-child.log):");
+        console.error(NodeFS.readFileSync(serverLog, "utf8").split("\n").slice(-20).join("\n"));
+      }
     }
+  } catch (artifactError) {
+    console.error("Could not save smoke check artifacts.", artifactError);
   }
   process.exitCode = 1;
 } finally {
   await browser?.close().catch(() => {});
-  if (child && child.exitCode === null && child.signalCode === null) {
+  if (child?.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     // Let the app quit cleanly, but a hung app never does; kill it so the job does not wait.
     const exited = new Promise((resolve) => child?.once("exit", resolve));
     child.kill("SIGTERM");
