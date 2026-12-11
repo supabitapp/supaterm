@@ -6598,6 +6598,9 @@
   "b7839c9072cf0aa7": "Añadir ruta",
   "151bdbc3fd1566aa": "Añadir entorno",
   "9f6b439458af058c": "Conectando",
+  "7db205f8d1527235": "Palabras",
+  "516af95b9d8c63b1": "Dirección y código",
+  "103ab94470ba427c": "Palabras",
   "85a52700c61c0ced": "Dirección",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de emparejamiento",
@@ -6606,8 +6609,12 @@
     ["environment"],
     ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
+  "176da8257193fbf7": [
+    "Obtén cuatro palabras en el otro equipo, en sus Ajustes → Compartir y acceso → Añadir dispositivo o con ",
+    ["command"],
+    "."
+  ],
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
-  "a1b5fab8a37e39c8": "Introduce una dirección y un código, o escribe en Código las cuatro palabras de emparejamiento que muestra el otro ordenador. La máquina conserva sus propias credenciales de proveedores.",
   "7faad0b047fe4aa9": "Escanear código QR",
   "8249a5452ab51c95": [
     "Escanea el código de ",

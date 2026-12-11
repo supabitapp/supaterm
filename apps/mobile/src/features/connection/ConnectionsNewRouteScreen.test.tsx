@@ -23,6 +23,9 @@ const state = vi.hoisted(() => ({
   alert: vi.fn(),
   requestCameraPermission: vi.fn(async () => ({ granted: true })),
   onConnectPress: vi.fn<(url: string, environmentId?: EnvironmentId) => Promise<PairingOutcome>>(),
+  irohClient: undefined as (() => string) | undefined,
+  findPairingLink:
+    vi.fn<(client: unknown, words: string) => Promise<{ _tag: "Joined"; pairingUrl: string }>>(),
 }));
 
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: "ScrollView" }));
@@ -78,7 +81,16 @@ vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => state.autoConnectAttempt }));
-vi.mock("../../lib/irohClient", () => ({ irohClient: undefined }));
+vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: "SegmentedControl" }));
+vi.mock("../../lib/irohClient", () => ({
+  get irohClient() {
+    return state.irohClient;
+  },
+}));
+vi.mock("@supaterm/client-runtime/pairingWords", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@supaterm/client-runtime/pairingWords")>()),
+  findPairingLink: state.findPairingLink,
+}));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {},
   whenRootNavigationReady: vi.fn(),
@@ -123,6 +135,7 @@ beforeEach(() => {
   state.autoConnectAttempt = null;
   state.canGoBack = true;
   state.focused = true;
+  state.irohClient = undefined;
 });
 
 afterEach(async () => {
@@ -301,6 +314,34 @@ describe("QR pairing", () => {
     });
     await act(() => scanner()({ data: pairingUrl }));
     expect(state.goBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pairing words", () => {
+  const wordsField = () => renderer!.root.findAllByProps({ accessibilityLabel: "Words" });
+
+  it("pairs through the link four words unlock, and asks nothing of the network for anything else", async () => {
+    state.irohClient = () => "client";
+    state.findPairingLink.mockResolvedValue({ _tag: "Joined", pairingUrl });
+    state.onConnectPress.mockResolvedValue(PAIRED);
+    await mount();
+
+    await act(() => wordsField()[0]!.props.onChangeText("best estate rare"));
+    await act(() => connectAction().onPress());
+    expect(shown("Those are not pairing words. Check each word and try again.")).toBe(true);
+    expect(state.findPairingLink).not.toHaveBeenCalled();
+
+    await act(() => wordsField()[0]!.props.onChangeText(" best estate rare flavor "));
+    await act(() => connectAction().onPress());
+    expect(state.findPairingLink).toHaveBeenCalledWith("client", "best estate rare flavor");
+    expect(state.onConnectPress).toHaveBeenCalledWith(pairingUrl, undefined);
+  });
+
+  it("opens on the address and code when a link already filled them", async () => {
+    state.irohClient = () => "client";
+    await openLink(pairingUrl);
+    expect(wordsField()).toHaveLength(0);
+    expect(fieldValue("Code")).toBe("code");
   });
 });
 

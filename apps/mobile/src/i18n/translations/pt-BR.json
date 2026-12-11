@@ -6583,6 +6583,9 @@
   "b7839c9072cf0aa7": "Adicionar rota",
   "151bdbc3fd1566aa": "Adicionar ambiente",
   "9f6b439458af058c": "Conectando",
+  "7db205f8d1527235": "Palavras",
+  "516af95b9d8c63b1": "Endereço e código",
+  "103ab94470ba427c": "Palavras",
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
@@ -6591,8 +6594,12 @@
     ["environment"],
     ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
+  "176da8257193fbf7": [
+    "Obtenha quatro palavras na outra máquina, em Configurações → Compartilhamento e acesso → Adicionar dispositivo ou com ",
+    ["command"],
+    "."
+  ],
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
-  "a1b5fab8a37e39c8": "Digite um endereço e um código, ou digite em Código as quatro palavras de pareamento mostradas no outro computador. A máquina mantém as próprias credenciais dos provedores.",
   "7faad0b047fe4aa9": "Escanear QR code",
   "8249a5452ab51c95": [
     "Leia o código de ",

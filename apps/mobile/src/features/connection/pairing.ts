@@ -1,4 +1,3 @@
-import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { readHostedPairingRequest, setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
@@ -44,15 +43,6 @@ export function buildPairingUrl(host: string, code: string, relayUrl?: string): 
   } catch {
     return `${h}#token=${c}`;
   }
-}
-
-/** Pairing words typed where an address or a code goes: they fill one field and leave the other empty. */
-export function pairingWordsEntered(host: string, code: string): string | null {
-  const address = host.trim();
-  const entered = code.trim();
-  if (entered === "" && looksLikePairingWords(address)) return address;
-  if (address === "" && looksLikePairingWords(entered)) return entered;
-  return null;
 }
 
 export function parsePairingUrl(url: string): { host: string; code: string } {

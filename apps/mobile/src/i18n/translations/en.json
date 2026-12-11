@@ -6505,6 +6505,9 @@
   "b7839c9072cf0aa7": "Add route",
   "151bdbc3fd1566aa": "Add environment",
   "9f6b439458af058c": "Connecting",
+  "7db205f8d1527235": "Pairing words",
+  "516af95b9d8c63b1": "Address and code",
+  "103ab94470ba427c": "Words",
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
@@ -6513,8 +6516,12 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
+  "176da8257193fbf7": [
+    "Get four words on the other machine, in its Settings → Sharing & access → Add device or with ",
+    ["command"],
+    "."
+  ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-  "a1b5fab8a37e39c8": "Enter an address and code, or type the four pairing words shown on the other computer into Code. The machine keeps its own provider credentials.",
   "7faad0b047fe4aa9": "Scan QR code",
   "8249a5452ab51c95": ["Scan the code from ", ["command"], " or desktop Sharing & access settings"],
   "b39cfcc77695cca9": "Or enter it",

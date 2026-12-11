@@ -33,8 +33,8 @@ supaterm pair --words
 ```
 
 The host shows four words for five minutes. On the other device, open **Add environment** and type
-them where the pairing link goes in the desktop app, or into **Code** in the mobile app. The words
-work once and grant what a pairing link created the same way would. They need Encrypted Relay, and
+them where the pairing link goes in the desktop app, or under **Pairing words** in the mobile app.
+The words work once and grant what a pairing link created the same way would. They need Encrypted Relay, and
 a browser cannot use them.
 
 If Encrypted Relay is off, enable it from the terminal before creating the link:

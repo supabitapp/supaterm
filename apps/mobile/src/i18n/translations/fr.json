@@ -6617,6 +6617,9 @@
   "b7839c9072cf0aa7": "Ajouter une route",
   "151bdbc3fd1566aa": "Ajouter un environnement",
   "9f6b439458af058c": "Connexion",
+  "7db205f8d1527235": "Mots d’appairage",
+  "516af95b9d8c63b1": "Adresse et code",
+  "103ab94470ba427c": "Mots",
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Code d’appairage",
@@ -6625,8 +6628,12 @@
     ["environment"],
     ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
+  "176da8257193fbf7": [
+    "Obtenez quatre mots sur l’autre machine, dans ses Paramètres → Partage et accès → Ajouter un appareil ou avec ",
+    ["command"],
+    "."
+  ],
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
-  "a1b5fab8a37e39c8": "Saisissez une adresse et un code, ou tapez dans Code les quatre mots d’appairage affichés sur l’autre ordinateur. La machine garde ses propres identifiants de fournisseur.",
   "7faad0b047fe4aa9": "Scanner un code QR",
   "8249a5452ab51c95": [
     "Scannez le code depuis ",
