@@ -152,7 +152,7 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    runs-on: xcode-27
+    runs-on: ${{ startsWith(matrix.device, 'iphone-duo-') && 'xcode-27-xlarge' || 'xcode-27' }}
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
