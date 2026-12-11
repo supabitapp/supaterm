@@ -3,6 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
 import { TrashIcon } from "@supaterm/icons";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
@@ -127,6 +128,7 @@ export function SideChatHeaderActions(props: {
         </TooltipPopup>
       </Tooltip>
       <InlineConfirmButton
+        key={scopedThreadKey(threadRef)}
         size="icon-xs"
         variant="ghost-destructive"
         side="bottom"
