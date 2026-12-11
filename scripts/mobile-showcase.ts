@@ -129,7 +129,7 @@ export function selectLanIpv4Address(addresses: ReadonlyArray<NetworkAddress>): 
   );
 }
 
-function lanIpv4Address(): string {
+export function lanIpv4Address(): string {
   const address = selectLanIpv4Address(
     Object.values(NodeOS.networkInterfaces()).flatMap((addresses) => addresses ?? []),
   );
@@ -561,7 +561,7 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function stopProcess(child: NodeChildProcess.ChildProcess): Promise<void> {
+export async function stopProcess(child: NodeChildProcess.ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
 
   const exited = new Promise<void>((resolve) => {
@@ -575,7 +575,11 @@ async function stopProcess(child: NodeChildProcess.ChildProcess): Promise<void> 
   await Promise.race([exited, delay(1_000)]);
 }
 
-async function waitForPort(port: number, label = "Process", timeoutMs = 60_000): Promise<void> {
+export async function waitForPort(
+  port: number,
+  label = "Process",
+  timeoutMs = 60_000,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const open = await new Promise<boolean>((resolve) => {
@@ -613,7 +617,7 @@ async function waitForFileContent(
   throw new Error(`${label} was not written to ${filePath} within ${timeoutMs}ms.`);
 }
 
-async function reserveAvailablePort(): Promise<number> {
+export async function reserveAvailablePort(): Promise<number> {
   return await new Promise<number>((resolve, reject) => {
     const server = NodeNet.createServer();
     server.once("error", reject);
@@ -728,19 +732,20 @@ function startShowcaseServer(
   );
 }
 
-interface ShowcaseEnvironment {
+export interface ShowcaseEnvironment {
   readonly baseDir: string;
   readonly environmentId: string;
   readonly label: string;
   readonly port: number;
 }
 
-async function startShowcaseEnvironments(
+export async function startShowcaseEnvironments(
   rootDir: string,
   track: (server: NodeChildProcess.ChildProcess) => void,
+  environments: ReadonlyArray<(typeof SHOWCASE_ENVIRONMENTS)[number]> = SHOWCASE_ENVIRONMENTS,
 ): Promise<ShowcaseEnvironment[]> {
   const started: ShowcaseEnvironment[] = [];
-  for (const environment of SHOWCASE_ENVIRONMENTS) {
+  for (const environment of environments) {
     const projectId = environment.projectIds[0];
     const project = SHOWCASE_PROJECTS.find((candidate) => candidate.id === projectId);
     if (!project) throw new Error(`Showcase environment '${environment.id}' has no project.`);
@@ -801,7 +806,7 @@ export function parsePairingCredentialOutput(output: string): string {
   return parsed.credential;
 }
 
-async function issuePairingCredential(baseDir: string): Promise<string> {
+export async function issuePairingCredential(baseDir: string): Promise<string> {
   const output = await commandOutput(
     "node",
     ["apps/server/src/bin.ts", "auth", "pairing", "create", "--base-dir", baseDir, "--json"],
@@ -810,7 +815,7 @@ async function issuePairingCredential(baseDir: string): Promise<string> {
   return parsePairingCredentialOutput(output);
 }
 
-function buildShowcasePairingUrl(host: string, port: number, credential: string): string {
+export function buildShowcasePairingUrl(host: string, port: number, credential: string): string {
   const url = new URL(`http://${host}:${port}/`);
   url.hash = new URLSearchParams([["token", credential]]).toString();
   return url.toString();
@@ -834,7 +839,7 @@ function startMetro(config: ShowcaseConfig): NodeChildProcess.ChildProcess {
   );
 }
 
-async function warmMetroBundle(
+export async function warmMetroBundle(
   platform: ShowcaseDevice["platform"],
   host: string,
   metroPort: number,
@@ -975,7 +980,7 @@ async function iosSimulatorDataPath(udid: string): Promise<string> {
 // generativeexperiencesd posts a "Ready for Apple Intelligence" banner on first boot and
 // CoreFollowUp re-surfaces it every boot until dismissed. The readiness marker makes the daemon
 // skip the post; dropping the CoreFollowUp store clears one a previous boot queued.
-async function suppressIosSystemFollowUps(udid: string): Promise<void> {
+export async function suppressIosSystemFollowUps(udid: string): Promise<void> {
   const dataPath = await iosSimulatorDataPath(udid);
   const preferences = NodePath.join(dataPath, "Library/Preferences");
   await NodeFSP.mkdir(preferences, { recursive: true });
@@ -997,7 +1002,10 @@ async function suppressIosSystemFollowUps(udid: string): Promise<void> {
   });
 }
 
-async function normalizeIosSimulator(appearance: ShowcaseAppearance, udid: string): Promise<void> {
+export async function normalizeIosSimulator(
+  appearance: ShowcaseAppearance,
+  udid: string,
+): Promise<void> {
   await runCommand("xcrun", ["simctl", "ui", udid, "appearance", appearance]);
   await runCommand("xcrun", [
     "simctl",
@@ -1233,7 +1241,7 @@ async function captureIos(
   }
 }
 
-function androidSdkTool(relativePath: string): string {
+export function androidSdkTool(relativePath: string): string {
   return NodePath.join(ANDROID_SDK_ROOT, relativePath);
 }
 

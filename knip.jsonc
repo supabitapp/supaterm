@@ -30,6 +30,7 @@
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "mobile-native-client.ts",
+        "mobile-e2e.ts",
         "setup-worktree.ts",
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
