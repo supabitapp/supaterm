@@ -190,12 +190,14 @@ jobs:
         shell: bash
         run: |
           for _ in $(seq 60); do
-            pending="$(xcrun simctl runtime list -j | jq -r '.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator" and .state != "Ready") | "\(.version) \(.state)"')"
-            if [ -z "$pending" ]; then
-              xcrun simctl runtime list
-              exit 0
+            if runtimes="$(xcrun simctl runtime list -j)"; then
+              pending="$(jq -r '[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")] | if length == 0 then "no iOS runtime" else (.[] | select(.state != "Ready") | "\(.version) \(.state)") end' <<< "$runtimes")"
+              if [ -z "$pending" ]; then
+                xcrun simctl runtime list
+                exit 0
+              fi
+              echo "$(date -u +%H:%M:%S) waiting on: $pending"
             fi
-            echo "$(date -u +%H:%M:%S) waiting on: $pending"
             sleep 5
           done
           xcrun simctl runtime list

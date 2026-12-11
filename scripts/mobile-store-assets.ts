@@ -29,7 +29,14 @@ export async function prepareMobileStoreAssets(
       "supaterm",
     );
     // A build captures with its own commit's config, which can predate a device added since.
-    if (!(await NodeFSP.stat(deviceDirectory).catch(() => null))) {
+    const captured = await NodeFSP.stat(deviceDirectory).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+    if (!captured) {
       NodeProcess.stdout.write(
         `Skipping ${device.id}: the build captured no screenshots for it.\n`,
       );
@@ -47,6 +54,9 @@ export async function prepareMobileStoreAssets(
           : NodePath.join(output, "en-US", "images", device.storeAsset.screenshotType);
       assets.push({ destination: NodePath.join(directory, filename), data });
     }
+  }
+  if (assets.length === 0) {
+    throw new Error(`No ${input.platform} screenshots found in ${input.screenshotRoot}.`);
   }
   await NodeFSP.rm(output, { recursive: true, force: true });
   for (const asset of assets) {

@@ -113,6 +113,16 @@ it("packages captured devices in configured order and store slots with upload-sa
         config,
       ),
     ).rejects.toThrow(/not a valid PNG/u);
+    await expect(
+      prepareMobileStoreAssets(
+        {
+          platform: "android",
+          screenshotRoot: NodePath.join(root, "missing"),
+          outputRoot: NodePath.join(root, "output"),
+        },
+        config,
+      ),
+    ).rejects.toThrow(/No android screenshots found/u);
     assert.deepStrictEqual(
       await NodeFSP.readFile(NodePath.join(screenshots, "02_thread_tablet.png")),
       thread,
