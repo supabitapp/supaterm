@@ -9,22 +9,19 @@ iroh_archive="iroh-relay-$iroh_version-x86_64-unknown-linux-musl.tar.gz"
 iroh_archive_sha256=273c04f3d7c1d6367276b6b08c84fc573c519233d3bfd6ae826d4b03e8d61167
 iroh_binary_sha256=7faa5928087ea7e4502f5ac68ef2927cc3e572d2495741d5109c43f4181fbeb9
 iroh_binary=/usr/local/bin/iroh-relay
+relay_unit=iroh-relay.service
+relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$relay_unit")
+sysctl_file=/etc/sysctl.d/90-bbr.conf
+nft_file=/etc/sysconfig/nftables.conf
+nft_loaded=/var/lib/iroh-converge/nftables.sha256
 swapfile=/swapfile
 swapfile_mib=1024
 packages=(nftables dnf-automatic)
-
-declare -A on_change=(
-  [etc/iroh-relay/config.toml]=relay
-  [etc/systemd/system/iroh-relay.service]=units
-  [etc/sysctl.d/90-bbr.conf]=sysctl
-  [etc/sysconfig/nftables.conf]=nft
-  [etc/dnf/automatic.conf]=none
-)
-services=(iroh-relay.service nftables.service dnf-automatic.timer)
+services=("$relay_unit" nftables.service dnf-automatic.timer)
 owned_dir=/etc/iroh-relay
 
+mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
 drift=0
-declare -A pending=()
 
 differs() {
   drift=1
@@ -59,20 +56,13 @@ ensure_packages() {
   dnf install -y -q "${missing[@]}"
 }
 
-ensure_nft_table() {
-  nft list table inet iroh_limits >/dev/null 2>&1 && return
-  differs "nftables table iroh_limits not loaded" || return 0
-  pending[nft]=1
-}
-
 converge_files() {
   local rel
-  for rel in "${!on_change[@]}"; do
+  for rel in "${managed[@]}"; do
     [ "$(sha "$files/$rel")" = "$(sha "/$rel")" ] && continue
     differs "/$rel" || continue
     install -D -m 0644 "$files/$rel" "/$rel.converge"
     mv "/$rel.converge" "/$rel"
-    pending[${on_change[$rel]}]=1
   done
 }
 
@@ -89,28 +79,57 @@ converge_binary() {
   install -m 0755 "$work/iroh-relay" "$iroh_binary.converge"
   mv "$iroh_binary.converge" "$iroh_binary"
   rm -rf "$work"
-  pending[relay]=1
 }
 
 remove_stale() {
   local path
   for path in "$owned_dir"/*; do
     [ -e "$path" ] || continue
-    [ -n "${on_change[${path#/}]:-}" ] && continue
+    printf '%s\n' "${managed[@]}" | grep -qx "${path#/}" && continue
     differs "$path (not declared)" || continue
     rm -rf "$path"
   done
 }
 
-run_pending() {
-  [ "$mode" = apply ] || return 0
-  [ -n "${pending[units]:-}" ] && systemctl daemon-reload
-  [ -n "${pending[sysctl]:-}" ] && sysctl -q -p /etc/sysctl.d/90-bbr.conf
-  [ -n "${pending[nft]:-}" ] && nft -f /etc/sysconfig/nftables.conf
-  if [ -n "${pending[relay]:-}" ] || [ -n "${pending[units]:-}" ]; then
-    systemctl restart iroh-relay.service
-  fi
-  return 0
+units_stale() {
+  [ "$(systemctl show -p NeedDaemonReload --value "$relay_unit")" = yes ]
+}
+
+relay_stale() {
+  local started newest
+  started="$(systemctl show -p ActiveEnterTimestamp --value "$relay_unit")"
+  [ -n "$started" ] || return 0
+  newest="$(stat -c %Y "${relay_inputs[@]}" | sort -n | tail -1)"
+  [ "$newest" -gt "$(date -d "$started" +%s)" ]
+}
+
+sysctl_stale() {
+  local key value
+  while IFS='=' read -r key value; do
+    key="$(echo "$key" | xargs)"
+    [ -z "$key" ] || [ "${key:0:1}" = "#" ] && continue
+    [ "$(sysctl -n "$key")" = "$(echo "$value" | xargs)" ] || return 0
+  done <"$sysctl_file"
+  return 1
+}
+
+nft_stale() {
+  nft list table inet iroh_limits >/dev/null 2>&1 || return 0
+  [ "$(cat "$nft_loaded" 2>/dev/null)" != "$(sha "$nft_file")" ]
+}
+
+load_nft() {
+  nft -f "$nft_file"
+  install -D -m 0644 /dev/null "$nft_loaded"
+  sha "$nft_file" >"$nft_loaded"
+}
+
+activate_if_stale() {
+  local name="$1" stale="$2"
+  shift 2
+  "$stale" || return 0
+  differs "$name not active" || return 0
+  "$@"
 }
 
 ensure_services() {
@@ -125,10 +144,12 @@ ensure_services() {
 ensure_swap
 ensure_packages
 converge_files
-ensure_nft_table
 converge_binary
 remove_stale
-run_pending
+activate_if_stale "systemd units" units_stale systemctl daemon-reload
+activate_if_stale "$relay_unit config" relay_stale systemctl restart "$relay_unit"
+activate_if_stale "$sysctl_file" sysctl_stale sysctl -q -p "$sysctl_file"
+activate_if_stale "$nft_file" nft_stale load_nft
 ensure_services
 
 if [ "$drift" = 0 ]; then
