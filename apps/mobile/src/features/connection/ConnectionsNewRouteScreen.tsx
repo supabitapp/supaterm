@@ -132,6 +132,16 @@ function PairingForm({
     setOwnAttempt(true);
   };
 
+  /** Leaving the entry an attempt was made from disowns it: its result neither pairs nor reports. */
+  const changeEntry = (next: typeof entry) => {
+    if (next !== entry) {
+      currentAttemptRef.current = null;
+      setIsSubmitting(false);
+    }
+    setEntry(next);
+    clearError();
+  };
+
   /** A whole pairing link pasted into a field fills the address and code it carries. */
   const fillFromLink = (value: string) => {
     const parsed = parsePairingUrl(value);
@@ -139,7 +149,7 @@ function PairingForm({
     setOriginalPairingUrl(value.trim());
     setHostInput(parsed.host);
     setCodeInput(parsed.code);
-    setEntry("address");
+    changeEntry("address");
     return true;
   };
 
@@ -341,10 +351,7 @@ function PairingForm({
                   { value: "address", label: gt`Address and code` },
                 ]}
                 selected={entry}
-                onSelect={(next) => {
-                  setEntry(next);
-                  clearError();
-                }}
+                onSelect={changeEntry}
               />
             ) : null}
             <View

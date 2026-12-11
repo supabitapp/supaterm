@@ -24,26 +24,29 @@ export class DesktopPairingWords extends Context.Service<
 
 const make = Effect.gen(function* () {
   const helper = yield* DesktopIrohHelper;
-  let current: IrohJoin | undefined;
+  let current: { joining?: IrohJoin } | undefined;
   const cancel = Effect.sync(() => {
-    current?.cancel();
+    current?.joining?.cancel();
     current = undefined;
   });
   const join = Effect.fn("DesktopPairingWords.join")(
     function* (words: string) {
       yield* cancel;
+      const attempt: NonNullable<typeof current> = {};
+      current = attempt;
       const running = yield* helper
         .start(DEFAULT_IROH_RELAY_URLS)
         .pipe(Effect.mapError(irohJoinFailureOf));
+      if (current !== attempt) return yield* Effect.fail("cancelled" as const);
       const joining = running.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
-      current = joining;
+      attempt.joining = joining;
       const pairingUrl = yield* Effect.tryPromise({
         try: () => joining.payload,
         catch: irohJoinFailureOf,
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            if (current === joining) current = undefined;
+            if (current === attempt) current = undefined;
           }),
         ),
       );

@@ -5,6 +5,7 @@ import {
   IrohJoinError,
   type IrohHelperClient,
 } from "@supaterm/shared/iroh/helperClient";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -13,7 +14,10 @@ import { DesktopIrohHelper, DesktopIrohHelperError } from "./DesktopIrohHelper.t
 import * as DesktopPairingWords from "./DesktopPairingWords.ts";
 
 /** A desktop whose helper holds each join open until the test settles it. */
-function desktop(helper: "running" | "missing" = "running") {
+function desktop(
+  helper: "running" | "missing" = "running",
+  started: Effect.Effect<void> = Effect.void,
+) {
   const joins: Array<{
     readonly input: Parameters<IrohHelperClient["join"]>[0];
     readonly settle: PromiseWithResolvers<string>;
@@ -38,7 +42,7 @@ function desktop(helper: "running" | "missing" = "running") {
         available: helper === "running",
         start: () =>
           helper === "running"
-            ? Effect.succeed(running as IrohHelperClient)
+            ? Effect.as(started, running as IrohHelperClient)
             : Effect.fail(new DesktopIrohHelperError({ reason: "binary-missing" })),
       }),
     ),
@@ -63,6 +67,23 @@ it.effect("joins through the helper at the default lookup and returns the link i
     });
   }).pipe(Effect.provide(layer));
 });
+
+it.effect("spends no words on a join cancelled while the helper was still starting", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const { joins, layer } = desktop("running", Deferred.await(started));
+    yield* Effect.gen(function* () {
+      const words = yield* DesktopPairingWords.DesktopPairingWords;
+      const joining = yield* words
+        .join("amber-lake-fern-moss")
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* words.cancel;
+      yield* Deferred.succeed(started, undefined);
+      expect(yield* Fiber.join(joining)).toEqual({ _tag: "Failed", reason: "cancelled" });
+      expect(joins).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
 
 it.effect.each(IrohJoinFailure.literals)("reports the helper's own reason: %s", (reason) => {
   const { joins, layer } = desktop();

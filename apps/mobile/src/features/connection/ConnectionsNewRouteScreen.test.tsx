@@ -343,6 +343,36 @@ describe("pairing words", () => {
     expect(wordsField()).toHaveLength(0);
     expect(fieldValue("Code")).toBe("code");
   });
+
+  it("drops a lookup's result once the words entry is left", async () => {
+    state.irohClient = () => "client";
+    const lookup = Promise.withResolvers<{ _tag: "Joined"; pairingUrl: string }>();
+    state.findPairingLink.mockReturnValue(lookup.promise);
+    await mount();
+    await act(() => wordsField()[0]!.props.onChangeText("best estate rare flavor"));
+    await act(() => connectAction().onPress());
+    expect(connectAction().loading).toBe(true);
+
+    await act(() =>
+      renderer!.root.findByType("SegmentedControl" as never).props.onSelect("address"),
+    );
+    expect(connectAction().loading).toBe(false);
+    await act(async () => {
+      lookup.resolve({ _tag: "Joined", pairingUrl });
+      await lookup.promise;
+    });
+    expect(state.onConnectPress).not.toHaveBeenCalled();
+  });
+
+  it("clears the words error when a pasted link fills the address and code", async () => {
+    state.irohClient = () => "client";
+    await mount();
+    await act(() => wordsField()[0]!.props.onChangeText("best estate rare"));
+    await act(() => connectAction().onPress());
+    await act(() => wordsField()[0]!.props.onChangeText(pairingUrl));
+    expect(shown("Those are not pairing words. Check each word and try again.")).toBe(false);
+    expect(fieldValue("Code")).toBe("code");
+  });
 });
 
 describe("pairing links", () => {
