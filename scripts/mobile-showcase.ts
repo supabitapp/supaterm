@@ -1111,8 +1111,13 @@ async function captureIos(
     await runCommand("xcrun", ["simctl", "shutdown", simulator.udid]);
   }
   await suppressIosSystemFollowUps(simulator.udid);
-  await runCommand("xcrun", ["simctl", "boot", simulator.udid]);
-  await runCommand("xcrun", ["simctl", "bootstatus", simulator.udid, "-b"]);
+  // Depot's macOS VMs sometimes lose CoreSimulatorService mid-boot, and bootstatus still exits 0.
+  for (let attempt = 1; ; attempt += 1) {
+    await runCommand("xcrun", ["simctl", "boot", simulator.udid]);
+    await runCommand("xcrun", ["simctl", "bootstatus", simulator.udid, "-b"]);
+    if ((await findIosSimulator(simulator.name))?.state === "Booted") break;
+    if (attempt === 3) throw new Error(`Simulator ${simulator.name} shut down while booting.`);
+  }
   if (capture.device.orientation === "landscape") {
     await ensureIosFullScreenAppsMode(simulator.udid);
   }
