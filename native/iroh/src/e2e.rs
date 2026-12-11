@@ -380,6 +380,38 @@ async fn pairing_words_hand_over_the_payload_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_lookup_service_that_never_answers_holds_up_no_other_command() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (mut host, _) = host(&relay, [16; 32], &ingress).await;
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+
+    host.send(json!({
+        "type": "pair.offer",
+        "id": "offer",
+        "payload": "https://pair.example/#token=abc",
+        "lookupUrl": format!("http://{}/pkarr", silent.local_addr().unwrap()),
+    }));
+    host.send(json!({ "type": "host.stop" }));
+
+    let (mut stopped, mut refused) = (false, false);
+    while !(stopped && refused) {
+        let event = tokio::time::timeout(WAIT, host.events.recv())
+            .await
+            .expect("no event")
+            .expect("the helper stopped");
+        stopped |= event["type"] == "host.stopped";
+        if event["type"] == "error" {
+            assert_eq!(
+                (&event["id"], &event["message"]),
+                (&json!("offer"), &json!("the host stopped"))
+            );
+            refused = true;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn words_nobody_is_showing_find_nothing() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let (mut client, _) = client(&relay).await;

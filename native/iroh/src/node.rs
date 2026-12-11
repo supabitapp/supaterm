@@ -5,7 +5,7 @@ use std::{
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey,
-    endpoint::{Connection, IdleTimeout, QuicTransportConfig, VarInt, presets},
+    endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
 use thiserror::Error;
 
@@ -141,16 +141,19 @@ pub async fn bind_host(
         .map_err(|e| NodeError::Bind(e.to_string()))
 }
 
-pub fn selected_path(conn: &Connection) -> (Option<Via>, Option<SocketAddr>) {
-    let paths = conn.paths();
-    let Some(path) = paths.iter().find(|path| path.is_selected()) else {
-        return (None, None);
-    };
+pub fn path_via(path: &Path<'_>) -> (Option<Via>, Option<SocketAddr>) {
     match path.remote_addr() {
         iroh::TransportAddr::Ip(addr) => (Some(Via::Direct), Some(*addr)),
         _ if path.is_relay() => (Some(Via::Relay), None),
         _ => (None, None),
     }
+}
+
+pub fn selected_path(conn: &Connection) -> (Option<Via>, Option<SocketAddr>) {
+    conn.paths()
+        .iter()
+        .find(|path| path.is_selected())
+        .map_or((None, None), |path| path_via(&path))
 }
 
 pub fn close(conn: &Connection, code: u32, reason: &[u8]) {

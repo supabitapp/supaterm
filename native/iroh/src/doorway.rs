@@ -17,7 +17,7 @@ use tokio::{
 
 use crate::{
     guard::HostGuard,
-    node::{TUNNEL_ALPN, selected_path},
+    node::{TUNNEL_ALPN, path_via},
     protocol::Via,
     tunnel::reset,
 };
@@ -30,7 +30,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const FAILURE_MEMORY: Duration = Duration::from_secs(2);
 const ONLINE_GRACE: Duration = Duration::from_secs(3);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
-const PATH_POLL: Duration = Duration::from_secs(1);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,17 +183,16 @@ impl Shared {
 }
 
 async fn watch_path(conn: Connection, on_path: PathListener) {
+    let mut paths = conn.paths_stream();
     let mut reported = None;
-    loop {
-        let (via, _) = selected_path(&conn);
-        if via != reported && via.is_some() {
-            reported = via;
-            on_path(via);
-        }
-        tokio::select! {
-            _ = conn.closed() => break,
-            _ = tokio::time::sleep(PATH_POLL) => {}
-        }
+    while let Some(path) = paths
+        .wait_any(|path| {
+            path.is_selected() && path_via(path).0.is_some_and(|via| Some(via) != reported)
+        })
+        .await
+    {
+        reported = path_via(&path).0;
+        on_path(reported);
     }
     on_path(None);
 }

@@ -48,6 +48,72 @@ impl Host {
         }
         self.endpoint.close().await;
     }
+
+    /// Publishes the words and sees the offer through to its end. It runs beside
+    /// the command loop, so a slow lookup service holds up no other command.
+    fn offer(
+        &self,
+        emit: Emit,
+        id: String,
+        payload: String,
+        lookup_url: String,
+        ttl: Duration,
+    ) -> impl Future<Output = ()> + use<> {
+        let (endpoint, relay, slot) = (
+            self.endpoint.clone(),
+            self.relay.clone(),
+            self.offer.clone(),
+        );
+        async move {
+            let published = tokio::select! {
+                published = Offer::publish(&endpoint, relay, &lookup_url, payload) => {
+                    published.map_err(|error| error.to_string())
+                }
+                _ = endpoint.closed() => Err("the host stopped".to_owned()),
+            };
+            let (offer, outcome) = match published {
+                Ok(published) => published,
+                Err(message) => {
+                    return emit(Event::Error {
+                        id: Some(id),
+                        command: "pair.offer".to_owned(),
+                        message,
+                    });
+                }
+            };
+            let previous = slot
+                .lock()
+                .ok()
+                .and_then(|mut slot| slot.replace((id.clone(), offer.clone())));
+            if let Some((_, previous)) = previous {
+                previous.finish(OfferOutcome::Cancelled);
+            }
+            endpoint.set_alpns(host_alpns(true));
+            emit(Event::PairWords {
+                id: id.clone(),
+                words: offer.words(),
+                expires_in_ms: ttl.as_millis() as u64,
+            });
+            let outcome = tokio::select! {
+                outcome = tokio::time::timeout(ttl, outcome) => match outcome {
+                    Ok(Ok(outcome)) => outcome,
+                    Ok(Err(_)) => OfferOutcome::Cancelled,
+                    Err(_) => OfferOutcome::Expired,
+                },
+                _ = endpoint.closed() => OfferOutcome::Cancelled,
+            };
+            if let Ok(mut slot) = slot.lock()
+                && slot
+                    .as_ref()
+                    .is_some_and(|(_, current)| Arc::ptr_eq(current, &offer))
+            {
+                *slot = None;
+                endpoint.set_alpns(host_alpns(false));
+            }
+            emit(Event::PairDone { id, outcome });
+            offer.retire(outcome).await;
+        }
+    }
 }
 
 struct Runtime {
@@ -173,7 +239,11 @@ impl Runtime {
                 payload,
                 lookup_url,
                 ttl_ms,
-            } => self.offer(id, payload, lookup_url, ttl_ms).await?,
+            } => {
+                let host = self.host.as_ref().ok_or("the host is not started")?;
+                let ttl = ttl_ms.map_or(pair::DEFAULT_TTL, Duration::from_millis);
+                tokio::spawn(host.offer(self.emit.clone(), id, payload, lookup_url, ttl));
+            }
             Command::PairJoin {
                 id,
                 words,
@@ -266,52 +336,6 @@ impl Runtime {
             relay,
             offer,
             tasks,
-        });
-        Ok(())
-    }
-
-    async fn offer(
-        &mut self,
-        id: String,
-        payload: String,
-        lookup_url: String,
-        ttl_ms: Option<u64>,
-    ) -> Result<(), Failure> {
-        let host = self.host.as_ref().ok_or("the host is not started")?;
-        if let Some((_, previous)) = host.offer.lock().ok().and_then(|mut slot| slot.take()) {
-            previous.finish(OfferOutcome::Cancelled);
-        }
-        let ttl = ttl_ms.map_or(pair::DEFAULT_TTL, Duration::from_millis);
-        let (offer, outcome) =
-            Offer::publish(&host.endpoint, host.relay.clone(), &lookup_url, payload).await?;
-        if let Ok(mut slot) = host.offer.lock() {
-            *slot = Some((id.clone(), offer.clone()));
-        }
-        host.endpoint.set_alpns(host_alpns(true));
-        (self.emit)(Event::PairWords {
-            id: id.clone(),
-            words: offer.words(),
-            expires_in_ms: ttl.as_millis() as u64,
-        });
-        let emit = self.emit.clone();
-        let slot = host.offer.clone();
-        let endpoint = host.endpoint.clone();
-        tokio::spawn(async move {
-            let outcome = match tokio::time::timeout(ttl, outcome).await {
-                Ok(Ok(outcome)) => outcome,
-                Ok(Err(_)) => OfferOutcome::Cancelled,
-                Err(_) => OfferOutcome::Expired,
-            };
-            if let Ok(mut slot) = slot.lock()
-                && slot
-                    .as_ref()
-                    .is_some_and(|(_, current)| Arc::ptr_eq(current, &offer))
-            {
-                *slot = None;
-                endpoint.set_alpns(host_alpns(false));
-            }
-            emit(Event::PairDone { id, outcome });
-            offer.retire(outcome).await;
         });
         Ok(())
     }
