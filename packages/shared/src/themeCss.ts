@@ -163,7 +163,7 @@ export const THEME_GUIDE = [
   'For a background image, copy a JPEG, PNG, or WebP file of up to 16 MB to `<themesDir>/<themeId>.jpg` (or .png, .webp), beside the theme file. CSS shows it with `var(--theme-background-image)`, such as `[data-workspace-area="conversation"] { background: var(--theme-background-image) center / cover no-repeat; }`. Delete the file to remove it. Do not embed images in `css`: it holds 100,000 characters.',
   "The app's own rules can be more specific. If a rule has no effect, add !important.",
   "It cannot reach the terminal text, the file tree, or diff internals. Use color roles for those.",
-  "Native scrollbars take `::-webkit-scrollbar` and `::-webkit-scrollbar-thumb`. When macOS shows scrollbars only while scrolling, thumb styles apply only to scrollers that also get a `::-webkit-scrollbar` rule, and that rule keeps their scrollbar always visible.",
+  "Native scrollbars take `::-webkit-scrollbar` and `::-webkit-scrollbar-thumb`. When macOS shows scrollbars only while scrolling, thumb styles apply only to scrollers that also get a `::-webkit-scrollbar` rule, and that rule keeps their scrollbar always visible. There, scrollers in split chat panes use `scrollbar-color` instead, so restyle them with it.",
   "",
   "Stable selectors (other class names change between releases, so do not use them):",
   ...THEME_CSS_HOOKS.map((hook) => `- ${hook.selector}: ${hook.styles}`),
