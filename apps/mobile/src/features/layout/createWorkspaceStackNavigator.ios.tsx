@@ -592,7 +592,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
                   <PaneContext value={null}>
                     {descriptor.options.presentation === "transparentModal" ? (
                       // An overlay is one see-through screen; a card stack would paint it opaque.
-                      descriptor.render()
+                      props.descriptors[visibleRoute.key]!.render()
                     ) : (
                       <V5CardStackView
                         {...props}
