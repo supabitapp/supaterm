@@ -2,6 +2,7 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   classifyComposerAttachmentFile,
+  composerFilesHaveSameBytes,
   fileAttachmentCapabilityBlockReason,
   imagesToAttachBesidePastedText,
   shouldHandleComposerAttachmentPaste,
@@ -109,5 +110,14 @@ describe("composer attachment files", () => {
     expect(reason({ ...stored, uploadEnvironmentId: EnvironmentId.make("env-2") })).toContain(
       "big.zip",
     );
+  });
+
+  it("compares files past one read chunk without loading them whole", async () => {
+    const bytes = new Uint8Array(9 * 1024 * 1024);
+    const changedAtEnd = bytes.slice();
+    changedAtEnd[changedAtEnd.length - 1] = 1;
+    const file = (data: Uint8Array<ArrayBuffer>) => new File([data], "big.bin");
+    expect(await composerFilesHaveSameBytes(file(bytes), file(bytes.slice()))).toBe(true);
+    expect(await composerFilesHaveSameBytes(file(bytes), file(changedAtEnd))).toBe(false);
   });
 });

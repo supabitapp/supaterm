@@ -242,11 +242,13 @@ export function routeKeepsItsHost(route: ConnectionRoute): boolean {
  * as on the built-in tailnet; a short MagicDNS or custom control server name can resolve off it.
  */
 export function isDirectUploadConnection(
-  connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl" | "connectionMethod"> | null,
   tailscalePeer = false,
 ): boolean {
   const tag = connection?.target._tag;
   if (tag !== "PrimaryConnectionTarget" && tag !== "BearerConnectionTarget") return false;
+  // A relay connection dials a loopback gateway; only the host can tell whether it runs direct.
+  if (connection!.connectionMethod === "relay") return tailscalePeer;
   try {
     const url = new URL(connection!.httpBaseUrl);
     if (canonicalRelayAddress(url.href) !== null) return false;

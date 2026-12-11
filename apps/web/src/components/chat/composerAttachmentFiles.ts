@@ -33,7 +33,7 @@ interface FileAttachmentCapabilityState {
 /** The largest file this client may upload to the environment now; null when its server takes none. */
 export function environmentFileAttachmentBytes(
   config: Pick<ServerConfig, "environment"> | null,
-  connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl" | "connectionMethod"> | null,
 ): number | null {
   const advertised = config?.environment.capabilities.fileAttachments;
   return advertised === undefined
@@ -120,15 +120,22 @@ export function rememberComposerImageBytes(file: File, bytes: Uint8Array): void 
   composerImageFingerprints.set(file, `${second >>> 0}:${first >>> 0}`);
 }
 
+const SAME_BYTES_CHUNK = 8 * 1024 * 1024;
+
 export async function composerFilesHaveSameBytes(left: File, right: File): Promise<boolean> {
   if (left === right) return true;
   if (left.size !== right.size) return false;
-  const [leftBytes, rightBytes] = await Promise.all([left.arrayBuffer(), right.arrayBuffer()]).then(
-    (buffers) => buffers.map((buffer) => new Uint8Array(buffer)),
-    () => [null, null],
-  );
-  if (!leftBytes || !rightBytes) return false;
-  return leftBytes.every((byte, index) => byte === rightBytes[index]);
+  for (let start = 0; start < left.size; start += SAME_BYTES_CHUNK) {
+    const end = start + SAME_BYTES_CHUNK;
+    const chunks = await Promise.all([
+      left.slice(start, end).arrayBuffer(),
+      right.slice(start, end).arrayBuffer(),
+    ]).catch(() => null);
+    if (!chunks) return false;
+    const [leftBytes, rightBytes] = chunks.map((buffer) => new Uint8Array(buffer));
+    if (!leftBytes!.every((byte, index) => byte === rightBytes![index])) return false;
+  }
+  return true;
 }
 
 export async function readComposerImageBytes(file: File): Promise<void> {

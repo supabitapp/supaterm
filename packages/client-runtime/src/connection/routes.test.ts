@@ -138,6 +138,15 @@ describe("connection routes", () => {
     expect(direct("http://desk:3773/", true)).toBe(true);
     expect(direct("https://desk.headscale.example.com/", true)).toBe(true);
     expect(direct(relayEndpoint, true)).toBe(false);
+    // The relay gateway is on loopback; the host says whether the tunnel itself runs direct.
+    const gateway = "http://127.0.0.1:41000/";
+    const relayed = (tailscalePeer?: boolean) =>
+      isDirectUploadConnection(
+        { target: route(gateway).target, httpBaseUrl: gateway, connectionMethod: "relay" },
+        tailscalePeer,
+      );
+    expect(relayed()).toBe(false);
+    expect(relayed(true)).toBe(true);
     expect(isDirectUploadConnection(null)).toBe(false);
   });
 
