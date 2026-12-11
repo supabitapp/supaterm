@@ -294,7 +294,7 @@ patchedDependencies:
   expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
   # Android: a home-screen widget reads its current size (width and height in dp) from its environment.
   # iOS: the widget layout registry builds when the project sits under a symlinked folder, as an
-  # EAS local build does on macOS. Upstream has the fix on main; drop it once a release carries it.
+  # EAS local build does on macOS. Fixed in expo-widgets 59; drop this hunk with the SDK 59 upgrade.
   expo-widgets@58.0.29: patches/expo-widgets@58.0.29.patch
   # Android: an RNHostView without a scrolling descendant (an app bar's buttons) is no longer the
   # scroll target a Material bottom sheet picks, so sheet content can sit below its header.
