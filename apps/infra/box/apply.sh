@@ -22,7 +22,7 @@ services=("$relay_unit" nftables.service dnf-automatic.timer)
 
 mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
 mapfile -t sysctl_files < <(printf '/%s\n' "${managed[@]}" | grep '^/etc/sysctl.d/')
-mapfile -t modules < <(cat "$files"/etc/modules-load.d/*.conf)
+mapfile -t modules < <(grep -hv '^[[:space:]]*\(#\|;\|$\)' "$files"/etc/modules-load.d/*.conf)
 drift=0
 
 differs() {
@@ -122,12 +122,15 @@ modules_stale() {
 }
 
 sysctl_stale() {
-  local key value
-  while IFS='=' read -r key value; do
-    key="$(echo "$key" | xargs)"
-    [ -z "$key" ] || [ "${key:0:1}" = "#" ] && continue
-    [ "$(sysctl -n "$key" 2>/dev/null)" = "$(echo "$value" | xargs)" ] || return 0
-  done < <(cat "${sysctl_files[@]}" 2>/dev/null)
+  local file key value
+  for file in "${sysctl_files[@]}"; do
+    [ -f "$file" ] || return 0
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+      key="$(echo "$key" | xargs)"
+      [ -z "$key" ] || [ "${key:0:1}" = "#" ] && continue
+      [ "$(sysctl -n "$key" 2>/dev/null)" = "$(echo "$value" | xargs)" ] || return 0
+    done <"$file"
+  done
   return 1
 }
 
