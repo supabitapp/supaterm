@@ -87,7 +87,28 @@ both for the same identity.
   of its relays is unconnected for a moment, so
   [`RelayAccess`](../../apps/server/src/relay/RelayAccess.ts) keeps listing
   them for ten seconds. Without that, every connected client drops its marker
-  and reconnects on the legacy relay each time the host moves.
+  each time the host moves, and its next connection takes the legacy relay.
+- **A live session moves to the new transport when the host says it answers
+  there, and only then.** A restarting host answers on the legacy tunnel about
+  three seconds before its helper reaches a relay (measured), so a client that
+  reconnects in that time lands on the legacy relay, or is told the transport
+  is not listed and drops its marker. Each changed advertisement on a live
+  session therefore has the
+  [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) ask
+  the route's doorway to try again
+  ([`doorway.ts`](../../packages/shared/src/iroh/doorway.ts)), one try at a
+  time. A doorway on the legacy transport dials the new one while its session
+  stays up and closes its legacy side only once the new one answers; the
+  session then reconnects at once. That is not counted as a loss, and it does
+  not reset the retry ladder, so a transport that keeps dropping sessions still
+  backs off. A failed try costs the
+  session nothing, and no timer retries it. A doorway opened without the marker
+  cannot try in place: it is closed and reopened, so that session reconnects
+  whether or not the new transport answers. A route check never replaces a
+  doorway in use over a changed marker
+  ([`gateway.ts`](../../packages/client-runtime/src/relay/gateway.ts)), or a
+  marker dropped for those seconds would swap a working doorway for a
+  legacy-only one.
 - **A host has several relays and is at home on one.** iroh keeps an endpoint
   connected to the fastest relay in its list and moves it when another is much
   faster or that one stops answering. A relay forwards only to endpoints

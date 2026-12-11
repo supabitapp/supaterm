@@ -255,6 +255,9 @@ it.effect.each([undefined, "wss://custom.example.test/relay"])(
         resolve: () => {
           throw new Error("Unexpected retained relay");
         },
+        upgrade: () => {
+          throw new Error("Unexpected transport upgrade");
+        },
         release: async () => {},
         fetch: globalThis.fetch,
       });
@@ -303,6 +306,7 @@ it.effect.each(["latency", "route"] as const)(
           subscribe: () => () => {},
           lease: () => ({ prepare: resolve, retain: () => {}, close: async () => {} }),
           resolve,
+          upgrade: async () => false,
           release: async () => {},
           fetch: globalThis.fetch,
         }),

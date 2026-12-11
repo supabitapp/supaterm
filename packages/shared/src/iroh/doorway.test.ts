@@ -8,6 +8,7 @@ function harness(initial: { readonly irohAnswers: boolean; readonly irohOpens?: 
     irohAnswers: initial.irohAnswers,
     irohOpens: initial.irohOpens ?? true,
     helperAlive: true,
+    legacyCloses: undefined as (() => Promise<void>) | undefined,
   };
   const opened: Array<string> = [];
   const closed: Array<string> = [];
@@ -25,6 +26,7 @@ function harness(initial: { readonly irohAnswers: boolean; readonly irohOpens?: 
         ...(transport === "iroh" ? { alive: () => host.helperAlive } : {}),
         close: async () => {
           closed.push(origin);
+          if (transport === "legacy") await host.legacyCloses?.();
         },
       };
     };
@@ -88,6 +90,86 @@ describe("openPreferredDoorway", () => {
     Object.assign(host, later);
     await doorway.refresh();
     expect({ origin: doorway.origin, opened, closed }).toEqual(expected);
+  });
+
+  it.each([
+    {
+      name: "moves a legacy doorway, and the connection that follows takes it unchecked",
+      opensWith: false,
+      later: { irohAnswers: true },
+      expected: {
+        origin: "iroh-2",
+        opened: ["iroh-1", "legacy-1", "iroh-2"],
+        closed: ["iroh-1", "legacy-1"],
+        checked: ["iroh-1", "iroh-2"],
+      },
+    },
+    {
+      name: "keeps a legacy doorway open while the new transport stays silent, and the next connection asks again",
+      opensWith: false,
+      later: { irohAnswers: false },
+      expected: {
+        origin: "legacy-1",
+        opened: ["iroh-1", "legacy-1", "iroh-2", "iroh-3"],
+        closed: ["iroh-1", "iroh-2", "iroh-3"],
+        checked: ["iroh-1", "iroh-2", "iroh-3"],
+      },
+    },
+  ])(
+    "once the host says it answers on the new transport, $name",
+    async ({ opensWith, later, expected }) => {
+      const { host, opened, closed, checked, open } = harness({ irohAnswers: opensWith });
+      const doorway = await open();
+      await doorway.refresh();
+      Object.assign(host, later);
+      await doorway.upgrade();
+      expect(doorway.origin).toBe(expected.origin);
+      await doorway.refresh();
+      expect({ origin: doorway.origin, opened, closed, checked }).toEqual(expected);
+    },
+  );
+
+  it.each([
+    {
+      name: "a doorway on the new transport",
+      opensWith: true,
+      connected: true,
+      expected: { origin: "iroh-1", opened: ["iroh-1"], checked: ["iroh-1"] },
+    },
+    {
+      name: "a doorway whose choice no connection has used yet",
+      opensWith: false,
+      connected: false,
+      expected: { origin: "legacy-1", opened: ["iroh-1", "legacy-1"], checked: ["iroh-1"] },
+    },
+  ])(
+    "once the host says it answers on the new transport, leaves $name alone",
+    async ({ opensWith, connected, expected }) => {
+      const { host, opened, checked, open } = harness({ irohAnswers: opensWith });
+      const doorway = await open();
+      if (connected) await doorway.refresh();
+      host.irohAnswers = !opensWith;
+      await doorway.upgrade();
+      expect({ origin: doorway.origin, opened, checked }).toEqual(expected);
+    },
+  );
+
+  it("is on the new transport before its legacy side has finished closing", async () => {
+    const { host, open } = harness({ irohAnswers: false });
+    const doorway = await open();
+    await doorway.refresh();
+    const closing = Promise.withResolvers<void>();
+    const closed = Promise.withResolvers<void>();
+    host.legacyCloses = () => {
+      closing.resolve();
+      return closed.promise;
+    };
+    host.irohAnswers = true;
+    const upgrading = doorway.upgrade();
+    await closing.promise;
+    expect([doorway.transport(), doorway.origin]).toEqual(["iroh", "iroh-2"]);
+    closed.resolve();
+    await upgrading;
   });
 
   it("opens the new transport again, unchecked corpse aside, once its helper has died", async () => {

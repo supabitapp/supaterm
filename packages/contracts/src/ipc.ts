@@ -1004,6 +1004,8 @@ export interface DesktopRelayStartOptions {
   readonly iroh?: IrohRoute;
   /** A new connection is about to open, so the doorway chooses its transport again. */
   readonly connecting?: boolean;
+  /** The host just said it answers on the new transport, so a doorway on the legacy one tries it again. */
+  readonly upgrading?: boolean;
 }
 
 export interface DesktopBridge {

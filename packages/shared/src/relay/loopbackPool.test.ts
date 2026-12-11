@@ -1,6 +1,11 @@
 import type { IrohRoute } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { createLoopbackRelayPool, type LoopbackRelay, type RelayVia } from "./loopbackPool.ts";
+import {
+  createLoopbackRelayPool,
+  type LoopbackRelay,
+  type RelayVia,
+  type TransportChoice,
+} from "./loopbackPool.ts";
 
 const address = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt`;
 const otherAddress = `https://${"c".repeat(32)}.${"d".repeat(32)}.relay.supaterm.alt`;
@@ -166,13 +171,14 @@ it("publishes each address's transport until its endpoint closes", async () => {
   expect(published.at(-1)).toEqual([otherAddress, undefined]);
 });
 
-it("keeps one doorway per relay list for the new transport, and only a new connection re-chooses it", async () => {
+it("keeps one doorway per relay list for the new transport, which chooses again only when asked", async () => {
   const irohA = ["https://iroh-a.example/"] as const;
   const irohB = ["https://iroh-a.example/", "https://iroh-b.example/"] as const;
   const doorways: Array<{
     relayUrls: ReadonlyArray<string> | undefined;
     addrs: () => unknown;
     refreshed: number;
+    upgraded: number;
   }> = [];
   const pool = createLoopbackRelayPool({
     limit: 4,
@@ -181,6 +187,7 @@ it("keeps one doorway per relay list for the new transport, and only a new conne
         relayUrls: iroh()?.relayUrls,
         addrs: () => iroh()?.directAddrs,
         refreshed: 0,
+        upgraded: 0,
       };
       const index = doorways.push(doorway);
       return {
@@ -193,13 +200,16 @@ it("keeps one doorway per relay list for the new transport, and only a new conne
               refresh: async () => {
                 doorway.refreshed++;
               },
+              upgrade: async () => {
+                doorway.upgraded++;
+              },
             }),
         close: async () => {},
       };
     },
   });
-  const acquire = (iroh?: IrohRoute, connecting = false) =>
-    pool.acquire(address, "tab", relayA, undefined, undefined, { iroh, connecting });
+  const acquire = (iroh?: IrohRoute, choosing?: TransportChoice) =>
+    pool.acquire(address, "tab", relayA, undefined, undefined, { iroh, choosing });
   try {
     const legacy = await acquire();
     const marked = await acquire({ relayUrls: irohA });
@@ -207,14 +217,21 @@ it("keeps one doorway per relay list for the new transport, and only a new conne
     const moved = { relayUrls: irohA, directAddrs: ["10.0.0.2:3773"] };
     expect(await acquire(moved)).toBe(marked);
     expect(await acquire({ relayUrls: irohB })).not.toBe(marked);
-    expect(await acquire(undefined, true)).toBe(legacy);
-    expect(await acquire(moved, true)).toBe("http://127.0.0.1:40002/1");
+    expect(await acquire(undefined, "connecting")).toBe(legacy);
+    expect(await acquire(undefined, "upgrading")).toBe(legacy);
+    expect(await acquire(moved, "connecting")).toBe("http://127.0.0.1:40002/1");
+    expect(await acquire(moved, "upgrading")).toBe("http://127.0.0.1:40002/1");
     expect(
-      doorways.map(({ relayUrls, addrs, refreshed }) => [relayUrls, addrs(), refreshed]),
+      doorways.map(({ relayUrls, addrs, refreshed, upgraded }) => [
+        relayUrls,
+        addrs(),
+        refreshed,
+        upgraded,
+      ]),
     ).toEqual([
-      [undefined, undefined, 0],
-      [irohA, moved.directAddrs, 1],
-      [irohB, undefined, 0],
+      [undefined, undefined, 0, 0],
+      [irohA, moved.directAddrs, 1, 1],
+      [irohB, undefined, 0, 0],
     ]);
   } finally {
     await pool.dispose();

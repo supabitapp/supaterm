@@ -198,18 +198,16 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       id: "3",
       origin: "http://127.0.0.1:4321/default#ws://192.168.1.20:3773,ws://100.64.0.7:3773",
     });
-    const marked = {
-      iroh: { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:7843"] },
-      connecting: true,
-    };
-    expect(
-      yield* exchange({
-        id: "4",
-        action: "open",
-        address,
-        ...marked,
-      }),
-    ).toEqual({ id: "4", origin: `http://127.0.0.1:4321/default?${JSON.stringify(marked)}` });
+    const iroh = { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:7843"] };
+    for (const [id, choosing] of [
+      ["4", "connecting"],
+      ["5", "upgrading"],
+    ] as const) {
+      expect(yield* exchange({ id, action: "open", address, iroh, [choosing]: true })).toEqual({
+        id,
+        origin: `http://127.0.0.1:4321/default?${JSON.stringify({ iroh, choosing })}`,
+      });
+    }
     const closed = NodeEvents.EventEmitter.once(socket, "close");
     socket.send("x".repeat(5000));
     yield* Effect.promise(() => closed);

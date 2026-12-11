@@ -88,6 +88,9 @@ const SILENT_ROUTE_BACKOFF_MAX_MS = 1_800_000;
 // tried again for this long, so a flaky LAN cannot bounce the connection.
 const BETTER_ROUTE_COOLDOWN_MS = 300_000;
 const HTTP_ORIGIN_CHECK_COOLDOWN_MS = 5_000;
+// A doorway answers a try within its own check of the new transport. Past this, a
+// session that ended with a try still open is a plain loss.
+const TRANSPORT_MOVE_ANSWER_TIMEOUT = "6 seconds";
 // Server config discovery runs sequential 5s timeouts (editors -> file manager), so wait past both.
 const HTTP_ORIGIN_CONFIG_REFRESH_TIMEOUT = "15 seconds";
 
@@ -118,6 +121,23 @@ type SupervisorSignal =
 // What a connected lease reacts to: a queued signal, or its own check finding
 // a request that the socket never answered.
 type ConnectedLeaseSignal = SupervisorSignal | { readonly _tag: "RequestUnanswered" };
+
+/**
+ * A live session's doorway trying the new transport, one try at a time. A doorway that
+ * moves closes the side the session opened through before it says so, so a session that
+ * ends while `trying` waits for the answer: a move reconnects at once and is not a loss.
+ */
+type TransportMove = "idle" | "trying" | "moved";
+
+const awaitTransportMove = (
+  move: SubscriptionRef.SubscriptionRef<TransportMove>,
+  until: (state: TransportMove) => boolean,
+) =>
+  SubscriptionRef.changes(move).pipe(
+    Stream.filter(until),
+    Stream.runHead,
+    Effect.map((state) => Option.getOrNull(state) === "moved"),
+  );
 
 type ConnectedLease = ConnectionDriver.EnvironmentConnectionLease & {
   readonly generation: number;
@@ -1157,6 +1177,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const makeRouteLearner = Effect.fnUntraced(function* (
     learn: NonNullable<EnvironmentSupervisorOptions["learnRoutes"]>,
     lease: ConnectedLease,
+    tryNewTransport: (route: ConnectionRoute) => Effect.Effect<void>,
   ) {
     const scope = yield* Scope.Scope;
     const lock = yield* Semaphore.make(1);
@@ -1191,6 +1212,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         latest === previousEntry ? updated.value : latest,
       );
       if (requestUpgrade) yield* requestBetterRouteCheck(lease);
+      const learnedRoute = connectionRoutes(updated.value).find(
+        (route) => connectionRouteId(route.target) === activeId,
+      );
+      // The host's word is the one event that makes the new transport worth another try.
+      if (learnedRoute !== undefined && !(yield* Ref.get(intent)).backgrounded)
+        yield* tryNewTransport(learnedRoute);
       return true;
     });
     const apply = Effect.fnUntraced(function* (
@@ -1399,10 +1426,23 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const latestRoutes = yield* currentRoutes;
     const activeRouteId = connectionRouteId(lease.prepared.target);
     const baseLease: ConnectedLease = { ...lease, generation: nextGeneration };
+    const transportMove = yield* SubscriptionRef.make<TransportMove>("idle");
+    // The latest advertisement replaces one still waiting for the try in flight. A move
+    // ends the tries, so a later one cannot report this session as not moved.
+    const transportTries = yield* Queue.sliding<ConnectionRoute>(1);
+    yield* Queue.take(transportTries).pipe(
+      Effect.tap(() => SubscriptionRef.set(transportMove, "trying")),
+      Effect.flatMap((route) => driver.upgradeTransport(route, lease.prepared)),
+      Effect.tap((moved) => SubscriptionRef.set(transportMove, moved ? "moved" : "idle")),
+      Effect.repeat({ while: (moved) => !moved }),
+      Effect.forkScoped,
+    );
     const learner =
       options?.learnRoutes === undefined
         ? undefined
-        : yield* makeRouteLearner(options.learnRoutes, baseLease);
+        : yield* makeRouteLearner(options.learnRoutes, baseLease, (route) =>
+            Queue.offer(transportTries, route).pipe(Effect.asVoid),
+          );
     const connectedLease: ConnectedLease =
       learner === undefined ? baseLease : { ...baseLease, applyAdvertisedRoutes: learner.applyNow };
     const refusedRouteIds = yield* Ref.updateAndGet(refusedRoutes, (known) =>
@@ -1438,15 +1478,28 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
     const connectedExit = yield* Effect.raceFirst(
       lease.session.closed,
-      monitorConnectedLease(connectedLease),
+      Effect.raceFirst(
+        monitorConnectedLease(connectedLease),
+        awaitTransportMove(transportMove, (state) => state === "moved").pipe(Effect.as(false)),
+      ),
     ).pipe(Effect.exit);
     const connectedForMs = (yield* Clock.currentTimeMillis) - connectedAt;
-    if (Exit.isSuccess(connectedExit)) {
+    const moved =
+      Exit.isFailure(connectedExit) &&
+      (yield* awaitTransportMove(transportMove, (state) => state !== "trying").pipe(
+        Effect.timeoutOrElse({
+          duration: TRANSPORT_MOVE_ANSWER_TIMEOUT,
+          orElse: () => Effect.succeed(false),
+        }),
+      ));
+    if (Exit.isSuccess(connectedExit) || moved) {
       return {
         _tag: "Interrupted",
         established: true,
         stable: connectedForMs >= BACKOFF_RESET_AFTER_MS,
-        resetRetry: connectedExit.value,
+        // A move reconnects at once but keeps the retry ladder, so a new transport
+        // that keeps dropping its sessions still backs off.
+        resetRetry: Exit.isSuccess(connectedExit) && connectedExit.value,
       } satisfies AttemptOutcome;
     }
     yield* logUnexpectedFailure("attempt", connectedExit.cause);

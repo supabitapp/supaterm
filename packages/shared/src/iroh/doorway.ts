@@ -66,11 +66,11 @@ export async function openPreferredDoorway(input: {
         legacy: kept("legacy"),
         answers: input.answers,
       });
-      if (previous !== next) await previous?.close().catch(() => {});
       current = next;
       origin = next.origin;
-      unused = true;
+      unused = previous !== next;
       input.report(pathOf(next));
+      if (previous !== next) await previous?.close().catch(() => {});
       if (closed) await next.close();
     } catch (error) {
       await previous?.close().catch(() => {});
@@ -96,6 +96,16 @@ export async function openPreferredDoorway(input: {
       if (closed) throw new Error("Relay doorway closed");
       if (!unused || choosing !== undefined || current?.alive() !== true) await chooseOnce();
       unused = false;
+    },
+    /**
+     * The host just said it answers on the new transport. A doorway on the legacy one tries
+     * the new one again, and closes the legacy doorway under its connections only once the
+     * new one answers. One on the new transport stays, and so does one whose choice no
+     * connection has used yet.
+     */
+    upgrade: async () => {
+      if (closed) throw new Error("Relay doorway closed");
+      if (current?.transport === "legacy" && !unused) await chooseOnce();
     },
     close: async () => {
       closed = true;

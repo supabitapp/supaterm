@@ -10,7 +10,26 @@ export interface LoopbackRelay {
    * connection opens through it. `origin` may differ afterwards.
    */
   readonly refresh?: () => Promise<void>;
+  /**
+   * Lets a doorway on the legacy transport try the new one again, once its host
+   * said it answers there. `origin` differs afterwards only if it moved.
+   */
+  readonly upgrade?: () => Promise<void>;
 }
+
+/**
+ * Why a doorway that can change transport chooses again before its origin is
+ * handed out: a new connection is about to open through it, or its host just
+ * said it answers on the new transport.
+ */
+export type TransportChoice = "connecting" | "upgrading";
+
+/** The choice a request's flags ask for. A new connection chooses either way, so it wins. */
+export const transportChoice = (flags: {
+  readonly connecting?: boolean | undefined;
+  readonly upgrading?: boolean | undefined;
+}): TransportChoice | undefined =>
+  flags.connecting ? "connecting" : flags.upgrading ? "upgrading" : undefined;
 
 /** The path a doorway is on. The unprefixed pair is the legacy transport's and goes when it does. */
 export type RelayVia = TunnelVia | `iroh-${TunnelVia}`;
@@ -18,8 +37,7 @@ export type RelayVia = TunnelVia | `iroh-${TunnelVia}`;
 export interface LoopbackRelayOptions {
   /** How the host is reached on the new transport. Only set for a host known to speak it. */
   readonly iroh?: IrohRoute | undefined;
-  /** A new connection is about to open through the doorway. */
-  readonly connecting?: boolean | undefined;
+  readonly choosing?: TransportChoice | undefined;
 }
 
 interface Lease {
@@ -168,7 +186,8 @@ export function createLoopbackRelayPool(input: {
     signal?.addEventListener("abort", cancel, { once: true });
     try {
       const resource = await selected.resource;
-      if (options.connecting) await resource.refresh?.();
+      if (options.choosing === "connecting") await resource.refresh?.();
+      else if (options.choosing === "upgrading") await resource.upgrade?.();
       signal?.throwIfAborted();
       if (
         disposed ||

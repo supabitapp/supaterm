@@ -420,6 +420,7 @@ describe("connection onboarding", () => {
             via: () => undefined,
             subscribe: () => () => {},
             resolve: async (address) => address,
+            upgrade: async () => false,
             lease: (address) => ({
               prepare: async () => {
                 if (address !== relayEndpoint) return address;
@@ -518,6 +519,7 @@ describe("connection onboarding", () => {
           via: () => undefined,
           subscribe: () => () => {},
           resolve: async (address) => address,
+          upgrade: async () => false,
           lease: () => ({
             prepare: () => {
               entered.resolve();

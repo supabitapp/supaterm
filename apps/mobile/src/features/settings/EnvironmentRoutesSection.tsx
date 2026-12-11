@@ -90,6 +90,8 @@ export function EnvironmentRoutesSection({
   const shownPending = pendingRouteOrder(pending, savedIds);
   // Dropped during render so a stale order never outlives the save it was for.
   if (pending !== null && shownPending === null) setPending(null);
+  // One route has no Done button, so edit mode ends with the list that needed it.
+  if (editing && saved.length <= 1) setEditing(false);
   const order = shownPending ?? savedIds;
   const [drag, setDrag] = useState<{ readonly id: string; readonly translation: number } | null>(
     null,
@@ -140,11 +142,8 @@ export function EnvironmentRoutesSection({
         {
           text: gt`Remove`,
           style: "destructive",
-          onPress: () => {
-            // One route has no Done button, so removing down to it ends the edit.
-            if (routes.length <= 2) setEditing(false);
-            void removeRoute({ environmentId, routeId: connectionRouteId(route.target) });
-          },
+          onPress: () =>
+            void removeRoute({ environmentId, routeId: connectionRouteId(route.target) }),
         },
       ],
     );

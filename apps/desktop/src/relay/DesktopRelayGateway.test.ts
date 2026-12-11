@@ -26,7 +26,10 @@ const HELPER_ORIGIN = "http://127.0.0.1:5000";
 beforeEach(() => openLoopbackRelay.mockReset());
 
 /** A desktop whose helper, when it has one, dials every host to `HELPER_ORIGIN`. */
-function desktop(options: { readonly helper: boolean }) {
+function desktop(options: {
+  readonly helper: boolean;
+  readonly answers?: (origin: string) => Promise<boolean>;
+}) {
   const dial = vi.fn<IrohHelperClient["dial"]>(async () => ({
     origin: HELPER_ORIGIN,
     close: () => {},
@@ -40,7 +43,7 @@ function desktop(options: { readonly helper: boolean }) {
   const started: Array<ReadonlyArray<string>> = [];
   const layer = Layer.effect(
     RelayGateway.DesktopRelayGateway,
-    RelayGateway.make(async () => true),
+    RelayGateway.make(options.answers ?? (async () => true)),
   ).pipe(
     Layer.provide(
       Layer.succeed(DesktopIrohHelper, {
@@ -259,7 +262,7 @@ it.effect(
     const { layer, dial, exit } = desktop({ helper: true });
     return Effect.gen(function* () {
       const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
-      const connect = gateway.start(address, RELAY_URL, [], { iroh: IROH, connecting: true });
+      const connect = gateway.start(address, RELAY_URL, [], { iroh: IROH, choosing: "connecting" });
       yield* connect;
       yield* connect;
       expect(dial).toHaveBeenCalledTimes(1);
@@ -270,6 +273,26 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it.effect("moves a legacy doorway to the new transport once the host answers there", () => {
+  let irohAnswers = false;
+  const { layer, dial } = desktop({ helper: true, answers: async () => irohAnswers });
+  const closeLegacy = vi.fn(async () => {});
+  openLoopbackRelay.mockResolvedValueOnce({ origin: "http://127.0.0.1:4321", close: closeLegacy });
+  return Effect.gen(function* () {
+    const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
+    const start = (choosing: "connecting" | "upgrading") =>
+      gateway.start(address, RELAY_URL, [], { iroh: IROH, choosing });
+    expect(yield* start("connecting")).toBe("http://127.0.0.1:4321");
+    expect(yield* start("upgrading")).toBe("http://127.0.0.1:4321");
+    expect(closeLegacy).not.toHaveBeenCalled();
+    irohAnswers = true;
+    expect(yield* start("upgrading")).toBe(HELPER_ORIGIN);
+    expect([closeLegacy.mock.calls.length, dial.mock.calls.length]).toEqual([1, 3]);
+    expect(yield* start("upgrading")).toBe(HELPER_ORIGIN);
+    expect(dial).toHaveBeenCalledTimes(3);
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect.each([
   { name: "a host not known to speak the new transport", helper: true, iroh: undefined },
@@ -282,7 +305,7 @@ it.effect.each([
   });
   return Effect.gen(function* () {
     const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
-    expect(yield* gateway.start(address, RELAY_URL, [], { iroh, connecting: true })).toBe(
+    expect(yield* gateway.start(address, RELAY_URL, [], { iroh, choosing: "connecting" })).toBe(
       "http://127.0.0.1:4321",
     );
     expect([started, dial.mock.calls]).toEqual([[], []]);

@@ -27,6 +27,7 @@ it.effect("starts a relay only with well-formed details, at most eight direct ca
     expect(yield* startRelay.handler({ address, relayUrl })).toBe("http://127.0.0.1:4321");
     yield* startRelay.handler({ address, relayUrl, iroh });
     yield* startRelay.handler({ address, relayUrl, iroh: { relayUrls: relays }, connecting: true });
+    yield* startRelay.handler({ address, relayUrl, iroh: { relayUrls: relays }, upgrading: true });
     for (const malformed of [
       { directUrls: [...direct, "ws://10.0.0.9:3773"] },
       { directUrls: ["http://10.0.0.1:3773"] },
@@ -57,7 +58,8 @@ it.effect("starts a relay only with well-formed details, at most eight direct ca
       [direct, {}],
       [undefined, {}],
       [undefined, { iroh }],
-      [undefined, { iroh: { relayUrls: relays }, connecting: true }],
+      [undefined, { iroh: { relayUrls: relays }, choosing: "connecting" }],
+      [undefined, { iroh: { relayUrls: relays }, choosing: "upgrading" }],
     ]);
   }).pipe(Effect.provide(gateway));
 });

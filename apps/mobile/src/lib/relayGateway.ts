@@ -75,8 +75,9 @@ export const layer = RelayGateway.layer({
     return {
       // The transport is released while the app stays in the background, which
       // takes its doorway with it. The next request opens another.
-      prepare: async (connecting) => {
-        if (connecting === true || !doorway.alive()) await doorway.refresh();
+      prepare: async (choosing) => {
+        if (choosing === "connecting" || !doorway.alive()) await doorway.refresh();
+        else if (choosing === "upgrading") await doorway.upgrade();
         return doorway.transport() === "legacy" ? startLegacy() : doorway.origin;
       },
       close: () => doorway.close(),

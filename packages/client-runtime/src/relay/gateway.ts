@@ -1,5 +1,5 @@
 import { DEFAULT_PUBLIC_RELAY_URL, type IrohRelayUrls, type IrohRoute } from "@supaterm/contracts";
-import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
+import type { RelayVia, TransportChoice } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -12,11 +12,10 @@ export type RelayTransport = RelayVia;
 
 export interface RelayClientEndpoint {
   /**
-   * `connecting` says a new connection is about to open through the origin. A
-   * doorway that prefers the new transport then chooses its transport again,
-   * so the origin may differ from the one an earlier call returned.
+   * `choosing` has a doorway that prefers the new transport choose its transport
+   * again first, so the origin may differ from the one an earlier call returned.
    */
-  readonly prepare: (connecting?: boolean) => Promise<string>;
+  readonly prepare: (choosing?: TransportChoice) => Promise<string>;
   readonly close: () => Promise<void>;
 }
 
@@ -49,6 +48,17 @@ export class RelayGateway extends Context.Service<
       directUrls?: ReadonlyArray<string>,
       iroh?: RelayIrohRoute,
     ) => Promise<string>;
+    /**
+     * Has a doorway on the legacy transport try the new one again, because its
+     * host just said it answers there. True when the doorway left `connection`'s
+     * origin, which closed the side it opened through, so it must reconnect.
+     */
+    readonly upgrade: (
+      connection: { readonly address: string; readonly origin: string },
+      relayUrl?: string,
+      directUrls?: ReadonlyArray<string>,
+      iroh?: RelayIrohRoute,
+    ) => Promise<boolean>;
     readonly release: (address: string) => Promise<void>;
     readonly via: (address: string) => RelayTransport | undefined;
     readonly subscribe: (listener: () => void) => () => void;
@@ -162,10 +172,10 @@ export function layer(input: {
         void created.endpoint.catch(() => forget(identity, created));
         return created;
       };
-      const prepare = async (identity: string, connecting = false) => {
+      const prepare = async (identity: string, choosing?: TransportChoice) => {
         const owned = endpoint(identity);
         owned.retained = true;
-        return (await owned.endpoint).prepare(connecting);
+        return (await owned.endpoint).prepare(choosing);
       };
       const lease = (
         address: string,
@@ -176,7 +186,9 @@ export function layer(input: {
         const identity = key(address);
         if (!identity)
           return { prepare: async () => address, retain: () => {}, close: async () => {} };
-        remember(identity, relayUrl, direct, iroh);
+        // A check goes through the doorway a connection is using. A marker the host
+        // dropped for a moment must not close that doorway under the connection.
+        remember(identity, relayUrl, direct, endpoints.get(identity)?.retained ? undefined : iroh);
         const owned = endpoint(identity);
         owned.leases++;
         let closed = false;
@@ -225,7 +237,15 @@ export function layer(input: {
           const identity = key(address);
           if (!identity) return address;
           remember(identity, relayUrl, direct, iroh);
-          return prepare(identity, true);
+          return prepare(identity, "connecting");
+        },
+        upgrade: async (connection, relayUrl, direct, iroh) => {
+          const identity = key(connection.address);
+          const connected = identity ? endpoints.get(identity) : undefined;
+          if (!identity || connected === undefined) return false;
+          remember(identity, relayUrl, direct, iroh);
+          const origin = await prepare(identity, "upgrading");
+          return origin !== connection.origin || endpoints.get(identity) !== connected;
         },
         release,
         via: (address) => {
@@ -298,6 +318,20 @@ export const resolveRelayOrigin = Effect.fn("RelayGateway.resolveOrigin")(functi
   if (Option.isNone(gateway)) return address;
   return yield* Effect.tryPromise({
     try: () => gateway.value.resolve(address, relayUrl, directUrls, iroh),
+    catch: relayConnectionError,
+  });
+});
+
+export const upgradeRelayTransport = Effect.fn("RelayGateway.upgradeTransport")(function* (
+  connection: { readonly address: string; readonly origin: string },
+  relayUrl = DEFAULT_PUBLIC_RELAY_URL,
+  directUrls?: ReadonlyArray<string>,
+  iroh?: RelayIrohRoute,
+) {
+  const gateway = yield* Effect.serviceOption(RelayGateway);
+  if (Option.isNone(gateway)) return false;
+  return yield* Effect.tryPromise({
+    try: () => gateway.value.upgrade(connection, relayUrl, directUrls, iroh),
     catch: relayConnectionError,
   });
 });
