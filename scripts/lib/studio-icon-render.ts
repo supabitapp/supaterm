@@ -5,6 +5,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { build } from "esbuild";
@@ -19,20 +20,21 @@ export type IconChannel = (typeof ICON_CHANNELS)[number];
 const ICON_LAYER_SIZE = 1024;
 export const SCREEN_ART_SIZE = 1536;
 
+/**
+ * The app icon's Icon Composer layers, `ICON_LAYER_SIZE` square: the unlit LED matrix with the
+ * bolt's glow, and the bolt's LEDs alone, drawn as glass.
+ */
+const RenderedLayers = Schema.Struct({ matrix: Schema.String, bolt: Schema.String });
+export type IconLayer = keyof typeof RenderedLayers.fields;
+export type IconLayers = Readonly<Record<IconLayer, Buffer>>;
+
 export interface StudioIconRender {
-  readonly housing: Buffer;
-  readonly screen: Buffer;
-  readonly bezel: Buffer;
+  readonly layers: IconLayers;
   /** The screen alone, `SCREEN_ART_SIZE` square, with the bolt centred. */
   readonly screenArt: Buffer;
 }
 
-const RenderedChannel = Schema.Struct({
-  housing: Schema.String,
-  screen: Schema.String,
-  bezel: Schema.String,
-  screenArt: Schema.String,
-});
+const RenderedChannel = Schema.Struct({ layers: RenderedLayers, screenArt: Schema.String });
 const decodeRendered = Schema.decodeUnknownEffect(
   Schema.Record(Schema.Literals(ICON_CHANNELS), RenderedChannel),
 );
@@ -44,13 +46,13 @@ const LedLayout = Schema.Struct({
   pitchY: Schema.Number,
 });
 const decodeLaunchArt = Schema.decodeUnknownEffect(
-  Schema.Struct({ unlitScreen: Schema.String, leds: LedLayout }),
+  Schema.Struct({ layers: RenderedLayers, leds: LedLayout }),
 );
 
 /** What the desktop app's launch animation is made from, shared by every channel. */
 export interface LaunchIconArt {
-  /** The screen layer with every LED off, `ICON_LAYER_SIZE` square. */
-  readonly unlitScreen: Buffer;
+  /** The icon's layers with every LED off. */
+  readonly layers: IconLayers;
   /** Where the bolt's first LED and the step to its neighbours fall, as fractions of a layer. */
   readonly leds: typeof LedLayout.Type;
 }
@@ -60,7 +62,7 @@ export class StudioIconRenderError extends Schema.TaggedError<StudioIconRenderEr
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to render the app icon from the studio's bolt computer.";
+    return "Failed to render the app icon from the studio's bolt.";
   }
 }
 
@@ -79,15 +81,13 @@ const fromDataUrl = (url: string) =>
       .toBuffer(),
   );
 
-const toBuffers = (images: typeof RenderedChannel.Type) =>
-  Effect.all({
-    housing: fromDataUrl(images.housing),
-    screen: fromDataUrl(images.screen),
-    bezel: fromDataUrl(images.bezel),
-    screenArt: fromDataUrl(images.screenArt),
-  });
+const toLayers = (layers: typeof RenderedLayers.Type) =>
+  Effect.all(Record.map(layers, fromDataUrl));
 
-/** The studio's bolt computer, drawn in headless Chromium as each channel's icon artwork. */
+const toBuffers = (images: typeof RenderedChannel.Type) =>
+  Effect.all({ layers: toLayers(images.layers), screenArt: fromDataUrl(images.screenArt) });
+
+/** The studio's bolt, drawn in headless Chromium as each channel's icon artwork. */
 export const renderStudioIcons = Effect.fn("renderStudioIcons")(function* (repositoryRoot: string) {
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -139,7 +139,7 @@ export const renderStudioIcons = Effect.fn("renderStudioIcons")(function* (repos
       dev: toBuffers(rendered.dev),
     }),
     launch: {
-      unlitScreen: yield* fromDataUrl(launch.unlitScreen),
+      layers: yield* toLayers(launch.layers),
       leds: launch.leds,
     } satisfies LaunchIconArt,
   };

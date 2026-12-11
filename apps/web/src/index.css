@@ -1537,8 +1537,33 @@ body {
   overscroll-behavior: auto;
 }
 
+/* The OS clips window corners; edges flush with them round to match. Overshooting is harmless, undershooting clips. */
 .electron-windows {
   --desktop-window-right-resize-inset: 6px;
+  --window-corner-top-radius: calc(8px * var(--desktop-native-scale, 1));
+  --window-corner-bottom-radius: calc(8px * var(--desktop-native-scale, 1));
+}
+
+.electron-macos {
+  --window-corner-top-radius: calc(16px * var(--desktop-native-scale, 1));
+  --window-corner-bottom-radius: calc(16px * var(--desktop-native-scale, 1));
+}
+
+/* Browser chrome covers the top corners. */
+.macos-browser {
+  --window-corner-bottom-radius: 16px;
+}
+
+[data-window-fullscreen="true"] {
+  --window-corner-top-radius: 0px;
+  --window-corner-bottom-radius: 0px;
+}
+
+@media (display-mode: fullscreen) {
+  :root {
+    --window-corner-top-radius: 0px;
+    --window-corner-bottom-radius: 0px;
+  }
 }
 
 /* App-chrome grain. Baked into each surface's own background (behind

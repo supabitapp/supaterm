@@ -1,48 +1,44 @@
 {
-  "features": ["specular-location"],
-  "fill-specializations": [
-    {
-      "value": "system-light"
-    },
-    {
-      "appearance": "dark",
-      "value": "system-dark"
-    }
-  ],
+  "fill": {
+    "solid": "srgb:0.03529,0.04314,0.03137,1.00000"
+  },
   "groups": [
     {
       "layers": [
         {
-          "glass": false,
-          "image-name": "03-Bezel.png",
-          "name": "03-Bezel"
-        },
-        {
-          "glass": false,
-          "image-name": "02-Screen.png",
-          "name": "02-Screen"
-        },
-        {
-          "glass": false,
-          "image-name": "01-Housing.png",
-          "name": "01-Housing",
-          "hidden-specializations": [
-            {
-              "appearance": "dark",
-              "value": true
-            }
-          ]
+          "glass": true,
+          "image-name": "02-Bolt.png",
+          "name": "02-Bolt"
         }
       ],
-      "name": "Bolt computer",
+      "name": "Bolt",
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.2
+        "kind": "layer-color",
+        "opacity": 0.6
       },
-      "specular": "inside",
+      "specular": true,
       "translucency": {
         "enabled": true,
-        "value": 0.3
+        "value": 0.2
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "01-Matrix.png",
+          "name": "01-Matrix"
+        }
+      ],
+      "name": "Matrix",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],

@@ -17,17 +17,17 @@ import { makeSidePulseBridge } from "./sidePulse/SidePulsePreload.ts";
 // oxlint-disable-next-line supaterm/no-global-process-runtime -- Electron exposes the client platform in its sandboxed preload process.
 const clientPlatform = process.platform;
 
-if (clientPlatform === "darwin") {
-  // Native buttons ignore Chromium zoom; reserve native points even after reload.
-  const syncWindowControlInset = () => {
-    document.documentElement.style.setProperty(
-      "--desktop-window-controls-inset",
-      `${90 / webFrame.getZoomFactor()}px`,
-    );
-  };
-  window.addEventListener("DOMContentLoaded", syncWindowControlInset, { once: true });
-  window.addEventListener("resize", syncWindowControlInset);
-}
+// Native window chrome ignores Chromium zoom; keep sizes in native points even after reload.
+const syncNativeChromeZoom = () => {
+  const zoomFactor = webFrame.getZoomFactor();
+  const style = document.documentElement.style;
+  style.setProperty("--desktop-native-scale", `${1 / zoomFactor}`);
+  if (clientPlatform === "darwin") {
+    style.setProperty("--desktop-window-controls-inset", `${90 / zoomFactor}px`);
+  }
+};
+window.addEventListener("DOMContentLoaded", syncNativeChromeZoom, { once: true });
+window.addEventListener("resize", syncNativeChromeZoom);
 
 function isRelayViaChange(value: unknown): value is DesktopRelayViaChange {
   if (typeof value !== "object" || value === null) return false;

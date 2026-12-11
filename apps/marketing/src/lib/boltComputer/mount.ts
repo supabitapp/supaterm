@@ -45,7 +45,7 @@ export const hexToRgb = (hex: string): RGB => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-export const lookOf = (settings: BoltComputerSettings): Look => ({
+const lookOf = (settings: BoltComputerSettings): Look => ({
   state: settings.state,
   shell: shellMaterial(hexToRgb(settings.shell)),
   phosphor: hexToRgb(settings.phosphor),

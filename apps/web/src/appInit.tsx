@@ -39,12 +39,10 @@ import { getClientSettings, subscribeClientSettings } from "./hooks/useSettings"
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { observeResize } from "./lib/observeResize";
+import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 import { startI18n } from "./i18n/runtime";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
-import {
-  syncDocumentElectronPlatformClasses,
-  syncDocumentWindowControlsOverlayClass,
-} from "./lib/windowControlsOverlay";
+import { syncDocumentWindowControlsOverlayClass } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
@@ -204,6 +202,17 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
+function platformClassNames(platform: string): readonly string[] {
+  const mac = isMacPlatform(platform);
+  if (!isElectron) return mac ? ["macos-browser"] : [];
+  if (isWindowsPlatform(platform)) return ["electron", "electron-windows"];
+  return mac ? ["electron", "electron-macos"] : ["electron"];
+}
+
+function syncPlatformClasses(): void {
+  document.documentElement.classList.add(...platformClassNames(navigator.platform));
+}
+
 function syncOverlayScrollbarsClass(): void {
   const probe = document.createElement("div");
   probe.toggleAttribute("data-scrollbar-probe");
@@ -229,10 +238,8 @@ export function startAppServices(): AppRouter {
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
 
-  if (isElectron) {
-    syncDocumentElectronPlatformClasses(navigator.platform);
-    syncDocumentWindowControlsOverlayClass();
-  }
+  syncPlatformClasses();
+  if (isElectron) syncDocumentWindowControlsOverlayClass();
   syncOverlayScrollbarsClass();
 
   syncDocumentPinchZoomAttribute();
