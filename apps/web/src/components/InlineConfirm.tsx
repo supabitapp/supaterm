@@ -157,6 +157,7 @@ export function InlineConfirmButton({
   confirmLabel,
   tooltip,
   confirmTooltip,
+  side = "top",
   onConfirm,
 }: {
   readonly size: ButtonSize;
@@ -168,6 +169,7 @@ export function InlineConfirmButton({
   readonly confirmLabel: string;
   readonly tooltip: ReactNode;
   readonly confirmTooltip: ReactNode;
+  readonly side?: "top" | "bottom" | "left" | "right";
   readonly onConfirm: () => void;
 }) {
   const confirm = useInlineConfirm<"confirm">();
@@ -178,6 +180,7 @@ export function InlineConfirmButton({
       required={required}
       tip={tooltip}
       armedTip={confirmTooltip}
+      side={side}
       render={
         <Button
           type="button"

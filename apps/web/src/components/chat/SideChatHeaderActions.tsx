@@ -1,7 +1,6 @@
 import { T, useGT } from "gt-react";
 import {
   isAtomCommandInterrupted,
-  settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
@@ -13,11 +12,11 @@ import { useChatPaneStore } from "../../chatPanes/store";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
-import { readLocalApi } from "../../localApi";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { InlineConfirmButton } from "../InlineConfirm";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -75,20 +74,6 @@ export function SideChatHeaderActions(props: {
 
   const deleteSideChat = async () => {
     if (!canOperate || shell === null || busy) return;
-    if (confirmThreadDelete) {
-      const api = readLocalApi();
-      if (!api) return;
-      const confirmed = await settlePromise(() =>
-        api.dialogs.confirm(
-          [
-            gt`Delete side chat "${{ title: shell.title }}"?`,
-            gt`This permanently clears its conversation history.`,
-          ].join("\n"),
-          { variant: "destructive" },
-        ),
-      );
-      if (confirmed._tag === "Failure" || !confirmed.value) return;
-    }
     setBusy(true);
     const result = await deleteThread({
       environmentId: threadRef.environmentId,
@@ -141,24 +126,19 @@ export function SideChatHeaderActions(props: {
           <T>Make this a full thread: it shows in the sidebar and can be forked.</T>
         </TooltipPopup>
       </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost-destructive"
-              size="icon-xs"
-              aria-label={gt`Delete side chat`}
-              disabled={!canOperate || shell === null || busy}
-              onClick={() => void deleteSideChat()}
-            >
-              <TrashIcon />
-            </Button>
-          }
-        />
-        <TooltipPopup side="bottom">
-          <T>Delete side chat</T>
-        </TooltipPopup>
-      </Tooltip>
+      <InlineConfirmButton
+        size="icon-xs"
+        variant="ghost-destructive"
+        side="bottom"
+        disabled={!canOperate || shell === null || busy}
+        required={confirmThreadDelete}
+        icon={<TrashIcon />}
+        label={gt`Delete side chat`}
+        confirmLabel={gt`Confirm delete side chat`}
+        tooltip={gt`Delete side chat`}
+        confirmTooltip={gt`Click again to delete this side chat and its conversation history`}
+        onConfirm={() => void deleteSideChat()}
+      />
     </div>
   );
 }

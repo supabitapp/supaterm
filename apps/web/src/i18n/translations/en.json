@@ -9705,16 +9705,15 @@
   ],
   "653405e4ed498d9f": "Send",
   "a45eb2b93ef43033": "Could not promote the side chat",
-  "c4e024a0269050de": ["Delete side chat \"", ["title"], "\"?"],
-  "a64b88f40d61fcbb": "This permanently clears its conversation history.",
   "a35ead4a249eb413": "Could not delete the side chat",
   "1c6364f171ad0ff0": "Adds this side chat to the main thread's next message.",
   "a431afada3e32d25": "Available after the first message.",
   "45c215da3febd92d": "Delete side chat",
+  "7acdf8cf47adc9d4": "Confirm delete side chat",
+  "1290972fc1edea44": "Click again to delete this side chat and its conversation history",
   "a5e57fdfde50aade": "Add to chat",
   "a1f3cc9ebd64dc53": "Promote",
   "2b86fb4dc46b3604": "Make this a full thread: it shows in the sidebar and can be forked.",
-  "fac14659a6b654ab": "Delete side chat",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "No description is available for this skill.",
   "274e087f814611a7": "View instructions",
@@ -18298,6 +18297,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Rotated logs",
+  "d2ec244eb75fd586": "Browser artifacts",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": ", ["count"], " more result."],
+        "other": [["environment"], ": ", ["count"], " more results."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": Nothing needed cleanup."],
+  "2e1895f008ecea45": "Last run results",
+  "9c8fdb31830f492c": "Machine",
+  "4b04287ac6db9eb8": "Item",
+  "fdc0519fd8296b16": "Size",
   "cabd8a3de13ec801": "Any local files",
   "4d6851557ad60082": "Uncommitted changes",
   "768b9a26068535b1": "Edited tracked files",
@@ -18312,19 +18329,6 @@
       {
         "one": "day",
         "other": "days"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Rotated logs",
-  "d2ec244eb75fd586": "Browser artifacts",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": ", ["count"], " more result."],
-        "other": [["environment"], ": ", ["count"], " more results."]
       }
     ]
   ],
@@ -18397,11 +18401,6 @@
   "d75c4b76767de124": "Older capture links stop opening.",
   "2c7c50c2fa083703": "Delete old rotated logs",
   "bbf55c43d0ce51fd": "Current logs are kept.",
-  "1add17103370b955": [["environment"], ": Nothing needed cleanup."],
-  "2e1895f008ecea45": "Last run results",
-  "4b04287ac6db9eb8": "Item",
-  "9c8fdb31830f492c": "Machine",
-  "fdc0519fd8296b16": "Size",
   "9e2be427e443b069": "Inherit",
   "d292627e33bc2cc2": "Custom",
   "a899361f5deb3476": "Any local files",

@@ -9904,16 +9904,15 @@
   ],
   "653405e4ed498d9f": "Senden",
   "a45eb2b93ef43033": "Der Nebenchat konnte nicht hochgestuft werden",
-  "c4e024a0269050de": ["Nebenchat „", ["title"], "“ löschen?"],
-  "a64b88f40d61fcbb": "Dadurch wird sein Gesprächsverlauf dauerhaft gelöscht.",
   "a35ead4a249eb413": "Der Nebenchat konnte nicht gelöscht werden",
   "1c6364f171ad0ff0": "Fügt diesen Nebenchat der nächsten Nachricht des Haupt-Threads hinzu.",
   "a431afada3e32d25": "Nach der ersten Nachricht verfügbar.",
   "45c215da3febd92d": "Nebenchat löschen",
+  "7acdf8cf47adc9d4": "Löschen des Nebenchats bestätigen",
+  "1290972fc1edea44": "Erneut klicken, um diesen Nebenchat und seinen Gesprächsverlauf zu löschen",
   "a5e57fdfde50aade": "Zum Chat hinzufügen",
   "a1f3cc9ebd64dc53": "Hochstufen",
   "2b86fb4dc46b3604": "Mach daraus einen vollständigen Thread: Er erscheint in der Seitenleiste und kann geforkt werden.",
-  "fac14659a6b654ab": "Nebenchat löschen",
   "40e1974e273b1144": ["Skill ", ["label"]],
   "0b63f56d3b1ca80b": "Für diesen Skill ist keine Beschreibung verfügbar.",
   "274e087f814611a7": "Anweisungen anzeigen",
@@ -18517,6 +18516,24 @@
     " ",
     "/ 30 s"
   ],
+  "643ce90b70e3e880": "Worktrees",
+  "6b24800eb19dce6d": "Rotierte Logs",
+  "d2ec244eb75fd586": "Browser-Artefakte",
+  "13e7faef464f6529": [
+    [
+      "omitted",
+      "plural",
+      {
+        "one": [["environment"], ": ", ["count"], " weiteres Ergebnis."],
+        "other": [["environment"], ": ", ["count"], " weitere Ergebnisse."]
+      }
+    ]
+  ],
+  "1add17103370b955": [["environment"], ": Nichts musste bereinigt werden."],
+  "2e1895f008ecea45": "Ergebnisse des letzten Laufs",
+  "9c8fdb31830f492c": "Rechner",
+  "4b04287ac6db9eb8": "Eintrag",
+  "fdc0519fd8296b16": "Größe",
   "cabd8a3de13ec801": "Beliebige lokale Dateien",
   "4d6851557ad60082": "Nicht committete Änderungen",
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
@@ -18531,19 +18548,6 @@
       {
         "one": "Tag",
         "other": "Tage"
-      }
-    ]
-  ],
-  "643ce90b70e3e880": "Worktrees",
-  "6b24800eb19dce6d": "Rotierte Logs",
-  "d2ec244eb75fd586": "Browser-Artefakte",
-  "13e7faef464f6529": [
-    [
-      "omitted",
-      "plural",
-      {
-        "one": [["environment"], ": ", ["count"], " weiteres Ergebnis."],
-        "other": [["environment"], ": ", ["count"], " weitere Ergebnisse."]
       }
     ]
   ],
@@ -18623,11 +18627,6 @@
   "d75c4b76767de124": "Ältere Aufnahme-Links lassen sich nicht mehr öffnen.",
   "2c7c50c2fa083703": "Alte rotierte Logs löschen",
   "bbf55c43d0ce51fd": "Aktuelle Logs werden behalten.",
-  "1add17103370b955": [["environment"], ": Nichts musste bereinigt werden."],
-  "2e1895f008ecea45": "Ergebnisse des letzten Laufs",
-  "4b04287ac6db9eb8": "Eintrag",
-  "9c8fdb31830f492c": "Rechner",
-  "fdc0519fd8296b16": "Größe",
   "9e2be427e443b069": "Übernehmen",
   "d292627e33bc2cc2": "Benutzerdefiniert",
   "a899361f5deb3476": "Beliebige lokale Dateien",
