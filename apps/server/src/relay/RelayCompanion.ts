@@ -91,10 +91,9 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
       const answers = answersDescriptor(fetch);
       const advertised = advertisedIrohRoute(fetch);
-      const learned = new Map<string, IrohRoute>();
       const pool = createLoopbackRelayPool({
         limit: 64,
-        open: async (address, relayUrl, directUrls, report, iroh) => {
+        open: (address, relayUrl, directUrls, report, iroh) => {
           const legacy = () =>
             openLoopbackRelay(address, {
               relayUrl,
@@ -110,11 +109,10 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
               answers,
               report,
             });
-          const known = iroh() ?? learned.get(address);
-          if (known !== undefined) return preferred(known);
-          const opened = await openUpgradingToIroh({ legacy, advertised, preferred });
-          if (opened.route !== undefined) learned.set(address, opened.route);
-          return opened.relay;
+          const known = iroh();
+          return known === undefined
+            ? openUpgradingToIroh({ legacy, advertised, preferred })
+            : preferred(known);
         },
       });
       yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));

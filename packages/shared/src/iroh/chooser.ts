@@ -25,21 +25,47 @@ export async function openPreferringIroh<A extends LoopbackRelay = LoopbackRelay
 }
 
 /**
- * For a host not yet known to speak the new transport: opens the legacy
- * doorway and asks the host through it. A host that says it answers on the new
- * transport gets the doorway `preferred` opens instead. The host's own word,
- * over a connection that proved its key, is the only thing that starts an attempt.
+ * For a host not yet known to speak the new transport: asks it through the
+ * legacy doorway, now and before each later connection, and hands over to the
+ * doorway `preferred` opens once it says so. Only the host's own word, over a
+ * connection that proved its key, starts an attempt.
  */
 export async function openUpgradingToIroh(input: {
   readonly legacy: () => Promise<LoopbackRelay>;
   readonly advertised: (origin: string) => Promise<IrohRoute | undefined>;
   readonly preferred: (route: IrohRoute) => Promise<LoopbackRelay>;
-}): Promise<{ readonly relay: LoopbackRelay; readonly route?: IrohRoute }> {
-  const legacy = await input.legacy();
-  const route = await input.advertised(legacy.origin).catch(() => undefined);
-  if (route === undefined) return { relay: legacy };
-  await legacy.close().catch(() => {});
-  return { relay: await input.preferred(route), route };
+}): Promise<LoopbackRelay> {
+  let current = await input.legacy();
+  let upgraded = false;
+  let closed = false;
+  let asking: Promise<void> | undefined;
+  const ask = async () => {
+    const route = await input.advertised(current.origin).catch(() => undefined);
+    const next = route && (await input.preferred(route).catch(() => undefined));
+    if (next === undefined) return;
+    if (closed) return next.close();
+    await current.close().catch(() => {});
+    current = next;
+    upgraded = true;
+  };
+  const refresh = () =>
+    upgraded
+      ? (current.refresh?.() ?? Promise.resolve())
+      : (asking ??= ask().finally(() => {
+          asking = undefined;
+        }));
+  await refresh();
+  return {
+    get origin() {
+      return current.origin;
+    },
+    refresh,
+    close: async () => {
+      closed = true;
+      await asking;
+      await current.close();
+    },
+  };
 }
 
 const DESCRIPTOR_PATH = "/.well-known/supaterm/environment";

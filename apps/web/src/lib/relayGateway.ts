@@ -82,7 +82,7 @@ export const layer = Layer.unwrap(
             address,
             relayUrl,
             directTunnelUrls(directUrls(), relayUrl),
-            route === undefined || !connecting ? route : { ...route, connecting },
+            connecting ? { ...route, connecting } : route,
           );
           if (!resolved) throw new Error("The companion did not return a relay origin.");
           const origin = new URL(resolved);

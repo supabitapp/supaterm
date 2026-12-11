@@ -63,19 +63,19 @@ describe("openUpgradingToIroh", () => {
     {
       name: "hands a host that advertises the new transport to the preferred doorway",
       advertised: async () => route,
-      expected: { origin: "preferred", closed: ["legacy"], route },
+      expected: { origin: "preferred", closed: ["legacy"] },
     },
     {
       name: "keeps the legacy doorway when the host does not advertise the new transport",
       advertised: async () => undefined,
-      expected: { origin: "legacy", closed: [], route: undefined },
+      expected: { origin: "legacy", closed: [] },
     },
     {
       name: "keeps the legacy doorway when asking the host fails",
       advertised: async () => {
         throw new Error("timed out");
       },
-      expected: { origin: "legacy", closed: [], route: undefined },
+      expected: { origin: "legacy", closed: [] },
     },
   ])("$name", async ({ advertised, expected }) => {
     const closed: Array<string> = [];
@@ -84,6 +84,39 @@ describe("openUpgradingToIroh", () => {
       advertised,
       preferred: async () => relay("preferred", closed),
     });
-    expect({ origin: result.relay.origin, closed, route: result.route }).toEqual(expected);
+    expect({ origin: result.origin, closed }).toEqual(expected);
+  });
+
+  it("asks again before later connections, once for those that start together", async () => {
+    const closed: Array<string> = [];
+    const refreshed: Array<string> = [];
+    let advertises = false;
+    let opened = 0;
+    const doorway = await openUpgradingToIroh({
+      legacy: async () => relay("legacy", closed),
+      advertised: async () => (advertises ? route : undefined),
+      preferred: async () => {
+        opened += 1;
+        return {
+          ...relay("preferred", closed),
+          refresh: async () => {
+            refreshed.push("preferred");
+          },
+        };
+      },
+    });
+    await doorway.refresh?.();
+    expect(doorway.origin).toBe("legacy");
+    advertises = true;
+    await Promise.all([doorway.refresh?.(), doorway.refresh?.()]);
+    expect({ origin: doorway.origin, opened, closed }).toEqual({
+      origin: "preferred",
+      opened: 1,
+      closed: ["legacy"],
+    });
+    await doorway.refresh?.();
+    expect(refreshed).toEqual(["preferred"]);
+    await doorway.close();
+    expect(closed).toEqual(["legacy", "preferred"]);
   });
 });
