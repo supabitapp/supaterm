@@ -1126,6 +1126,15 @@ async function captureIos(
       "--session",
       `showcase-${simulator.udid}`,
     ];
+    // agent-device reads the panel table with a 5s devicectl timeout, which a cold CoreDevice misses.
+    await runCommand("xcrun", [
+      "devicectl",
+      "device",
+      "info",
+      "displays",
+      "--device",
+      simulator.udid,
+    ]);
     await runCommand(command, ["open", ...target]);
     try {
       await runCommand(command, ["fold", capture.device.fold, ...target]);
