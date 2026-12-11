@@ -15,12 +15,14 @@ pub fn nonce() -> Option<Nonce> {
 }
 
 pub async fn answer(conn: Connection, nonce: Nonce) {
-    if let Ok((mut send, _recv)) = conn.accept_bi().await
-        && send.write_all(&nonce).await.is_ok()
-        && send.finish().is_ok()
-    {
-        let _ = tokio::time::timeout(TIMEOUT, conn.closed()).await;
-    }
+    let exchange = async {
+        let (mut send, _recv) = conn.accept_bi().await.ok()?;
+        send.write_all(&nonce).await.ok()?;
+        send.finish().ok()?;
+        conn.closed().await;
+        Some(())
+    };
+    let _ = tokio::time::timeout(TIMEOUT, exchange).await;
     close(&conn, CLOSE_OK, b"done");
 }
 

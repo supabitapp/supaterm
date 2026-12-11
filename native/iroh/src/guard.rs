@@ -190,7 +190,17 @@ impl HostGuard {
                         return Err(GuardError::HeadersTooLarge);
                     }
                     for line in lines(&self.buffered[..end]) {
-                        header(line)?;
+                        let (name, _) = header(line)?;
+                        if matches!(
+                            name.as_slice(),
+                            b"cookie"
+                                | b"cookie2"
+                                | b"host"
+                                | b"content-length"
+                                | b"transfer-encoding"
+                        ) {
+                            return Err(GuardError::InvalidHeader);
+                        }
                     }
                     self.emit(end + 4);
                     self.phase = Phase::Headers;
@@ -389,6 +399,16 @@ mod tests {
             String::from_utf8(output).unwrap(),
             "POST /api/a HTTP/1.1\r\nHost: 127.0.0.1:4100\r\nX-Keep:  spaced \r\nContent-Length: 5\r\n\r\nhelloGET /api/b HTTP/1.1\r\nhost: 127.0.0.1:4100\r\n\r\n"
         );
+        for trailer in ["Cookie: a=b", "Content-Length: 5"] {
+            let chunked = format!(
+                "POST /api/a HTTP/1.1\r\nHost: 127.0.0.1:4100\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n{trailer}\r\n\r\n"
+            );
+            assert_eq!(
+                run(chunked.as_bytes()).unwrap_err(),
+                GuardError::InvalidHeader,
+                "{trailer}"
+            );
+        }
     }
 
     #[test]

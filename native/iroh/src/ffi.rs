@@ -3,7 +3,7 @@
 
 use std::{
     ffi::{CStr, CString, c_char, c_void},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -19,6 +19,22 @@ pub type Callback = extern "C" fn(context: *mut c_void, event: *const c_char);
 pub struct Handle {
     runtime: tokio::runtime::Runtime,
     commands: mpsc::UnboundedSender<Command>,
+    delivering: Arc<Mutex<bool>>,
+}
+
+/// Events pass while the gate is open. Closing it waits for the one being
+/// delivered, so the caller can free what its callback uses.
+fn gated(emit: Emit) -> (Emit, Arc<Mutex<bool>>) {
+    let delivering = Arc::new(Mutex::new(true));
+    let gate = delivering.clone();
+    let emit: Emit = Arc::new(move |event| {
+        if let Ok(open) = gate.lock()
+            && *open
+        {
+            emit(event);
+        }
+    });
+    (emit, delivering)
 }
 
 fn start(emit: Emit) -> Option<Box<Handle>> {
@@ -28,8 +44,13 @@ fn start(emit: Emit) -> Option<Box<Handle>> {
         .build()
         .ok()?;
     let (commands, received) = mpsc::unbounded_channel();
+    let (emit, delivering) = gated(emit);
     runtime.spawn(runtime::run(received, emit));
-    Some(Box::new(Handle { runtime, commands }))
+    Some(Box::new(Handle {
+        runtime,
+        commands,
+        delivering,
+    }))
 }
 
 fn send(handle: &Handle, command: &str) -> bool {
@@ -39,6 +60,10 @@ fn send(handle: &Handle, command: &str) -> bool {
 
 fn stop(handle: Handle) {
     let _ = handle.commands.send(Command::Stop);
+    // The runtime gives up on a task that outlasts its shutdown, and that task may still emit.
+    if let Ok(mut open) = handle.delivering.lock() {
+        *open = false;
+    }
     handle.runtime.shutdown_timeout(Duration::from_secs(2));
 }
 
@@ -90,6 +115,30 @@ pub unsafe extern "C" fn supaterm_iroh_send(handle: *const Handle, command: *con
 pub unsafe extern "C" fn supaterm_iroh_stop(handle: *mut Handle) {
     if !handle.is_null() {
         stop(*unsafe { Box::from_raw(handle) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use super::gated;
+    use crate::protocol::Event;
+
+    #[test]
+    fn nothing_is_delivered_once_the_gate_closes() {
+        let delivered = Arc::new(AtomicUsize::new(0));
+        let counted = delivered.clone();
+        let (emit, delivering) = gated(Arc::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }));
+        emit(Event::HostStopped);
+        *delivering.lock().unwrap() = false;
+        emit(Event::HostStopped);
+        assert_eq!(delivered.load(Ordering::SeqCst), 1);
     }
 }
 

@@ -1,7 +1,7 @@
 use std::{net::SocketAddr, sync::Arc};
 
 use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt};
-use tokio::{io::AsyncWriteExt, net::TcpStream};
+use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Semaphore};
 
 use crate::{
     node::selected_path,
@@ -17,13 +17,19 @@ pub struct IngressTarget {
 
 /// Hands every stream of one client connection to the server's private
 /// listener. The server authenticates each request; this only carries bytes.
-pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>) {
+/// `streams` bounds the listener sockets all connections hold together.
+pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<Semaphore>) {
     let endpoint_id = conn.remote_id().to_string();
     while let Ok((send, recv)) = conn.accept_bi().await {
+        let Ok(permit) = streams.clone().try_acquire_owned() else {
+            reset(send, recv);
+            continue;
+        };
         let (via, remote) = selected_path(&conn);
         let ingress = ingress.clone();
         let endpoint_id = endpoint_id.clone();
         tokio::spawn(async move {
+            let _permit = permit;
             let preamble = IngressPreamble {
                 secret: &ingress.secret,
                 endpoint_id: &endpoint_id,

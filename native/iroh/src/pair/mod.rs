@@ -34,7 +34,6 @@ pub const DEFAULT_TTL: Duration = Duration::from_secs(5 * 60);
 const EXPORTER_LABEL: &[u8] = b"supaterm/pair/1 exporter";
 const PROOF_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_PROVING: usize = 16;
-const FINAL_PUBLISH_TIMEOUT: Duration = Duration::from_secs(10);
 const LINGER: Duration = Duration::from_secs(5);
 const JOIN_DEADLINE: Duration = Duration::from_secs(30);
 const DIAL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -118,6 +117,10 @@ impl Offer {
         self.words.text().to_string()
     }
 
+    fn waiting(&self) -> bool {
+        self.outcome.lock().is_ok_and(|slot| slot.is_some())
+    }
+
     pub fn finish(&self, outcome: OfferOutcome) {
         if let Some(sender) = self.outcome.lock().ok().and_then(|mut slot| slot.take()) {
             let _ = sender.send(outcome);
@@ -130,11 +133,7 @@ impl Offer {
             OfferOutcome::Paired | OfferOutcome::Burned => Record::Used,
             OfferOutcome::Expired | OfferOutcome::Cancelled => Record::Closed,
         };
-        let publish = self.client.publish(&self.lookup, &record);
-        if !matches!(
-            tokio::time::timeout(FINAL_PUBLISH_TIMEOUT, publish).await,
-            Ok(Ok(()))
-        ) {
+        if self.client.publish(&self.lookup, &record).await.is_err() {
             tracing::debug!("the final pairing record was not published");
         }
     }
@@ -162,22 +161,29 @@ impl Offer {
         if self.claimed.swap(true, Ordering::AcqRel) {
             return close(&conn, CLOSE_USED, b"used");
         }
-        let proving = async {
-            let key = proof::confirm(
-                &mut send,
-                &mut recv,
-                &self.words,
-                &message,
-                &transcript,
-                &self.host,
-                &remote,
-            )
-            .await?;
+        let confirming = proof::confirm(
+            &mut send,
+            &mut recv,
+            &self.words,
+            &message,
+            &transcript,
+            &self.host,
+            &remote,
+        );
+        let Ok(Ok(key)) = tokio::time::timeout_at(deadline, confirming).await else {
+            close(&conn, CLOSE_MISMATCH, b"mismatch");
+            return self.finish(OfferOutcome::Burned);
+        };
+        // Words cancelled, expired or revoked while this proof ran hand nothing out.
+        if !self.waiting() {
+            return close(&conn, CLOSE_USED, b"used");
+        }
+        let handing = async {
             proof::offer(&mut send, &key, &self.payload).await?;
             send.finish()
                 .map_err(|_| PairError::Protocol("stream closed"))
         };
-        match tokio::time::timeout_at(deadline, proving).await {
+        match tokio::time::timeout_at(deadline, handing).await {
             Ok(Ok(())) => {
                 let _ = tokio::time::timeout(LINGER, conn.closed()).await;
                 self.finish(OfferOutcome::Paired);

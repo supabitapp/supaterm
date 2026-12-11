@@ -167,6 +167,7 @@ async fn dial(helper: &mut Helper, relay: &RelayUrl, host: &str) -> String {
         "id": "dial",
         "endpointId": host,
         "relayUrl": relay.to_string(),
+        "directAddrs": ["an address saved by a newer build"],
     }));
     helper.next("dial.ready").await["origin"]
         .as_str()

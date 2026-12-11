@@ -22,6 +22,7 @@ pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_HANDSHAKES: usize = 64;
 const MAX_TUNNELS: usize = 256;
+const MAX_INGRESS_STREAMS: usize = 1024;
 #[cfg(not(test))]
 const PROBE_EVERY: Duration = Duration::from_secs(5 * 60);
 #[cfg(test)]
@@ -147,7 +148,7 @@ impl Runtime {
                     node::parse_endpoint_id(&endpoint_id)?,
                     node::parse_relay_url(&relay_url)?,
                     &direct_addrs,
-                )?;
+                );
                 let emit = self.emit.clone();
                 let dial = id.clone();
                 let doorway = doorway::open(endpoint, target, port, move |via| {
@@ -345,6 +346,7 @@ async fn accept(
 ) {
     let handshakes = Arc::new(tokio::sync::Semaphore::new(MAX_HANDSHAKES));
     let tunnels = Arc::new(tokio::sync::Semaphore::new(MAX_TUNNELS));
+    let streams = Arc::new(tokio::sync::Semaphore::new(MAX_INGRESS_STREAMS));
     while let Some(incoming) = endpoint.accept().await {
         // A sender must prove it receives at its source address before it can
         // hold a handshake slot, so spoofed packets cannot fill them.
@@ -361,16 +363,21 @@ async fn accept(
         let ingress = ingress.clone();
         let offer = offer.clone();
         let tunnels = tunnels.clone();
+        let streams = streams.clone();
         tokio::spawn(async move {
             let Ok(Ok(conn)) = tokio::time::timeout(HANDSHAKE_TIMEOUT, incoming).await else {
                 return;
             };
-            drop(handshake);
             match conn.alpn() {
-                TUNNEL_ALPN => match tunnels.try_acquire_owned() {
-                    Ok(_permit) => tunnel::serve(conn, ingress).await,
-                    Err(_) => close(&conn, node::CLOSE_BUSY, b"busy"),
-                },
+                TUNNEL_ALPN => {
+                    drop(handshake);
+                    match tunnels.try_acquire_owned() {
+                        Ok(_permit) => tunnel::serve(conn, ingress, streams).await,
+                        Err(_) => close(&conn, node::CLOSE_BUSY, b"busy"),
+                    }
+                }
+                // A probe or a pairing attempt is short and comes from anyone, so
+                // it holds its handshake slot until it ends.
                 PROBE_ALPN => probe::answer(conn, nonce).await,
                 PAIR_ALPN => {
                     let current = offer

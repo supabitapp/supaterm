@@ -15,6 +15,7 @@ const USED: &str = "used";
 const CLOSED: &str = "closed";
 const TTL: u32 = 30;
 const RECORD_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+const PUBLISH_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn now_seconds() -> u64 {
     Timestamp::now().as_micros() / 1_000_000
@@ -131,9 +132,9 @@ impl Client {
     pub async fn publish(&self, lookup: &Lookup, record: &Record) -> Result<(), PairError> {
         let packet = record.sign(lookup)?;
         match self {
-            Self::Http(client) => client
-                .publish(&packet)
+            Self::Http(client) => tokio::time::timeout(PUBLISH_TIMEOUT, client.publish(&packet))
                 .await
+                .map_err(|_| PairError::Lookup("publishing: timed out".into()))?
                 .map_err(|e| PairError::Lookup(format!("publishing: {e}"))),
             #[cfg(test)]
             Self::Memory(store) => {

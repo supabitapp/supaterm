@@ -33,8 +33,6 @@ pub enum NodeError {
     InvalidEndpointId,
     #[error("invalid secret key")]
     InvalidSecretKey,
-    #[error("invalid address {0}")]
-    InvalidAddress(String),
     #[error("could not start the endpoint: {0}")]
     Bind(String),
 }
@@ -63,19 +61,15 @@ pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
         .ok_or(NodeError::InvalidSecretKey)
 }
 
-pub fn endpoint_addr(
-    id: EndpointId,
-    relay: RelayUrl,
-    direct: &[String],
-) -> Result<EndpointAddr, NodeError> {
-    let mut addr = EndpointAddr::new(id).with_relay_url(relay);
-    for value in direct {
-        let socket: SocketAddr = value
-            .parse()
-            .map_err(|_| NodeError::InvalidAddress(value.clone()))?;
-        addr = addr.with_ip_addr(socket);
-    }
-    Ok(addr)
+/// A saved address that no longer parses is left out. The relay still finds the host.
+pub fn endpoint_addr(id: EndpointId, relay: RelayUrl, direct: &[String]) -> EndpointAddr {
+    direct
+        .iter()
+        .filter_map(|value| value.parse::<SocketAddr>().ok())
+        .fold(
+            EndpointAddr::new(id).with_relay_url(relay),
+            EndpointAddr::with_ip_addr,
+        )
 }
 
 fn transport() -> QuicTransportConfig {
