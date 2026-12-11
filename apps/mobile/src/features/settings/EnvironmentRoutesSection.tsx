@@ -12,6 +12,7 @@ import {
   connectionRoutes,
   isLearned,
   pendingRouteOrder,
+  relayPathIsDirect,
   usableRoutes,
   connectionRouteLatencyLabel,
   type ConnectionRouteLatency,
@@ -288,13 +289,14 @@ function RouteRow(props: {
   const gt = useGT();
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
-  const address = connectionRouteAddress(route);
+  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const address = connectionRouteAddress(route, via);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     props.unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route).latencyAtom,
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
-  const direct = useAtomValue(environmentSession.relayRouteTransportAtom(route)) === "direct";
+  const direct = relayPathIsDirect(via);
   const refusedHint =
     props.refused && address !== null
       ? gt`The host refused this device's sign-in. Pair this address again with Add route.`

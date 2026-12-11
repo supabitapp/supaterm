@@ -7,6 +7,7 @@ import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
+  type RelayVia,
 } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
@@ -53,7 +54,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
   const runPromise = Effect.runPromiseWith(context);
   const helper = yield* DesktopIrohHelper;
   const listeners = new Set<(change: DesktopRelayViaChange) => Effect.Effect<void>>();
-  const publish = (address: string, via: TunnelVia | undefined) => {
+  const publish = (address: string, via: RelayVia | undefined) => {
     for (const listener of listeners) runFork(listener({ address, via: via ?? null }));
   };
   const dial = async (
@@ -64,7 +65,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
   const pool = createLoopbackRelayPool({
     limit: 64,
     open: (address, relayUrl, directUrls, report, iroh) => {
-      const legacy = (onVia: typeof report) =>
+      const legacy = (onVia: (via: TunnelVia | undefined) => void) =>
         openLoopbackRelay(address, {
           relayUrl,
           directUrls,

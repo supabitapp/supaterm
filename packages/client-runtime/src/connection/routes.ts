@@ -19,6 +19,7 @@ import {
   type ServerIrohEndpoints,
   type ServerTunnelEndpoints,
 } from "@supaterm/contracts";
+import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -348,15 +349,25 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mF
   }
 }
 
-export function connectionRouteAddress(route: ConnectionRoute): string | null {
+/** Whether a relay route's doorway has left its relay for a direct path. */
+export const relayPathIsDirect = (via: RelayVia | undefined) =>
+  via === "direct" || via === "iroh-direct";
+
+/**
+ * For a relay route, the relay it is on: `via` is its doorway's path. Without
+ * one, it is the relay the next connection tries first.
+ */
+export function connectionRouteAddress(route: ConnectionRoute, via?: RelayVia): string | null {
   if (route.target._tag === "SshConnectionTarget") {
     const profile = Option.getOrNull(route.profile);
     return profile?._tag === "SshConnectionProfile" ? profile.target.alias : null;
   }
   if (connectionRouteKind(route) === "relay") {
     const profile = Option.getOrNull(route.profile);
-    const relayUrl = profile?._tag === "BearerConnectionProfile" ? profile.relayUrl : undefined;
-    return relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
+    if (profile?._tag !== "BearerConnectionProfile") return DEFAULT_PUBLIC_RELAY_URL;
+    const legacy = profile.relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
+    if (via === "relay" || via === "direct") return legacy;
+    return irohRouteOf(profile)?.relayUrl.replace(/\/$/, "") ?? legacy;
   }
   return routeHttpBaseUrl(route);
 }

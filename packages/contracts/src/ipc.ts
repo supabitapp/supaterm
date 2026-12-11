@@ -978,7 +978,8 @@ export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export interface DesktopRelayViaChange {
   readonly address: string;
-  readonly via: "relay" | "direct" | null;
+  /** The `iroh-` paths are the new transport's; the bare ones are the legacy relay's. */
+  readonly via: "relay" | "direct" | "iroh-relay" | "iroh-direct" | null;
 }
 
 /**

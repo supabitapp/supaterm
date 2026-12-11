@@ -1,6 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { createLoopbackRelayPool, type LoopbackRelay } from "./loopbackPool.ts";
-import type { TunnelVia } from "./tunnel.ts";
+import { createLoopbackRelayPool, type LoopbackRelay, type RelayVia } from "./loopbackPool.ts";
 
 const address = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt`;
 const otherAddress = `https://${"c".repeat(32)}.${"d".repeat(32)}.relay.supaterm.alt`;
@@ -129,8 +128,8 @@ it("updates direct candidates for the next dial without reopening the endpoint",
 });
 
 it("publishes each address's transport until its endpoint closes", async () => {
-  const reports = new Map<string, (via: TunnelVia | undefined) => void>();
-  const published: Array<[string, TunnelVia | undefined]> = [];
+  const reports = new Map<string, (via: RelayVia | undefined) => void>();
+  const published: Array<[string, RelayVia | undefined]> = [];
   const pool = createLoopbackRelayPool({
     limit: 4,
     open: async (identity, _relayUrl, _directUrls, report) => {

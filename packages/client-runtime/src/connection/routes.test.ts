@@ -291,8 +291,31 @@ describe("relay route advertisements", () => {
 
       expect(connectionRouteKind(saved)).toBe("relay");
       expect(connectionRouteLabel(saved)).toBe("Encrypted Relay");
-      expect(connectionRouteAddress(saved)).toBe(relayUrl ?? DEFAULT_PUBLIC_RELAY_URL);
+      const legacy = relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
+      expect(connectionRouteAddress(saved)).toBe(legacy);
       expect(routeHttpBaseUrl(saved)).toBe(relayEndpoint);
+
+      // A host on the new transport shows that relay, unless its doorway fell back.
+      const marked = {
+        ...saved,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            ...Option.getOrThrow(saved.profile),
+            iroh: { relayUrl: "https://iroh.example/" },
+          }),
+        ),
+      };
+      expect(
+        ([undefined, "iroh-relay", "iroh-direct", "relay", "direct"] as const).map((via) =>
+          connectionRouteAddress(marked, via),
+        ),
+      ).toEqual([
+        "https://iroh.example",
+        "https://iroh.example",
+        "https://iroh.example",
+        legacy,
+        legacy,
+      ]);
     },
   );
 

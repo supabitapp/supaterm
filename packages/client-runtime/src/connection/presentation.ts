@@ -1,10 +1,11 @@
 import type { ServerConfig } from "@supaterm/contracts";
+import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Option from "effect/Option";
 
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
-import type { ConnectionCatalogEntry } from "./catalog.ts";
+import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
 import {
   connectionRouteAddress,
@@ -209,6 +210,8 @@ export function environmentConnectionAddress(
     readonly entry: ConnectionCatalogEntry;
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectedTarget?: ConnectionTarget | null;
+    /** The path of a relay route's doorway, which says which relay it is on. */
+    readonly relayVia?: (route: ConnectionRoute) => RelayVia | undefined;
   },
   resolve: M = mFallback,
 ): string | null {
@@ -219,7 +222,7 @@ export function environmentConnectionAddress(
     );
     if (route !== undefined) {
       const label = connectionRouteLabelText(route, resolve);
-      const address = connectionRouteAddress(route);
+      const address = connectionRouteAddress(route, input.relayVia?.(route));
       return address === null ? label : `${label} · ${address}`;
     }
   }

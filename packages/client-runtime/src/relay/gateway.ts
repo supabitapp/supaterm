@@ -1,4 +1,5 @@
 import { DEFAULT_PUBLIC_RELAY_URL, type IrohRoute } from "@supaterm/contracts";
+import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -6,7 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { ConnectionTransientError } from "../connection/model.ts";
 
-export type RelayTransport = "relay" | "direct";
+export type RelayTransport = RelayVia;
 
 export interface RelayClientEndpoint {
   /**

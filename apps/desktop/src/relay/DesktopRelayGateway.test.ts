@@ -246,7 +246,7 @@ it.effect("dials a host known to speak the new transport through the helper firs
     });
     expect(openLoopbackRelay).not.toHaveBeenCalled();
     dial.mock.calls[0]![1]!("direct");
-    expect(changes.at(-1)).toEqual({ address: address.slice(0, -1), via: "direct" });
+    expect(changes.at(-1)).toEqual({ address: address.slice(0, -1), via: "iroh-direct" });
   }).pipe(Effect.provide(layer));
 });
 

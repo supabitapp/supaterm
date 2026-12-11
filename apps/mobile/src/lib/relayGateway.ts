@@ -4,10 +4,10 @@ import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
 import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import { relayStableLoopbackPort } from "@supaterm/shared/iroh/protocol";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
-import { directTunnelUrls } from "@supaterm/shared/relay/tunnel";
+import { directTunnelUrls, type TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { irohClient } from "./irohClient";
 
-type Report = (via: RelayGateway.RelayTransport | undefined) => void;
+type Report = (via: TunnelVia | undefined) => void;
 
 const answers = answersDescriptor((input, init) => globalThis.fetch(input, init));
 
@@ -18,7 +18,7 @@ export const layer = RelayGateway.layer({
     const { default: NativeRelay } = await import("../../modules/supaterm-relay-tunnel");
     const identity = canonicalRelayAddress(address);
     const watchLegacy = (onVia: Report) => {
-      let via: RelayGateway.RelayTransport | undefined;
+      let via: TunnelVia | undefined;
       return NativeRelay.addListener("onStatus", (status) => {
         if (canonicalRelayAddress(status.hostAddress) !== identity || status.via === via) return;
         via = status.via;

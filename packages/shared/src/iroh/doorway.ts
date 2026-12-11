@@ -1,4 +1,4 @@
-import type { LoopbackRelay } from "../relay/loopbackPool.ts";
+import type { LoopbackRelay, RelayVia } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import { openPreferringIroh } from "./chooser.ts";
 import type { IrohDoorway } from "./dial.ts";
@@ -12,6 +12,9 @@ interface Door extends LoopbackRelay {
   via: TunnelVia | undefined;
 }
 
+const pathOf = (door: Door): RelayVia | undefined =>
+  door.via === undefined || door.transport === "legacy" ? door.via : `iroh-${door.via}`;
+
 /**
  * A doorway outlives many connections, so each choice of transport serves one:
  * `refresh` chooses again before every later connection. A choice made while the
@@ -21,7 +24,8 @@ export async function openPreferredDoorway(input: {
   readonly iroh: (report: Report) => Promise<IrohDoorway>;
   readonly legacy: (report: Report) => Promise<LoopbackRelay>;
   readonly answers: (origin: string) => Promise<boolean>;
-  readonly report: Report;
+  /** Hears the path of the doorway in use, which names its transport. */
+  readonly report: (via: RelayVia | undefined) => void;
 }) {
   let current: Door | undefined;
   let choosing: Promise<void> | undefined;
@@ -36,7 +40,7 @@ export async function openPreferredDoorway(input: {
       if (door === undefined) early = via;
       else {
         door.via = via;
-        if (current === door) input.report(via);
+        if (current === door) input.report(pathOf(door));
       }
     });
     let closing: Promise<void> | undefined;
@@ -66,7 +70,7 @@ export async function openPreferredDoorway(input: {
       current = next;
       origin = next.origin;
       unused = true;
-      input.report(next.via);
+      input.report(pathOf(next));
       if (closed) await next.close();
     } catch (error) {
       await previous?.close().catch(() => {});

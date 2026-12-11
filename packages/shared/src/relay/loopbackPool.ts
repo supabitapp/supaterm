@@ -12,6 +12,9 @@ export interface LoopbackRelay {
   readonly refresh?: () => Promise<void>;
 }
 
+/** The path a doorway is on. The unprefixed pair is the legacy transport's and goes when it does. */
+export type RelayVia = TunnelVia | `iroh-${TunnelVia}`;
+
 export interface LoopbackRelayOptions {
   /** How the host is reached on the new transport. Only set for a host known to speak it. */
   readonly iroh?: IrohRoute | undefined;
@@ -30,7 +33,7 @@ interface Endpoint {
   readonly owners: Map<string, Lease>;
   directUrls: ReadonlyArray<string>;
   iroh: IrohRoute | undefined;
-  via: TunnelVia | undefined;
+  via: RelayVia | undefined;
   closing?: Promise<void>;
 }
 
@@ -39,15 +42,15 @@ export function createLoopbackRelayPool(input: {
     address: string,
     relayUrl: string,
     directUrls: () => ReadonlyArray<string>,
-    report: (via: TunnelVia | undefined) => void,
+    report: (via: RelayVia | undefined) => void,
     iroh: () => IrohRoute | undefined,
   ) => Promise<LoopbackRelay>;
   readonly limit: number;
-  readonly onVia?: (address: string, via: TunnelVia | undefined) => void;
+  readonly onVia?: (address: string, via: RelayVia | undefined) => void;
 }) {
   const endpoints = new Map<string, Endpoint>();
   const closing = new Set<Promise<void>>();
-  const published = new Map<string, TunnelVia>();
+  const published = new Map<string, RelayVia>();
   let disposed = false;
   const canonical = (address: string) => {
     const identity = canonicalRelayAddress(address);

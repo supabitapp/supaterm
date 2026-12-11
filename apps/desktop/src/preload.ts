@@ -32,7 +32,14 @@ if (clientPlatform === "darwin") {
 function isRelayViaChange(value: unknown): value is DesktopRelayViaChange {
   if (typeof value !== "object" || value === null) return false;
   const { address, via } = value as { address?: unknown; via?: unknown };
-  return typeof address === "string" && (via === null || via === "relay" || via === "direct");
+  return (
+    typeof address === "string" &&
+    (via === null ||
+      via === "relay" ||
+      via === "direct" ||
+      via === "iroh-relay" ||
+      via === "iroh-direct")
+  );
 }
 
 const syncHtmlFullscreen = () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { RelayVia } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import { openPreferredDoorway } from "./doorway.ts";
 
@@ -11,7 +12,7 @@ function harness(initial: { readonly irohAnswers: boolean; readonly irohOpens?: 
   const opened: Array<string> = [];
   const closed: Array<string> = [];
   const checked: Array<string> = [];
-  const shown: Array<TunnelVia | undefined> = [];
+  const shown: Array<RelayVia | undefined> = [];
   const reporters = new Map<string, (via: TunnelVia | undefined) => void>();
   const opener =
     (transport: "iroh" | "legacy") => async (report: (via: TunnelVia | undefined) => void) => {
@@ -139,7 +140,7 @@ describe("openPreferredDoorway", () => {
     await refreshing;
     reporters.get("legacy-1")!("direct");
     reporters.get("iroh-2")!("direct");
-    expect(shown).toEqual([undefined, "relay", undefined, "direct"]);
+    expect(shown).toEqual([undefined, "relay", undefined, "iroh-direct"]);
   });
 
   it("chooses once for connections that start together, and closes what it chose", async () => {
