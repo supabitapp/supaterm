@@ -5,6 +5,7 @@ mode="${1:-check}"
 case "$mode" in apply | check) ;; *) echo "usage: converge.sh [apply|check]" >&2; exit 2 ;; esac
 instance="${IROH_INSTANCE:-iroh.supaterm.com}"
 box="$(cd "$(dirname "$0")/../box" && pwd)"
+export COPYFILE_DISABLE=1
 keys="$(mktemp -d)"
 trap 'rm -rf "$keys"' EXIT
 

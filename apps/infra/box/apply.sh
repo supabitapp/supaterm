@@ -11,7 +11,6 @@ iroh_binary_sha256=7faa5928087ea7e4502f5ac68ef2927cc3e572d2495741d5109c43f4181fb
 iroh_binary=/usr/local/bin/iroh-relay
 relay_unit=iroh-relay.service
 relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$relay_unit")
-sysctl_file=/etc/sysctl.d/90-bbr.conf
 nft_file=/etc/sysconfig/nftables.conf
 state_dir=/var/lib/iroh-converge
 nft_loaded=$state_dir/nftables-loaded
@@ -22,6 +21,8 @@ packages=(nftables dnf-automatic)
 services=("$relay_unit" nftables.service dnf-automatic.timer)
 
 mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
+mapfile -t sysctl_files < <(printf '/%s\n' "${managed[@]}" | grep '^/etc/sysctl.d/')
+mapfile -t modules < <(cat "$files"/etc/modules-load.d/*.conf)
 drift=0
 
 differs() {
@@ -35,7 +36,7 @@ sha() {
 }
 
 ensure_swap() {
-  swapon --show=NAME --noheadings | grep -qx "$swapfile" && return
+  swapon --show=NAME --noheadings | grep -qxF "$swapfile" && return
   differs "$swapfile not active" || return 0
   if [ ! -f "$swapfile" ]; then
     dd if=/dev/zero of="$swapfile.converge" bs=1M count="$swapfile_mib" status=none
@@ -92,7 +93,7 @@ record_manifest() {
 prune_dropped() {
   local rel
   while read -r rel; do
-    printf '%s\n' "${managed[@]}" | grep -qx "$rel" && continue
+    printf '%s\n' "${managed[@]}" | grep -qxF "$rel" && continue
     [ -e "/$rel" ] || continue
     differs "/$rel (no longer declared)" || continue
     rm -f "/$rel"
@@ -107,7 +108,17 @@ relay_stale() {
   local started
   started="$(systemctl show -p ActiveEnterTimestamp --timestamp=us+utc --value "$relay_unit")"
   [ -n "$started" ] || return 0
-  [ -n "$(find "${relay_inputs[@]}" -newermt "$started")" ]
+  local newer
+  newer="$(find "${relay_inputs[@]}" -newermt "$started")" || return 0
+  [ -n "$newer" ]
+}
+
+modules_stale() {
+  local module
+  for module in "${modules[@]}"; do
+    [ -d "/sys/module/$module" ] || return 0
+  done
+  return 1
 }
 
 sysctl_stale() {
@@ -115,8 +126,8 @@ sysctl_stale() {
   while IFS='=' read -r key value; do
     key="$(echo "$key" | xargs)"
     [ -z "$key" ] || [ "${key:0:1}" = "#" ] && continue
-    [ "$(sysctl -n "$key")" = "$(echo "$value" | xargs)" ] || return 0
-  done <"$sysctl_file"
+    [ "$(sysctl -n "$key" 2>/dev/null)" = "$(echo "$value" | xargs)" ] || return 0
+  done < <(cat "${sysctl_files[@]}" 2>/dev/null)
   return 1
 }
 
@@ -178,8 +189,9 @@ converge_binary
 [ -f "$manifest" ] && prune_dropped
 activate_if_stale "systemd units" units_stale systemctl daemon-reload
 activate_if_stale "$relay_unit config" relay_stale systemctl restart "$relay_unit"
-activate_if_stale "$sysctl_file" sysctl_stale sysctl -q -p "$sysctl_file"
+activate_if_stale "kernel modules" modules_stale modprobe -a "${modules[@]}"
 activate_if_stale "$nft_file" nft_stale load_nft
+activate_if_stale "sysctl settings" sysctl_stale sysctl -q -p "${sysctl_files[@]}"
 ensure_services
 ensure_relay_answers
 record_manifest "${managed[@]}"

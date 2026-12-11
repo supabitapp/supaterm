@@ -49,10 +49,11 @@ const irohStaticIp = new aws.lightsail.StaticIp(
   { protect: true },
 );
 
-const irohStaticIpAttachment = new aws.lightsail.StaticIpAttachment("iroh", {
-  staticIpName: irohStaticIp.name,
-  instanceName: iroh.name,
-});
+const irohStaticIpAttachment = new aws.lightsail.StaticIpAttachment(
+  "iroh",
+  { staticIpName: irohStaticIp.name, instanceName: iroh.name },
+  { retainOnDelete: true },
+);
 
 const irohPorts = new aws.lightsail.InstancePublicPorts(
   "iroh",
