@@ -25,45 +25,50 @@ const USED = hex(
 );
 
 function relay(limits: { readonly writes?: boolean; readonly reads?: boolean } = {}) {
-  const records = new Map<string, PkarrRecord>();
-  const alarms = new Map<string, number>();
-  const recordFor = (name: string) => {
-    let record = records.get(name);
-    if (record === undefined) {
-      const values = new Map<string, unknown>();
-      record = new PkarrRecord({
-        storage: {
-          get: async (key) => values.get(key),
-          put: async (key, value) => void values.set(key, value),
-          deleteAll: async () => values.clear(),
-          setAlarm: async (time) => void alarms.set(name, time),
-        },
-      });
-      records.set(name, record);
-    }
-    return record;
-  };
-  const env = {
-    RECORDS: {
-      idFromName: (name: string) => name,
-      get: (name: unknown) => recordFor(name as string),
+  const values = new Map<string, Uint8Array<ArrayBuffer>>();
+  let alarm: number | undefined;
+  const record = new PkarrRecord({
+    storage: {
+      get: async (key) => values.get(key),
+      put: async (key, value) => void values.set(key, value),
+      deleteAll: async () => values.clear(),
+      setAlarm: async (time) => void (alarm = time),
     },
-    WRITES: { limit: async () => ({ success: limits.writes ?? true }) },
-    READS: { limit: async () => ({ success: limits.reads ?? true }) },
+  });
+  const limited: Array<string> = [];
+  const limiter = (allowed: boolean | undefined) => ({
+    limit: async ({ key }: { key: string }) => {
+      limited.push(key);
+      return { success: allowed ?? true };
+    },
+  });
+  const env = {
+    RECORDS: { getByName: () => record },
+    WRITES: limiter(limits.writes),
+    READS: limiter(limits.reads),
   };
-  const call = (method: string, name: string, body?: Uint8Array<ArrayBuffer>) =>
+  const call = (
+    method: string,
+    name: string,
+    body?: Uint8Array<ArrayBuffer>,
+    length: number | null = body?.length ?? null,
+  ) =>
     pkarr.fetch(
-      new Request(
-        `https://pkarr.supaterm.com/pkarr/${name}`,
-        body === undefined ? { method } : { method, body },
-      ),
+      new Request(`https://pkarr.supaterm.com/pkarr/${name}`, {
+        method,
+        headers: {
+          "cf-connecting-ip": "203.0.113.7",
+          ...(length === null ? {} : { "content-length": String(length) }),
+        },
+        ...(body === undefined ? {} : { body }),
+      }),
       env,
     );
   const read = async () => {
     const response = await call("GET", NAME);
     return response.ok ? new Uint8Array(await response.arrayBuffer()) : response.status;
   };
-  return { call, read, alarms, expire: () => recordFor(NAME).alarm() };
+  return { call, read, limited, alarm: () => alarm, expire: () => record.alarm() };
 }
 
 describe("pkarr relay", () => {
@@ -74,12 +79,12 @@ describe("pkarr relay", () => {
     expect(await read()).toEqual(WAITING);
   });
 
-  it("keeps the newer record when an older one arrives later", async () => {
+  it("replaces a record with a newer one and keeps it when an older one arrives later", async () => {
     const { call, read } = relay();
-    await call("PUT", NAME, USED);
-    expect((await call("PUT", NAME, WAITING)).status).toBe(204);
-    expect(await read()).toEqual(USED);
     await call("PUT", NAME, WAITING);
+    expect((await call("PUT", NAME, USED)).status).toBe(204);
+    expect(await read()).toEqual(USED);
+    expect((await call("PUT", NAME, WAITING)).status).toBe(204);
     expect(await read()).toEqual(USED);
   });
 
@@ -102,21 +107,28 @@ describe("pkarr relay", () => {
     expect((await relay().call("GET", name)).status).toBe(status);
   });
 
-  it("refuses a payload larger than any record", async () => {
+  it("reads no body larger than any record, or of unknown length", async () => {
     const { call } = relay();
     expect((await call("PUT", NAME, new Uint8Array(1073))).status).toBe(413);
+    expect((await call("PUT", NAME, WAITING, 100_000_000)).status).toBe(413);
+    expect((await call("PUT", NAME, WAITING, null)).status).toBe(411);
   });
 
-  it("answers 429 to a client over its limit", async () => {
-    expect((await relay({ writes: false }).call("PUT", NAME, WAITING)).status).toBe(429);
-    expect((await relay({ reads: false }).call("GET", NAME)).status).toBe(429);
+  it("limits each client by its address", async () => {
+    const writer = relay({ writes: false });
+    expect((await writer.call("PUT", NAME, WAITING)).status).toBe(429);
+    const reader = relay({ reads: false });
+    expect((await reader.call("GET", NAME)).status).toBe(429);
+    expect([...writer.limited, ...reader.limited]).toEqual(["203.0.113.7", "203.0.113.7"]);
   });
 
   it("forgets a record an hour after its last write", async () => {
-    using _now = vi.spyOn(Date, "now").mockReturnValue(0);
-    const { call, read, alarms, expire } = relay();
+    using now = vi.spyOn(Date, "now").mockReturnValue(0);
+    const { call, read, alarm, expire } = relay();
     await call("PUT", NAME, WAITING);
-    expect(alarms.get(NAME)).toBe(60 * 60 * 1000);
+    now.mockReturnValue(5_000);
+    await call("PUT", NAME, USED);
+    expect(alarm()).toBe(5_000 + 60 * 60 * 1000);
     await expire();
     expect(await read()).toBe(404);
   });

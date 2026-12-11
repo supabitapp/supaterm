@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# Keyed by ref so a skipped dispatch from another ref cannot replace a pending main deploy.
+# A re-run keeps its original commit, so redeploy by dispatching from main.
 concurrency:
-  group: pkarr-deploy
+  group: pkarr-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
