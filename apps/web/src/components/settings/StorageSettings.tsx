@@ -309,8 +309,6 @@ function lastRunSummary(
   return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
 }
 
-const lastPathSegment = (path: string) => path.split(/[\\/]/).findLast(Boolean) ?? path;
-
 function CleanupResults({
   reports,
 }: {
@@ -371,7 +369,7 @@ function CleanupResults({
                     : entry.kind === "logs"
                       ? gt`Rotated logs`
                       : gt`Browser artifacts`;
-                const project = entry.projectPath && lastPathSegment(entry.projectPath);
+                const project = entry.projectPath?.split(/[\\/]/).findLast(Boolean);
                 const context = [project, entry.threadTitle, showMachine ? label : null].filter(
                   Boolean,
                 );
