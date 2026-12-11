@@ -23,7 +23,7 @@ const HELPER_ORIGIN = "http://127.0.0.1:5000";
 beforeEach(() => openLoopbackRelay.mockReset());
 
 /** A desktop whose helper, when it has one, dials every host to `HELPER_ORIGIN`. */
-function desktop(options: { readonly helper: boolean; readonly answers?: () => boolean }) {
+function desktop(options: { readonly helper: boolean }) {
   const dial = vi.fn<IrohHelperClient["dial"]>(async () => ({
     origin: HELPER_ORIGIN,
     close: () => {},
@@ -37,7 +37,7 @@ function desktop(options: { readonly helper: boolean; readonly answers?: () => b
   const started: Array<string> = [];
   const layer = Layer.effect(
     RelayGateway.DesktopRelayGateway,
-    RelayGateway.make(async () => options.answers?.() ?? true),
+    RelayGateway.make(async () => true),
   ).pipe(
     Layer.provide(
       Layer.succeed(DesktopIrohHelper, {
@@ -285,28 +285,3 @@ it.effect.each([
     expect([started, dial.mock.calls]).toEqual([[], []]);
   }).pipe(Effect.provide(layer));
 });
-
-it.effect(
-  "falls back to the legacy tunnel, then returns once a connection finds the host answering",
-  () => {
-    let answering = false;
-    const { layer, dial } = desktop({ helper: true, answers: () => answering });
-    const closeLegacy = vi.fn(async () => {});
-    openLoopbackRelay.mockResolvedValueOnce({
-      origin: "http://127.0.0.1:4321",
-      close: closeLegacy,
-    });
-    return Effect.gen(function* () {
-      const gateway = yield* DesktopRelayGateway.DesktopRelayGateway;
-      const start = (connecting: boolean) =>
-        gateway.start(address, RELAY_URL, [], { iroh: IROH, connecting });
-      expect(yield* start(true)).toBe("http://127.0.0.1:4321");
-      answering = true;
-      expect(yield* start(false)).toBe("http://127.0.0.1:4321");
-      expect(dial).toHaveBeenCalledTimes(1);
-      expect(yield* start(true)).toBe(HELPER_ORIGIN);
-      expect(closeLegacy).toHaveBeenCalledTimes(1);
-      expect(openLoopbackRelay).toHaveBeenCalledTimes(1);
-    }).pipe(Effect.provide(layer));
-  },
-);

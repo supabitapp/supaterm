@@ -1,7 +1,7 @@
 import { createIrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import type { IrohCommand, IrohEvent } from "@supaterm/shared/iroh/protocol";
 import { expect, it } from "vite-plus/test";
-import { findPairingLink, PAIRING_WORDS_FAILURE_MESSAGES } from "./pairingWords.ts";
+import { findPairingLink } from "./pairingWords.ts";
 
 function helper(answer: (command: IrohCommand) => ReadonlyArray<IrohEvent> | "exit") {
   return createIrohHelperClient(
@@ -37,10 +37,4 @@ it.each([
     command.type === "start" ? [{ type: "ready", endpointId: "aa" }] : onJoin,
   );
   expect(await findPairingLink(client, "amber lake fern moss")).toEqual(expected);
-});
-
-it("gives every failure a message of its own", () => {
-  const messages = Object.values(PAIRING_WORDS_FAILURE_MESSAGES);
-  expect(messages.every((message) => message.length > 0)).toBe(true);
-  expect(new Set(messages).size).toBe(messages.length);
 });

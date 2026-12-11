@@ -149,6 +149,22 @@ const withDescriptorServer = <A, E, R>(
     (server) => Effect.sync(() => server.close()),
   );
 
+const exitedProcess = (stdout: string, code = 0) =>
+  ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) }),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    unref: Effect.succeed(Effect.void),
+    stdin: Sink.drain,
+    stdout: Stream.make(new TextEncoder().encode(stdout)),
+    stderr: Stream.empty,
+    all: Stream.empty,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+  });
+
 describe("supaterm pair", () => {
   it.effect("publishes an IPv6-only server through Tailscale Serve when pairing", () =>
     withDescriptorServer(
@@ -168,25 +184,7 @@ describe("supaterm pair", () => {
                 expect(descriptor).toEqual(testDescriptor);
                 serving = true;
               }
-              return ChildProcessSpawner.makeHandle({
-                pid: ChildProcessSpawner.ProcessId(1),
-                exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-                exitStatus: Effect.succeed({
-                  _tag: "Exited",
-                  code: ChildProcessSpawner.ExitCode(0),
-                }),
-                isRunning: Effect.succeed(false),
-                kill: () => Effect.void,
-                unref: Effect.succeed(Effect.void),
-                stdin: Sink.drain,
-                stdout: Stream.make(
-                  new TextEncoder().encode('{"Self":{"DNSName":"pair-test.tail.ts.net."}}'),
-                ),
-                stderr: Stream.empty,
-                all: Stream.empty,
-                getInputFd: () => Sink.drain,
-                getOutputFd: () => Stream.empty,
-              });
+              return exitedProcess('{"Self":{"DNSName":"pair-test.tail.ts.net."}}');
             }),
           );
 
@@ -369,30 +367,8 @@ describe("supaterm pair", () => {
                       })
                     : "";
               return Effect.succeed(
-                ChildProcessSpawner.makeHandle({
-                  pid: ChildProcessSpawner.ProcessId(1),
-                  // A recorded takeover fails fast instead of waiting out the HTTPS retries.
-                  exitCode: Effect.succeed(
-                    ChildProcessSpawner.ExitCode(
-                      args[0] === "serve" && args[1] !== "status" ? 1 : 0,
-                    ),
-                  ),
-                  exitStatus: Effect.succeed({
-                    _tag: "Exited",
-                    code: ChildProcessSpawner.ExitCode(
-                      args[0] === "serve" && args[1] !== "status" ? 1 : 0,
-                    ),
-                  }),
-                  isRunning: Effect.succeed(false),
-                  kill: () => Effect.void,
-                  unref: Effect.succeed(Effect.void),
-                  stdin: Sink.drain,
-                  stdout: Stream.make(new TextEncoder().encode(stdout)),
-                  stderr: Stream.empty,
-                  all: Stream.empty,
-                  getInputFd: () => Sink.drain,
-                  getOutputFd: () => Stream.empty,
-                }),
+                // A recorded takeover fails fast instead of waiting out the HTTPS retries.
+                exitedProcess(stdout, args[0] === "serve" && args[1] !== "status" ? 1 : 0),
               );
             });
 
@@ -736,25 +712,7 @@ describe("supaterm pair", () => {
             args[0] === "status"
               ? `{"Self":{"DNSName":"pair-test.invalid.","CapMap":{"funnel":null}}}`
               : "";
-          return Effect.succeed(
-            ChildProcessSpawner.makeHandle({
-              pid: ChildProcessSpawner.ProcessId(1),
-              exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1)),
-              exitStatus: Effect.succeed({
-                _tag: "Exited",
-                code: ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1),
-              }),
-              isRunning: Effect.succeed(false),
-              kill: () => Effect.void,
-              unref: Effect.succeed(Effect.void),
-              stdin: Sink.drain,
-              stdout: Stream.make(new TextEncoder().encode(stdout)),
-              stderr: Stream.empty,
-              all: Stream.empty,
-              getInputFd: () => Sink.drain,
-              getOutputFd: () => Stream.empty,
-            }),
-          );
+          return Effect.succeed(exitedProcess(stdout, args[0] === "status" ? 0 : 1));
         });
 
         const error = yield* provideCliTestLayers(

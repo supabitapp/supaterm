@@ -3,7 +3,7 @@ import { irohJoinFailureOf, type IrohHelperClient } from "@supaterm/shared/iroh/
 import type { IrohJoinFailure } from "@supaterm/shared/iroh/protocol";
 import { msg } from "gt-i18n";
 
-export type PairingWordsFailure = IrohJoinFailure | "unavailable";
+type PairingWordsFailure = IrohJoinFailure | "unavailable";
 
 export const PAIRING_WORDS_FAILURE_MESSAGES: Record<PairingWordsFailure, string> = {
   "invalid-words": msg("Those are not pairing words. Check each word and try again."),
@@ -20,20 +20,13 @@ export const PAIRING_WORDS_FAILURE_MESSAGES: Record<PairingWordsFailure, string>
   unavailable: msg("This app could not pair with words. Use a pairing link instead."),
 };
 
-export type PairingWordsJoin =
-  | { readonly _tag: "Joined"; readonly pairingUrl: string }
-  | { readonly _tag: "Failed"; readonly reason: PairingWordsFailure };
-
 /** Finds the host showing `words` and returns the pairing link they unlock. */
-export async function findPairingLink(
-  client: IrohHelperClient,
-  words: string,
-): Promise<PairingWordsJoin> {
+export async function findPairingLink(client: IrohHelperClient, words: string) {
   try {
     await client.start(DEFAULT_IROH_RELAY_URL);
     const joining = client.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
-    return { _tag: "Joined", pairingUrl: await joining.payload };
+    return { _tag: "Joined", pairingUrl: await joining.payload } as const;
   } catch (cause) {
-    return { _tag: "Failed", reason: irohJoinFailureOf(cause) };
+    return { _tag: "Failed", reason: irohJoinFailureOf(cause) } as const;
   }
 }

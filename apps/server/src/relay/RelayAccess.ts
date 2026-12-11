@@ -5,6 +5,7 @@ import {
   RelayPreparationError,
   type RelayConnectionInfo,
   type RelayHostStatus,
+  type ServerIrohEndpoints,
   type ServerSettings,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
@@ -30,11 +31,6 @@ const isRelayPreparationError = Schema.is(RelayPreparationError);
 
 export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrl: string };
 
-export interface IrohEndpoints {
-  readonly address: string;
-  readonly addrs: ReadonlyArray<string>;
-}
-
 const withoutIroh = ({ irohRelayUrl: _iroh, ...status }: RelayHostStatus): RelayHostStatus =>
   status;
 
@@ -51,8 +47,8 @@ export class RelayAccess extends Context.Service<
       Pick<RelayHostStatus, "relayEndpoint" | "relayUrl" | "irohRelayUrl">
     >;
     /** Addresses a paired client may try directly, once the host answers on the new transport. */
-    readonly irohEndpoints: Stream.Stream<IrohEndpoints | null>;
-    readonly irohEndpoint: Effect.Effect<IrohEndpoints | null>;
+    readonly irohEndpoints: Stream.Stream<ServerIrohEndpoints | null>;
+    readonly irohEndpoint: Effect.Effect<ServerIrohEndpoints | null>;
   }
 >()("supaterm/relay/RelayAccess") {}
 
@@ -66,7 +62,7 @@ const make = Effect.gen(function* () {
   const relayAllowed = ManagedLimits.allowsRelay(policy);
   const isEnabled = (value: ServerSettings) => relayAllowed && value.publicRelayEnabled;
   const status = yield* SubscriptionRef.make<RelayHostStatus>({ state: "off" });
-  const irohEndpoints = yield* SubscriptionRef.make<IrohEndpoints | null>(null);
+  const irohEndpoints = yield* SubscriptionRef.make<ServerIrohEndpoints | null>(null);
   const irohState = yield* SubscriptionRef.make<"off" | "starting" | "up" | "down">("off");
   const lock = yield* Semaphore.make(1);
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
@@ -294,7 +290,7 @@ const make = Effect.gen(function* () {
       Effect.map((value) => relayAdvertisementFrom(value) ?? {}),
     ),
     irohEndpoints: SubscriptionRef.changes(irohEndpoints).pipe(
-      Stream.changesWith<IrohEndpoints | null>(Equal.equals),
+      Stream.changesWith<ServerIrohEndpoints | null>(Equal.equals),
     ),
     irohEndpoint: SubscriptionRef.get(irohEndpoints),
   });

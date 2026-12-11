@@ -285,7 +285,6 @@ export function AddEnvironmentDialog({
             ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Failed to add backend.`,
         );
-        return;
       }
       setIsAddingSavedBackend(false);
       return;

@@ -252,6 +252,14 @@ describe("connection routes", () => {
 
 const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
 const relayAdvertisement = { relayEndpoint, relayUrl: "wss://relay.example.test" };
+const environment = {
+  environmentId,
+  label: "Test",
+  platform: { os: "linux", arch: "x64" } as const,
+  serverVersion: "test",
+  orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+  capabilities: {},
+};
 const active = route("http://192.168.1.20:4389/");
 const baseEntry = { ...active, enabled: true };
 const learnRelay = (overrides: Partial<Parameters<typeof mergeLearnedRoutes>[0]> = {}) =>
@@ -405,14 +413,6 @@ describe("relay route advertisements", () => {
   });
 
   it("treats missing relay fields as withdrawn and partial fields as unknown", () => {
-    const environment = {
-      environmentId,
-      label: "Test",
-      platform: { os: "linux", arch: "x64" } as const,
-      serverVersion: "test",
-      orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-      capabilities: {},
-    };
     expect(advertisedConnectionRoutes({ environment }).relayAdvertisement).toBeNull();
     expect(
       advertisedConnectionRoutes({ environment: { ...environment, ...relayAdvertisement } })
@@ -596,14 +596,6 @@ describe("direct tunnel candidates", () => {
   });
 
   it("reads an omitted tunnel advertisement as none", () => {
-    const environment = {
-      environmentId,
-      label: "Test",
-      platform: { os: "linux", arch: "x64" } as const,
-      serverVersion: "test",
-      orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-      capabilities: {},
-    };
     expect(advertisedConnectionRoutes({ environment }).tunnelEndpoints).toBeNull();
     expect(
       advertisedConnectionRoutes({ environment, tunnelEndpoints: { address: relayEndpoint, urls } })
@@ -734,14 +726,6 @@ describe("new transport marker", () => {
   });
 
   it("reads the marker and the direct addresses out of a server config", () => {
-    const environment = {
-      environmentId,
-      label: "Test",
-      platform: { os: "linux", arch: "x64" } as const,
-      serverVersion: "test",
-      orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-      capabilities: {},
-    };
     const irohEndpoints = { address: relayEndpoint, addrs };
     expect(
       advertisedConnectionRoutes({ environment: { ...environment, ...speaksIroh }, irohEndpoints }),

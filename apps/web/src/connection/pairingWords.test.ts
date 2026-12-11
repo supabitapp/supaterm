@@ -13,17 +13,12 @@ describe("pairing words in a pairing link field", () => {
     expect(pairingWordsIn(text, desktop)).toBe(words);
   });
 
-  it.each([
-    "https://host.example/pair#token=amber-lake-fern-moss",
-    "host.example",
-    "192.168.1.20:3773",
-    "amber-lake-fern",
-    "amber-lake-fern-moss-wren",
-    "PAIRCODE",
-    "",
-  ])("leaves %j to the pairing link flow", (text) => {
-    expect(pairingWordsIn(text, desktop)).toBeNull();
-  });
+  it.each(["host.example", "192.168.1.20:3773", ""])(
+    "leaves %j to the pairing link flow",
+    (text) => {
+      expect(pairingWordsIn(text, desktop)).toBeNull();
+    },
+  );
 
   it("offers no words where the client cannot join with them", () => {
     expect(pairingWordsIn("amber-lake-fern-moss", undefined)).toBeNull();

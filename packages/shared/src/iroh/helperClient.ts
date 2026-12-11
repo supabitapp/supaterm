@@ -53,7 +53,6 @@ export interface IrohHostHandlers {
 
 export interface IrohOffer {
   readonly words: string;
-  readonly expiresInMs: number;
   readonly outcome: Promise<IrohOfferOutcome>;
   readonly cancel: () => void;
 }
@@ -165,7 +164,6 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         const offer = offers.get(event.id);
         offer?.words.resolve({
           words: event.words,
-          expiresInMs: event.expiresInMs,
           outcome: offer.outcome.promise,
           cancel: () => {
             if (!exited && offers.has(event.id))
@@ -234,12 +232,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
 
   const call = <T>(register: (pending: Pending<T>) => void, command: IrohCommand): Promise<T> =>
     new Promise<T>((resolve, reject) => {
-      try {
-        register({ resolve, reject });
-        send(command);
-      } catch (error) {
-        reject(error instanceof Error ? error : new IrohHelperError({ detail: String(error) }));
-      }
+      register({ resolve, reject });
+      send(command);
     });
 
   return {

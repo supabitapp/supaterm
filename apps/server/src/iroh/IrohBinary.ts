@@ -30,9 +30,7 @@ const make = Effect.gen(function* () {
   const environment = yield* HostProcess.Environment;
   const name = platform === "win32" ? "supaterm-iroh.exe" : "supaterm-iroh";
   const key = platformKey(platform, architecture);
-  const overrides = [environment.SUPATERM_IROH_PATH].filter((candidate): candidate is string =>
-    Boolean(candidate),
-  );
+  const override = environment.SUPATERM_IROH_PATH;
   const bundled =
     key === undefined
       ? []
@@ -46,7 +44,7 @@ const make = Effect.gen(function* () {
           path.resolve(import.meta.dirname, "../../../../native/iroh/target/release", name),
           path.resolve(import.meta.dirname, "../../../native/iroh/target/release", name),
         ];
-  const candidates = [...overrides, ...bundled];
+  const candidates = [...(override ? [override] : []), ...bundled];
 
   const isExecutableFile = (candidate: string) =>
     fileSystem

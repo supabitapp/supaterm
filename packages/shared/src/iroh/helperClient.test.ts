@@ -81,7 +81,7 @@ describe("createIrohHelperClient", () => {
     const offering = client.offer({ payload: "link", lookupUrl: "https://lookup.example/pkarr" });
     emit({ type: "pair.words", id: "id-1", words: "a-b-c-d", expiresInMs: 300_000 });
     const offer = await offering;
-    expect([offer.words, offer.expiresInMs]).toEqual(["a-b-c-d", 300_000]);
+    expect(offer.words).toBe("a-b-c-d");
     offer.cancel();
     emit({ type: "pair.done", id: "id-1", outcome: "cancelled" });
     expect(await offer.outcome).toBe("cancelled");

@@ -580,6 +580,9 @@ function learnAdvertisedRoutes(
   return next;
 }
 
+const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 function withDirectTunnelUrls(
   route: ConnectionRoute,
   tunnelEndpoints: ServerTunnelEndpoints | null,
@@ -593,9 +596,7 @@ function withDirectTunnelUrls(
       ? tunnelEndpoints.urls
       : [];
   const saved = profile.directTunnelUrls ?? [];
-  if (saved.length === urls.length && saved.every((url, index) => url === urls[index])) {
-    return route;
-  }
+  if (sameList(saved, urls)) return route;
   const { directTunnelUrls: _previous, ...fields } = profile;
   return {
     target: route.target,
@@ -607,9 +608,6 @@ function withDirectTunnelUrls(
     ),
   };
 }
-
-const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
 
 /**
  * The connected host is the authority on whether its relay routes speak the new

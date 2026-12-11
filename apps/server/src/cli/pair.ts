@@ -540,60 +540,29 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   );
 });
 
-const prepareRelay = Effect.fn("pair.prepareRelay")(function* (
+const askServer = Effect.fn("pair.askServer")(function* <A, E, R>(
   target: DiscoveredPairTarget,
   config: ServerConfig.ServerConfig["Service"],
+  session: {
+    readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+    readonly ttl: Duration.Duration;
+    readonly label: string;
+  },
+  ask: (
+    client: HttpApiClient.ForApi<typeof EnvironmentHttpApi>,
+    headers: { readonly authorization: string },
+  ) => Effect.Effect<A, E, R>,
 ) {
   return yield* Effect.gen(function* () {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const client = yield* HttpApiClient.make(EnvironmentHttpApi, { baseUrl: target.state.origin });
     return yield* Effect.acquireUseRelease(
-      auth.issueSession({
-        scopes: [AuthAccessWriteScope],
-        ttl: Duration.seconds(30),
-        label: "supaterm pair relay preparation",
-      }),
-      (session) => client.relay.prepare({ headers: { authorization: `Bearer ${session.token}` } }),
-      (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore),
+      auth.issueSession(session),
+      ({ token }) => ask(client, { authorization: `Bearer ${token}` }),
+      ({ sessionId }) => auth.revokeSession(sessionId).pipe(Effect.ignore),
     );
   }).pipe(
     Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
-  );
-});
-
-// The running server owns the host endpoint, so it publishes the words; this
-// process only asks. The asking session holds every scope it hands on.
-const requestPairingWords = Effect.fn("pair.requestPairingWords")(function* (input: {
-  readonly target: DiscoveredPairTarget;
-  readonly config: ServerConfig.ServerConfig["Service"];
-  readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
-  readonly label: Option.Option<string>;
-}) {
-  return yield* Effect.gen(function* () {
-    const auth = yield* EnvironmentAuth.EnvironmentAuth;
-    const client = yield* HttpApiClient.make(EnvironmentHttpApi, {
-      baseUrl: input.target.state.origin,
-    });
-    return yield* Effect.acquireUseRelease(
-      auth.issueSession({
-        scopes: [...new Set([AuthAccessWriteScope, ...input.scopes])],
-        ttl: Duration.seconds(60),
-        label: "supaterm pair words",
-      }),
-      (session) =>
-        client.relay.pairingWords({
-          headers: { authorization: `Bearer ${session.token}` },
-          payload: {
-            scopes: input.scopes,
-            label: Option.getOrElse(input.label, () => "supaterm pair"),
-          },
-        }),
-      (session) => auth.revokeSession(session.sessionId).pipe(Effect.ignore),
-    );
-  }).pipe(
-    Effect.provide(
-      EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(input.config))),
-    ),
   );
 });
 
@@ -666,12 +635,25 @@ export const pairCommand = Command.make("pair", {
             flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
           });
         }
-        const offered = yield* requestPairingWords({
+        // The running server owns the host endpoint, so it publishes the words; this
+        // process only asks. The asking session holds every scope it hands on.
+        const offered = yield* askServer(
           target,
           config,
-          scopes: flags.scopes,
-          label: flags.label,
-        }).pipe(
+          {
+            scopes: [...new Set([AuthAccessWriteScope, ...flags.scopes])],
+            ttl: Duration.seconds(60),
+            label: "supaterm pair words",
+          },
+          (client, headers) =>
+            client.relay.pairingWords({
+              headers,
+              payload: {
+                scopes: flags.scopes,
+                label: Option.getOrElse(flags.label, () => "supaterm pair"),
+              },
+            }),
+        ).pipe(
           Effect.catchTags({
             RelayPreparationError: (error) =>
               error.reason === "off"
@@ -694,7 +676,16 @@ export const pairCommand = Command.make("pair", {
       let irohRelayUrl: string | undefined;
       let pairingBaseUrl: string;
       if (useRelay) {
-        const prepared = yield* prepareRelay(target, config).pipe(
+        const prepared = yield* askServer(
+          target,
+          config,
+          {
+            scopes: [AuthAccessWriteScope],
+            ttl: Duration.seconds(30),
+            label: "supaterm pair relay preparation",
+          },
+          (client, headers) => client.relay.prepare({ headers }),
+        ).pipe(
           Effect.catchTags({
             RelayPreparationError: (error) =>
               error.reason === "off"

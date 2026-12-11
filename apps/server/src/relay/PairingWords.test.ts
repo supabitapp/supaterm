@@ -57,7 +57,6 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
                 offered.push(input);
                 return {
                   words: "violin-garden-tiger-lamp",
-                  expiresInMs: input.ttlMs,
                   outcome: outcome.promise,
                   cancel: () => {},
                 };
