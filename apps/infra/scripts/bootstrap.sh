@@ -59,6 +59,7 @@ deploy_permissions="$(cat <<JSON
         "lightsail:GetInstancePortStates",
         "lightsail:GetStaticIp",
         "lightsail:GetInstanceAccessDetails",
+        "lightsail:GetOperation",
         "lightsail:PutInstancePublicPorts",
         "lightsail:AttachStaticIp",
         "lightsail:TagResource",
