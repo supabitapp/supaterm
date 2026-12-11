@@ -1534,13 +1534,13 @@ body {
 /* The OS clips window corners; edges flush with them round to match. Overshooting is harmless, undershooting clips. */
 .electron-windows {
   --desktop-window-right-resize-inset: 6px;
-  --window-corner-top-radius: 8px;
-  --window-corner-bottom-radius: 8px;
+  --window-corner-top-radius: calc(8px * var(--desktop-native-scale, 1));
+  --window-corner-bottom-radius: calc(8px * var(--desktop-native-scale, 1));
 }
 
 .electron-macos {
-  --window-corner-top-radius: 16px;
-  --window-corner-bottom-radius: 16px;
+  --window-corner-top-radius: calc(16px * var(--desktop-native-scale, 1));
+  --window-corner-bottom-radius: calc(16px * var(--desktop-native-scale, 1));
 }
 
 /* Browser chrome covers the top corners. */
