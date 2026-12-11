@@ -338,21 +338,21 @@ function CleanupResults({
   return (
     <>
       {rows.length > 0 && (
-        <div className="px-1 sm:px-2">
+        <div className="@container/cleanup-results px-1 sm:px-2">
           <Table aria-label={gt`Last run results`} className="table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead>
                   <T context="table column, the folder or files cleanup looked at">Item</T>
                 </TableHead>
-                <TableHead className="hidden w-28 sm:table-cell">
+                <TableHead className="hidden w-28 @3xl/cleanup-results:table-cell">
                   <T context="table column">Project</T>
                 </TableHead>
-                <TableHead className="hidden w-40 sm:table-cell">
+                <TableHead className="hidden w-40 @3xl/cleanup-results:table-cell">
                   <T context="table column">Thread</T>
                 </TableHead>
                 {showMachine && (
-                  <TableHead className="hidden w-32 sm:table-cell">
+                  <TableHead className="hidden w-32 @3xl/cleanup-results:table-cell">
                     <T context="table column">Machine</T>
                   </TableHead>
                 )}
@@ -390,24 +390,27 @@ function CleanupResults({
                         {entry.reason}
                       </span>
                       {context.length > 0 && (
-                        <span className="block truncate text-muted-foreground sm:hidden">
+                        <span className="block truncate text-muted-foreground @3xl/cleanup-results:hidden">
                           {context.join(" · ")}
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden align-top sm:table-cell">
-                      <span className="block truncate text-muted-foreground select-text">
-                        {project}
-                      </span>
+                    <TableCell className="hidden align-top @3xl/cleanup-results:table-cell">
+                      {entry.projectPath && (
+                        <StartTruncatedPath
+                          path={entry.projectPath}
+                          className="block text-muted-foreground select-text"
+                        />
+                      )}
                     </TableCell>
-                    <TableCell className="hidden align-top sm:table-cell">
+                    <TableCell className="hidden align-top @3xl/cleanup-results:table-cell">
                       <span className="block truncate text-muted-foreground select-text">
                         {entry.threadTitle}
                       </span>
                     </TableCell>
                     {showMachine && (
-                      <TableCell className="hidden align-top sm:table-cell">
-                        <span className="block truncate text-muted-foreground">{label}</span>
+                      <TableCell className="hidden align-top whitespace-normal @3xl/cleanup-results:table-cell">
+                        <span className="block text-muted-foreground wrap-anywhere">{label}</span>
                       </TableCell>
                     )}
                     <TableCell className="text-right align-top">
