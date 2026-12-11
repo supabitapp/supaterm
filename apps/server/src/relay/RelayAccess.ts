@@ -10,6 +10,7 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
@@ -32,14 +33,23 @@ const isRelayPreparationError = Schema.is(RelayPreparationError);
 
 export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls };
 
+interface IrohReach {
+  readonly address: string;
+  readonly relayUrls: IrohRelayUrls;
+  readonly addrs: ReadonlyArray<string> | null;
+}
+
 type IrohState =
   | { readonly _tag: "Off" }
-  | {
-      readonly _tag: "Starting" | "Up";
-      readonly address: string;
-      readonly relayUrls: IrohRelayUrls;
-      readonly addrs: ReadonlyArray<string> | null;
-    };
+  | ({ readonly _tag: "Starting" | "Up" } & IrohReach)
+  /** Up, with the relay connection down since the event `since`: a host changing to another of its relays. */
+  | ({ readonly _tag: "Moving"; readonly since: object } & IrohReach);
+
+type IrohChange =
+  | Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>
+  | { readonly _tag: "Lost"; readonly since: object };
+
+const MOVE_GRACE = Duration.seconds(10);
 
 /** One host on two transports. Each writes its own half, and every reader derives from both. */
 interface HostState {
@@ -49,25 +59,39 @@ interface HostState {
 
 const OFF: HostState = { legacy: { state: "off" }, iroh: { _tag: "Off" } };
 
-// The new transport is advertised only while a relay connection is up, so a
-// client never prefers a transport the host cannot answer on.
+// The new transport is advertised only while a relay connection is up, so a client never
+// prefers a transport the host cannot answer on. A host changing to another of its relays is
+// unconnected for a moment and stays advertised: a client that saw the transport go would
+// drop its route and reconnect on the legacy one.
 const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus =>
-  iroh._tag === "Up" ? { ...legacy, irohRelayUrls: iroh.relayUrls } : legacy;
+  iroh._tag === "Up" || iroh._tag === "Moving"
+    ? { ...legacy, irohRelayUrls: iroh.relayUrls }
+    : legacy;
 
 const irohEndpointsOf = ({ iroh }: HostState): ServerIrohEndpoints | null =>
   iroh._tag === "Off" || iroh.addrs === null ? null : { address: iroh.address, addrs: iroh.addrs };
 
 const irohAfter = (
   iroh: IrohState,
-  event: Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>,
+  event: IrohChange,
   address: string,
   relayUrls: IrohRelayUrls,
 ): IrohState => {
   if (event._tag === "Stopped") return { _tag: "Off" };
-  const addrs = iroh._tag === "Off" ? null : iroh.addrs;
-  return event._tag === "Relay"
-    ? { _tag: event.connected ? "Up" : "Starting", address, relayUrls, addrs }
-    : { _tag: iroh._tag === "Up" ? "Up" : "Starting", address, relayUrls, addrs: event.addrs };
+  if (event._tag === "Lost")
+    return iroh._tag === "Moving" && iroh.since === event.since
+      ? { _tag: "Starting", address, relayUrls, addrs: iroh.addrs }
+      : iroh;
+  if (event._tag === "DirectAddrs")
+    return iroh._tag === "Off"
+      ? { _tag: "Starting", address, relayUrls, addrs: event.addrs }
+      : { ...iroh, address, relayUrls, addrs: event.addrs };
+  const reach = { address, relayUrls, addrs: iroh._tag === "Off" ? null : iroh.addrs };
+  if (event.connected) return { _tag: "Up", ...reach };
+  if (iroh._tag === "Moving") return iroh;
+  return iroh._tag === "Up"
+    ? { _tag: "Moving", since: event, ...reach }
+    : { _tag: "Starting", ...reach };
 };
 
 export class RelayAccess extends Context.Service<
@@ -167,19 +191,39 @@ const make = Effect.gen(function* () {
       }).pipe(lock.withPermit),
     );
   };
-  const reportIroh = Effect.fn("RelayAccess.reportIroh")(function* (
-    event: IrohHost.IrohHostEvent,
+  const reportIroh: (
+    event: IrohHost.IrohHostEvent | IrohChange,
     address: string,
     relayUrl: string,
     irohRelayUrls: IrohRelayUrls,
     generation: object,
+  ) => Effect.Effect<void> = Effect.fn("RelayAccess.reportIroh")(function* (
+    event,
+    address,
+    relayUrl,
+    irohRelayUrls,
+    generation,
   ) {
     if (running?.generation !== generation) return;
     if (event._tag === "Duplicate") return yield* supersede(running, address, relayUrl);
-    yield* SubscriptionRef.update(state, ({ legacy, iroh }) => ({
+    const { iroh } = yield* SubscriptionRef.updateAndGet(state, ({ legacy, iroh }) => ({
       legacy,
       iroh: irohAfter(iroh, event, address, irohRelayUrls),
     }));
+    if (iroh._tag === "Moving" && iroh.since === event)
+      runFork(
+        Effect.sleep(MOVE_GRACE).pipe(
+          Effect.andThen(
+            reportIroh(
+              { _tag: "Lost", since: event },
+              address,
+              relayUrl,
+              irohRelayUrls,
+              generation,
+            ),
+          ),
+        ),
+      );
   }, lock.withPermit);
   const reconcile = Effect.fn("RelayAccess.reconcile")(
     function* (activate: boolean) {

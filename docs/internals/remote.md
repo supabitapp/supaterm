@@ -83,7 +83,11 @@ both for the same identity.
   attempt. That count decides when the legacy relay can go.
 - **The advertisement follows the connection.** A host lists `irohRelayUrls`
   only while the helper holds its relay connection, and a client clears its
-  marker when a connected host stops listing them.
+  marker when a connected host stops listing them. A host changing to another
+  of its relays is unconnected for a moment, so
+  [`RelayAccess`](../../apps/server/src/relay/RelayAccess.ts) keeps listing
+  them for ten seconds. Without that, every connected client drops its marker
+  and reconnects on the legacy relay each time the host moves.
 - **A host has several relays and is at home on one.** iroh keeps an endpoint
   connected to the fastest relay in its list and moves it when another is much
   faster or that one stops answering. A relay forwards only to endpoints

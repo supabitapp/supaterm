@@ -237,6 +237,44 @@ it.effect.each(["legacy", "new"] as const)(
 );
 
 it.effect(
+  "keeps advertising the new transport while the host moves between its relays, until it stays unconnected",
+  () =>
+    Effect.gen(function* () {
+      const test = yield* fixture;
+      test.secrets.set("relay-identity", new Uint8Array(32).fill(2));
+      startRelayTransport.mockReturnValue(vi.fn());
+      yield* Effect.gen(function* () {
+        const service = yield* RelayAccess.RelayAccess;
+        yield* service.start;
+        const run = yield* Queue.take(test.irohRuns);
+        const relay = (connected: boolean) => run.report({ _tag: "Relay", connected });
+        const advertised = service.advertisement.pipe(
+          Effect.map((value) => value.irohRelayUrls !== undefined),
+        );
+        const awaitAdvertised = (expected: boolean) =>
+          service.advertisements.pipe(
+            Stream.filter((value) => (value?.irohRelayUrls !== undefined) === expected),
+            Stream.runHead,
+          );
+        yield* relay(true);
+        yield* relay(false);
+        expect(yield* advertised).toBe(true);
+        yield* relay(true);
+        yield* TestClock.adjust("10 seconds");
+        expect(yield* advertised).toBe(true);
+
+        yield* relay(false);
+        yield* TestClock.adjust("9 seconds");
+        expect(yield* advertised).toBe(true);
+        yield* TestClock.adjust("1 second");
+        yield* awaitAdvertised(false);
+        yield* relay(true);
+        expect(yield* advertised).toBe(true);
+      }).pipe(Effect.provide(test.layer), Effect.scoped);
+    }),
+);
+
+it.effect(
   "leaves a host that names its own legacy relay off the new transport until it names relays for it",
   () =>
     Effect.gen(function* () {
