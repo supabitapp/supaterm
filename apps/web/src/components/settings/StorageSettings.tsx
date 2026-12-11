@@ -1,8 +1,4 @@
-import type {
-  StorageCleanupReport,
-  StorageCleanupSettings,
-  WorktreeCleanupRules,
-} from "@supaterm/contracts";
+import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { useRef, useState } from "react";
@@ -18,16 +14,13 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { InlineConfirmButton } from "../InlineConfirm";
-import { StartTruncatedPath } from "../StartTruncatedPath";
 import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { toastManager } from "../ui/toast";
-import { useFormattingLocale } from "../../i18n/I18nProvider";
 
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import {
   NumberField,
   NumberFieldDecrement,
@@ -39,6 +32,7 @@ import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayo
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { CleanupResults } from "./StorageCleanupResults";
 import { SettingsGroup } from "./SettingsGroup";
 import type { ScopedSettingsTarget } from "./scopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -309,147 +303,6 @@ function lastRunSummary(
   return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
 }
 
-function CleanupResults({
-  reports,
-}: {
-  reports: readonly { readonly label: string; readonly report: StorageCleanupReport }[];
-}) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  const showMachine = reports.length > 1;
-  const rows = reports.flatMap(({ label, report }) =>
-    report.entries.map((entry, index) => ({ label, entry, index })),
-  );
-  const notes = reports.flatMap(({ label, report }) =>
-    report.omittedCount > 0
-      ? [
-          gt`${plural(
-            { omitted: report.omittedCount },
-            {
-              one: part`${{ environment: label }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
-              other: part`${{ environment: label }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
-            },
-          )}`,
-        ]
-      : report.entries.length === 0
-        ? [gt`${{ environment: label }}: Nothing needed cleanup.`]
-        : [],
-  );
-  return (
-    <>
-      {rows.length > 0 && (
-        <div className="@container/cleanup-results px-1 sm:px-2">
-          <Table aria-label={gt`Last run results`} className="table-fixed">
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  <T context="table column, the folder or files cleanup looked at">Item</T>
-                </TableHead>
-                <TableHead className="hidden w-28 @3xl/cleanup-results:table-cell">
-                  <T context="table column">Project</T>
-                </TableHead>
-                <TableHead className="hidden w-40 @3xl/cleanup-results:table-cell">
-                  <T context="table column">Thread</T>
-                </TableHead>
-                {showMachine && (
-                  <TableHead className="hidden w-32 @3xl/cleanup-results:table-cell">
-                    <T context="table column">Machine</T>
-                  </TableHead>
-                )}
-                <TableHead className="w-24 text-right">
-                  <T context="table column, disk space">Size</T>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map(({ label, entry, index }) => {
-                const name =
-                  entry.kind === "worktree"
-                    ? gt`Worktrees`
-                    : entry.kind === "logs"
-                      ? gt`Rotated logs`
-                      : gt`Browser artifacts`;
-                const project = entry.projectPath?.split(/[\\/]/).findLast(Boolean);
-                const context = [project, entry.threadTitle, showMachine ? label : null].filter(
-                  Boolean,
-                );
-                return (
-                  <TableRow key={`${label}:${entry.path ?? entry.kind}:${entry.threadId ?? index}`}>
-                    <TableCell className="align-top whitespace-normal">
-                      {entry.kind === "worktree" && entry.path ? (
-                        <StartTruncatedPath
-                          path={entry.path}
-                          className="block text-sm text-foreground select-text"
-                        />
-                      ) : (
-                        <span className="block truncate text-sm text-foreground">{name}</span>
-                      )}
-                      <span
-                        className={`block wrap-anywhere select-text ${entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}`}
-                      >
-                        {entry.reason}
-                      </span>
-                      {context.length > 0 && (
-                        <span className="block truncate text-muted-foreground @3xl/cleanup-results:hidden">
-                          {context.join(" · ")}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden align-top @3xl/cleanup-results:table-cell">
-                      {entry.projectPath && (
-                        <StartTruncatedPath
-                          path={entry.projectPath}
-                          className="block text-muted-foreground select-text"
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden align-top @3xl/cleanup-results:table-cell">
-                      <span className="block truncate text-muted-foreground select-text">
-                        {entry.threadTitle}
-                      </span>
-                    </TableCell>
-                    {showMachine && (
-                      <TableCell className="hidden align-top whitespace-normal @3xl/cleanup-results:table-cell">
-                        <span className="block text-muted-foreground wrap-anywhere">{label}</span>
-                      </TableCell>
-                    )}
-                    <TableCell className="text-right align-top">
-                      {(entry.outcome === "removed" ||
-                        (entry.outcome === "kept" && entry.bytes !== null)) && (
-                        <span className="tabular-nums text-muted-foreground">
-                          {entry.bytes !== null && (
-                            <span className="block">{formatBytes(entry.bytes)}</span>
-                          )}
-                          {entry.kind !== "worktree" && entry.files !== null && (
-                            <span className="block">
-                              {gt`${plural(
-                                { count: entry.files },
-                                {
-                                  one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
-                                  other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
-                                },
-                              )}`}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      {notes.map((note) => (
-        <p key={note} className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {note}
-        </p>
-      ))}
-    </>
-  );
-}
-
 const storageCleanupReportsAtom = environmentAtomList(
   "web-storage-cleanup-reports",
   (environmentId) => serverEnvironment.storageCleanupReport({ environmentId, input: {} }),
@@ -531,6 +384,9 @@ function CleanupSection() {
             : gt`Cleanup hasn't run yet.`,
     };
   });
+  const lastRuns = summaries.flatMap((summary) =>
+    summary.report ? [{ ...summary, report: summary.report }] : [],
+  );
   const deleteNow = async () => {
     if (pending) return;
     setPending(true);
@@ -590,20 +446,14 @@ function CleanupSection() {
           }
         />
       </SettingsGroup>
-      {summaries.some(({ report }) => report !== null) && (
+      {lastRuns.length > 0 && (
         <FoldedSettingsSection
           id="storage-cleanup-last-run"
           title={gt`Last run`}
           headerPlacement="inside"
-          summary={lastRunSummary(
-            summaries.filter(({ report }) => report !== null),
-            connectedEnvironments.length,
-            messages,
-          )}
+          summary={lastRunSummary(lastRuns, connectedEnvironments.length, messages)}
         >
-          <CleanupResults
-            reports={summaries.flatMap(({ label, report }) => (report ? [{ label, report }] : []))}
-          />
+          <CleanupResults reports={lastRuns} />
         </FoldedSettingsSection>
       )}
     </SettingsSection>
