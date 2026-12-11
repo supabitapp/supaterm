@@ -16,4 +16,4 @@ macOS release packaging and the local desktop launcher compile the generated Ico
 
 iOS uses the generated layered projects for native appearances. Other surfaces use static default renditions.
 
-Android has no layered icons, so it uses a flat render of a finer matrix: the LEDs fill the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.
+Android's adaptive icon cannot draw glass, so its background layer is a flat render of a finer matrix under a transparent foreground: the LEDs fill the canvas with the bolt lit in its middle, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. Legacy launcher icons and Android in-app branding use the visible crop of the same image.

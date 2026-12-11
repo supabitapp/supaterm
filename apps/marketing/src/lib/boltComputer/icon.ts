@@ -44,6 +44,8 @@ function paintScreenArt(size: number, phosphor: string) {
   return canvas;
 }
 
+const png = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");
+
 /**
  * The app icon's Icon Composer layers, each `size` px square: the unlit matrix with the bolt's
  * glow, and the bolt's LEDs alone for the glass layer. With no `led` the bolt is switched off.
@@ -75,10 +77,8 @@ function paintIconLayers(size: number, led: RGB | null) {
     pitchX: pitch / size,
     pitchY: pitch / size,
   };
-  return { matrix, bolt, leds };
+  return { layers: { matrix: png(matrix), bolt: png(bolt) }, leds };
 }
-
-const png = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");
 
 /**
  * Every image the app icons are made from, as PNG data URLs keyed by channel: the icon's layers
@@ -87,15 +87,8 @@ const png = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");
 export function renderBrandIcons(layerSize: number, screenArtSize: number) {
   return Object.fromEntries(
     Object.entries(ICON_PHOSPHORS).map(([channel, phosphor]) => {
-      const layers = paintIconLayers(layerSize, hexToRgb(phosphor));
-      return [
-        channel,
-        {
-          matrix: png(layers.matrix),
-          bolt: png(layers.bolt),
-          screenArt: png(paintScreenArt(screenArtSize, phosphor)),
-        },
-      ];
+      const { layers } = paintIconLayers(layerSize, hexToRgb(phosphor));
+      return [channel, { layers, screenArt: png(paintScreenArt(screenArtSize, phosphor)) }];
     }),
   );
 }
@@ -106,6 +99,5 @@ export function renderBrandIcons(layerSize: number, screenArtSize: number) {
  * layers, as fractions of their size.
  */
 export function renderLaunchIconArt(layerSize: number) {
-  const { matrix, bolt, leds } = paintIconLayers(layerSize, null);
-  return { unlitMatrix: png(matrix), unlitBolt: png(bolt), leds };
+  return paintIconLayers(layerSize, null);
 }

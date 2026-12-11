@@ -19,7 +19,7 @@ import { BRAND_ASSET_PATHS, ICON_DOCUMENT } from "./lib/brand-assets.ts";
 import { generateBrandIconDerivatives } from "./lib/brand-icon-derivatives.ts";
 import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 import { bakeIconAppearance } from "./lib/icon-appearance.ts";
-import { generateIconProjects, ICON_LAYERS } from "./lib/icon-projects.ts";
+import { generateIconProjects, iconLayerFiles } from "./lib/icon-projects.ts";
 import {
   MAC_ICON_NAME,
   XCODE_REQUIREMENT,
@@ -30,6 +30,7 @@ import {
   ICON_INPUTS_STAMP,
   iconInputsDigest,
   renderStudioIcons,
+  type IconLayers,
   type LaunchIconArt,
 } from "./lib/studio-icon-render.ts";
 
@@ -618,7 +619,7 @@ const renderMacIcon = Effect.fn("iconExport.renderMacIcon")(function* (
 const renderDockMacIcon = Effect.fn("iconExport.renderDockMacIcon")(function* (
   sourcePath: string,
   outputDirectory: string,
-  look: { readonly unlit?: LaunchIconArt; readonly dark: boolean },
+  look: { readonly unlit?: IconLayers; readonly dark: boolean },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -627,11 +628,9 @@ const renderDockMacIcon = Effect.fn("iconExport.renderDockMacIcon")(function* (
   yield* fs.makeDirectory(path.dirname(projectPath), { recursive: true });
   yield* fs.copy(sourcePath, projectPath);
   if (look.unlit) {
-    yield* fs.writeFile(
-      path.join(projectPath, "Assets", ICON_LAYERS.matrix),
-      look.unlit.unlitMatrix,
-    );
-    yield* fs.writeFile(path.join(projectPath, "Assets", ICON_LAYERS.bolt), look.unlit.unlitBolt);
+    for (const [file, contents] of iconLayerFiles(projectPath, look.unlit)) {
+      yield* fs.writeFile(file, contents);
+    }
   }
   if (look.dark) {
     const documentPath = path.join(projectPath, "icon.json");
@@ -890,14 +889,14 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
   generated.set(
     BRAND_ASSET_PATHS.macUnlitIconPng,
     yield* renderDockMacIcon(productionProject, path.join(temporaryDirectory, "macos-unlit"), {
-      unlit: renders.launch,
+      unlit: renders.launch.layers,
       dark: false,
     }),
   );
   generated.set(
     BRAND_ASSET_PATHS.macUnlitDarkIconPng,
     yield* renderDockMacIcon(productionProject, path.join(temporaryDirectory, "macos-unlit-dark"), {
-      unlit: renders.launch,
+      unlit: renders.launch.layers,
       dark: true,
     }),
   );
