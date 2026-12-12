@@ -16908,30 +16908,27 @@
   "d3866ead082d14e5": "Ajouter un raccourci clavier",
   "e56a8d51219efaa0": "Aucun raccourci clavier ne correspond à votre recherche.",
   "9d32746c0e493ffb": "Bêta",
-  "b5d010f1503a61cd": "Garde ensemble dans la barre latérale les fils liés de cette machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Chaque machine a son propre réglage. Tant qu'il est désactivé, ses fils gardent leurs groupes, mais rien ne les affiche.",
+  "cfa88dc8d476eccc": "Regroupez les fils de plusieurs projets et machines dans la barre latérale. Les agents des machines où cette option est activée peuvent consulter et modifier les groupes. La désactiver masque les groupes sans les supprimer.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
   "4d8fc9313e363b2d": "Ouvrez un fil dans sa propre fenêtre, depuis le menu de son titre ou par un clic droit.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
+  "a11364b9bfeff82d": "Alpha",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
-  "da9db194207b7c4d": [
-    "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
-    " ",
+  "8a9138b7038c4bf7": [
+    "Ajoutez votre propre pool ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    ",",
-    " ",
-    "ajouté dans",
-    " ",
+    " dans ",
     {
       "t": "Link",
       "i": 2,
       "c": "Appareils"
     },
-    ". Une version alpha susceptible de changer ou de casser. Supaterm n’installe jamais Simlock."
+    " pour louer des simulateurs et des émulateurs. Cette fonction peut changer ou cesser de fonctionner. Supaterm n’installe jamais Simlock."
   ],
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
