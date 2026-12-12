@@ -95,7 +95,9 @@ vi.mock("expo-file-system", () => ({
   },
 }));
 vi.mock("expo/fetch", () => ({ fetch: vi.fn() }));
+vi.mock("expo-clipboard", () => ({ ClipboardPasteButton: () => null }));
 vi.mock("expo-crypto", () => ({ randomUUID: vi.fn() }));
+vi.mock("uniwind", () => ({ withUniwind: (component: unknown) => component }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ canGoBack: () => false }),
   usePreventRemove: (enabled: boolean, remove: () => void) => {
