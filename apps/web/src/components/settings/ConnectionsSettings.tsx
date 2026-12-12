@@ -13,13 +13,10 @@ import {
   AuthEnvironmentMaintainScope,
   type AuthClientSession,
   type AuthPairingLink,
-  type AuthPairingCredentialResult,
   type AdvertisedEndpoint,
   type DesktopServerExposureState,
   type DesktopWslState,
   type EnvironmentId,
-  type RelayConnectionInfo,
-  type RelayPairingWords,
   allowsPreviewTunnel,
   resolveEnvironmentMachineKind,
 } from "@supaterm/contracts";
@@ -40,7 +37,12 @@ import {
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { resolvePairingShareValue, type PairingShare } from "./pairingUrls";
+import {
+  pairingMode,
+  resolvePairingShareValue,
+  type DeviceInvitation,
+  type PairingShare,
+} from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
@@ -145,7 +147,6 @@ import {
 import {
   AdvertisedEndpointListRow,
   AuthorizedClientsHeaderAction,
-  type CreatedPairingCredential,
   NetworkAccessDescription,
   PairingClientsList,
 } from "./AuthorizedClientsSettings";
@@ -355,30 +356,16 @@ function ConnectionsSettingsContent({
   const [desktopAccessManagementMutationError, setDesktopAccessManagementMutationError] = useState<
     string | null
   >(null);
-  const [createdPairingCredentials, setCreatedPairingCredentials] = useState<
-    ReadonlyMap<string, CreatedPairingCredential>
-  >(() => new Map());
-  const [createdPairing, setCreatedPairing] = useState<
-    | { readonly _tag: "link"; readonly id: string }
-    | { readonly _tag: "words"; readonly words: RelayPairingWords }
-    | null
-  >(null);
+  const [invitations, setInvitations] = useState<ReadonlyMap<string, DeviceInvitation>>(
+    () => new Map(),
+  );
+  const [invitationId, setInvitationId] = useState<string | null>(null);
+  const invitation = invitationId === null ? undefined : invitations.get(invitationId);
   const pairingLinkTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const handlePairingLinkCreated = (
-    created: AuthPairingCredentialResult,
-    relay?: RelayConnectionInfo,
-  ) => {
-    setCreatedPairingCredentials((current) =>
-      new Map(current).set(created.id, {
-        credential: created.credential,
-        subject: created.subject,
-        relay,
-      }),
-    );
-    setCreatedPairing({ _tag: "link", id: created.id });
+  const handleCreated = (created: DeviceInvitation) => {
+    setInvitations((current) => new Map(current).set(created.id, created));
+    setInvitationId(created.id);
   };
-  const handlePairingWordsCreated = (words: RelayPairingWords) =>
-    setCreatedPairing({ _tag: "words", words });
   const [revokingDesktopPairingLinkId, setRevokingDesktopPairingLinkId] = useState<string | null>(
     null,
   );
@@ -814,7 +801,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     irohRelayUrls: relayStatus?.irohRelayUrls,
     routes: [
       ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
-        endpoint.status === "unavailable" ? [] : [endpoint.httpBaseUrl],
+        endpoint.status === "unavailable" || endpoint.id === "public-relay"
+          ? []
+          : [endpoint.httpBaseUrl],
       ),
       ...(accessServerConfig?.directEndpoints ?? []).map((endpoint) => endpoint.httpBaseUrl),
     ],
@@ -835,28 +824,18 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const defaultDesktopAdvertisedEndpointKey = defaultDesktopAdvertisedEndpoint
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
-  const createdPairingCredential =
-    createdPairing?._tag === "link" ? createdPairingCredentials.get(createdPairing.id) : undefined;
-  const createdPairingSubject =
-    createdPairing?._tag === "words"
-      ? createdPairing.words.subject
-      : createdPairingCredential?.subject;
-  const createdPairingClientConnected =
-    createdPairingSubject !== undefined &&
-    desktopClientSessions.some(
-      (session) => session.connected && session.subject === createdPairingSubject,
-    );
+  const createdPairingRedeemed =
+    invitation?.subject !== undefined &&
+    desktopClientSessions.some((session) => session.subject === invitation.subject);
   const createdPairingShare = ((): PairingShare | null => {
-    if (createdPairing?._tag === "words") {
-      const { words, expiresAt } = createdPairing.words;
-      return { kind: "words", value: words, expiresAt };
+    if (!invitation) return null;
+    if (invitation.kind === "words") {
+      return { kind: "words", value: invitation.words, qrUrl: invitation.qrUrl };
     }
-    const created = createdPairingCredential;
-    if (!created) return null;
     const routes = resolvePairingLinkRoutes(
       visibleDesktopAdvertisedEndpoints,
       pairingHints,
-      created.relay,
+      invitation.relay,
       accessServerConfig?.settings,
     );
     const endpoint = selectPairingEndpoint(routes.endpoints, defaultDesktopAdvertisedEndpointKey);
@@ -868,7 +847,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       !isLoopbackHostname(window.location.hostname)
         ? window.location.origin
         : null);
-    return resolvePairingShareValue(created.credential, endpointUrl, routes.pairingHints);
+    return resolvePairingShareValue(invitation.credential, endpointUrl, routes.pairingHints);
   })();
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {
     setDefaultAdvertisedEndpointKey(endpointDefaultPreferenceKey(endpoint));
@@ -1206,7 +1185,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         defaultEndpointKey={defaultDesktopAdvertisedEndpointKey}
         isLoading={isLoadingDesktopAccessManagement}
         pairingLinks={visibleDesktopPairingLinks}
-        createdPairingCredentials={createdPairingCredentials}
+        invitations={invitations}
+        onShowInvitation={setInvitationId}
         clientSessions={desktopClientSessions}
         revokingPairingLinkId={revokingDesktopPairingLinkId}
         revokingClientSessionId={revokingDesktopClientSessionId}
@@ -1484,16 +1464,14 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   <AuthorizedClientsHeaderAction
                     environmentId={accessEnvironmentId}
                     triggerRef={pairingLinkTriggerRef}
-                    relayEnabled={relayActive}
-                    pairingWordsAvailable={relayActive && relayStatus?.irohRelayUrls !== undefined}
+                    mode={pairingMode(relayActive, relayStatus)}
                     delegatableScopes={currentSessionScopes ?? []}
                     mcpEnvironment={
                       accessServerConfig?.environment.capabilities.mcpApprovalCodes === true
                         ? accessEnvironment
                         : null
                     }
-                    onPairingLinkCreated={handlePairingLinkCreated}
-                    onPairingWordsCreated={handlePairingWordsCreated}
+                    onCreated={handleCreated}
                     clientSessions={
                       canReadAccess &&
                       authAccessChanges.error === null &&
@@ -1525,13 +1503,21 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </ScrollArea>
             </FoldedSettingsSection>
           ) : null}
-          <PairingLinkCreatedDialog
-            key={createdPairing?._tag === "words" ? createdPairing.words.id : createdPairing?.id}
-            finalFocus={pairingLinkTriggerRef}
-            result={createdPairingShare}
-            connected={createdPairingClientConnected}
-            onClose={() => setCreatedPairing(null)}
-          />
+          {invitation && createdPairingShare ? (
+            <PairingLinkCreatedDialog
+              key={invitation.id}
+              expiresAt={invitation.expiresAt}
+              listed={
+                authAccessChanges.data?.type === "snapshot" && authAccessChanges.error === null
+                  ? desktopPairingLinks.some((link) => link.id === invitation.id)
+                  : undefined
+              }
+              finalFocus={pairingLinkTriggerRef}
+              result={createdPairingShare}
+              redeemed={createdPairingRedeemed}
+              onClose={() => setInvitationId(null)}
+            />
+          ) : null}
           <AlertDialog
             open={pendingDesktopServerExposureMode !== null && canManageLocalBackend}
             onOpenChange={(open) => {

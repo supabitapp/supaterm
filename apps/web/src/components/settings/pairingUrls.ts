@@ -1,14 +1,42 @@
-import type { RelayPairingWords } from "@supaterm/contracts";
-import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
+import type {
+  AuthPairingCredentialResult,
+  RelayConnectionInfo,
+  RelayHostStatus,
+  RelayPairingWords,
+} from "@supaterm/contracts";
+import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import {
+  buildPairingUrl,
+  resolveRemotePairingTarget,
+  type PairingRouteHints,
+} from "@supaterm/shared/remote";
 import { isLoopbackHostname } from "../../environments/primary/target";
 
-/** What a host hands to a new device: a link or code to send it, or words to read to it. */
+export type DeviceInvitation = AuthPairingCredentialResult &
+  (
+    | { readonly kind: "words"; readonly words: string; readonly qrUrl: string }
+    | { readonly kind: "credential"; readonly relay?: RelayConnectionInfo }
+  );
+
+export function pairingMode(enabled: boolean, status: RelayHostStatus | null) {
+  if (!enabled) return "direct";
+  return status?.state === "registered" && !status.irohRelayUrls ? "relay" : "words";
+}
+
+export type PairingMode = ReturnType<typeof pairingMode>;
+
+export function invitationFromWords(offer: RelayPairingWords): DeviceInvitation | null {
+  if (!offer.pairingUrl) return null;
+  const { credential } = resolveRemotePairingTarget({ pairingUrl: offer.pairingUrl });
+  return { ...offer, kind: "words", credential, qrUrl: offer.pairingUrl };
+}
+
 export type PairingShare =
   | ReturnType<typeof resolvePairingShareValue>
   | {
       readonly kind: "words";
       readonly value: string;
-      readonly expiresAt: RelayPairingWords["expiresAt"];
+      readonly qrUrl: string;
     };
 
 export function resolvePairingShareValue(
@@ -22,7 +50,7 @@ export function resolvePairingShareValue(
     return { value: credential, kind: "code" as const, qrShareable: false };
   return {
     value: buildPairingUrl(endpointUrl, credential, hints),
-    kind: "link" as const,
+    kind: parseRelayAddress(endpoint.origin) ? ("relay" as const) : ("link" as const),
     qrShareable: !isLoopbackHostname(endpoint.hostname),
   };
 }

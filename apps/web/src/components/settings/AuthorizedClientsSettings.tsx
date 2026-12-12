@@ -4,11 +4,8 @@ import { type ReactNode, type RefObject, memo, useId, useState } from "react";
 import {
   type AuthClientMetadata,
   type AuthEnvironmentScope,
-  type AuthPairingCredentialResult,
   type AdvertisedEndpoint,
   type EnvironmentId,
-  type RelayConnectionInfo,
-  type RelayPairingWords,
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
@@ -17,6 +14,7 @@ import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
+import { CopyRelayInvitation } from "./CopyRelayInvitation";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
 import {
   canRevokeOtherClients,
@@ -47,6 +45,8 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
+import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import type { DeviceInvitation, PairingMode } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
   type ServerClientSessionRecord,
@@ -168,18 +168,12 @@ function RevokeButton({
   );
 }
 
-export type CreatedPairingCredential = {
-  readonly credential: string;
-  readonly subject: string | undefined;
-  readonly relay: RelayConnectionInfo | undefined;
-};
-
 type PairingLinkListRowProps = {
   relaySettings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined;
   pairingHints: PairingRouteHints;
   pairingLink: ServerPairingLinkRecord;
-  credential: string | undefined;
-  preparedRelay: RelayConnectionInfo | undefined;
+  invitation: DeviceInvitation | undefined;
+  onShowInvitation: (id: string) => void;
   /** Whether this page is served by the environment the link pairs with. */
   servedByEnvironment: boolean;
   endpointUrl: string | null | undefined;
@@ -194,8 +188,8 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   relaySettings,
   pairingHints: currentPairingHints,
   pairingLink,
-  credential,
-  preparedRelay,
+  invitation,
+  onShowInvitation,
   servedByEnvironment,
   endpointUrl,
   endpoints: advertisedEndpoints,
@@ -206,10 +200,12 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
 }: PairingLinkListRowProps) {
   const messages = useMessages();
   const gt = useGT();
+  const words = invitation?.kind === "words" ? invitation : undefined;
+  const credential = invitation?.credential;
   const { endpoints, pairingHints } = resolvePairingLinkRoutes(
     advertisedEndpoints,
     currentPairingHints,
-    preparedRelay,
+    invitation?.kind === "credential" ? invitation.relay : undefined,
     relaySettings,
   );
   const nowMs = useNowSecond();
@@ -240,7 +236,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     }> = [];
     if (!credential) return options;
     for (const endpoint of endpoints) {
-      if (endpoint.status === "unavailable") {
+      if (endpoint.status === "unavailable" || endpoint.id === "public-relay") {
         continue;
       }
       const url = buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints);
@@ -263,7 +259,12 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
         ? currentOriginPairingUrl
         : null);
   const [failedCopyValue, setFailedCopyValue] = useState<string | null>(null);
-  const revealValue = failedCopyValue ?? shareablePairingUrl ?? credential ?? "";
+  const revealValue =
+    failedCopyValue ??
+    (shareablePairingUrl && !parseRelayAddress(shareablePairingUrl)
+      ? shareablePairingUrl
+      : credential) ??
+    "";
   const isRevealValueUrl = revealValue !== credential;
   const isRevealValueQrShareable =
     endpointCopyOptions.find((option) => option.url === revealValue)?.qrShareable ?? true;
@@ -314,7 +315,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     qrEndpointId,
     defaultEndpointKey,
   );
-  const qrPairingUrl = selectedQrOption?.url ?? shareablePairingUrl;
+  const relayInvitation =
+    words !== undefined ||
+    (shareablePairingUrl !== null && parseRelayAddress(shareablePairingUrl) !== null);
+  const qrPairingUrl = selectedQrOption?.url ?? (relayInvitation ? null : shareablePairingUrl);
   const isLinkCopied = isCopied && copiedValue === qrPairingUrl;
   const canRenderQrForSelection = selectedQrOption?.qrShareable ?? true;
   if (expiresAtMs <= nowMs) {
@@ -341,11 +345,11 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             <span aria-hidden> · </span>
             <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
           </p>
-          {!credential ? (
+          {!invitation ? (
             <p className="text-2xs text-muted-foreground/70">
               <T>Create a new link to share from this client.</T>
             </p>
-          ) : shareablePairingUrl === null ? (
+          ) : !words && shareablePairingUrl === null ? (
             <p className="text-2xs text-muted-foreground/70">
               <T>
                 Copy the token and pair from another client using this backend&apos;s reachable
@@ -354,8 +358,15 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             </p>
           ) : null}
         </div>
-        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-          {shareablePairingUrl && canCopyToClipboard ? (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          {relayInvitation ? (
+            <Button size="xs" variant="outline" onClick={() => onShowInvitation(pairingLink.id)}>
+              <QrCodeIcon aria-hidden />
+              <T>Share</T>
+            </Button>
+          ) : null}
+          {words ? <CopyRelayInvitation value={words.qrUrl} size="xs" /> : null}
+          {qrPairingUrl && (canCopyToClipboard || relayInvitation) ? (
             <Button
               size="xs"
               variant="outline"
@@ -364,7 +375,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               onClick={() => setIsQrPanelOpen((open) => !open)}
             >
               <QrCodeIcon aria-hidden />
-              <T>Share</T>
+              {relayInvitation ? gt`Other addresses` : gt`Share`}
             </Button>
           ) : null}
           <Dialog
@@ -375,7 +386,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             }}
           >
             {!credential ? null : canCopyToClipboard ? (
-              shareablePairingUrl ? null : (
+              qrPairingUrl ? null : (
                 <Button size="xs" variant="outline" onClick={handleCopyCode}>
                   {isCodeCopied ? <CheckIcon aria-hidden /> : null}
                   {isCodeCopied ? gt`Copied` : gt`Copy code`}
@@ -383,7 +394,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               )
             ) : (
               <DialogTrigger render={<Button size="xs" variant="outline" />}>
-                {shareablePairingUrl ? gt`Show link` : gt`Show code`}
+                {qrPairingUrl ? gt`Show link` : gt`Show code`}
               </DialogTrigger>
             )}
             <DialogPopup className="max-w-md">
@@ -632,10 +643,8 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
 type AuthorizedClientsHeaderActionProps = {
   environmentId: EnvironmentId;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  relayEnabled: boolean;
-  pairingWordsAvailable: boolean;
-  onPairingLinkCreated: (result: AuthPairingCredentialResult, relay?: RelayConnectionInfo) => void;
-  onPairingWordsCreated: (words: RelayPairingWords) => void;
+  mode: PairingMode;
+  onCreated: (invitation: DeviceInvitation) => void;
   clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
   isRevokingOtherClients: boolean;
   onRevokeOtherClients: () => void;
@@ -647,10 +656,8 @@ type AuthorizedClientsHeaderActionProps = {
 export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
   environmentId,
   triggerRef,
-  relayEnabled,
-  pairingWordsAvailable,
-  onPairingLinkCreated,
-  onPairingWordsCreated,
+  mode,
+  onCreated,
   clientSessions,
   isRevokingOtherClients,
   onRevokeOtherClients,
@@ -691,11 +698,9 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
         <CreatePairingLinkDialog
           environmentId={environmentId}
           triggerRef={triggerRef}
-          relayEnabled={relayEnabled}
-          pairingWordsAvailable={pairingWordsAvailable}
+          mode={mode}
           delegatableScopes={delegatableScopes}
-          onPairingLinkCreated={onPairingLinkCreated}
-          onPairingWordsCreated={onPairingWordsCreated}
+          onCreated={onCreated}
         />
       )}
     </div>
@@ -711,7 +716,8 @@ type PairingClientsListProps = {
   defaultEndpointKey: string | null;
   isLoading: boolean;
   pairingLinks: ReadonlyArray<ServerPairingLinkRecord>;
-  createdPairingCredentials: ReadonlyMap<string, CreatedPairingCredential>;
+  invitations: ReadonlyMap<string, DeviceInvitation>;
+  onShowInvitation: (id: string) => void;
   clientSessions: ReadonlyArray<ServerClientSessionRecord>;
   revokingPairingLinkId: string | null;
   revokingClientSessionId: string | null;
@@ -729,7 +735,8 @@ export const PairingClientsList = memo(function PairingClientsList({
   defaultEndpointKey,
   isLoading,
   pairingLinks,
-  createdPairingCredentials,
+  invitations,
+  onShowInvitation,
   clientSessions,
   revokingPairingLinkId,
   revokingClientSessionId,
@@ -745,8 +752,8 @@ export const PairingClientsList = memo(function PairingClientsList({
           pairingHints={pairingHints}
           key={pairingLink.id}
           pairingLink={pairingLink}
-          credential={createdPairingCredentials.get(pairingLink.id)?.credential}
-          preparedRelay={createdPairingCredentials.get(pairingLink.id)?.relay}
+          invitation={invitations.get(pairingLink.id)}
+          onShowInvitation={onShowInvitation}
           servedByEnvironment={servedByEnvironment}
           endpointUrl={endpointUrl}
           endpoints={endpoints}

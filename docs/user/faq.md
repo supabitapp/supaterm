@@ -25,11 +25,11 @@ Nothing. Supaterm is free and open source; you pay your own model and agent prov
 
 ## How do I use Supaterm remotely?
 
-Your agents run wherever the Supaterm server runs, such as your desktop, a server, or a VPS. Run `supaterm pair` on that machine (or create a pairing link in **Settings → Sharing & access** on desktop) and open the link on the other device. You can also connect over your local network, Tailscale, or SSH. See [Remote access](./remote-access.md).
+Your agents run wherever the Supaterm server runs, such as your desktop, a server, or a VPS. Choose **Settings → Sharing & access → Add device** on that machine or run `supaterm pair`. Scan the QR code in the mobile app or enter the four words from the desktop invitation in **Add environment**. You can also connect over your local network, Tailscale, or SSH. See [Remote access](./remote-access.md).
 
 ## How do I use Supaterm on my phone?
 
-Install the [iOS](https://apps.apple.com/app/supaterm/id6823077549) or [Android](https://play.google.com/store/apps/details?id=com.supaterm.mobile) app and pair it with your computer by scanning a pairing QR code or pasting a pairing link. The phone is a remote control: your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+Install the [iOS](https://apps.apple.com/app/supaterm/id6823077549) or [Android](https://play.google.com/store/apps/details?id=com.supaterm.mobile) app and pair it with your computer by scanning a pairing QR code in the app or entering four pairing words. The phone is a remote control: your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
 
 ## Can I add more than one account for a provider?
 

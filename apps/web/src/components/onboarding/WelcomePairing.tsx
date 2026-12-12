@@ -145,9 +145,8 @@ export function WelcomePairing({
                 {desktopBridge ? (
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                     <T>
-                      For four pairing words to type here instead, open Settings → Sharing & access
-                      there, choose Add device, then Get pairing words. This needs Encrypted Relay
-                      turned on there.
+                      For four words to enter here, open Settings → Sharing & access on the other
+                      computer. Enable Encrypted Relay and choose Add device.
                     </T>
                   </p>
                 ) : null}

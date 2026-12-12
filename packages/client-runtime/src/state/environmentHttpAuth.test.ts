@@ -272,7 +272,7 @@ describe("authenticated environment HTTP requests", () => {
           Effect.provide(granted.layerHttp),
         );
         expect(words).toMatchObject({ id: "pairing-link", words: "amber-lake-fern-moss" });
-        expect(DateTime.formatIso(words.expiresAt)).toBe("2036-04-07T00:05:00.000Z");
+        expect(DateTime.formatIso(words!.expiresAt)).toBe("2036-04-07T00:05:00.000Z");
         const call = granted.calls[0]!;
         expect([new URL(call.url).pathname, call.init.method]).toEqual([
           "/api/relay/pairing-words",
@@ -290,6 +290,30 @@ describe("authenticated environment HTTP requests", () => {
           ),
         ).toMatchObject({ _tag: "RelayPreparationError", reason: "off" });
       }),
+  );
+
+  it.effect.each([
+    { status: 404, body: {} },
+    { status: 503, body: { _tag: "RelayPreparationError", reason: "unavailable" } },
+    { status: 503, body: { _tag: "RelayPreparationError", reason: "timeout" } },
+    {
+      status: 500,
+      body: {
+        _tag: "EnvironmentInternalError",
+        code: "internal_error",
+        reason: "pairing_words_offer_failed",
+        traceId: "offer",
+      },
+    },
+  ])("allows QR-only pairing when a host cannot publish words ($status)", ({ status, body }) =>
+    Effect.gen(function* () {
+      const host = makeHarness(() => Response.json(body, { status }));
+      expect(
+        yield* fetchEnvironmentPairingWords({ ...host.input, payload: {} }).pipe(
+          Effect.provide(host.layerHttp),
+        ),
+      ).toBeNull();
+    }),
   );
 
   it.effect.each([

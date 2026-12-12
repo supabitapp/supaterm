@@ -23,7 +23,7 @@ function statusDescription(status: RelayHostStatus, resolve: MessageResolver = m
     case "off":
       return null;
     case "idle":
-      return resolve(msg("Ready to link a device. Use Add device below to create a pairing link."));
+      return resolve(msg("Ready to connect. Choose Add device to create an invitation."));
     case "connecting":
       return resolve(msg("Preparing your connection…"));
     case "registered":
