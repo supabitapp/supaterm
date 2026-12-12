@@ -1,4 +1,8 @@
 import { defineConfig } from "blume";
+import {
+  SUPATERM_DARK_THEME_COLORS as dark,
+  SUPATERM_LIGHT_THEME_COLORS as light,
+} from "../../packages/shared/src/themePalettes.ts";
 import { SIDEBAR } from "./sidebar.ts";
 import { contentSources, OVERVIEW_DESCRIPTION } from "./sources.ts";
 
@@ -26,8 +30,8 @@ export default defineConfig({
     },
   },
   theme: {
-    accent: { light: "oklch(0.55 0.17 250)", dark: "oklch(0.68 0.17 250)" },
-    background: { dark: "#09090b" },
+    accent: { light: light.updateForeground, dark: dark.updateForeground },
+    background: { light: light.canvas, dark: dark.canvas },
     fonts: { body: "dm-sans", display: "dm-sans", mono: "jetbrains-mono" },
   },
   feedback: false,
