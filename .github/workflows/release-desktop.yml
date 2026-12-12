@@ -772,6 +772,14 @@ jobs:
           fi
           node apps/server/scripts/cli.ts "${args[@]}"
 
+      - name: Upload Linux CLI symbols
+        if: inputs.cli_archive && inputs.platform == 'linux' && hashFiles('apps/server/dist-exe/supaterm.debug') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-linux-${{ inputs.arch }}-${{ inputs.version }}
+          path: apps/server/dist-exe/supaterm.debug
+          if-no-files-found: error
+
       - name: Import macOS signing certificate for the CLI archive and installer
         if: inputs.platform == 'mac'
         shell: bash

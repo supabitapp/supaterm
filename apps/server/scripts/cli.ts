@@ -12,7 +12,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { DEVELOPMENT_ICON_OVERRIDES } from "../../../scripts/lib/brand-assets.ts";
 import { cliAssets } from "../../../scripts/lib/cli-assets.ts";
 import { findEsmImportsOfExternalPackages } from "../../../scripts/lib/cli-executable-imports.ts";
-import { injectLinuxArm64Sea } from "../../../scripts/lib/linux-arm64-sea.ts";
+import { injectLinuxSea } from "../../../scripts/lib/linux-sea.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import {
@@ -123,11 +123,11 @@ const buildExeCmd = Command.make(
 
       yield* Effect.log("[cli] Building single-executable...");
       const target = Option.getOrUndefined(config.target);
-      // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-      const linuxArm64 =
+      const arch = yield* HostProcess.Architecture;
+      const nativeLinux =
         !target &&
         (yield* HostProcess.Platform) === "linux" &&
-        (yield* HostProcess.Architecture) === "arm64";
+        (arch === "arm64" || arch === "x64");
       // `vp env exec --node` selects the runtime in managed and system-first
       // modes alike. The pack runs on it, and a native build embeds it.
       const spawnCommand = yield* resolveSpawnCommand("vp", [
@@ -157,7 +157,7 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
-      yield* pack(linuxArm64 ? "bootstrap" : "1");
+      yield* pack(nativeLinux ? "bootstrap" : "1");
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
       const bootstrapPath = path.join(serverDir, "dist-exe/bin.mjs");
@@ -176,8 +176,7 @@ const buildExeCmd = Command.make(
           bytes: Number(bootstrapBytes),
         });
       }
-      // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-      if (linuxArm64) {
+      if (nativeLinux) {
         const seaNode = yield* resolveSpawnCommand("vp", [
           "env",
           "exec",
@@ -192,7 +191,8 @@ const buildExeCmd = Command.make(
         const nodePath = yield* spawner.string(
           ChildProcess.make(seaNode.command, seaNode.args, { shell: seaNode.shell }),
         );
-        yield* injectLinuxArm64Sea({
+        yield* injectLinuxSea({
+          arch,
           bundlePath: bootstrapPath,
           cliAssetDir,
           outputPath: path.join(serverDir, "dist-exe/supaterm"),

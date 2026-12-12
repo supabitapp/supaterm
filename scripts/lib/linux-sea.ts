@@ -1,6 +1,3 @@
-// TEMPORARY one-time workaround for a Node --build-sea bug on Linux arm64.
-// It breaks kernels with 16 KiB or 64 KiB pages. Revert when Node ships a fix.
-// Node issue: https://github.com/nodejs/node/issues/67048
 import * as NodeModule from "node:module";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,32 +7,32 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { cliAssets } from "./cli-assets.ts";
 
-class LinuxArm64SeaError extends Schema.TaggedError<LinuxArm64SeaError>()("LinuxArm64SeaError", {
+class LinuxSeaError extends Schema.TaggedError<LinuxSeaError>()("LinuxSeaError", {
   message: Schema.String,
 }) {}
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const run = Effect.fn("LinuxArm64Sea.run")(function* (
-  node: string,
+const run = Effect.fn("LinuxSea.run")(function* (
+  command: string,
   args: Array<string>,
   verbose: boolean,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const child = yield* spawner.spawn(
-    ChildProcess.make(node, args, {
+    ChildProcess.make(command, args, {
       stdout: verbose ? "inherit" : "ignore",
       stderr: "inherit",
     }),
   );
   const exitCode = yield* child.exitCode;
   if (exitCode !== 0) {
-    return yield* new LinuxArm64SeaError({ message: `${args[0]} exited with code ${exitCode}.` });
+    return yield* new LinuxSeaError({ message: `${command} exited with code ${exitCode}.` });
   }
 });
 
-// Builds the SEA blob with `nodePath` and injects it into a copy of that Node with postject.
-export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (input: {
+export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
+  arch: "arm64" | "x64";
   bundlePath: string;
   cliAssetDir: string;
   outputPath: string;
@@ -45,6 +42,16 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const temp = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-sea-" });
+  const runtime = path.join(temp, "node");
+  yield* run(
+    "objcopy",
+    ["--only-keep-debug", input.nodePath, `${input.outputPath}.debug`],
+    input.verbose,
+  );
+  yield* run("strip", ["--strip-unneeded", "-o", runtime, input.nodePath], input.verbose);
+
+  // Node --build-sea breaks 16/64 KiB page kernels on ARM64. https://github.com/nodejs/node/issues/67048
+  const usePostject = input.arch === "arm64";
   const blobPath = path.join(temp, "sea.blob");
   const configPath = path.join(temp, "sea.json");
   yield* fs.writeFileString(
@@ -52,7 +59,7 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
     yield* encodeJson({
       main: input.bundlePath,
       assets: cliAssets(input.cliAssetDir),
-      output: blobPath,
+      ...(usePostject ? { output: blobPath } : { output: input.outputPath, executable: runtime }),
       mainFormat: "module",
       disableExperimentalSEAWarning: true,
       // Node SEA useCodeCache breaks import(), which the server needs.
@@ -61,8 +68,13 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
       execArgv: ["--require-module"],
     }),
   );
+  if (!usePostject) {
+    yield* run(input.nodePath, ["--build-sea", configPath], input.verbose);
+    return;
+  }
+
   yield* run(input.nodePath, ["--experimental-sea-config", configPath], input.verbose);
-  yield* fs.copyFile(input.nodePath, input.outputPath);
+  yield* fs.copyFile(runtime, input.outputPath);
   yield* fs.chmod(input.outputPath, 0o755);
   const require = NodeModule.createRequire(import.meta.url);
   yield* run(
@@ -80,16 +92,16 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
 }, Effect.scoped);
 
 // Kernels map LOAD segments in whole pages. Checking at 64 KiB covers 4, 16, and 64 KiB kernels.
-export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
+export function assertLinuxPageCompatibility(bytes: Uint8Array, arch: "arm64" | "x64") {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (
     bytes.length < 64 ||
     view.getUint32(0, false) !== 0x7f454c46 ||
     bytes[4] !== 2 ||
     bytes[5] !== 1 ||
-    view.getUint16(18, true) !== 183
+    view.getUint16(18, true) !== (arch === "arm64" ? 183 : 62)
   ) {
-    throw new Error("Expected a little-endian ELF64 ARM64 executable.");
+    throw new Error(`Expected a little-endian ELF64 ${arch} executable.`);
   }
   const tableOffset = Number(view.getBigUint64(32, true));
   const entrySize = view.getUint16(54, true);
@@ -102,7 +114,8 @@ export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
   ) {
     throw new Error("Invalid ELF program header table.");
   }
-  const pageSize = 0x10000n;
+  const pageSize = arch === "arm64" ? 0x10000n : 0x1000n;
+  const pageLabel = `${pageSize / 1024n} KiB`;
   const ranges: Array<{ start: bigint; end: bigint }> = [];
   for (let index = 0; index < count; index++) {
     const header = tableOffset + index * entrySize;
@@ -111,13 +124,13 @@ export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
     const address = view.getBigUint64(header + 16, true);
     const size = view.getBigUint64(header + 40, true);
     if (offset % pageSize !== address % pageSize) {
-      throw new Error(`ARM64 LOAD segment ${index} is incompatible with 64 KiB pages.`);
+      throw new Error(`${arch} LOAD segment ${index} is incompatible with ${pageLabel} pages.`);
     }
     if (size === 0n) continue;
     const start = address / pageSize;
     const end = (address + size + pageSize - 1n) / pageSize;
     if (ranges.some((range) => start < range.end && range.start < end)) {
-      throw new Error(`ARM64 LOAD segments overlap on a 64 KiB page (segment ${index}).`);
+      throw new Error(`${arch} LOAD segments overlap on a ${pageLabel} page (segment ${index}).`);
     }
     ranges.push({ start, end });
   }

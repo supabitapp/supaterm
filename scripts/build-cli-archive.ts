@@ -31,7 +31,7 @@ import {
   resolveRustTargets,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
-import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
+import { assertLinuxPageCompatibility } from "./lib/linux-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
 import { codesignArgs, MacSigningConfig } from "./lib/mac-signing.ts";
 import {
@@ -74,12 +74,12 @@ const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),
 );
 
-export class CliArchiveLinuxArm64PageError extends Schema.TaggedError<CliArchiveLinuxArm64PageError>()(
-  "CliArchiveLinuxArm64PageError",
+export class CliArchiveLinuxPageError extends Schema.TaggedError<CliArchiveLinuxPageError>()(
+  "CliArchiveLinuxPageError",
   { executablePath: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `${this.executablePath} is not page-compatible with Linux arm64.`;
+    return `${this.executablePath} has incompatible Linux LOAD segments.`;
   }
 }
 
@@ -711,13 +711,10 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const executablePath = path.join(contentDir, executableName);
   if (input.platform === "linux") {
     yield* bundleLinuxLibatomic({ repoRoot, contentDir, executablePath });
-  }
-  // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-  if (input.platform === "linux" && input.arch === "arm64") {
     const bytes = yield* fs.readFile(executablePath);
     yield* Effect.try({
-      try: () => assertLinuxArm64PageCompatibility(bytes),
-      catch: (cause) => new CliArchiveLinuxArm64PageError({ executablePath, cause }),
+      try: () => assertLinuxPageCompatibility(bytes, input.arch),
+      catch: (cause) => new CliArchiveLinuxPageError({ executablePath, cause }),
     });
   }
   if (input.platform === "mac") {
