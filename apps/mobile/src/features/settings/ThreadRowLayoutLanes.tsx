@@ -71,6 +71,9 @@ export function ThreadRowLayoutLanes(props: {
   };
   const itemLabel = (token: SidebarRowToken) =>
     m(SIDEBAR_ROW_ITEMS.find((item) => item.id === token.id)?.label ?? SIDEBAR_ROW_ITEMS[0].label);
+  // The thread list does not track terminals.
+  const shown = (line: SidebarRowLine) => layout[line].filter((token) => token.id !== "terminals");
+
   const container = useRef<ViewRef>(null);
   const lanes = useRef(new Map<SidebarRowLine, ViewRef>());
   const chips = useRef(new Map<string, ViewRef>());
@@ -109,7 +112,7 @@ export function ThreadRowLayoutLanes(props: {
     if (!nearest || nearest.distance > DROP_SLOP) return null;
     const line = nearest.line;
     if (line === "hidden" && found.token.id === "title") return null;
-    const others = layout[line].filter((token) => token.key !== key);
+    const others = shown(line).filter((token) => token.key !== key);
     const index = others.filter((token) => {
       const rect = measured.chips.get(token.key);
       if (!rect) return false;
@@ -184,7 +187,7 @@ export function ThreadRowLayoutLanes(props: {
   const insertion = (() => {
     const target = drag?.target;
     if (!target || !rects) return null;
-    const others = layout[target.line].filter((token) => token.key !== drag.key);
+    const others = shown(target.line).filter((token) => token.key !== drag.key);
     const before = target.beforeKey === null ? undefined : rects.chips.get(target.beforeKey);
     const lastKey = others.at(-1)?.key;
     const after = before || lastKey === undefined ? undefined : rects.chips.get(lastKey);
@@ -201,7 +204,7 @@ export function ThreadRowLayoutLanes(props: {
   return (
     <View ref={container}>
       {LINES.map((line, lineIndex) => {
-        const tokens = layout[line];
+        const tokens = shown(line);
         const target = drag?.target?.line === line ? drag.target : null;
         return (
           <View

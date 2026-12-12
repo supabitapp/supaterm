@@ -2479,16 +2479,6 @@
   "bbb06b41a032f146": "Subagentes em execução",
   "62d0b7045746d0a3": "Tempo e status",
   "064952735a6b1186": "Espaçador",
-  "1e873c0ae926ec7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " processo de terminal em execução"],
-        "other": [["count"], " processos de terminal em execução"]
-      }
-    ]
-  ],
   "6af40c294f45bbbf": "Fechando…",
   "41ed2fd9385f46cb": "Aguardando esta pergunta ser fechada sem resposta.",
   "580ac29051b0a077": ["Fecha em ", ["time"]],
