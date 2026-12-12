@@ -1,19 +1,25 @@
 use std::{
+    collections::HashSet,
     net::{Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Arc,
     time::Duration,
 };
 
 use iroh::{
-    Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr,
+    Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
 use thiserror::Error;
+use tokio::sync::Mutex;
 
 use crate::protocol::Via;
 
 pub const TUNNEL_ALPN: &[u8] = b"supaterm/tunnel/1";
 pub const PAIR_ALPN: &[u8] = b"supaterm/pair/1";
 pub const PROBE_ALPN: &[u8] = b"supaterm/probe/1";
+
+/// Public by design: it keeps other iroh apps off a relay, and ships in every build.
+pub const RELAY_TOKEN: &str = "supaterm-relay-1";
 
 pub const CLOSE_OK: u32 = 0;
 pub const CLOSE_PROTOCOL: u32 = 1;
@@ -82,14 +88,37 @@ pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
         .ok_or(NodeError::InvalidSecretKey)
 }
 
-/// A saved address that no longer parses is left out. A relay still finds the host.
-pub fn endpoint_addr(id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
-    let relays = relays.iter().cloned().map(TransportAddr::Relay);
-    let direct = direct
-        .iter()
-        .filter_map(|value| value.parse::<SocketAddr>().ok())
-        .map(TransportAddr::Ip);
-    EndpointAddr::from_parts(id, relays.chain(direct))
+fn relay_config(relay: RelayUrl) -> RelayConfig {
+    RelayConfig::from(relay).with_auth_token(RELAY_TOKEN)
+}
+
+/// A client endpoint. iroh sends a relay its token only when the relay is in the
+/// endpoint's own list, and a dial can name one that is not, so `addr` lists it
+/// first. Listing a relay makes iroh measure the network again, so it is done once.
+#[derive(Clone)]
+pub struct Dialer {
+    pub endpoint: Endpoint,
+    listed: Arc<Mutex<HashSet<RelayUrl>>>,
+}
+
+impl Dialer {
+    /// A saved address that no longer parses is left out. A relay still finds the host.
+    pub async fn addr(&self, id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
+        let mut listed = self.listed.lock().await;
+        for relay in relays.iter() {
+            if listed.insert(relay.clone()) {
+                self.endpoint
+                    .insert_relay(relay.clone(), Arc::new(relay_config(relay.clone())))
+                    .await;
+            }
+        }
+        let relays = relays.iter().cloned().map(TransportAddr::Relay);
+        let direct = direct
+            .iter()
+            .filter_map(|value| value.parse::<SocketAddr>().ok())
+            .map(TransportAddr::Ip);
+        EndpointAddr::from_parts(id, relays.chain(direct))
+    }
 }
 
 fn transport() -> QuicTransportConfig {
@@ -105,18 +134,24 @@ fn transport() -> QuicTransportConfig {
 
 fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builder {
     let builder = Endpoint::builder(presets::Minimal)
-        .relay_mode(RelayMode::custom(relays))
+        .relay_mode(RelayMode::Custom(
+            relays.into_iter().map(relay_config).collect(),
+        ))
         .transport_config(transport());
     #[cfg(test)]
     let builder = builder.ca_tls_config(iroh::tls::CaTlsConfig::insecure_skip_verify());
     builder
 }
 
-pub async fn bind_client(relays: &Relays) -> Result<Endpoint, NodeError> {
-    builder(relays.iter().cloned())
+pub async fn bind_client(relays: &Relays) -> Result<Dialer, NodeError> {
+    let endpoint = builder(relays.iter().cloned())
         .bind()
         .await
-        .map_err(|e| NodeError::Bind(e.to_string()))
+        .map_err(|e| NodeError::Bind(e.to_string()))?;
+    Ok(Dialer {
+        endpoint,
+        listed: Arc::new(Mutex::new(relays.iter().cloned().collect())),
+    })
 }
 
 /// An endpoint that only ever talks through the relay. It has no addresses of

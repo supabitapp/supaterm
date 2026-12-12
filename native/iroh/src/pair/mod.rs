@@ -11,7 +11,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointId,
+    Endpoint, EndpointAddr,
     endpoint::{ApplicationClose, Connection, ConnectionError},
 };
 use thiserror::Error;
@@ -27,8 +27,8 @@ use self::{
 };
 use crate::{
     node::{
-        self, CLOSE_BUSY, CLOSE_MISMATCH, CLOSE_OK, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, Relays,
-        close,
+        CLOSE_BUSY, CLOSE_MISMATCH, CLOSE_OK, CLOSE_PROTOCOL, CLOSE_USED, Dialer, PAIR_ALPN,
+        Relays, close,
     },
     protocol::{JoinFailure, OfferOutcome},
 };
@@ -217,16 +217,14 @@ async fn attempt(
     endpoint: &Endpoint,
     words: &PairingWords,
     lookup: &EndpointKey,
-    host: EndpointId,
-    relays: &Relays,
+    host: EndpointAddr,
 ) -> Result<String, Attempt> {
-    let addr = node::endpoint_addr(host, relays, &[]);
-    let conn = match tokio::time::timeout(DIAL_TIMEOUT, endpoint.connect(addr, PAIR_ALPN)).await {
+    let remote = *host.id.as_bytes();
+    let conn = match tokio::time::timeout(DIAL_TIMEOUT, endpoint.connect(host, PAIR_ALPN)).await {
         Ok(Ok(conn)) => conn,
         _ => return Err(Attempt::Failed(JoinFailure::Unreachable)),
     };
     let local = *endpoint.id().as_bytes();
-    let remote = *host.as_bytes();
     let exchange = async {
         let transcript = proof::transcript(&remote, &local, &exporter(&conn)?);
         let (mut send, mut recv) = conn.open_bi().await.map_err(std::io::Error::from)?;
@@ -260,13 +258,9 @@ async fn attempt(
 
 /// Finds the host showing these words and proves them to it. Returns the
 /// payload the host hands over once both sides have confirmed.
-pub async fn join(
-    endpoint: &Endpoint,
-    text: &str,
-    lookup_url: &str,
-) -> Result<String, JoinFailure> {
+pub async fn join(dialer: &Dialer, text: &str, lookup_url: &str) -> Result<String, JoinFailure> {
     let words: PairingWords = text.parse().map_err(|_| JoinFailure::InvalidWords)?;
-    let client = Client::new(lookup_url, endpoint).map_err(|_| JoinFailure::Unreachable)?;
+    let client = Client::new(lookup_url, &dialer.endpoint).map_err(|_| JoinFailure::Unreachable)?;
     let deadline = Instant::now() + JOIN_DEADLINE;
     let bucket = code::bucket_at(now_seconds());
     let buckets = [Some(bucket), bucket.checked_sub(1), bucket.checked_add(1)];
@@ -294,7 +288,8 @@ pub async fn join(
         }
         match found {
             Some((lookup, Record::Waiting { id, relays })) => {
-                match attempt(endpoint, &words, &lookup, id, &relays).await {
+                let host = dialer.addr(id, &relays, &[]).await;
+                match attempt(&dialer.endpoint, &words, &lookup, host).await {
                     Ok(payload) => return Ok(payload),
                     Err(Attempt::Busy) if Instant::now() < deadline => {
                         tokio::time::sleep(BUSY_RETRY).await;

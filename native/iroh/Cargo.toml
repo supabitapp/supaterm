@@ -41,6 +41,7 @@ ndk-context = "0.1.1"
 
 [dev-dependencies]
 iroh = { version = "=1.6.0", default-features = false, features = ["tls-ring", "test-utils"] }
+iroh-relay = { version = "=1.6.0", default-features = false, features = ["server"] }
 
 [profile.release]
 codegen-units = 1

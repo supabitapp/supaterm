@@ -11,8 +11,8 @@ export interface IrohDoorway extends LoopbackRelay {
 
 /**
  * Opens a doorway to the host at `address` through a running helper. The helper
- * makes its home on a relay of the first host it reaches, so it never talks to
- * a relay nobody here chose.
+ * makes its home on a relay of a host it has dialed, so it never talks to a
+ * relay nobody here chose.
  */
 export async function dialIrohDoorway(
   running: IrohHelperClient,
