@@ -14,6 +14,7 @@ import type {
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
+import { projectRenderedReply } from "./turnItemPresentation.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import { canAutoDismissUserInput, userInputAutoDismissAt } from "@supaterm/contracts";
@@ -532,7 +533,7 @@ export function derivePendingThreadRequests(
   return { approvals, userInputs };
 }
 
-export function createQuestionHistoryProjector<
+export function createThreadHistoryProjector<
   Row extends ThreadStructureVisibleTurnItem =
     OrchestrationV2ThreadProjection["visibleTurnItems"][number],
 >() {
@@ -543,8 +544,19 @@ export function createQuestionHistoryProjector<
   let previousResult: Rows | undefined;
   let byId = new Map<RuntimeRequestId, Requests[number]>();
   const cache = new WeakMap<Row, { request: Requests[number]; row: Row }>();
-  const projectRow = (row: Row): Row => {
+  const replies = new WeakMap<Row, { render: Row; reply: Row | null }>();
+  const projectRow = (rows: Rows, index: number): Row | null => {
+    const row = rows[index]!;
     const item = row.item;
+    if (item.type === "assistant_message") {
+      const previous = rows[index - 1];
+      if (previous?.item.type !== "dynamic_tool") return row;
+      const cached = replies.get(row);
+      if (cached?.render === previous) return cached.reply;
+      const reply = projectRenderedReply(row, previous);
+      if (reply !== row) replies.set(row, { render: previous, reply });
+      return reply;
+    }
     if (item.type !== "user_input_request" || item.questionAnswer) return row;
     const request = byId.get(item.requestId);
     if (request?.status !== "resolved" || request.answers === undefined) return row;
@@ -572,9 +584,9 @@ export function createQuestionHistoryProjector<
   const projectRows = (rows: Rows): Rows => {
     let result: Row[] | undefined;
     for (const [index, row] of rows.entries()) {
-      const next = projectRow(row);
+      const next = projectRow(rows, index);
       if (next !== row) result ??= rows.slice(0, index);
-      result?.push(next);
+      if (next !== null) result?.push(next);
     }
     return result ?? rows;
   };
@@ -586,13 +598,15 @@ export function createQuestionHistoryProjector<
     const sameRequests = requests === previousRequests;
     if (rows === previousRows && sameRequests && previousResult) return previousResult;
     if (!sameRequests) byId = new Map(requests.map((request) => [request.id, request]));
-    // Nothing was overlaid and requests are unchanged, so only an exactly replaced row can differ.
     const replacedIndex =
       sameRequests && previousRows !== undefined && previousResult === previousRows
         ? getProjectionArrayReplacementIndex(previousRows, rows)
         : undefined;
     const unchanged =
-      replacedIndex !== undefined && projectRow(rows[replacedIndex]!) === rows[replacedIndex];
+      replacedIndex !== undefined &&
+      projectRow(rows, replacedIndex) === rows[replacedIndex] &&
+      (replacedIndex + 1 === rows.length ||
+        projectRow(rows, replacedIndex + 1) === rows[replacedIndex + 1]);
     previousRows = rows;
     previousRequests = requests;
     previousResult = unchanged ? rows : projectRows(rows);

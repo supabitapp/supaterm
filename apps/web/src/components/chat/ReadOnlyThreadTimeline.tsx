@@ -6,7 +6,7 @@ import {
   deriveThreadActivityRun,
   deriveThreadStructureRuntime,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { createQuestionHistoryProjector } from "@supaterm/client-runtime/state/thread-requests";
+import { createThreadHistoryProjector } from "@supaterm/client-runtime/state/thread-requests";
 import { EnvironmentId, type OrchestrationV2ThreadProjection } from "@supaterm/contracts";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -51,11 +51,11 @@ export function ReadOnlyThreadTimeline(props: {
   const composerRef = useRef<ChatComposerHandle | null>(null);
   const { resolvedTheme } = useTheme();
   // The rest is what ChatView derives from the same projection.
-  const [projectQuestionHistory] = useState(() => createQuestionHistoryProjector());
+  const [projectThreadHistory] = useState(() => createThreadHistoryProjector());
   const [projectTimelineEntries] = useState(createTimelineEntriesProjector);
   const entries = projectTimelineEntries(
     {
-      visibleTurnItems: projectQuestionHistory(projection),
+      visibleTurnItems: projectThreadHistory(projection),
       anchoredMessages: NO_ANCHORED_MESSAGES,
       attempts: projection.attempts,
       nodes: projection.nodes,
