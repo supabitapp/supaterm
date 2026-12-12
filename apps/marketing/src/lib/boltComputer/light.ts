@@ -2,6 +2,7 @@ import type { V3 } from "./geometry";
 
 export interface Material {
   readonly albedo: V3;
+  readonly backlight?: V3 | null;
   /** Clear-coat reflectance face on; it rises to 1 at grazing angles. */
   readonly f0: number;
   readonly spec: number;
@@ -54,9 +55,17 @@ export function radiance(m: Material, nx: number, ny: number, nz: number): V3 {
   const back = Math.max(0, nx * BACK[0] + ny * BACK[1] + nz * BACK[2]);
   const rim = m.rim * back * back * (1 - ndv) ** 1.6;
   const diffuse = 0.18 + 0.16 * sky + 1.1 * key + 0.2 * fill;
-  const channel = (a: number, rimTint: number) =>
-    a * diffuse * (1 - fresnel * 0.6) + env + spec + rim * rimTint * (0.35 + a);
-  return [channel(m.albedo[0], 0.62), channel(m.albedo[1], 0.78), channel(m.albedo[2], 1)];
+  const bounce = m.backlight
+    ? Math.max(0, nx * 0.88 + ny * 0.46 - nz * 0.24) ** 3 * (0.25 + 2 * fresnel)
+    : 0;
+  const channel = (index: 0 | 1 | 2, rimTint: number) => {
+    const a = m.albedo[index];
+    const reflection = m.backlight
+      ? m.backlight[index] * (bounce + rim * 3)
+      : rim * rimTint * (0.35 + a);
+    return a * diffuse * (1 - fresnel * 0.6) + env + spec + reflection;
+  };
+  return [channel(0, 0.62), channel(1, 0.78), channel(2, 1)];
 }
 
 export function css(c: V3): string {

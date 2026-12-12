@@ -44,7 +44,8 @@ export interface Look {
   readonly floorShadow: boolean;
 }
 
-export const shellMaterial = (shell: RGB): Material => ({
+export const shellMaterial = (shell: RGB, backlight?: RGB): Material => ({
+  backlight: backlight ? linear(backlight) : null,
   albedo: linear(shell),
   f0: 0.04,
   spec: 0.2,

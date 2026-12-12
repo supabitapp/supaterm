@@ -8,6 +8,7 @@ export interface BoltComputerSettings {
   readonly state: BoltComputerState;
   /** `#rrggbb` */
   readonly shell: string;
+  readonly backlight?: string;
   /** `#rrggbb` */
   readonly phosphor: string;
   /** `#rrggbb`, the round knob and the slider's handle. */
@@ -47,7 +48,10 @@ export const hexToRgb = (hex: string): RGB => {
 
 const lookOf = (settings: BoltComputerSettings): Look => ({
   state: settings.state,
-  shell: shellMaterial(hexToRgb(settings.shell)),
+  shell: shellMaterial(
+    hexToRgb(settings.shell),
+    settings.backlight ? hexToRgb(settings.backlight) : undefined,
+  ),
   phosphor: hexToRgb(settings.phosphor),
   knobs: hexToRgb(settings.knobs),
   controls: settings.controls,
