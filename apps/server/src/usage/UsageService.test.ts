@@ -16,7 +16,7 @@ import { mergeUsage } from "@supaterm/shared/usageMerge";
 import {
   EnvironmentId,
   ProviderDriverKind,
-  type ProviderUsageAccess,
+  type ProviderInstanceConfig,
   ProviderInstanceId,
   SecretProviderId,
   UsageDay,
@@ -1661,15 +1661,16 @@ describe("UsageService", () => {
       yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
       yield* Effect.gen(function* () {
         const settingsService = yield* ServerSettings.ServerSettingsService;
-        const setAccess = (usageAccess: ProviderUsageAccess) =>
-          settingsService.updateSettings({
-            providerInstances: {
-              ...settings.providerInstances,
-              [ProviderInstanceId.make("claudeAgent")]: {
-                driver: ProviderDriverKind.make("claudeAgent"),
-                config: { homePath: NodePath.join(home, "claude") },
-                usageAccess,
-              },
+        const updateClaude = (
+          changes: Pick<ProviderInstanceConfig, "usageAccess" | "displayName">,
+        ) =>
+          settingsService.updateProviderInstance({
+            operation: "upsert",
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            instance: {
+              driver: ProviderDriverKind.make("claudeAgent"),
+              config: { homePath: NodePath.join(home, "claude") },
+              ...changes,
             },
           });
         const service = yield* UsageService.make;
@@ -1692,12 +1693,15 @@ describe("UsageService", () => {
         const scanned = yield* restricted.readSummary(WINDOW);
         assert.isFalse(scanned.sources.some((source) => source.fingerprint.provider === "claude"));
 
-        yield* setAccess("denied");
+        yield* updateClaude({ usageAccess: "denied" });
         const denied = yield* service.readSummary(WINDOW);
         assert.isFalse(denied.buckets.some((bucket) => bucket.provider === "claude"));
         assert.isUndefined(denied.accessRequests);
 
-        yield* setAccess("allowed");
+        yield* updateClaude({ displayName: "Work" });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 0);
+
+        yield* updateClaude({ usageAccess: "allowed" });
         const allowed = yield* service.readSummary(WINDOW);
         assert.strictEqual(totalOutputTokens(allowed), 5);
       }).pipe(

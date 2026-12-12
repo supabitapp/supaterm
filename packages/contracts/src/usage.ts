@@ -202,7 +202,7 @@ export const UsageSummary = Schema.Struct({
   scanDurationMs: NonNegativeInt,
   /** The filter the server applied; absent means unfiltered, including servers that predate filters. */
   modelFilter: Schema.optional(UsageModelFilter),
-  /** Absent from servers that read every provider without asking. */
+  /** Only older servers that require opt-in send these requests. */
   accessRequests: Schema.optional(ForwardCompatibleArray(UsageAccessRequest)),
   /** Content digest of this summary's bucket payload for conditional `ifRevision` re-reads. */
   revision: Schema.optional(TrimmedNonEmptyString),
