@@ -6,6 +6,7 @@ import {
   ScheduledTaskId,
 } from "@supaterm/contracts";
 
+import { threadShellFromProjection } from "../../ProjectionStore.ts";
 import { Provider, Story, Thread } from "../Story.ts";
 
 describe("Spec: Thread Lifecycle (Done and Archive)", () => {
@@ -114,6 +115,52 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
             Story.emit(Provider.turnCompleted(t1)),
           ]
         : []),
+    );
+  });
+
+  it.effect("reopens a native child only when its task resumes after it was marked Done", () => {
+    const story = Story.make({ name: "lifecycle-native-child-resume" });
+    const parent = Thread.ref("native-resume-parent");
+    const child = Thread.ref("native-resume-child");
+    return story(
+      Story.runningTurn(parent, "spawn a subagent"),
+      Story.emit(Provider.nativeChild(parent, { child, status: "running" })),
+      Story.emit(Provider.nativeChild(parent, { child, status: "completed", result: "done" })),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.advance("1 second"),
+      Story.when(Thread.markDone(child)),
+      Story.projection(child, (p) => {
+        assert.equal(p.thread.doneOverride, "done");
+      }),
+
+      Story.when(Thread.send(parent, "continue that subagent")),
+      Story.turnStarts(parent, "continue that subagent"),
+      Story.emit(Provider.nativeChild(parent, { child, status: "running", startedMsAgo: 1000 })),
+      Story.projection(child, (p) => {
+        assert.equal(p.thread.doneOverride, "done");
+      }),
+      Story.emit(Provider.nativeChild(parent, { child, status: "running" })),
+      Story.projection(child, (p) => {
+        assert.isNull(p.thread.doneOverride);
+        assert.isNull(p.thread.doneAt);
+        assert.lengthOf(p.runs, 0);
+        assert.equal(threadShellFromProjection(p).activityRunStatus, "running");
+      }),
+      Story.shell(child, (shell, index) => {
+        assert.isNull(shell.latestRunId);
+        assert.equal(shell.activityRunStatus, "running");
+        assert.isNotNull(shell.activityRunStartedAt);
+        assert.isTrue(index?.mayBeLive);
+      }),
+
+      Story.emit(Provider.nativeChild(parent, { child, status: "completed", result: "again" })),
+      Story.projection(child, (p) => {
+        assert.isNull(threadShellFromProjection(p).activityRunStatus);
+      }),
+      Story.shell(child, (shell) => {
+        assert.isNull(shell.activityRunStatus);
+        assert.isNull(shell.activityRunStartedAt);
+      }),
     );
   });
 

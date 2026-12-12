@@ -1,4 +1,4 @@
-import { enumerateDays } from "@supaterm/shared/usageFormat";
+import { enumerateDays, formatUsd } from "@supaterm/shared/usageFormat";
 import { mergeUsage, type DailyTotals } from "@supaterm/shared/usageMerge";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -20,6 +20,7 @@ vi.mock("react-native-reanimated", () => ({
   },
 }));
 vi.mock("expo-haptics", () => ({ selectionAsync: vi.fn(async () => undefined) }));
+vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: "ProviderIcon" }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "Text" }));
 vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
   useAppearancePreferences: () => ({ themeAppearance: "light" }),
@@ -90,12 +91,12 @@ it("drops a picked day when the window changes or the data has no activity", asy
   expect(header()).toBe("Oct 3");
 
   await show(card("2026-08-06", "2026-11-03", 0));
-  expect(header()).toBe("Raw token cost");
+  expect(header()).toBe(formatUsd(0));
 
   await show(card("2026-08-06", "2026-11-03", 5));
   await pressDay("Oct 20");
   await show(card("2026-10-05", "2026-11-03", 5));
-  expect(header()).toBe("Raw token cost");
+  expect(header()).toBe(formatUsd(0));
 });
 
 it("steps the bar chart selection with accessibility adjust actions", async () => {

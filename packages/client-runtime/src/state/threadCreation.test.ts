@@ -239,20 +239,21 @@ describe("optimistic thread creation", () => {
         ],
       ]),
     });
-    const connectionPhaseAtom = () => Atom.make<EnvironmentConnectionPhase>("connected");
-    const server = createEnvironmentThreadShellAtoms({
-      hiddenThreadTagsAtom: () => Atom.make(null),
+    const shellInputs = {
       catalogValueAtom,
-      connectionPhaseAtom,
-      snapshotAtom: h.source,
+      connectionPhaseAtom: () => Atom.make<EnvironmentConnectionPhase>("connected"),
+      hiddenThreadTagsAtom: () => Atom.make(null),
+      shellStateAtom: () => Atom.make({ status: "live" as const, removedAt: new Map() }),
+      threadFamilyAtom: () => Atom.make(AsyncResult.initial()),
       threadGroupsEnabledAtom: () => Atom.make(true),
+    };
+    const server = createEnvironmentThreadShellAtoms({
+      ...shellInputs,
+      snapshotAtom: h.source,
     });
     const sidebar = createEnvironmentThreadShellAtoms({
-      catalogValueAtom,
-      connectionPhaseAtom,
+      ...shellInputs,
       snapshotAtom: h.creation.snapshotAtom,
-      hiddenThreadTagsAtom: () => Atom.make(null),
-      threadGroupsEnabledAtom: () => Atom.make(true),
     });
     const projectList = sidebar.threadShellsForProjectRefsAtom([
       { environmentId, projectId: v2ThreadShell.projectId },

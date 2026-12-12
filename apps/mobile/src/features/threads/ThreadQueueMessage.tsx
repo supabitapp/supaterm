@@ -1,5 +1,8 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { QueuedThreadRun } from "@supaterm/client-runtime/state/thread-workflows";
+import type {
+  queuedRunMoves,
+  QueuedThreadRun,
+} from "@supaterm/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import type { ChatAttachment, EnvironmentId } from "@supaterm/contracts";
 import { Image } from "expo-image";
@@ -21,7 +24,8 @@ import type { ThreadQueueRowControls } from "./threadQueueControlPresentation";
 const THUMBNAIL_LIMIT = 3;
 const TOUCH_SLOP = 10;
 
-export type QueueMessageAction = "steer" | "edit" | "remove";
+type QueueMoves = ReturnType<typeof queuedRunMoves>;
+export type QueueMessageAction = "steer" | "edit" | "remove" | QueueMoves[number]["id"];
 
 export function ThreadQueueMessage(props: {
   readonly environmentId: EnvironmentId;
@@ -29,6 +33,7 @@ export function ThreadQueueMessage(props: {
   readonly message: QueuedThreadRun["message"];
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly controls: ThreadQueueRowControls;
+  readonly moves: QueueMoves;
   readonly canPromoteToSteer: boolean;
   readonly canSendNow: boolean;
   readonly onAction: (action: QueueMessageAction) => void;
@@ -47,6 +52,12 @@ export function ThreadQueueMessage(props: {
           },
         ]
       : []),
+    ...props.moves.map(({ id, title, beforeRunId }) => ({
+      id,
+      title,
+      image: id === "moveUp" ? "chevron.up" : "chevron.down",
+      attributes: { disabled: !props.controls.canOpen || beforeRunId === undefined },
+    })),
     {
       id: "edit",
       title: gt({ context: "verb, edits the queued message" })`Edit`,

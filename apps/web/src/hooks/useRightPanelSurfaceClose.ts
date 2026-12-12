@@ -7,6 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { closePreviewSession } from "../components/preview/closePreviewSession";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
+import { useOwnerWindow } from "../lib/ownerWindow";
 import { confirmRightPanelSurfacesClose } from "../lib/rightPanelCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
 import { setActivePreviewTab, useThreadPreviewState } from "../previewStateStore";
@@ -14,6 +15,7 @@ import {
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
+  withoutConversationSurfaces,
   type RightPanelSurface,
 } from "../rightPanelStore";
 import { previewEnvironment } from "../state/preview";
@@ -33,6 +35,7 @@ export function useRightPanelSurfaceClose(input: {
   readonly terminalHasRunningSubprocessById: ReadonlyMap<string, boolean>;
 }) {
   const { threadRef, terminalLabelsById, terminalHasRunningSubprocessById } = input;
+  const view = useOwnerWindow();
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
   const canOperatePreview = useEnvironmentScope(
     threadRef?.environmentId ?? null,
@@ -41,9 +44,10 @@ export function useRightPanelSurfaceClose(input: {
   const previewState = useThreadPreviewState(threadRef);
   const terminalActions = useThreadTerminalActions(threadRef);
   const storeCloseTerminal = useTerminalUiStateStore((state) => state.closeTerminal);
-  const surfaces = useRightPanelStore(
-    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
+  const panel = useRightPanelStore((state) =>
+    selectThreadRightPanelState(state.byThreadKey, threadRef),
   );
+  const surfaces = view === window ? panel.surfaces : withoutConversationSurfaces(panel).surfaces;
 
   const releaseSurfaceResources = (ref: ScopedThreadRef, surface: RightPanelSurface) => {
     if (canOperatePreview && surface.kind === "preview" && surface.resourceId) {
@@ -104,7 +108,7 @@ export function useRightPanelSurfaceClose(input: {
           surface.kind !== "terminal" ||
           readEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope),
       ),
-      { desktopByTabId: previewState.desktopByTabId, terminalCloseTarget },
+      { desktopByTabId: previewState.desktopByTabId, terminalCloseTarget, view },
     ).then((confirmed) => {
       if (confirmed) finishClose(toClose);
     });

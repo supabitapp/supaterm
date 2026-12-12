@@ -1,3 +1,4 @@
+import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import type { EnvironmentId, PreviewAnnotationPayload, ScopedThreadRef } from "@supaterm/contracts";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts";
 import type { PendingUserInputProgress } from "../../pendingUserInput";
@@ -970,7 +971,9 @@ export function useComposerStash(input: {
       const oversizedImageNames: string[] = [];
       const unreadableImageNames: string[] = [];
       for (const image of images) {
-        const result = await compressImageForStash(image.file);
+        const result = await compressImageForStash(image.file, undefined, {
+          resize: readResizeImageAttachments(),
+        });
         if (!result.ok) {
           (result.reason === "too-large" ? oversizedImageNames : unreadableImageNames).push(
             image.name,
@@ -1043,7 +1046,7 @@ export function useComposerStash(input: {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
     if (repeat) return;
-    if (isCommandPaletteOpen() || isRevertingCheckpoint || isModalLayerOpen(view)) return;
+    if (isCommandPaletteOpen(view) || isRevertingCheckpoint || isModalLayerOpen(view)) return;
     if (
       event?.target instanceof Element &&
       isEditableFocused(event.target) &&
@@ -1061,7 +1064,7 @@ export function useComposerStash(input: {
     void stashCurrentPromptStable();
   });
   const readShortcutContext = useStableCallback(() => ({
-    terminalFocus: getTerminalFocusOwner() !== null,
+    terminalFocus: getTerminalFocusOwner(view.document.activeElement) !== null,
     terminalOpen,
     modelPickerOpen: isComposerModelPickerOpen,
   }));

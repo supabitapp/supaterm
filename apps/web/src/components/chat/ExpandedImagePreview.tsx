@@ -6,6 +6,7 @@ import type {
   EnvironmentId,
   ScopedThreadRef,
 } from "@supaterm/contracts";
+import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { resolveMediaSource } from "@supaterm/client-runtime/media-source";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
@@ -180,14 +181,16 @@ export function buildExpandedImagePreview(
       index: 0,
     };
   }
-  const previewableImages = images.flatMap((image) =>
-    image.type === "image" && image.previewUrl
+  const previewableImages = images.flatMap((image) => {
+    // Older messages can hold a photo as a file attachment with a generic MIME type.
+    const mimeType = image.type === "image" ? image.mimeType : imageMimeType(image);
+    return mimeType && "previewUrl" in image && image.previewUrl
       ? [
           {
             id: image.id,
             src: image.previewUrl,
             name: image.name,
-            mimeType: image.mimeType,
+            mimeType,
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -196,8 +199,8 @@ export function buildExpandedImagePreview(
                 : null,
           },
         ]
-      : [],
-  );
+      : [];
+  });
   if (previewableImages.length === 0) {
     return null;
   }

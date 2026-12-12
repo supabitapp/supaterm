@@ -1,6 +1,5 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
-import { ThreadSubagentGroup } from "./thread-subagent-group";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { MotionPresence } from "../../components/ui/MotionPresence";
 import { useNoticeMotion } from "../../lib/useNoticeMotion";
@@ -17,8 +16,7 @@ import {
 } from "./work-log-layout";
 import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
 import {
-  getQuestionAnswerPreview,
-  hasQuestionAnswer,
+  getQuestionAnswerHistory,
   userInputRequestQuestions,
 } from "@supaterm/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
@@ -487,10 +485,6 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
         renderMarkdown={(text) => props.renderReasoning(text, MessageId.make(plan.id))}
       />
     );
-  }
-
-  if (props.activities[0]?.projectedItem.item.type === "subagent") {
-    return <ThreadSubagentGroup {...props} />;
   }
 
   if (
@@ -1056,14 +1050,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
+  const answer = row.workEntry.questionAnswer;
   const previewText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
-  const answerPreview = row.workEntry.questionAnswer
-    ? getQuestionAnswerPreview(
-        row.workEntry.questionAnswer,
-        userInputRequestQuestions(row.projectedItem.item),
-      )
+  const history = answer
+    ? getQuestionAnswerHistory(answer, userInputRequestQuestions(row.projectedItem.item), messages)
     : null;
+  const answerPreview = history?.preview;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const display = readTitle
     ? { text: readTitle }
@@ -1198,23 +1191,29 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 />
               )}
             </WorkLogIconSlot>
-            <WorkLogLabel
-              tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
-              ellipsizeMode={"path" in display ? "middle" : "tail"}
-            >
-              {displayText}
-              {answerPreview ? (
+            {answerPreview ? (
+              <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
+                <Text numberOfLines={1} className="shrink text-sm text-foreground-muted">
+                  {displayText}
+                </Text>
                 <Text
-                  className={
-                    !expanded &&
-                    row.workEntry.questionAnswer &&
-                    hasQuestionAnswer(row.workEntry.questionAnswer)
-                      ? "text-foreground"
-                      : "text-foreground-muted"
-                  }
-                >{`  ${answerPreview}`}</Text>
-              ) : null}
-            </WorkLogLabel>
+                  numberOfLines={1}
+                  className={cn(
+                    "max-w-[50%] text-sm",
+                    expanded ? "text-foreground-muted" : "text-foreground",
+                  )}
+                >
+                  {answerPreview}
+                </Text>
+              </View>
+            ) : (
+              <WorkLogLabel
+                tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
+                ellipsizeMode={"path" in display ? "middle" : "tail"}
+              >
+                {displayText}
+              </WorkLogLabel>
+            )}
           </>
         )}
 
@@ -1270,6 +1269,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       <MotionPresence visible={expanded && canExpand}>
         {() => (
           <ThreadWorkLogDetail
+            answerEntries={history?.entries}
             row={row}
             environmentId={props.environmentId}
             renderImage={props.renderImage}

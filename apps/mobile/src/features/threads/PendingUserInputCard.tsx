@@ -47,6 +47,9 @@ import { QuestionAutoDismissToggle } from "./QuestionAutoDismissTimer";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Chip } from "../../components/ui/Chip";
+import { ListSection } from "../../components/ui/ListSection";
+import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
 import { playDecisionHaptic } from "../../lib/decisionHaptic";
@@ -228,6 +231,7 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
+  const { colorScheme } = useControlTheme();
   const { requestId, questions } = props.pendingUserInput;
   const questionCount = questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
@@ -365,7 +369,12 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
       variant="danger"
-      className="h-9 w-9"
+      iconNode={
+        props.collapsed ? (
+          <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
+        ) : undefined
+      }
+      className={props.collapsed ? "bg-transparent" : undefined}
       disabled={!props.canOperateThread}
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -379,37 +388,62 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       pointerEvents={props.collapsed ? "auto" : "none"}
       accessibilityElementsHidden={!props.collapsed}
       importantForAccessibility={props.collapsed ? "auto" : "no-hide-descendants"}
-      className="flex-row items-center gap-2 rounded-full border border-border bg-card-alt py-1.5 pl-4 pr-1.5"
+      className="flex-row items-center justify-center gap-2"
     >
       <QuestionAutoDismissToggle
         deadline={autoDismissAt}
         accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
         onPress={props.onToggleCollapsed}
-        className="min-h-10 flex-1 flex-row items-center gap-2 active:opacity-70"
+        className="min-h-[44px] shrink flex-row items-center gap-2 active:opacity-70"
       >
         {(timer) => (
           <>
-            <View className="min-w-0 flex-1">
-              <View className="flex-row items-center gap-2">
-                <Text className="font-supaterm-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-                  <T>User input needed</T>
-                </Text>
-                <Text className="font-sans text-xs text-foreground-muted">
-                  {gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`}
-                </Text>
-              </View>
-              {timer}
-            </View>
-            <SymbolView
-              name="chevron.up"
-              size={12}
-              tintColorClassName={"accent-icon-subtle"}
-              type="monochrome"
+            <Chip
+              glass
+              colorScheme={colorScheme}
+              label={gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`}
+              trailingIcon="chevron.up"
             />
+            {timer}
           </>
         )}
       </QuestionAutoDismissToggle>
-      {stopButton}
+      {props.collapsed ? stopButton : null}
+    </View>
+  );
+  const inlineActions = questionCount === 1 && autoDismissAt === null;
+  const actions = (
+    <View className={cn("min-w-0 flex-row gap-2.5", inlineActions && "flex-1")}>
+      {questionIndex > 0 ? (
+        <Button
+          label={gt`Back`}
+          tone="secondary"
+          disabled={attachmentsPreparing}
+          onPress={() => goToQuestion(questionIndex - 1)}
+        />
+      ) : null}
+      <View className="flex-1">
+        {isLastQuestion ? (
+          <Button
+            label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
+            fullWidth
+            tone={props.answers ? "primary" : "secondary"}
+            disabled={!canSubmit}
+            onPress={() => {
+              cancelAutoAdvance();
+              playDecisionHaptic(true);
+              void props.onSubmit();
+            }}
+          />
+        ) : (
+          <Button
+            label={gt`Next question`}
+            tone={questionAnswered ? "primary" : "secondary"}
+            disabled={!questionAnswered}
+            onPress={() => goToQuestion(questionIndex + 1)}
+          />
+        )}
+      </View>
     </View>
   );
   const card = (
@@ -421,52 +455,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
       style={cardAnimatedStyle}
     >
-      <View className="flex-row items-center gap-2">
-        <QuestionAutoDismissToggle
-          deadline={autoDismissAt}
-          accessibilityLabel={describeQuestion(questionIndex)}
-          accessibilityHint={gt`Collapses user input`}
-          onPress={props.onToggleCollapsed}
-          className="flex-1 flex-row items-center gap-2"
-        >
-          {(timer) => (
-            <>
-              <View className="min-w-[33%] flex-1 overflow-hidden">
-                <QuestionPage
-                  questionId={question?.id}
-                  direction={pushDirection}
-                  className="flex-row items-center gap-2"
-                >
-                  <Text
-                    numberOfLines={1}
-                    className="shrink font-supaterm-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary"
-                    style={
-                      question ? proseDirectionStyle(question.header, setDirection) : undefined
-                    }
-                  >
-                    {question?.header ?? gt`Fill in the pending answers`}
-                  </Text>
-                  {questionCount > 1 ? (
-                    <Text className="font-sans text-xs tabular-nums text-foreground-muted">
-                      {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
-                    </Text>
-                  ) : null}
-                </QuestionPage>
-              </View>
-              {timer}
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
-                <SymbolView
-                  name="chevron.down"
-                  size={13}
-                  tintColorClassName={"accent-icon-subtle"}
-                  type="monochrome"
-                />
-              </View>
-            </>
-          )}
-        </QuestionAutoDismissToggle>
-        {stopButton}
-      </View>
       {/* Remounting per question also starts each page scrolled to its top. */}
       <QuestionPage
         questionId={question?.id}
@@ -501,13 +489,22 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 setDirection={setDirection}
                 preserveSoftBreaks
               />
-              {question.multiSelect ? (
-                <Text className="font-sans text-xs text-foreground-muted">
-                  <T>Select one or more options.</T>
+              {question.header.trim() && question.header.trim() !== question.question.trim() ? (
+                <Text
+                  textRole="footnote"
+                  className="font-supaterm-medium text-foreground-secondary"
+                  style={proseDirectionStyle(question.header, setDirection)}
+                >
+                  {question.header}
                 </Text>
               ) : null}
-              <View className="gap-2">
-                {question.options.map((option) => {
+              {question.multiSelect ? (
+                <Text textRole="footnote" className="text-foreground-secondary">
+                  <T>Select all that apply</T>
+                </Text>
+              ) : null}
+              <ListSection>
+                {question.options.map((option, index) => {
                   const optionValue = option.value ?? option.label.trim();
                   const selected = isPendingUserInputOptionSelected(
                     question,
@@ -517,39 +514,55 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   const description =
                     option.description !== option.label ? option.description : undefined;
                   return (
-                    <View key={optionValue} className="gap-1.5">
+                    <View
+                      key={optionValue}
+                      className={index > 0 ? "border-t border-border-subtle" : undefined}
+                    >
                       <Pressable
                         accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
                         accessibilityState={{ checked: selected, disabled: responseDisabled }}
                         disabled={responseDisabled}
                         className={cn(
-                          "min-h-12 w-full rounded-2xl border px-3.5 py-3",
-                          selected ? "border-primary bg-primary/10" : "border-border bg-input",
+                          "min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
+                          responseDisabled && "opacity-45",
                         )}
                         onPress={() => selectOption(question, optionValue)}
                       >
                         <View className="min-w-0 flex-1 gap-0.5">
                           <Text
-                            className={cn(
-                              "font-supaterm-medium text-sm",
-                              selected ? "text-foreground" : "text-foreground-secondary",
-                            )}
+                            textRole="body"
                             style={proseDirectionStyle(option.label, setDirection)}
                           >
                             {option.label}
                           </Text>
                           {description ? (
                             <Text
-                              className="font-sans text-sm leading-5 text-foreground-muted"
+                              textRole="footnote"
+                              className="text-foreground-secondary"
                               style={proseDirectionStyle(description, setDirection)}
                             >
                               {description}
                             </Text>
                           ) : null}
                         </View>
+                        <View
+                          accessibilityElementsHidden
+                          importantForAccessibility="no-hide-descendants"
+                          className="size-6 items-center justify-center"
+                        >
+                          {selected ? (
+                            <SymbolView
+                              name="checkmark"
+                              size={18}
+                              tintColorClassName="accent-primary-text"
+                              type="monochrome"
+                              weight="semibold"
+                            />
+                          ) : null}
+                        </View>
                       </Pressable>
                       {option.preview ? (
-                        <View className="px-3.5">
+                        <View className="px-4 pb-3">
                           <QuestionText
                             markdown={option.preview}
                             environmentId={props.environmentId}
@@ -563,7 +576,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     </View>
                   );
                 })}
-              </View>
+              </ListSection>
               {question.allowCustomAnswer !== false ? (
                 <QuestionAttachments
                   key={`${requestId}:${question.id}`}
@@ -583,38 +596,40 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           ) : null}
         </ScrollView>
       </QuestionPage>
-      <View className="flex-row gap-2.5">
-        {questionIndex > 0 ? (
-          <Button
-            label={gt`Back`}
-            tone="secondary"
-            disabled={attachmentsPreparing}
-            onPress={() => goToQuestion(questionIndex - 1)}
-          />
-        ) : null}
-        <View className="flex-1">
-          {isLastQuestion ? (
-            <Button
-              label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
-              fullWidth
-              tone={props.answers ? "primary" : "secondary"}
-              disabled={!canSubmit}
-              onPress={() => {
-                cancelAutoAdvance();
-                playDecisionHaptic(true);
-                void props.onSubmit();
-              }}
-            />
-          ) : (
-            <Button
-              label={gt`Next question`}
-              tone={questionAnswered ? "primary" : "secondary"}
-              disabled={!questionAnswered}
-              onPress={() => goToQuestion(questionIndex + 1)}
-            />
+      <View className="flex-row items-center gap-2">
+        <QuestionAutoDismissToggle
+          deadline={autoDismissAt}
+          accessibilityLabel={describeQuestion(questionIndex)}
+          accessibilityHint={gt`Collapses user input`}
+          onPress={props.onToggleCollapsed}
+          className={cn(
+            "min-h-[44px] flex-row items-center gap-2 active:opacity-70",
+            !inlineActions && "flex-1",
           )}
-        </View>
+        >
+          {(timer) => (
+            <>
+              <View className="size-11 items-center justify-center rounded-full bg-subtle-strong">
+                <SymbolView
+                  name="chevron.down"
+                  size={13}
+                  tintColorClassName="accent-icon-subtle"
+                  type="monochrome"
+                />
+              </View>
+              {questionCount > 1 ? (
+                <Text className="font-sans text-xs tabular-nums text-foreground-muted">
+                  {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
+                </Text>
+              ) : null}
+              {timer}
+            </>
+          )}
+        </QuestionAutoDismissToggle>
+        {inlineActions ? actions : null}
+        {props.collapsed ? null : stopButton}
       </View>
+      {inlineActions ? null : actions}
       {props.pendingUserInput.dismissible ? (
         <Button
           label={gt`Dismiss without answering`}

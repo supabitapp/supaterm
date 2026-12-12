@@ -8,7 +8,11 @@ import {
 import { cn } from "~/lib/utils";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
+import {
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  useTextFieldSpeech,
+} from "~/speech/useTextFieldSpeech";
 import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
@@ -138,21 +142,23 @@ export function PullRequestMarkdownEditor({
           )}
         </div>
       ) : (
-        <PullRequestMarkdownTextarea
-          ref={textareaRef}
-          autoFocus
-          disabled={saving}
-          readOnly={speech.freezesEditor}
-          completionScope={completionScope}
-          value={draft}
-          rows={6}
-          placeholder={placeholder}
-          aria-label={label}
-          onValueChange={(next) => {
-            setDraft(next);
-            onDraftChange?.(next);
-          }}
-        />
+        <TextFieldDictationCover speech={speech}>
+          <PullRequestMarkdownTextarea
+            ref={textareaRef}
+            autoFocus
+            disabled={saving}
+            readOnly={speech.freezesEditor}
+            completionScope={completionScope}
+            value={draft}
+            rows={6}
+            placeholder={placeholder}
+            aria-label={label}
+            onValueChange={(next) => {
+              setDraft(next);
+              onDraftChange?.(next);
+            }}
+          />
+        </TextFieldDictationCover>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {preview ? null : <TextFieldSpeechControls speech={speech} disabled={saving} />}

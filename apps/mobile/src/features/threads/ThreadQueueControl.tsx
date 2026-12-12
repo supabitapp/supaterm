@@ -9,6 +9,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { queuedRunMoves } from "@supaterm/client-runtime/state/thread-workflows";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import {
   AuthOrchestrationOperateScope,
@@ -85,6 +86,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   );
   const promote = useAtomCommand(threadEnvironment.promoteQueuedRun, "promote queued message");
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun, "remove queued message");
+  const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun, "reorder queued message");
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, "resume queue");
   const resumeHeldQueue = useAtomCommand(threadEnvironment.resumeThreadQueue, {
     label: "resume queue",
@@ -95,6 +97,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
+  const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
   const canSendNow = !workspaceMissing && workflow?.canSendNow === true;
   const canSendQueuedMessages =
     canSendNow || (!workspaceMissing && workflow?.canPromoteToSteer === true);
@@ -163,32 +166,40 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       navigation.goBack();
       return;
     }
-    if (action !== "steer" && action !== "remove") return;
+    const beforeRunId = movesFor(index).find(({ id }) => id === action)?.beforeRunId;
+    if (action !== "steer" && action !== "remove" && beforeRunId === undefined) return;
     if (action === "steer" && workspaceMissing) return;
     busyRef.current = true;
     setBusyRunId(runId);
     void Haptics.selectionAsync();
     const result =
-      action === "remove"
-        ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
-        : workflow?.canSendNow
-          ? await resume({ ...target, input: { threadId: target.threadId, runId } })
-          : workflow?.activeRun && workflow.canPromoteToSteer
-            ? await promote({
-                ...target,
-                input: {
-                  threadId: target.threadId,
-                  queuedRunId: runId,
-                  targetRunId: workflow.activeRun.id,
-                },
-              })
-            : null;
+      beforeRunId !== undefined
+        ? await reorder({
+            ...target,
+            input: { threadId: target.threadId, runId, beforeRunId },
+          })
+        : action === "remove"
+          ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
+          : workflow?.canSendNow
+            ? await resume({ ...target, input: { threadId: target.threadId, runId } })
+            : workflow?.activeRun && workflow.canPromoteToSteer
+              ? await promote({
+                  ...target,
+                  input: {
+                    threadId: target.threadId,
+                    queuedRunId: runId,
+                    targetRunId: workflow.activeRun.id,
+                  },
+                })
+              : null;
     busyRef.current = false;
     setBusyRunId(null);
-    if (action === "steer" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        m(msg("Could not send queued message")),
+        beforeRunId !== undefined
+          ? m(msg("Could not save the queued message"))
+          : m(msg("Could not send queued message")),
         errorDisplayMessage(error, m) ?? m(msg("Try again.")),
       );
     }
@@ -251,7 +262,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
         const controls = resolveThreadQueueRowControls({
           canOperate,
-          busy: busyRunId !== null,
+          busy: resuming || busyRunId !== null,
           canPromoteToSteer:
             !workspaceMissing &&
             (workflow?.canPromoteToSteer ?? false) &&
@@ -284,6 +295,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                     message={message}
                     attachments={attachments}
                     controls={controls}
+                    moves={movesFor(index)}
                     canPromoteToSteer={workflow?.canPromoteToSteer ?? false}
                     canSendNow={canSendNow}
                     onAction={(action) => void act(run.id, action)}

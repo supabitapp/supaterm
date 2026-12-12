@@ -29,7 +29,7 @@ import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-chec
 import { useDeviceState } from "../../state/device";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
-import { registerThreadOverlay } from "./threadOverlayRetention";
+import { registerChatOverlay } from "./threadOverlayRetention";
 import { T } from "gt-react";
 
 /**
@@ -45,7 +45,7 @@ function makeThreadOverlayAtom<T>(label: string): ThreadOverlayAtom<T> {
     Atom.keepAlive,
     Atom.withLabel(`chat:${label}`),
   );
-  registerThreadOverlay((shownThreadKeys) => {
+  registerChatOverlay((shownThreadKeys) => {
     const entry = appAtomRegistry.get(atom);
     if (entry !== null && !shownThreadKeys.has(entry.threadKey)) closeThreadOverlay(atom);
   });

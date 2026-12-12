@@ -15,16 +15,12 @@ import * as Dialog from "../../components/ui/Dialog";
 import { SheetCloseButton } from "../../components/ui/SheetHeader";
 import type { AnnotationRejection } from "../../state/annotationDrafts";
 import {
-  composerDictationToolbarHeight,
-  ComposerDictationDraftContent,
+  ComposerDictationButton,
   ComposerDictationError,
-  ComposerDictationSessionRow,
-  ComposerDictationStartAction,
-  ComposerDictationToolbar,
-  useDictationAccessibilityFocus,
+  ComposerDictationLevelPill,
+  VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import { saveAssistantAnnotation, type AssistantAnnotation } from "./annotateAssistantText";
 
@@ -48,9 +44,6 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     setRejection(null);
   };
   const ownerKey = useRoute().key;
-  const { session } = useGlobalVoiceInput();
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a dismissed sheet must not keep recording into a comment that no longer exists
-  useEffect(() => () => session.cancel(ownerKey), [session, ownerKey]);
   const voice = useVoiceInputController({
     ownerKey,
     label: gt({ context: "noun, dialog title" })`Annotation`,
@@ -64,13 +57,10 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     voice.elapsedSeconds,
     messages,
   );
-  const showsDictation = presentation.statusKind === "active";
-  const {
-    startRef: dictationStartRef,
-    finishRef: dictationFinishRef,
-    focusStart,
-    focusFinish,
-  } = useDictationAccessibilityFocus();
+  const discard = voice.discard;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a dismissed sheet must not keep recording into a comment that no longer exists
+  useEffect(() => discard, [discard]);
+  const coversDraft = voice.levelDisplay === "inline";
 
   const closed = useRef(false);
   const close = () => {
@@ -104,18 +94,22 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
 
   const composer = (
     <View className="min-h-0 shrink">
+      {voice.levelDisplay === "floating" ? (
+        <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-1">
+          <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+        </View>
+      ) : null}
       <ComposerSurface
-        transparent={voice.isBusy}
         style={{
           flexShrink: 1,
           borderRadius: metrics.radius,
-          minHeight: composerDictationToolbarHeight(showsDictation) + metrics.inset * 2,
           overflow: "hidden",
           paddingVertical: metrics.inset,
         }}
       >
         <ComposerDictationError
           error={voice.state.phase === "error" ? voice.state.error : null}
+          code={voice.state.errorCode}
           onDismiss={voice.cancel}
         />
         {rejection ? (
@@ -123,20 +117,12 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
             {rejection.message}
           </Text>
         ) : null}
-        <View
-          className="min-h-0 shrink"
-          style={
-            showsDictation
-              ? { height: composerDictationToolbarHeight(true), overflow: "hidden" }
-              : undefined
-          }
-        >
-          <ComposerDictationDraftContent
-            className="min-h-0 shrink flex-row items-end"
-            compact
-            hidden={showsDictation}
-          >
+        <View className="min-h-0 shrink flex-row items-end">
+          <View className="min-h-0 min-w-0 flex-1">
             <TextInput
+              accessibilityElementsHidden={coversDraft}
+              importantForAccessibility={coversDraft ? "no-hide-descendants" : "auto"}
+              style={{ opacity: coversDraft ? 0 : 1 }}
               autoFocus
               multiline
               scrollEnabled
@@ -149,39 +135,34 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               selection={selection}
               onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
               readOnly={voice.freezesEditor}
-              className="max-h-40 min-h-11 min-w-0 flex-1 shrink px-4 py-2.5 font-sans text-base text-foreground"
+              className="max-h-40 min-h-11 min-w-0 shrink px-4 py-2.5 font-sans text-base text-foreground"
             />
-            <View className="shrink-0 flex-row items-center">
-              <ComposerDictationStartAction
-                ref={dictationStartRef}
-                size={controlSize}
-                state={voice.state}
-                isAvailable={voice.isAvailable}
-                onStart={voice.start}
-                onCancel={voice.cancel}
-              />
-              <ComposerActionButton
-                size={controlSize}
-                accessibilityLabel={confirmLabel}
-                icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
-                variant="primary"
-                disabled={voice.blocksSubmission}
-                onPress={submit}
-              />
-            </View>
-          </ComposerDictationDraftContent>
-        </View>
-        {showsDictation ? (
-          <View className="absolute inset-x-0" style={{ bottom: metrics.inset }}>
-            <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
-              <ComposerDictationSessionRow
-                finishRef={dictationFinishRef}
-                presentation={presentation}
-                voice={voice}
-              />
-            </ComposerDictationToolbar>
+            {coversDraft ? (
+              <View pointerEvents="none" className="absolute inset-0 flex-row items-center px-4">
+                <VoiceWaveform audioLevels={voice.audioLevels} height={24} />
+              </View>
+            ) : null}
           </View>
-        ) : null}
+          <View className="shrink-0 flex-row items-center">
+            <ComposerDictationButton
+              statusLabel={presentation.statusLabel}
+              onStop={voice.stop}
+              size={controlSize}
+              state={voice.state}
+              isAvailable={voice.isAvailable}
+              onStart={voice.start}
+              onCancel={voice.cancel}
+            />
+            <ComposerActionButton
+              size={controlSize}
+              accessibilityLabel={confirmLabel}
+              icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
+              variant="primary"
+              disabled={voice.blocksSubmission}
+              onPress={submit}
+            />
+          </View>
+        </View>
       </ComposerSurface>
     </View>
   );

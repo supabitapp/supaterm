@@ -97,11 +97,16 @@ function VoiceElapsed(props: { readonly startedAt: number | null }) {
   );
 }
 
-function VoiceLevelMeter(props: { readonly activity: SpeechActivity }) {
+export function VoiceLevelMeter(props: {
+  readonly activity: SpeechActivity;
+  readonly size?: "row" | "compact";
+  readonly live?: boolean;
+}) {
   const meter = useRef<HTMLSpanElement>(null);
   const { subscribeActivity, getActivity } = props.activity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- draws microphone levels straight into the bars instead of re-rendering on every sample
   useEffect(() => {
+    if (props.live === false) return;
     const element = meter.current;
     if (!element) return;
     const bars = Array.from(element.children) as HTMLElement[];
@@ -113,9 +118,21 @@ function VoiceLevelMeter(props: { readonly activity: SpeechActivity }) {
         bar.style.scale = `1 ${Math.max(0.15, levels[index] ?? 0)}`;
       });
     });
-  }, [subscribeActivity, getActivity]);
+  }, [subscribeActivity, getActivity, props.live]);
   return (
-    <span ref={meter} aria-hidden className="pointer-events-none flex h-4 items-center gap-0.5">
+    <span
+      ref={meter}
+      aria-hidden
+      className={cn(
+        "pointer-events-none flex items-center gap-0.5",
+        props.size === "row"
+          ? "h-8 w-full justify-center"
+          : props.size === "compact"
+            ? "h-5 min-w-6 flex-1 justify-center overflow-hidden"
+            : "h-4",
+        props.live === false && "opacity-50",
+      )}
+    >
       {VOICE_BAR_INDEXES.map((index) => (
         <span
           key={index}
@@ -160,18 +177,31 @@ export function ComposerSpeechButton(props: {
   unavailable?: VoiceInputUnavailable | null | undefined;
   shortcutLabel?: string | null;
   disabled?: boolean;
-  /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
   onStart(): void;
+  onPrewarm?(): void;
+  onStop?(): void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  if (props.state.phase !== "idle" && props.state.phase !== "error") return null;
-  const unavailable = props.unavailable ?? null;
-  const label = unavailable ? gt`Voice input unavailable` : gt`Voice input`;
+  const m = useMessages();
+  const { phase } = props.state;
+  const idle = phase === "idle" || phase === "error";
+  if (!idle && !props.onStop) return null;
+  const recording = phase === "recording";
+  const busy = !idle && !recording;
+  const unavailable = idle ? props.unavailable : null;
+  const prewarm = idle && !unavailable && !props.disabled ? props.onPrewarm : undefined;
+  const label = unavailable
+    ? gt`Voice input unavailable`
+    : recording
+      ? gt`Stop and insert`
+      : busy
+        ? resolveSpeechPresentation(props.state, null, m).status
+        : gt`Voice input`;
   const detail = unavailable
     ? unavailable.reason
-    : props.destinationLabel
+    : idle && props.destinationLabel
       ? gt`Transcribed with ${{ model: props.destinationLabel }}`
       : null;
   const compact = props.size === "compact";
@@ -183,22 +213,32 @@ export function ComposerSpeechButton(props: {
             type="button"
             variant={compact ? "ghost-muted" : "ghost"}
             size={compact ? "icon-xs" : "icon-sm"}
-            aria-label={label}
-            disabled={props.disabled || (unavailable !== null && !unavailable.opensSettings)}
+            aria-label={label ?? undefined}
+            aria-busy={busy || undefined}
+            aria-disabled={busy || undefined}
+            disabled={
+              idle && (props.disabled || (unavailable != null && !unavailable.opensSettings))
+            }
             onPointerDown={keepFocus}
+            onPointerEnter={prewarm}
+            onFocus={prewarm}
             onClick={() => {
-              if (unavailable) {
-                void navigate({ to: "/settings/voice" });
-                return;
-              }
-              props.onStart();
+              if (recording) props.onStop?.();
+              else if (unavailable) void navigate({ to: "/settings/voice" });
+              else if (idle) props.onStart();
             }}
           />
         }
       >
-        <MicIcon />
+        {recording ? (
+          <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
+        ) : busy ? (
+          <Spinner aria-hidden size="sm" />
+        ) : (
+          <MicIcon />
+        )}
       </TooltipTrigger>
-      <TooltipPopup shortcut={unavailable ? null : props.shortcutLabel}>
+      <TooltipPopup shortcut={unavailable || busy ? null : props.shortcutLabel}>
         {label}
         {detail ? <span className="block text-muted-foreground">{detail}</span> : null}
       </TooltipPopup>
@@ -210,7 +250,6 @@ function VoicePill(props: {
   readonly state: VoiceInputState;
   readonly activity: SpeechActivity;
   readonly recordingStartedAt: number | null | undefined;
-  readonly compact: boolean;
   readonly stopLabel: string;
   readonly stopShortcutLabel: string | null | undefined;
   readonly onStop: () => void;
@@ -228,9 +267,9 @@ function VoicePill(props: {
       aria-label={gt`Voice input`}
       className={cn(
         "flex shrink-0 items-center gap-2 rounded-full bg-foreground/6 text-foreground",
-        props.compact ? "h-7 text-xs" : "h-8 text-sm",
-        phase === "sending" ? "ps-3" : props.compact ? "ps-0.5" : "ps-1",
-        capturing || phase === "post-processing" ? (props.compact ? "pe-0.5" : "pe-1") : "pe-3",
+        "h-8 text-sm",
+        phase === "sending" ? "ps-3" : "ps-1",
+        capturing || phase === "post-processing" ? "pe-1" : "pe-3",
       )}
     >
       {phase === "sending" ? null : (
@@ -286,8 +325,6 @@ export function ComposerSpeechRecordingPill(props: {
   activity: SpeechActivity;
   finishShortcutLabel?: string | null;
   recordingStartedAt: number | null;
-  /** Compact matches the `xs` buttons beside text-field editors. */
-  size?: "default" | "compact";
   onStart(): void;
   disabled?: boolean;
   onStop(): void;
@@ -300,7 +337,6 @@ export function ComposerSpeechRecordingPill(props: {
   if (phase === "error") {
     return (
       <VoiceInputErrorPill
-        size={props.size}
         error={props.state.error}
         errorAction={props.state.errorAction}
         errorCode={props.state.errorCode}
@@ -315,7 +351,6 @@ export function ComposerSpeechRecordingPill(props: {
       state={props.state}
       activity={props.activity}
       recordingStartedAt={props.recordingStartedAt}
-      compact={props.size === "compact"}
       stopLabel={gt`Stop and insert`}
       stopShortcutLabel={props.finishShortcutLabel}
       onStop={props.onStop}
@@ -347,7 +382,6 @@ export function ComposerVoiceSession(props: {
         state={props.state}
         activity={props.activity}
         recordingStartedAt={props.recordingStartedAt}
-        compact={false}
         stopLabel={gt`Stop and review`}
         stopShortcutLabel={props.shortcutLabel}
         onStop={props.onStop}

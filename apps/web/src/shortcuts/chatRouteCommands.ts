@@ -40,6 +40,36 @@ function leavePullRequestsPage(router: AnyRouter) {
   else void router.navigate({ to: "/" });
 }
 
+const canOperatePreview = (environmentId: EnvironmentId) =>
+  readEnvironmentScope(environmentId, AuthPreviewOperateScope);
+
+export function previewSurfaceCommands(
+  view: Window,
+  readEnvironmentId: () => EnvironmentId | null,
+): CommandHandlers {
+  const previewCommand =
+    (action: PreviewAction): CommandHandler =>
+    ({ source }) => {
+      if (source === "keyboard" && !isBrowserSurfaceFocused(view.document)) return false;
+      const environmentId = readEnvironmentId();
+      if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action, view);
+    };
+
+  return {
+    "preview.refresh": previewCommand("refresh"),
+    "preview.focusUrl": previewCommand("focus-url"),
+    "preview.zoomIn": previewCommand("zoom-in"),
+    "preview.zoomOut": previewCommand("zoom-out"),
+    "preview.resetZoom": previewCommand("reset-zoom"),
+    "preview.find": ({ source }) => {
+      if (source === "keyboard" && !isPanelFindAvailable(view.document)) return false;
+      const environmentId = readEnvironmentId();
+      if (!environmentId || !canOperatePreview(environmentId)) return false;
+      dispatchPreviewAction("find", view);
+    },
+  };
+}
+
 /**
  * New-thread, project picker and preview commands, live while a chat route shows
  * without a modal page over it. Everything is read at event time, so the scope
@@ -79,9 +109,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
       : false;
   };
-  const canOperatePreview = (environmentId: EnvironmentId) =>
-    readEnvironmentScope(environmentId, AuthPreviewOperateScope);
-
   const readScopedProjectGroups = () => {
     const settings = selectProjectGroupingSettings(getClientSettings());
     const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
@@ -99,14 +126,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     });
     return groups;
   };
-
-  const previewCommand =
-    (action: PreviewAction): CommandHandler =>
-    ({ source }) => {
-      if (source === "keyboard" && !isBrowserSurfaceFocused()) return false;
-      const environmentId = readRouteEnvironmentId();
-      if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
-    };
 
   const commands: CommandHandlers = {
     "chat.new": () => void startNewThread(router, handleNewThread, readScopedProjectGroups()),
@@ -149,17 +168,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       }
       dispatchPreviewAction("toggle-panel");
     },
-    "preview.refresh": previewCommand("refresh"),
-    "preview.focusUrl": previewCommand("focus-url"),
-    "preview.zoomIn": previewCommand("zoom-in"),
-    "preview.zoomOut": previewCommand("zoom-out"),
-    "preview.resetZoom": previewCommand("reset-zoom"),
-    "preview.find": ({ source }) => {
-      if (source === "keyboard" && !isPanelFindAvailable()) return false;
-      const environmentId = readRouteEnvironmentId();
-      if (!environmentId || !canOperatePreview(environmentId)) return false;
-      dispatchPreviewAction("find");
-    },
+    ...previewSurfaceCommands(window, readRouteEnvironmentId),
   };
 
   const when = () =>

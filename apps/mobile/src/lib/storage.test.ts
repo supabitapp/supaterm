@@ -117,7 +117,12 @@ describe("mobile storage", () => {
   it("persists tab order locally and retains it when another preference changes", async () => {
     const navigationTabOrder = ["usage", "threads", "pullRequests"];
     const hiddenNavigationTabs = ["issues", "home"];
-    await savePreferencesPatch({ navigationTabOrder, hiddenNavigationTabs });
+    await savePreferencesPatch({
+      navigationTabOrder,
+      hiddenNavigationTabs,
+      resizeImageAttachments: false,
+      dictationEnabled: false,
+    });
     await savePreferencesPatch({ baseFontSize: 19, fontId: "dm-sans", monoFontId: "meslo" });
     await expect(loadPreferences()).resolves.toEqual({
       fontId: "dm-sans",
@@ -125,6 +130,8 @@ describe("mobile storage", () => {
       navigationTabOrder,
       hiddenNavigationTabs,
       baseFontSize: 19,
+      resizeImageAttachments: false,
+      dictationEnabled: false,
     });
   });
 
@@ -199,6 +206,17 @@ describe("mobile storage", () => {
     });
     mocks.setPreferencesJson(JSON.stringify({ threadListCollapsedGroups: ["project:a", 1] }), 10);
     await expect(loadPreferences()).resolves.toEqual({ threadListCollapsedGroups: ["project:a"] });
+  });
+
+  it("keeps the issue project filter scoped to its environment", async () => {
+    const issueProjectFilter = { environmentId: "env-1", projectId: "proj-1" };
+    mocks.setPreferencesJson(JSON.stringify({ issueProjectFilter }), 10);
+    await expect(loadPreferences()).resolves.toEqual({ issueProjectFilter });
+    mocks.setPreferencesJson(
+      JSON.stringify({ issueProjectFilter: { projectId: "proj-1" }, baseFontSize: 17 }),
+      11,
+    );
+    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
   });
 
   it("drops invalid thread list shelf expansion preferences", async () => {

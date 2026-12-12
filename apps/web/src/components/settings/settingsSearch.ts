@@ -504,6 +504,21 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["command menu dollar $ slash /"],
   },
   {
+    id: "resize-image-attachments",
+    title: msg("Resize image attachments"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("downscale scale 2000px original full resolution photo screenshot upload composer"),
+    ],
+  },
+  {
+    id: "background-compaction-beta",
+    title: msg("Background compaction"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta compact compaction context window summarize pause codex claude pi")],
+  },
+  {
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",

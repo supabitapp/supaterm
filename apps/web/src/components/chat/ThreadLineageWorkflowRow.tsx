@@ -15,6 +15,7 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadRelationshipIcon } from "./ThreadRelationshipIcon";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { cn } from "../../lib/utils";
+import { textDirection } from "~/textDirection";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
@@ -105,7 +106,9 @@ function WorkflowMemberRow({
             providerEntries={providerEntries}
             status={member.status}
           />
-          <span className="min-w-0 flex-1 truncate">{member.title}</span>
+          <span className="min-w-0 flex-1 truncate text-left" dir={textDirection(member.title)}>
+            {member.title}
+          </span>
           <span className="sr-only">{member.status}</span>
           {member.startedAt ? (
             <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">

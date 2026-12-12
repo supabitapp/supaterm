@@ -118,6 +118,7 @@ import { useComposerHandleContext } from "~/composerHandleContext";
 import { fileAttachmentTooLargeMessage } from "@supaterm/client-runtime/state/attachments";
 import { observeResize } from "~/lib/observeResize";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { T, useGT, msg, useMessages } from "gt-react";
@@ -974,6 +975,7 @@ export function PreviewView({
   // Subscribe only while visible; `toggle-panel` is owned by ChatView's
   // URL-aware handler regardless of whether the panel is currently mounted.
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
   const onPreviewAction = useEffectEvent(
     (action: Parameters<Parameters<typeof subscribePreviewAction>[0]>[0]) => {
       if (!isPaneInputOwner()) return;
@@ -1010,8 +1012,8 @@ export function PreviewView({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to preview actions while the view is visible
   useEffect(() => {
     if (!visible) return;
-    return subscribePreviewAction((action) => onPreviewAction(action));
-  }, [visible]);
+    return subscribePreviewAction((action) => onPreviewAction(action), view);
+  }, [visible, view]);
 
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,

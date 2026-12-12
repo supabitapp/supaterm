@@ -1,7 +1,6 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { useRouter } from "@tanstack/react-router";
 import { T } from "gt-react";
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
 
 import { useClientSettings } from "../hooks/useSettings";
 import {
@@ -13,10 +12,6 @@ import {
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 
-const ThreadPopoutWindow = lazy(() =>
-  import("./ThreadPopoutWindow").then((module) => ({ default: module.ThreadPopoutWindow })),
-);
-
 /** Draws each popped-out thread into its window. */
 export function ThreadPopoutHost() {
   const enabled = useClientSettings((settings) => settings.threadPopoutWindowsEnabled);
@@ -27,23 +22,7 @@ export function ThreadPopoutHost() {
   }, [enabled, popouts]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
   useEffect(() => closeAllThreadPopouts, []);
-  const router = useRouter();
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a pop-out navigates the main window's router, so the main window comes forward to show where it went
-  useEffect(
-    () =>
-      router.subscribe("onResolved", () => {
-        const { popouts } = useThreadPopoutStore.getState();
-        if (popouts.some((popout) => popout.window.document.hasFocus())) {
-          void window.desktopBridge?.revealWindow();
-        }
-      }),
-    [router],
-  );
-  return popouts.map((popout) => (
-    <Suspense key={popout.key} fallback={null}>
-      <ThreadPopoutWindow popout={popout} />
-    </Suspense>
-  ));
+  return popouts.map((popout) => <popout.ThreadPopoutWindow key={popout.key} popout={popout} />);
 }
 
 /** What the main window shows for a thread that is open in its own window. */

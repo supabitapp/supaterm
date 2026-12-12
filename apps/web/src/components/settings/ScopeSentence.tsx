@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import { fileBasename, foldSearchText } from "@supaterm/shared/path";
@@ -142,7 +143,11 @@ function ScopeOptionLabel({
     <>
       <PickerRowContent
         icon={option.icon}
-        title={<span className="truncate">{option.label}</span>}
+        title={
+          <span className="truncate" dir={textDirection(option.label)}>
+            {option.label}
+          </span>
+        }
         description={
           option.secondary ? (
             <span className="flex text-xs text-muted-foreground">
@@ -213,7 +218,9 @@ function ScopeMenu({
       className="min-w-0 max-w-72 shrink"
     >
       {icon}
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 truncate" dir={textDirection(label)}>
+        {label}
+      </span>
       <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground opacity-70" />
     </Trigger>
   );

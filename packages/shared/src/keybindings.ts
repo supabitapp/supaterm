@@ -123,6 +123,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+s", command: "composer.stash", when: "!terminalFocus" },
   { key: "ctrl+m", command: "composer.dictation", when: "!terminalFocus" },
   {
+    key: "escape",
+    command: "thread.stop",
+    when: "!terminalFocus && !previewFocus && (!editableFocus || (composerFocus && composerEmpty))",
+  },
+  {
     key: "ctrl+c",
     command: "thread.stop",
     when: "!terminalFocus && !previewFocus && !textSelected",

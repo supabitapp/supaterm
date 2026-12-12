@@ -188,6 +188,17 @@ it.layer(NodeServices.layer)("supaterm install", (it) => {
       assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);
       // A PowerShell command for this window; the saved PATH is left to the user.
       assert.equal(windowsInstalled.pathCommand, `$env:Path += ';${path.join(root, "bin")}'`);
+      // A shim written through a junctioned Supaterm home is still ours.
+      const olderExe = path.join(runtimeDir, "versions/0.0.1/supaterm.exe");
+      yield* fs.writeFileString(olderExe, "");
+      const junction = path.join(root, "junction");
+      yield* fs.symlink(path.join(root, ".supaterm"), junction);
+      yield* fs.writeFileString(
+        shim,
+        `@echo off\r\n"${path.join(junction, "runtime/versions/0.0.1/supaterm.exe")}" %*`,
+      );
+      yield* windows(installCli());
+      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);
       const unrunnable = yield* windows(
         installCli().pipe(
           Effect.provideService(

@@ -10,6 +10,10 @@ vi.mock("react-native", () => ({
 vi.mock("../../components/composerLayoutTransition", () => ({
   COMPOSER_LAYOUT_TRANSITION: undefined,
 }));
+vi.mock("../../components/ComposerSurface", () => ({}));
+vi.mock("../layout/workspace-inspector-sheet", () => ({}));
+vi.mock("./VoiceInputProvider", () => ({}));
+vi.mock("@react-navigation/native", () => ({}));
 vi.mock("../../components/ui/GlassSurface", () => ({}));
 vi.mock("react-native-reanimated", () => ({
   default: { View: ({ children }: { children?: ReactNode }) => children },

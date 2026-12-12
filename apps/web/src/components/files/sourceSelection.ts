@@ -102,7 +102,7 @@ export class SourceSelection {
   /** `inRow` is false for a point between rows, which is where an unmounted row leaves one. */
   #offsetOf(point: Point, side: "start" | "end", mounted: Mounted) {
     const row = rowOf(point.node);
-    const range = document.createRange();
+    const range = mounted.rows[0]!.ownerDocument.createRange();
     if (row) {
       const line = Number(row.dataset.line) - 1;
       range.setStart(row, 0);
@@ -137,7 +137,7 @@ export class SourceSelection {
     const row = mounted.rows[line - mounted.firstLine];
     if (!row) return { node: mounted.rows[0]!, offset: 0 };
     let column = clamped - this.#starts[line]!;
-    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const length = node.nodeValue?.length ?? 0;
       if (column <= length) return { node, offset: column };
@@ -152,7 +152,7 @@ export class SourceSelection {
    * (`afterRender`) keeps every end its unmounted row left between rows.
    */
   #read(root: ShadowRoot, afterRender: boolean) {
-    const selection = document.getSelection();
+    const selection = root.ownerDocument.getSelection();
     let range: StaticRange | undefined;
     try {
       range = selection?.getComposedRanges({ shadowRoots: [root] })[0];
@@ -233,7 +233,7 @@ export class SourceSelection {
     if (!mounted || !this.#ends) return;
     const anchor = this.#pointAt(this.#ends.anchor, mounted);
     const focus = this.#pointAt(this.#ends.focus, mounted);
-    const selection = document.getSelection();
+    const selection = root.ownerDocument.getSelection();
     const range = selection?.getComposedRanges({ shadowRoots: [root] })[0];
     const { anchor: anchorOffset, focus: focusOffset } = this.#ends;
     const clipped =
@@ -284,11 +284,43 @@ export class SourceSelection {
     this.#pressed = false;
     this.#clicking = false;
     if (this.#ends?.anchor === 0 && this.#ends.focus === text.length) {
-      const range = document.getSelection()?.getComposedRanges({ shadowRoots: [root] })[0];
+      const range = root.ownerDocument
+        .getSelection()
+        ?.getComposedRanges({ shadowRoots: [root] })[0];
       // Redrawing Select All's range here would cancel the click that clears it.
       if (range && !rowOf(range.startContainer) && !rowOf(range.endContainer)) return;
     }
     this.#draw(root, mounted);
+  }
+
+  /** The 1-based inclusive line range of the current non-collapsed selection, or `null`. */
+  selectedLineRange(
+    root: ShadowRoot,
+    text: string,
+  ): { readonly startLine: number; readonly endLine: number } | null {
+    this.#use(text);
+    this.#read(root, false);
+    if (!this.#ends) return null;
+    const start = Math.min(this.#ends.anchor, this.#ends.focus);
+    const end = Math.max(this.#ends.anchor, this.#ends.focus);
+    if (start === end) return null;
+    const startLineIndex = this.#lineAt(start);
+    let endLineIndex = this.#lineAt(end);
+    // Ending right at column 0 of a later line covers up through the previous line's break.
+    if (endLineIndex > startLineIndex && end === this.#starts[endLineIndex]) {
+      endLineIndex -= 1;
+    }
+    return {
+      startLine: startLineIndex + 1,
+      endLine: Math.max(startLineIndex, endLineIndex) + 1,
+    };
+  }
+
+  clear() {
+    this.#ends = undefined;
+    this.#parked = undefined;
+    this.#pressed = false;
+    this.#clicking = false;
   }
 
   /** The text to copy when the browser's own copy would miss part of it, else `undefined`. */

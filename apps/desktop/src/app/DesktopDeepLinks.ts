@@ -151,6 +151,7 @@ export const make = Effect.gen(function* () {
           void runPromise(webLinks.receive(NodeURL.pathToFileURL(event.path).href));
           return;
         }
+        if (event.argv.includes("--supaterm-dev-supervised")) return;
         if (
           event.argv.some(
             (value) =>

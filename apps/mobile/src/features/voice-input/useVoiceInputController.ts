@@ -1,14 +1,18 @@
-import { useFocusEffect } from "@react-navigation/native";
+import { StackActions, useRoute, useFocusEffect } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { Keyboard } from "react-native";
 import {
   voiceInputBlocksSubmission,
+  voiceLevelDisplay,
   type VoiceInputState,
 } from "@supaterm/client-runtime/voice-input";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
-import { useGlobalVoiceInput } from "./VoiceInputProvider";
+import { rootNavigationRef } from "../../lib/rootNavigation";
+import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
+import { selectedIssueKeyOf } from "../issues/issueParams";
+import { useVoicePrewarm, useGlobalVoiceInput } from "./VoiceInputProvider";
 import { currentVoiceDestination } from "./voiceDestination";
 import {
   createVoiceInputTarget,
@@ -55,6 +59,7 @@ export function useVoiceInputController(input: {
 }) {
   const global = useGlobalVoiceInput();
   const { session } = global;
+  const route = useRoute();
   const latestInput = useRef(input);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed composer input to a ref read by async voice session callbacks
   useLayoutEffect(() => {
@@ -85,27 +90,65 @@ export function useVoiceInputController(input: {
 
   const start = useCallback(() => {
     const captured = latestInput.current;
-    if (!captured.ownerKey || captured.disabled) return;
+    const { ownerKey } = captured;
+    if (!ownerKey || captured.disabled) return;
+    const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     stopIntent.current = null;
     Keyboard.dismiss();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void session.start({
       ...createVoiceInputTarget(
-        captured.ownerKey,
+        ownerKey,
         captured.readDraftMessage,
         (text, selection) => {
           captured.onChangeDraftMessage(text);
-          if (mounted.current && latestInput.current.ownerKey === captured.ownerKey) {
+          if (ownsDraft()) {
             latestInput.current.onChangeSelection(selection);
           }
         },
         captured.selection,
       ),
       label: captured.label,
+      open: () => {
+        const root = rootNavigationRef.getRootState();
+        if (!root) return;
+        const { routes, index } = root;
+        const at = routes.findLastIndex((entry) => {
+          if (entry.key === route.key && (entry.params === route.params || ownsDraft()))
+            return true;
+          if (entry.name === "Issue" && route.name === "Issue") {
+            const key = selectedIssueKeyOf(route.params);
+            return key !== null && selectedIssueKeyOf(entry.params) === key;
+          }
+          if (entry.name !== "Thread" || route.name !== "Thread") return false;
+          const current = entry.params as ReactNavigation.RootParamList["Thread"];
+          const original = route.params as ReactNavigation.RootParamList["Thread"];
+          if (isNewTaskDraftKey(ownerKey)) return current?.draft?.draftId === ownerKey;
+          return (
+            original?.threadId !== undefined &&
+            current?.threadId === original.threadId &&
+            current.environmentId === original.environmentId
+          );
+        });
+        if (at !== -1) {
+          if (at !== index) rootNavigationRef.dispatch(StackActions.pop(index - at));
+          return;
+        }
+        const params =
+          route.name === "Thread" && isNewTaskDraftKey(ownerKey)
+            ? { draft: { draftId: ownerKey } }
+            : route.params;
+        rootNavigationRef.dispatch(StackActions.push(route.name, params));
+      },
     });
-  }, [session]);
-  const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
+  }, [route.key, route.name, route.params, session]);
+  const owns = global.ownerKey === input.ownerKey;
+  const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
+  const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
+  const isAvailable = isBusy || (global.isAvailable && !global.isBusy);
+  const micVisible = isAvailable && !isBusy && input.ownerKey !== null && !input.hidden;
+  useVoicePrewarm(micVisible && !input.disabled);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- once the voice session leaves its busy phase, hands the committed transcript to review or submits it while the draft still holds it
   useEffect(() => {
     if (isBusy) return;
@@ -151,7 +194,8 @@ export function useVoiceInputController(input: {
   const stop = useCallback(() => stopWithIntent("review"), [stopWithIntent]);
   const sendsVoiceMessage = input.voiceMessage?.accepts() === true;
   return {
-    isAvailable: global.isAvailable && (!global.isBusy || global.ownerKey === input.ownerKey),
+    isAvailable,
+    levelDisplay: voiceLevelDisplay(state.phase, global.draftHadText),
     state,
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,
@@ -163,5 +207,6 @@ export function useVoiceInputController(input: {
     stop,
     stopAndSubmit,
     cancel: global.cancel,
+    discard: useCallback(() => session.cancel(input.ownerKey), [session, input.ownerKey]),
   };
 }

@@ -13,7 +13,7 @@ A thread can split research, implementation, or review across parallel agents, e
 
 ## Follow and manage subagents
 
-- **Inspect**: Click a subagent in the conversation, or run **Show subagents** from the command palette, to open its timeline.
+- Expand the work duration and select a subagent to see its timeline. Choose **Show more** to reveal the rest. You can also run **Show subagents** from the command palette or tap the agent count beside the collapsed duration on mobile.
 - **Pane or main view**: On web and desktop, subagents open in a pane beside the current thread by default. `Cmd`/`Ctrl`-click or middle-click opens one in the main view instead. Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping and archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel running delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never use a broader [permission mode](./permission-modes.md) than its parent thread.

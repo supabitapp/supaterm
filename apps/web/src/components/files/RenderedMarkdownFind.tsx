@@ -111,32 +111,40 @@ function firstMatchBelow(matches: RowMatches, top: number): number {
     for (let index = 0; index < count; index++) if (isBelow(index)) return index;
     return count;
   }
+  // A hidden match, such as one in a diagram's searchable source, has an empty box out of order.
+  const firstShown = (index: number, end: number): [number, DOMRect | null] => {
+    for (; index < end; index++) {
+      const rect = matchRange(matches, index)?.getBoundingClientRect();
+      if (rect?.height) return [index, rect];
+    }
+    return [end, null];
+  };
   let low = 0;
   let high = count;
   while (low < high) {
     const mid = (low + high) >>> 1;
-    if (isBelow(mid)) high = mid;
-    else low = mid + 1;
+    const [probe, rect] = firstShown(mid, high);
+    if (!rect || rect.bottom > top) high = mid;
+    else low = probe + 1;
   }
-  return low;
+  return firstShown(low, count)[0];
 }
 
-let fileHighlights: { readonly all: Highlight; readonly active: Highlight } | null = null;
-
-// Every file Find adds and removes only its own ranges here. The registrations stay, and the
-// names differ from thread find's, so closing one search never clears another.
-function fileFindHighlights() {
-  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") {
-    return null;
-  }
-  if (!fileHighlights) {
-    fileHighlights = { all: new Highlight(), active: new Highlight() };
-    // The active match is in both, and must show as active.
-    fileHighlights.active.priority = 1;
-    CSS.highlights.set("supaterm-file-find", fileHighlights.all);
-    CSS.highlights.set("supaterm-file-find-active", fileHighlights.active);
-  }
-  return fileHighlights;
+function fileFindHighlights(surface: HTMLElement) {
+  const view = surface.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
+  if (!registry || !view?.Highlight) return null;
+  const getOrCreate = (name: string) => {
+    const existing = registry.get(name);
+    if (existing) return existing;
+    const highlight = new view.Highlight();
+    registry.set(name, highlight);
+    return highlight;
+  };
+  const all = getOrCreate("supaterm-file-find");
+  const active = getOrCreate("supaterm-file-find-active");
+  active.priority = 1;
+  return { all, active };
 }
 
 /** Scrolls every scroller around a match, such as the list and a wide code block, to show it. */
@@ -213,7 +221,7 @@ export function RenderedMarkdownFind(props: {
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Paints CSS Highlight ranges for the query over the mounted rows, follows their DOM mutations, and scrolls the list to the active match.
   useEffect(() => {
     if (!surface || !searching) return;
-    const highlights = fileFindHighlights();
+    const highlights = fileFindHighlights(surface);
     const rows = new Map<HTMLElement, RowMatches>();
     const reported = new Map<number, number>();
     let active: {
@@ -406,8 +414,9 @@ export function RenderedMarkdownFind(props: {
     // A jump of a list that is gone, such as the last file's, never ends.
     jump.current = null;
     // The bar unmounts on close, so focus in it (a step button) is never the place to return to.
-    if (!findBarRef.current?.contains(document.activeElement)) {
-      previousFocus.current = document.activeElement;
+    const focused = surface?.ownerDocument.activeElement ?? null;
+    if (!findBarRef.current?.contains(focused)) {
+      previousFocus.current = focused;
     }
     setFind((current) => ({ ...current, open: true, focusId: current.focusId + 1 }));
   };
@@ -447,11 +456,12 @@ export function RenderedMarkdownFind(props: {
       {
         // Ahead of the chat, which takes the find shortcut while focus is in a dialog.
         capture: true,
+        view: surface.ownerDocument.defaultView ?? window,
         context: () => ({ previewFocus: true }),
         // Focus anywhere in the panel or dialog that shows this preview, such as the header
         // after a mode change. The file tree beside the preview has its own search.
         when: () => {
-          const focused = document.activeElement;
+          const focused = surface.ownerDocument.activeElement;
           const host = surface.closest('[role="dialog"], [data-preview-panel-mode]');
           return (
             host?.contains(focused) === true &&

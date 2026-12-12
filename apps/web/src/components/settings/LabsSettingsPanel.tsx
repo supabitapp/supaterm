@@ -1,5 +1,6 @@
+import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
 import { Link } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 import { Switch } from "../ui/switch";
@@ -12,19 +13,20 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 /** Features still settling in. */
 export function LabsSettingsPanel() {
   const gt = useGT();
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const threadGroupsSupported =
+  const supported = (feature: "threadGroups" | "backgroundCompaction") =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
-      (environment) => environment.serverConfig?.environment.capabilities.threadGroups === true,
+      (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
     );
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
-        {threadGroupsSupported ? (
+        {supported("threadGroups") ? (
           <SettingsRow
             serverScoped
             {...searchableSetting("thread-groups")}
@@ -42,11 +44,29 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
+        {supported("backgroundCompaction") ? (
+          <SettingsRow
+            serverScoped
+            {...searchableSetting("background-compaction-beta")}
+            settingKeys={["backgroundCompactionEnabled"]}
+            description={m(backgroundCompactionDescription)}
+            control={
+              <ScopedSwitch
+                settingKeys={["backgroundCompactionEnabled"]}
+                checked={settings.backgroundCompactionEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Background compaction`}
+              />
+            }
+          />
+        ) : null}
         {threadPopoutsSupported ? (
           <SettingsRow
             {...searchableSetting("thread-popout-windows")}
             devicePreference
-            description={gt`Right-click a thread to open it in its own window.`}
+            description={gt`Open a thread in its own window, from its title or right-click menu.`}
             control={
               <Switch
                 checked={settings.threadPopoutWindowsEnabled}

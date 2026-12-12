@@ -1,11 +1,15 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
 import type { NavigationState, PartialState } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
 
 import { findLinkedRoute } from "../../lib/appLinking";
 
 import { appAtomRegistry } from "../../state/atom-registry";
-import { hasScheduledTaskDraftChanges, type ScheduledTaskDraft } from "./scheduledTaskDraft";
+import {
+  hasScheduledTaskDraftChanges,
+  rebaseScheduledTaskDraft,
+  type ScheduledTaskDraft,
+} from "./scheduledTaskDraft";
 
 export type ScheduledTaskEditor = {
   readonly environmentId: EnvironmentId;
@@ -45,6 +49,23 @@ export function startScheduledTaskEditor(next: ScheduledTaskEditor | null): void
     initial: next,
     current: next,
     saving: false,
+  });
+}
+
+export function refreshScheduledTaskEditor(environmentId: EnvironmentId, task: ScheduledTask) {
+  const session = appAtomRegistry.get(scheduledTaskEditorSessionAtom);
+  if (
+    !session?.initial ||
+    session.current?.environmentId !== environmentId ||
+    session.current.draft.task?.id !== task.id ||
+    session.current.draft.task === task
+  )
+    return;
+  const drafts = rebaseScheduledTaskDraft(session.initial.draft, session.current.draft, task);
+  appAtomRegistry.set(scheduledTaskEditorSessionAtom, {
+    ...session,
+    initial: { ...session.initial, draft: drafts.initial },
+    current: { ...session.current, draft: drafts.current },
   });
 }
 

@@ -1,8 +1,14 @@
+import { useMessages } from "gt-react-native";
 import { memo, useMemo, useState } from "react";
 import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import { ScrollView, StyleSheet, Text as NativeText, View, type ColorValue } from "react-native";
-import { isUserAuthoredReviewComment } from "@supaterm/shared/reviewCommentFormat";
+import {
+  isFileQuoteReviewComment,
+  isFileReviewSectionId,
+  isUserAuthoredReviewComment,
+  resolveReviewCommentSectionTitle,
+} from "@supaterm/shared/reviewCommentFormat";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -20,7 +26,7 @@ import {
   reviewCommentDiffText,
 } from "./nativeReviewDiffAdapter";
 import { buildReviewParsedDiff } from "./reviewModel";
-import type { ReviewInlineComment } from "./reviewCommentSelection";
+import { reviewCommentSectionText, type ReviewInlineComment } from "./reviewCommentSelection";
 import { useMarkdownCodeHighlight } from "../threads/markdownCodeHighlightState";
 
 export interface ReviewCommentColors {
@@ -50,14 +56,15 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
   readonly colors: ReviewCommentColors;
 }) {
   const { codeSurface, nativeReviewDiffStyle } = useAppearanceCodeSurface();
+  const messages = useMessages();
   const markdownStyles = useMarkdownPreviewStyles();
   const { themeAppearance: appearanceScheme, themeId } = useAppearancePreferences();
   const appTheme = useUniwindTheme();
   const [NativeReviewDiffView] = useState(() => resolveNativeReviewDiffView());
   const patch = useMemo(() => buildReviewCommentPatch(props.comment), [props.comment]);
   const parsedDiff = useMemo(
-    () => buildReviewParsedDiff(patch, `thread-review-comment:${props.comment.id}`),
-    [patch, props.comment.id],
+    () => buildReviewParsedDiff(patch, `thread-review-comment:${props.comment.id}`, messages),
+    [patch, props.comment.id, messages],
   );
   const nativeReviewDiffData = useMemo(() => buildNativeReviewDiffData(parsedDiff), [parsedDiff]);
   const compactNativeRows = useMemo(() => {
@@ -65,9 +72,13 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
     return rows.length > 0 ? rows : buildNativeReviewSnippetRows(props.comment);
   }, [nativeReviewDiffData.rows, props.comment]);
   const language =
-    props.comment.fenceLanguage && props.comment.fenceLanguage !== "diff"
+    props.comment.fenceLanguage &&
+    props.comment.fenceLanguage !== "diff" &&
+    props.comment.fenceLanguage !== "text"
       ? props.comment.fenceLanguage
       : getFiletypeFromFileName(props.comment.filePath);
+  const isFileQuote = isFileQuoteReviewComment(props.comment);
+  const sectionTitle = resolveReviewCommentSectionTitle(props.comment);
   const addedRows = useMemo(
     () => compactNativeRows.filter((row) => row.kind === "line" && row.change !== "delete"),
     [compactNativeRows],
@@ -88,9 +99,11 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
     enabled: deletedRows.length > 0,
     theme: appearanceScheme,
   });
+  const isFile = isFileReviewSectionId(props.comment.sectionId);
+  const snippet = isFile ? props.comment.diff : reviewCommentDiffText(props.comment.diff);
   const snippetTokens = useMarkdownCodeHighlight({
-    code: reviewCommentDiffText(props.comment.diff),
-    language: props.comment.fenceLanguage ?? language,
+    code: snippet,
+    language: isFile ? language : (props.comment.fenceLanguage ?? language),
     enabled: compactNativeRows.length === 0,
     theme: appearanceScheme,
   });
@@ -145,7 +158,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
           style={{ backgroundColor: props.colors.mutedBackground }}
         >
           <SymbolView
-            name="doc.text"
+            name={isFileQuote ? "quote.bubble" : "doc.text"}
             size={13}
             tintColor={props.colors.mutedText}
             type="monochrome"
@@ -161,7 +174,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
             {props.comment.filePath}
           </Text>
           <Text className="text-xs" style={{ color: props.colors.mutedText }}>
-            {props.comment.sectionTitle} · {props.comment.rangeLabel}
+            {reviewCommentSectionText(sectionTitle, messages)} · {props.comment.rangeLabel}
           </Text>
         </View>
       </View>
@@ -238,7 +251,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
                     )}
                   </NativeText>
                 ))
-              : reviewCommentDiffText(props.comment.diff)}
+              : snippet}
           </NativeText>
         </ScrollView>
       ) : null}

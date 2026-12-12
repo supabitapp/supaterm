@@ -46,6 +46,23 @@ describe("Regressions: Run Execution", () => {
     },
   );
 
+  it.effect("a failed first turn keeps its checkpoint and the thread baseline", () => {
+    const t1 = Thread.ref("failed-turn-checkpoint");
+    return story(
+      Story.runningTurn(t1, "first"),
+      Story.emit(Provider.turnFailed(t1, { message: "model overloaded" })),
+      Story.runs(t1, ["failed"]),
+      Story.projection(t1, (p) => {
+        const run = p.runs[0]!;
+        assert.isNotNull(run.checkpointId);
+        assert.deepEqual(
+          p.checkpoints.map((checkpoint) => checkpoint.ordinalWithinScope).toSorted(),
+          [0, 1],
+        );
+      }),
+    );
+  });
+
   it.effect("records a provider's input rejection at turn start as the run's failure", () => {
     const t1 = Thread.ref("start-rejected");
     const rejection = "goal objective must be at most 4000 characters";

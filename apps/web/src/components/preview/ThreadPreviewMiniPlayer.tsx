@@ -34,6 +34,8 @@ import { toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { cn } from "~/lib/utils";
+import { usePortalContainer } from "../ui/portal-container";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   type PreviewMiniPlayerSize,
   type PreviewMiniPlayerSource,
@@ -73,7 +75,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { T, useGT } from "gt-react";
 
 const GESTURE_ATTRIBUTE = "data-preview-mini-player-gesture";
-let activeGestureCount = 0;
+const activeGestureCounts = new WeakMap<Document, number>();
 
 interface Props {
   readonly threadRef: ScopedThreadRef;
@@ -363,6 +365,8 @@ function MiniPlayerShell({
   const handleRef = useRef<HTMLDivElement | null>(null);
   const [gesturing, setGesturing] = useState(false);
   const background = use(BackgroundThreadContext);
+  const view = useOwnerWindow();
+  const portalContainer = usePortalContainer();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- document pointerdown listener closes the open pill on an outside press
   useEffect(() => {
     if (!pillOpen) return;
@@ -370,9 +374,9 @@ function MiniPlayerShell({
       if (event.target instanceof Node && handleRef.current?.contains(event.target)) return;
       setPillOpen(false);
     };
-    document.addEventListener("pointerdown", dismiss, true);
-    return () => document.removeEventListener("pointerdown", dismiss, true);
-  }, [pillOpen]);
+    view.document.addEventListener("pointerdown", dismiss, true);
+    return () => view.document.removeEventListener("pointerdown", dismiss, true);
+  }, [pillOpen, view]);
   const container = canvas?.container ?? null;
   const sourceKey = previewMiniPlayerSourceKey(miniPlayer.source);
   const heldSourceKey = streamedSourceKey(threadRef, sourceKey);
@@ -431,21 +435,22 @@ function MiniPlayerShell({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- marks the document so desktop webviews stop taking the pointer moves of a drag or resize that crosses them, and ends a gesture whose release went to a remounted control or another window
   useEffect(() => {
     if (!gesturing) return;
-    const root = document.documentElement;
-    activeGestureCount += 1;
+    const root = view.document.documentElement;
+    activeGestureCounts.set(view.document, (activeGestureCounts.get(view.document) ?? 0) + 1);
     root.setAttribute(GESTURE_ATTRIBUTE, "");
-    window.addEventListener("pointerup", endReleasedGesture);
-    window.addEventListener("pointercancel", endReleasedGesture);
-    window.addEventListener("blur", endInterruptedGesture);
+    view.addEventListener("pointerup", endReleasedGesture);
+    view.addEventListener("pointercancel", endReleasedGesture);
+    view.addEventListener("blur", endInterruptedGesture);
     return () => {
-      window.removeEventListener("pointerup", endReleasedGesture);
-      window.removeEventListener("pointercancel", endReleasedGesture);
-      window.removeEventListener("blur", endInterruptedGesture);
-      activeGestureCount -= 1;
+      view.removeEventListener("pointerup", endReleasedGesture);
+      view.removeEventListener("pointercancel", endReleasedGesture);
+      view.removeEventListener("blur", endInterruptedGesture);
+      const activeGestureCount = (activeGestureCounts.get(view.document) ?? 1) - 1;
+      activeGestureCounts.set(view.document, activeGestureCount);
       if (activeGestureCount === 0) root.removeAttribute(GESTURE_ATTRIBUTE);
       useHeldSourceSize.setState((state) => (state?.key === heldSourceKey ? null : state), true);
     };
-  }, [gesturing, heldSourceKey]);
+  }, [gesturing, heldSourceKey, view]);
 
   const beginGesture = (
     event: ReactPointerEvent<HTMLElement>,
@@ -640,7 +645,7 @@ function MiniPlayerShell({
                 >
                   {controls}
                 </div>,
-                document.body,
+                portalContainer ?? view.document.body,
               )
             : controls}
         </section>

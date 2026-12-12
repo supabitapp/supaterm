@@ -41,6 +41,12 @@ import {
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
+import {
+  clampReviewCommentFenceLanguage,
+  clampReviewCommentSectionId,
+  clampReviewCommentShortString,
+  clampReviewCommentText,
+} from "@supaterm/shared/reviewCommentFormat";
 
 import {
   collectInlineContextIds,
@@ -131,6 +137,7 @@ export function reviewCommentContextLabel(
 
 const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
   ["File comment", msg("File comment")],
+  ["File excerpt", msg("File excerpt")],
   ["Review guide", msg("Review guide")],
 ]);
 
@@ -486,15 +493,17 @@ export function reviewCommentContextRecord(
     contextId: reviewCommentContextId(comment.id),
     kind: "review-comment",
     label: sanitizeComposerContextLabel(reviewCommentContextLabel(comment), "review-comment"),
-    sectionId: comment.sectionId,
-    sectionTitle: comment.sectionTitle,
-    filePath: comment.filePath,
+    sectionId: clampReviewCommentSectionId(comment.sectionId),
+    sectionTitle: clampReviewCommentShortString(comment.sectionTitle),
+    filePath: clampReviewCommentShortString(comment.filePath),
     startIndex: comment.startIndex,
     endIndex: comment.endIndex,
-    rangeLabel: comment.rangeLabel,
-    text: clampContextText(comment.text, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
-    diff: clampContextText(comment.diff, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS),
-    ...(comment.fenceLanguage !== undefined ? { fenceLanguage: comment.fenceLanguage } : {}),
+    rangeLabel: clampReviewCommentShortString(comment.rangeLabel),
+    text: clampReviewCommentText(comment.text, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
+    diff: clampReviewCommentText(comment.diff, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS),
+    ...(comment.fenceLanguage !== undefined
+      ? { fenceLanguage: clampReviewCommentFenceLanguage(comment.fenceLanguage) }
+      : {}),
     ...(comment.pullRequest !== undefined ? { pullRequest: comment.pullRequest } : {}),
   };
 }

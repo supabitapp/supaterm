@@ -1,4 +1,4 @@
-import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
 // Type-to-focus: printable keys and pastes that land on no editable target go to
@@ -43,9 +43,6 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   '[data-slot="autocomplete-popup"]:is([data-open],[data-ending-style])',
   '[data-context-menu="true"]',
 ].join(",");
-
-const eventDocument = (event: Event): Document =>
-  isElementOfAnyWindow(event.target) ? event.target.ownerDocument : document;
 
 export function eventPathContainsSelector(event: Event, selector: string): boolean {
   const path = event.composedPath();
@@ -99,7 +96,7 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
     .composedPath()
     .some(
       (target) =>
-        target instanceof Element &&
+        isElementOfAnyWindow(target) &&
         (target.getAttribute("aria-keyshortcuts")?.split(/\s+/).includes(key) ?? false),
     );
 }

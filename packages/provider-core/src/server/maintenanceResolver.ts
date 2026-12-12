@@ -248,7 +248,7 @@ function isVitePlusGlobalCommandPath(commandPath: string): boolean {
 }
 
 function isBunGlobalCommandPath(commandPath: string): boolean {
-  return normalizeCommandPath(commandPath).includes("/.bun/bin/");
+  return /\/\.bun\/bin\/[^/]+$/.test(normalizeCommandPath(commandPath));
 }
 
 function isYarnGlobalCommandPath(commandPath: string): boolean {
@@ -864,6 +864,29 @@ const followVitePlusSystemFirstShim = Effect.fn("followVitePlusSystemFirstShim")
   if (Option.getOrUndefined(decodeVitePlusConfig(config))?.shimMode !== "system_first") {
     return context;
   }
+  return yield* resolveNextOnPath(context);
+});
+
+/** Omarchy's per-account dispatcher is a plain script that drops its folder from PATH and execs the next same-named command. */
+const followOmarchyAccountDispatcher = Effect.fn("followOmarchyAccountDispatcher")(function* (
+  context: ProviderMaintenanceResolutionContext,
+) {
+  if (
+    !normalizeCommandPath(context.resolvedCommandPath).includes(
+      "/.local/share/omarchy/agent-accounts/bin/",
+    )
+  ) {
+    return context;
+  }
+  return yield* resolveNextOnPath(context);
+});
+
+const resolveNextOnPath = Effect.fn("resolveNextOnPath")(function* (
+  context: ProviderMaintenanceResolutionContext,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const shimDir = path.dirname(context.resolvedCommandPath);
   const delimiter = context.platform === "win32" ? ";" : ":";
   const dirKey = (dir: string) => normalizeCommandPath(dir).replace(/\/+$/, "");
   const shimDirKey = dirKey(shimDir);
@@ -899,7 +922,9 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
       packageName: definition.npmPackageName,
     });
   }
-  const context = yield* followVitePlusSystemFirstShim(configuredContext);
+  const context = yield* followVitePlusSystemFirstShim(
+    yield* followOmarchyAccountDispatcher(configuredContext),
+  );
   const manual = makeManualOnlyProviderMaintenanceCapabilities({
     provider: definition.provider,
     packageName: definition.npmPackageName,
@@ -1016,7 +1041,11 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
       ].join("\0"),
     };
   }
-  if (commandPaths.some(isBunGlobalCommandPath)) {
+  const bunCommand = commandPaths.find(isBunGlobalCommandPath);
+  if (bunCommand) {
+    const path = yield* Path.Path;
+    // Without BUN_INSTALL, a service with XDG_CACHE_HOME can update a different global install.
+    const env = { ...context.env, BUN_INSTALL: path.dirname(path.dirname(bunCommand)) };
     const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
     return makeProviderMaintenanceCapabilities({
       provider: definition.provider,
@@ -1024,8 +1053,8 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
       updateExecutable: "bun",
       updateArgs: ["i", "-g", `${packageName}@latest`],
       updateLockKey: "bun-global",
-      env: context.env,
-      lookupLatestVersion: resolveBunGlobalLatestVersion(packageName, context.env).pipe(
+      env,
+      lookupLatestVersion: resolveBunGlobalLatestVersion(packageName, env).pipe(
         Effect.provideContext(services),
       ),
     });

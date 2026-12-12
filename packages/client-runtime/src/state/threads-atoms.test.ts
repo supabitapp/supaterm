@@ -297,7 +297,7 @@ describe("createEnvironmentThreadStateAtoms", () => {
       const h = yield* makeHarness({ canLoad: false, snapshotMissing: true });
       h.registry.mount(h.details.threadAtom(h.ref));
       h.registry.mount(h.details.queuedCountAtom(h.ref));
-      h.registry.mount(h.details.turnSubagentsAtom(h.ref));
+      h.registry.mount(h.details.subagentsSourceAtom(h.ref));
       yield* AtomRegistry.toStream(
         h.registry,
         h.rawAtoms.stateAtom(TARGET.environmentId, THREAD_ID),

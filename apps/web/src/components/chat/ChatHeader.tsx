@@ -75,7 +75,7 @@ interface ChatHeaderProps {
   pinnedMessages: ReadonlyArray<ThreadPinnedMessage>;
   onJumpToPinnedMessage: (pin: ThreadPinnedMessage) => void;
   onUnpinMessage?: ((pin: ThreadPinnedMessage) => void) | undefined;
-  onNewThreadInProject: () => void;
+  onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   trailing?: ReactNode;
@@ -176,11 +176,11 @@ export const ChatHeader = memo(function ChatHeader({
     };
     measure();
     const frame = requestAnimationFrame(measure);
-    document.fonts.addEventListener("loadingdone", measure);
+    list.ownerDocument.fonts.addEventListener("loadingdone", measure);
     const stopObserving = observeResize(list, measure);
     return () => {
       cancelAnimationFrame(frame);
-      document.fonts.removeEventListener("loadingdone", measure);
+      list.ownerDocument.fonts.removeEventListener("loadingdone", measure);
       stopObserving();
     };
   }, [parentThreadLink, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
@@ -295,6 +295,17 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  const projectLabel = activeProject ? (
+    <>
+      <ProjectFavicon project={activeProject} className="size-3.5" />
+      <MiddleTruncate
+        data-slot="workspace-breadcrumb-text"
+        value={activeProjectName ?? ""}
+        showTitle={false}
+        variant="cap-aligned"
+      />
+    </>
+  ) : null;
   return (
     <div
       ref={breadcrumbContainerRef}
@@ -311,31 +322,36 @@ export const ChatHeader = memo(function ChatHeader({
         {activeProject ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
-              <SharedTooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`New thread in ${{ project: activeProjectName }}`}
-                    onClick={onNewThreadInProject}
-                    className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  />
-                }
-                label={
-                  <TooltipShortcutLabel shortcut={newThreadShortcut}>
-                    <T>
-                      New thread in <Var>{activeProjectName}</Var>
-                    </T>
-                  </TooltipShortcutLabel>
-                }
-              >
-                <ProjectFavicon project={activeProject} className="size-3.5" />
-                <MiddleTruncate
-                  data-slot="workspace-breadcrumb-text"
-                  value={activeProjectName ?? ""}
-                  showTitle={false}
-                  variant="cap-aligned"
-                />
-              </SharedTooltipTrigger>
+              {onNewThreadInProject === undefined ? (
+                <SharedTooltipTrigger
+                  render={
+                    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground" />
+                  }
+                  label={activeProjectName}
+                >
+                  {projectLabel}
+                </SharedTooltipTrigger>
+              ) : (
+                <SharedTooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+                      onClick={onNewThreadInProject}
+                      className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    />
+                  }
+                  label={
+                    <TooltipShortcutLabel shortcut={newThreadShortcut}>
+                      <T>
+                        New thread in <Var>{activeProjectName}</Var>
+                      </T>
+                    </TooltipShortcutLabel>
+                  }
+                >
+                  {projectLabel}
+                </SharedTooltipTrigger>
+              )}
             </WorkspaceBreadcrumbItem>
             <WorkspaceBreadcrumbSeparator>
               <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>

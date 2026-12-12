@@ -3,19 +3,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const harness = vi.hoisted(() => ({
-  resolvePick: null as
-    | ((attachments: ReadonlyArray<{ id: string; fileUri: string }>) => void)
-    | null,
+  pick: Promise.withResolvers<ReadonlyArray<{ id: string; fileUri: string }>>(),
   appended: [] as string[],
   removed: [] as string[],
 }));
 
+vi.mock("./preferences", () => ({ loadResizeImageAttachments: async () => true }));
 vi.mock("../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../lib/composerImages", () => ({
-  pickComposerMedia: () =>
-    new Promise((resolve) => {
-      harness.resolvePick = (attachments) => resolve({ attachments, error: null });
-    }),
+  pickComposerMedia: async () => ({ attachments: await harness.pick.promise, error: null }),
   pickComposerFiles: async () => ({ files: [], error: null }),
   convertPastedImagesToAttachments: async () => [],
   createPastedTextComposerAttachment: async () => ({}),
@@ -55,7 +51,7 @@ function render(draftKey: string | null) {
 }
 
 beforeEach(() => {
-  harness.resolvePick = null;
+  harness.pick = Promise.withResolvers();
   harness.appended = [];
   harness.removed = [];
 });
@@ -70,7 +66,7 @@ describe("useComposerAttachmentActions", () => {
   it("appends a picked file to the draft that is still open", async () => {
     render("draft-a");
     const pick = latest!.onPickDraftMedia("library");
-    harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
+    harness.pick.resolve([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);
     expect(harness.appended).toEqual(["draft-a"]);
     expect(harness.removed).toEqual([]);
@@ -80,7 +76,7 @@ describe("useComposerAttachmentActions", () => {
     render("draft-a");
     const pick = latest!.onPickDraftMedia("library");
     render("draft-b");
-    harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
+    harness.pick.resolve([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);
     expect(harness.appended).toEqual(["draft-a"]);
     expect(harness.removed).toEqual([]);
@@ -90,7 +86,7 @@ describe("useComposerAttachmentActions", () => {
     render("draft-a");
     const pick = latest!.onPickDraftMedia("library");
     abortComposerDraftOperations("draft-a");
-    harness.resolvePick!([{ id: "photo", fileUri: "file:///photo.jpg" }]);
+    harness.pick.resolve([{ id: "photo", fileUri: "file:///photo.jpg" }]);
     await act(() => pick);
     expect(harness.appended).toEqual([]);
     expect(harness.removed).toEqual(["file:///photo.jpg"]);

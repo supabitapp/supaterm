@@ -24,6 +24,8 @@ const harness = vi.hoisted(() => {
 vi.mock("react-native", () => ({ Keyboard: { dismiss: vi.fn() } }));
 vi.mock("expo-haptics", () => ({ impactAsync: vi.fn(), ImpactFeedbackStyle: { Light: "light" } }));
 vi.mock("@react-navigation/native", () => ({
+  createNavigationContainerRef: () => ({}),
+  useRoute: () => ({ key: "test", name: "Thread" }),
   useFocusEffect: (callback: () => void | (() => void)) => {
     useSyncExternalStore(harness.subscribe, harness.snapshot);
     useEffect(() => (harness.focused ? callback() : undefined), [callback, harness.focused]);
@@ -31,6 +33,7 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("./voiceDestination", () => ({ currentVoiceDestination: () => null }));
 vi.mock("./VoiceInputProvider", () => ({
+  useVoicePrewarm: () => {},
   useGlobalVoiceInput: () => {
     const session = harness.session!;
     const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -68,6 +71,7 @@ function setup() {
     return transcript.promise;
   });
   const session = new VoiceInputSession({
+    canStart: () => true,
     recorder: {
       uri: "file:///recording.m4a",
       prepareToRecordAsync: async () => {},

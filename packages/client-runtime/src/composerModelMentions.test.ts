@@ -56,8 +56,14 @@ describe("matchComposerModelItems", () => {
   });
 
   it("splits words a mention joins with :, / or -", () => {
+    expect(match("anthropic/claude-opus-4-5")).toEqual([
+      "model:opencode:anthropic/claude-opus-4-5",
+    ]);
     expect(match("opencode:opus")).toEqual(["model:opencode:anthropic/claude-opus-4-5"]);
-    expect(match("claude/opus")).toEqual(["model:claudeAgent:claude-opus-4-5"]);
+    expect(match("claude/opus")).toEqual([
+      "model:claudeAgent:claude-opus-4-5",
+      "model:opencode:anthropic/claude-opus-4-5",
+    ]);
     expect(match("anthropic-opus")).toEqual(["model:opencode:anthropic/claude-opus-4-5"]);
   });
 

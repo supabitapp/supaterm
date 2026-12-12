@@ -71,6 +71,12 @@ describe("subagent shell events", () => {
     expect(shouldPublishShellApplicationEvent(stored("child", "node.updated"), subagents)).toBe(
       false,
     );
+    const rootTurn = (runId: string | null) =>
+      ({
+        event: { threadId: "child", type: "node.updated", payload: { kind: "root_turn", runId } },
+      }) as ApplicationStoredEvent;
+    expect(shouldPublishShellApplicationEvent(rootTurn(null), subagents)).toBe(true);
+    expect(shouldPublishShellApplicationEvent(rootTurn("run:child"), subagents)).toBe(false);
     expect(
       shouldPublishShellApplicationEvent(stored("child", "runtime-request.updated"), subagents),
     ).toBe(true);

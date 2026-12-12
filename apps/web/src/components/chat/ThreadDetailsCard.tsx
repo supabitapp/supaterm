@@ -23,6 +23,7 @@ import {
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
 import { useGT } from "gt-react";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 
 export function ThreadDetailsCard({
   threadRef,
@@ -41,6 +42,7 @@ export function ThreadDetailsCard({
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
+  const ownerDocument = useOwnerWindow().document;
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
   const placement = canvas?.detailsCardPlacement ?? null;
@@ -209,7 +211,7 @@ export function ThreadDetailsCard({
         role="dialog"
         data-workspace-focus-key={detailsFocusKey}
         initialFocus={() => {
-          requestWorkspaceFocus({ area: "details" });
+          requestWorkspaceFocus({ area: "details" }, ownerDocument);
           return false;
         }}
         anchor={anchor}

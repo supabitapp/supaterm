@@ -794,10 +794,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         doneAt: NOW,
       };
       const activation = yield* Deferred.make<void>();
-      const reads = yield* Queue.unbounded<{
-        readonly threadId?: string;
-        readonly openOnly?: boolean;
-      }>();
+      const reads =
+        yield* Queue.unbounded<
+          Parameters<ProjectionStore.ProjectionStoreV2["Service"]["getPullRequestSnapshot"]>[0]
+        >();
       const layerDependencies = Layer.mergeAll(
         Layer.mock(Orchestrator.OrchestratorV2)({
           streamDomainEvents: Stream.never,
@@ -835,10 +835,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         yield* service.start();
         yield* Deferred.succeed(activation, undefined);
         // Backfill finds the done branch thread and must read it again.
-        expect(yield* Queue.take(reads)).toEqual({ openOnly: false });
+        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, openOnly: false });
         yield* service.drain;
         yield* TestClock.adjust("1 minute");
-        expect(yield* Queue.take(reads)).toEqual({ openOnly: true });
+        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, openOnly: true });
         yield* service.drain;
       }).pipe(Effect.provide(layerDependencies));
     }),

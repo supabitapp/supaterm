@@ -85,7 +85,8 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 ## Commands with special behavior
 
-- `thread.stop` (`ctrl+c`, including on macOS): Interrupts the running turn. It skips terminals, previews, and selected text so copying keeps working.
+- `thread.stop` interrupts the running turn with `ctrl+c` (including on macOS) or `Escape`. Both skip terminals and previews. When text is selected, `ctrl+c` still copies. `Escape` dismisses open menus, dialogs and Find first, and leaves text inputs alone unless the composer is empty.
+- `thread.popout` opens a thread in its own desktop window or brings it back. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.sideChat`: Opens an empty side chat beside the focused thread (unbound by default).
 - `chat.citeSelection` cites selected text in an assistant reply. Assign a shortcut in **Settings → Keybindings** to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).

@@ -3,7 +3,11 @@ import type { EnvironmentId, PullRequestRef, PullRequestReviewVerdict } from "@s
 import { CheckIcon, CircleXIcon, MessageSquareIcon } from "@supaterm/icons";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
+import {
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  useTextFieldSpeech,
+} from "~/speech/useTextFieldSpeech";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
@@ -174,16 +178,18 @@ export function PullRequestReviewForm({
 
   return (
     <>
-      <PullRequestMarkdownTextarea
-        ref={textareaRef}
-        completionScope={completionScope}
-        rows={3}
-        readOnly={speech.freezesEditor}
-        value={body}
-        placeholder={placeholder}
-        aria-label={gt`Review summary`}
-        onValueChange={(next) => setSummary(reviewKey, next)}
-      />
+      <TextFieldDictationCover speech={speech}>
+        <PullRequestMarkdownTextarea
+          ref={textareaRef}
+          completionScope={completionScope}
+          rows={3}
+          readOnly={speech.freezesEditor}
+          value={body}
+          placeholder={placeholder}
+          aria-label={gt`Review summary`}
+          onValueChange={(next) => setSummary(reviewKey, next)}
+        />
+      </TextFieldDictationCover>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
         <TextFieldSpeechControls speech={speech} disabled={pending} />
         {offered.length > 1 ? (

@@ -138,6 +138,11 @@ import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineTex
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import type { AssistantCitationSpeechTarget } from "./chat/AssistantCitationCommentEditor";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
+import {
+  type ComposerEditorMode,
+  restoreComposerDraftEditorState,
+  saveComposerDraftEditorState,
+} from "./chat/composerDraftHistory";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
 import { Kbd } from "./ui/kbd";
 import { ArrowRightIcon } from "@supaterm/icons";
@@ -987,6 +992,9 @@ function installSteadyIdleCaret(editor: TiptapEditor) {
 const SILENT_SELECTION_META = "composerSilentSelection";
 
 const questionAnswerKey = (draftKey: string) => `${draftKey}\u0000answer`;
+// A question answer is temporary, and each request starts a fresh one.
+const isPersistentDraftKey = (draftKey: string) =>
+  draftKey.length > 0 && !draftKey.endsWith("\u0000answer");
 
 function replaceSkillChips(
   editor: TiptapEditor,
@@ -1218,6 +1226,7 @@ function ComposerPromptEditorTiptapInner(
     restoreFocusRef,
   } = props;
   const richText = !literalText && (richTextEnabled ?? false);
+  const editorMode: ComposerEditorMode = literalText ? "literal" : richText ? "rich" : "plain";
   const expandEditorCursor = (text: string, position: number) =>
     literalText ? position : expandCollapsedComposerCursor(text, position);
 
@@ -1504,13 +1513,14 @@ function ComposerPromptEditorTiptapInner(
           // preventDefault, so a bound app command still runs.
           keydown: (_view, event) => {
             lastKeydownCodeRef.current = event.code;
-            if (!isRichTextFormattingShortcut(event)) return false;
+            const escape = event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
+            if (!escape && !isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();
               event.stopPropagation();
               return true;
             }
-            return hasCommandForKeyDown(event);
+            return escape || hasCommandForKeyDown(event);
           },
         },
         handleKeyDown: (view, event) => {
@@ -1943,15 +1953,20 @@ function ComposerPromptEditorTiptapInner(
   // is open. Its node view unmounts with the old document, so save the comment
   // the way dismissing the popover would, and hand the saved value back.
   const saveCitationDraft = useEffectEvent(
-    (current: TiptapEditor, replaced: string, key: string, keepsState = false) => {
+    (
+      current: TiptapEditor,
+      replaced: string,
+      key: string,
+      applyMode: "none" | "state" | "view" = "none",
+    ): EditorState => {
       const draft = citationDraftRef.current;
       citationDraftRef.current = null;
-      if (!draft || !onCitationDraftSave) return;
+      if (!draft || !onCitationDraftSave) return current.state;
       const [target] = findChildren(
         current.state.doc,
         (node) => node.type.name === "composer-citation" && node.attrs.citeKey === draft.key,
       );
-      if (!target) return;
+      if (!target) return current.state;
       const { node, pos } = target;
       const citation = node.attrs.citation as AssistantCitation;
       const dismissal = resolveAssistantCitationCommentDismissal({
@@ -1959,7 +1974,7 @@ function ComposerPromptEditorTiptapInner(
         draft: draft.comment,
         savedComment: citation.comment,
       });
-      if (dismissal.kind !== "commit") return;
+      if (dismissal.kind !== "commit") return current.state;
       const next = withAssistantCitationComment(citation, dismissal.comment);
       const tr = current.state.tr
         .setNodeMarkup(pos, undefined, {
@@ -1968,10 +1983,10 @@ function ComposerPromptEditorTiptapInner(
           source: serializeAssistantCitation(next),
         })
         .setMeta("addToHistory", false);
-      // Only a state set aside for later needs the comment applied. Otherwise the document is
-      // replaced next, and dispatching would run the update handlers against the outgoing one.
-      if (keepsState) current.view.dispatch(tr);
+      const nextState = applyMode === "state" ? current.state.apply(tr) : current.state;
+      if (applyMode === "view") current.view.dispatch(tr);
       onCitationDraftSave(replaced, serializeEditorDoc(tr.doc).value, key);
+      return applyMode === "view" ? current.state : nextState;
     },
   );
 
@@ -1981,8 +1996,6 @@ function ComposerPromptEditorTiptapInner(
   useLayoutEffect(() => {
     latestValueRef.current = value;
     if (!editor || editor.isDestroyed) return;
-    // Switching threads swaps the draft in this same editor, which is far cheaper than rebuilding
-    // it. A fresh state keeps undo from reaching back into the previous thread's draft.
     const previousDraftKey = appliedDraftKeyRef.current;
     const draftChanged = previousDraftKey !== draftKey;
     appliedDraftKeyRef.current = draftKey;
@@ -2011,53 +2024,74 @@ function ComposerPromptEditorTiptapInner(
     };
     setIsEmpty(value.length === 0);
     const rootElement = editor.view.dom;
-    const isFocused = Boolean(rootElement && document.activeElement === rootElement);
+    const isFocused = rootElement.ownerDocument.activeElement === rootElement;
     if (!initialSelection && previousSnapshot.value === value && !isFocused) return;
+
+    const restoreSavedDraftState = (localSetAside: { key: string; state: EditorState } | null) => {
+      if (isPersistentDraftKey(draftKey)) {
+        return restoreComposerDraftEditorState({
+          draftKey,
+          mode: editorMode,
+          expectedValue: value,
+          serialize: (state) => serializeEditorDoc(state.doc).value,
+          targetSchema: editor.schema,
+          targetPlugins: editor.state.plugins,
+        });
+      }
+      if (
+        localSetAside?.key === draftKey &&
+        serializeEditorDoc(localSetAside.state.doc).value === value
+      ) {
+        return localSetAside.state.reconfigure({ plugins: editor.state.plugins });
+      }
+      return null;
+    };
+
+    const applyRestoredHistoryState = (restoredState: EditorState) => {
+      editor.view.updateState(restoredState);
+      // Edits from another draft or answer were grouped last, so the next edit starts its own step.
+      editor.view.dispatch(closeHistory(editor.state.tr));
+      const replacements = skillChipReplacements(editor.state.doc, skillLabelFor);
+      if (replacements.length > 0) replaceSkillChips(editor, replacements);
+    };
 
     isApplyingControlledUpdateRef.current = true;
     const pendingCitation =
       !draftChanged && citationRequestRef.current?.value === value
         ? citationRequestRef.current
         : null;
-    if (draftChanged) {
-      // A question answer borrows the editor, so the draft's state, with its undo history, returns
-      // after it.
-      const setAside = draftSetAsideRef.current;
+    if (initialSelection) {
+      const localSetAside = draftSetAsideRef.current;
       draftSetAsideRef.current = null;
-      if (draftKey === questionAnswerKey(previousDraftKey)) {
-        saveCitationDraft(editor, previousSnapshot.value, previousDraftKey, true);
-        draftSetAsideRef.current = { key: previousDraftKey, state: editor.state };
+      if (draftChanged) {
+        citationRequestRef.current = null;
+        const persistent = isPersistentDraftKey(previousDraftKey);
+        const keepsLocalSetAside = !persistent && draftKey === questionAnswerKey(previousDraftKey);
+        const outgoingState = saveCitationDraft(
+          editor,
+          previousSnapshot.value,
+          previousDraftKey,
+          persistent || keepsLocalSetAside ? "state" : "none",
+        );
+        if (persistent) {
+          saveComposerDraftEditorState(previousDraftKey, outgoingState, editorMode);
+        } else if (keepsLocalSetAside) {
+          draftSetAsideRef.current = { key: previousDraftKey, state: outgoingState };
+        }
       }
-      citationRequestRef.current = null;
-      saveCitationDraft(editor, previousSnapshot.value, previousDraftKey);
-      const restoresDraft =
-        setAside?.key === draftKey && serializeEditorDoc(setAside.state.doc).value === value;
-      editor.view.updateState(
-        restoresDraft
-          ? setAside.state.reconfigure({ plugins: editor.state.plugins })
-          : EditorState.create({
-              doc: editor.schema.nodeFromJSON(
-                buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
-              ),
-              plugins: editor.state.plugins,
-            }),
-      );
-      if (restoresDraft) {
-        // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
-        editor.view.dispatch(closeHistory(editor.state.tr));
-        const replacements = skillChipReplacements(editor.state.doc, skillLabelFor);
-        if (replacements.length > 0) replaceSkillChips(editor, replacements);
+      const restoredState = restoreSavedDraftState(localSetAside);
+      if (restoredState) {
+        applyRestoredHistoryState(restoredState);
+      } else if (draftChanged || value.length > 0) {
+        editor.view.updateState(
+          EditorState.create({
+            doc: editor.schema.nodeFromJSON(
+              buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
+            ),
+            plugins: editor.state.plugins,
+          }),
+        );
       }
-    } else if (initialSelection && value.length > 0) {
-      // Hydrate initial drafts here instead of passing content to useEditor, which would rebuild doc JSON on every render.
-      editor.view.updateState(
-        EditorState.create({
-          doc: editor.schema.nodeFromJSON(
-            buildDocJson(value, skillLabelFor, { styling: richText, literalText }),
-          ),
-          plugins: editor.state.plugins,
-        }),
-      );
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value, draftKey);
       editor.commands.setContent(
@@ -2105,6 +2139,7 @@ function ComposerPromptEditorTiptapInner(
     cursor,
     draftKey,
     editor,
+    editorMode,
     expandEditorCursor,
     initialExpandedCursor,
     literalText,
@@ -2119,7 +2154,7 @@ function ComposerPromptEditorTiptapInner(
     // An over-limit comment cannot be saved, so it stays open rather than lose the user's text.
     const draft = citationDraftRef.current;
     if (draft && draft.comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH) return;
-    saveCitationDraft(current, snapshotRef.current.value, appliedDraftKeyRef.current, true);
+    saveCitationDraft(current, snapshotRef.current.value, appliedDraftKeyRef.current, "view");
     setOpenCitation(null);
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- saves and closes an open citation comment when its thread moves to the background
@@ -2127,13 +2162,24 @@ function ComposerPromptEditorTiptapInner(
     if (hiddenThread && editor && !editor.isDestroyed) closeCitationForHiddenThread(editor);
   }, [editor, hiddenThread]);
 
-  // Moving between a new-thread draft and a thread remounts the composer, so an open comment is
-  // saved into the draft it leaves before this editor goes.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- saves an open citation comment into the outgoing draft when the editor unmounts
+  const saveOutgoingDraftOnUnmount = useEffectEvent((current: TiptapEditor) => {
+    const outgoingKey = appliedDraftKeyRef.current;
+    const outgoingState = saveCitationDraft(
+      current,
+      snapshotRef.current.value,
+      outgoingKey,
+      isPersistentDraftKey(outgoingKey) ? "state" : "none",
+    );
+    if (isPersistentDraftKey(outgoingKey)) {
+      saveComposerDraftEditorState(outgoingKey, outgoingState, editorMode);
+    }
+  });
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- saves open citation text and undo history for the outgoing draft when the editor unmounts
   useLayoutEffect(
     () => () => {
       if (editor && !editor.isDestroyed) {
-        saveCitationDraft(editor, snapshotRef.current.value, appliedDraftKeyRef.current);
+        saveOutgoingDraftOnUnmount(editor);
       }
     },
     [editor],

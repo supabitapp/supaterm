@@ -72,6 +72,7 @@ export interface TimelineRowSharedState {
   findActive: boolean;
   onImageExpand: (preview: ExpandedImagePreview) => void;
   displayThreadKey?: string;
+  subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
   onOpenToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
   /** Null where this reader cannot open other threads, so no row offers to. */
   onOpenThread:

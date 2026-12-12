@@ -46,10 +46,11 @@ export function formatContextWindowCompactionMessage(
   modelDisplayName: string | null | undefined,
   autoCompactThreshold?: number | null,
   resolve: MessageResolver = m,
+  locale?: string,
 ): string {
   if (typeof autoCompactThreshold === "number" && autoCompactThreshold > 0) {
     return resolve(
-      msg`Compacts automatically at about ${{ tokens: autoCompactThreshold.toLocaleString("en-US") }} tokens.`,
+      msg`Compacts automatically at about ${{ tokens: autoCompactThreshold.toLocaleString(locale) }} tokens.`,
     );
   }
   return modelDisplayName

@@ -1,4 +1,6 @@
+import { StrictMode } from "react";
 import { describe, expect, it } from "vite-plus/test";
+import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
 
 import { act, render, stubGlobal, type Screen } from "../../../test/render";
 import { MediaVideoPlayer } from "./MediaVideoPlayer";
@@ -21,6 +23,20 @@ async function loadMetadata(screen: Screen) {
 }
 
 describe("MediaVideoPlayer", () => {
+  it("cancels the metadata request when the player closes", async () => {
+    await using request = await pauseMediaRequest("/pending-video.mp4");
+    await using screen = await render(
+      <StrictMode>
+        <MediaVideoPlayer src="/pending-video.mp4" label="clip" preload="metadata" />
+      </StrictMode>,
+    );
+    await request.started;
+    await expectVideoSrc(screen, "/pending-video.mp4");
+    await screen.unmount();
+    expect(await request.canceled).toBe(true);
+    expect(request.count).toBe(1);
+  });
+
   it("keeps a loaded paused video when only its URL is re-signed", async () => {
     using _observer = stubGlobal("IntersectionObserver", HiddenIntersectionObserver);
     await using screen = await render(

@@ -37,14 +37,13 @@ import {
   SquareIcon,
 } from "@supaterm/icons";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
-import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
-import { openSideThread } from "~/lib/sideThreadNavigation";
+import { useOpenSideThread } from "~/lib/sideThreadNavigation";
 import { cn } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
@@ -787,7 +786,7 @@ export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
 function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const m = useMessages();
-  const navigate = useNavigate();
+  const openSideThread = useOpenSideThread();
   const { environmentId, threadId } = threadRef;
 
   useOpenThreadFamily(threadRef, true);
@@ -828,7 +827,6 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     openSideThread({
       threadRef: targetRef,
       intent,
-      navigate,
       pair: sideThreadPairOf(targetRef, readThreadShell(targetRef), parentThreadId),
     });
   };

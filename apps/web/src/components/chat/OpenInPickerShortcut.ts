@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 import { usePreferredEditor } from "../../editorPreferences";
 import { editorLabelForPlatform } from "../../editorLabels";
 import { announce } from "../../lib/announce";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { openRemoteEditorUrl, useRemoteCapableEditors, useRemoteOpenState } from "../../remoteOpen";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { shellEnvironment } from "../../state/shell";
@@ -20,19 +21,21 @@ export const OPEN_FAVORITE_EDITOR_ATTRIBUTE = "data-open-favorite-editor";
  * exactly what the button on screen would. A missing or disabled button leaves the command to
  * the chat's fallback below. Capture phase, so a focused terminal does not swallow the chord.
  */
-export function registerOpenFavoriteEditorCommand(): () => void {
+export function registerOpenFavoriteEditorCommand(view: Window = window): () => void {
   return registerCommands(
     {
       "editor.openFavorite": ({ repeat }) => {
         if (repeat) return false;
         const button = [
-          ...document.querySelectorAll<HTMLButtonElement>(`[${OPEN_FAVORITE_EDITOR_ATTRIBUTE}]`),
+          ...view.document.querySelectorAll<HTMLButtonElement>(
+            `[${OPEN_FAVORITE_EDITOR_ATTRIBUTE}]`,
+          ),
         ].at(-1);
         if (button === undefined || button.disabled) return false;
         button.click();
       },
     },
-    { capture: true },
+    { capture: true, view },
   );
 }
 
@@ -56,6 +59,7 @@ export function useOpenFavoriteEditorShortcut({
     remote.mode === "local-exec" ? availableEditors : remoteCapableEditors,
   );
   const isPaneInputOwner = usePaneInputOwner();
+  const view = useOwnerWindow();
 
   const isLive = useEffectEvent(
     () => enabled && remote.mode !== "remote-unavailable" && isPaneInputOwner(),
@@ -91,8 +95,8 @@ export function useOpenFavoriteEditorShortcut({
     () =>
       registerCommands(
         { "editor.openFavorite": ({ repeat }) => openFavorite(repeat) },
-        { when: () => isLive() },
+        { view, when: () => isLive() },
       ),
-    [],
+    [view],
   );
 }

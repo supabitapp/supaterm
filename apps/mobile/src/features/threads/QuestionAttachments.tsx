@@ -9,6 +9,7 @@ import {
   skippedDuplicateAttachmentsMessage,
   type ComposerMediaSource,
 } from "../../lib/composerImages";
+import { loadResizeImageAttachments } from "../../state/preferences";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance } from "react-native";
@@ -40,7 +41,7 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import {
   ComposerDictationError,
   ComposerDictationSessionRow,
-  ComposerDictationStartAction,
+  ComposerDictationButton,
   ComposerDictationToolbar,
   useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
@@ -158,7 +159,8 @@ export function QuestionAttachments(props: {
     if (!selectedThread || props.disabled || !configs.has(selectedThread.environmentId)) return;
     if (key === null) return;
     const preparation = startQuestionImagePreparation(key);
-    void convertPastedImagesToAttachments({ uris })
+    void loadResizeImageAttachments()
+      .then((resizeImages) => convertPastedImagesToAttachments({ uris, resizeImages }))
       .then((result) =>
         preparation.complete(result, {
           isActive: () => scope.active,
@@ -201,6 +203,7 @@ export function QuestionAttachments(props: {
         key,
         kind,
         maxUploadBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        resizeImages: await loadResizeImageAttachments(),
         isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
@@ -287,7 +290,7 @@ export function QuestionAttachments(props: {
         ) : null}
         {voice.isAvailable && !showsDictation ? (
           <View className="absolute right-1 bottom-[5px]">
-            <ComposerDictationStartAction
+            <ComposerDictationButton
               ref={dictationStartRef}
               state={voice.state}
               isAvailable={voice.isAvailable}
@@ -303,6 +306,7 @@ export function QuestionAttachments(props: {
       </View>
       <ComposerDictationError
         error={voice.state.phase === "error" ? voice.state.error : null}
+        code={voice.state.errorCode}
         onDismiss={voice.cancel}
       />
       {showsDictation ? (

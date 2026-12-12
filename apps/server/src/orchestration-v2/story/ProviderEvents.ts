@@ -580,6 +580,7 @@ export const ProviderEvents = {
       readonly status: "running" | "completed" | "failed" | "interrupted";
       readonly members?: ReadonlyArray<ThreadId>;
       readonly result?: string;
+      readonly startedMsAgo?: number;
 
       readonly model?: string;
       readonly modelSelection?: ModelSelection;
@@ -591,8 +592,10 @@ export const ProviderEvents = {
       Effect.fn("Story.Provider.nativeChild")(function* (turn, ctx) {
         const { thread } = yield* projectionOf(ctx.orchestrator, turn.threadId);
         const now = yield* DateTime.now;
+        const startedAt = DateTime.subtract(now, { milliseconds: input.startedMsAgo ?? 0 });
         const subagentId = childSubagentId(input.child);
         const settled = input.status !== "running";
+        const childRootNodeId = NodeId.make(`node:native:${input.child}:root`);
         return {
           events: [
             {
@@ -639,7 +642,7 @@ export const ProviderEvents = {
                   : { modelSelection: input.modelSelection }),
                 status: input.status,
                 result: input.result ?? null,
-                startedAt: now,
+                startedAt,
                 completedAt: settled ? now : null,
                 updatedAt: now,
                 ...(input.members === undefined
@@ -655,6 +658,27 @@ export const ProviderEvents = {
                         })),
                       },
                     }),
+              },
+            },
+            {
+              type: "node.updated",
+              driver: turn.driver,
+              node: {
+                id: childRootNodeId,
+                threadId: input.child,
+                runId: null,
+                parentNodeId: null,
+                rootNodeId: childRootNodeId,
+                kind: "root_turn",
+                status: input.status,
+                countsForRun: false,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                runtimeRequestId: null,
+                checkpointScopeId: null,
+                startedAt,
+                completedAt: settled ? now : null,
               },
             },
           ],

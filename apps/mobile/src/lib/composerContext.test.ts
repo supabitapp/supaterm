@@ -308,7 +308,6 @@ describe("composer wire context", () => {
             branch: null,
             worktreePath: null,
             startFromOrigin: false,
-            worktreeBranchName: "unused",
           }).message;
     expect(message).toMatchObject({ text, context });
     expect(serializeComposerMessageForServer(text, context)).toEqual({ text, context });

@@ -13,15 +13,17 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import {
   findAssistantCitationSourceAnchor,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import {
-  assistantCitationNavigation,
   assistantCitationRoute,
+  openAssistantCitation,
 } from "../../lib/assistantCitationNavigation";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { useQuietThreadShell } from "~/state/entities";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
@@ -54,9 +56,20 @@ function useCitationSourceLinkProps(citation: AssistantCitation) {
         return;
       }
       event.preventDefault();
-      void navigate(assistantCitationNavigation(citation, sourceThread));
+      openAssistantCitation(navigate, citation, sourceThread);
     },
   };
+}
+
+export const citationCardClassName =
+  "block min-w-0 rounded-lg bg-black/10 px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50";
+
+export function CitationCardTitle({ children }: { children: ReactNode }) {
+  return (
+    <span className="block truncate text-xs font-medium text-foreground/80" dir="auto">
+      {children}
+    </span>
+  );
 }
 
 export function ResponseReplyBarLink({ citation }: { citation: AssistantCitation }) {
@@ -121,6 +134,7 @@ export function AssistantCitationChip({
   };
 }) {
   const gt = useGT();
+  const view = useOwnerWindow();
   const sourceLinkProps = useCitationSourceLinkProps(citation);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const commentPopupRef = useRef<HTMLDivElement>(null);
@@ -165,7 +179,7 @@ export function AssistantCitationChip({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- observes the cited DOM source while the comment editor is open and reacts when it disappears
   useEffect(() => {
     if (!commentOpen || sourceAnchor === unavailableSourceAnchor) return;
-    const anchor = sourceAnchor ?? findAssistantCitationSourceAnchor(document, citation);
+    const anchor = sourceAnchor ?? findAssistantCitationSourceAnchor(view.document, citation);
     if (!anchor) return;
     const stopObserving = observeAssistantCitationCommentSource({
       anchor,
@@ -187,7 +201,7 @@ export function AssistantCitationChip({
       viewport.removeEventListener("scroll", checkInView, { capture: true });
       stopObserving();
     };
-  }, [citation, commentOpen, sourceAnchor, unavailableSourceAnchor]);
+  }, [citation, commentOpen, sourceAnchor, unavailableSourceAnchor, view]);
   const popupAnchor = activeSourceAnchor
     ? {
         contextElement: activeSourceAnchor.source,
@@ -311,9 +325,9 @@ export function AssistantCitationChip({
               finalFocus={
                 commentEditor.onRestoreFocus
                   ? () => {
-                      const activeElement = document.activeElement;
+                      const activeElement = view.document.activeElement;
                       if (
-                        activeElement === document.body ||
+                        activeElement === view.document.body ||
                         (activeElement !== null && commentPopupRef.current?.contains(activeElement))
                       ) {
                         commentEditor.onRestoreFocus?.();

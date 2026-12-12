@@ -11,17 +11,21 @@ export type PreviewAction =
 
 const EVENT_NAME = "supaterm:preview-action";
 
-export function dispatchPreviewAction(action: PreviewAction): void {
+export function dispatchPreviewAction(action: PreviewAction, view?: Window): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<PreviewAction>(EVENT_NAME, { detail: action }));
+  (view ?? window).dispatchEvent(new CustomEvent<PreviewAction>(EVENT_NAME, { detail: action }));
 }
 
-export function subscribePreviewAction(listener: (action: PreviewAction) => void): () => void {
+export function subscribePreviewAction(
+  listener: (action: PreviewAction) => void,
+  view?: Window,
+): () => void {
   if (typeof window === "undefined") return () => {};
+  const target = view ?? window;
   const handler = (event: Event) => {
     const detail = (event as CustomEvent<PreviewAction>).detail;
     if (typeof detail === "string") listener(detail);
   };
-  window.addEventListener(EVENT_NAME, handler);
-  return () => window.removeEventListener(EVENT_NAME, handler);
+  target.addEventListener(EVENT_NAME, handler);
+  return () => target.removeEventListener(EVENT_NAME, handler);
 }

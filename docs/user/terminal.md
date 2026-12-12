@@ -20,10 +20,13 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the s
 
 | Action                     | macOS                              | Windows / Linux                            |
 | -------------------------- | ---------------------------------- | ------------------------------------------ |
+| Find in terminal           | `Cmd+F`                            | `Ctrl+Shift+F`                             |
 | Scroll page up/down        | `Shift+PageUp` / `Shift+PageDown`  | `Shift+PageUp` / `Shift+PageDown`          |
 | Jump to start / latest     | `Cmd+Shift+Home` / `Cmd+Shift+End` | `Ctrl+Shift+Home` / `Ctrl+Shift+End`       |
 | Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home) |
 | Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                |
+
+Find starts at the newest match. Press `Enter` or `Shift+Enter` to move between matches and `Escape` to close Find.
 
 The terminal's context menu also offers **Select all** and **Jump to latest**. Terminal cycling wraps through tabs and split panes, and **Next terminal** and **Previous terminal** are in the command palette and **Settings → Keybindings**.
 

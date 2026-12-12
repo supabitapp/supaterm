@@ -271,7 +271,11 @@ export function ComposerStopButton(props: {
         />
       }
       label={
-        <TooltipShortcutLabel shortcut={shortcutLabelForCommand(props.keybindings, "thread.stop")}>
+        <TooltipShortcutLabel
+          shortcut={shortcutLabelForCommand(props.keybindings, "thread.stop", {
+            context: { composerEmpty: true, turnRunning: true },
+          })}
+        >
           {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
         </TooltipShortcutLabel>
       }

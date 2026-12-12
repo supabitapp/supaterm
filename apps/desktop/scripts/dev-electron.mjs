@@ -34,6 +34,10 @@ const watchedDirectories = [
 ];
 const forcedShutdownTimeoutMs = 1_500;
 const restartDebounceMs = 120;
+const quickExitWindowMs = 10_000;
+const maxQuickExits = 3;
+const quickExitBackoffMs = 1_000;
+const devRelaunchExitCode = 75;
 const remoteDebuggingPort = process.env.SUPATERM_DESKTOP_REMOTE_DEBUGGING_PORT?.trim();
 // oxlint-disable-next-line supaterm/no-global-process-runtime -- Standalone dev script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
@@ -74,8 +78,8 @@ if (devProtocolClient) {
 let shuttingDown = false;
 let restartTimer = null;
 let currentApp = null;
+let quickExits = 0;
 let restartQueue = Promise.resolve();
-const expectedExits = new WeakSet();
 const watchers = [];
 
 function signalApp(app, signal) {
@@ -98,6 +102,7 @@ function startApp() {
 
   const electronArgs = [
     "--use-mock-keychain",
+    "--supaterm-dev-supervised",
     ...(remoteDebuggingPort ? [`--remote-debugging-port=${remoteDebuggingPort}`] : []),
   ];
   const launchArgs = devProtocolClient
@@ -113,26 +118,40 @@ function startApp() {
 
   currentApp = app;
 
-  app.once("error", () => {
-    if (currentApp === app) {
-      currentApp = null;
-    }
+  const stableTimer = setTimeout(() => {
+    quickExits = 0;
+  }, quickExitWindowMs);
 
-    if (!shuttingDown) {
+  const onEnd = (reason, relaunch = false) => {
+    clearTimeout(stableTimer);
+    if (currentApp !== app) return;
+    currentApp = null;
+    if (shuttingDown) return;
+    if (relaunch) {
+      quickExits = 0;
       scheduleRestart();
+      return;
     }
-  });
+    if (!reason) return;
+    quickExits += 1;
+    if (quickExits >= maxQuickExits) {
+      console.error(
+        `[dev-electron] Supaterm (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting. Waiting for the next rebuild.`,
+      );
+      return;
+    }
+    const delay = quickExitBackoffMs * 2 ** (quickExits - 1);
+    console.error(`[dev-electron] Supaterm (Dev) ${reason}. Relaunching in ${delay / 1000}s.`);
+    scheduleRestart(delay);
+  };
 
+  app.once("error", (error) => onEnd(`failed to start (${error.message})`));
   app.once("exit", (code, signal) => {
     signalApp(app, "SIGKILL");
-    if (currentApp === app) {
-      currentApp = null;
-    }
-
-    const exitedAbnormally = signal !== null || code !== 0;
-    if (!shuttingDown && !expectedExits.has(app) && exitedAbnormally) {
-      scheduleRestart();
-    }
+    onEnd(
+      signal !== null || code !== 0 ? `exited (${signal ?? `code ${code}`})` : null,
+      code === devRelaunchExitCode,
+    );
   });
 }
 
@@ -143,7 +162,6 @@ async function stopApp() {
   }
 
   currentApp = null;
-  expectedExits.add(app);
 
   await new Promise((resolve) => {
     let settled = false;
@@ -171,7 +189,7 @@ async function stopApp() {
   });
 }
 
-function scheduleRestart() {
+function scheduleRestart(delayMs = restartDebounceMs) {
   if (shuttingDown) {
     return;
   }
@@ -190,7 +208,7 @@ function scheduleRestart() {
           startApp();
         }
       });
-  }, restartDebounceMs);
+  }, delayMs);
 }
 
 function startWatchers() {
@@ -203,6 +221,7 @@ function startWatchers() {
           return;
         }
 
+        quickExits = 0;
         scheduleRestart();
       },
     );

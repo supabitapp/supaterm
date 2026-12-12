@@ -8,7 +8,7 @@ import {
   usePreventRemove,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import { type ComponentProps, type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -22,6 +22,7 @@ import {
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
+import { FILE_COMMENT_SECTION_TITLE } from "@supaterm/shared/reviewCommentFormat";
 import { videoMimeType } from "@supaterm/shared/video";
 import {
   filePreviewKind,
@@ -65,7 +66,11 @@ import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { FileTreeBrowser } from "./FileTreeBrowser";
 import { useFileTreeEntries } from "./useFileTreeEntries";
 import { preloadWorkspaceFileContents } from "./preload-workspace-file";
+import { createSourceCommentTargetLookup } from "./nativeSourceFileAdapter";
+import { prepareSourceFileDocument } from "./source-file-document";
 import { SourceFileSurface } from "./SourceFileSurface";
+import { ReviewSelectionActionBar } from "../review/ReviewSheet";
+import { useReviewCommentSelectionController } from "../review/useReviewCommentSelectionController";
 import { ThreadFileNavigatorPane } from "./thread-file-navigator-pane";
 import { AppBar } from "../../components/ui/AppBar";
 import { Toast } from "../../components/ui/Toast";
@@ -228,33 +233,6 @@ function defaultViewMode(path: string | null): FileViewMode {
     : "source";
 }
 
-// Android numbered rows are separate text views, so a long-press opens the whole file as one
-// selectable text at that line. Back returns to the numbered rows at the same line.
-function FileSourceSurface(props: ComponentProps<typeof SourceFileSurface>) {
-  const navigation = useNavigation();
-  const [selection, setSelection] = useState<{
-    readonly line: number;
-    readonly active: boolean;
-  } | null>(null);
-  usePreventRemove(selection?.active === true, ({ data }) => {
-    setSelection((value) => value && { ...value, active: false });
-    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
-    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
-      navigation.dispatch(data.action);
-    }
-  });
-  return (
-    <SourceFileSurface
-      {...props}
-      initialLine={selection?.line ?? props.initialLine}
-      selectable={props.selectable === true || selection?.active === true}
-      onLongPressLine={
-        Platform.OS === "android" ? (line) => setSelection({ line, active: true }) : undefined
-      }
-    />
-  );
-}
-
 function FileContent(props: {
   readonly activeMode: FileViewMode;
   readonly cwd: string;
@@ -273,6 +251,11 @@ function FileContent(props: {
   readonly truncated: boolean;
   /** Renders Markdown in lazily parsed chunks; set for files past the 1 MB preview. */
   readonly selectable: boolean;
+  readonly selectedRowIds?: ReadonlyArray<string>;
+  readonly onPressLine?: (input: {
+    readonly rowId: string;
+    readonly gesture: "tap" | "longPress";
+  }) => void;
   readonly onRefresh?: () => Promise<void> | void;
 }) {
   const gt = useGT();
@@ -378,13 +361,15 @@ function FileContent(props: {
           onRefresh={props.onRefresh}
         />
       ) : (
-        <FileSourceSurface
+        <SourceFileSurface
           key={props.initialLine}
           contents={props.fileContents}
           path={props.relativePath}
           initialLine={props.initialLine}
           headerInsetTop={props.truncated ? 0 : undefined}
           selectable={props.selectable}
+          selectedRowIds={props.selectedRowIds}
+          onPressLine={props.onPressLine}
           onRefresh={props.onRefresh}
         />
       )}
@@ -861,14 +846,44 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const handleRetryPreview = () => {
     void assetPreview.refresh().finally(() => setPreviewRevision((current) => current + 1));
   };
-  // iOS only: Android lays out a whole-file selectable TextView on the UI thread, which stalls.
   const canSelectText =
-    Platform.OS === "ios" &&
     resolvedActiveMode === "source" &&
     fileContents !== null &&
     // One selectable view lays out the whole text; past the 1 MB preview that stalls.
     fileContents.length <= 1024 * 1024;
   const selectingText = canSelectText && textSelectionPath === relativePath;
+  usePreventRemove(selectingText, ({ data }) => {
+    setTextSelectionPath(null);
+    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
+    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
+      navigation.dispatch(data.action);
+    }
+  });
+  const fileSelectionSection = useMemo(
+    () =>
+      threadId !== null &&
+      resolvedActiveMode === "source" &&
+      relativePath !== null &&
+      fileContents !== null &&
+      !selectingText
+        ? {
+            id: `file:${relativePath}`,
+            title: FILE_COMMENT_SECTION_TITLE,
+            diff: fileContents,
+            getCommentTarget: createSourceCommentTargetLookup(
+              relativePath,
+              () => prepareSourceFileDocument(fileContents).lines,
+            ),
+          }
+        : null,
+    [threadId, resolvedActiveMode, relativePath, fileContents, selectingText],
+  );
+  const commentSelection = useReviewCommentSelectionController({
+    environmentId: environmentId ?? undefined,
+    threadId: threadId ?? undefined,
+    selectedSection: fileSelectionSection,
+    selectionMode: "file",
+  });
 
   const handleSelectFile = (path: string) => {
     const targetPath =
@@ -1178,23 +1193,41 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           threadId={threadId}
           truncated={fileTruncated}
           selectable={selectingText}
+          selectedRowIds={fileSelectionSection ? commentSelection.selectedRowIds : undefined}
+          onPressLine={
+            fileSelectionSection
+              ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
+              : undefined
+          }
           onRefresh={() => {
             setFileRefreshCount((count) => count + 1);
             return fileQuery.refresh();
           }}
         />
+        {fileSelectionSection ? (
+          <ReviewSelectionActionBar
+            bottomInset={insets.bottom}
+            action={commentSelection.selectionAction}
+            onClear={commentSelection.clearSelection}
+          />
+        ) : null}
       </ScreenContent>
       <FilePreviewModal
         source={fullScreenPreview}
         onRequestClose={() => setFullScreenPreview(null)}
       />
-      {Platform.OS === "ios" && mediaActions.saved ? (
+      {commentSelection.showQuoteConfirmation || (Platform.OS === "ios" && mediaActions.saved) ? (
         <View
           pointerEvents="none"
           className="absolute inset-x-6 z-50"
           style={{ bottom: insets.bottom + 12 }}
         >
-          <Toast message={gt`Saved to Photos`} singleLine />
+          <Toast
+            message={
+              commentSelection.showQuoteConfirmation ? gt`Quoted in draft` : gt`Saved to Photos`
+            }
+            singleLine
+          />
         </View>
       ) : null}
     </View>,

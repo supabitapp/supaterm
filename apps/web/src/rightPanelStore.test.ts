@@ -343,8 +343,8 @@ describe("rightPanelStore", () => {
   it.each([
     { closedBy: "hiding it", close: () => useRightPanelStore.getState().close(refA) },
     {
-      closedBy: "toggling its tab off",
-      close: () => useRightPanelStore.getState().toggle(refA, "diff"),
+      closedBy: "toggling the panel off",
+      close: () => useRightPanelStore.getState().toggleVisibility(refA),
     },
     {
       closedBy: "closing its last tab",

@@ -85,6 +85,9 @@ function MenuPopup({
   );
 }
 
+const forcedColorsCheckedClassName =
+  "forced-colors:data-checked:outline-2 forced-colors:data-checked:outline-solid forced-colors:data-checked:-outline-offset-2";
+
 const forcedColorsHighlightClassName =
   "forced-colors:data-highlighted:bg-[Highlight]! forced-colors:data-highlighted:text-[HighlightText]! forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:[&_*]:text-[HighlightText]! forced-colors:data-highlighted:[&_[data-slot=kbd]]:bg-transparent!";
 
@@ -205,6 +208,7 @@ function MenuCheckboxItem({
       className={cn(
         "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center gap-2 rounded-sm py-1 ps-2 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         variant === "switch" && "grid-cols-[1fr_auto] gap-4 pe-1.5",
+        variant === "plain" && forcedColorsCheckedClassName,
         variant === "plain" && "grid-cols-[minmax(0,1fr)] pe-2 data-checked:bg-foreground/[0.08]",
         (variant === "default" || variant === "icon") &&
           (trailingIndicator
@@ -279,6 +283,7 @@ function MenuRadioItem({
         "[&_svg]:-mx-0.5 flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base text-foreground outline-none data-checked:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
         forcedColorsHighlightClassName,
+        forcedColorsCheckedClassName,
       )}
       data-slot="menu-radio-item"
       {...props}
@@ -328,7 +333,7 @@ function MenuGroupLabel({
 function MenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
   return (
     <MenuPrimitive.Separator
-      className={cn("mx-2 my-1 h-px bg-border", className)}
+      className={cn("mx-2 my-1 h-px bg-border forced-colors:bg-[GrayText]", className)}
       data-slot="menu-separator"
       {...props}
     />

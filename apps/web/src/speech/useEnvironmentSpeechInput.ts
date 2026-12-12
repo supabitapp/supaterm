@@ -4,6 +4,7 @@ import {
   getEnvironmentSpeechModels,
   getEnvironmentSpeechStatus,
   getSpeechModelDownloadOutcome,
+  prewarmEnvironmentSpeech,
   selectEnvironmentSpeechModel,
   voiceInputBlocksSubmission,
 } from "@supaterm/client-runtime/voice-input";
@@ -38,7 +39,7 @@ import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
-import { useAudioChoice } from "./voiceConsent";
+import { bindAudioGrant, useAudioChoice } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
@@ -111,6 +112,7 @@ type HookInput = {
    * settings. False hides it instead, for editors whose draft would not survive the navigation.
    */
   readonly offerSetup?: boolean | undefined;
+  readonly partialText?: boolean | undefined;
   /** False keeps the transcript off the cleanup provider even when cleanup is on; the model test uses it. */
   readonly cleanup?: boolean | undefined;
   readonly readDraft: () => DraftInput;
@@ -329,6 +331,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         clientSettings: current.clientSettings,
         cleanup: current.input.cleanup !== false,
         cleanupPrepared: current.cleanupPrepared,
+        partialText: current.input.partialText !== false,
       };
     };
     // Once this editor shows another draft, its environment and cleanup must not see this one.
@@ -552,7 +555,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       : destinationReady || grantId === null
         ? null
         : destination.device
-          ? { reason: m(msg("Apple Speech is not available on this Mac.")), opensSettings: true }
+          ? {
+              reason: m(msg("Apple Speech is not available on this Mac.")),
+              opensSettings: true,
+            }
           : currentStatus?.supported === false
             ? { reason: currentStatus.reason, opensSettings: true }
             : prepared === null
@@ -561,9 +567,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
                   opensSettings: false,
                 }
               : null;
+  const available = destinationReady && !busyElsewhere && recordable;
   return {
-    available: destinationReady && !busyElsewhere && recordable,
-    unavailable,
+    available,
+    unavailable: grantId === null && !destinationReady ? null : unavailable,
     status: currentStatus,
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
@@ -595,6 +602,18 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     blocksSubmission: voiceInputBlocksSubmission(state),
     freezesEditor: voiceInputBlocksSubmission(state),
     start,
+    prewarm: useStableCallback(() => {
+      if (
+        !available ||
+        input.disabled ||
+        !grantId ||
+        !prepared ||
+        cloudProvider ||
+        state.phase !== "idle"
+      )
+        return;
+      prewarmEnvironmentSpeech(prepared, runEnvironmentSpeech, bindAudioGrant(grantId));
+    }),
     submitAfterDictation,
     send: useStableCallback((deliver: (message: OutboxVoice) => Promise<void>) => {
       const audioDestination = destination.audioDestination;

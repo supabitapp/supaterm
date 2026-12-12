@@ -3,7 +3,7 @@ import type {
   OrchestrationV2SearchThreadResult,
   ScopedThreadRef,
 } from "@supaterm/contracts";
-import { parseScopedThreadKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   findMessagePhrase,
   findSearchTokenRanges,
@@ -14,7 +14,6 @@ import {
 } from "@supaterm/shared/paletteSearch";
 import { create } from "zustand";
 import type { ThemeAppearance } from "~/themePalette";
-import { isThreadPoppedOut } from "../../threadPopoutStore";
 import type { ThreadFindPositionReader, ThreadFindStart } from "./threadFind";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 
@@ -180,10 +179,7 @@ export function closeThreadFind(threadKey: string): void {
 
 registerThreadOverlay((shownThreadKeys) => {
   const { finds } = useThreadFindStore.getState();
-  const shown = [...finds].filter(([threadKey]) => {
-    const ref = parseScopedThreadKey(threadKey);
-    return shownThreadKeys.has(threadKey) || (ref !== null && isThreadPoppedOut(ref));
-  });
+  const shown = [...finds].filter(([threadKey]) => shownThreadKeys.has(threadKey));
   if (shown.length !== finds.size) useThreadFindStore.setState({ finds: new Map(shown) });
 });
 

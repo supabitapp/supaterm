@@ -3,13 +3,16 @@ import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  GitCommandError,
   ProjectId,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@supaterm/contracts";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { HttpServer } from "effect/http";
@@ -38,6 +41,14 @@ import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+
+const autoPullLayers = (
+  statusDetailsRemote: GitVcsDriver.GitVcsDriver["Service"]["statusDetailsRemote"],
+) =>
+  Layer.merge(
+    Layer.mock(GitVcsDriver.GitVcsDriver)({ statusDetailsRemote }),
+    Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+  );
 
 it.effect("parks automatic pull until activation without delaying command readiness", () =>
   Effect.gen(function* () {
@@ -155,14 +166,12 @@ it.effect("parks automatic pull until activation without delaying command readin
             Effect.as(undefined),
           ),
       }),
-      Layer.mock(GitVcsDriver.GitVcsDriver)({
-        statusDetailsRemote: (root) =>
-          Deferred.succeed(statusCalled, root).pipe(
-            Effect.andThen(Effect.never),
-            Effect.onInterrupt(() => Deferred.succeed(statusInterrupted, undefined)),
-          ),
-      }),
-      Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+      autoPullLayers((root) =>
+        Deferred.succeed(statusCalled, root).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(statusInterrupted, undefined)),
+        ),
+      ),
       NodeCrypto.layer,
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({
         issueStartupPairingUrl: () =>
@@ -207,5 +216,69 @@ it.effect("parks automatic pull until activation without delaying command readin
       Effect.provideService(ServerActivation, Deferred.await(activation)),
     );
     expect(yield* Deferred.isDone(statusInterrupted)).toBe(true);
+  }),
+);
+
+it.effect("automatic pull backs off failing checkouts and paces slow ones", () =>
+  Effect.gen(function* () {
+    const attempts: string[] = [];
+    let failing = true;
+    let scanDuration = Duration.seconds(20);
+    const git = autoPullLayers((cwd) =>
+      Effect.gen(function* () {
+        attempts.push(cwd);
+        if (cwd === "/slow") yield* TestClock.adjust(scanDuration);
+        if (cwd === "/failing" && failing)
+          return yield* new GitCommandError({
+            operation: "status",
+            command: "git",
+            cwd,
+            detail: "Git command timed out.",
+          });
+        return {
+          isRepo: true,
+          hasPrimaryRemote: true,
+          defaultBranch: "main",
+          branch: "main",
+          isDefaultBranch: true,
+          hasUpstream: true,
+          upstreamRef: "origin/main",
+          aheadCount: 0,
+          behindCount: 0,
+          aheadOfDefaultCount: 0,
+        };
+      }),
+    );
+    const pacing: ServerRuntimeStartup.AutoPullPacing = {
+      interval: Duration.seconds(30),
+      roots: new Map(),
+    };
+    const passAfter = Effect.fn("passAfter")(function* (seconds: number, roots: string[]) {
+      attempts.length = 0;
+      yield* TestClock.adjust(Duration.seconds(seconds));
+      yield* ServerRuntimeStartup.autoPullProjects(
+        roots.map((workspaceRoot) => ({ id: ProjectId.make(workspaceRoot), workspaceRoot })),
+        { ...DEFAULT_SERVER_SETTINGS, defaultAutoPull: true },
+        pacing,
+      ).pipe(Effect.provide(git));
+      return attempts.toSorted();
+    });
+
+    const roots = ["/failing", "/fast"];
+    expect(yield* passAfter(0, roots)).toEqual(roots);
+    expect(yield* passAfter(30, roots)).toEqual(roots);
+    expect(yield* passAfter(30, roots)).toEqual(["/fast"]);
+    expect(yield* passAfter(30, roots)).toEqual(roots);
+    expect(yield* passAfter(60, roots)).toEqual(["/fast"]);
+    failing = false;
+    expect(yield* passAfter(60, roots)).toEqual(roots);
+    expect(yield* passAfter(30, roots)).toEqual(roots);
+
+    expect(yield* passAfter(0, ["/slow"])).toEqual(["/slow"]);
+    scanDuration = Duration.zero;
+    expect(yield* passAfter(30, ["/slow"])).toEqual([]);
+    expect(yield* passAfter(30, ["/slow"])).toEqual([]);
+    expect(yield* passAfter(30, ["/slow"])).toEqual(["/slow"]);
+    expect(yield* passAfter(30, ["/slow"])).toEqual(["/slow"]);
   }),
 );

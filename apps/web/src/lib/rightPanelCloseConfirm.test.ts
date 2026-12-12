@@ -1,15 +1,8 @@
 import { getTerminalLabel } from "@supaterm/shared/terminalLabels";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import type { RightPanelSurface } from "../rightPanelStore";
 
-const { confirmMock } = vi.hoisted(() => ({
-  confirmMock: vi.fn<(message: string, options?: unknown) => Promise<boolean>>(),
-}));
-
-vi.mock("~/localApi", () => ({
-  readLocalApi: () => ({ dialogs: { confirm: confirmMock } }),
-}));
-
+import { confirmDialogsFor } from "../confirmDialog";
 import {
   agentControlledBrowserCloseConfirmation,
   confirmRightPanelSurfacesClose,
@@ -77,59 +70,52 @@ describe("right panel bulk close confirmation", () => {
     hasRunningSubprocess: runningTerminalIds.includes(terminalId),
   });
 
-  beforeEach(() => {
-    confirmMock.mockReset();
-  });
+  async function closeSurfaces(running: string[], browser?: "accept" | "decline") {
+    const view = {} as Window;
+    const queue = confirmDialogsFor(view);
+    const messages: string[] = [];
+    const unsubscribe = queue.subscribe(() => {
+      const dialog = queue.read();
+      if (dialog.status === "confirming") {
+        messages.push(dialog.message);
+        queue.respond(dialog, browser === "accept" && messages.length === 1);
+      } else if (dialog.status === "closing") {
+        queue.completeClose(dialog);
+      }
+    });
+    const confirmed = await confirmRightPanelSurfacesClose(surfaces, {
+      view,
+      desktopByTabId: browser ? { "tab-1": { controller: "agent" } } : {},
+      terminalCloseTarget: terminalCloseTarget(running),
+    });
+    unsubscribe();
+    return { confirmed, messages };
+  }
 
   it("asks once, naming only the running terminals across every closed tab", async () => {
-    confirmMock.mockResolvedValue(false);
-
-    await expect(
-      confirmRightPanelSurfacesClose(surfaces, {
-        desktopByTabId: {},
-        terminalCloseTarget: terminalCloseTarget(["term-1", "term-3"]),
-      }),
-    ).resolves.toBe(false);
-    expect(confirmMock).toHaveBeenCalledTimes(1);
-    const message = confirmMock.mock.calls[0]?.[0];
-    expect(message).toContain('"Terminal 1"');
-    expect(message).toContain('"Terminal 3"');
-    expect(message).not.toContain('"Terminal 2"');
+    const { confirmed, messages } = await closeSurfaces(["term-1", "term-3"]);
+    expect(confirmed).toBe(false);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('"Terminal 1"');
+    expect(messages[0]).toContain('"Terminal 3"');
+    expect(messages[0]).not.toContain('"Terminal 2"');
   });
 
   it("closes idle terminals without asking", async () => {
-    await expect(
-      confirmRightPanelSurfacesClose(surfaces, {
-        desktopByTabId: {},
-        terminalCloseTarget: terminalCloseTarget([]),
-      }),
-    ).resolves.toBe(true);
-    expect(confirmMock).not.toHaveBeenCalled();
+    await expect(closeSurfaces([])).resolves.toEqual({ confirmed: true, messages: [] });
   });
 
   it("asks about running terminals after the agent's browser close is accepted", async () => {
-    confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-
-    await expect(
-      confirmRightPanelSurfacesClose(surfaces, {
-        desktopByTabId: { "tab-1": { controller: "agent" } },
-        terminalCloseTarget: terminalCloseTarget(["term-1"]),
-      }),
-    ).resolves.toBe(false);
-    expect(confirmMock).toHaveBeenCalledTimes(2);
-    expect(confirmMock.mock.calls[0]?.[0]).toContain("Close browser while the agent is using it?");
-    expect(confirmMock.mock.calls[1]?.[0]).toContain('"Terminal 1"');
+    const { confirmed, messages } = await closeSurfaces(["term-1"], "accept");
+    expect(confirmed).toBe(false);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain("Close browser while the agent is using it?");
+    expect(messages[1]).toContain('"Terminal 1"');
   });
 
   it("skips the terminal prompt when closing the agent's browser is declined", async () => {
-    confirmMock.mockResolvedValue(false);
-
-    await expect(
-      confirmRightPanelSurfacesClose(surfaces, {
-        desktopByTabId: { "tab-1": { controller: "agent" } },
-        terminalCloseTarget: terminalCloseTarget(["term-1"]),
-      }),
-    ).resolves.toBe(false);
-    expect(confirmMock).toHaveBeenCalledTimes(1);
+    const { confirmed, messages } = await closeSurfaces(["term-1"], "decline");
+    expect(confirmed).toBe(false);
+    expect(messages).toHaveLength(1);
   });
 });

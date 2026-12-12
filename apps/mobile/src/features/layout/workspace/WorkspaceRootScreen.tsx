@@ -145,6 +145,8 @@ function WorkspaceRootContent() {
       />
     ) : undefined;
   const context = { ...controls, bottomClearance };
+  const issueToolbar =
+    !settingsOpen && state.selectedTab === "issues" && !headerOnly && deviceType !== "phone";
 
   return (
     <WorkspaceTabsContext value={context}>
@@ -191,14 +193,29 @@ function WorkspaceRootContent() {
         ) : state.selectedTab === "pullRequests" ? (
           <PullRequestsScreen />
         ) : state.selectedTab === "issues" ? (
-          <IssuesScreen />
+          <IssuesScreen
+            renderFrame={
+              issueToolbar
+                ? (filters, list) => (
+                    <>
+                      {list}
+                      <WorkspaceToolbar
+                        sidebar={sidebarNavigation}
+                        onNewTask={startNewTask}
+                        filters={filters}
+                      />
+                    </>
+                  )
+                : undefined
+            }
+          />
         ) : (
           <WorkspaceExtraTab tab={state.selectedTab} headerTrailing={usageComposeButton} />
         )}
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
+        {issueToolbar || (enabled.length === 0 && !settingsOpen) ? null : settingsOpen ||
           workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (

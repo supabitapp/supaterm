@@ -202,6 +202,7 @@ import {
   readComposerImageBytes,
   clipboardImageNotReady,
 } from "./composerAttachmentFiles";
+import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import { prepareImageForAttachment } from "../../lib/imageCompression";
 import {
   releaseAttachmentUpload,
@@ -1432,11 +1433,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         armPasteAsTextShortcut();
       }
     };
-    window.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
+    view.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
     view.addEventListener("keydown", onKeyDown, true);
     view.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
+      view.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
       view.removeEventListener("keydown", onKeyDown, true);
       view.removeEventListener("blur", onBlur);
     };
@@ -1780,10 +1781,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const saveComposerImageEdit = async (imageId: string, file: File) => {
     if (questionAttachmentTarget && activePendingIsResponding) return null;
-    const prepared = await prepareImageForAttachment(
-      file,
-      PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-    ).catch(() => null);
+    const prepared = await prepareImageForAttachment(file, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES, {
+      resize: readResizeImageAttachments(),
+    }).catch(() => null);
     if (!prepared?.ok) return null;
     await readComposerImageBytes(prepared.file);
     // The edited bytes replace the old ones under the same id, so its finished upload is stale.
@@ -2328,6 +2328,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
     disabled: dictationDisabled,
     label: activeThread?.title ?? null,
+    partialText: false,
     persistentDraft: questionAttachmentTarget
       ? questionVoicePersistentDraft
       : {
@@ -5060,6 +5061,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           unavailable={speechInput.unavailable}
                           shortcutLabel={dictationShortcutLabel}
                           disabled={dictationDisabled}
+                          onPrewarm={speechInput.prewarm}
                           onStart={() => void speechInput.start()}
                         />
                       ) : null}

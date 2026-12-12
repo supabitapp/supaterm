@@ -21,13 +21,14 @@ The composer renders Markdown as you type and shows the raw markers when your cu
 
 Attach up to **100 files** per message:
 
-- **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and oversized photos are resized automatically.
+- **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and large images are resized by default. To keep the original dimensions when the file fits, turn off **Resize image attachments** in **Settings → Chat** on this device.
+- **WAV audio** goes directly to Codex models that accept audio, up to 50 MiB in total. Other models receive the file path.
 - **Other files (including videos)**: Up to 50 MiB each, subject to the environment's limit. On web and desktop, an environment on this computer or one you reach directly over Tailscale takes files up to 2 GiB each. Video attachments pass a file path; only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
 Files upload to the environment's machine as soon as you attach them. Provider and model limits still apply, including images already in the conversation.
 
 - **Web and desktop**: Drag, paste, or pick files. Reloading before an upload finishes requires attaching that file again. To mark up an image, open its preview and choose **Draw on image**.
-- **Mobile**: Pick files, share into Supaterm from another app's share sheet, or drag images in Android split screen.
+- **Mobile**: Choose **Take photo** to capture an image in the composer. You can also pick files, share into Supaterm from another app's share sheet, or drag images in Android split screen.
 
 In the desktop app, when the thread's environment runs on this computer, drag a folder onto the composer or choose **Folder…** from the attach button to add its path. Nothing is uploaded, so there is no size limit; the agent reads the folder in place.
 
@@ -35,7 +36,7 @@ In the desktop app, when the thread's environment runs on this computer, drag a 
 
 Choose your default in **Settings → Chat → Follow-up behavior** (per client, also on mobile):
 
-- **Queue**: Holds the message on the server for a later turn. You can edit or remove it before it sends.
+- **Queue**: Holds the message on the server for a later turn. You can edit or remove it before it sends. Use **Move up** or **Move down** to change the order of queued messages.
 - **Steer**: Injects the message into the running turn when the agent supports it.
 
 Shortcuts while a turn is running:
@@ -136,7 +137,7 @@ When a turn ends with commands, monitors, or subagents still running, a line at 
 Type `/` at the start of a message for commands, or `$` anywhere for skills from the selected environment and provider. Later in a message, `/` suggests skills too, so paths like `/tmp` stay as typed unless you pick a suggestion.
 
 - Skills also appear in the `/` menu unless you turn off **Settings → Chat → Show skills in slash menu**.
-- `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
+- `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens to prepare a summary. Codex requires remote compaction v2 and picks up changes on the next turn. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
 - Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Skills** (web and desktop) or **Settings → Threads** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.

@@ -1,6 +1,8 @@
 import { createInlineConfirm } from "@supaterm/client-runtime/inline-confirm";
 import { useEffect, useId, useState } from "react";
 
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
+
 const TARGET_ATTRIBUTE = "data-inline-confirm";
 
 const schedule = (ms: number, run: () => void) => {
@@ -15,6 +17,7 @@ type PressEvent = {
 
 export function useInlineConfirm<Key extends string>() {
   const scope = useId();
+  const view = useOwnerWindow();
   const [armed, setArmed] = useState<Key | null>(null);
   const [confirm] = useState(() => createInlineConfirm<Key>(setArmed, schedule));
 
@@ -32,17 +35,20 @@ export function useInlineConfirm<Key extends string>() {
       if (event.key === "Escape") confirm.disarm();
     };
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
+      const target = isElementOfAnyWindow(event.target) ? event.target : null;
       const pressed = target?.closest(`[${TARGET_ATTRIBUTE}]`)?.getAttribute(TARGET_ATTRIBUTE);
       if (pressed !== `${scope}:${armed}`) confirm.disarm();
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
+    const onBlur = () => confirm.disarm();
+    view.addEventListener("blur", onBlur);
+    view.addEventListener("keydown", onKeyDown, true);
+    view.addEventListener("pointerdown", onPointerDown, true);
     return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pointerdown", onPointerDown, true);
+      view.removeEventListener("blur", onBlur);
+      view.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [armed, confirm, scope]);
+  }, [armed, confirm, scope, view]);
 
   return {
     armed,

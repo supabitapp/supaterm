@@ -7,9 +7,12 @@ import type {
   IssueListSort,
   IssueScopeRef,
   IssueTrackerSummary,
+  ProjectId,
+  ScopedProjectRef,
   SourceControlProviderKind,
 } from "@supaterm/contracts";
 
+import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";
 import { mergeIssueListPage } from "./state/issues.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 import type { EnvironmentProject } from "./state/shell.ts";
@@ -365,4 +368,33 @@ export function issueFilterScopes(
     }
   }
   return scopes;
+}
+
+export type IssueProjectFilter = ScopedProjectRef;
+
+type IssueFilterProject = Parameters<typeof pullRequestFilterProjects>[0][number];
+
+export function issueProjectChoiceKey(environmentId: EnvironmentId, projectId: ProjectId): string {
+  return JSON.stringify([environmentId, projectId]);
+}
+
+export function issueProjectChoices<Project extends IssueFilterProject>(
+  projects: ReadonlyArray<Project>,
+  input: {
+    readonly environmentLabels: ReadonlyMap<EnvironmentId, string>;
+    readonly servesIssues: (environmentId: EnvironmentId) => boolean;
+    readonly selected?: IssueProjectFilter | null | undefined;
+  },
+) {
+  const isSelected = (project: Project) =>
+    project.id === input.selected?.projectId &&
+    project.environmentId === input.selected?.environmentId;
+  return pullRequestFilterProjects(
+    projects.flatMap((project) =>
+      input.servesIssues(project.environmentId) || isSelected(project)
+        ? [{ ...project, repositoryIdentity: null }]
+        : [],
+    ),
+    input.environmentLabels,
+  );
 }

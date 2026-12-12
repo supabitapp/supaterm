@@ -1,17 +1,25 @@
-import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
+import {
+  isModelCostUnknown,
+  type DailyTotals,
+  type MergedUsage,
+} from "@supaterm/shared/usageMerge";
 import {
   formatCount,
+  formatPercent,
   formatDayShort,
   formatHourShort,
   formatTokens,
   formatUsd,
   periodAverage,
 } from "@supaterm/shared/usageFormat";
-import { T, useGT, plural, part } from "gt-react-native";
+import { msg, useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import Svg, { Line as SvgLine } from "react-native-svg";
 
+import type { MessageResolver } from "../../i18n/messages";
+import { cn } from "../../lib/cn";
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { UsageCalendarHeatmap } from "./UsageCalendarHeatmap";
@@ -39,7 +47,6 @@ export function UsageChartCard(props: {
 }) {
   const gt = useGT();
   const { merged, metric, isPast24Hours } = props;
-  const colors = useProviderColors();
   const locale = useFormattingLocale();
   const [fillHeight, setFillHeight] = useState(0);
   const [picked, setPicked] = useState<{ readonly day: string; readonly window: string } | null>(
@@ -157,21 +164,9 @@ export function UsageChartCard(props: {
                 : formatDayShort(props.untilDay)}
             </Text>
           </View>
-          <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
-            {merged.providers.map((provider) => (
-              <View key={provider.provider} className="flex-row items-center gap-1.5">
-                <View
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: colors[provider.provider] }}
-                />
-                <Text className="text-xs text-foreground-muted">
-                  {PROVIDER_LABEL[provider.provider]}
-                </Text>
-              </View>
-            ))}
-          </View>
         </View>
       )}
+      {props.title ? null : <UsageRows entries={merged.providers} metric={metric} />}
     </View>
   );
 }
@@ -208,28 +203,145 @@ function SelectionSummary(props: {
   );
 }
 
-export function UsageSummary(props: {
+function sessionLabel(count: number, locale: string, resolve: MessageResolver) {
+  const formatted = formatCount(count, locale);
+  return resolve(
+    msg`${plural({ count }, { one: part`${{ formatted }} session`, other: part`${{ formatted }} sessions` })}`,
+  );
+}
+
+function tokenLabel(count: number, tokens: string, resolve: MessageResolver) {
+  return resolve(
+    msg`${plural({ count }, { one: part`${{ tokens }} token`, other: part`${{ tokens }} tokens` })}`,
+  );
+}
+
+export function UsageSummary({
+  merged,
+  metric,
+}: {
   readonly merged: MergedUsage;
   readonly metric: UsageChartMetric;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const locale = useFormattingLocale();
-  const { merged, metric } = props;
+  const sessions = sessionLabel(merged.sessions, locale, m);
   return (
-    <View className="gap-0.5">
-      <Text className="text-sm text-foreground-muted">
-        {metric === "cost" ? gt`Raw token cost` : gt`Processed tokens`}
-      </Text>
-      <Text className="text-4xl font-supaterm-bold tabular-nums text-foreground">
+    <View
+      accessible
+      accessibilityLabel={
+        metric === "tokens"
+          ? `${tokenLabel(merged.totalTokens, formatCount(merged.totalTokens, locale), m)}, ${sessions}`
+          : undefined
+      }
+      className="gap-0.5"
+    >
+      <Text
+        className="text-4xl font-supaterm-bold tabular-nums text-foreground"
+        adjustsFontSizeToFit
+        numberOfLines={1}
+      >
         {metric === "cost"
-          ? `${formatUsd(merged.costUsd, locale)}*`
+          ? formatUsd(merged.costUsd, locale)
           : formatTokens(merged.totalTokens, locale)}
       </Text>
       <Text className="text-sm text-foreground-muted">
-        {metric === "cost"
-          ? gt`* if billed at full API rate`
-          : gt`${plural({ count: merged.sessions }, { one: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} session`, other: part`Across ${{ sessions: formatCount(merged.sessions, locale) }} sessions` })}`}
+        {sessions}
+        {metric === "cost" ? ` · ${gt`API estimate`}` : null}
       </Text>
+    </View>
+  );
+}
+
+export function UsageRows({
+  entries,
+  metric,
+  columns = 1,
+}: {
+  readonly entries: MergedUsage["providers"] | MergedUsage["models"];
+  readonly metric: UsageChartMetric;
+  readonly columns?: 1 | 2;
+}) {
+  const colors = useProviderColors();
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  if (entries.length === 0) return null;
+  const cost = metric === "cost";
+  // Hermes lacks toSorted.
+  const ordered = [...entries].sort((a, b) =>
+    cost
+      ? b.costUsd - a.costUsd || b.totalTokens - a.totalTokens
+      : b.totalTokens - a.totalTokens || b.costUsd - a.costUsd,
+  );
+  return (
+    <View className="flex-row flex-wrap gap-y-4">
+      {ordered.map((entry, index) => {
+        const { provider } = entry;
+        const model = "model" in entry;
+        const unpriced = model && isModelCostUnknown(entry);
+        const amount = unpriced
+          ? gt({ context: "model with no known price" })`Unpriced`
+          : formatUsd(entry.costUsd, locale);
+        const tokens = formatTokens(entry.totalTokens, locale);
+        const share =
+          cost && unpriced
+            ? null
+            : formatPercent(cost ? entry.costShare : entry.tokenShare, undefined, locale);
+        const name = model ? entry.model : PROVIDER_LABEL[provider];
+        const detail = model ? PROVIDER_LABEL[provider] : sessionLabel(entry.sessions, locale, m);
+        const spokenTokens = tokenLabel(
+          entry.totalTokens,
+          formatCount(entry.totalTokens, locale),
+          m,
+        );
+        return (
+          <View
+            key={model ? `${provider}:${entry.model}` : provider}
+            accessible
+            accessibilityLabel={[
+              name,
+              detail,
+              cost ? amount : spokenTokens,
+              share && (cost ? gt`${{ share }} of cost` : gt`${{ share }} of tokens`),
+              cost ? spokenTokens : amount,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            className={cn(
+              "flex-row items-center gap-3",
+              columns === 1 ? "w-full" : index % 2 === 0 ? "w-1/2 pr-4" : "w-1/2 pl-4",
+            )}
+          >
+            <ProviderIcon provider={provider === "claude" ? "claudeAgent" : provider} size={20} />
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Text className="text-base font-supaterm-medium text-foreground" numberOfLines={2}>
+                {name}
+              </Text>
+              <View className="flex-row items-center gap-1.5">
+                {model ? null : (
+                  <View
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: colors[provider] }}
+                  />
+                )}
+                <Text className="shrink text-sm tabular-nums text-foreground-muted">
+                  {[share, detail].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
+            <View className="max-w-[46%] items-end gap-0.5">
+              <Text className="text-base font-supaterm-medium tabular-nums text-foreground">
+                {cost ? amount : tokens}
+              </Text>
+              <Text className="text-sm tabular-nums text-foreground-muted">
+                {cost ? tokenLabel(entry.totalTokens, tokens, m) : amount}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }

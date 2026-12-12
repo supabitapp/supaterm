@@ -8,6 +8,7 @@ import {
   XIcon,
 } from "@supaterm/icons";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -29,7 +30,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
-import { registerThreadOverlay } from "./threadOverlayRetention";
+import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 import { useGT } from "gt-react";
@@ -136,8 +137,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   });
   const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const view = useOwnerWindow();
   const [returnFocus] = useState(() => {
-    const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = view.document.activeElement;
+    const target = active instanceof HTMLElement ? active : null;
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
   });
   // The host unmounts the dialog outright, so Base UI never runs finalFocus. Without
@@ -445,7 +448,7 @@ function closeExpandedImagePreview(): void {
 }
 
 // A thread no route or pane shows drops its preview.
-registerThreadOverlay((shownThreadKeys) => {
+registerChatOverlay((shownThreadKeys) => {
   const current = appAtomRegistry.get(expandedImagePreviewAtom);
   if (current !== null && !shownThreadKeys.has(current.threadKey)) closeExpandedImagePreview();
 });

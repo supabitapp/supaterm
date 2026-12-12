@@ -1,7 +1,9 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useMemo } from "react";
 
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 
+import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useProjects } from "../../state/entities";
 import { searchThreadShellsAtom, steadyNavigationThreadShellsAtom } from "../../state/threads";
 import { useLaunchingThreads } from "../../state/use-pending-new-tasks";
@@ -31,7 +33,11 @@ export function useThreadListFilter(
   );
   const projects = useProjects();
   const { environments: workspaceEnvironments } = useWorkspaceState();
-  const environments = homeListFilterEnvironments(workspaceEnvironments);
+  const machines = useAtomValue(
+    threadListEnvironmentsAtom,
+    (state) => state.machineByEnvironmentId,
+  );
+  const environments = homeListFilterEnvironments(workspaceEnvironments, machines);
   const availableEnvironmentIds = useMemo(
     () => new Set(environments.map((environment) => environment.environmentId)),
     [environments],

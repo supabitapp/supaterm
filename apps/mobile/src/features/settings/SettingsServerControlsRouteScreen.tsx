@@ -1,3 +1,4 @@
+import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
 import { OrchestrationSkillsSection } from "./components/OrchestrationSkillsSection";
 import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
@@ -413,6 +414,25 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
+                {!projectSelected &&
+                  displayTargets.every(
+                    (target) =>
+                      target.environment.serverConfig.environment.capabilities
+                        .backgroundCompaction === true,
+                  ) && (
+                    <SettingsSection title={gt`Labs`}>
+                      <SettingsSwitchRow
+                        label={gt`Background compaction`}
+                        subtitle={managedSubtitle(
+                          "backgroundCompactionEnabled",
+                          m(backgroundCompactionDescription),
+                        )}
+                        value={uniform("backgroundCompactionEnabled")}
+                        disabled={disabledFor("backgroundCompactionEnabled")}
+                        onValueChange={(value) => write({ backgroundCompactionEnabled: value })}
+                      />
+                    </SettingsSection>
+                  )}
                 {!projectSelected && (
                   <SettingsSection
                     title={gt`Compact idle Claude threads`}

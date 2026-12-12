@@ -73,6 +73,12 @@ export function fileChangeInspectorPaths(
   };
 }
 
+export function labelNamesFile(label: string, filePath: string): boolean {
+  const text = label.trim().replaceAll("\\", "/");
+  const path = filePath.replaceAll("\\", "/");
+  return text.length > 0 && (path === text || path.endsWith(`/${text}`));
+}
+
 export function inspectorRepeatsLabel(item: OrchestrationV2TurnItem, label: string): boolean {
   const text = label.trim();
   if (!text) return false;

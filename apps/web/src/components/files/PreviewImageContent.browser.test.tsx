@@ -1,4 +1,6 @@
+import { lazy, Suspense } from "react";
 import { expect, it, vi } from "vite-plus/test";
+import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
 
 import { render } from "../../../test/render";
 import "~/index.css";
@@ -31,6 +33,27 @@ it("fits the image inside a pane with a fractional width", async () => {
     expect(width).toBeGreaterThan(499.5);
     expect(width).toBeLessThanOrEqual(500.5);
   });
+});
+
+it("cancels the pending image request when the preview closes", async () => {
+  await using request = await pauseMediaRequest("/pending-preview.png");
+  const preview = () => (
+    <PreviewImageContent src="/pending-preview.png" name="pending-preview.png" />
+  );
+  // A render discarded before commit must not keep the same request alive.
+  const Pending = lazy(() => Promise.withResolvers<never>().promise);
+  await using screen = await render(
+    <Suspense fallback={null}>
+      {preview()}
+      <Pending />
+    </Suspense>,
+  );
+  await screen.rerender(preview());
+  await request.started;
+  expect(screen.container.querySelector("img")?.complete).toBe(false);
+  await screen.unmount();
+  expect(await request.canceled).toBe(true);
+  expect(request.count).toBe(1);
 });
 
 it("fits a retried TIFF to the pane and follows later resizes", async () => {

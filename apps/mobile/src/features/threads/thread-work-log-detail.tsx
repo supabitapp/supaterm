@@ -17,7 +17,7 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@supaterm/client-runtime/work-log/command-label";
-import { userInputRequestQuestions } from "@supaterm/client-runtime/work-log/user-input";
+import type { getQuestionAnswerHistory } from "@supaterm/client-runtime/work-log/user-input";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -92,6 +92,7 @@ function HighlightedCodeText({
 /** Mounted by MotionPresence, so fetched output survives a closing or reversed fade. */
 export function ThreadWorkLogDetail(props: {
   readonly row: ThreadFeedActivity;
+  readonly answerEntries: ReturnType<typeof getQuestionAnswerHistory>["entries"] | undefined;
   readonly environmentId: EnvironmentId;
   readonly renderImage: MarkdownImageRenderer;
   readonly renderReasoning: (text: string) => ReactNode;
@@ -179,12 +180,8 @@ export function ThreadWorkLogDetail(props: {
     );
   return (
     <View className={reasoning ? "ml-7 py-1" : "pb-1 pt-0.5"}>
-      {row.workEntry.questionAnswer ? (
-        <QuestionAnswerHistory
-          environmentId={props.environmentId}
-          answer={row.workEntry.questionAnswer}
-          questions={userInputRequestQuestions(row.projectedItem.item)}
-        />
+      {props.answerEntries ? (
+        <QuestionAnswerHistory environmentId={props.environmentId} entries={props.answerEntries} />
       ) : null}
       {viewedImagePath ? (
         <View className="pb-1.5">

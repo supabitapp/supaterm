@@ -106,6 +106,7 @@ export async function pickQuestionAttachments(
     readonly key: string;
     readonly kind: ComposerMediaSource | "files";
     readonly maxUploadBytes?: number | undefined;
+    readonly resizeImages?: boolean;
   },
 ): Promise<{ error: string | null } & ComposerDraftAttachmentsAppend> {
   const preparation = startQuestionImagePreparation(input.key, true);
@@ -118,12 +119,14 @@ export async function pickQuestionAttachments(
             existingCount,
             maxBytes: input.maxUploadBytes,
             acceptSelection,
+            resizeImages: input.resizeImages,
           })
         : await pickComposerMedia({
             existingCount,
             source: input.kind,
             maxVideoBytes: input.maxUploadBytes,
             acceptSelection,
+            resizeImages: input.resizeImages,
           });
     const attachments = "files" in result ? result.files : result.attachments;
     return await preparation.complete({ attachments, error: result.error }, input);

@@ -48,7 +48,9 @@ import {
   buildDraftThreadRouteParams,
   buildThreadRouteParams,
   resolveThreadRouteTarget,
+  threadRouteLocation,
 } from "../threadRoutes";
+import { isThreadPoppedOut, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
 import { readIssueListPreferences } from "./issue/issueListPreferences";
 import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
@@ -234,7 +236,16 @@ export function ReopenClosedViewShortcut() {
     const thread = globalPullRequests || globalIssues ? null : readThreadShell(ref);
     const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
     const project = owner ? readProject(scopeProjectRef(ref.environmentId, owner.projectId)) : null;
-    if (!(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))) {
+    const linkedPage =
+      restore.kind === "panel-tab" &&
+      restore.surface.kind === "linked-thread" &&
+      isThreadPoppedOut(ref)
+        ? threadRouteLocation({ kind: "linked", target: restore.surface })
+        : null;
+    if (
+      !linkedPage &&
+      !(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))
+    ) {
       useClosedViewStore.getState().defer(restore.id);
       return;
     }
@@ -242,7 +253,9 @@ export function ReopenClosedViewShortcut() {
     if (router.history.location !== request.location) return;
 
     let destination;
-    if (globalPullRequests || globalIssues) {
+    if (linkedPage) {
+      destination = linkedPage;
+    } else if (globalPullRequests || globalIssues) {
       const selected = selectSelectedRightPanelSurface(
         useRightPanelStore.getState().byThreadKey,
         ref,
@@ -257,6 +270,7 @@ export function ReopenClosedViewShortcut() {
             search: issuesSearchForRestore(readIssueListPreferences(), selected),
           });
     } else {
+      if (revealThreadPopout(ref)) return;
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
       destination =
         draftId !== null

@@ -1798,10 +1798,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "branch": {
         const branch = checkoutThread.branch;
         if (!branch) {
-          return props.layout.hidden.some((item) => item.id === "projectName") &&
+          const label = showsScratchMachine ? props.scratchMachineLabel : props.projectDisplayName;
+          return label &&
+            props.layout.hidden.some((item) => item.id === "projectName") &&
             token.form !== "compact" ? (
-            <span className="truncate">
-              {showsScratchMachine ? props.scratchMachineLabel : props.projectDisplayName}
+            <span className="truncate" dir={textDirection(label)}>
+              {label}
             </span>
           ) : null;
         }

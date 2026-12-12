@@ -1,10 +1,13 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { deriveThreadQueueWorkflowState } from "@supaterm/client-runtime/state/thread-workflows";
+import {
+  deriveThreadQueueWorkflowState,
+  queuedRunMoves,
+} from "@supaterm/client-runtime/state/thread-workflows";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
@@ -30,6 +33,7 @@ import {
   ArrowUpIcon,
   CalendarClockIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
   MessagesSquareIcon,
   PencilIcon,
   XIcon,
@@ -96,6 +100,7 @@ export function QueuedRunsControl({
   ...props
 }: {
   readonly ref?: Ref<QueuedRunsControlHandle>;
+  readonly canOperateThread: boolean;
   readonly steerShortcut?: KeybindingShortcut | null;
   readonly editShortcutLabel?: string | null;
   readonly environmentId: EnvironmentId;
@@ -125,6 +130,7 @@ export function QueuedRunsControl({
   const promote = useAtomCommand(threadEnvironment.promoteQueuedRun);
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue);
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
+  const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [showAll, setShowAll] = useState(false);
   const queueListId = useId();
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
@@ -156,7 +162,8 @@ export function QueuedRunsControl({
     }),
   );
   const items = queued.map(
-    ({ run, text, attachments, message, startsOwnTurn, stopBlocksPromotion }) => ({
+    ({ run, text, attachments, message, startsOwnTurn, stopBlocksPromotion }, serverIndex) => ({
+      serverIndex,
       message,
       runId: run.id,
       messageId: run.userMessageId,
@@ -209,9 +216,10 @@ export function QueuedRunsControl({
   };
 
   const collapsible = items.length > QUEUE_VISIBLE_ROWS;
+  const visibleItems = collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items;
   const { listRef: queueListRef, ...exits } = useDiscardExits(
     items,
-    collapsible && !showAll ? items.slice(0, QUEUE_VISIBLE_ROWS - 1) : items,
+    visibleItems,
     (item) => item.runId,
   );
   const { actionable } = exits;
@@ -248,6 +256,23 @@ export function QueuedRunsControl({
   }));
 
   if (exits.items.length === 0) return null;
+
+  const move = async (runId: RunId, beforeRunId: RunId | null, expand: boolean) => {
+    if (expand) setShowAll(true);
+    setBusyRunId(runId);
+    const result = await reorder({
+      environmentId: props.environmentId,
+      input: { threadId: props.threadId, runId, beforeRunId },
+    });
+    setBusyRunId(null);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      toastManager.add({
+        type: "error",
+        title:
+          errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
+      });
+    }
+  };
 
   const cancelRun = async (runId: RunId) => {
     setBusyRunId(runId);
@@ -287,6 +312,7 @@ export function QueuedRunsControl({
         <ol ref={queueListRef} className="flex flex-col items-end gap-3" id={queueListId}>
           {exits.items.map((item) => {
             const position = actionable.indexOf(item);
+            const lastCollapsedRow = visibleItems !== items && item === visibleItems.at(-1);
             const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
               ? ""
               : trimMessageText(
@@ -322,6 +348,36 @@ export function QueuedRunsControl({
                   onOpenThread={props.onOpenThread}
                   onImageExpand={props.onImageExpand}
                 >
+                  {props.canOperateThread && queued.length > 1 && !isEditing ? (
+                    <span className="flex opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+                      {queuedRunMoves(queued, item.serverIndex, messages).map(
+                        ({ id, title, beforeRunId }) => (
+                          <SharedTooltipTrigger
+                            key={id}
+                            render={
+                              <Button
+                                size="icon-xs"
+                                variant="ghost-muted"
+                                aria-label={title}
+                                disabled={busyRunId !== null || beforeRunId === undefined}
+                                onClick={() => {
+                                  if (beforeRunId === undefined) return;
+                                  void move(
+                                    item.runId,
+                                    beforeRunId,
+                                    id === "moveDown" && lastCollapsedRow,
+                                  );
+                                }}
+                              />
+                            }
+                            label={title}
+                          >
+                            {id === "moveUp" ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                          </SharedTooltipTrigger>
+                        ),
+                      )}
+                    </span>
+                  ) : null}
                   {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
                     <>
                       <SharedTooltipTrigger

@@ -51,6 +51,17 @@
     " no permite comandos de diseño de worktrees de proyectos."
   ],
   "8c98e3bc48894bde": ["La política de ", ["organization"], " no permite entornos vinculados."],
+  "b24be965174bad03": [
+    "Preparar el contexto mientras el agente trabaja con ",
+    ["codex"],
+    ", ",
+    ["claude"],
+    " o ",
+    ["pi"],
+    ". ",
+    ["codex"],
+    " requiere compactación remota v2 y aplica los cambios en el siguiente turno."
+  ],
   "d7bdf02787f3c1b2": ["La política de tu organización no permite el proveedor ", ["label"], "."],
   "d97bd583d69dc5a9": [
     "La política de ",
@@ -2634,8 +2645,8 @@
   "59430e4405eec7ab": "El control del dispositivo agotó el tiempo. Se desconoce su posición.",
   "2b41a424f788328f": "El dispositivo está desconectado.",
   "45c06d42b030924a": "El control del dispositivo falló. Se desconoce su posición.",
-  "8bf1ca24166bd111": ["La reserva del dispositivo terminó: ", ["reason"]],
   "e76a38e390ab5ba8": "finalizada",
+  "8bf1ca24166bd111": ["La reserva del dispositivo terminó: ", ["reason"]],
   "6c373bba6ca49e44": "No se recibe vídeo del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
   "e52ff92016010426": "No se pudo recibir la transmisión del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
   "e742d2efbebae9a4": "No se pudo mostrar la transmisión del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
@@ -3398,33 +3409,14 @@
   "8d962e28492f3fd6": [["minutes"], " min"],
   "410d2dafa1c24692": [["hours"], " h"],
   "82e06f1c9780e8ed": [["days"], " d"],
-  "435de8cfdaf4f8f6": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["live"], " de ", ["total"], " agente trabajando"],
-        "other": [["live"], " de ", ["total"], " agentes trabajando"]
-      }
-    ]
-  ],
-  "ad6b5423bbb6cb6e": [["count"], " terminados"],
-  "c43922e0a902aa45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente terminado"],
-        "other": [["count"], " agentes terminados"]
-      }
-    ]
-  ],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
   "5469a6d5a9a022fa": "Disponible cuando el hilo principal esté inactivo.",
   "b5693089aafc77a2": "Disponible tras una respuesta terminada.",
   "7ac271fd763812bc": "Mensaje en cola",
+  "d01cbbcbbb3545c6": "Subir",
+  "020d18c320e5dd3f": "Bajar",
   "45fefda8ed839d5d": "No se pudo sincronizar el hilo.",
   "da591440b6b0d949": "No se pudo cargar la actividad anterior.",
   "716d2957c562c136": "El historial de trabajo cambió. Vuelve a cargarlo.",
@@ -5209,6 +5201,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
   "49b406b255637447": "Vista previa limitada a archivos de menos de 50 MB.",
   "ad271893f311ae30": "Este archivo comprimido contiene más de 2048 entradas.",
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
@@ -5703,6 +5696,7 @@
   "6218c3fb8624cbcd": "Solo notificaciones",
   "763ad513af5fa9d2": "Solo sonido",
   "9dd3469b2a5a9163": "Notificaciones con sonido",
+  "1fc9a5b50f2757e7": "No se pudo abrir la ventana del hilo",
   "19b2e495ea84d16a": "Cargando mensajes...",
   "4998b32b94fbd13b": "Sincronizando mensajes...",
   "b93a0fc300745519": "No se pudieron sincronizar los mensajes",
@@ -5742,6 +5736,8 @@
   "39616a09efe97827": "Estándar",
   "46869d51bf04342d": "Bloquear relación de aspecto",
   "7dbe0ec516217751": "Desbloquear relación de aspecto",
+  "9bcd5d376f71671d": "Esta pestaña del navegador está en la ventana principal",
+  "8d5cae422ef84b98": "Volver a la ventana principal para ver el navegador",
   "ccb938b1de43bad1": [["label"], ". Usa las flechas para cambiar el tamaño."],
   "8fef72f17b8b2003": "Cambiar el tamaño del viewport desde el borde izquierdo",
   "4273d02029fb65eb": "Cambiar el tamaño del viewport desde el borde derecho",
@@ -5794,9 +5790,7 @@
   "20c069b809e4e583": "Dividir a la izquierda",
   "fd3cae74f96bbb15": "Mover a la derecha",
   "d51abfdfc9026b8f": "Dividir a la derecha",
-  "d01cbbcbbb3545c6": "Subir",
   "7229c72a37c48641": "Dividir hacia arriba",
-  "020d18c320e5dd3f": "Bajar",
   "53bdab274d4436c8": "Dividir hacia abajo",
   "4dab407e4b5bb516": "Elige una carpeta en la otra máquina.",
   "36ece9a6a959f73c": "No se pudo iniciar la clonación.",
@@ -6048,6 +6042,7 @@
   "01988d83c978dcb0": "Prueba a citar la selección cuando se resuelva la conexión o la entrada pendiente.",
   "b10f802fa3f8a882": "Prueba a responder cuando se resuelva la conexión o la entrada pendiente.",
   "8199deb7ae65312b": "Hilo principal",
+  "7ce4baaec52762dd": "Vuelve a la ventana principal para iniciar un chat lateral.",
   "687716a9a272fdbc": ["No se pudo descargar ", ["name"]],
   "42c2b330d1501e1d": "El adjunto no está disponible.",
   "e4213495c52a2956": "No se pudo interrumpir el turno actual.",
@@ -6449,6 +6444,9 @@
   "4d1054ac404cc03d": "Linux/WSL",
   "3dfb6a8ee0838fb4": "Escritorio",
   "b787aa9ced655c64": "Portátil",
+  "de15a761c845d969": "Coincidencia anterior",
+  "0a64b8e3c2f85eed": "Coincidencia siguiente",
+  "a5c773ea160bd33a": "Cerrar búsqueda",
   "02f954df6654aca8": "Obteniendo los últimos cambios...",
   "d200c02e56cb9211": "Iniciando la acción de control de versiones...",
   "ee305820609daa52": [
@@ -7722,6 +7720,7 @@
   "0f1b6a056664b5d9": "No se puede abrir la ruta",
   "6a3e1703658aff72": "No se puede inicializar libghostty-vt",
   "8b9207fb5f694c45": [["message"], ". Cierra y vuelve a abrir la terminal para reintentarlo."],
+  "75564189a4660dd1": "Buscar en la terminal",
   "7ddf4a6c388df5f9": "Individual",
   "8439849a7c713585": "Apiladas",
   "bceed73aed25e9b6": "En paralelo",
@@ -7824,6 +7823,7 @@
       }
     ]
   ],
+  "d5fee41d56b41893": "Extracto de archivo",
   "ebabfd5ade14ab44": "Comentario de revisión",
   "293377eb25ebdf48": "Anotación de la vista previa",
   "2015dc02d7941a79": "Captura de pantalla no disponible",
@@ -8608,6 +8608,9 @@
   "6b712eeea877dde7": "Otro borrador está grabando.",
   "18a0b76975f05aaa": "La entrada de voz no está disponible hasta que su entorno se vuelva a conectar.",
   "1b2183fa95a0b204": [["provider"], " a través de ", ["environment"]],
+  "1c6bacb8eb166975": "Descartar",
+  "cbb72ab204e23056": "Cancelar",
+  "6d1165b931746846": "Omitir",
   "f9aca37d9d1c0ab4": "La entrada de voz no tiene ningún borrador en el que grabar.",
   "1b97c33e42a717f1": "El entorno del borrador no está disponible para limpiar la transcripción.",
   "1db011556ef33d67": "Se añadió la transcripción original.",
@@ -9010,6 +9013,9 @@
   "3f14c9a413fb5094": "Acortar selección",
   "db215e875a3d7fa6": "Añadir anotación",
   "b6b373dd217d8ca9": "Preguntar en chat lateral",
+  "e1a0ce2e00552177": "Siguiendo",
+  "c40dd083ef2241c1": "Mostrar menos",
+  "97979066245a093e": ["Mostrar ", ["count"], " más"],
   "9b96f37594f6f6e0": ["Salida: ", ["label"]],
   "94f9f58bf337dba5": "Comando",
   "38369af24a10ca6c": "Aún no hay salida.",
@@ -9250,12 +9256,9 @@
   "585857f7135962ae": "Permite el acceso al micrófono para este sitio en tu navegador y vuelve a intentarlo.",
   "a9c009ddc444e832": "Descartar",
   "ed7434ecdbb51112": "Entrada de voz no disponible",
+  "241217c99694f08d": "Detener e insertar",
   "d7c2500eea49518d": "Entrada de voz",
   "a03810c80324f240": ["Transcrito con ", ["model"]],
-  "1c6bacb8eb166975": "Descartar",
-  "cbb72ab204e23056": "Cancelar",
-  "6d1165b931746846": "Omitir",
-  "241217c99694f08d": "Detener e insertar",
   "ab01fb721831edac": "Enviar mensaje de voz",
   "db8a2360c73f55e0": "Transcribir y enviar",
   "14b71c533ed66f62": "Detener y revisar",
@@ -9372,6 +9375,9 @@
   ],
   "6aa6204471bcf63b": "El contexto se compacta automáticamente cuando hace falta.",
   "dc603f5047028d44": "Uso de la ventana de contexto",
+  "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
+  "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
   "b732cd7f92f30f56": "Ventana de contexto",
   "20ead14b9cbf54ea": "Total procesado",
   "ead1689d8911f342": "Coste",
@@ -9553,6 +9559,7 @@
   "e302f2ff8b95e12b": "No se pudo copiar la ruta relativa",
   "62464c2e857ca14f": "No se pudo copiar la ruta completa",
   "c0da2587fc795ced": "Vista previa del contenido",
+  "0a669d9783403000": "Abrir diff",
   "ca22903258f8a238": "Abrir en el navegador integrado",
   "46377bad527326ed": "Descargar",
   "ca2745d6d9c14356": ["Opciones de archivo de ", ["label"]],
@@ -9925,7 +9932,6 @@
   "41959ee2eb6f7be3": "Confirmar quitar",
   "c868b348e6b2f4b0": "Quitar de la cola",
   "e0ee7a25814fd1b1": "Haz clic de nuevo para quitarlo de la cola y descartar el mensaje",
-  "c40dd083ef2241c1": "Mostrar menos",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -10391,9 +10397,6 @@
   "eb14f029220a1981": "Descartar error",
   "e2dd1df33d37f171": "Se alcanzó el límite de uso de ChatGPT",
   "847d9f569fae7112": "Copiar solicitud para el administrador",
-  "de15a761c845d969": "Coincidencia anterior",
-  "0a64b8e3c2f85eed": "Coincidencia siguiente",
-  "a5c773ea160bd33a": "Cerrar búsqueda",
   "4a4f474fd09e90fd": ["Moviendo a ", ["machine"]],
   "735861fe5a3126ac": ["Continúa en ", ["machine"]],
   "54636ba8f7b5d514": "Este hilo se movió aquí a través de un vínculo limitado",
@@ -10524,7 +10527,6 @@
   "b4f7b1026cc9d789": "Cargando repositorios...",
   "649cf2b56d20bc6c": "Los repositorios aparecen aquí cuando este hilo los modifica.",
   "712008dc3d24f18f": "Este hilo aún no tiene worktrees de repositorio.",
-  "97979066245a093e": ["Mostrar ", ["count"], " más"],
   "04abeda4a56d909d": "Otros repositorios...",
   "320889a026aa8c2a": ["Añadiendo un worktree de ", ["name"], "..."],
   "dc702d4d869058ac": ["No se pudo añadir ", ["name"]],
@@ -10733,6 +10735,16 @@
   "3a02a2fef4bc8115": "Actividad",
   "2e3883e61e916493": "imagen",
   "ba2e438fdf4bed98": "Llamadas a herramientas",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente activo"],
+        "other": [["count"], " agentes activos"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Script de configuración",
   "573cc24c455d486e": [
     "La configuración en segundo plano aún se está ejecutando: ",
@@ -10740,6 +10752,7 @@
     ". Mostrar el progreso."
   ],
   "ff6edf13509031be": "Configurando el worktree…",
+  "ff1728d6a7065373": "Trabajando",
   "6f4b0e797341e214": "Configuración en segundo plano",
   "e40f19fcbd08711c": [
     "Compactando durante",
@@ -11650,6 +11663,7 @@
   "ea2c2eef08b6ce84": "Aún no hay eventos.",
   "3c36a7c887389a2b": "Falló la captura de pantalla. Vuelve a intentarlo.",
   "d42b8c628ac8a27d": "Respuesta de plegado de Android inesperada.",
+  "1d693f240f41851d": "Citar",
   "f3722f25e8b86480": "Eliminar comentario",
   "af7899e312a4e8a6": "Añade un comentario…",
   "2460963f1dc69e20": ["Comentar las líneas ", ["rangeLabel"]],
@@ -11856,6 +11870,9 @@
     },
     ". Revisa la ruta del enlace o busca el archivo en Archivos."
   ],
+  "dcb66ca96253d444": "Citar selección en el cuadro de mensaje",
+  "d1e9fedec3944e77": "Comentar la selección",
+  "742ebcf8df19d4d8": "Comentar",
   "a88409ec4e4a99a3": "No se pudo cargar la fuente.",
   "e57f07999371a29c": "Las vistas previas de fuentes están limitadas a 10 MB.",
   "2e6b284aee404f34": "La fuente no está disponible.",
@@ -12630,6 +12647,8 @@
   "c71e7fb0ff3ce84d": "Conecta el ordenador en el que quieres trabajar.",
   "354737c4fb2ad54c": "Ordenador",
   "a840fd2c23913882": "Emparejar",
+  "98045d469f0a9baa": "¿Dónde consigo una invitación?",
+  "3ba2e728cc415e4f": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
   "4f5fd40a778ea875": [
     "Primero inicia Supaterm o ejecuta ",
     {
@@ -14568,7 +14587,6 @@
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
   "3d6039f3e56f6448": "Esperando el estado del host",
-  "e1a0ce2e00552177": "Siguiendo",
   "ec8cd2e1f02440f1": [
     "Pila de ",
     ["size"],
@@ -14965,10 +14983,8 @@
   "1ccb63be368ad475": [["environment"], " tiene ahora otra forma de conectarse."],
   "ae5c66e687051e93": "El entorno se ha guardado y se volverá a conectar al iniciar la app. Para que los agentes de tus otras máquinas trabajen allí, elige un nivel en sus Permisos.",
   "51b74d20061e5f02": "CÓDIGO",
-  "26f1c8878ff5e122": "Añadiendo…",
-  "b7839c9072cf0aa7": "Añadir ruta",
-  "151bdbc3fd1566aa": "Añadir entorno",
   "f4a7346fa861118f": "Busca hosts o escribe devbox",
+  "151bdbc3fd1566aa": "Añadir entorno",
   "c1870c996d00a8f9": ["Añadir una ruta a ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar con ", ["environment"]],
   "57523972fdd8efe5": "Vuelve a emparejar esta máquina con otra dirección, como su nombre de Tailscale. Se une a las rutas existentes en lugar de añadir una segunda máquina.",
@@ -14977,8 +14993,13 @@
     ["environment"],
     ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
-  "6376c778fad07067": "Introduce un host de backend y un código de emparejamiento.",
   "b9ef8b708adba03c": "Usa la configuración SSH local, el agente y los túneles para el backend.",
+  "6376c778fad07067": "Introduce un host de backend y un código de emparejamiento.",
+  "b2c08337cc79bfa1": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
+  "ac795452ef59bd82": "Pega una invitación de Supaterm o usa las opciones avanzadas para introducir una dirección y un código.",
+  "60adb9ac8a8e147c": "Método de conexión",
+  "26f1c8878ff5e122": "Añadiendo…",
+  "b7839c9072cf0aa7": "Añadir ruta",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "Host o alias SSH",
   "41f365a84e96f8ec": "Cargando hosts…",
@@ -14993,6 +15014,8 @@
   "6498bf7f6fb1554a": "Nombre de usuario",
   "f625bc5e4ff61842": "Puerto",
   "c062521c475d6cf9": "Añadir entorno",
+  "a0b1adbda94aa7f0": "Dirección y código",
+  "bbf9afbf758968c0": "Volver a la vinculación",
   "1b623443ebf74d30": "Proveedor",
   "f52bb55b43d2db0c": "Identidad",
   "13b83d289879b6f2": "Configuración",
@@ -15808,6 +15831,8 @@
   "82af9c66caf2f40c": "Endpoint HTTPS",
   "3f48a92617b7e6ce": "Fijados",
   "f505b62311ba6476": "Otros entornos",
+  "99d7d51e63091519": "Invitación de Supaterm",
+  "8b6efc9b815ad78e": "Copiar para Supaterm",
   "e175cf83f903f71c": "Usa el comando Copiar en el campo seleccionado para copiar la invitación completa. Luego pégala en Supaterm.",
   "21f49b92132f8898": "Ejecutar agentes, trabajar con archivos, usar terminales y gestionar el acceso de dispositivos con los permisos que puedes compartir.",
   "f18b239c8a8d0ffb": "Seguir hilos, explorar archivos y ver la salida de las terminales sin hacer cambios.",
@@ -16735,6 +16760,7 @@
   "9f03dc19434de293": "Hilo: chat lateral",
   "e00cbf1841f27ac5": "Hilo: marcar como terminado",
   "81af34b9e2bb4ed7": "Hilo: fijar",
+  "33f48a29f21532b7": "Hilo: abrir en ventana independiente",
   "8298dd9ebe225f36": "Hilo: regenerar título",
   "e1fd2948276c18e3": "Hilo: deshacer",
   "e46793481487d3cf": "Panel: dividir a la derecha",
@@ -16809,7 +16835,8 @@
   "9d32746c0e493ffb": "Beta",
   "b5d010f1503a61cd": "Mantén juntos en la barra lateral los hilos relacionados de esta máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Cada máquina tiene su propio ajuste. Mientras está desactivado, sus hilos conservan sus grupos, pero nada los muestra.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
+  "bfe8496c33b2169d": "Compactación en segundo plano",
+  "4d8fc9313e363b2d": "Abre un hilo en su propia ventana desde el menú de su título o con clic derecho.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "da9db194207b7c4d": [
@@ -17038,22 +17065,25 @@
   "c25215fb0fe7b236": "Los avisos de código abierto no están disponibles",
   "dfabc4c20ab78d41": "Ninguna licencia coincide con esa búsqueda.",
   "a6f0345697704afa": "Cargando avisos de código abierto…",
+  "09e893de521446bf": "Pega una invitación completa.",
+  "7db205f8d1527235": "Palabras de emparejamiento",
+  "c829a5cb9effd26d": "Invitación",
+  "50744e2d57042599": "Escribe cuatro palabras o pega una invitación",
+  "879aa89fe1457bb9": "Pega una invitación",
+  "9d887241386e15b2": "Borrar invitación",
   "e904402d645fb1c7": "Dispositivo vinculado",
   "9961ffec99147957": "La API del portapapeles no está disponible al copiar el enlace o el código de emparejamiento.",
   "4619a4a9763abe5b": "No se pudo copiar el enlace o el código de emparejamiento al portapapeles.",
-  "376bf9d73ad033aa": "Invitación cerrada",
-  "afd9fb58fc7351b1": "Conectar un dispositivo",
-  "4baad988bce35cbd": "Código QR de emparejamiento",
-  "7db205f8d1527235": "Palabras de emparejamiento",
   "a648ff3ea5ccb1f3": "No se pudo copiar",
   "517c97a25807d0b8": "Selecciona y copia el valor que se muestra arriba.",
-  "695e56ab621c3ec7": "Copiar palabras",
-  "99d7d51e63091519": "Invitación de Supaterm",
-  "8b6efc9b815ad78e": "Copiar para Supaterm",
   "f78ac1888fec8caa": "Esta invitación ya se usó o se cerró.",
   "d643ce1d5d203975": "En Añadir entorno, escanea el código QR, pega el enlace o introduce las cuatro palabras.",
   "daf1f3a32596162e": "En Supaterm, abre Añadir entorno y escanea el código QR o pega la invitación.",
   "693b6c261a2241cf": "Usa este enlace o código de un solo uso en un dispositivo que pueda llegar a este entorno.",
+  "376bf9d73ad033aa": "Invitación cerrada",
+  "afd9fb58fc7351b1": "Conectar un dispositivo",
+  "4baad988bce35cbd": "Código QR de emparejamiento",
+  "695e56ab621c3ec7": "Copiar palabras",
   "696821bb16fc19a2": "Listo",
   "1ecf552066a9867c": ["Enviar ", ["signal"]],
   "bb02a2efe4698dae": ["Confirmar ", ["signal"]],
@@ -18078,6 +18108,7 @@
   "086390aaf8ac8864": "Mostrar skills en el menú de barra",
   "a8b9148b7c375981": "Cuadro de mensaje con texto enriquecido",
   "707775b217e0ff0b": "Atajo de envío",
+  "291741e84bb0c0fd": "Redimensionar imágenes adjuntas",
   "606a5e428d8689d7": "Comportamiento de los seguimientos",
   "a31a6194d7041928": "Abrir subagentes y chats laterales en",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
@@ -18130,6 +18161,8 @@
   "1c1ab7ec5097e10c": [["modifierLabel"], " + Enter siempre"],
   "1504b1db99124a93": "cuadro de mensaje con texto enriquecido",
   "288bb84d7fe992e4": "atajo de envío",
+  "f748eb6eb1ca48d8": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos. Se guarda en este dispositivo.",
+  "a3d76ed5d68935b0": "cambiar el tamaño de las imágenes adjuntas",
   "37f88ce424c0a010": "Las skills siempre aparecen al escribir $.",
   "0c875d4a822dd992": "skills en el menú de barra",
   "35e215c75ee4d42c": "Seguimientos",
@@ -19529,6 +19562,8 @@
   "6aa85bf2d9d5f5e1": "enter intro comando ctrl multilínea prompt nueva línea cuadro mensaje compositor",
   "f4746c09bca05263": "cola redirigir turno en ejecución enviar comportamiento predeterminado cuadro mensaje compositor",
   "6f260bda07e34519": "cuadro mensaje compositor texto enriquecido tiptap negrita cursiva markdown con estilo wysiwyg",
+  "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
+  "eb25c2618dd8a4f0": "beta compactar compactación contexto ventana de contexto resumir pausa codex claude pi",
   "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
@@ -19697,9 +19732,6 @@
   "b069ded57ef01684": "Revisar los textos de bienvenida",
   "01f591cca48d38b4": "Actualizar el editor a la nueva API",
   "10205cfa484b5416": "Averiguar por qué la barra lateral salta al cambiar el tamaño de la ventana en vista dividida",
-  "848e3a957d60d93d": "Ponle una etiqueta al host.",
-  "86b5603ea9b67297": "Introduce el origen del gateway, como https://gateway.example.ts.net:4700.",
-  "95cd621651262be3": "Mantén los límites dentro de los rangos indicados.",
   "af80860428ffb6be": [
     [
       "count",
@@ -19722,6 +19754,9 @@
       }
     ]
   ],
+  "848e3a957d60d93d": "Ponle una etiqueta al host.",
+  "86b5603ea9b67297": "Introduce el origen del gateway, como https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Mantén los límites dentro de los rangos indicados.",
   "9ca6dc8dd0127c29": "El canal de actualizaciones no cambió.",
   "62a91a077eb715c2": [
     "Esta app encontró ",
@@ -20350,6 +20385,26 @@
       {
         "one": ["Se actualizó ", ["servers"], " servidor"],
         "other": ["Se actualizaron ", ["servers"], " servidores"]
+      }
+    ]
+  ],
+  "44f4b38d4af447bd": [
+    "Actualizar ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " proveedor"],
+        "other": [["providers"], " proveedores"]
+      }
+    ],
+    " en ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " máquina"],
+        "other": [["machines"], " máquinas"]
       }
     ]
   ],
@@ -21094,17 +21149,5 @@
   "33bc21c4c92a87c9": "Activar SidePulse",
   "3c58c176a397f977": "Ajusta el brillo de todas las animaciones de SidePulse",
   "bf5a60ebd7d8b29d": "Luces",
-  "796a410d89b46def": "Mostrando ahora",
-  "98045d469f0a9baa": "¿Dónde consigo una invitación?",
-  "3ba2e728cc415e4f": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
-  "09e893de521446bf": "Pega una invitación completa.",
-  "b2c08337cc79bfa1": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
-  "ac795452ef59bd82": "Pega una invitación de Supaterm o usa las opciones avanzadas para introducir una dirección y un código.",
-  "60adb9ac8a8e147c": "Método de conexión",
-  "a0b1adbda94aa7f0": "Dirección y código",
-  "bbf9afbf758968c0": "Volver a la vinculación",
-  "c829a5cb9effd26d": "Invitación",
-  "50744e2d57042599": "Escribe cuatro palabras o pega una invitación",
-  "879aa89fe1457bb9": "Pega una invitación",
-  "9d887241386e15b2": "Borrar invitación"
+  "796a410d89b46def": "Mostrando ahora"
 }

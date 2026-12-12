@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { AssistantCitation, ScopedThreadRef } from "@supaterm/contracts";
+import { isMacPlatform } from "@supaterm/shared/keybindings";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
@@ -15,6 +16,7 @@ export interface ThreadPopout {
   readonly chat: HTMLElement;
   /** Where the chat's menus, popovers, tooltips and dialogs mount. */
   readonly popups: HTMLElement;
+  readonly ThreadPopoutWindow: typeof import("./components/ThreadPopoutWindow").ThreadPopoutWindow;
   readonly stopMirroringStyles: () => void;
 }
 
@@ -25,9 +27,19 @@ export interface ThreadPopout {
  * Desktop only: a browser freezes the frames, timers and resize observers of a covered or
  * background page, which would freeze the pop-outs it draws. The desktop app keeps its page running.
  */
-export const useThreadPopoutStore = create<{ readonly popouts: ReadonlyArray<ThreadPopout> }>(
-  () => ({ popouts: [] }),
-);
+export const useThreadPopoutStore = create<{
+  readonly popouts: ReadonlyArray<ThreadPopout>;
+
+  readonly citations: Readonly<Record<string, ThreadPopoutCitation>>;
+  /** The pop-out the user last worked in, by thread key; null when that is the main window. */
+  readonly workingKey: string | null;
+}>(() => ({ popouts: [], citations: {}, workingKey: null }));
+
+export interface ThreadPopoutCitation {
+  readonly citation: AssistantCitation;
+  /** Changes on every click, so the same quote can be revealed again. */
+  readonly activation: string;
+}
 
 export const threadPopoutsSupported = isElectron;
 
@@ -45,8 +57,26 @@ export function useThreadPopout(threadRef: ScopedThreadRef | null): ThreadPopout
   return useThreadPopoutStore((state) => state.popouts.find((popout) => popout.key === key));
 }
 
+export function useWorkingThreadPopout(): ThreadPopout | undefined {
+  return useThreadPopoutStore((state) =>
+    state.popouts.find((popout) => popout.key === state.workingKey),
+  );
+}
+
+let watchingMainWindowFocus = false;
+function watchMainWindowFocus(): void {
+  if (watchingMainWindowFocus) return;
+  watchingMainWindowFocus = true;
+  window.addEventListener("focus", () => useThreadPopoutStore.setState({ workingKey: null }));
+}
+
 export function isThreadPoppedOut(threadRef: ScopedThreadRef): boolean {
   return findThreadPopout(threadRef) !== undefined;
+}
+
+/** The window that shows the thread by itself, if it has one. */
+export function threadPopoutWindow(threadRef: ScopedThreadRef): Window | undefined {
+  return findThreadPopout(threadRef)?.window;
 }
 
 /** Whether the user is looking at the thread in its own window. */
@@ -54,15 +84,29 @@ export function isThreadPopoutFocused(threadRef: ScopedThreadRef): boolean {
   return findThreadPopout(threadRef)?.window.document.hasFocus() ?? false;
 }
 
+/** Shows a quote of the thread in its own window. */
+export function showThreadPopoutCitation(
+  threadRef: ScopedThreadRef,
+  citation: ThreadPopoutCitation,
+): void {
+  useThreadPopoutStore.setState((state) => ({
+    citations: { ...state.citations, [scopedThreadKey(threadRef)]: citation },
+  }));
+}
+
+/** The pop-out that has the keyboard, if one does. */
+export function focusedThreadPopout(): ThreadPopout | undefined {
+  return useThreadPopoutStore
+    .getState()
+    .popouts.find((popout) => popout.window.document.hasFocus());
+}
+
 /**
  * The clipboard of the window the user is working in. A document can write to the clipboard only
  * while it has focus, and a click in a pop-out leaves this page's document without it.
  */
 export function focusedClipboard(): Clipboard {
-  const focused = useThreadPopoutStore
-    .getState()
-    .popouts.find((popout) => popout.window.document.hasFocus());
-  return (focused?.window.navigator ?? navigator).clipboard;
+  return (focusedThreadPopout()?.window.navigator ?? navigator).clipboard;
 }
 
 /**
@@ -75,9 +119,23 @@ export function revealThreadPopout(threadRef: ScopedThreadRef): boolean {
   return popout !== undefined;
 }
 
-/** Copies this page's styles and root attributes into `child`, and keeps them current. */
+interface WindowControlsOverlay extends EventTarget {
+  readonly visible: boolean;
+}
+
+function windowControlsOverlayOf(view: Window | null): WindowControlsOverlay | undefined {
+  const navigator: (Navigator & { windowControlsOverlay?: WindowControlsOverlay }) | undefined =
+    view?.navigator;
+  return navigator?.windowControlsOverlay;
+}
+
+/**
+ * Copies this page's styles and root attributes into `child`, and keeps them current. The `wco`
+ * class is the child's own: each window reports whether its native buttons cover its page.
+ */
 function mirrorDocumentStyles(child: Document): () => void {
   const copies = new Map<Node, Node>();
+  const overlay = windowControlsOverlayOf(child.defaultView);
   const syncHead = () => {
     const sources = document.head.querySelectorAll('style, link[rel="stylesheet"]');
     const live = new Set<Node>(sources);
@@ -103,6 +161,7 @@ function mirrorDocumentStyles(child: Document): () => void {
     for (const name of source.getAttributeNames()) {
       child.documentElement.setAttribute(name, source.getAttribute(name) ?? "");
     }
+    child.documentElement.classList.toggle("wco", overlay?.visible === true);
   };
   syncHead();
   syncRoot();
@@ -117,11 +176,23 @@ function mirrorDocumentStyles(child: Document): () => void {
   headObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
   const rootObserver = new MutationObserver(syncRoot);
   rootObserver.observe(document.documentElement, { attributes: true });
+  overlay?.addEventListener("geometrychange", syncRoot);
   return () => {
     headObserver.disconnect();
     rootObserver.disconnect();
+    overlay?.removeEventListener("geometrychange", syncRoot);
     stopThemeCss();
   };
+}
+
+function trackWindowButtons(child: Document, name: string): () => void {
+  if (!isMacPlatform(navigator.platform)) return () => {};
+  child.body.toggleAttribute("data-popout-window-buttons", true);
+  const onChange = window.desktopBridge?.onWindowFullscreenStateChange;
+  if (typeof onChange !== "function") return () => {};
+  return onChange((fullscreen) => {
+    child.body.toggleAttribute("data-popout-window-buttons", !fullscreen);
+  }, name);
 }
 
 /**
@@ -169,40 +240,53 @@ const opening = new Set<string>();
 // One entry for each open that is still waiting. `closeAllThreadPopouts` calls them.
 const cancelPendingOpens = new Set<() => void>();
 
-/** Opens the thread in its own window, or raises the one it already has. */
-export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void> {
-  if (!threadPopoutsSupported) return;
-  if (revealThreadPopout(threadRef)) return;
+/** A cancelled or superseded request succeeds silently. Only a failure to open returns false. */
+export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<boolean> {
+  if (revealThreadPopout(threadRef)) return true;
   const key = scopedThreadKey(threadRef);
   // A second request for the same thread can arrive while the first one waits.
-  if (opening.has(key)) return;
+  if (opening.has(key)) return true;
   opening.add(key);
   let cancelled = false;
-  let pendingWindow: Window | null = null;
+  let pending: Window | null = null;
+  let stopMirroringDocument: (() => void) | undefined;
+  let stopTrackingWindowButtons: (() => void) | undefined;
+  const stopMirroringStyles = () => {
+    stopMirroringDocument?.();
+    stopTrackingWindowButtons?.();
+  };
   const cancel = () => {
     cancelled = true;
-    pendingWindow?.close();
+    pending?.close();
   };
   cancelPendingOpens.add(cancel);
   try {
     openedPopouts += 1;
     const name = `supaterm-thread-popout:${openedPopouts}`;
     await window.desktopBridge?.allowThreadPopout(name);
-    if (cancelled) return;
+    if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");
-    if (child === null) return;
-    pendingWindow = child;
+    if (child === null) return false;
+    pending = child;
     makeNodesWithThisDocument(child.document);
-    const stopMirroringStyles = mirrorDocumentStyles(child.document);
-    // A window closed while its styles load never reports them as loaded.
+    stopMirroringDocument = mirrorDocumentStyles(child.document);
+    stopTrackingWindowButtons = trackWindowButtons(child.document, name);
+    // A window closed while it gets ready never reports its styles as loaded.
     const closed = new Promise<"closed">((resolve) => {
       child.addEventListener("pagehide", () => resolve("closed"), { once: true });
     });
-    const loaded = await Promise.race([stylesLoaded(child.document), closed]);
-    if (loaded === "closed" || cancelled || child.closed) {
-      stopMirroringStyles();
-      return;
-    }
+    // Suspending the first render lets Tiptap destroy the editor before React commits it.
+    const ready = await Promise.race([
+      Promise.all([
+        import("./components/ThreadPopoutWindow"),
+        import("./pierre-icons"),
+        stylesLoaded(child.document),
+      ]),
+      closed,
+    ]);
+    if (ready === "closed" || cancelled || child.closed) return true;
+    // The chat's file icons point at a sprite, which they find only in their own document.
+    ready[1].ensurePierreIconSprite(child.document);
     const popout: ThreadPopout = {
       key,
       name,
@@ -210,12 +294,25 @@ export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void
       window: child,
       chat: createPopoutContainer(child.document),
       popups: createPopoutContainer(child.document),
+      ThreadPopoutWindow: ready[0].ThreadPopoutWindow,
       stopMirroringStyles,
     };
     // The user closing the window returns the thread to the main window.
     child.addEventListener("pagehide", () => closeThreadPopout(threadRef));
-    useThreadPopoutStore.setState((state) => ({ popouts: [...state.popouts, popout] }));
+    watchMainWindowFocus();
+    child.addEventListener("focus", () => useThreadPopoutStore.setState({ workingKey: key }));
+    // A new window opens in front, but the user can leave it while the chat loads.
+    useThreadPopoutStore.setState((state) => ({
+      popouts: [...state.popouts, popout],
+      workingKey: child.document.hasFocus() ? key : state.workingKey,
+    }));
+    pending = null;
+    return true;
   } finally {
+    if (pending) {
+      stopMirroringStyles();
+      pending.close();
+    }
     opening.delete(key);
     cancelPendingOpens.delete(cancel);
   }
@@ -227,19 +324,18 @@ export function closeAllThreadPopouts(): void {
   for (const popout of useThreadPopoutStore.getState().popouts) closeThreadPopout(popout.threadRef);
 }
 
-/** Brings a popped-out thread back to the main window and raises that window. */
-export function returnThreadToMainWindow(threadRef: ScopedThreadRef): void {
-  closeThreadPopout(threadRef);
-  void window.desktopBridge?.revealWindow();
-}
-
 /** Closes the thread's window, which returns the thread to the main window. */
 export function closeThreadPopout(threadRef: ScopedThreadRef): void {
   const popout = findThreadPopout(threadRef);
   if (!popout) return;
-  useThreadPopoutStore.setState((state) => ({
-    popouts: state.popouts.filter((entry) => entry !== popout),
-  }));
+  useThreadPopoutStore.setState((state) => {
+    const { [popout.key]: _citation, ...citations } = state.citations;
+    return {
+      popouts: state.popouts.filter((entry) => entry !== popout),
+      citations,
+      workingKey: state.workingKey === popout.key ? null : state.workingKey,
+    };
+  });
   popout.stopMirroringStyles();
   popout.window.close();
 }

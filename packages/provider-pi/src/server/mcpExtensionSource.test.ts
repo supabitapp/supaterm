@@ -8,7 +8,9 @@ import { assert, describe, it } from "@effect/vitest";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@supaterm/provider-core/server/runtimeInstructions";
 
 import {
+  PI_SUPATERM_COMPACTION_POINT,
   PI_SUPATERM_MCP_EXTENSION_SOURCE,
+  PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
   PI_SUPATERM_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { loadMcpBridge } from "./mcpBridge.testkit.ts";
@@ -598,6 +600,196 @@ describe("Pi service tier", () => {
     await hook.setServiceTier("");
     assert.isUndefined(hook({ payload }, { model: sol }));
     assert.isUndefined(hook({ payload }, { model: opus }));
+  });
+});
+
+describe("Pi background compaction", () => {
+  type Handler = (event: unknown, ctx: unknown) => unknown;
+  const load = async (settings?: Record<string, unknown>) => {
+    const handlers = new Map<string, Handler>();
+    const commands = new Map<string, CommandHandler>();
+    const source = NodeModule.stripTypeScriptTypes(
+      PI_SUPATERM_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
+        "export default async function",
+        "async function",
+      ),
+    );
+    await NodeVM.runInNewContext(`${source}\nsupatermMcpExtension(pi)`, {
+      process: { env: {} },
+      Buffer,
+      pi: {
+        on: (name: string, handler: Handler) => handlers.set(name, handler),
+        registerCommand: (name: string, options: { handler: CommandHandler }) =>
+          commands.set(name, options.handler),
+        ...(settings === undefined ? {} : { getSettings: () => settings }),
+      },
+    });
+    return { handlers, commands };
+  };
+
+  it("reports where Pi compacts for the current model", async () => {
+    const big = { provider: "openai", id: "big", contextWindow: 500_000 };
+    const reported = async (settings: Record<string, unknown> | undefined) => {
+      const { handlers, commands } = await load(settings);
+      const statuses: Array<[string, string | undefined]> = [];
+      const ctx = {
+        model: big,
+        ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) },
+      };
+      handlers.get("agent_start")!({}, ctx);
+      assert.deepEqual(statuses, []);
+      await (commands.get(PI_SUPATERM_COMPACTION_POINT) as (args: string, ctx: unknown) => unknown)(
+        "",
+        ctx,
+      );
+      handlers.get("model_select")!(
+        { model: { provider: "openai", id: "small", contextWindow: 32_000 } },
+        { ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) } },
+      );
+      assert.isTrue(statuses.every(([key]) => key === PI_SUPATERM_COMPACTION_POINT));
+      return statuses.map(([, text]) => (text === undefined ? undefined : JSON.parse(text)));
+    };
+    assert.deepEqual(await reported({}), [
+      { model: "openai/big", tokens: 500_000 - 16_384 },
+      { model: "openai/small", tokens: 32_000 - 16_384 },
+    ]);
+    assert.deepEqual(await reported({ compaction: { reserveTokens: 8_000 } }), [
+      { model: "openai/big", tokens: 492_000 },
+      { model: "openai/small", tokens: 24_000 },
+    ]);
+    assert.deepEqual(
+      await reported({
+        compaction: {
+          reserveTokens: 8_000,
+          modelOverrides: { "openai/big": { reserveTokens: 400_000 } },
+        },
+      }),
+      [
+        { model: "openai/big", tokens: 100_000 },
+        { model: "openai/small", tokens: 24_000 },
+      ],
+    );
+    assert.deepEqual(await reported({ compaction: { enabled: false } }), [undefined, undefined]);
+    assert.deepEqual(await reported(undefined), [undefined, undefined]);
+
+    const { handlers, commands } = await load({});
+    const statuses: Array<[string, string | undefined]> = [];
+    const ctx = {
+      model: big,
+      ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) },
+    };
+    const command = commands.get(PI_SUPATERM_COMPACTION_POINT) as (
+      args: string,
+      ctx: unknown,
+    ) => unknown;
+    await command("", ctx);
+    await command("off", ctx);
+    handlers.get("agent_start")!({}, ctx);
+    assert.deepEqual(statuses.at(-1), [PI_SUPATERM_COMPACTION_POINT, undefined]);
+    assert.equal(statuses.length, 2);
+  });
+
+  it("uses a prepared compaction only while its cut is still current", async () => {
+    const { handlers, commands } = await load({});
+    const prepared = {
+      sessionFile: "/s/live.jsonl",
+      model: "openai/big",
+      leafId: "e3",
+      summary: "Earlier work",
+      firstKeptEntryId: "e2",
+      tokensBefore: 100_000,
+      estimatedTokensAfter: 20_000,
+      usage: { input: 90_000, output: 2_000, cost: { total: 0.4 } },
+      details: { readFiles: [] },
+    };
+    const hand = (value?: unknown) =>
+      commands.get(PI_SUPATERM_PREPARED_COMPACTION_COMMAND)!(
+        value === undefined ? "" : Buffer.from(JSON.stringify(value)).toString("base64"),
+      );
+    const entry = (id: string, type = "message") => ({ id, type });
+    const branch = [entry("e1"), entry("e2"), entry("e3"), entry("e4")];
+    const compact = (
+      overrides: {
+        branchEntries?: ReadonlyArray<ReturnType<typeof entry>>;
+        customInstructions?: string;
+        sessionFile?: string;
+        tokensBefore?: number;
+        settings?: { reserveTokens?: number };
+        modelId?: string;
+      } = {},
+    ) =>
+      handlers.get("session_before_compact")!(
+        {
+          preparation: {
+            firstKeptEntryId: "e4",
+            tokensBefore: overrides.tokensBefore ?? 150_000,
+            settings: overrides.settings ?? { reserveTokens: 16_384 },
+          },
+          branchEntries: overrides.branchEntries ?? branch,
+          customInstructions: overrides.customInstructions,
+          reason: "threshold",
+        },
+        {
+          model: { provider: "openai", id: overrides.modelId ?? "big", contextWindow: 200_000 },
+          sessionManager: { getSessionFile: () => overrides.sessionFile ?? prepared.sessionFile },
+        },
+      );
+
+    assert.isUndefined(compact());
+    await hand(prepared);
+    for (const stale of [
+      { sessionFile: "/s/other.jsonl" },
+      { branchEntries: [entry("e1"), entry("e2"), entry("e5")] },
+      { branchEntries: [...branch, entry("c1", "compaction")] },
+      {
+        branchEntries: [
+          ...branch,
+          { ...entry("edit", "context_edit"), targetId: "e1", replacement: null },
+        ],
+      },
+      { customInstructions: "Focus on tests" },
+      { modelId: "small" },
+      { tokensBefore: 270_000 },
+      { tokensBefore: Number.NaN },
+      { settings: {} },
+    ]) {
+      assert.isUndefined(compact(stale), JSON.stringify(stale));
+    }
+    assert.deepEqual(compact(), {
+      compaction: {
+        summary: "Earlier work",
+        firstKeptEntryId: "e2",
+        tokensBefore: 150_000,
+        usage: prepared.usage,
+        details: { readFiles: [] },
+      },
+    });
+    handlers.get("session_compact")!({}, {});
+    assert.isUndefined(compact());
+    await hand(prepared);
+    await hand();
+    assert.isUndefined(compact());
+    let status: string | undefined;
+    const ui = {
+      setStatus: (_key: string, text?: string) => {
+        status = text;
+      },
+    };
+    await (commands.get(PI_SUPATERM_COMPACTION_POINT) as (args: string, ctx: unknown) => unknown)(
+      "",
+      { ui },
+    );
+    await hand(prepared);
+    handlers.get("model_select")!(
+      { model: { provider: "openai", id: "small", contextWindow: 32_000 } },
+      { ui },
+    );
+    assert.isTrue(JSON.parse(status!).cleared);
+    assert.isUndefined(compact());
+    await hand(prepared);
+    handlers.get("session_shutdown")!({ reason: "reload" }, { ui });
+    assert.deepEqual(JSON.parse(status!), { tokens: 0, cleared: true });
+    assert.isUndefined(compact());
   });
 });
 

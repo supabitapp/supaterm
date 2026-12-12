@@ -9,15 +9,14 @@ export type TerminalFocusOwner = "drawer" | "right-panel";
 export function getTerminalFocusOwner(
   activeElement = document.activeElement,
 ): TerminalFocusOwner | null {
-  if (!(activeElement instanceof HTMLElement)) return null;
-  if (!activeElement.isConnected) return null;
+  if (!activeElement?.isConnected) return null;
   const owner = activeElement.closest<HTMLElement>("[data-terminal-owner]")?.dataset.terminalOwner;
   if (owner === "drawer" || owner === "right-panel") return owner;
   return null;
 }
 
-export function isTerminalFocused(): boolean {
-  return getTerminalFocusOwner() !== null;
+export function isTerminalFocused(doc: Document = document): boolean {
+  return getTerminalFocusOwner(doc.activeElement) !== null;
 }
 
 export function subscribeToTerminalFocusChanges(listener: () => void): () => void {
@@ -277,5 +276,5 @@ export function focusTerminalViewport(input: {
   if (!input.canOperate || !input.visible) return false;
   input.mount.focus({ preventScroll: true });
   input.surface?.focus();
-  return input.mount.contains(document.activeElement);
+  return input.mount.contains(input.mount.ownerDocument.activeElement);
 }

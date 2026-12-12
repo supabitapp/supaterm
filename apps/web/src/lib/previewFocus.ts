@@ -1,5 +1,5 @@
-export function isPreviewFocused(): boolean {
-  const activeElement = document.activeElement;
+export function isPreviewFocused(doc: Document = document): boolean {
+  const activeElement = doc.activeElement;
   if (!(activeElement instanceof HTMLElement)) return false;
   if (!activeElement.isConnected) return false;
   if (activeElement.tagName.toLowerCase() === "webview") return true;
@@ -12,8 +12,8 @@ export function isPreviewFocused(): boolean {
 export const PREVIEW_FOCUS_SHORTCUT_OPTIONS = { context: { previewFocus: true } };
 
 /** Narrower than isPreviewFocused, whose panel also hosts PR, diff, files and other surfaces. */
-export function isBrowserSurfaceFocused(): boolean {
-  const activeElement = document.activeElement;
+export function isBrowserSurfaceFocused(doc: Document = document): boolean {
+  const activeElement = doc.activeElement;
   if (!(activeElement instanceof HTMLElement) || !activeElement.isConnected) return false;
   if (activeElement.tagName.toLowerCase() === "webview") return true;
   if (activeElement.closest("[data-browser-surface-overlay]")) return true;
@@ -21,9 +21,9 @@ export function isBrowserSurfaceFocused(): boolean {
   return panel?.querySelector("[data-preview-view]") != null;
 }
 
-export function isPanelFindAvailable(): boolean {
-  if (isBrowserSurfaceFocused()) return true;
-  const panel = document.activeElement?.closest("[data-preview-panel-mode]");
+export function isPanelFindAvailable(doc: Document = document): boolean {
+  if (isBrowserSurfaceFocused(doc)) return true;
+  const panel = doc.activeElement?.closest("[data-preview-panel-mode]");
   if (!panel) return false;
   return Array.from(panel.querySelectorAll("[data-panel-find-responder]")).some(
     (responder) => responder.getClientRects().length > 0,
