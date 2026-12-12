@@ -8,6 +8,7 @@ import { useState } from "react";
 import * as Option from "effect/Option";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -33,10 +34,14 @@ function RedactedLogin(props: {
   readonly onToggle?: () => void;
 }) {
   const gt = useGT();
+  const loginClassName = cn(
+    "min-w-0 font-mono text-2xs",
+    props.onToggle ? "wrap-anywhere" : "truncate",
+  );
   const content = props.revealed ? (
-    <span className="min-w-0 truncate font-mono text-2xs">{props.account}</span>
+    <span className={loginClassName}>{props.account}</span>
   ) : (
-    <span className="min-w-0 truncate font-mono text-2xs">
+    <span className={loginClassName}>
       <span className="select-none blur-xs" aria-hidden>
         {redactedPlaceholder(props.account)}
       </span>
@@ -46,7 +51,7 @@ function RedactedLogin(props: {
   return props.onToggle ? (
     <button
       type="button"
-      className="min-w-0 cursor-pointer rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex min-w-0 cursor-pointer rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       aria-label={
         props.revealed
           ? gt`Toggle source control account visibility: ${{ account: props.account }}`
@@ -127,7 +132,7 @@ export function SourceControlAccountSettings({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
           <T>
@@ -139,7 +144,7 @@ export function SourceControlAccountSettings({
           </T>
         </p>
         <Button
-          size="icon-xs"
+          size="icon"
           variant="ghost-muted"
           onClick={() => setRevealed((current) => !current)}
           aria-label={revealed ? gt`Hide ${{ label }} accounts` : gt`Reveal ${{ label }} accounts`}
@@ -154,13 +159,29 @@ export function SourceControlAccountSettings({
         const stalePin =
           choice?.account !== undefined && !group.selectable.includes(choice.account);
         const pinned = choice?.account !== undefined && !stalePin ? choice.account : ACTIVE_ACCOUNT;
+        const activeAccountLabel = (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+            <span className="truncate">
+              <T>
+                Active <Var>{cliName}</Var> account
+              </T>
+            </span>
+            {group.activeAccount ? (
+              <span className="flex min-w-0 items-center">
+                (<RedactedLogin revealed={revealed} account={group.activeAccount} />)
+              </span>
+            ) : null}
+          </span>
+        );
         return (
-          <div key={group.host} className="grid gap-2">
+          <div key={group.host} className="grid grid-cols-1 gap-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
-                <span className="text-xs font-medium text-foreground">{group.host}</span>
+                <span className="text-xs font-medium text-foreground wrap-anywhere">
+                  {group.host}
+                </span>
                 {group.selectable.length === 1 && group.selectable[0] !== undefined ? (
-                  <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                     <span>
                       <T>Signed in as</T>
                     </span>
@@ -173,6 +194,7 @@ export function SourceControlAccountSettings({
                 ) : null}
               </div>
               <Switch
+                hitArea="comfortable"
                 checked={enabled}
                 disabled={saving || !canWriteSettings}
                 aria-label={gt`Use ${{ label }} on ${{ host: group.host }}`}
@@ -180,11 +202,11 @@ export function SourceControlAccountSettings({
               />
             </div>
             {group.selectable.length > 1 ? (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="text-xs text-muted-foreground">
                   <T>Account</T>
                 </span>
-                <div className="w-64 max-w-full">
+                <div className="min-w-0 sm:w-72">
                   <Select
                     value={pinned}
                     disabled={saving || !enabled || !canWriteSettings}
@@ -202,21 +224,7 @@ export function SourceControlAccountSettings({
                       <SelectValue>
                         {(value: string) =>
                           value === ACTIVE_ACCOUNT ? (
-                            <span className="flex min-w-0 items-center gap-1">
-                              <T>
-                                Active <Var>{cliName}</Var> account
-                              </T>
-                              {group.activeAccount ? (
-                                <>
-                                  (
-                                  <RedactedLogin
-                                    revealed={revealed}
-                                    account={group.activeAccount}
-                                  />
-                                  )
-                                </>
-                              ) : null}
-                            </span>
+                            activeAccountLabel
                           ) : (
                             <RedactedLogin revealed={revealed} account={value} />
                           )
@@ -224,18 +232,7 @@ export function SourceControlAccountSettings({
                       </SelectValue>
                     </SelectTrigger>
                     <SelectPopup align="end" alignItemWithTrigger={false}>
-                      <SelectItem value={ACTIVE_ACCOUNT}>
-                        <span className="flex min-w-0 items-center gap-1">
-                          <T>
-                            Active <Var>{cliName}</Var> account
-                          </T>
-                          {group.activeAccount ? (
-                            <>
-                              (<RedactedLogin revealed={revealed} account={group.activeAccount} />)
-                            </>
-                          ) : null}
-                        </span>
-                      </SelectItem>
+                      <SelectItem value={ACTIVE_ACCOUNT}>{activeAccountLabel}</SelectItem>
                       {group.selectable.map((account, index) => (
                         <SelectItem key={account} value={account}>
                           <RedactedLogin
