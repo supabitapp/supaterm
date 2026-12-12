@@ -11,7 +11,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "@supaterm/icons";
+import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
@@ -98,7 +98,6 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getChangedBrowserSettingLabels,
   getChangedTypographySettingLabels,
@@ -114,6 +113,7 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
+  useSettingsSearchTarget,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
@@ -290,49 +290,50 @@ function AboutVersionSection() {
   };
 
   const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-  const buttonTooltip = updateState ? getDesktopUpdateButtonTooltip(updateState, messages) : null;
   const buttonDisabled =
     action === "none"
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
-  const statusLabel: Record<string, string> = {
-    checking: gt`Checking…`,
-    downloading: gt`Downloading…`,
-    // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
-  };
   const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
+    action === "download" || updateState?.status === "downloading"
+      ? gt`Download`
+      : action === "install"
+        ? gt`Install`
+        : gt`Check for Updates`;
+  const disabledReason = updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages);
   const description =
-    action === "download" || action === "install"
-      ? gt`Update available.`
-      : (updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages) ?? null);
+    disabledReason ??
+    (!updateState || updateState.status === "idle"
+      ? null
+      : updateState.status === "checking"
+        ? gt`Checking…`
+        : getDesktopUpdateButtonTooltip(updateState, messages));
 
   return (
     <>
       <SettingsRow
         id={searchableSetting("app-version").id}
         title={<AboutVersionTitle />}
-        description={description}
+        description={
+          description ? (
+            <span id="app-update-status" className="tabular-nums wrap-anywhere">
+              {description}
+            </span>
+          ) : null
+        }
         managed={updatesDenial}
         control={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={buttonDisabled || isUpdateActionPending}
-                  onClick={handleButtonClick}
-                >
-                  {buttonLabel}
-                </Button>
-              }
-            />
-            {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
-          </Tooltip>
+          <Button
+            size="sm-multiline"
+            className="max-w-full"
+            variant="outline"
+            aria-describedby={description ? "app-update-status" : undefined}
+            disabled={buttonDisabled || isUpdateActionPending}
+            onClick={handleButtonClick}
+          >
+            {buttonLabel}
+          </Button>
         }
       />
       {hasDesktopBridge ? (
@@ -2296,9 +2297,16 @@ export function MaintenanceSettingsPanel() {
   );
 }
 
+const LEGAL_LINK_CLASS_NAME =
+  "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
+
 export function AboutSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const privacy = searchableSetting("privacy-policy");
+  const licenses = searchableSetting("open-source-licenses");
+  const privacyRef = useSettingsSearchTarget<HTMLAnchorElement>(privacy.id);
+  const licensesRef = useSettingsSearchTarget<HTMLAnchorElement>(licenses.id);
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryPolicy = usePrimaryManagedPolicy();
@@ -2344,30 +2352,26 @@ export function AboutSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt`Legal`}>
-        <SettingsRow
-          {...searchableSetting("privacy-policy")}
-          control={
-            <Button
-              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View policy</T>
-            </Button>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("open-source-licenses")}
-          control={
-            <Button
-              render={<Link to="/settings/open-source-licenses" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View licenses</T>
-            </Button>
-          }
-        />
+        <a
+          ref={privacyRef}
+          id={privacy.id}
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noreferrer noopener"
+          className={LEGAL_LINK_CLASS_NAME}
+        >
+          {privacy.title}
+          <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+        <Link
+          ref={licensesRef}
+          id={licenses.id}
+          to="/settings/open-source-licenses"
+          className={LEGAL_LINK_CLASS_NAME}
+        >
+          {licenses.title}
+          <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
       </SettingsSection>
     </SettingsPageContainer>
   );

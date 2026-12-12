@@ -17868,9 +17868,7 @@
   "3ef224a6d1edb064": "Could not check for updates",
   "3bd99f4244a51051": "Update check failed.",
   "a2574f8f3909bcee": "Download",
-  "4785cb44c3a35f8c": "Up to Date",
   "93a0de7f3ff8287b": "Check for Updates",
-  "68898ceffcc969e0": "Update available.",
   "57c78e9c8d07f649": [
     ["policy"],
     " Nightly builds are not available; switch to Stable to keep getting updates."
@@ -18062,8 +18060,6 @@
   "126a28a1ad4b2d57": "Connect an environment to choose its text generation model.",
   "5fe5a45199fa9c07": "No text generation providers available.",
   "99ceba64591c9257": "View diagnostics",
-  "66647e8c8123a51f": "View policy",
-  "6d59e1e516e53d17": "View licenses",
   "d797fbfe831c7e34": "Open all environments",
   "5c66cf231d27b233": "Applying settings for",
   "9918143fb25b59c9": "Settings sections",
