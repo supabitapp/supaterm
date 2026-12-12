@@ -579,6 +579,7 @@ describe("MessagesTimeline work rows", () => {
   });
 
   it("wraps fetched file reads and highlights more lines as they scroll into view", async () => {
+    await using _motion = await reduceMotion();
     setup();
     const path = "/repo/src/a/long/path/to/worker.ts";
     const firstLine = `    const workerName = "${"background worker ".repeat(6)}";`;
