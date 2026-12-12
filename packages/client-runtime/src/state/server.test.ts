@@ -463,7 +463,6 @@ describe("server state projection", () => {
     try {
       expect(registry.get(atoms.threadGroupsEnabledAtom(withGroups))).toBe(true);
       expect(registry.get(atoms.threadGroupsEnabledAtom(optedOut))).toBe(false);
-      // An older server's config decodes the setting's default, which is on.
       expect(registry.get(atoms.threadGroupsEnabledAtom(TARGET.environmentId))).toBe(false);
     } finally {
       registry.dispose();

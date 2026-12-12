@@ -16,7 +16,6 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  // An older server has no thread groups, though its settings decode the switch as on.
   const threadGroupsSupported =
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(

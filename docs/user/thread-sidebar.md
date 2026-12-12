@@ -55,7 +55,7 @@ In **Default** grouping, threads that are running, or waiting on subagents, watc
 
 ### Thread groups (beta)
 
-Thread groups are on by default; turn them off per machine in **Settings → Labs → Thread groups**. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar, even across projects and machines.
+Thread groups are off by default. Turn on **Settings → Labs → Thread groups** for each machine. Web, desktop, and mobile all follow that machine's setting. A group keeps threads with a shared goal together in the sidebar, even across projects and machines.
 
 - **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or enter a name to create one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
