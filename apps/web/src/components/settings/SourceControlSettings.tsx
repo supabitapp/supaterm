@@ -49,7 +49,6 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
-import { Switch } from "../ui/switch";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
@@ -153,6 +152,7 @@ function RedactedAccount(props: { readonly account: string | null }) {
   const gt = useGT();
   return (
     <RedactedSensitiveText
+      className="max-w-full wrap-anywhere"
       value={props.account}
       ariaLabel={gt`Toggle source control account visibility`}
       revealTooltip={gt`Click to reveal account`}
@@ -313,9 +313,6 @@ function DiscoveryItemRow({
   const gt = useGT();
   const messages = useMessages();
   const version = optionLabel(item.version);
-  const enabled = isProviderDiscoveryItem(item)
-    ? item.status === "available" && item.auth.status === "authenticated"
-    : item.status === "available";
   const auth = isProviderDiscoveryItem(item) ? item.auth : null;
   const authStatus = auth ? authPresentation(auth) : null;
   const authAccount = auth ? optionLabel(auth.account) : null;
@@ -335,45 +332,47 @@ function DiscoveryItemRow({
   }
 
   return (
-    <div className="first:rounded-t-xl last:rounded-b-xl transition-colors hover:bg-muted/20">
-      <div className="px-3 py-2.5 sm:px-4">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <SourceControlItemMark item={item} />
-              <span className="truncate text-sm font-medium text-foreground">{item.label}</span>
-              {version ? <code className="text-xs text-muted-foreground">{version}</code> : null}
-              {authStatus?.badge ? (
-                <Badge variant={authStatus.badge} size="sm">
-                  {messages(authStatus.label)}
-                </Badge>
-              ) : null}
-            </div>
-            <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-normal text-muted-foreground/80">
-              {itemSummary({ item, auth, authAccount, resolve: messages })}
-            </p>
-          </div>
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-            {hasDetails ? (
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                onClick={() => setIsExpanded((open) => !open)}
-                aria-expanded={isExpanded}
-                aria-label={gt`Toggle ${{ label: item.label }} details`}
-              >
-                <ChevronDownIcon
-                  className={cn("size-3.5 transition-transform", isExpanded && "rotate-180")}
-                />
-              </Button>
+    <div>
+      <div
+        role="group"
+        aria-label={gt`${{ label: item.label }} availability`}
+        className="flex items-start gap-2 px-3 py-2.5 sm:px-4"
+      >
+        <SourceControlItemMark item={item} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="truncate text-sm font-medium text-foreground">{item.label}</span>
+            {version ? (
+              <code className="text-xs text-muted-foreground wrap-anywhere">{version}</code>
             ) : null}
-            <Switch
-              checked={enabled}
-              disabled
-              aria-label={gt`${{ label: item.label }} availability`}
-            />
+            {authStatus?.badge ? (
+              <Badge variant={authStatus.badge} size="sm">
+                {messages(authStatus.label)}
+              </Badge>
+            ) : null}
           </div>
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-normal text-muted-foreground wrap-anywhere">
+            {itemSummary({ item, auth, authAccount, resolve: messages })}
+          </p>
         </div>
+        {hasDetails ? (
+          <div className="self-center">
+            <Button
+              size="icon-xl"
+              variant="ghost-muted"
+              onClick={() => setIsExpanded((open) => !open)}
+              aria-expanded={isExpanded}
+              aria-label={gt`Toggle ${{ label: item.label }} details`}
+            >
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 transition-transform motion-reduce:transition-none",
+                  isExpanded && "rotate-180",
+                )}
+              />
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {hasDetails ? (
@@ -488,7 +487,7 @@ function SourceControlSectionSkeleton({
     <SettingsSection title={title} headerAction={headerAction}>
       {SOURCE_CONTROL_SKELETON_ROWS.map((row) => (
         <div key={row} className="first:rounded-t-xl last:rounded-b-xl px-3 py-3 sm:px-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
@@ -502,12 +501,9 @@ function SourceControlSectionSkeleton({
                 <Skeleton shape="pill" className="h-4 w-28" />
                 <Skeleton shape="pill" className="h-5 w-14" />
               </div>
-              <Skeleton shape="pill" className="h-3 w-full max-w-xs" />
+              <Skeleton shape="pill" className="ms-7 h-3 w-2/3 max-w-xs" />
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Skeleton className="size-7" />
-              <Skeleton shape="pill" className="h-5 w-9" />
-            </div>
+            <Skeleton className="size-10" />
           </div>
         </div>
       ))}
@@ -599,7 +595,7 @@ export function SourceControlSettingsPanel() {
     if (credentials) {
       return (
         <SettingsSearchTarget id={sourceControlHostSettingsSearchId(item.kind)}>
-          <div className="grid gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <SourceControlTokenSettings
               key={`token-${environmentId}`}
               environmentId={environmentId}

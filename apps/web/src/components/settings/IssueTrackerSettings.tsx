@@ -185,20 +185,20 @@ function TrackerRow({
   const summary = issueTrackerSummary(tracker, bindings, messages);
 
   return (
-    <div className="first:rounded-t-xl last:rounded-b-xl transition-colors hover:bg-muted/20">
-      <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-              {Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
-                  usable ? "bg-success" : "bg-muted-foreground/35",
-                )}
-              />
-            </span>
+    <div>
+      <div className="flex items-start gap-2 px-3 py-2.5 sm:px-4">
+        <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+          {Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
+              usable ? "bg-success" : "bg-muted-foreground/35",
+            )}
+          />
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium text-foreground">
               {tracker.displayName}
             </span>
@@ -211,26 +211,31 @@ function TrackerRow({
               </Badge>
             ) : null}
           </div>
-          <p className="text-xs leading-normal text-muted-foreground/80">{summary}</p>
+          <p className="text-xs leading-normal text-muted-foreground wrap-anywhere">{summary}</p>
         </div>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          onClick={() => setIsExpanded((open) => !open)}
-          aria-expanded={isExpanded}
-          aria-label={gt`Toggle ${{ tracker: tracker.displayName }} details`}
-        >
-          <ChevronDownIcon
-            className={cn("size-3.5 transition-transform", isExpanded && "rotate-180")}
-          />
-        </Button>
+        <div className="self-center">
+          <Button
+            size="icon-xl"
+            variant="ghost-muted"
+            onClick={() => setIsExpanded((open) => !open)}
+            aria-expanded={isExpanded}
+            aria-label={gt`Toggle ${{ tracker: tracker.displayName }} details`}
+          >
+            <ChevronDownIcon
+              className={cn(
+                "size-4 transition-transform motion-reduce:transition-none",
+                isExpanded && "rotate-180",
+              )}
+            />
+          </Button>
+        </div>
       </div>
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
         {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
         <CollapsibleContent keepMounted>
           {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
           <fieldset disabled={!canEdit || busy} className="contents">
-            <div className="px-3 pb-4 pt-1 sm:px-4">
+            <div className="pb-1 sm:ps-7">
               <CredentialFieldRows
                 tracker={tracker}
                 inputId={inputId}
