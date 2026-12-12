@@ -45,7 +45,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
-import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
+import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
@@ -153,11 +153,14 @@ function RevokeButton({
             disabled={pending || disabled}
             {...confirm.bind("revoke", onRevoke)}
           >
-            <InlineConfirmLabel
-              armed={armed}
-              idle={pending ? gt`Revoking…` : label}
-              confirm={gt`Confirm revoke`}
-            />
+            <span className="inline-grid place-items-center">
+              <span className={cn("col-start-1 row-start-1", armed && "invisible")}>
+                {pending ? gt`Revoking…` : label}
+              </span>
+              <span className={cn("col-start-1 row-start-1", !armed && "invisible")}>
+                {gt`Confirm revoke`}
+              </span>
+            </span>
           </Button>
         </span>
       }
