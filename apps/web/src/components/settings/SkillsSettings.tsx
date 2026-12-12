@@ -1,4 +1,5 @@
 import type { OrchestrationSkillsEnvironment } from "@supaterm/client-runtime/orchestrationSkills";
+import { CheckIcon } from "@supaterm/icons";
 import { useOrchestrationSkills } from "../../state/useOrchestrationSkills";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
@@ -15,33 +16,34 @@ function SelectedEnvironmentSkills({
   const gt = useGT();
   const skills = useOrchestrationSkills(environments, serverEnvironment);
   const busy = skills.pending !== null;
-  const stateLabel =
-    skills.pending === "Status"
-      ? gt`Checking…`
-      : skills.pending === null && skills.installed
-        ? gt`Installed`
-        : null;
-  const hasControl =
-    stateLabel !== null || skills.canUninstall || skills.canInstall || skills.error;
   return (
     <SettingsRow
-      title={gt`Committee and advisor`}
-      description={
-        <>
-          <T>Install supaterm-commitee and supaterm-advisor skills.</T>
-          {skills.notices.map((notice) => (
-            <span className="block" key={notice}>
-              {notice}
+      title={
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {gt`Committee and advisor`}
+          {skills.pending === "Status" ? (
+            <span className="text-xs font-normal text-muted-foreground">{gt`Checking…`}</span>
+          ) : !busy && skills.installed ? (
+            <span className="inline-flex items-center gap-1 text-xs text-success-foreground">
+              <CheckIcon aria-hidden="true" className="size-3.5" />
+              {gt`Installed`}
             </span>
-          ))}
-        </>
+          ) : null}
+        </span>
+      }
+      description={gt`Skills that let your agents ask other agents for a second opinion or a plan.`}
+      status={
+        skills.notices.length > 0 ? (
+          <div className="space-y-1 leading-normal" role="status">
+            {skills.notices.map((notice) => (
+              <p key={notice}>{notice}</p>
+            ))}
+          </div>
+        ) : undefined
       }
       control={
-        hasControl ? (
-          <>
-            {stateLabel ? (
-              <span className="text-xs text-muted-foreground">{stateLabel}</span>
-            ) : null}
+        skills.canUninstall || skills.canInstall || skills.error ? (
+          <div className="flex flex-wrap items-center gap-2">
             {skills.canUninstall ? (
               <Button
                 variant="outline"
@@ -72,7 +74,7 @@ function SelectedEnvironmentSkills({
                 <T>Retry</T>
               </Button>
             ) : null}
-          </>
+          </div>
         ) : undefined
       }
     />
