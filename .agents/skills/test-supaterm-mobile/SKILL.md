@@ -7,10 +7,13 @@ description: Test Supaterm's native iOS and Android app through its Device panel
 
 ## Open the device
 
-Call `device_list`. Honor a requested host or device. Otherwise reuse a matching
-device open in this thread. For a new simulator or emulator, prefer a ready
-Simlock pool with a match, then an existing local device. Before taking a lease,
-run `vp run mobile:install <ios|android> --prepare` to keep build time off the lease.
+Call `device_list`. Honor a requested host or device and reuse a matching device
+open in this thread. For a new target, follow `selectionHint` when present.
+Prefer an existing local simulator or emulator if no pool matches.
+
+Before taking a Simlock lease, run `vp run mobile:install <ios|android> --prepare`
+to keep build time off the lease. On Android, use the same ABI for preparation
+and installation (`--abi arm64-v8a` for ARM, default `x86_64`).
 
 Call `device_open` with the selected host and device IDs.
 Supaterm boots the device and shows its live stream in the Device panel. Follow its
@@ -58,7 +61,7 @@ When the opened device is on a cloud or remote host, run
 this checkout instead. It installs this machine's cached build through that
 session, building it here first on a cache miss (`--abi arm64-v8a` for an ARM
 Android device; `--metro <url>` also opens it against Metro). iOS builds need a
-Mac with Xcode. Use the same Android ABI for preparation and installation.
+Mac with Xcode.
 
 Start `vp run dev:client` from `apps/mobile`, or reuse a healthy Metro belonging
 to this checkout. Open its printed development-client URL with AgentDevice

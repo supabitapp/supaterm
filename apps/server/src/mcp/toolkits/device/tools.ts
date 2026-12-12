@@ -47,7 +47,7 @@ export function simlockSelectionHint({
   const available =
     platforms.size === 2 ? "iOS and Android" : platforms.has("ios") ? "iOS only" : "Android only";
   return {
-    selectionHint: `Unless the user requested a particular host (such as this Mac) or device, or this thread has a matching device open, choose a matching Simlock virtual device before a local one, even if local is booted. Simlock has virtual devices for ${available}.`,
+    selectionHint: `Unless the user requested a particular host (including the local one) or device, or this thread has a matching device open, choose a matching Simlock virtual device before a local one, even if local is booted. Simlock has virtual devices for ${available}.`,
   };
 }
 

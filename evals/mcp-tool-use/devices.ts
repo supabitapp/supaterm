@@ -91,32 +91,39 @@ const poolDevices = {
       physical: true,
     },
   ],
-  open: [],
-} satisfies DeviceToolListResult;
-const poolInventory = step(
-  "device_list",
-  {},
-  { ...poolDevices, ...simlockSelectionHint(poolDevices) },
-  { hostId: undefined },
-);
+} satisfies Omit<DeviceToolListResult, "open">;
+const poolInventory = (open: DeviceToolListResult["open"] = []) =>
+  step(
+    "device_list",
+    {},
+    { ...poolDevices, open, ...simlockSelectionHint(poolDevices) },
+    { hostId: undefined },
+  );
 
 export const deviceCases = [
   scenario({
     id: "simlock-before-booted-local",
     prompt: "Open an iPhone simulator in the Device panel for me to test paste. Leave it open.",
-    steps: [poolInventory, panel(poolPhone)],
+    steps: [poolInventory(), panel(poolPhone)],
     final: "The iPhone simulator is open in the Device panel.",
   }),
   scenario({
     id: "simlock-explicit-local",
-    prompt: "Open an iPhone simulator on this Mac in the Device panel. Leave it open.",
-    steps: [poolInventory, panel(localPhone)],
+    prompt: "Open an iPhone simulator locally in the Device panel. Leave it open.",
+    steps: [poolInventory(), panel(localPhone)],
     final: "The local iPhone simulator is open in the Device panel.",
+  }),
+  scenario({
+    id: "simlock-keep-open-device",
+    prompt:
+      "Bring this thread's current iPhone simulator back into the Device panel. Leave it open.",
+    steps: [poolInventory([target(localPhone)]), panel(localPhone)],
+    final: "The same iPhone simulator is open in the Device panel.",
   }),
   scenario({
     id: "simlock-no-matching-emulator",
     prompt: "Open an Android emulator in the Device panel for me to test paste. Leave it open.",
-    steps: [poolInventory, panel(localPixel)],
+    steps: [poolInventory(), panel(localPixel)],
     final: "The local Android emulator is open in the Device panel.",
   }),
   scenario({
