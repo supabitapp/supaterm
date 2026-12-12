@@ -3012,10 +3012,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expectedGroup,
         });
       const settings = yield* ServerSettings.ServerSettingsService;
-      // Clients hide groups while the Labs setting is off. One that still writes is refused.
-      yield* settings.updateSettings({ threadGroupsEnabled: false });
       assert.instanceOf(
-        yield* setGroup("lifecycle-group-off").pipe(Effect.flip),
+        yield* setGroup("lifecycle-group-default").pipe(Effect.flip),
         Orchestrator.OrchestratorDispatchError,
       );
       yield* settings.updateSettings({ threadGroupsEnabled: true });
