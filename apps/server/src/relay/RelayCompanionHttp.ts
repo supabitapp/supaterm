@@ -110,17 +110,15 @@ export function layer(staticDir: string) {
             try: () => decodeURIComponent(pathname),
             catch: () => new CompanionControlError({ reason: "The request path is not valid." }),
           });
-          const candidate = path.resolve(root, `.${decoded}`);
-          if (assets.brotli.has(path.relative(root, candidate).replaceAll("\\", "/"))) {
-            return (
-              (yield* webAssetResponse(assets, root, candidate, true)) ??
-              HttpServerResponse.empty({ status: 404 })
-            );
-          }
+          const asset = assets.resolve(path.resolve(root, `.${decoded}`));
           const real = yield* fs
-            .realPath(candidate)
-            .pipe(Effect.orElseSucceed(() => path.join(root, "index.html")));
-          if (real !== root && !real.startsWith(root + path.sep))
+            .realPath(asset.storedPath)
+            .pipe(
+              Effect.orElseSucceed(() =>
+                asset.originalSize === undefined ? path.join(root, "index.html") : null,
+              ),
+            );
+          if (real === null || (real !== root && !real.startsWith(root + path.sep)))
             return HttpServerResponse.empty({ status: 404 });
           const entry = real === root ? path.join(root, "index.html") : real;
           if (entry === path.join(root, "index.html")) {
@@ -136,9 +134,10 @@ export function layer(staticDir: string) {
               },
             );
           }
-          return yield* HttpServerResponse.file(entry, {
-            headers: { "x-content-type-options": "nosniff" },
-          });
+          const response = yield* webAssetResponse(assets, { ...asset, storedPath: entry });
+          return response
+            ? HttpServerResponse.setHeader(response, "x-content-type-options", "nosniff")
+            : HttpServerResponse.empty({ status: 404 });
         }).pipe(Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 }))),
       );
     }),

@@ -1,6 +1,6 @@
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
-import { loadBrotliSizes } from "@supaterm/shared/webAssets";
+import { loadWebAssetResolver, type WebAssetResolver } from "@supaterm/shared/webAssets";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -205,10 +205,25 @@ const proxyRequest = Effect.fn("desktop.protocol.proxyRequest")(function* (
 
 const decompress = NodeUtil.promisify(NodeZlib.brotliDecompress);
 
+const decompressAsset = Effect.fn("desktop.protocol.decompressAsset")(function* (
+  bytes: Uint8Array,
+  size: number,
+) {
+  const outputBufferSize = Math.max(NodeZlib.constants.Z_MIN_CHUNK, size + 1);
+  return yield* Effect.tryPromise({
+    try: () => decompress(bytes, { chunkSize: outputBufferSize }),
+    catch: (cause) => new ElectronProtocolFetchError({ cause }),
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("Failed to decompress web asset", error.cause).pipe(Effect.as(null)),
+    ),
+  );
+});
+
 const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
   request: Request,
   assetDirectory: string,
-  brotli: ReadonlyMap<string, number>,
+  resolve: WebAssetResolver,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -227,16 +242,15 @@ const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
   // Only app routes fall back to index.html; bundled chunks can skip stat and rely on readFile.
   const mayFallbackToIndex =
     path.extname(assetPath) === "" || request.headers.get("accept")?.includes("text/html") === true;
-  let filePath = assetPath;
-  const originalSize = brotli.get(path.relative(root, assetPath).replaceAll("\\", "/"));
-  if (originalSize === undefined && mayFallbackToIndex) {
+  let asset = resolve(assetPath);
+  if (asset.originalSize === undefined && mayFallbackToIndex) {
     const stat = yield* fileSystem.stat(assetPath).pipe(Effect.orElseSucceed(() => null));
-    if (stat?.type !== "File") filePath = path.join(root, "index.html");
+    if (stat?.type !== "File") asset = resolve(path.join(root, "index.html"));
   }
+  const { relativePath, storedPath, originalSize } = asset;
   const headers = {
-    "content-type": Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream"),
+    "content-type": Option.getOrElse(Mime.getType(relativePath), () => "application/octet-stream"),
   };
-  const storedPath = originalSize === undefined ? filePath : `${filePath}.br`;
   if (request.method === "HEAD") {
     const info = yield* fileSystem.stat(storedPath).pipe(Effect.orElseSucceed(() => null));
     if (info?.type !== "File") return new Response(null, { status: 404 });
@@ -246,16 +260,7 @@ const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
   }
   const bytes = yield* fileSystem.readFile(storedPath).pipe(Effect.orElseSucceed(() => null));
   if (bytes === null) return new Response(null, { status: 404 });
-  const contents =
-    originalSize === undefined
-      ? bytes
-      : yield* Effect.tryPromise({
-          try: () =>
-            decompress(bytes, {
-              chunkSize: Math.max(NodeZlib.constants.Z_MIN_CHUNK, originalSize + 1),
-            }),
-          catch: (cause) => new ElectronProtocolFetchError({ cause }),
-        }).pipe(Effect.orElseSucceed(() => null));
+  const contents = originalSize === undefined ? bytes : yield* decompressAsset(bytes, originalSize);
   if (contents === null) return new Response(null, { status: 500 });
   // Slice the exact view instead of copying, without exposing the rest of a pooled Buffer slab.
   const body =
@@ -279,17 +284,16 @@ export const make = Effect.gen(function* () {
 
       const contentSecurityPolicy = makeDesktopContentSecurityPolicy(input);
 
-      const brotli =
-        "assetDirectory" in input
-          ? yield* loadBrotliSizes(input.assetDirectory).pipe(Effect.provide(context))
-          : new Map<string, number>();
+      const resolve = yield* loadWebAssetResolver(
+        "assetDirectory" in input ? input.assetDirectory : undefined,
+      ).pipe(Effect.provide(context));
       yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
             Electron.protocol.handle(input.scheme, async (request) => {
               if ("assetDirectory" in input) {
                 const response = await runPromise(
-                  serveDesktopAsset(request, input.assetDirectory, brotli),
+                  serveDesktopAsset(request, input.assetDirectory, resolve),
                 );
                 response.headers.set("Content-Security-Policy", contentSecurityPolicy);
                 return response;

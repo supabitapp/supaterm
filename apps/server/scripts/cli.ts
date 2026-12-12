@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import * as NodeZlib from "node:zlib";
-import { brotliIndex, decodeBuildManifest, encodeBrotliSizes } from "@supaterm/shared/webAssets";
+import {
+  brotliIndex,
+  brotliPath,
+  decodeBuildManifest,
+  encodeBrotliSizes,
+} from "@supaterm/shared/webAssets";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -70,6 +75,8 @@ const applyDevelopmentIconOverrides = Effect.fn("applyDevelopmentIconOverrides")
   yield* Effect.log("[cli] Applied development icon overrides to dist/client");
 });
 
+const WEB_ASSET_BROTLI_QUALITY = 5;
+
 const precompressWebAssets = Effect.fn("precompressWebAssets")(function* (root: string) {
   const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
@@ -77,14 +84,14 @@ const precompressWebAssets = Effect.fn("precompressWebAssets")(function* (root: 
     yield* fs.readFileString(path.join(root, ".vite", "manifest.json")),
   );
   const startup = new Set<string>();
-  function include(key: string) {
+  const entries = ["index.html", "src/main.tsx"];
+  for (const key of entries) {
     const chunk = manifest[key];
-    if (!chunk || startup.has(chunk.file)) return;
+    if (!chunk) return yield* new ServerCliBuildAssetMissingError({ assetPath: key });
+    if (startup.has(chunk.file)) continue;
     startup.add(chunk.file);
-    for (const dependency of chunk.imports ?? []) include(dependency);
+    entries.push(...(chunk.imports ?? []));
   }
-  include("index.html");
-  for (const entry of manifest["index.html"]?.dynamicImports ?? []) include(entry);
 
   const files = yield* fs.readDirectory(path.join(root, "assets"), { recursive: true });
   const sizes: Record<string, number> = {};
@@ -95,9 +102,9 @@ const precompressWebAssets = Effect.fn("precompressWebAssets")(function* (root: 
     const file = path.join(root, relative);
     const bytes = yield* fs.readFile(file);
     const compressed = NodeZlib.brotliCompressSync(bytes, {
-      params: { [NodeZlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+      params: { [NodeZlib.constants.BROTLI_PARAM_QUALITY]: WEB_ASSET_BROTLI_QUALITY },
     });
-    yield* fs.writeFile(`${file}.br`, compressed);
+    yield* fs.writeFile(brotliPath(file), compressed);
     yield* fs.remove(file);
     sizes[relative] = bytes.byteLength;
   }

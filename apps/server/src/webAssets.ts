@@ -1,6 +1,6 @@
 import * as NodeZlib from "node:zlib";
 import * as NodeStream from "@effect/platform-node/NodeStream";
-import { decodeBuildManifest, loadBrotliSizes } from "@supaterm/shared/webAssets";
+import { decodeBuildManifest, loadWebAssetResolver } from "@supaterm/shared/webAssets";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,7 +11,8 @@ import { HttpPlatform, HttpServerRequest, HttpServerResponse, Mime } from "effec
 import { matchesConditionalHeaders, weakFileEtag } from "./httpConditional.ts";
 
 export const loadWebAssets = Effect.fn("loadWebAssets")(function* (staticDir: string | undefined) {
-  if (!staticDir) return { immutable: new Set<string>(), brotli: new Map<string, number>() };
+  if (!staticDir)
+    return { immutable: new Set<string>(), resolve: yield* loadWebAssetResolver(undefined) };
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const immutable = fileSystem.readFileString(path.join(staticDir, ".vite", "manifest.json")).pipe(
@@ -28,7 +29,10 @@ export const loadWebAssets = Effect.fn("loadWebAssets")(function* (staticDir: st
     ),
     Effect.orElseSucceed(() => new Set<string>()),
   );
-  return yield* Effect.all({ immutable, brotli: loadBrotliSizes(staticDir) }, { concurrency: 2 });
+  return yield* Effect.all(
+    { immutable, resolve: loadWebAssetResolver(staticDir) },
+    { concurrency: 2 },
+  );
 });
 
 export type WebAssets = Effect.Success<ReturnType<typeof loadWebAssets>>;
@@ -67,6 +71,8 @@ const SPA_FRAME_HEADERS = {
   "X-Frame-Options": "DENY",
 };
 
+export const compressionLevels = { zstd: 5, br: 5, gzip: 6, deflate: 6 };
+
 function selectEncoding(
   header: string | undefined,
   supported: ReadonlySet<HttpPlatform.CompressionAlgorithm>,
@@ -93,24 +99,14 @@ function selectEncoding(
 
 export const webAssetResponse = Effect.fn("webAssetResponse")(function* (
   assets: WebAssets,
-  root: string,
-  filePath: string,
-  companion = false,
+  { relativePath, storedPath, originalSize }: ReturnType<WebAssets["resolve"]>,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
-  const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
-  const relativePath = path.relative(root, filePath).replaceAll("\\", "/");
-  const originalSize = assets.brotli.get(relativePath);
-  let storedPath = originalSize === undefined ? filePath : `${filePath}.br`;
-  if (companion) {
-    storedPath = yield* fs.realPath(storedPath);
-    if (!storedPath.startsWith(root + path.sep)) return HttpServerResponse.empty({ status: 404 });
-  }
   const opened = yield* openStaticFile(storedPath);
   if (!opened) return originalSize === undefined ? null : HttpServerResponse.empty({ status: 404 });
   const fileInfo = opened.info;
-  const mimeType = Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream");
+  const mimeType = Option.getOrElse(Mime.getType(relativePath), () => "application/octet-stream");
   const isHtml = mimeType === "text/html";
 
   // A hash-like name is not enough: custom static files can use the same naming pattern.
@@ -133,7 +129,6 @@ export const webAssetResponse = Effect.fn("webAssetResponse")(function* (
     "Cache-Control": cacheControl,
     ...(isHtml ? SPA_FRAME_HEADERS : {}),
     ...validators(fileInfo),
-    ...(companion ? { "X-Content-Type-Options": "nosniff" } : {}),
   };
   const compression = (yield* HttpPlatform.HttpPlatform).compression;
   const encoding =
@@ -183,12 +178,8 @@ export const webAssetResponse = Effect.fn("webAssetResponse")(function* (
     contentType,
     contentLength: originalSize,
   });
-  if (encoding === "identity") {
-    return companion
-      ? response
-      : HttpServerResponse.setHeader(response, "content-encoding", "identity");
-  }
+  if (encoding === "identity") return response;
   return yield* compression.compressResponse(response, encoding, {
-    level: encoding === "zstd" ? 5 : 6,
+    level: compressionLevels[encoding],
   });
 });

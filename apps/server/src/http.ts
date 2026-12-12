@@ -80,7 +80,7 @@ import {
   DESKTOP_RENDERER_ORIGINS,
   MCP_HTTP_PATH,
 } from "./httpCors.ts";
-import { webAssetResponse, loadWebAssets, type WebAssets } from "./webAssets.ts";
+import { compressionLevels, webAssetResponse, loadWebAssets, type WebAssets } from "./webAssets.ts";
 import { matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
@@ -471,7 +471,7 @@ export const layerApiBodyLimit = HttpRouter.middleware(
 export const layerHttpCompression = HttpRouter.middleware(
   HttpMiddleware.compression({
     algorithms: ["zstd", "br", "gzip", "deflate"],
-    levels: { zstd: 5, br: 5, gzip: 6 },
+    levels: compressionLevels,
     minSize: 512,
   }),
   { global: true },
@@ -914,10 +914,20 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       }
     }
 
-    const response = yield* webAssetResponse(assets, staticRoot, filePath);
-    if (response) return response;
+    const asset = assets.resolve(filePath);
+    const response = yield* webAssetResponse(assets, asset);
+    if (response) {
+      if (
+        asset.originalSize !== undefined &&
+        response.status === 200 &&
+        !response.headers["content-encoding"]
+      ) {
+        return HttpServerResponse.setHeader(response, "content-encoding", "identity");
+      }
+      return response;
+    }
     return (
-      (yield* webAssetResponse(assets, staticRoot, path.join(staticRoot, "index.html"))) ??
+      (yield* webAssetResponse(assets, assets.resolve(path.join(staticRoot, "index.html")))) ??
       HttpServerResponse.text("Not Found", { status: 404 })
     );
   },
