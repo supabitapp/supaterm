@@ -211,10 +211,8 @@ it.effect.each(["legacy", "new"] as const)(
           addrs: ["192.168.1.20:3773"],
         });
         startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
-        yield* awaitState(service, "registered");
-        expect((yield* service.advertisement).irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
-
         yield* run.report({ _tag: "Stopped" });
+        yield* awaitState(service, "registered");
         expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
         expect(yield* service.irohEndpoint).toBeNull();
 

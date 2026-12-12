@@ -300,8 +300,8 @@ const make = Effect.gen(function* () {
     const settled = yield* SubscriptionRef.changes(state).pipe(
       Stream.filter((host) => {
         if (kind === "words") return host.iroh._tag === "Up" || host.iroh._tag === "Off";
-        const { state } = statusOf(host);
-        return state !== "connecting" && state !== "idle";
+        const registration = statusOf(host).state;
+        return registration !== "connecting" && registration !== "idle";
       }),
       Stream.runHead,
       Effect.timeoutOrElse({
