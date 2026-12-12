@@ -2,6 +2,7 @@ import {
   type ConnectionTarget,
   connectionAddressLabel,
   routeForTarget,
+  routeHttpBaseUrl,
   connectionRouteLabelText,
   connectionRoutes,
 } from "@supaterm/client-runtime/connection";
@@ -60,8 +61,12 @@ export function environmentTransportLabel(
   const routes = connectionRoutes(entry);
   if (routes.length > 1 && activeTarget !== null) {
     const active = routeForTarget(routes, activeTarget);
-    if (active !== undefined)
-      return resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
+    if (active !== undefined) {
+      const address = routeHttpBaseUrl(active);
+      return address === null
+        ? resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`)
+        : connectionAddressLabel(address, resolve);
+    }
   }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
   if (
