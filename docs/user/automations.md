@@ -2,7 +2,7 @@
 
 Automations send a prompt to an agent on a schedule. On web and desktop, select the clock at the bottom of the sidebar or open **Automations** from the command palette. On mobile, open **Settings → Scheduled tasks**.
 
-To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
+To hide or restore the clock on web and desktop, toggle **Automations** in **Settings → General → Navigation entries**. To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
 
 ## Create an automation
 

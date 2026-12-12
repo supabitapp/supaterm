@@ -327,7 +327,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu size="flush" className="flex-row items-center">
+    <SidebarMenu size={isMobile ? "default" : "flush"} className="flex-row items-center">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -337,8 +337,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-      ) : null}
-      {isOnUtilityPage ? null : (
+      ) : (
         <>
           <SidebarUtilityItem
             icon={<SettingsIcon />}
@@ -368,17 +367,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleUsageClick}
             />
           ) : null}
-          {!hiddenEntries.includes("automations") ? (
-            <SidebarUtilityItem
-              icon={<ClockIcon />}
-              label={gt`Automations`}
-              shortcut={automationsShortcut}
-              isActive={automationsActive}
-              render={<Link to="/automations" onClick={closeMobileSidebar} />}
-            />
-          ) : null}
         </>
       )}
+      {!hiddenEntries.includes("automations") ? (
+        <SidebarUtilityItem
+          icon={<ClockIcon />}
+          label={gt`Automations`}
+          shortcut={automationsShortcut}
+          isActive={automationsActive}
+          render={<Link to="/automations" onClick={closeMobileSidebar} />}
+        />
+      ) : null}
       <SidebarThreadUndoNotice />
       <SidebarHelpItem closeMobileSidebar={closeMobileSidebar} />
       <SidebarUpdatePill />
