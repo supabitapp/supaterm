@@ -39,6 +39,7 @@
     "lint:mobile": "node scripts/mobile-native-static-check.ts",
     "mobile:install": "node scripts/mobile-native-client.ts ensure",
     "mobile:audit": "node scripts/mobile-audit.ts",
+    "mobile:e2e": "node scripts/mobile-e2e.ts",
     "scenarios": "vp run --filter @supaterm/scripts scenarios",
     "scenarios:prove": "node scripts/prove-scenario.ts",
     "test": "vp run -r test",
