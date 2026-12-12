@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLatestReleaseLoader, fetchLatestRelease } from "./releases";
+import { createLatestReleaseLoader, fetchLatestRelease, getDownloadPlatform } from "./releases";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,27 @@ describe("createLatestReleaseLoader", () => {
     responses[0]!.resolve(new Response("", { status: 503 }));
 
     await expect(first).resolves.toBeUndefined();
+  });
+});
+
+describe("getDownloadPlatform", () => {
+  it.each([
+    ["Macintosh; Intel Mac OS X", 5, "iOS"],
+    ["iPhone; CPU iPhone OS like Mac OS X", 1, "iOS"],
+    ["Linux; Android 16", 5, "Android"],
+  ])("routes %s to the mobile store", (userAgent, maxTouchPoints, name) => {
+    expect(getDownloadPlatform({ userAgent, maxTouchPoints })).toMatchObject({
+      name,
+      store: expect.any(String),
+    });
+  });
+
+  it.each([
+    ["Macintosh; Intel Mac OS X", "installer.dmg"],
+    ["Windows NT 10.0; Win64", "x64.exe"],
+    ["X11; Linux x86_64", "x86_64.AppImage"],
+    ["X11; Linux aarch64", "arm64.AppImage"],
+  ])("selects a desktop installer for %s", (userAgent, suffix) => {
+    expect(getDownloadPlatform({ userAgent, maxTouchPoints: 0 })?.suffix).toBe(suffix);
   });
 });

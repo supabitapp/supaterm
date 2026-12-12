@@ -11,12 +11,14 @@ interface Props {
   title?: string;
   description?: string;
   pageClass?: string;
+  hideNav?: boolean;
 }
 
 const {
   title = "Supaterm",
   description = "Supaterm. Your Lumon Terminal Pro for coding agents.",
   pageClass,
+  hideNav = false,
 } = Astro.props;
 
 // Link unfurlers require a 1200x630 JPG/PNG at an absolute URL.
@@ -68,7 +70,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     <div class:list={["page", pageClass]}>
-      <nav class="nav">
+      {!hideNav && <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
             <span class="nav-brand-name">Supaterm</span>
@@ -88,12 +90,13 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
             </a>
           </div>
         </div>
-      </nav>
+      </nav>}
 
       <main class="main">
         <slot />
       </main>
 
+      <slot name="footer">
       <footer class="footer">
         <div class="footer-inner">
           <div class="footer-brand">
@@ -134,17 +137,16 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           </p>
         </div>
       </footer>
+      </slot>
     </div>
 
     <script>
       const nav = document.querySelector(".nav");
-      const onScroll = () => {
-        if (!nav) return;
-        if (window.scrollY > 12) nav.classList.add("is-scrolled");
-        else nav.classList.remove("is-scrolled");
-      };
-      window.addEventListener("scroll", onScroll, { passive: true });
-      onScroll();
+      if (nav) {
+        const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 12);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+      }
     </script>
   </body>
 </html>

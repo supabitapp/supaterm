@@ -1,3 +1,5 @@
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "./site";
+
 const REPO = "supabitapp/supaterm";
 
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
@@ -75,4 +77,30 @@ export function createLatestReleaseLoader() {
       if (load === latest) throw error;
     }
   };
+}
+
+export function getDownloadPlatform({
+  userAgent,
+  maxTouchPoints,
+}: Pick<Navigator, "userAgent" | "maxTouchPoints">) {
+  if (/Android/i.test(userAgent)) return { name: "Android", store: ANDROID_PLAY_STORE_URL };
+  if (/iPhone|iPad|iPod/i.test(userAgent) || (/Mac/i.test(userAgent) && maxTouchPoints > 1)) {
+    return { name: "iOS", store: IOS_APP_STORE_URL };
+  }
+  if (/Mac/i.test(userAgent)) {
+    return { name: "macOS", suffix: "installer.dmg", command: "brew install supaterm" };
+  }
+  if (/Win/i.test(userAgent)) {
+    return {
+      name: "Windows",
+      suffix: "x64.exe",
+      command: "irm https://supaterm.com/install.ps1 | iex",
+    };
+  }
+  if (/Linux/i.test(userAgent)) {
+    return {
+      name: "Linux",
+      suffix: /aarch64|arm64/i.test(userAgent) ? "arm64.AppImage" : "x86_64.AppImage",
+    };
+  }
 }
