@@ -222,15 +222,14 @@ const make = Effect.gen(function* () {
         }
         // VACUUM can renumber the rowids used by search. Finish rebuilding the index before honoring shutdown.
         yield* Effect.gen(function* () {
-          if (mode !== "resume-search") yield* sql`VACUUM`;
+          if (mode === "resume-search") {
+            // Record the one retry after locking, so even a process crash leaves the next start to doctor.
+            yield* fs.writeFileString(failure, "Rebuilding message search did not finish.");
+          } else {
+            yield* sql`VACUUM`;
+          }
           yield* onStep("rebuild-search");
-          yield* rebuildMessageSearch(sql).pipe(
-            Effect.tapError(() =>
-              mode === "resume-search"
-                ? fs.writeFileString(failure, "Rebuilding message search did not finish.")
-                : Effect.void,
-            ),
-          );
+          yield* rebuildMessageSearch(sql);
           yield* fs.remove(failure, { force: true });
         }).pipe(Effect.uninterruptible);
         yield* onStep("checkpoint");

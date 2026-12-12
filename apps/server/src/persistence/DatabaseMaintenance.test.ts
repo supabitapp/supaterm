@@ -299,12 +299,15 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         assert.equal(yield* fs.readFileString(failure), pending);
 
         statements.length = 0;
+        let markerDuringRetry = "";
         const quitDuringIndex: Statement.Transformer = (statement, _sql, fiber) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             const query = statement.compile()[0];
             statements.push(query);
-            if (query.includes("INSERT INTO orchestration_v2_message_search"))
+            if (query.includes("INSERT INTO orchestration_v2_message_search")) {
+              markerDuringRetry = yield* fs.readFileString(failure).pipe(Effect.orDie);
               fiber.interruptUnsafe();
+            }
             return statement;
           });
         const retry = yield* startup.pipe(
@@ -315,6 +318,14 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         yield* verify;
         assert.notInclude(statements, "VACUUM");
         assert.isFalse(yield* fs.exists(failure));
+
+        yield* fs.writeFileString(failure, markerDuringRetry);
+        statements.length = 0;
+        yield* startup.pipe(Effect.provideService(Statement.CurrentTransformer, record));
+        assert.isFalse(
+          statements.some((query) => query.includes("INSERT INTO orchestration_v2_message_search")),
+        );
+        assert.isTrue(yield* fs.exists(failure));
       }),
     );
 
