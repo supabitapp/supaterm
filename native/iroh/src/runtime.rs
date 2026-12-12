@@ -10,7 +10,9 @@ use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
     doorway::{self, Doorway},
-    node::{self, CLOSE_PROTOCOL, CLOSE_USED, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close},
+    node::{
+        self, CLOSE_PROTOCOL, CLOSE_USED, Dialer, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close,
+    },
     pair::{self, Offer},
     probe,
     protocol::{Command, Event, Ingress, JoinFailure, OfferOutcome, PROTOCOL_VERSION, RelayState},
@@ -118,7 +120,7 @@ impl Host {
 
 struct Runtime {
     emit: Emit,
-    client: Option<Endpoint>,
+    client: Option<Dialer>,
     host: Option<Host>,
     dials: HashMap<String, Doorway>,
     joins: HashMap<String, JoinHandle<()>>,
@@ -170,7 +172,7 @@ fn describe(command: &Command) -> (&'static str, Option<String>) {
 }
 
 impl Runtime {
-    fn client(&self) -> Result<&Endpoint, &'static str> {
+    fn client(&self) -> Result<&Dialer, &'static str> {
         self.client.as_ref().ok_or("not started")
     }
 
@@ -180,11 +182,11 @@ impl Runtime {
                 if self.client.is_some() {
                     return Err("already started".into());
                 }
-                let endpoint = node::bind_client(&Relays::parse(&relay_urls)?).await?;
+                let dialer = node::bind_client(&Relays::parse(&relay_urls)?).await?;
                 (self.emit)(Event::Ready {
-                    endpoint_id: endpoint.id().to_string(),
+                    endpoint_id: dialer.endpoint.id().to_string(),
                 });
-                self.client = Some(endpoint);
+                self.client = Some(dialer);
             }
             Command::HostStart {
                 secret_key,
@@ -208,15 +210,17 @@ impl Runtime {
                 direct_addrs,
                 port,
             } => {
-                let endpoint = self.client()?.clone();
-                let target = node::endpoint_addr(
-                    node::parse_endpoint_id(&endpoint_id)?,
-                    &Relays::parse(&relay_urls)?,
-                    &direct_addrs,
-                );
+                let dialer = self.client()?.clone();
+                let target = dialer
+                    .addr(
+                        node::parse_endpoint_id(&endpoint_id)?,
+                        &Relays::parse(&relay_urls)?,
+                        &direct_addrs,
+                    )
+                    .await;
                 let emit = self.emit.clone();
                 let dial = id.clone();
-                let doorway = doorway::open(endpoint, target, port, move |via| {
+                let doorway = doorway::open(dialer.endpoint, target, port, move |via| {
                     emit(Event::DialPath {
                         id: dial.clone(),
                         via,
@@ -248,12 +252,12 @@ impl Runtime {
                 words,
                 lookup_url,
             } => {
-                let endpoint = self.client()?.clone();
+                let dialer = self.client()?.clone();
                 let emit = self.emit.clone();
                 let join = id.clone();
                 self.joins.retain(|_, task| !task.is_finished());
                 let task = tokio::spawn(async move {
-                    emit(match pair::join(&endpoint, &words, &lookup_url).await {
+                    emit(match pair::join(&dialer, &words, &lookup_url).await {
                         Ok(payload) => Event::PairJoined { id: join, payload },
                         Err(reason) => Event::PairFailed { id: join, reason },
                     });
@@ -278,8 +282,8 @@ impl Runtime {
                 }
             }
             Command::NetworkChange => {
-                if let Some(endpoint) = &self.client {
-                    endpoint.network_change().await;
+                if let Some(dialer) = &self.client {
+                    dialer.endpoint.network_change().await;
                 }
                 if let Some(host) = &self.host {
                     host.endpoint.network_change().await;
@@ -347,8 +351,8 @@ impl Runtime {
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
-        if let Some(endpoint) = self.client.take() {
-            endpoint.close().await;
+        if let Some(dialer) = self.client.take() {
+            dialer.endpoint.close().await;
         }
     }
 }

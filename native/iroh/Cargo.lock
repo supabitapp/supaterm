@@ -3149,6 +3149,7 @@ dependencies = [
  "hmac",
  "iroh",
  "iroh-dns",
+ "iroh-relay",
  "jni 0.21.1",
  "ndk-context",
  "serde",

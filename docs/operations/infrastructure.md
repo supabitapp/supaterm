@@ -27,4 +27,5 @@ mise x pulumi@3.280.0 -- pulumi preview --stack prod
 - The instance is a 512 MB nano. dnf runs out of memory without the 1 GB swap file that `apply.sh` creates.
 - nftables limits each IPv4 address and each IPv6 /64 to 50 open connections across ports 80 and 443. The limit needs connection tracking, so only TCP 80 and 443 are tracked, in a table of 65,536 entries. A full table slows new relay connections and leaves SSH and UDP untouched.
 - dnf tracks the latest Amazon Linux 2023 release (`/etc/dnf/vars/releasever`), so dnf-automatic sees new security fixes. It applies them daily and never reboots. Reboot by hand when a kernel update needs it.
+- The relay admits any iroh client. Setting `access.shared_token` in `config.toml` to the clients' token limits it to Supaterm. Read [the relay token](../internals/remote.md#relay-hosts-answer-on-two-transports) first, because a build without the token loses the relay the moment it is set.
 - The relay keeps its Let's Encrypt certificate under `/var/lib/private/iroh-relay/certs`. Replacing the instance issues a new one, and Let's Encrypt allows five duplicates a week.
