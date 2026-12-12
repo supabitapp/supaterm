@@ -31,7 +31,7 @@ jobs:
           - platform: ios
             runner: macos-26
           - platform: android
-            runner: ubuntu-24.04
+            runner: depot-ubuntu-24.04-8
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -39,6 +39,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-mise
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 17
       - uses: ./.github/actions/setup-mobile-iroh
         with:
           platform: ${{ matrix.platform }}
