@@ -460,6 +460,7 @@ export interface ChatComposerHandle {
   }) => void;
   addTerminalContext: (selection: TerminalContextSelection) => void;
   getSendContext: () => {
+    dismissVoiceErrorAfterSend: () => void;
     answeringPendingUserInput: boolean;
     prompt: string;
     images: ComposerImageAttachment[];
@@ -2770,7 +2771,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
     setComposerSubmissionError(submission.validationMessage);
     if (!submission.didDispatch) return null;
-    speechInput.dismissErrorAfterSend();
     onTypingGuardSend();
     if (shouldBlurMobileComposerOnSubmit()) {
       blurMobileComposerAfterSend();
@@ -4376,6 +4376,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
     },
     getSendContext: () => ({
+      dismissVoiceErrorAfterSend: speechInput.dismissErrorAfterSend,
       answeringPendingUserInput: activePendingProgress !== null,
       shownPendingApprovalIds: pendingApprovals
         .map((approval) => approval.requestId)

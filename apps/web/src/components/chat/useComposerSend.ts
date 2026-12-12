@@ -574,9 +574,10 @@ export function useComposerSend(input: ComposerSendInput) {
         };
       }
       const started = await onSideChat(sideChatCommand.prompt, content);
+      if (!started) return;
+      sendCtx.dismissVoiceErrorAfterSend();
       // Clear only what was sent; the user may have edited the draft or left meanwhile.
       if (
-        started &&
         currentRouteThreadKeyRef.current === routeThreadKey &&
         promptRef.current === promptAtSend
       ) {
@@ -640,6 +641,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     const {
       images: sendContextImages,
+      dismissVoiceErrorAfterSend,
       files: composerFiles,
       terminalContexts: composerTerminalContexts,
       previewAnnotations: sendContextPreviewAnnotations,
@@ -1196,6 +1198,7 @@ export function useComposerSend(input: ComposerSendInput) {
           };
         }),
       );
+      dismissVoiceErrorAfterSend();
       if (isSkillReloadCommand(trimmed)) {
         void refreshProviders({
           environmentId,
