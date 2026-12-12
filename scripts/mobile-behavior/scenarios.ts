@@ -184,7 +184,11 @@ export const SCENARIOS = {
     ctx: ScenarioContext,
   ) {
     yield* openThread(ctx, ctx.fixtures.longThread);
-    const before = (yield* ctx.device.state).feed?.count ?? 0;
+    const firstPage = yield* ctx.device.waitFor(
+      "the first page",
+      (state) => (state.feed?.count ?? 0) > 0,
+    );
+    const before = firstPage.feed?.count ?? 0;
     const { height, threadX } = yield* geometry(ctx);
     for (let fling = 0; fling < 12; fling++)
       yield* ctx.device.swipe(threadX, Math.round(height * 0.35), Math.round(height * 0.8));

@@ -246,10 +246,10 @@ export async function runJourney(
     },
   );
 
-  const input = composer(thread)!;
+  const input = composer(settled)!;
   const swipeX = Math.round(input.rect!.x + input.rect!.width / 2);
-  const swipeTop = Math.round(thread.viewport.height * 0.25);
-  const swipeBottom = Math.round(Math.min(input.rect!.y - 30, thread.viewport.height * 0.7));
+  const swipeTop = Math.round(settled.viewport.height * 0.25);
+  const swipeBottom = Math.round(Math.min(input.rect!.y - 30, settled.viewport.height * 0.7));
   await device.agent([
     "swipe",
     String(swipeX),
@@ -329,6 +329,8 @@ export async function runJourney(
             viewport: list.viewport,
           },
           NodePath.join(directory, "back-lag.png"),
+          // UIKit's floating tab bar cross-fades in about two frames behind the list it returns with.
+          device.pose.platform === "ios" ? 3 : undefined,
         )
       : null;
     await capture(
@@ -351,13 +353,19 @@ export async function runJourney(
   );
   await capture("settings", settings);
 
-  for (const [name, label] of [
-    ["pull requests", /^(Pulls|Pull requests)$/],
-    ["usage", /^Usage$/],
+  // Every screen shows a "Pull requests" tab button; only the Pulls screen titles itself with it.
+  const isButton = (node: SnapshotNode) => /Button$/.test(node.type ?? "");
+  for (const [name, tab, shown] of [
+    [
+      "pull requests",
+      /^(Pulls|Pull requests)$/,
+      (node: SnapshotNode) => node.label === "Pull requests" && !isButton(node),
+    ],
+    ["usage", /^Usage$/, (node: SnapshotNode) => node.label === "Limits"],
   ] as const) {
-    await tap(findLabel(await device.snapshot(), label), `${name} tab`);
+    await tap(findLabel(await device.snapshot(), tab), `${name} tab`);
     await device.agent(["wait", "stable", "1000", "30000"]);
-    await capture(name, await device.snapshot());
+    await capture(name, await device.waitFor((snapshot) => snapshot.nodes.some(shown), name));
   }
 
   if (device.pose.form === "tablet" && !device.pose.fold) {

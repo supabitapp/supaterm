@@ -83,8 +83,7 @@ interface FrameProgress {
 }
 
 const chromeLags = (frame: FrameProgress) => frame.nav > 0.3 && frame.chrome < 0.4;
-// UIKit's floating tab bar cross-fades in about two frames behind the list it returns with.
-const LAG_FRAME_LIMIT = 3;
+const LAG_FRAME_LIMIT = 2;
 
 const progress = (origin: number, destination: number) =>
   origin + destination === 0 ? 0 : origin / (origin + destination);
@@ -98,6 +97,7 @@ export async function lagCheck(
     readonly viewport: { readonly width: number; readonly height: number };
   },
   evidence: string,
+  limit = LAG_FRAME_LIMIT,
 ): Promise<{ check: Check; frame?: string }> {
   if (!(await NodeFSP.stat(input.video).catch(() => null)))
     return { check: check(name, false, "the transition recording is missing") };
@@ -125,7 +125,7 @@ export async function lagCheck(
     };
     return chromeLags(frame) ? [index] : [];
   });
-  if (lagging.length < LAG_FRAME_LIMIT)
+  if (lagging.length < limit)
     return { check: check(name, true, `${lagging.length} lagging video frames`) };
   await run("ffmpeg", [
     "-v",

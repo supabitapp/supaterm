@@ -36,7 +36,7 @@ const command = Command.make(
     out: Flag.String("out").pipe(Flag.withDescription("Directory for results and run state.")),
     device: Flag.String("device").pipe(
       Flag.withDescription(
-        "Simulator UDID; leave out for a Simlock lease, whose gateway picks it.",
+        "Simulator UDID; leave out to use the one the device session is bound to.",
       ),
       Flag.withDefault(""),
     ),
@@ -103,6 +103,8 @@ const command = Command.make(
     if (unknown.length > 0)
       return yield* new DeviceError({ message: `Unknown case id(s): ${unknown.join(", ")}.` });
     if (selected.length === 0) return yield* new DeviceError({ message: "No cases match." });
+    if (flags.samples < 1)
+      return yield* new DeviceError({ message: "--samples must be at least 1." });
     const host = Option.getOrElse(flags.host, reachableHost);
     const startedAt = yield* Clock.currentTimeMillis;
 

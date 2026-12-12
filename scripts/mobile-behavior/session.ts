@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - owns Metro.
 /**
- * One device's run state, shared by mobile:behavior and mobile:metrics: an isolated server with a
+ * One device's run state for mobile:behavior: an isolated server with a
  * long settled thread, a Metro serving a checkout with the behavior probe, and the dev client opened
  * on it and paired with the server. Everything stops when the caller's scope closes.
  */

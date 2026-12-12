@@ -96,7 +96,8 @@ export class Device {
     );
   }
 
-  get udid() {
+  /** The simulator UDID or emulator serial. */
+  get deviceId() {
     return this.id;
   }
 

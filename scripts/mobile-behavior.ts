@@ -14,7 +14,7 @@ import { blockingResults, resultsFor, summarize, type SampleRow } from "./mobile
 import { prepareClient } from "./mobile-e2e/build.ts";
 import { Device, stopDeviceDaemon } from "./mobile-e2e/device.ts";
 import type { Pose } from "./mobile-e2e/poses.ts";
-import { REPO_ROOT } from "./mobile-e2e/process.ts";
+import { REPO_ROOT, setRunSignal } from "./mobile-e2e/process.ts";
 import { lanIpv4Address } from "./mobile-showcase.ts";
 
 /** The devices the behavior cases run on; each runs in parallel with its own server and Metro. */
@@ -38,6 +38,9 @@ type Target = (typeof TARGETS)[number];
 
 const log = (scope: string, message: string) => NodeProcess.stderr.write(`[${scope}] ${message}\n`);
 
+/** The per-device runs, which a cancelled run stops; `run()` stops everything else through its signal. */
+const children = new Set<NodeChildProcess.ChildProcess>();
+
 interface TargetRun {
   readonly target: Target;
   readonly directory: string;
@@ -50,6 +53,7 @@ async function runTarget(
   client: string,
   outputDirectory: string,
   passThrough: ReadonlyArray<string>,
+  signal: AbortSignal,
 ): Promise<TargetRun> {
   const directory = NodePath.join(outputDirectory, target.id);
   await NodeFSP.mkdir(directory, { recursive: true });
@@ -72,6 +76,7 @@ async function runTarget(
     log(target.id, "installing the dev client");
     await device.install(client);
     await device.prepare();
+    signal.throwIfAborted();
     log(target.id, "running the behavior cases");
     const child = NodeChildProcess.spawn(
       NodeProcess.execPath,
@@ -84,7 +89,7 @@ async function runTarget(
         "--pose",
         target.behaviorPose,
         "--device",
-        device.udid,
+        device.deviceId,
         "--device-config",
         NodePath.join(root, "agent-device.json"),
         "--device-session",
@@ -95,6 +100,7 @@ async function runTarget(
       ],
       { cwd: REPO_ROOT, env: device.env, stdio: ["ignore", "pipe", "pipe"] },
     );
+    children.add(child);
     const transcript = NodeFS.createWriteStream(NodePath.join(directory, "run.log"));
     // The scoreboard and any fatal error go to stdout, progress to stderr; the transcript keeps both.
     NodeReadline.createInterface({ input: child.stdout }).on("line", (line) =>
@@ -108,8 +114,9 @@ async function runTarget(
       child.on("close", (exit) => resolve(exit ?? 1)),
     );
     transcript.end();
-    const hasResults = NodeFS.existsSync(NodePath.join(directory, "results.jsonl"));
-    return hasResults || code === 0
+    // The child writes its summary only after every sample, so a crash midway counts as stopped.
+    const completed = NodeFS.existsSync(NodePath.join(directory, "summary.md"));
+    return completed
       ? { target, directory }
       : { target, directory, error: `the cases stopped (exit ${code}); see ${directory}/run.log` };
   } catch (error) {
@@ -132,7 +139,18 @@ async function main() {
   const selected = values("--device");
   const unknown = selected.filter((id) => !TARGETS.some((target) => target.id === id));
   if (unknown.length) throw new Error(`Unknown device ${unknown.join(", ")}. Run with --list.`);
-  const targets = TARGETS.filter((target) => selected.length === 0 || selected.includes(target.id));
+  const wanted = values("--case").flatMap((value) => value.split(",").map((id) => id.trim()));
+  // A device with no selected case for its pose would boot only to find nothing to run.
+  const runsACase = (target: Target) =>
+    CASES.some(
+      (testCase) =>
+        (wanted.length === 0 || wanted.includes(testCase.id)) &&
+        (testCase.poses?.includes(target.behaviorPose) ?? true),
+    );
+  const targets = TARGETS.filter(
+    (target) => (selected.length === 0 || selected.includes(target.id)) && runsACase(target),
+  );
+  if (targets.length === 0) throw new Error("No selected device runs the selected cases.");
   const passThrough = [
     ...values("--samples").flatMap((value) => ["--samples", value]),
     ...values("--case").flatMap((value) => ["--case", value]),
@@ -146,11 +164,22 @@ async function main() {
     NodePath.join(root, "agent-device.json"),
     JSON.stringify({ stateDir: NodePath.join(root, "agent-device") }),
   );
+  const interruption = new AbortController();
+  const interrupt = (signal: NodeJS.Signals) => {
+    log("behavior", `stopping on ${signal}`);
+    interruption.abort(new Error(`Interrupted by ${signal}`));
+    for (const child of children) child.kill("SIGTERM");
+  };
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
+  setRunSignal(interruption.signal);
   try {
     log("behavior", "preparing the ios dev client");
     const client = await prepareClient("ios", outputDirectory);
     const runs = await Promise.all(
-      targets.map((target) => runTarget(target, root, client, outputDirectory, passThrough)),
+      targets.map((target) =>
+        runTarget(target, root, client, outputDirectory, passThrough, interruption.signal),
+      ),
     );
 
     const rows = runs.flatMap((entry) => {
@@ -186,6 +215,7 @@ async function main() {
   } finally {
     await stopDeviceDaemon(root).catch(() => undefined);
     await NodeFSP.rm(root, { recursive: true, force: true });
+    if (interruption.signal.aborted) process.exitCode = 130;
   }
 }
 

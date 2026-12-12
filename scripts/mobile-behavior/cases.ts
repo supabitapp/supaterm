@@ -62,7 +62,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     id: "scroll-up-loads-earlier-history",
     area: "scroll",
     kind: "guard",
-    source: "#339",
+    source: "supaterm#339",
     experience:
       "Scrolling up a long thread stops at its first page instead of loading earlier turns.",
     scenario: "scrollToEarlierHistory",
