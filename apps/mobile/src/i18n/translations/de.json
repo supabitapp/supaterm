@@ -2512,6 +2512,16 @@
   "bbb06b41a032f146": "Laufende Subagenten",
   "62d0b7045746d0a3": "Zeit und Status",
   "064952735a6b1186": "Abstand",
+  "1e873c0ae926ec7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Terminal-Prozess läuft"],
+        "other": [["count"], " Terminal-Prozesse laufen"]
+      }
+    ]
+  ],
   "6af40c294f45bbbf": "Wird geschlossen…",
   "41ed2fd9385f46cb": "Warte, bis diese Frage ohne Antwort geschlossen wird.",
   "580ac29051b0a077": ["Schließt in ", ["time"]],

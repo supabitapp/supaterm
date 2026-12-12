@@ -2447,6 +2447,16 @@
   "bbb06b41a032f146": "Running subagents",
   "62d0b7045746d0a3": "Time and status",
   "064952735a6b1186": "Spacer",
+  "1e873c0ae926ec7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " terminal process running"],
+        "other": [["count"], " terminal processes running"]
+      }
+    ]
+  ],
   "6af40c294f45bbbf": "Closing…",
   "41ed2fd9385f46cb": "Waiting for this question to close without an answer.",
   "580ac29051b0a077": ["Closes in ", ["time"]],

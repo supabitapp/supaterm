@@ -40,6 +40,7 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
+import { terminalProcessLabel } from "@supaterm/client-runtime/thread-row-layout";
 import { resolveThreadRowShownStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   sortActiveThreadsByOrderKey,
@@ -316,6 +317,7 @@ export function threadListV2RowAccessibilityLabel(
     readonly timeLabel: string;
     readonly snoozeWakeLabel: string | undefined;
     readonly providerNameLabel: string | null;
+    readonly terminals: number;
     readonly hasUnsentDraft: boolean;
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
@@ -334,6 +336,7 @@ export function threadListV2RowAccessibilityLabel(
     input.title,
     meta,
     input.providerNameLabel,
+    input.terminals > 0 ? terminalProcessLabel(input.terminals, resolve) : null,
     input.hasUnsentDraft ? resolve(msg("unsent draft")) : null,
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
     input.regeneratingTitle ? resolve(msg("regenerating title")) : null,
