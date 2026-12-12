@@ -121,18 +121,20 @@ final class IrohPipe {
     previous.close()
   }
 
-  func resume() {
+  @discardableResult
+  func resume() -> Int? {
     lock.lock()
     if case .released = state { state = .idle }
     lock.unlock()
-    networkChanged()
+    return networkChanged()
   }
 
-  func networkChanged() {
+  @discardableResult
+  func networkChanged() -> Int? {
     lock.lock()
     defer { lock.unlock() }
-    guard let running else { return }
-    _ = supaterm_iroh_send(running.handle, Self.networkChange)
+    guard let running, supaterm_iroh_send(running.handle, Self.networkChange) else { return nil }
+    return running.session
   }
 
   private var running: Running? {

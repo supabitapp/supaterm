@@ -31,6 +31,7 @@ import {
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "./model.ts";
+import { RelayGateway } from "../relay/gateway.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { ConnectionPersistenceError } from "../platform/persistence.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
@@ -46,6 +47,7 @@ import {
   type ConnectionRouteKind,
   entryWithLabel,
   entryWithRoutes,
+  relayRouteIdentity,
   usableRoutes,
 } from "./routes.ts";
 
@@ -360,6 +362,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const connectivity = yield* Connectivity.Connectivity;
   const driver = yield* ConnectionDriver.ConnectionDriver;
+  const gateway = Option.getOrUndefined(yield* Effect.serviceOption(RelayGateway));
   const wakeups = yield* ConnectionWakeups.ConnectionWakeups;
   // The primary environment served this client or runs beside it on loopback,
   // so the device reporting offline (often wrongly) never parks it. The report
@@ -863,15 +866,14 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     return undefined;
   });
 
-  const leaseRouteKind = (lease: ConnectionDriver.EnvironmentConnectionLease) =>
+  const leaseRoute = (lease: ConnectionDriver.EnvironmentConnectionLease) =>
     currentRoutes.pipe(
-      Effect.map((routes) => {
-        const route = routes.find(
+      Effect.map((routes) =>
+        routes.find(
           (candidate) =>
             connectionRouteId(candidate.target) === connectionRouteId(lease.prepared.target),
-        );
-        return route === undefined ? undefined : connectionRouteKind(route);
-      }),
+        ),
+      ),
     );
 
   const isLongResume = (signal: ConnectedLeaseSignal) =>
@@ -919,6 +921,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     }
   };
 
+  const probeTrigger = (signal: ConnectedLeaseSignal) => {
+    if (signal._tag === "NetworkChanged") return "offline";
+    if (signal._tag !== "Wakeup") return signal._tag;
+    if (signal.reason !== "application-resumed") return signal.reason;
+    return signal.afterLongBackground ? "long-resume" : "short-resume";
+  };
+
   const isForegroundProbe = (next: ConnectedLeaseSignal) =>
     next._tag === "Wakeup" && next.reason === "application-active";
 
@@ -949,7 +958,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
     const hostAnswersWhileSilent = Effect.gen(function* () {
       // A radio still waking up or a stale pooled connection can fail one check.
-      while ((yield* driver.checkHost(lease.prepared)) !== "answered") {
+      for (;;) {
+        lease.session.diagnose?.({ type: "host-check" });
+        const result = yield* driver.checkHost(lease.prepared);
+        lease.session.diagnose?.({ type: "host-result", result });
+        if (result === "answered") break;
         yield* Effect.sleep(SILENT_SOCKET_RECHECK_EVERY);
       }
       if (!answersQuickly(routeKind) && !longResume) {
@@ -976,7 +989,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       Stream.runForEach(() => requestBetterRouteCheck(lease)),
       Effect.forkScoped,
     );
-    const routeKind = yield* leaseRouteKind(lease);
+    const route = yield* leaseRoute(lease);
+    const routeKind = route && connectionRouteKind(route);
+    const relay = route && lease.session.diagnose && relayRouteIdentity(route);
+    const via = () => (relay ? gateway?.path(relay)?.via : undefined);
     // Ends once a request sent before one check still has no frame after the
     // next, so an idle socket is never checked.
     const requestUnanswered = Effect.gen(function* () {
@@ -1016,6 +1032,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // A probe for an older signal can answer after the wake armed recovery.
       if (next._tag === "Wakeup" && next.reason === "system-resumed")
         yield* Ref.set(wakeRecoveryPending, true);
+      const diagnose = lease.session.diagnose;
+      const startProbe = () =>
+        diagnose?.({
+          type: "probe",
+          trigger: probeTrigger(next),
+          route: via(),
+          generation: lease.generation,
+          routeKind,
+          budgetMs: Duration.toMillis(plan.timeout),
+          checksHost: plan.checksHost,
+        });
+      startProbe();
       // Scoped to the attempt, so a monitor that ends the attempt does not wait
       // the second a dead socket takes to acknowledge the probe's interrupt.
       let probe = yield* Effect.forkScoped(lease.session.probe);
@@ -1076,6 +1104,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ]);
         if (probeEvent._tag === "ReplacementSettled") {
           if (probeEvent.connected) {
+            diagnose?.({ type: "finished", outcome: "replaced" });
             yield* stopSilentSocketCheck;
             replacementTakesOver = true;
             return true;
@@ -1095,6 +1124,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           continue;
         }
         if (probeEvent._tag === "SocketSilent") {
+          diagnose?.({ type: "finished", outcome: "silent" });
           // The host is reachable, so replace the socket at once, even while
           // the network reports offline.
           yield* stopSilentSocketCheck;
@@ -1102,9 +1132,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return true;
         }
         if (probeEvent._tag === "TimedOut") {
+          diagnose?.({ type: "finished", outcome: "timeout" });
           if (toleratesMiss) {
             toleratesMiss = false;
             yield* Fiber.interrupt(probe);
+            startProbe();
             probe = yield* Effect.forkScoped(lease.session.probe);
             deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(plan.timeout);
             continue;
@@ -1118,6 +1150,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           });
         }
         if (probeEvent._tag === "ProbeCompleted") {
+          diagnose?.({
+            type: "finished",
+            outcome: Exit.isSuccess(probeEvent.exit) ? "answered" : "failed",
+          });
           if (silentSocket) yield* Fiber.interrupt(silentSocket);
           if (Exit.isSuccess(probeEvent.exit)) {
             const resumeProbe = (yield* Ref.getAndSet(pendingProbe, "idle")) === "mobile-resume";
@@ -1130,10 +1166,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         }
         const endDuringProbe = yield* connectedLeaseEnd(probeEvent.signal, lease);
         if (endDuringProbe !== undefined) {
+          diagnose?.({ type: "finished", outcome: "interrupted" });
           yield* stopSilentSocketCheck;
           return endDuringProbe === "reset";
         }
         if ((yield* Ref.get(intent)).backgrounded) {
+          diagnose?.({ type: "finished", outcome: "background" });
           yield* stopProbe;
           yield* Ref.set(pendingProbe, "idle");
           yield* replacement.discard;
@@ -1157,9 +1195,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             if (silentSocket === undefined) yield* startSilentSocketCheck();
             else recheck = true;
           }
-          const signalDeadline =
-            (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(signalPlan.timeout);
+          const now = yield* Clock.monotonicTimeNanos;
+          const signalDeadline = now + Duration.toNanosUnsafe(signalPlan.timeout);
           if (signalDeadline < deadline) deadline = signalDeadline;
+          diagnose?.({
+            type: "escalation",
+            trigger: probeTrigger(probeEvent.signal),
+            route: via(),
+            generation: lease.generation,
+            routeKind,
+            budgetMs: Math.max(0, Number(deadline - now) / 1_000_000),
+            checksHost: signalPlan.checksHost,
+          });
         }
       }
     }
@@ -1470,7 +1517,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const connectedExit = yield* Effect.raceFirst(
       lease.session.closed,
       Effect.raceFirst(
-        monitorConnectedLease(connectedLease),
+        monitorConnectedLease(connectedLease).pipe(
+          Effect.onInterrupt(() =>
+            Effect.sync(() =>
+              lease.session.diagnose?.({ type: "finished", outcome: "interrupted" }),
+            ),
+          ),
+        ),
         awaitTransportMove(transportMove, (state) => state === "moved").pipe(Effect.as(false)),
       ),
     ).pipe(Effect.exit);

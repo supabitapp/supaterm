@@ -15,10 +15,15 @@ public final class SupatermIrohModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SupatermIroh")
-    Events("onEvent", "onExit")
+    Events("onEvent", "onExit", "onNetworkChange")
+    Constant("reportsNetworkChanges") { true }
     OnCreate {
       let pipe = self.pipe
-      self.pathMonitor.pathUpdateHandler = { _ in pipe.networkChanged() }
+      self.pathMonitor.pathUpdateHandler = { [weak self] _ in
+        if let session = pipe.networkChanged() {
+          self?.reportChange(session, source: "path")
+        }
+      }
       self.pathMonitor.start(queue: DispatchQueue(label: "com.supaterm.iroh.path"))
     }
     Function("start") { self.pipe.start() }
@@ -29,12 +34,20 @@ public final class SupatermIrohModule: Module {
     OnAppEntersBackground { self.beginGrace() }
     OnAppEntersForeground {
       self.endGrace()
-      self.pipe.resume()
+      if let session = self.pipe.resume() {
+        self.reportChange(session, source: "foreground")
+      }
     }
     OnDestroy {
       self.pathMonitor.cancel()
       self.release()
     }
+  }
+
+  private func reportChange(_ session: Int, source: String) {
+    sendEvent("onNetworkChange", [
+      "session": session, "source": source, "sentAtMs": Date().timeIntervalSince1970 * 1000,
+    ])
   }
 
   // iOS reclaims the sockets of a suspended app, and a loopback listener it reclaimed never

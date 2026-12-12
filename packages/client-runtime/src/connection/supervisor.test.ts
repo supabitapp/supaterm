@@ -187,6 +187,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   readonly checkHost?: (prepared: PreparedConnection) => Effect.Effect<ConnectionDriver.RouteCheck>;
   readonly preflight?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RoutePreflight>;
   readonly upgradeTransport?: (route: ConnectionRoute) => Effect.Effect<boolean>;
+  readonly diagnose?: RpcSession.RpcSession["diagnose"];
   readonly inboundFrames?: Effect.Effect<number>;
   readonly awaitingReply?: (attempt: number) => Effect.Effect<boolean>;
   readonly configChanges?: Stream.Stream<ServerConfig>;
@@ -254,6 +255,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
             opened: options?.opened?.(attempt) ?? Effect.void,
             ready: options?.ready?.(attempt) ?? Effect.void,
             probe: options?.probe?.(attempt) ?? Effect.void,
+            diagnose: options?.diagnose,
             inboundFrames: options?.inboundFrames ?? Effect.succeed(0),
             awaitingReply: options?.awaitingReply?.(attempt) ?? Effect.succeed(false),
             closed: Deferred.await(closed),
@@ -1576,6 +1578,7 @@ describe("EnvironmentSupervisor", () => {
   );
 
   const makeSilentSocketHarness = (options?: {
+    readonly diagnose?: RpcSession.RpcSession["diagnose"];
     readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
     readonly checkHost?: (check: number) => ConnectionDriver.RouteCheck;
     readonly awaitingReply?: (attempt: number) => boolean;
@@ -1583,6 +1586,7 @@ describe("EnvironmentSupervisor", () => {
     Effect.gen(function* () {
       const hostChecks = yield* Ref.make<ReadonlyArray<string>>([]);
       const harness = yield* makeHarness({
+        diagnose: options?.diagnose,
         probe: options?.probe ?? ((attempt) => (attempt === 1 ? Effect.never : Effect.void)),
         // The first socket is the silent one, so what was sent on it stays unanswered.
         awaitingReply: (attempt) =>
@@ -1816,7 +1820,10 @@ describe("EnvironmentSupervisor", () => {
 
   it.effect("checks the relay host when the network changes during a stalled probe", () =>
     Effect.gen(function* () {
-      const harness = yield* makeSilentSocketHarness();
+      const diagnostics: RpcSession.SocketDiagnostic[] = [];
+      const harness = yield* makeSilentSocketHarness({
+        diagnose: (event) => diagnostics.push(event),
+      });
       const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
         initiallyDesired: true,
       }).pipe(Effect.provide(harness.dependencies));
@@ -1833,6 +1840,20 @@ describe("EnvironmentSupervisor", () => {
         (state) => state.phase === "connected" && state.generation === 2,
       );
       expect(yield* Ref.get(harness.hostChecks)).toEqual(["BearerConnectionTarget"]);
+      expect(diagnostics).toMatchObject([
+        {
+          type: "probe",
+          trigger: "RequestUnanswered",
+          generation: 1,
+          routeKind: "relay",
+          checksHost: false,
+          budgetMs: 15000,
+        },
+        { type: "escalation", trigger: "network-changed", checksHost: true, budgetMs: 14000 },
+        { type: "host-check" },
+        { type: "host-result", result: "answered" },
+        { type: "finished", outcome: "silent" },
+      ]);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 

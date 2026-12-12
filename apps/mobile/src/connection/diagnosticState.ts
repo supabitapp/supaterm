@@ -4,7 +4,7 @@ import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shel
 import type { EnvironmentId } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { logDiagnostic } from "../lib/diagnosticLog";
+import { diagnosticEnvironment, logDiagnostic } from "../lib/diagnosticLog";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentShell } from "../state/shell";
 import { environmentCatalog } from "./catalog";
@@ -36,7 +36,7 @@ function connectionEvent({ phase, stage }: SupervisorConnectionState) {
 
 type SyncState = EnvironmentShellStatus | "failed";
 
-function trackEnvironment(environment: number) {
+function trackEnvironment(environment: number | undefined) {
   let previous: SupervisorConnectionState | undefined;
   let started: number | undefined;
   let previousSync: SyncState | undefined;
@@ -73,14 +73,13 @@ function trackEnvironment(environment: number) {
 }
 
 export function observeConnections() {
-  let nextId = 0;
   let trackers = new Map<EnvironmentId, ReturnType<typeof trackEnvironment>>();
   return appAtomRegistry.subscribe(
     connections,
     (entries) => {
       trackers = new Map(
         entries.map(({ id, state, sync }) => {
-          const track = trackers.get(id) ?? trackEnvironment(++nextId);
+          const track = trackers.get(id) ?? trackEnvironment(diagnosticEnvironment(id));
           track(state, sync);
           return [id, track];
         }),

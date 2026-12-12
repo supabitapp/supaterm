@@ -34,6 +34,14 @@ const events = {
   "socket.open": "debug",
   "socket.close": "info",
   "socket.error": "warn",
+  "socket.pingTimeout": "warn",
+  "probe.started": "debug",
+  "probe.escalated": "info",
+  "probe.finished": "info",
+  "probe.failed": "warn",
+  "iroh.started": "debug",
+  "iroh.networkChange": "info",
+  "iroh.exited": "info",
   "relay.path": "info",
   "rpc.slow": "warn",
   "rpc.completed": "trace",
@@ -67,7 +75,51 @@ const DiagnosticMethod = Schema.Literals([
 ]);
 export const isDiagnosticMethod = Schema.is(DiagnosticMethod);
 const numeric = Schema.optional(Schema.Finite);
+const ProbeTrigger = Schema.Literals([
+  "RequestUnanswered",
+  "offline",
+  "RetryRequested",
+  "short-resume",
+  "long-resume",
+  "network-changed",
+  "application-active",
+  "system-resumed",
+]);
+export const isProbeTrigger = Schema.is(ProbeTrigger);
 const DiagnosticFields = Schema.Struct({
+  socket: numeric,
+  source: Schema.optional(Schema.Literals(["path", "foreground"])),
+  dispatchMs: numeric,
+  transport: numeric,
+  hostTransport: numeric,
+  budgetMs: numeric,
+  idleMs: numeric,
+  pingAgeMs: numeric,
+  sentMs: numeric,
+  hostAnsweredMs: numeric,
+  serverTimeMs: numeric,
+  frames: numeric,
+  maxDispatchMs: numeric,
+  trigger: Schema.optional(ProbeTrigger),
+  routeKind: Schema.optional(
+    Schema.Literals(["loopback", "lan", "tailnet", "vpn", "public", "relay", "ssh"]),
+  ),
+  hostCheck: Schema.optional(
+    Schema.Literals(["skipped", "armed", "pending", "answered", "silent", "unchecked"]),
+  ),
+  outcome: Schema.optional(
+    Schema.Literals([
+      "answered",
+      "failed",
+      "timeout",
+      "silent",
+      "replaced",
+      "interrupted",
+      "background",
+      "closed",
+      "ping-timeout",
+    ]),
+  ),
   durationMs: numeric,
   build: numeric,
   code: numeric,
@@ -88,23 +140,40 @@ const DiagnosticFields = Schema.Struct({
   method: Schema.optional(DiagnosticMethod),
   threshold: Schema.optional(DiagnosticLevel),
 });
+export type DiagnosticFields = typeof DiagnosticFields.Type;
 const fieldChecks = Object.entries(DiagnosticFields.fields).map(
   ([key, schema]) => [key, Schema.is(schema)] as const,
 );
 
+const environments = new Map<string, number>();
+
+export function diagnosticEnvironment(id: string) {
+  if (!sink) return undefined;
+  const existing = environments.get(id);
+  if (existing !== undefined) return existing;
+  const ordinal = environments.size + 1;
+  environments.set(id, ordinal);
+  return ordinal;
+}
+
+let session: symbol | undefined;
 let sink: Logger | undefined;
 let threshold: DiagnosticLevel = "info";
 
 export function configureDiagnosticLog(logger: Logger | undefined, level: DiagnosticLevel) {
+  if (sink !== logger) {
+    environments.clear();
+    session = logger ? Symbol() : undefined;
+  }
   sink = logger;
   threshold = level;
 }
 
-export function loggingEnabled() {
-  return sink !== undefined;
+export function loggingSession() {
+  return session;
 }
 
-export function logDiagnostic(event: DiagnosticEvent, fields?: typeof DiagnosticFields.Type) {
+export function logDiagnostic(event: DiagnosticEvent, fields?: DiagnosticFields) {
   const level = events[event];
   if (!sink || levels[level] < levels[threshold]) return;
   if (!fields) {

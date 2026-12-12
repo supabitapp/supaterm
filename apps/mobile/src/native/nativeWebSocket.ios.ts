@@ -7,7 +7,12 @@ type EventType = "open" | "message" | "error" | "close";
 
 interface NativeEvents {
   readonly open: { readonly id: number };
-  readonly message: { readonly id: number; readonly text?: string; readonly data?: Uint8Array };
+  readonly message: {
+    readonly id: number;
+    readonly text?: string;
+    readonly data?: Uint8Array;
+    readonly receivedAtMs?: number;
+  };
   readonly error: { readonly id: number; readonly message: string };
   readonly close: {
     readonly id: number;
@@ -104,7 +109,11 @@ export class Connection implements Socket.WebSocketLike {
 
   handleMessage(event: NativeEvents["message"]): void {
     if (this.readyState !== Connection.OPEN) return;
-    this.#dispatch("message", { type: "message", data: event.text ?? event.data });
+    this.#dispatch("message", {
+      type: "message",
+      data: event.text ?? event.data,
+      receivedAtMs: event.receivedAtMs,
+    });
   }
 
   handleError(event: NativeEvents["error"]): void {
