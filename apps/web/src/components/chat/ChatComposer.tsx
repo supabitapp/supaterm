@@ -460,6 +460,7 @@ export interface ChatComposerHandle {
   }) => void;
   addTerminalContext: (selection: TerminalContextSelection) => void;
   getSendContext: () => {
+    dismissShownVoiceError: () => void;
     answeringPendingUserInput: boolean;
     prompt: string;
     images: ComposerImageAttachment[];
@@ -4375,6 +4376,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
     },
     getSendContext: () => ({
+      dismissShownVoiceError: speechInput.dismissShownError,
       answeringPendingUserInput: activePendingProgress !== null,
       shownPendingApprovalIds: pendingApprovals
         .map((approval) => approval.requestId)

@@ -381,6 +381,10 @@ export class VoiceInputSession {
     });
   }
 
+  dismissTransientError(shown: VoiceInputState): void {
+    this.controller.dismissTransientError(shown);
+  }
+
   cancel(): void {
     this.pendingSubmission = null;
     this.controller.cancel();

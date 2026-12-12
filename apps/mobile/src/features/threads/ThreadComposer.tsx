@@ -674,8 +674,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         sideChatCommand.prompt,
         carriesContent ? { attachments: draft.attachments, context: draft.context } : undefined,
       );
+      if (!sent) return;
+      voiceInput.dismissShownError();
       // The parent keeps its draft until the outbox holds the message; edits made since stay.
-      if (sent && sameComposerDraftContent(getComposerDraftSnapshot(composerDraftKey), draft)) {
+      if (sameComposerDraftContent(getComposerDraftSnapshot(composerDraftKey), draft)) {
         clearComposerDraftContent(composerDraftKey);
       }
       return;
@@ -700,7 +702,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const sent = await onSendMessage(followUp, stillSendable).finally(() => {
       inFlightThreadIdsRef.current.delete(threadKey);
     });
-    if (sent === null || !isSkillReloadCommand(draftAtSend.text) || !props.projectCwd) return;
+    if (sent === null) return;
+    voiceInput.dismissShownError();
+    if (!isSkillReloadCommand(draftAtSend.text) || !props.projectCwd) return;
     void refreshProviders({
       environmentId: props.environmentId,
       input: {
