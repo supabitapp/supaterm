@@ -27,12 +27,15 @@ mise x pulumi@3.280.0 -- pulumi preview --stack prod
 
 ## Adding or retiring a region
 
-When adding a region, include the [relays.json](../../apps/infra/relays.json) change and any required deployment permissions in the infrastructure PR. If the workflow cannot provision the instance, resolve that through review before deploying. Verify TLS and an iroh connection before adding its URL to [the client defaults](../../packages/contracts/src/relay.ts). Keep `iroh.supaterm.com` working for clients that know only that address.
+The workflow does not run `scripts/bootstrap.sh`. An operator with IAM permissions must run it from `apps/infra` on merged `main` to update the GitHub roles. The deploy role can request SSH certificates for every Lightsail instance in the allowed regions. Check what else runs there before expanding access.
 
-To retire a region, remove its URL from the client defaults first and allow time for older clients to migrate. Before deleting its entry from `relays.json`, merge a PR that removes Pulumi protection for that relay and grants the deploy role the required deletion permissions. Keep the region in the role until the removal deploy succeeds, then rerun `bootstrap.sh` with the narrowed permissions. Retain the public ports resource on replacement because deleting it closes every listed port, including SSH.
+To add a region, first merge a permissions PR that temporarily includes the new region in `bootstrap.sh` alongside the regions from `relays.json` and grants the deploy role `lightsail:CreateInstances` and `lightsail:AllocateStaticIp` in that region. Run `./scripts/bootstrap.sh` before merging the PR that adds the relay to `relays.json`. After the deploy, remove the temporary grants and region override through review and rerun the script. Verify TLS and an iroh connection before adding the URL to [the client defaults](../../packages/contracts/src/relay.ts). Keep `iroh.supaterm.com` working for older clients.
+
+To retire a region, remove its URL from the client defaults and allow time for older clients to migrate. Merge a PR that removes Pulumi protection for that relay and adds the required deletion permissions to `bootstrap.sh`. Run the script before merging the PR that removes the relay from `relays.json`. After the removal deploy succeeds, remove the temporary permissions through review and rerun the script to drop the region from both roles.
 
 ## The box
 
+- Retain the public ports resource on replacement because deleting it closes every listed port, including SSH.
 - The instance is a 512 MB nano. dnf runs out of memory without the 1 GB swap file that `apply.sh` creates.
 - nftables limits each IPv4 address and each IPv6 /64 to 50 open connections across ports 80 and 443. The limit needs connection tracking, so only TCP 80 and 443 are tracked, in a table of 65,536 entries. A full table slows new relay connections and leaves SSH and UDP untouched.
 - dnf tracks the latest Amazon Linux 2023 release (`/etc/dnf/vars/releasever`), so dnf-automatic sees new security fixes. It applies them daily and never reboots. Reboot by hand when a kernel update needs it.
