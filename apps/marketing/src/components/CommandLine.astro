@@ -12,7 +12,7 @@ const { command, class: className, ...rest } = Astro.props;
 
 <div class:list={["command-line", className]} {...rest}>
   <code class="command-text">{command}</code>
-  <button type="button" class="command-copy" data-command={command} aria-label="Copy command">
+  <button type="button" class="command-copy" data-command={command} aria-label={`Copy command: ${command}`}>
     <svg fill="currentColor" stroke="none" class="command-icon command-icon--copy" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Copy)}></svg>
     <svg fill="currentColor" stroke="none" class="command-icon command-icon--check" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Check)}></svg>
   </button>
@@ -32,6 +32,7 @@ const { command, class: className, ...rest } = Astro.props;
   }
 
   document.querySelectorAll<HTMLButtonElement>(".command-copy").forEach((button) => {
+    const label = button.ariaLabel;
     const line = button.closest(".command-line");
     const status = line?.querySelector(".command-status");
     button.addEventListener("click", async () => {
@@ -44,14 +45,14 @@ const { command, class: className, ...rest } = Astro.props;
         return;
       }
       button.dataset.copied = "";
-      button.setAttribute("aria-label", "Copied");
+      button.ariaLabel = "Copied";
       if (status) status.textContent = "Copied to clipboard";
       clearTimeout(timers.get(button));
       timers.set(
         button,
         window.setTimeout(() => {
           delete button.dataset.copied;
-          button.setAttribute("aria-label", "Copy command");
+          button.ariaLabel = label;
           if (status) status.textContent = "";
         }, COPIED_FOR_MS),
       );

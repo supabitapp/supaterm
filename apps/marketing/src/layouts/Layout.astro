@@ -4,6 +4,7 @@ import { getImage, Image } from "astro:assets";
 import appIcon from "../assets/icon.webp";
 import socialCard from "../assets/social-card.webp";
 import dmSansLatinUrl from "../assets/fonts/dm-sans-latin.woff2?url";
+import monoLatinUrl from "../assets/fonts/jetbrains-mono-latin.woff2?url";
 import "../styles/fonts.css";
 import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL } from "../lib/site";
 
@@ -55,7 +56,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="twitter:image:alt" content={socialImageAlt} />
     <link
       rel="preload"
-      href={dmSansLatinUrl}
+      href={pageClass === "manual" ? monoLatinUrl : dmSansLatinUrl}
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -68,83 +69,85 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     <div class:list={["page", pageClass]}>
-      <nav class="nav">
-        <div class="nav-inner">
-          <a href="/" class="nav-brand" aria-label="Supaterm home">
-            <span class="nav-brand-name">Supaterm</span>
-          </a>
-          <div class="nav-right">
-            <a class="nav-link" href="/docs">Docs</a>
-            <a class="nav-link" href="/download">Download</a>
-            <a
-              class="nav-stars"
-              href={GITHUB_REPOSITORY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Star Supaterm on GitHub"
-            >
-              <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(StarFilled)}></svg>
-              <span>GitHub</span>
+      <slot name="header">
+        <nav class="nav">
+          <div class="nav-inner">
+            <a href="/" class="nav-brand" aria-label="Supaterm home">
+              <span class="nav-brand-name">Supaterm</span>
             </a>
+            <div class="nav-right">
+              <a class="nav-link" href="/docs">Docs</a>
+              <a class="nav-link" href="/download">Download</a>
+              <a
+                class="nav-stars"
+                href={GITHUB_REPOSITORY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Star Supaterm on GitHub"
+              >
+                <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(StarFilled)}></svg>
+                <span>GitHub</span>
+              </a>
+            </div>
           </div>
-        </div>
-      </nav>
+        </nav>
+      </slot>
 
       <main class="main">
         <slot />
       </main>
 
-      <footer class="footer">
-        <div class="footer-inner">
-          <div class="footer-brand">
-            <Image
-              src={appIcon}
-              alt=""
-              width={20}
-              height={20}
-              densities={[1, 2, 3]}
-              format="webp"
-              quality={90}
-              loading="lazy"
-              decoding="async"
-            />
-            <span>
-              &copy; {new Date().getFullYear()} Supaterm Limited · Made in the United&nbsp;Kingdom&nbsp;<svg class="footer-flag" viewBox="0 0 60 30" role="img" aria-label="United Kingdom flag">
-                <clipPath id="footer-flag-clip"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z" /></clipPath>
-                <rect width="60" height="30" fill="#012169" />
-                <path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6" />
-                <path d="M0,0L60,30M60,0L0,30" clip-path="url(#footer-flag-clip)" stroke="#C8102E" stroke-width="4" />
-                <path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10" />
-                <path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6" />
-              </svg> · Icon&nbsp;by&nbsp;<a href={ICON_DESIGNER_URL} target="_blank" rel="noopener">Moby</a>
-            </span>
+      <slot name="footer">
+        <footer class="footer">
+          <div class="footer-inner">
+            <div class="footer-brand">
+              <Image
+                src={appIcon}
+                alt=""
+                width={20}
+                height={20}
+                densities={[1, 2, 3]}
+                format="webp"
+                quality={90}
+                loading="lazy"
+                decoding="async"
+              />
+              <span>
+                &copy; {new Date().getFullYear()} Supaterm Limited · Made in the United&nbsp;Kingdom&nbsp;<svg class="footer-flag" viewBox="0 0 60 30" role="img" aria-label="United Kingdom flag">
+                  <clipPath id="footer-flag-clip"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z" /></clipPath>
+                  <rect width="60" height="30" fill="#012169" />
+                  <path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6" />
+                  <path d="M0,0L60,30M60,0L0,30" clip-path="url(#footer-flag-clip)" stroke="#C8102E" stroke-width="4" />
+                  <path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10" />
+                  <path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6" />
+                </svg> · Icon&nbsp;by&nbsp;<a href={ICON_DESIGNER_URL} target="_blank" rel="noopener">Moby</a>
+              </span>
+            </div>
+            <div class="footer-links">
+              <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="/docs">Docs</a>
+              <a href="/download">Download</a>
+              <a href="/studio">Studio</a>
+              <a href="/terms-of-service">Terms</a>
+              <a href="/privacy-policy">Privacy</a>
+              <a href="/security-policy">Security</a>
+            </div>
+            <p class="footer-legal">
+              Apple, the Apple logo, and App Store are trademarks of Apple Inc., registered in the U.S. and
+              other countries. Google Play, the Google Play logo, and Android are trademarks of Google LLC.
+            </p>
           </div>
-          <div class="footer-links">
-            <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="/docs">Docs</a>
-            <a href="/download">Download</a>
-            <a href="/studio">Studio</a>
-            <a href="/terms-of-service">Terms</a>
-            <a href="/privacy-policy">Privacy</a>
-            <a href="/security-policy">Security</a>
-          </div>
-          <p class="footer-legal">
-            Apple, the Apple logo, and App Store are trademarks of Apple Inc., registered in the U.S. and
-            other countries. Google Play, the Google Play logo, and Android are trademarks of Google LLC.
-          </p>
-        </div>
-      </footer>
+        </footer>
+      </slot>
     </div>
 
     <script>
       const nav = document.querySelector(".nav");
-      const onScroll = () => {
-        if (!nav) return;
-        if (window.scrollY > 12) nav.classList.add("is-scrolled");
-        else nav.classList.remove("is-scrolled");
-      };
-      window.addEventListener("scroll", onScroll, { passive: true });
-      onScroll();
+      if (nav) {
+        const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 12);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+      }
     </script>
   </body>
 </html>
