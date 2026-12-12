@@ -12,7 +12,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT } from "gt-react";
@@ -49,7 +49,7 @@ export function LocalEnvironmentSetting() {
             : gt`Turned off. Agents only run in remote environments.`
         }
         control={
-          <Switch
+          <SettingsSwitch
             checked={enabled}
             disabled={isUpdating}
             onCheckedChange={() => setConfirmOpen(true)}

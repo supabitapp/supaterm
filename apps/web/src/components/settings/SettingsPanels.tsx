@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -10,7 +11,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "@supaterm/icons";
+import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
@@ -94,10 +95,9 @@ import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getChangedBrowserSettingLabels,
   getChangedTypographySettingLabels,
@@ -113,6 +113,7 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
+  useSettingsSearchTarget,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
@@ -289,49 +290,50 @@ function AboutVersionSection() {
   };
 
   const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-  const buttonTooltip = updateState ? getDesktopUpdateButtonTooltip(updateState, messages) : null;
   const buttonDisabled =
     action === "none"
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
-  const statusLabel: Record<string, string> = {
-    checking: gt`Checking…`,
-    downloading: gt`Downloading…`,
-    // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
-  };
   const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
+    action === "download" || updateState?.status === "downloading"
+      ? gt`Download`
+      : action === "install"
+        ? gt`Install`
+        : gt`Check for Updates`;
+  const disabledReason = updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages);
   const description =
-    action === "download" || action === "install"
-      ? gt`Update available.`
-      : (updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages) ?? null);
+    disabledReason ??
+    (!updateState || updateState.status === "idle"
+      ? null
+      : updateState.status === "checking"
+        ? gt`Checking…`
+        : getDesktopUpdateButtonTooltip(updateState, messages));
 
   return (
     <>
       <SettingsRow
         id={searchableSetting("app-version").id}
         title={<AboutVersionTitle />}
-        description={description}
+        description={
+          description ? (
+            <span id="app-update-status" className="tabular-nums wrap-anywhere">
+              {description}
+            </span>
+          ) : null
+        }
         managed={updatesDenial}
         control={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={buttonDisabled || isUpdateActionPending}
-                  onClick={handleButtonClick}
-                >
-                  {buttonLabel}
-                </Button>
-              }
-            />
-            {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
-          </Tooltip>
+          <Button
+            size="sm-multiline"
+            className="max-w-full"
+            variant="outline"
+            aria-describedby={description ? "app-update-status" : undefined}
+            disabled={buttonDisabled || isUpdateActionPending}
+            onClick={handleButtonClick}
+          >
+            {buttonLabel}
+          </Button>
         }
       />
       {hasDesktopBridge ? (
@@ -518,7 +520,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt`Diff layout`] : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-      ? [gt`Open subagents, pull requests, and changes panels proactively`]
+      ? [gt`Open panels automatically`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
@@ -754,7 +756,7 @@ export function GeneralSettingsPanel() {
           {...searchableSetting("in-app-notifications")}
           description={gt`Show toasts for other threads while Supaterm is focused.`}
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.inAppNotificationsEnabled}
               onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
               aria-label={gt`In-app notifications`}
@@ -787,15 +789,13 @@ export function GeneralSettingsPanel() {
                 if (option) updateSettings({ sidebarThreadGrouping: option.value });
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Thread grouping`}>
-                <SelectValue>
-                  {m(
-                    THREAD_GROUPING_OPTIONS.find(
-                      (option) => option.value === settings.sidebarThreadGrouping,
-                    )?.label ?? "",
-                  )}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Thread grouping`}>
+                {m(
+                  THREAD_GROUPING_OPTIONS.find(
+                    (option) => option.value === settings.sidebarThreadGrouping,
+                  )?.label ?? "",
+                )}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {THREAD_GROUPING_OPTIONS.map((option) => (
                   <SelectItem hideIndicator key={option.value} value={option.value}>
@@ -823,7 +823,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
               onCheckedChange={(checked) => {
                 if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
@@ -865,11 +865,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Project order`}>
-                <SelectValue>
-                  {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Project order`}>
+                {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {SidebarProjectSortOrder.literals.map((sortOrder) => (
                   <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
@@ -898,7 +896,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.confirmThreadUnpin}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadUnpin: Boolean(checked) })
@@ -924,7 +922,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.confirmThreadArchive}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadArchive: Boolean(checked) })
@@ -948,7 +946,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.confirmThreadDelete}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadDelete: Boolean(checked) })
@@ -975,7 +973,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.confirmTerminalClose}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmTerminalClose: Boolean(checked) })
@@ -1010,7 +1008,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.usageLimitsShowUsed}
               onCheckedChange={(checked) =>
                 updateSettings({ usageLimitsShowUsed: Boolean(checked) })
@@ -1043,13 +1041,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? gt`System default`
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Language`}>
+                {languageValue === SYSTEM_LANGUAGE
+                  ? gt`System default`
+                  : nativeLanguageName(languageValue)}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
                   {gt`System default`}
@@ -1086,9 +1082,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Timestamp format`}>
+                {m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="locale">
                   {m(TIMESTAMP_FORMAT_LABELS.locale)}
@@ -1148,7 +1144,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.composerRichTextEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ composerRichTextEnabled: Boolean(checked) })
@@ -1177,18 +1173,12 @@ export function ChatSettingsPanel() {
                 if (option) updateSettings({ sendShortcut: option.value });
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0 max-w-full"
-                aria-label={gt`Send shortcut`}
-              >
-                <SelectValue>
-                  {
-                    sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
-                      ?.label
-                  }
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Send shortcut`}>
+                {
+                  sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
+                    ?.label
+                }
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {sendShortcutOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
@@ -1216,7 +1206,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={resizeImageAttachments}
               onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
               aria-label={gt`Resize image attachments`}
@@ -1241,7 +1231,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.showSkillsInSlashMenu}
               onCheckedChange={(checked) =>
                 updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
@@ -1277,15 +1267,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Follow-up behavior`}
-              >
-                <SelectValue>
-                  {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Follow-up behavior`}>
+                {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="queue">
                   <T>Queue</T>
@@ -1330,15 +1314,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Open subagents and side chats in`}
-              >
-                <SelectValue>
-                  {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Open subagents and side chats in`}>
+                {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="panel">
                   <T>Side panel</T>
@@ -1400,11 +1378,9 @@ function ToolCallVisibilityRow() {
             if (isToolCallVisibility(value)) updateSettings({ toolCallVisibility: value });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Tool calls in chat`}>
-            <SelectValue>
-              {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
-            </SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Tool calls in chat`}>
+            {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ToolCallVisibility.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1460,15 +1436,9 @@ function ScreenReaderAnnouncementsRow() {
             }
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-48"
-            aria-label={gt`Screen reader announcements`}
-          >
-            <SelectValue>
-              {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
-            </SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Screen reader announcements`}>
+            {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ScreenReaderAnnouncements.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1506,7 +1476,7 @@ function ScreenReaderWindowTitleRow() {
         ) : null
       }
       control={
-        <Switch
+        <SettingsSwitch
           checked={settings.screenReaderWindowTitle}
           onCheckedChange={(checked) => updateSettings({ screenReaderWindowTitle: checked })}
           aria-label={gt`Screen reader window title`}
@@ -1536,15 +1506,15 @@ function DiffColorsSettingsRow() {
         ) : null
       }
       control={
-        <div className="w-full sm:w-40">
-          <Select
-            value={settings.diffColorScheme}
-            onValueChange={(value) => {
-              if (value === "red-green" || value === "blue-orange")
-                updateSettings({ diffColorScheme: value });
-            }}
-          >
-            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Diff colors`}>
+        <Select
+          value={settings.diffColorScheme}
+          onValueChange={(value) => {
+            if (value === "red-green" || value === "blue-orange")
+              updateSettings({ diffColorScheme: value });
+          }}
+        >
+          <SettingsSelectTrigger label={gt`Diff colors`}>
+            <span className="inline-flex items-center gap-2">
               <span
                 aria-hidden="true"
                 className={
@@ -1556,20 +1526,20 @@ function DiffColorsSettingsRow() {
                 <span className="size-2 rounded-full bg-diff-deletion" />
                 <span className="size-2 rounded-full bg-diff-addition" />
               </span>
-              <SelectValue>
+              <span>
                 {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              <SelectItem value="red-green">
-                <T>Red & green (default)</T>
-              </SelectItem>
-              <SelectItem value="blue-orange">
-                <T>Blue & orange</T>
-              </SelectItem>
-            </SelectPopup>
-          </Select>
-        </div>
+              </span>
+            </span>
+          </SettingsSelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            <SelectItem value="red-green">
+              <T>Red & green (default)</T>
+            </SelectItem>
+            <SelectItem value="blue-orange">
+              <T>Blue & orange</T>
+            </SelectItem>
+          </SelectPopup>
+        </Select>
       }
     />
   );
@@ -1601,7 +1571,7 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.diffIgnoreWhitespace}
               onCheckedChange={(checked) =>
                 updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
@@ -1625,7 +1595,7 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.diffFilesCollapsed}
               onCheckedChange={(checked) =>
                 updateSettings({ diffFilesCollapsed: Boolean(checked) })
@@ -1654,12 +1624,12 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.proactivePanelsEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
               }
-              aria-label={gt`Open subagents, pull requests, and changes panels proactively`}
+              aria-label={gt`Open panels automatically`}
             />
           }
         />
@@ -2262,7 +2232,7 @@ export function MaintenanceSettingsPanel() {
 
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
+      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`} hideTitle>
         <SettingsRow
           {...searchableSetting("diagnostics")}
           description={gt`Inspect processes, resource use, and logs.`}
@@ -2283,9 +2253,16 @@ export function MaintenanceSettingsPanel() {
   );
 }
 
+const LEGAL_LINK_CLASS_NAME =
+  "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
+
 export function AboutSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const privacy = searchableSetting("privacy-policy");
+  const licenses = searchableSetting("open-source-licenses");
+  const privacyRef = useSettingsSearchTarget<HTMLAnchorElement>(privacy.id);
+  const licensesRef = useSettingsSearchTarget<HTMLAnchorElement>(licenses.id);
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryPolicy = usePrimaryManagedPolicy();
@@ -2331,30 +2308,26 @@ export function AboutSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt`Legal`}>
-        <SettingsRow
-          {...searchableSetting("privacy-policy")}
-          control={
-            <Button
-              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View policy</T>
-            </Button>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("open-source-licenses")}
-          control={
-            <Button
-              render={<Link to="/settings/open-source-licenses" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View licenses</T>
-            </Button>
-          }
-        />
+        <a
+          ref={privacyRef}
+          id={privacy.id}
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noreferrer noopener"
+          className={LEGAL_LINK_CLASS_NAME}
+        >
+          {privacy.title}
+          <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+        <Link
+          ref={licensesRef}
+          id={licenses.id}
+          to="/settings/open-source-licenses"
+          className={LEGAL_LINK_CLASS_NAME}
+        >
+          {licenses.title}
+          <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
       </SettingsSection>
     </SettingsPageContainer>
   );

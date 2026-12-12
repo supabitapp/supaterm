@@ -39,5 +39,5 @@ Set defaults in **Settings → Diffs & pull requests**:
 - **Hide whitespace changes**: ignore whitespace-only edits.
 - **Collapse diff files**: start each file collapsed.
 - **Diff colors**: red and green, or blue and orange.
-- **Open subagents, pull requests, and changes panels proactively**: open active subagents and linked pull requests on their own, or **Changes** after edits to at least 3 files or 50 lines.
+- **Open panels automatically** opens active subagents and linked pull requests, or **Changes** after edits to at least 3 files or 50 lines.
 - **Open pull requests in Supaterm**: open pull request and commit links inside Supaterm instead of your browser.

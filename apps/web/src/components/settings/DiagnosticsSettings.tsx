@@ -12,6 +12,7 @@ import type {
 } from "@supaterm/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
+  CheckIcon,
   CopyIcon,
   FolderOpenIcon,
   TriangleAlertIcon,
@@ -34,6 +35,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
@@ -64,11 +66,6 @@ function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
   const relative = useRelativeTimeState(DateTime.formatIso(props.value));
   if (relative.status !== "relative") return null;
   return relative.suffix ? `${relative.value}\u00a0${relative.suffix}` : relative.value;
-}
-
-function shortenTraceId(traceId: string): string {
-  if (traceId.length <= 32) return traceId;
-  return `${traceId.slice(0, 18)}...${traceId.slice(-10)}`;
 }
 
 function isStaleProcessSignalMessage(message: string | undefined): boolean {
@@ -165,25 +162,21 @@ function TraceIdCell({ traceId }: { traceId: string }) {
   });
 
   return (
-    <div className="flex w-full min-w-0 max-w-full items-center gap-2">
+    <div className="-my-1 flex min-w-0 items-center gap-2 font-mono text-2xs">
       <SharedTooltipTrigger
-        render={
-          <span className="min-w-0 flex-1 truncate font-mono text-2xs">
-            {shortenTraceId(traceId)}
-          </span>
-        }
+        render={<MiddleTruncate className="flex-1" value={traceId} showTitle={false} />}
         label={traceId}
         variant="code"
       />
       <SharedTooltipTrigger
         render={
           <Button
-            size="icon-micro"
+            size="icon-xs"
             variant="ghost-muted"
             aria-label={copied ? gt`Copied trace ID` : gt`Copy trace ID`}
             onClick={() => copyToClipboard(traceId)}
           >
-            <CopyIcon className="size-3" />
+            {copied ? <CheckIcon /> : <CopyIcon />}
           </Button>
         }
         label={copied ? gt`Copied` : gt`Copy full trace ID`}
@@ -673,7 +666,7 @@ function DiagnosticsRefreshButton({
     <SharedTooltipTrigger
       render={
         <Button
-          size="icon-xs"
+          size="icon-sm"
           variant="ghost-muted"
           disabled={isPending}
           onClick={onClick}
@@ -950,17 +943,19 @@ function DiagnosticsSettingsBody() {
       <SettingsSection
         title={gt`Resource History`}
         headerAction={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <ResourceHistoryWindowSelector
               selectedWindowMs={resourceWindowMs}
               onSelect={setResourceWindowMs}
             />
-            <DiagnosticsLastChecked checkedAt={resourceData?.readAt ?? null} />
-            <DiagnosticsRefreshButton
-              isPending={isResourcePending}
-              label={gt`Refresh resource history`}
-              onClick={refreshResources}
-            />
+            <div className="flex items-center gap-1.5">
+              <DiagnosticsLastChecked checkedAt={resourceData?.readAt ?? null} />
+              <DiagnosticsRefreshButton
+                isPending={isResourcePending}
+                label={gt`Refresh resource history`}
+                onClick={refreshResources}
+              />
+            </div>
           </div>
         }
       >
@@ -1025,7 +1020,7 @@ function DiagnosticsSettingsBody() {
             <SharedTooltipTrigger
               render={
                 <Button
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="ghost-muted"
                   disabled={
                     !canOpenHostEditor ||
@@ -1116,7 +1111,7 @@ function DiagnosticsSettingsBody() {
           <DiagnosticsTable headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}>
             {data.latestFailures.map((failure) => (
               <tr key={`${failure.traceId}:${failure.spanId}`}>
-                <td className="px-4 py-3 align-top text-xs font-medium text-foreground first:sm:pl-5">
+                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {failure.name}
                 </td>
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
@@ -1146,7 +1141,7 @@ function DiagnosticsSettingsBody() {
           >
             {data.commonFailures.map((failure) => (
               <tr key={`${failure.name}:${failure.cause}`}>
-                <td className="px-4 py-3 align-top text-xs font-medium text-foreground first:sm:pl-5">
+                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {failure.name}
                 </td>
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
@@ -1174,12 +1169,12 @@ function DiagnosticsSettingsBody() {
         {data && data.slowestSpans.length > 0 ? (
           <DiagnosticsTable
             headers={[gt`Span`, gt`Duration`, gt`Ended`, gt`Trace`]}
-            minTableWidth="min-w-[900px]"
+            minTableWidth="min-w-[840px]"
             columnWidths={["w-[44%]", "w-[14%]", "w-[12%]", "w-[30%]"]}
           >
             {data.slowestSpans.map((span) => (
               <tr key={`${span.traceId}:${span.spanId}`}>
-                <td className="px-4 py-3 align-top text-xs font-medium text-foreground first:sm:pl-5">
+                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {span.name}
                 </td>
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
@@ -1208,7 +1203,7 @@ function DiagnosticsSettingsBody() {
             hideScrollbars
             className="w-full max-w-full"
           >
-            <table className="w-full min-w-[920px] table-fixed text-left text-xs">
+            <table className="w-full min-w-[840px] table-fixed text-left text-xs">
               <colgroup>
                 <col className="w-[11%]" />
                 <col className="w-[9%]" />
@@ -1249,8 +1244,8 @@ function DiagnosticsSettingsBody() {
                         {event.level}
                       </span>
                     </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="truncate font-medium text-foreground">{event.spanName}</div>
+                    <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere">
+                      {event.spanName}
                     </td>
                     <td className="px-4 py-3 align-top text-muted-foreground">
                       <ExpandableText
@@ -1283,7 +1278,7 @@ function DiagnosticsSettingsBody() {
           >
             {data.topSpansByCount.map((span) => (
               <tr key={span.name}>
-                <td className="px-4 py-3 align-top text-xs font-medium text-foreground first:sm:pl-5">
+                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {span.name}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">

@@ -16662,7 +16662,7 @@
   "82af8a0e0d14fc69": "URL de recherche personnalisée",
   "31d7676b713825e4": "Utilisez %s à l’emplacement des termes de recherche.",
   "a34a786b38317a5a": "Saisissez une URL http ou https contenant %s. En attendant, les recherches utilisent DuckDuckGo.",
-  "51715f2e9b58c5bf": "Un clic sur un lien de pull request l’ouvre dans Supaterm. Désactivez cette option pour ouvrir ces liens comme les autres, sur votre hébergeur git.",
+  "a38a43717429832a": "Si cette option est désactivée, les liens de pull requests s’ouvrent sur votre hébergeur Git.",
   "b313c6483a90e3a2": "l’ouverture des pull requests dans Supaterm",
   "8358e15c81958a72": "Ouvrir les pull requests dans Supaterm",
   "62017ef7b25bf4cd": "Paramètres des appareils non enregistrés dans tous les environnements",
@@ -16908,30 +16908,28 @@
   "d3866ead082d14e5": "Ajouter un raccourci clavier",
   "e56a8d51219efaa0": "Aucun raccourci clavier ne correspond à votre recherche.",
   "9d32746c0e493ffb": "Bêta",
-  "b5d010f1503a61cd": "Garde ensemble dans la barre latérale les fils liés de cette machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Chaque machine a son propre réglage. Tant qu'il est désactivé, ses fils gardent leurs groupes, mais rien ne les affiche.",
+  "cfa88dc8d476eccc": "Regroupez les fils de plusieurs projets et machines dans la barre latérale. Les agents des machines où cette option est activée peuvent consulter et modifier les groupes. La désactiver masque les groupes sans les supprimer.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
   "4d8fc9313e363b2d": "Ouvrez un fil dans sa propre fenêtre, depuis le menu de son titre ou par un clic droit.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
+  "a11364b9bfeff82d": "Alpha",
+  "efeecf1a7af9dd5a": "Aucune fonctionnalité expérimentale n’est disponible ici.",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
-  "da9db194207b7c4d": [
-    "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
-    " ",
+  "8a9138b7038c4bf7": [
+    "Ajoutez votre propre pool ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    ",",
-    " ",
-    "ajouté dans",
-    " ",
+    " dans ",
     {
       "t": "Link",
       "i": 2,
       "c": "Appareils"
     },
-    ". Une version alpha susceptible de changer ou de casser. Supaterm n’installe jamais Simlock."
+    " pour louer des simulateurs et des émulateurs. Cette fonction peut changer ou cesser de fonctionner. Supaterm n’installe jamais Simlock."
   ],
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
@@ -18127,9 +18125,7 @@
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
   "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
   "a2574f8f3909bcee": "Télécharger",
-  "4785cb44c3a35f8c": "À jour",
   "93a0de7f3ff8287b": "Rechercher des mises à jour",
-  "68898ceffcc969e0": "Mise à jour disponible.",
   "57c78e9c8d07f649": [
     ["policy"],
     " Les builds Nightly ne sont pas disponibles ; passez à Stable pour continuer à recevoir les mises à jour."
@@ -18169,6 +18165,7 @@
   "5b0e2687bc15a535": "Lignes de fil de la barre latérale",
   "fb920656e7f3dc28": "Replier les fichiers du diff",
   "705185649eb930eb": "Modifications d’espaces dans le diff",
+  "1a20aaf595567189": "Ouvrir les panneaux automatiquement",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
   "086390aaf8ac8864": "Afficher les skills dans le menu slash",
   "a8b9148b7c375981": "Zone de saisie en texte enrichi",
@@ -18324,8 +18321,6 @@
   "126a28a1ad4b2d57": "Connectez un environnement pour choisir son modèle de génération de texte.",
   "5fe5a45199fa9c07": "Aucun fournisseur de génération de texte disponible.",
   "99ceba64591c9257": "Voir les diagnostics",
-  "66647e8c8123a51f": "Voir la politique",
-  "6d59e1e516e53d17": "Voir les licences",
   "d797fbfe831c7e34": "Ouvrir tous les environnements",
   "5c66cf231d27b233": "Réglages appliqués à",
   "9918143fb25b59c9": "Sections des paramètres",
@@ -18336,7 +18331,7 @@
   "be82bbfef472ab44": "Aucun paramètre trouvé",
   "a32248116dc0aa48": "éléments de navigation",
   "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
-  "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
+  "c3c07784c9250dec": "Choisissez les liens de la barre latérale sur cet appareil. Les paramètres restent visibles.",
   "7d79f3ae32610465": [
     {
       "i": 1,
@@ -18473,7 +18468,6 @@
     ["environments"],
     ". Reconnectez-les et réinstallez pour les inclure."
   ],
-  "22ad08558ba7a378": "Installer les skills supaterm-commitee et supaterm-advisor.",
   "e5ff1b8fe8ba62ee": "Choix proposés dans chaque menu de report, du plus proche au plus lointain. Un jour de semaine désigne le prochain après aujourd’hui.",
   "0a362519678f230f": "les options de report",
   "66a753ad66627601": "Déjà passé aujourd’hui",
@@ -18612,7 +18606,6 @@
   ],
   "6eb9c6a93023568a": "Cette connexion ne peut pas modifier les paramètres de l’hôte.",
   "00d2c8feec6306fc": ["Afficher ou masquer les détails de ", ["label"]],
-  "bf07f3070ea72578": ["Disponibilité de ", ["label"]],
   "2d3f68dde4951abc": "Cet intervalle ne s’applique qu’à Git. La règle commune d’activité en arrière-plan décide toujours si les actualisations Git peuvent s’exécuter au déclenchement du minuteur. Les intervalles personnalisés apparaissent comme Avancé dans les paramètres de maintenance.",
   "6355ed67a5728afb": "l’intervalle de fetch",
   "77dbc1e05552d14c": "Réduire l’intervalle de fetch",
@@ -19334,7 +19327,7 @@
     " ; le fichier reste sur le disque"
   ],
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
-  "07eef13e9bd59a25": "Ajoutez des mots, séparés par des virgules",
+  "cb40a72a1fc14145": "p. ex. Ada, Lin",
   "79bd76f73cb78738": ["Ajouter un mot ou une expression au ", ["label"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Faute d’orthographe",
@@ -19644,7 +19637,6 @@
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
   "eb25c2618dd8a4f0": "bêta compacter compactage contexte fenêtre de contexte résumer pause codex claude pi",
   "cb6e8342b756a092": "bêta groupe fils liés barre latérale machines",
-  "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
   "87826b0c9c56666e": "masquer appels d’outils commandes modifications recherches journal de travail activité discussion silencieuse zen réponses finales uniquement",

@@ -42,7 +42,7 @@ import {
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
@@ -243,6 +243,7 @@ export function SavedBackendListRow({
     <EnvironmentRow
       kind={machineKind}
       label={displayLabel}
+      stackOnNarrow
       dimmed={!enabled}
       status={
         <Popover handle={statusPopover}>
@@ -350,7 +351,7 @@ export function SavedBackendListRow({
         </>
       }
     >
-      <div className="flex flex-col items-end gap-4 sm:flex-row sm:items-center sm:gap-1">
+      <div className="-me-2 flex min-w-0 flex-wrap items-center gap-1 @max-sm/env-row:-ms-2 @max-sm/env-row:flex-1">
         {unsupported &&
         environment.entry.serverUpdateRequired === true &&
         serverUpdateState.status !== "running" ? (
@@ -375,27 +376,24 @@ export function SavedBackendListRow({
             appearance="icon"
           />
         ) : null}
-        <div className="flex items-center gap-1">
-          <Button
-            size="micro"
-            variant="ghost-muted"
-            aria-expanded={permissionsOpen}
-            aria-controls={`remote-permissions-${environmentId}`}
-            onClick={() => setPermissionsOpen((open) => !open)}
-          >
-            <T>Permissions</T>
-            <ChevronRightIcon
-              aria-hidden
-              className={cn("size-3", permissionsOpen && "rotate-90")}
-            />
-          </Button>
+        <Button
+          size="compact"
+          variant="ghost-muted"
+          aria-expanded={permissionsOpen}
+          aria-controls={`remote-permissions-${environmentId}`}
+          onClick={() => setPermissionsOpen((open) => !open)}
+        >
+          <T>Permissions</T>
+          <ChevronRightIcon aria-hidden className={cn("size-3", permissionsOpen && "rotate-90")} />
+        </Button>
+        <div className="ms-auto flex items-center gap-1.5">
           <span className="group/pin inline-flex">
             <SharedTooltipTrigger
               render={
                 <Button
                   type="button"
                   variant="ghost-muted"
-                  size="icon-xs"
+                  size="icon-lg"
                   disabled={isRemoving}
                   aria-pressed={environment.pinned}
                   aria-label={
@@ -414,18 +412,17 @@ export function SavedBackendListRow({
             >
               {environment.pinned ? (
                 <>
-                  <PinIcon className="size-3.5 fill-current text-foreground group-hover/pin:hidden" />
-                  <PinOffIcon className="hidden size-3.5 group-hover/pin:block" />
+                  <PinIcon className="size-4 fill-current text-foreground group-hover/pin:hidden" />
+                  <PinOffIcon className="hidden size-4 group-hover/pin:block" />
                 </>
               ) : (
-                <PinIcon className="size-3.5 text-muted-foreground/55 group-hover/env-row:text-muted-foreground group-hover/pin:text-foreground" />
+                <PinIcon className="size-4 text-muted-foreground/70 group-hover/env-row:text-muted-foreground group-hover/pin:text-foreground" />
               )}
             </SharedTooltipTrigger>
           </span>
           <SharedTooltipTrigger
             render={
-              <Switch
-                size="sm"
+              <SettingsSwitch
                 checked={enabled}
                 disabled={isRemoving || blocked}
                 aria-label={
@@ -444,13 +441,13 @@ export function SavedBackendListRow({
                 <Button
                   type="button"
                   variant="ghost-muted"
-                  size="icon-xs"
+                  size="icon-lg"
                   disabled={isRemoving}
                   aria-label={gt`More actions for ${{ label: displayLabel }}`}
                 />
               }
             >
-              <EllipsisIcon className="size-3.5" />
+              <EllipsisIcon className="size-4" />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem onClick={() => setRenameOpen(true)}>

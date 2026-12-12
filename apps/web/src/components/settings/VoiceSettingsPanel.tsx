@@ -131,7 +131,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { MicrophoneOrderList } from "./MicrophoneOrderList";
@@ -430,14 +430,13 @@ function DictionaryEditor(props: {
   return (
     <>
       <div className="flex items-start gap-2">
-        {/* One line while empty, so a wrapped placeholder never makes the field taller than Add. */}
-        <div className="min-w-0 flex-1 [&_textarea]:placeholder-shown:whitespace-nowrap">
+        <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
             value={termDraft}
             rows={1}
             maxLength={5_100}
             disabled={disabled}
-            placeholder={gt`Add words, separated by commas`}
+            placeholder={gt`e.g. Ada, Lin`}
             aria-label={gt`Add a word or phrase to the ${{ label }}`}
             onChange={(event) => setTermDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -461,12 +460,14 @@ function DictionaryEditor(props: {
           {words.map(({ term, aliases }) => (
             <li
               key={term}
-              className="flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 pl-2 pr-0.5 text-xs"
+              className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 ps-2 pe-0.5 text-xs @min-[24rem]/settings-row:flex-nowrap"
             >
-              <span className="font-medium">{term}</span>
-              {aliases.length > 0 ? (
-                <span className="text-muted-foreground">← {aliases.join(", ")}</span>
-              ) : null}
+              <span className="min-w-0 flex-1 wrap-anywhere @min-[24rem]/settings-row:flex-initial">
+                <span className="font-medium">{term}</span>
+                {aliases.length > 0 ? (
+                  <span className="text-muted-foreground"> ← {aliases.join(", ")}</span>
+                ) : null}
+              </span>
               {aliasDraft?.term === term ? (
                 <Input
                   autoFocus
@@ -474,7 +475,7 @@ function DictionaryEditor(props: {
                   maxLength={50}
                   aria-label={gt`Alias for ${{ term }}`}
                   placeholder={gt`Misspelling`}
-                  className="ms-auto w-32"
+                  className="ms-auto order-last w-full shrink-0 @min-[24rem]/settings-row:order-none @min-[24rem]/settings-row:w-32"
                   onChange={(event) => setAliasDraft({ term, value: event.target.value })}
                   onBlur={() => setAliasDraft(null)}
                   onKeyDown={(event) => {
@@ -660,7 +661,7 @@ function CleanupModelRow() {
                 />
               </>
             ) : null}
-            <Switch
+            <SettingsSwitch
               checked={dedicated}
               disabled={!dedicated && !hasProvider}
               onCheckedChange={(checked) =>
@@ -888,7 +889,7 @@ function AdvancedSpeechSettings({
             : gt`This model doesn’t support native streaming.`
         }
         control={
-          <Switch
+          <SettingsSwitch
             aria-label={gt`Streaming transcription`}
             disabled={!supported.supportsStreaming}
             checked={settings.speechStreaming}
@@ -1819,7 +1820,7 @@ export function VoiceSettingsPanel() {
             title={gt`Translate to English`}
             description={gt`Speak any language and get English text.`}
             control={
-              <Switch
+              <SettingsSwitch
                 aria-label={gt`Translate to English`}
                 checked={settings.speechTranslateToEnglish}
                 onCheckedChange={(checked) =>
@@ -1840,7 +1841,7 @@ export function VoiceSettingsPanel() {
                 : gt`Skip silence and background noise before transcribing.`
           }
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Silence filtering`}
               disabled={destination.device || destination.cloudProvider === "openai"}
               checked={settings.speechSilenceFiltering}
@@ -1859,7 +1860,7 @@ export function VoiceSettingsPanel() {
               : gt`Drop “um” and “uh” from transcripts.`
           }
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Remove filler words`}
               disabled={destination.device}
               checked={settings.speechRemoveFillerWords}
@@ -1906,7 +1907,7 @@ export function VoiceSettingsPanel() {
           title={gt`Clean up transcripts`}
           description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Clean up transcripts`}
               checked={cleanupEnabled}
               onCheckedChange={chooseTranscriptCleanup}

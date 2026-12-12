@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Separator } from "../ui/separator";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -65,7 +65,6 @@ const ESTIMATED_ARCHIVED_ROW_PX = 41;
 // visible part of the settings scroller and otherwise keeps its last measured height.
 function ArchivedThreadChunk(props: {
   readonly rowCount: number;
-  readonly columnCount: number;
   readonly initiallyMounted: boolean;
   readonly renderRows: () => ReactNode;
 }) {
@@ -94,7 +93,7 @@ function ArchivedThreadChunk(props: {
         props.renderRows()
       ) : (
         <tr aria-hidden className="border-b">
-          <td colSpan={props.columnCount} style={{ height: view.rowHeight * rowCount }} />
+          <td style={{ height: view.rowHeight * rowCount }} />
         </tr>
       )}
     </tbody>
@@ -195,7 +194,6 @@ export function ArchivedThreadsPanel() {
   const visibleKeys = visibleRows.map((row) => row.key);
   const selectedRows = visibleRows.filter((row) => selection.keys.has(row.key));
   const allVisibleSelected = visibleRows.length > 0 && selectedRows.length === visibleRows.length;
-  const columnCount = 5 + (showProject ? 1 : 0) + (hasMultipleEnvironments ? 1 : 0);
 
   const unarchiveRows = async (targets: readonly ArchivedThreadRow[]) => {
     setPendingAction("unarchive");
@@ -292,7 +290,7 @@ export function ArchivedThreadsPanel() {
     return (
       <TableRow
         key={row.key}
-        className="group/row"
+        className="group/row @max-sm/archive:relative"
         data-state={selected ? "selected" : undefined}
         onMouseDown={(event) => {
           if (event.shiftKey) event.preventDefault();
@@ -331,11 +329,19 @@ export function ArchivedThreadsPanel() {
           </span>
         </TableCell>
         <TableCell>
-          <span className="block truncate text-sm text-foreground" dir={textDirection(row.title)}>
+          <SharedTooltipTrigger
+            label={row.title}
+            render={
+              <span
+                className="block truncate text-sm text-foreground @max-sm/archive:line-clamp-2 @max-sm/archive:whitespace-normal @max-sm/archive:wrap-anywhere"
+                dir={textDirection(row.title)}
+              />
+            }
+          >
             {row.title}
-          </span>
+          </SharedTooltipTrigger>
           {showProject || hasMultipleEnvironments ? (
-            <span className="block truncate text-muted-foreground sm:hidden">
+            <span className="block truncate text-muted-foreground @3xl/archive:hidden">
               {[
                 showProject ? row.projectTitle : null,
                 hasMultipleEnvironments ? row.environmentLabel : null,
@@ -346,7 +352,7 @@ export function ArchivedThreadsPanel() {
           ) : null}
         </TableCell>
         {showProject ? (
-          <TableCell className="hidden sm:table-cell">
+          <TableCell className="hidden @3xl/archive:table-cell">
             <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <ProjectFavicon project={row.project} />
               <span className="truncate" dir={textDirection(row.projectTitle)}>
@@ -356,22 +362,22 @@ export function ArchivedThreadsPanel() {
           </TableCell>
         ) : null}
         {hasMultipleEnvironments ? (
-          <TableCell className="hidden sm:table-cell">
+          <TableCell className="hidden @3xl/archive:table-cell">
             <span className="block truncate text-muted-foreground">{row.environmentLabel}</span>
           </TableCell>
         ) : null}
         <TableCell className="text-right">
-          <span className="tabular-nums text-muted-foreground">
+          <span className="block tabular-nums text-muted-foreground @max-sm/archive:mt-8 @max-sm/archive:whitespace-normal">
             <RelativeTime timestamp={row.archivedAt} />
           </span>
         </TableCell>
-        <TableCell className="hidden text-right sm:table-cell">
+        <TableCell className="hidden text-right @xl/archive:table-cell">
           <span className="tabular-nums text-muted-foreground">
             <RelativeTime timestamp={row.createdAt} />
           </span>
         </TableCell>
         <TableCell>
-          <span className="flex justify-end gap-0.5 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
+          <span className="-my-0.5 flex justify-end gap-1 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:gap-4 pointer-coarse:opacity-100 @max-sm/archive:absolute @max-sm/archive:end-2 @max-sm/archive:top-2 @max-sm/archive:opacity-100">
             <SharedTooltipTrigger
               render={
                 <Button
@@ -381,7 +387,7 @@ export function ArchivedThreadsPanel() {
                     event.stopPropagation();
                     void unarchiveRows([row]);
                   }}
-                  size="icon-xs"
+                  size="icon-sm"
                   type="button"
                   variant="ghost-muted"
                 >
@@ -399,7 +405,7 @@ export function ArchivedThreadsPanel() {
                     event.stopPropagation();
                     void deleteRows([row]);
                   }}
-                  size="icon-xs"
+                  size="icon-sm"
                   type="button"
                   variant="ghost-destructive"
                 >
@@ -470,18 +476,18 @@ export function ArchivedThreadsPanel() {
   }
 
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer className="@container/archive">
       <SettingsSection
         id={searchableSetting("archive").id}
         title={searchableSetting("archive").title}
         headerAction={
           <div className="flex items-center gap-3">
-            <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+            <span className="hidden text-xs tabular-nums text-muted-foreground @lg/archive:inline">
               {needle === ""
                 ? gt`${plural({ count: rows.length }, { one: part`${{ formatted: rows.length.toLocaleString() }} thread`, other: part`${{ formatted: rows.length.toLocaleString() }} threads` })}`
                 : gt`${{ visible: visibleRows.length.toLocaleString() }} of ${{ total: rows.length.toLocaleString() }}`}
             </span>
-            <InputGroup className="w-40 sm:w-52">
+            <InputGroup className="w-[100cqw] @sm/archive:w-40 @lg/archive:w-52">
               <InputGroupAddon>
                 <SearchIcon aria-hidden className="size-3" />
               </InputGroupAddon>
@@ -526,59 +532,51 @@ export function ArchivedThreadsPanel() {
                   <T context="table column">Thread</T>
                 </TableHead>
                 {showProject ? (
-                  <TableHead className="hidden w-40 sm:table-cell">
+                  <TableHead className="hidden w-40 @3xl/archive:table-cell">
                     <T context="table column">Project</T>
                   </TableHead>
                 ) : null}
                 {hasMultipleEnvironments ? (
-                  <TableHead className="hidden w-36 sm:table-cell">
+                  <TableHead className="hidden w-36 @3xl/archive:table-cell">
                     <T context="table column">Environment</T>
                   </TableHead>
                 ) : null}
-                <TableHead className="w-24 text-right">
+                <TableHead className="w-24 text-right @max-sm/archive:w-20">
                   <T context="table column, when the thread was archived">Archived</T>
                 </TableHead>
-                <TableHead className="hidden w-24 text-right sm:table-cell">
+                <TableHead className="hidden w-24 text-right @xl/archive:table-cell">
                   <T context="table column, when the thread was created">Created</T>
                 </TableHead>
-                <TableHead className="w-16">
+                <TableHead className="w-px @sm/archive:w-20 @sm/archive:pointer-coarse:w-24">
                   <span className="sr-only">
                     <T context="table column">Actions</T>
                   </span>
                 </TableHead>
               </TableRow>
             </TableHeader>
-            {visibleRows.length === 0 ? (
-              <TableBody>
-                <TableRow>
-                  <TableCell colSpan={columnCount} className="text-center">
-                    <span className="block py-6 text-muted-foreground">
-                      <T>
-                        No archived threads match “<Var>{query.trim()}</Var>”.
-                      </T>
-                    </span>
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            ) : (
-              Array.from(
-                { length: Math.ceil(visibleRows.length / ARCHIVED_ROW_CHUNK_SIZE) },
-                (_, chunkIndex) => {
-                  const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
-                  const chunk = visibleRows.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
-                  return (
-                    <ArchivedThreadChunk
-                      key={chunkIndex}
-                      rowCount={chunk.length}
-                      columnCount={columnCount}
-                      initiallyMounted={chunkIndex === 0}
-                      renderRows={() => chunk.map(renderRow)}
-                    />
-                  );
-                },
-              )
+            {Array.from(
+              { length: Math.ceil(visibleRows.length / ARCHIVED_ROW_CHUNK_SIZE) },
+              (_, chunkIndex) => {
+                const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
+                const chunk = visibleRows.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
+                return (
+                  <ArchivedThreadChunk
+                    key={chunkIndex}
+                    rowCount={chunk.length}
+                    initiallyMounted={chunkIndex === 0}
+                    renderRows={() => chunk.map(renderRow)}
+                  />
+                );
+              },
             )}
           </Table>
+          {visibleRows.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground wrap-anywhere">
+              <T>
+                No archived threads match “<Var>{query.trim()}</Var>”.
+              </T>
+            </p>
+          ) : null}
         </div>
       </SettingsSection>
       {selectedRows.length > 0 ? (

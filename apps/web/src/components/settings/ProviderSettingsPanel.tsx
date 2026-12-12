@@ -1093,19 +1093,17 @@ export function EnvironmentProviderSettings({
               chainVerticalScroll
               className="@min-[44rem]/providers:min-h-0 @min-[44rem]/providers:flex-1"
             >
-              <div className="divide-y divide-border/50">
-                {rows.map((row) => renderProviderInstance(row, "list"))}
-                {!readOnly ? (
-                  <button
-                    type="button"
-                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/25 hover:text-foreground focus-visible:bg-muted/25 focus-visible:text-foreground sm:px-4"
-                    onClick={() => setIsAddInstanceDialogOpen(true)}
-                  >
-                    <PlusIcon className="size-4 shrink-0" />
-                    <T>Add provider</T>
-                  </button>
-                ) : null}
-              </div>
+              {rows.map((row) => renderProviderInstance(row, "list"))}
+              {!readOnly ? (
+                <button
+                  type="button"
+                  className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-t border-border/50 px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-foreground/[0.04] hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+                  onClick={() => setIsAddInstanceDialogOpen(true)}
+                >
+                  <PlusIcon className="h-4 w-5 shrink-0" />
+                  <T>Add provider</T>
+                </button>
+              ) : null}
             </ScrollArea>
           </div>
 

@@ -213,7 +213,10 @@ export function FontFamilyPicker({
         void listRef.current?.scrollIndexIntoView?.({ index: eventDetails.index, animated: false });
       }}
     >
-      <ComboboxTrigger aria-label={ariaLabel} render={<SelectButton size="sm" />}>
+      <ComboboxTrigger
+        aria-label={ariaLabel}
+        render={<SelectButton size="comfortable" className="min-w-0" />}
+      >
         {fontFamilyLabel(selectedFamily.length === 0 ? defaultFamily : selectedFamily, messages)}
       </ComboboxTrigger>
       <ComboboxPopup align="end" className="flex w-72 flex-col">

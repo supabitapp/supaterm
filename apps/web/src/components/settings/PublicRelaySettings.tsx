@@ -10,7 +10,7 @@ import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-label
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { msg, useGT, useMessages } from "gt-react";
@@ -84,7 +84,7 @@ export function PublicRelaySettings({
       }
       managed={relayDenial ?? managedSettingDenial([policy], ["publicRelayEnabled"], m)}
       control={
-        <Switch
+        <SettingsSwitch
           aria-label={gt`Enable Encrypted Relay`}
           disabled={disabled}
           checked={enabled}

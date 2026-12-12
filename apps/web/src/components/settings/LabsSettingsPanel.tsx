@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
 import { threadPopoutsSupported } from "~/threadPopoutStore";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -18,74 +18,81 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const supported = (feature: "threadGroups" | "backgroundCompaction") =>
+  const supported = (feature: "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts") =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
     );
+  const showThreadGroups = supported("threadGroups");
+  const showBackgroundCompaction = supported("backgroundCompaction");
+  const showBeta = showThreadGroups || showBackgroundCompaction || threadPopoutsSupported;
+  const showAlpha = supported("simlockDeviceHosts");
   return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt`Beta`}>
-        {supported("threadGroups") ? (
-          <SettingsRow
-            serverScoped
-            {...searchableSetting("thread-groups")}
-            settingKeys={["threadGroupsEnabled"]}
-            description={gt`Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. While off, its threads keep their groups but nothing shows them.`}
-            control={
-              <ScopedSwitch
-                settingKeys={["threadGroupsEnabled"]}
-                checked={settings.threadGroupsEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ threadGroupsEnabled: Boolean(checked) })
-                }
-                aria-label={gt`Thread groups`}
-              />
-            }
-          />
-        ) : null}
-        {supported("backgroundCompaction") ? (
-          <SettingsRow
-            serverScoped
-            {...searchableSetting("background-compaction-beta")}
-            settingKeys={["backgroundCompactionEnabled"]}
-            description={m(backgroundCompactionDescription)}
-            control={
-              <ScopedSwitch
-                settingKeys={["backgroundCompactionEnabled"]}
-                checked={settings.backgroundCompactionEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
-                }
-                aria-label={gt`Background compaction`}
-              />
-            }
-          />
-        ) : null}
-        {threadPopoutsSupported ? (
-          <SettingsRow
-            {...searchableSetting("thread-popout-windows")}
-            devicePreference
-            description={gt`Open a thread in its own window, from its title or right-click menu.`}
-            control={
-              <Switch
-                checked={settings.threadPopoutWindowsEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
-                }
-                aria-label={gt`Thread pop-out windows`}
-              />
-            }
-          />
-        ) : null}
-        {connectedEnvironments.length > 0 &&
-        connectedEnvironments.every(
-          (environment) =>
-            environment.serverConfig?.environment.capabilities.simlockDeviceHosts === true,
-        ) ? (
+      {!showBeta && !showAlpha ? (
+        <p className="text-sm text-muted-foreground">{gt`No experimental features are available here.`}</p>
+      ) : null}
+      {showBeta ? (
+        <SettingsSection id="beta" title={gt`Beta`}>
+          {showThreadGroups ? (
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("thread-groups")}
+              settingKeys={["threadGroupsEnabled"]}
+              description={gt`Group sidebar threads across projects and machines. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
+              control={
+                <ScopedSwitch
+                  settingKeys={["threadGroupsEnabled"]}
+                  checked={settings.threadGroupsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ threadGroupsEnabled: Boolean(checked) })
+                  }
+                  aria-label={gt`Thread groups`}
+                />
+              }
+            />
+          ) : null}
+          {showBackgroundCompaction ? (
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("background-compaction-beta")}
+              settingKeys={["backgroundCompactionEnabled"]}
+              description={m(backgroundCompactionDescription)}
+              control={
+                <ScopedSwitch
+                  settingKeys={["backgroundCompactionEnabled"]}
+                  checked={settings.backgroundCompactionEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
+                  }
+                  aria-label={gt`Background compaction`}
+                />
+              }
+            />
+          ) : null}
+          {threadPopoutsSupported ? (
+            <SettingsRow
+              {...searchableSetting("thread-popout-windows")}
+              devicePreference
+              description={gt`Open a thread in its own window, from its title or right-click menu.`}
+              control={
+                <SettingsSwitch
+                  checked={settings.threadPopoutWindowsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
+                  }
+                  aria-label={gt`Thread pop-out windows`}
+                />
+              }
+            />
+          ) : null}
+        </SettingsSection>
+      ) : null}
+      {showAlpha ? (
+        <SettingsSection id="alpha" title={gt`Alpha`}>
           <SimlockHostsRow />
-        ) : null}
-      </SettingsSection>
+        </SettingsSection>
+      ) : null}
     </SettingsPageContainer>
   );
 }
@@ -94,15 +101,15 @@ function SimlockHostsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
+  const setting = searchableSetting("simlock-hosts");
   return (
     <SettingsRow
       serverScoped
-      {...searchableSetting("simlock-hosts")}
+      {...setting}
       settingKeys={["simlockDeviceHostsEnabled"]}
       description={
         <T>
-          Let the Device panel lease simulators and emulators from your own{" "}
+          Add your own{" "}
           <a
             href="https://incubator.callstack.com/simlock/"
             target="_blank"
@@ -111,11 +118,12 @@ function SimlockHostsRow() {
           >
             Simlock
           </a>{" "}
-          pool, added in{" "}
+          pool in{" "}
           <Link to="/settings/devices" className="underline underline-offset-2">
             Devices
-          </Link>
-          . An alpha that may change or break. Supaterm never installs Simlock.
+          </Link>{" "}
+          to lease simulators and emulators. This feature may change or break. Supaterm never
+          installs Simlock.
         </T>
       }
       control={
@@ -125,7 +133,7 @@ function SimlockHostsRow() {
           onCheckedChange={(checked) =>
             updateSettings({ simlockDeviceHostsEnabled: Boolean(checked) })
           }
-          aria-label={gt`Simlock device hosts`}
+          aria-label={setting.title}
         />
       }
     />

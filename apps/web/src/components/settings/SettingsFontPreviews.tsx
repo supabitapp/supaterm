@@ -41,7 +41,7 @@ export function PromptFontPreview() {
     setCursor(nextCursor);
   };
   return (
-    <div className="mt-1 mb-2 rounded-lg border border-border bg-background px-3 py-2">
+    <div className="my-2 rounded-lg border border-border bg-background px-3 py-2">
       <ComposerPromptEditor
         ariaLabel={gt`Prompt font preview`}
         editorRef={editorRef}
@@ -125,9 +125,9 @@ export function CodeFontPreview() {
   // An appearance switch keeps the previous theme's preview up while the new one renders.
   const [htmlByFile, setHtmlByFile] = useState(loadedHtml);
   if (loadedHtml !== null && loadedHtml !== htmlByFile) setHtmlByFile(loadedHtml);
-  if (htmlByFile === null) return <Skeleton shape="card" className="mt-1 mb-2 h-32" />;
+  if (htmlByFile === null) return <Skeleton shape="card" className="my-2 h-32" />;
   return (
-    <div className="mt-1 mb-2 space-y-2">
+    <div className="my-2 space-y-2 overflow-hidden rounded-lg border border-border">
       {htmlByFile.map((html) => (
         <StaticDiffHtml key={html} html={html} />
       ))}
@@ -250,7 +250,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
       ref={mountSurface}
       // The preview fits its transcript; wheel input belongs to the Settings page.
       onWheelCapture={(event) => event.stopPropagation()}
-      className="relative mt-1 mb-2 h-52 overflow-hidden rounded-lg border border-border"
+      className="relative my-2 h-52 overflow-hidden rounded-lg border border-border"
       aria-label={gt`Terminal font preview`}
     />
   );

@@ -1,3 +1,4 @@
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import {
   useScopedSettings,
@@ -392,7 +393,7 @@ export function BackgroundActivitySettingsRow() {
       id={searchableSetting("background-activity").id}
       title={
         <span className="inline-flex items-center gap-1.5">
-          {searchableSetting("background-activity").title}
+          <T>Shared policy</T>
           <PolicyTooltip>
             {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}
           </PolicyTooltip>
@@ -421,20 +422,11 @@ export function BackgroundActivitySettingsRow() {
               }
             }}
           >
-            <SelectTrigger
-              ref={profileTriggerRef}
-              size="sm"
-              className="w-full sm:w-40"
-              aria-label={gt`Background activity profile`}
-            >
-              <SelectValue>
-                {(value: BackgroundActivityProfileOption | null) =>
-                  value === null
-                    ? gt({ context: "settings differ between environments" })`Mixed`
-                    : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[value])
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger ref={profileTriggerRef} label={gt`Background activity profile`}>
+              {mixedBackgroundActivity
+                ? gt({ context: "settings differ between environments" })`Mixed`
+                : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[backgroundActivityProfileOption])}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem hideIndicator value="balanced">
                 {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.balanced)}

@@ -1,3 +1,4 @@
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -97,16 +98,8 @@ import {
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
-import {
-  Select,
-  SelectGroup,
-  SelectGroupLabel,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
-import { Switch } from "../ui/switch";
+import { Select, SelectGroup, SelectGroupLabel, SelectItem, SelectPopup } from "../ui/select";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   getClientSettings,
@@ -405,19 +398,15 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
         ) : null
       }
       control={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        <div className="flex w-full flex-col items-end gap-2 @min-[32rem]/settings-row:w-auto @min-[44rem]/settings-row:flex-row @min-[44rem]/settings-row:items-center @min-[44rem]/settings-row:gap-3">
           <Select
             value={viewportSelectValue(viewport)}
             onValueChange={selectViewport}
             disabled={disabled}
           >
-            <SelectTrigger
-              size="sm"
-              className="w-full min-w-0 sm:w-44"
-              aria-label={gt`Default browser viewport`}
-            >
-              <SelectValue>{m(viewportSelectLabel(viewport, m))}</SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Default browser viewport`}>
+              {m(viewportSelectLabel(viewport, m))}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem value={FILL_VALUE}>
                 <T>Fill panel</T>
@@ -444,7 +433,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
           </Select>
 
           {sized ? (
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex w-full min-w-0 items-center gap-1 @min-[32rem]/settings-row:w-auto">
               <NumberField
                 value={presentedSize.width}
                 min={PREVIEW_VIEWPORT_MIN_DIMENSION}
@@ -452,7 +441,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
                 disabled={disabled}
                 format={NO_GROUPING}
                 size="sm"
-                className="w-20"
+                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-20 @min-[32rem]/settings-row:flex-none"
                 onValueCommitted={(value) => commitDimension("width", value)}
               >
                 <NumberFieldGroup>
@@ -470,7 +459,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
                 disabled={disabled}
                 format={NO_GROUPING}
                 size="sm"
-                className="w-20"
+                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-20 @min-[32rem]/settings-row:flex-none"
                 onValueCommitted={(value) => commitDimension("height", value)}
               >
                 <NumberFieldGroup>
@@ -541,9 +530,9 @@ function BrowserZoomSetting({ disabled }: { readonly disabled: boolean }) {
             if (next !== undefined) updateSettings({ browserDefaultZoomFactor: next });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Default browser zoom`}>
-            <SelectValue>{zoomLabel(zoomFactor)}</SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Default browser zoom`}>
+            {zoomLabel(zoomFactor)}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {PREVIEW_ZOOM_LEVELS.map((level) => (
               <SelectItem hideIndicator key={level} value={String(level)}>
@@ -588,13 +577,9 @@ function BrowserAppearanceSetting({ disabled }: { readonly disabled: boolean }) 
             }
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-40"
-            aria-label={gt`Default browser appearance`}
-          >
-            <SelectValue>{m(APPEARANCE_LABELS[appearance])}</SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Default browser appearance`}>
+            {m(APPEARANCE_LABELS[appearance])}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {Object.entries(APPEARANCE_LABELS).map(([value, label]) => (
               <SelectItem hideIndicator key={value} value={value}>
@@ -678,13 +663,9 @@ function BrowserRecordingFrameRateSetting({ disabled }: { readonly disabled: boo
             }
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-40"
-            aria-label={gt`Browser recording frame rate`}
-          >
-            <SelectValue>{frameRate} fps</SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Browser recording frame rate`}>
+            {frameRate} fps
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {BROWSER_RECORDING_FRAME_RATES.map((rate) => (
               <SelectItem hideIndicator key={rate} value={String(rate)}>
@@ -733,9 +714,9 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
             }
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Open links in`}>
-            <SelectValue>{m(LINK_TARGET_LABELS[linkTarget])}</SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Open links in`}>
+            {m(LINK_TARGET_LABELS[linkTarget])}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {(Object.keys(LINK_TARGET_LABELS) as ReadonlyArray<BrowserLinkTarget>).map((target) => (
               <SelectItem hideIndicator key={target} value={target}>
@@ -796,9 +777,9 @@ function BrowserSearchEngineSetting() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Search engine`}>
-              <SelectValue>{m(SEARCH_ENGINE_LABELS[engine])}</SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Search engine`}>
+              {m(SEARCH_ENGINE_LABELS[engine])}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {BrowserSearchEngine.literals.map((literal) => (
                 <SelectItem hideIndicator key={literal} value={literal}>
@@ -813,17 +794,16 @@ function BrowserSearchEngineSetting() {
         <SettingsRow
           title={gt`Custom search URL`}
           devicePreference
-          description={gt`Use %s where the search terms go.`}
-          status={
+          description={
             isValidSearchUrlTemplate(customUrl)
-              ? undefined
+              ? gt`Use %s where the search terms go.`
               : gt`Enter an http or https URL containing %s. Searches use DuckDuckGo until then.`
           }
           control={
             <DraftInput
               nativeInput
               size="sm"
-              className="w-full sm:w-64"
+              className="w-full @min-[32rem]/settings-row:w-72"
               aria-label={gt`Custom search URL`}
               placeholder="https://example.com/search?q=%s"
               autoCapitalize="none"
@@ -848,7 +828,7 @@ export function PullRequestLinksOpenInAppSetting() {
   return (
     <SettingsRow
       {...searchableSetting("pull-request-links-open-in-app")}
-      description={gt`Clicking a pull request link opens it in Supaterm. Turn off to open pull request links like any other link, on your git host.`}
+      description={gt`When off, pull request links open on your Git host.`}
       resetAction={
         openInApp ? null : (
           <SettingResetButton
@@ -860,7 +840,7 @@ export function PullRequestLinksOpenInAppSetting() {
         )
       }
       control={
-        <Switch
+        <SettingsSwitch
           checked={openInApp}
           onCheckedChange={(checked) =>
             updateSettings({ pullRequestLinksOpenInApp: Boolean(checked) })
@@ -1197,13 +1177,9 @@ function BrowserAgentOpenTargetSetting() {
             }
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-40"
-            aria-label={gt`Show agent browsers and devices in`}
-          >
-            <SelectValue>{messages(AGENT_OPEN_TARGET_LABELS[openTarget])}</SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Show agent browsers and devices in`}>
+            {messages(AGENT_OPEN_TARGET_LABELS[openTarget])}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {(Object.keys(AGENT_OPEN_TARGET_LABELS) as ReadonlyArray<BrowserAgentOpenTarget>).map(
               (target) => (
@@ -1567,9 +1543,11 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                     onCommit={(next) => renameProfile(profile.id, next)}
                   />
                 )}
-                {isDefault ? (
+                {isDefault && listedProfiles.length > 1 ? (
                   <span className={cn("flex", profileWritesDisabled && "opacity-64")}>
-                    <Badge>{gt({ context: "default browser profile badge" })`Default`}</Badge>
+                    <Badge variant="secondary">{gt({
+                      context: "default browser profile badge",
+                    })`Default`}</Badge>
                   </span>
                 ) : null}
               </span>
@@ -1577,7 +1555,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 <MenuTrigger
                   render={
                     <Button
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="ghost-muted"
                       disabled={profileWritesDisabled || importInFlight}
                       aria-label={gt`${{ name: profile.name }} options`}

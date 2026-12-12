@@ -265,6 +265,9 @@ function SnoozePresetList(props: {
     formatTime,
     resolve: messages,
   });
+  const showMenuOrder =
+    props.presets.length === 0 ||
+    props.presets.some((preset, index) => snoozePresetId(preset) !== menuPresets[index]?.id);
   const repeatedLabels = new Set(
     menuPresets
       .map((preset) => preset.label)
@@ -276,7 +279,7 @@ function SnoozePresetList(props: {
 
   return (
     <div
-      className="flex flex-col gap-1.5 pt-3 pb-2"
+      className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2 pt-3 pb-2 @min-[40rem]/settings-row:grid-cols-[auto_minmax(0,1fr)_auto_auto] @min-[40rem]/settings-row:gap-y-0"
       onBlur={(event) => {
         const list = event.currentTarget;
         const next = event.relatedTarget;
@@ -296,39 +299,41 @@ function SnoozePresetList(props: {
             key={props.keys[index]}
             role="group"
             aria-label={gt`Snooze option ${{ number: index + 1 }}`}
-            className="flex flex-wrap items-center gap-2"
+            className="col-span-full grid grid-cols-subgrid items-center text-xs text-muted-foreground"
           >
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
-            <div className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-              {preview.tone === "menu" ? (
-                <span className="truncate">
-                  <span className="text-foreground">{preview.label}</span>
-                  <span className="ps-2 tabular-nums">{preview.when}</span>
+            {preview.tone === "menu" ? (
+              <>
+                <span className="truncate text-foreground @min-[40rem]/settings-row:text-end">
+                  {preview.label}
                 </span>
-              ) : (
-                <span className="truncate">{preview.text}</span>
-              )}
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label={gt`Remove snooze option ${{ number: index + 1 }}`}
-                onClick={() => props.onRemove(index)}
-              >
-                <XIcon />
-              </Button>
-            </div>
+                <span className="text-end tabular-nums">{preview.when}</span>
+              </>
+            ) : (
+              <span className="col-span-2 @min-[40rem]/settings-row:text-end">{preview.text}</span>
+            )}
+            <Button
+              variant="ghost-muted"
+              size="icon-xl"
+              aria-label={gt`Remove snooze option ${{ number: index + 1 }}`}
+              onClick={() => props.onRemove(index)}
+            >
+              <XIcon />
+            </Button>
           </div>
         );
       })}
-      <p className="text-xs text-muted-foreground">
-        {menuOrder.length === 0
-          ? gt`Menus offer only Custom…`
-          : gt`Menu now: ${{ options: menuOrder.join(" · ") }}`}
-      </p>
-      <div>
+      {showMenuOrder ? (
+        <p className="col-span-full text-xs text-muted-foreground">
+          {menuOrder.length === 0
+            ? gt`Menus offer only Custom…`
+            : gt`Menu now: ${{ options: menuOrder.join(" · ") }}`}
+        </p>
+      ) : null}
+      <div className="col-span-full flex flex-wrap items-center">
         <Button
           variant="ghost-muted"
-          size="compact"
+          size="sm-touch"
           // Not `disabled`: that drops focus, which the list would read as leaving it and sort.
           aria-disabled={props.presets.length >= MAX_SNOOZE_PRESETS || undefined}
           onClick={props.presets.length >= MAX_SNOOZE_PRESETS ? undefined : props.onAdd}
@@ -360,7 +365,7 @@ function SnoozePresetFields(props: {
   // misclick on "When" can be undone without retyping it.
   const [memory, setMemory] = useState<KindMemory>({ minutes: 60, time: "09:00" });
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="col-span-full grid min-w-0 items-center gap-2 @min-[26rem]/settings-row:grid-cols-[9rem_1fr] @min-[40rem]/settings-row:col-span-1">
       <Select
         value={when}
         items={Object.fromEntries(WHEN_VALUES.map((value) => [value, m(WHEN_LABELS[value])]))}
@@ -377,7 +382,7 @@ function SnoozePresetFields(props: {
           onChange(next);
         }}
       >
-        <SelectTrigger size="sm" className="w-32" aria-label={gt`When`}>
+        <SelectTrigger size="sm" className="min-w-0" aria-label={gt`When`}>
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
@@ -402,7 +407,7 @@ function SnoozePresetFields(props: {
             nativeInput
             size="sm"
             type="time"
-            className="w-32"
+            className="min-w-0 flex-1 @min-[26rem]/settings-row:max-w-36"
             aria-label={gt({ context: "time of day" })`Time`}
             value={preset.time}
             onChange={(event) => {
@@ -438,7 +443,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <NumberField
         size="sm"
-        className="w-32"
+        className="w-32 grow @min-[26rem]/settings-row:grow-0"
         min={1}
         max={maxAmount}
         step={1}
@@ -477,7 +482,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
       >
         <SelectTrigger
           size="sm"
-          className="w-28"
+          className="w-24 min-w-0 grow @min-[26rem]/settings-row:w-28 @min-[26rem]/settings-row:grow-0"
           aria-label={gt({ context: "unit of time" })`Unit`}
         >
           <SelectValue />

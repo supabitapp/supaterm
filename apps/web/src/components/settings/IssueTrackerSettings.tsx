@@ -10,7 +10,7 @@ import {
   issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { ChevronDownIcon, ExternalLinkIcon, PlusIcon, XIcon } from "@supaterm/icons";
+import { ExternalLinkIcon, PlusIcon, XIcon } from "@supaterm/icons";
 import { useState, type ElementType } from "react";
 import type {
   EnvironmentId,
@@ -26,7 +26,7 @@ import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { JiraIcon, LinearIcon } from "../Icons";
-import { cn } from "~/lib/utils";
+import { SettingsStatusRow } from "./SettingsStatusRow";
 
 import { Badge } from "../ui/badge";
 import { CheckboxMark } from "../ui/checkbox";
@@ -140,7 +140,6 @@ function TrackerRow({
     readonly adding: boolean;
     readonly text: string;
   } | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
   const fields = tracker.credential.fields ?? [];
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(tracker.fields ?? {});
 
@@ -185,132 +184,107 @@ function TrackerRow({
   const summary = issueTrackerSummary(tracker, bindings, messages);
 
   return (
-    <div className="first:rounded-t-xl last:rounded-b-xl transition-colors hover:bg-muted/20">
-      <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-              {Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
-                  usable ? "bg-success" : "bg-muted-foreground/35",
-                )}
+    <Collapsible>
+      <SettingsStatusRow
+        label={tracker.displayName}
+        icon={Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
+        dotClassName={usable ? "bg-success" : "bg-muted-foreground/35"}
+        summary={summary}
+        toggleLabel={gt`Toggle ${{ tracker: tracker.displayName }} details`}
+      >
+        {tracker.workspace ? (
+          <span className="truncate text-xs text-muted-foreground">{tracker.workspace}</span>
+        ) : null}
+        {tracker.connected && tracker.account === null ? (
+          <Badge variant="destructive" size="sm">
+            <T>Credential rejected</T>
+          </Badge>
+        ) : null}
+      </SettingsStatusRow>
+      {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
+      <CollapsibleContent keepMounted>
+        {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
+        <fieldset disabled={!canEdit || busy} className="contents">
+          <div className="pb-1 sm:ps-7">
+            <CredentialFieldRows
+              tracker={tracker}
+              inputId={inputId}
+              values={drafts}
+              onChange={setDrafts}
+            />
+            <SettingsRow
+              title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
+              description={
+                <>
+                  <T>Stored on the server.</T>
+                  {tracker.credential.helpUrl ? (
+                    <>
+                      {" "}
+                      <InlineButton
+                        render={
+                          <a
+                            href={tracker.credential.helpUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          />
+                        }
+                      >
+                        <T>Create one</T>
+                        <ExternalLinkIcon aria-hidden className="size-3" />
+                      </InlineButton>
+                    </>
+                  ) : null}
+                  {failure && !failure.adding ? (
+                    <span className="block text-destructive">{failure.text}</span>
+                  ) : null}
+                </>
+              }
+              control={
+                <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
+                  <TrackerTokenInput
+                    key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
+                    id={inputId}
+                    label={tracker.credential.label}
+                    environmentId={environmentId}
+                    configured={tracker.connected}
+                    saved={tracker.secretReference}
+                    onSave={(token) => submit(token)}
+                  />
+                  {tracker.connected ? (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost-destructive"
+                      onClick={() => void submit(null)}
+                      aria-label={gt`Disconnect ${{ tracker: tracker.displayName }}`}
+                    >
+                      <XIcon className="size-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+            {usable ? (
+              <ProjectBindings
+                environmentId={environmentId}
+                tracker={tracker}
+                bindings={bindings}
+                refreshing={refreshing}
+                refreshFailed={refreshFailed}
               />
-            </span>
-            <span className="truncate text-sm font-medium text-foreground">
-              {tracker.displayName}
-            </span>
-            {tracker.workspace ? (
-              <span className="truncate text-xs text-muted-foreground">{tracker.workspace}</span>
             ) : null}
-            {tracker.connected && tracker.account === null ? (
-              <Badge variant="destructive" size="sm">
-                <T>Credential rejected</T>
-              </Badge>
+            {canAddAccount ? (
+              <AddAccountRow
+                environmentId={environmentId}
+                tracker={tracker}
+                failure={failure?.adding ? failure.text : null}
+                onAdd={(token, values) => submit(token, values, true)}
+              />
             ) : null}
           </div>
-          <p className="text-xs leading-normal text-muted-foreground/80">{summary}</p>
-        </div>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          onClick={() => setIsExpanded((open) => !open)}
-          aria-expanded={isExpanded}
-          aria-label={gt`Toggle ${{ tracker: tracker.displayName }} details`}
-        >
-          <ChevronDownIcon
-            className={cn("size-3.5 transition-transform", isExpanded && "rotate-180")}
-          />
-        </Button>
-      </div>
-      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-        {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
-        <CollapsibleContent keepMounted>
-          {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
-          <fieldset disabled={!canEdit || busy} className="contents">
-            <div className="px-3 pb-4 pt-1 sm:px-4">
-              <CredentialFieldRows
-                tracker={tracker}
-                inputId={inputId}
-                values={drafts}
-                onChange={setDrafts}
-              />
-              <SettingsRow
-                title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
-                description={
-                  <>
-                    <T>Stored on the server.</T>
-                    {tracker.credential.helpUrl ? (
-                      <>
-                        {" "}
-                        <InlineButton
-                          render={
-                            <a
-                              href={tracker.credential.helpUrl}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                            />
-                          }
-                        >
-                          <T>Create one</T>
-                          <ExternalLinkIcon aria-hidden className="size-3" />
-                        </InlineButton>
-                      </>
-                    ) : null}
-                    {failure && !failure.adding ? (
-                      <span className="block text-destructive">{failure.text}</span>
-                    ) : null}
-                  </>
-                }
-                control={
-                  <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
-                    <TrackerTokenInput
-                      key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
-                      id={inputId}
-                      label={tracker.credential.label}
-                      environmentId={environmentId}
-                      configured={tracker.connected}
-                      saved={tracker.secretReference}
-                      onSave={(token) => submit(token)}
-                    />
-                    {tracker.connected ? (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost-destructive"
-                        onClick={() => void submit(null)}
-                        aria-label={gt`Disconnect ${{ tracker: tracker.displayName }}`}
-                      >
-                        <XIcon className="size-3.5" />
-                      </Button>
-                    ) : null}
-                  </div>
-                }
-              />
-              {usable ? (
-                <ProjectBindings
-                  environmentId={environmentId}
-                  tracker={tracker}
-                  bindings={bindings}
-                  refreshing={refreshing}
-                  refreshFailed={refreshFailed}
-                />
-              ) : null}
-              {canAddAccount ? (
-                <AddAccountRow
-                  environmentId={environmentId}
-                  tracker={tracker}
-                  failure={failure?.adding ? failure.text : null}
-                  onAdd={(token, values) => submit(token, values, true)}
-                />
-              ) : null}
-            </div>
-          </fieldset>
-        </CollapsibleContent>
-      </Collapsible>
-    </div>
+        </fieldset>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

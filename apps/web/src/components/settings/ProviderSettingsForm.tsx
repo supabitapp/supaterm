@@ -29,6 +29,7 @@ export type SettingsFormDefinition = Pick<ProviderClientDefinition, "settingsSch
   readonly driverKind?: ProviderClientDefinition["driverKind"];
 };
 import { SettingsRow } from "./settingsLayout";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { T, msg, useGT, useMessages, type Msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -774,7 +775,7 @@ function ProviderSettingsFieldRow({
       field.secret === true && readProviderConfigString(value, field.key).length > 0;
     const control =
       field.control === "switch" ? (
-        <Switch
+        <SettingsSwitch
           checked={readProviderConfigBoolean(value, field.key, field.defaultBooleanValue)}
           onCheckedChange={(checked) =>
             onChange(nextProviderConfigWithFieldValue(value, field, Boolean(checked)))

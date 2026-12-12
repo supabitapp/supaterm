@@ -101,28 +101,28 @@ function EnvironmentSecretProviders({
     dialog?.mode === "edit" && editingConfig !== undefined
       ? { id: dialog.id, config: editingConfig }
       : undefined;
+  const addProvider = !readOnly ? (
+    <Button size="sm" variant="outline" onClick={() => setDialog({ mode: "add" })}>
+      <PlusIcon aria-hidden />
+      <T>Add provider</T>
+    </Button>
+  ) : null;
   return (
     <>
       <SettingsSection
         {...searchableSetting("secret-providers")}
-        headerAction={
-          !readOnly ? (
-            <Button size="xs" variant="outline" onClick={() => setDialog({ mode: "add" })}>
-              <PlusIcon className="size-3" aria-hidden />
-              <T>Add provider</T>
-            </Button>
+        headerAction={entries.length > 0 ? addProvider : null}
+        description={
+          projectScoped ? (
+            <T>Environment-wide setting. Select an environment to change it.</T>
           ) : null
         }
       >
-        {projectScoped ? (
-          <p className="px-4 pt-3 text-xs text-muted-foreground">
-            <T>Environment-wide setting. Select an environment to change it.</T>
-          </p>
-        ) : null}
         {entries.length === 0 ? (
           <SettingsRow
             title={gt`No secret providers configured.`}
             description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
+            control={addProvider}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -134,25 +134,21 @@ function EnvironmentSecretProviders({
             return (
               <SettingsRow
                 key={id}
-                title={
-                  <span className="flex min-w-0 items-center gap-2">
-                    {kind ? (
-                      <VaultIcon className="size-4.5 shrink-0 text-foreground/80" aria-hidden />
-                    ) : null}
-                    <span className="min-w-0 wrap-anywhere">{config.label}</span>
-                  </span>
-                }
+                title={config.label}
                 description={
                   classified.kind === "one_password" && kind ? (
                     <span className="flex min-w-0 items-center gap-1">
+                      <VaultIcon className="size-3.5 shrink-0" aria-hidden />
                       <span className="shrink-0">{kind.name} ·</span>
-                      <RedactedSensitiveText
-                        value={classified.account}
-                        ariaLabel={gt`Toggle account visibility`}
-                        revealTooltip={gt`Click to reveal account`}
-                        hideTooltip={gt`Click to hide account`}
-                        className="max-w-full truncate"
-                      />
+                      <span className="-m-0.5 flex min-w-0 rounded-sm p-0.5 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring">
+                        <RedactedSensitiveText
+                          value={classified.account}
+                          ariaLabel={gt`Toggle account visibility`}
+                          revealTooltip={gt`Click to reveal account`}
+                          hideTooltip={gt`Click to hide account`}
+                          className="truncate focus-visible:outline-none"
+                        />
+                      </span>
                     </span>
                   ) : (
                     gt`Unsupported provider (${{ kind: config.kind }})`
@@ -160,10 +156,10 @@ function EnvironmentSecretProviders({
                 }
                 control={
                   !readOnly ? (
-                    <div className="flex items-center gap-1">
+                    <div className="ms-auto flex flex-wrap items-center justify-end gap-1">
                       {kind ? (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant="ghost"
                           onClick={() => setDialog({ mode: "edit", id })}
                         >
@@ -211,7 +207,7 @@ function RemoveSecretProviderButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="ghost-destructive" onClick={() => setOpen(true)}>
         <T>Remove</T>
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>

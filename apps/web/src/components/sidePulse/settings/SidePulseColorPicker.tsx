@@ -124,15 +124,10 @@ export function SidePulseColorPicker({
     >
       <PopoverTrigger
         render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={gt`Change ${{ label }}`}
-          >
+          <Button type="button" size="icon-xl" variant="ghost" aria-label={gt`Change ${{ label }}`}>
             <span
               aria-hidden
-              className="size-3.5 rounded-full"
+              className="size-5 rounded-full ring-1 ring-foreground/15"
               style={{ backgroundColor: color }}
             />
           </Button>

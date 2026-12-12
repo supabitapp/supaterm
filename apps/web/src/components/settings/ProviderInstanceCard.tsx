@@ -51,7 +51,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
@@ -256,8 +256,6 @@ type ProviderVersionAdvisory = NonNullable<
   ReturnType<typeof getProviderVersionAdvisoryPresentation>
 >;
 
-// The popover and the Status row both offer the same update action, so the
-// label, busy state and progress line live in one place.
 function ProviderVersionUpdateAction(props: {
   readonly advisory: ProviderVersionAdvisory;
   readonly isReinstall: boolean;
@@ -1225,7 +1223,7 @@ export function ProviderInstanceCard({
       <div
         data-slot="settings-row"
         className={cn(
-          "group relative flex min-h-18 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
+          "group relative flex min-h-13 items-center gap-3 px-3 py-1.5 transition-colors sm:px-4",
           selected
             ? "bg-foreground/[0.07] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : "hover:bg-foreground/[0.04]",
@@ -1233,8 +1231,10 @@ export function ProviderInstanceCard({
       >
         <div
           className={cn(
-            "pointer-events-none flex min-w-0 flex-1 items-start gap-3 rounded-md text-left transition-opacity",
-            !enabled && !selected && "opacity-60 group-hover:opacity-100",
+            "pointer-events-none flex min-w-0 flex-1 items-start gap-2 text-left transition-colors",
+            !enabled &&
+              !selected &&
+              "text-muted-foreground group-focus-within:text-foreground group-hover:text-foreground",
           )}
         >
           <button
@@ -1247,7 +1247,7 @@ export function ProviderInstanceCard({
           {titleIconNode}
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
+              <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{displayName}</span>
               {versionLabel ? (
                 <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
                   {versionLabel}
@@ -1255,7 +1255,13 @@ export function ProviderInstanceCard({
               ) : null}
               {versionAdvisoryNode}
             </span>
-            <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground">
+            <span
+              className={
+                enabled || updateProgress
+                  ? "mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground"
+                  : "sr-only"
+              }
+            >
               {statusDotNode && !updateProgress ? (
                 <span className="flex h-[1.45em] shrink-0 items-center">{statusDotNode}</span>
               ) : null}
@@ -1263,7 +1269,10 @@ export function ProviderInstanceCard({
                 <span
                   tabIndex={statusDiagnostic ? 0 : undefined}
                   aria-live="polite"
-                  className="pointer-events-auto line-clamp-2 [overflow-wrap:anywhere]"
+                  className={cn(
+                    "line-clamp-2 wrap-anywhere",
+                    statusDiagnostic && "pointer-events-auto relative",
+                  )}
                 >
                   {updateProgress ? (
                     gt`Updating · ${{ progress: updateProgress }}`
@@ -1278,7 +1287,7 @@ export function ProviderInstanceCard({
             </span>
           </span>
         </div>
-        <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1 *:pointer-events-auto">
+        <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1.5 *:pointer-events-auto">
           {projectOverride?.hasOverride ? (
             <span className="flex items-center">
               {projectOverride.valueMixed ? (
@@ -1303,7 +1312,7 @@ export function ProviderInstanceCard({
           ) : null}
           {/* The policy refuses switching it on; switching it off stays the user's call. */}
           <ManagedControl reason={managedReason ?? (enabled ? undefined : managedDriverReason)}>
-            <Switch
+            <SettingsSwitch
               checked={projectOverride?.mixed ? false : enabled}
               mixed={projectOverride?.mixed ?? false}
               disabled={readOnly || (projectOverride !== undefined && !canWriteSettings)}
@@ -1353,13 +1362,13 @@ export function ProviderInstanceCard({
     </div>
   );
 
-  // Provider status gets its own row instead of hanging under the name field.
   const statusContent = (
-    <>
+    <div className="ps-10 pe-3 pb-3 text-xs text-muted-foreground wrap-anywhere sm:ps-11 sm:pe-4">
+      <h3 className="sr-only">{gt`Status`}</h3>
       <ProviderStatusDiagnostic detail={statusDiagnostic}>
         <div
           tabIndex={statusDiagnostic ? 0 : undefined}
-          className="flex min-w-0 flex-wrap items-baseline gap-x-1.5"
+          className="flex min-w-0 flex-wrap items-center gap-x-1.5"
         >
           {editorStatusNode}
         </div>
@@ -1405,7 +1414,7 @@ export function ProviderInstanceCard({
           </Button>
         </div>
       ) : null}
-    </>
+    </div>
   );
 
   const runtimeFields = driverOption ? (
@@ -1437,13 +1446,18 @@ export function ProviderInstanceCard({
 
   return (
     <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
+      <SettingsSection
+        title={displayName}
+        icon={titleIconNode}
+        headerAction={editorHeaderAction}
+        className="space-y-0"
+      >
+        {statusContent}
         {managedReason !== undefined ? (
           <div className="px-3 py-2.5 sm:px-4">
             <ManagedNotice>{managedReason}</ManagedNotice>
           </div>
         ) : null}
-        <SettingsRow title={gt`Status`} status={statusContent} />
         <SettingsRow
           title={gt`Display name`}
           control={
@@ -1479,7 +1493,7 @@ export function ProviderInstanceCard({
             title={gt`Usage access`}
             description={<UsageAccessReads driver={instance.driver} />}
             control={
-              <Switch
+              <SettingsSwitch
                 checked={isProviderUsageAllowed(instance)}
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}

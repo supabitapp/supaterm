@@ -82,17 +82,19 @@ export function PullRequestRoutingSettings({
           m,
         ) ?? gt({ context: "pull request routing permission" })`Off`
       }
-    >
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+      expandedDescription={
         <T>
           Machines you trust here can read PR data through each other's source control access.
           Enable both machines. Read and act may use broader permissions than the machine that owns
           them. This applies only to this device.
         </T>
-      </p>
+      }
+    >
       {environments.map((environment) => (
         <EnvironmentRow
           key={environment.environmentId}
+          stackOnNarrow
+          className="gap-x-2 py-1 max-sm:pt-3"
           kind={resolveEnvironmentMachineKind(environment.serverConfig)}
           label={environment.label}
           status={thisMachineLabel(environment, m)}
@@ -122,11 +124,12 @@ export function PullRequestRoutingSettings({
             }}
           >
             <SelectTrigger
-              size="xs"
-              className="w-32"
+              variant="ghost"
+              size="comfortable"
+              className="-me-2 w-44 @max-sm/env-row:ms-3 @max-sm/env-row:flex-1"
               aria-label={gt`${{ environment: environment.label }} pull request routing`}
             >
-              <SelectValue />
+              <SelectValue className="ms-auto flex-initial @max-sm/env-row:ms-0" />
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {items.map(({ value, label }) => (

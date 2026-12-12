@@ -45,7 +45,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   SettingResetButton,
@@ -590,7 +590,7 @@ function ProjectDetail({
               <Input
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
-                className="w-full sm:w-64"
+                className="w-full @min-[32rem]/settings-row:w-64 @min-[46rem]/settings-row:w-88"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}
@@ -630,7 +630,7 @@ function ProjectDetail({
               ) : null
             }
             control={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <ProjectFavicon project={group} className="size-6" />
                 <Button
                   size="sm"
@@ -661,7 +661,7 @@ function ProjectDetail({
                 title={gt`Pin`}
                 description={gt`Pinned projects come first in project pickers.`}
                 control={
-                  <Switch
+                  <SettingsSwitch
                     checked={group.pinned}
                     disabled={isOrganizing}
                     onCheckedChange={(checked) =>
