@@ -1,0 +1,76 @@
+---
+import { Minus, Square, X } from "@supaterm/icons/nodes";
+import Icon from "./Icon.astro";
+
+interface Props {
+  title: string;
+  kind?: "window" | "dialog" | "page";
+}
+
+const { title, kind = "page" } = Astro.props;
+---
+
+<header class="title-bar" data-kind={kind}>
+  {kind === "window" ? (
+    <button type="button" data-minimize aria-label={`Minimize ${title}`}><Icon icon={Minus} size={16} /></button>
+  ) : kind === "dialog" ? (
+    <button type="button" data-close aria-label={`Close ${title}`}><Icon icon={X} size={16} /></button>
+  ) : (
+    <a href="/" aria-label="Back to desktop"><Icon icon={X} size={16} /></a>
+  )}
+  <span class="rails"></span>
+  <span>{title}</span>
+  <span class="rails"></span>
+  {kind === "window" ? (
+    <button type="button" data-expand aria-label={`Maximize ${title}`} aria-pressed="false"><Icon icon={Square} size={15} /></button>
+  ) : <span class="spacer"></span>}
+</header>
+
+<style>
+  .title-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: var(--ink);
+    padding: 6px 8px;
+    font: 600 14px/1.4 var(--font-mono);
+    text-shadow: 0 1px #fff;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .rails {
+    flex: 1;
+    height: 15px;
+    background: repeating-linear-gradient(#898d89 0 1px, #fcfdfa 1px 2px, transparent 2px 3px);
+  }
+
+  button, a, .spacer {
+    width: 21px;
+    height: 21px;
+    display: grid;
+    place-items: center;
+    position: relative;
+  }
+
+  button, a {
+    background: linear-gradient(135deg, #fff, #cacbc6);
+    border: 1px solid #313336;
+    box-shadow: inset 1px 1px white, inset -1px -1px #8f928b, 1px 1px white;
+  }
+
+  button::before, a::before { content: ""; position: absolute; inset: -6px; }
+  button:hover, a:hover { background: white; }
+  button:active, a:active, button[aria-pressed="true"] { box-shadow: var(--inset); }
+
+  @media (min-width: 861px) {
+    [data-kind="window"] { cursor: grab; touch-action: none; }
+    [data-kind="window"]:active { cursor: grabbing; }
+  }
+
+  @media (max-width: 860px) {
+    .title-bar { font-size: 12px; padding: 8px; }
+    button, a, .spacer { width: 24px; height: 24px; }
+    button::before, a::before { inset: -10px; }
+  }
+</style>

@@ -230,34 +230,21 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  .download-page[data-channel="nightly"] { --accent: #703489; --tab-color: #dfc2fa; }
 
   .download-head {
-    padding-block: clamp(52px, 7vw, 100px) 48px;
+    padding-block: clamp(32px, 4vw, 58px) 32px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
-  }
-
   h1 { width: 100%; }
 
   .channel-toggle {
     display: flex;
-    padding: 4px;
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    background: var(--bg);
+    gap: 5px;
   }
 
   .channel-toggle button {
@@ -266,16 +253,21 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: center;
     gap: 6px;
     padding: 7px 14px 7px 9px;
-    border-radius: 8px;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    box-shadow: var(--raised), 1px 2px var(--ink);
+    background: var(--silver);
     color: var(--fg-muted);
     font-weight: 500;
   }
 
-  .channel-toggle button:hover { color: var(--fg); }
+  .channel-toggle button:hover { background: white; }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--tab-color, #ffdf55);
+    color: var(--ink);
+    box-shadow: var(--inset);
+    transform: translateY(2px);
   }
 
   #changelog-link {
@@ -295,7 +287,7 @@ import { RELEASES_URL } from "../lib/releases";
     grid-template-columns: 30% minmax(0, 1fr);
     gap: 12px 24px;
     border-top: 1px solid var(--border);
-    padding-block: 36px;
+    padding-block: 27px;
   }
 
   .platform-section > :not(.platform-header) {
@@ -334,13 +326,15 @@ import { RELEASES_URL } from "../lib/releases";
     align-items: center;
     color: var(--accent);
     padding: 16px 20px;
-    border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    border: 1px solid var(--ink);
+    border-radius: 5px;
+    background: #e8e9e3;
+    box-shadow: var(--raised), 2px 2px var(--ink);
     transition: background-color 150ms ease-out;
   }
 
-  .download-card:hover { background: var(--border); }
-  .download-card:active { background: var(--border-strong); }
+  .download-card:hover { background: white; }
+  .download-card:active { box-shadow: var(--inset); transform: translate(2px, 2px); }
   .card-text { display: grid; gap: 2px; }
   .card-arch { color: var(--fg); font-weight: 500; }
   .card-format { color: var(--fg-dim); font-size: 14px; }
@@ -358,8 +352,7 @@ import { RELEASES_URL } from "../lib/releases";
   }
 
   @media (max-width: 760px) {
-    .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
+    .download-head { padding-block: 28px 12px; gap: 8px 16px; }
     h1 { margin-bottom: 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }

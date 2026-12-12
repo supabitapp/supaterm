@@ -1,8 +1,8 @@
 ---
-import { ArrowUpRight, Download } from "@supaterm/icons/nodes";
-import { getImage, Image } from "astro:assets";
+import { ArrowUpRight, Clock, ZapFilled } from "@supaterm/icons/nodes";
+import { getImage } from "astro:assets";
 import Icon from "../components/Icon.astro";
-import appIcon from "../assets/icon.webp";
+import TitleBar from "../components/TitleBar.astro";
 import socialCard from "../assets/social-card.webp";
 import dmSansLatinUrl from "../assets/fonts/dm-sans-latin.woff2?url";
 import "../styles/fonts.css";
@@ -10,11 +10,13 @@ import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL } from "../lib/site";
 
 interface Props {
   title?: string;
+  desktop?: boolean;
   description?: string;
 }
 
 const {
   title = "Supaterm",
+  desktop = false,
   description = "Run coding agents on your machine and pick up the same thread on desktop, web, or mobile. Supaterm is free and open source.",
 } = Astro.props;
 
@@ -35,7 +37,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090e27" />
+    <meta name="theme-color" content="#397c77" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content="website" />
@@ -68,32 +70,28 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <body>
     <div class="page">
       <a class="skip" href="#main">Skip to content</a>
-      <nav class="container nav" aria-label="Main">
-        <a href="/" class="brand" aria-label="Supaterm home">
-          <Image src={appIcon} alt="" width={46} height={46} densities={[1, 2, 3]} loading="eager" />
-          Supaterm
-        </a>
+      <nav class="nav" aria-label="Main">
+        <a href="/" class="brand" aria-label="Supaterm home"><Icon icon={ZapFilled} size={23} />Supaterm</a>
+        <a href="/download">Download</a>
         <a href="/docs">Docs</a>
-        <a class="studio-link" href="/studio">Studio</a>
+        <a href="/studio">Studio</a>
         <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
-          GitHub <Icon icon={ArrowUpRight} size={15} />
+          GitHub <Icon icon={ArrowUpRight} size={14} />
         </a>
-        <a href="/download" class="nav-download" aria-label="Download Supaterm">
-          <span>Download</span><Icon icon={Download} />
-        </a>
+        <div class="clock"><Icon icon={Clock} size={18} /><time></time></div>
       </nav>
 
-      <main id="main">
-        <slot />
-      </main>
+      {desktop ? <main id="main"><slot /></main> : (
+        <main id="main" class="sheet chrome">
+          <TitleBar title={title.split(/ [|·] /)[0] ?? "Supaterm"} />
+          <div class="paper"><slot /></div>
+        </main>
+      )}
 
-      <footer>
+      {!desktop && <footer>
         <div class="container footer-inner">
           <div class="credits">
-            <a class="brand" href="/">
-              <Image src={appIcon} alt="" width={46} height={46} densities={[1, 2]} />
-              Supaterm
-            </a>
+            <a class="brand" href="/"><Icon icon={ZapFilled} size={21} /> Supaterm</a>
             <p>&copy; {new Date().getFullYear()} Supaterm Limited</p>
             <p>Made in the United Kingdom · Icon by <a href={ICON_DESIGNER_URL}>Moby</a></p>
           </div>
@@ -114,67 +112,72 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
             other countries. Google Play, the Google Play logo, and Android are trademarks of Google LLC.
           </p>
         </div>
-      </footer>
+      </footer>}
     </div>
   </body>
 </html>
 
+<script>
+  const time = document.querySelector("time")!;
+  const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+  function tick() {
+    const now = new Date();
+    time.textContent = clock.format(now);
+    time.dateTime = now.toISOString();
+    window.setTimeout(tick, 60000 - now.getTime() % 60000);
+  }
+  tick();
+</script>
+
 <style is:global>
   :root {
-    color-scheme: dark;
-    --bg: #070a17;
-    --fg: #faf9f4;
-    --fg-muted: #c3c9dc;
-    --fg-dim: #a0a9c2;
-    --fg-faint: #8791ac;
-    --border: rgb(194 205 255 / 14%);
-    --border-strong: rgb(194 205 255 / 28%);
-    --accent: #ffeb78;
+    --desktop: #397c77;
+    --ink: #171e20;
+    --bg: #faf9f2;
+    --fg: var(--ink);
+    --fg-muted: #384747;
+    --fg-dim: #455553;
+    --fg-faint: #50625f;
+    --border: #c3c8c2;
+    --border-strong: #808984;
+    --accent: #06645e;
+    --silver: #d8d9d4;
+    --raised: inset 2px 2px #ffffffd9, inset -2px -2px #0004;
+    --inset: inset 1px 1px #0007, inset -1px -1px white;
     --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
-    --nav-height: 88px;
-    --gutter: clamp(20px, 7vw, 96px);
+    --nav-height: 46px;
+    --gutter: clamp(18px, 4vw, 60px);
   }
 
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
-
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
   body {
-    background: var(--bg);
+    background: var(--desktop) radial-gradient(#102b2a22 0.7px, transparent 1px) 0 0 / 4px 4px;
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     line-height: 1.5;
   }
 
-  a {
-    color: inherit;
-    text-decoration: none;
-    transition: color 150ms ease-out;
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  img, svg { display: block; max-width: 100%; }
+  h1, h2 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  .chrome {
+    background: var(--silver);
+    padding: 0 5px 5px;
+    border: 2px solid var(--ink);
+    border-radius: 7px;
+    box-shadow: var(--raised), 5px 6px 0 #10262199, 0 12px 25px #162f3026;
   }
 
-  button {
-    font: inherit;
-    cursor: pointer;
-    border: 0;
-    background: none;
-    color: inherit;
-  }
-
-  img, svg {
-    display: block;
-    max-width: 100%;
-  }
-
-  h1, h2 {
-    text-wrap: balance;
-  }
-
-  p {
-    text-wrap: pretty;
+  .paper {
+    background: var(--bg);
+    border: 1px solid var(--ink);
+    box-shadow: -1px -1px #8e938f, 1px 1px white;
   }
 
   .eyebrow {
@@ -183,24 +186,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     text-transform: uppercase;
     color: var(--accent);
   }
-
-  .display {
-    font-weight: 600;
-    letter-spacing: -0.035em;
-    line-height: 1.06;
-  }
-
-  .page-title {
-    font-size: clamp(42px, 6vw, 76px);
-    line-height: 1.06;
-    font-weight: 600;
-    letter-spacing: -0.035em;
-  }
-
-  .container {
-    width: min(1120px, 100% - 2 * var(--gutter));
-    margin-inline: auto;
-  }
+  .display, .page-title { font-weight: 600; letter-spacing: -0.035em; line-height: 1.06; }
+  .page-title { font-size: clamp(36px, 5vw, 61px); }
+  .container { width: min(1120px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 
   .btn {
     display: inline-flex;
@@ -211,36 +199,20 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     font-weight: 600;
     font-size: 14px;
     padding: 10px 16px;
-    border-radius: 9px;
-    transition: transform 150ms ease-out, background-color 150ms ease-out;
+    border-radius: 5px;
+    background: var(--silver);
+    border: 1.5px solid var(--ink);
+    box-shadow: var(--raised), 2px 3px var(--ink);
   }
-
-  .btn-primary {
-    background: var(--accent);
-    color: var(--bg);
-  }
-
-  .btn-ghost {
-    border: 1px solid var(--border-strong);
-  }
-
-  .btn-lg {
-    padding: 14px 21px;
-    font-size: 16px;
-  }
-
+  .btn-primary { background: #ffdf55; color: var(--ink); }
+  .btn-lg { padding: 14px 21px; font-size: 16px; }
   @media (hover: hover) {
-    .btn-primary:hover { background: color-mix(in oklch, var(--accent) 76%, white); }
-    .btn-ghost:hover { background: var(--border); }
+    .btn-primary:hover { background: #ffeb87; }
+    .btn-ghost:hover { background: #eee; }
   }
-
-  .btn:active { transform: scale(0.97); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  ::selection { background: var(--accent); color: var(--bg); }
-
-  @media (max-width: 720px) {
-    :root { --nav-height: 72px; --gutter: 22px; }
-  }
+  .btn:active { transform: translate(2px, 3px); box-shadow: var(--inset); }
+  :focus-visible { outline: 3px solid #173fb4; outline-offset: 3px; }
+  ::selection { background: var(--accent); color: white; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
@@ -248,103 +220,63 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 </style>
 
 <style>
-  .page {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    isolation: isolate;
-  }
-
-  main { flex: 1; }
-  .skip {
-    position: absolute;
-    z-index: 3;
-    background: var(--bg);
-    padding: 10px;
-    left: 12px;
-    top: 12px;
-  }
+  .page { min-height: 100svh; display: flex; flex-direction: column; isolation: isolate; }
+  .sheet { width: min(1200px, 94%); margin: clamp(24px, 4vw, 64px) auto; }
+  .skip { position: absolute; z-index: 10; background: var(--bg); padding: 10px; left: 12px; top: 12px; }
   .skip:not(:focus) { clip-path: inset(50%); }
 
-  .nav, .nav a, .brand {
-    display: flex;
-    align-items: center;
-  }
+  .nav, .nav a, .brand, .clock { display: flex; align-items: center; }
   .nav {
-    position: relative;
-    z-index: 1;
     height: var(--nav-height);
-    gap: clamp(22px, 2.6vw, 38px);
-    font-weight: 500;
+    padding-inline: clamp(12px, 2vw, 32px);
+    background: linear-gradient(#f6f6f3, #d8d9d4);
+    border-bottom: 2px solid var(--ink);
+    box-shadow: inset 0 -2px #0002, 0 2px #0002;
     font-size: 15px;
+    font-weight: 500;
   }
-
-  .nav a { gap: 4px; min-height: 44px; }
-
-  .brand, .nav .brand {
-    gap: 7px;
-    margin-left: -5px;
-    margin-right: auto;
-    width: fit-content;
-    color: var(--fg);
-    font-size: 24px;
-    letter-spacing: -0.045em;
-    font-weight: 600;
-  }
-
-  .nav .nav-download {
-    gap: 9px;
-    padding-inline: 16px;
-    border-radius: 9px;
-    border: 1px solid rgb(255 255 255 / 32%);
-    background: rgb(7 10 23 / 26%);
-    transition: background-color 150ms ease-out;
-  }
-
+  .nav a { padding-inline: 14px; gap: 4px; height: 100%; }
+  .brand, .nav .brand { gap: 6px; font-size: 19px; font-weight: 700; letter-spacing: -0.035em; }
+  .nav .brand { margin-left: -8px; margin-right: 9px; }
+  .clock { gap: 8px; margin-left: auto; font: 500 14px var(--font-mono); }
   footer {
-    border-top: 1px solid var(--border);
-    color: var(--fg-dim);
+    margin-top: auto;
+    background: var(--silver);
+    border-top: 2px solid var(--ink);
+    box-shadow: inset 0 2px white;
+    color: var(--fg-muted);
     font-size: 14px;
   }
 
   .footer-inner {
-    padding-block: 54px max(32px, env(safe-area-inset-bottom));
+    padding-block: 34px max(30px, env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
-    gap: 36px;
+    gap: 26px;
   }
-
-  .credits .brand { margin-bottom: 16px; }
+  .credits .brand { margin-bottom: 12px; }
   .credits p + p { margin-top: 4px; }
   .credits p a { color: var(--fg); }
-  footer nav { display: grid; justify-items: start; color: var(--fg-muted); }
+  footer nav { display: grid; justify-items: start; }
   footer nav a { padding-block: 6px; }
   .trademarks { grid-column: 1 / -1; font-size: 12px; }
 
   @media (hover: hover) {
-    .nav a:not(.brand, .nav-download):hover, footer a:hover { color: var(--accent); }
-    .nav-download:hover { background: var(--border); }
+    .nav a:hover { background: var(--ink); color: white; }
+    footer a:hover { text-decoration: underline; }
   }
-
   @media (max-width: 720px) {
-    .nav .studio-link { display: none; }
-    .nav { gap: 18px; font-size: 14px; }
-    .brand, .nav .brand { font-size: 20px; gap: 4px; }
-    .brand img { width: 39px; height: 39px; }
-    .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 36px; }
+    .nav { justify-content: space-between; padding-inline: 10px; font-size: 13px; }
+    .nav .brand { font-size: 16px; margin: 0; gap: 2px; }
+    .nav a { padding-inline: 4px; }
+    .nav a[target="_blank"] :global(svg), .clock { display: none; }
+    .sheet { width: calc(100% - 20px); }
+    .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px; }
     .credits { grid-column: 1 / -1; }
     footer nav a { padding-block: 11px; }
   }
-
-  @media (max-width: 540px) {
-    .nav .nav-download { width: 44px; justify-content: center; padding: 0; }
-    .nav-download span { display: none; }
-  }
-
-  @media (max-width: 370px) {
-    .nav { gap: 14px; }
-    .nav a[target="_blank"] :global(svg) { display: none; }
-    .nav .brand { font-size: 17px; }
-    .nav .brand img { width: 32px; height: 32px; }
+  @media (max-width: 360px) {
+    .nav { font-size: 12px; padding-inline: 5px; }
+    .nav .brand :global(svg) { display: none; }
   }
 </style>
